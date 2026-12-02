@@ -1,0 +1,87 @@
+/**
+ * Open-Ended Prompt: one Turn, N Agent Under Test runs from the Harness Profile,
+ * and asynchronous judging.
+ *
+ * The examinee's prompt stays in the system role (score parity). The engine
+ * executes the Agent Under Test through the provider adapter and records every
+ * run; finalize returns a protocol v2 judge request that the engine enqueues in
+ * the same transaction as `session_finished`. No request path runs Python.
+ */
+
+import { buildJudgeRequest } from "../../judge";
+import { clampRepeatCount } from "../../repeat-count";
+import type { AgentRunEvidence } from "../types";
+import { decodeAgentRuns } from "../turn-evidence";
+import { SessionEngineError } from "../types";
+import type { QuestionStrategy } from "./types";
+
+export const openEndedStrategy: QuestionStrategy = {
+  type: "open_ended",
+  maxTurns: 1,
+  async start({ material }) {
+    if (!material) {
+      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+    }
+    return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
+  },
+  async handleUserTurn({ question, material, input, timeSpentMs, agentRunner }) {
+    if (!material) {
+      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+    }
+    const prompt = (input.examineeInput ?? "").trim();
+    if (prompt.length < 10) {
+      throw new SessionEngineError("INVALID_INPUT", "Write a prompt of at least 10 characters before submitting.");
+    }
+    const testCase = material.manifest.testCases[0];
+    if (!testCase) {
+      throw new SessionEngineError("NOT_READY", "The developer material has no Test Case for Open-Ended Prompt.");
+    }
+    const runs: AgentRunEvidence[] = [];
+    try {
+      for (let run = 0; run < clampRepeatCount(question.nRuns); run += 1) {
+        const agent = await agentRunner({ question, material, prompt, testCase, run });
+        runs.push({
+          run,
+          agentOutput: agent.agentOutput,
+          tokens: agent.tokens,
+          agentDurationMs: agent.agentDurationMs,
+          model: agent.model,
+        });
+      }
+    } catch (error) {
+      throw new SessionEngineError("AGENT_FAILED", `The Agent Under Test failed: ${(error as Error).message}`);
+    }
+    return { examineeInput: prompt, selectedOptionIds: null, runs };
+  },
+  async finalize({ question, material, turns }) {
+    const turn = turns[0];
+    if (!turn) throw new SessionEngineError("INVALID_INPUT", "Write a prompt before finishing.");
+    if (!material) {
+      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+    }
+    const testCase = material.manifest.testCases[0];
+    if (!testCase) {
+      throw new SessionEngineError("NOT_READY", "The developer material has no Test Case for Open-Ended Prompt.");
+    }
+    const runs = decodeAgentRuns(turn).sort((a, b) => a.run - b.run);
+    if (runs.length === 0) {
+      throw new SessionEngineError("INVALID_INPUT", "The Turn recorded no Agent Under Test runs.");
+    }
+    const request = buildJudgeRequest({
+      questionKey: question.key,
+      prompt: turn.examineeInput ?? "",
+      testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
+      agentOutputs: runs.map((run) => ({
+        run: run.run,
+        agentOutput: run.agentOutput,
+        tokens: run.tokens,
+        agentDurationMs: run.agentDurationMs,
+        model: run.model,
+      })),
+      outputFields: question.fields,
+      promptFields: question.fields,
+      includeApiKey: false,
+    });
+    return { kind: "deferred", request };
+  },
+};

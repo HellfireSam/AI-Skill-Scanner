@@ -1,6 +1,21 @@
-import { getLatestValidation } from "./repository";
-import { runOpenEndedTurn } from "./open-ended-runner";
-import { checkReadiness } from "./readiness";
+/**
+ * FROZEN legacy scoring reference — the G2 safety net.
+ *
+ * The Session Engine has its own copy of the Open-Ended scoring math at
+ * `src/lib/engine/open-ended-scoring.ts`. This module deliberately does **not**
+ * import it: `scripts/parity/oracle.ts` regenerates the oracle from *this* code,
+ * so "does the engine match the frozen behaviour?" stays an independent
+ * comparison rather than the engine checking itself.
+ *
+ * Multiple Choice is the same: this module is the frozen scoring reference. The
+ * engine strategy calls it (the math was moved, not rewritten) and
+ * `scripts/parity/multiple-choice.ts` freezes its outputs. Both stay until the
+ * Phase 2 cleanup (#15) deletes the legacy surface.
+ *
+ * Do not refactor this file to share code with the engine. The duplication is
+ * the point.
+ */
+
 import {
   aggregateFields,
   bandOf,
@@ -22,73 +37,6 @@ import type {
   McOption,
   QuestionRecord,
 } from "./types";
-
-export class EvaluationError extends Error {
-  readonly code: "NOT_READY" | "INVALID_INPUT" | "PIPELINE_FAILED" | "USE_SESSION_ENDPOINT";
-  constructor(message: string, code: EvaluationError["code"]) {
-    super(message);
-    this.name = "EvaluationError";
-    this.code = code;
-  }
-}
-
-export interface EvaluateInput {
-  question: QuestionRecord;
-  prompt?: string | null;
-  timeSpentMs: number;
-}
-
-function clampTime(question: QuestionRecord, timeSpentMs: number): number {
-  const max = question.timeLimitSeconds * 1000;
-  return Math.round(clamp(Number.isFinite(timeSpentMs) ? timeSpentMs : 0, 0, max));
-}
-
-export async function evaluateQuestion(
-  organizationId: number,
-  input: EvaluateInput,
-): Promise<EvaluationResult> {
-  const { question } = input;
-  const validation = await getLatestValidation(organizationId, question.id);
-  const readiness = checkReadiness(question, validation);
-  if (readiness.status !== "ready") {
-    throw new EvaluationError(readiness.reason, "NOT_READY");
-  }
-  const timeSpentMs = clampTime(question, input.timeSpentMs);
-
-  // The legacy evaluate path is Open-Ended Prompt only. Multiple Choice Selection
-  // runs through the Session Engine (`POST /api/sessions`), where the strategy
-  // registry performs the synchronous answer-key scoring.
-  if (question.type !== "open_ended") {
-    throw new EvaluationError(
-      "Multiple Choice Selection Questions run through the Session endpoints.",
-      "USE_SESSION_ENDPOINT",
-    );
-  }
-
-  const prompt = (input.prompt ?? "").trim();
-  if (prompt.length < 10) {
-    throw new EvaluationError("Write a prompt of at least 10 characters before submitting.", "INVALID_INPUT");
-  }
-  const material = readiness.material;
-  if (!material) {
-    throw new EvaluationError("Developer material is not available.", "NOT_READY");
-  }
-  const testCase = material.manifest.testCases[0];
-  try {
-    const { response } = await runOpenEndedTurn({
-      question,
-      material,
-      prompt,
-      testCase,
-      outputFields: question.fields.filter((field) => field.dimension === "output"),
-      promptFields: question.fields.filter((field) => field.dimension === "prompt"),
-    });
-    return scoreOpenEnded({ question, material, prompt, response, timeSpentMs });
-  } catch (error) {
-    if (error instanceof EvaluationError) throw error;
-    throw new EvaluationError((error as Error).message, "PIPELINE_FAILED");
-  }
-}
 
 export function mcCorrectnessScore(options: McOption[], selectedOptionIds: number[]): { score: number; basis: string } {
   const correct = new Set(options.filter((option) => option.isCorrect).map((option) => option.id));
@@ -161,6 +109,7 @@ export function scoreMultipleChoice(
   };
 }
 
+/** Frozen Open-Ended scoring reference (deliberately not shared with the engine). */
 export function scoreOpenEnded(args: {
   question: QuestionRecord;
   material?: DeveloperMaterial;
@@ -170,7 +119,7 @@ export function scoreOpenEnded(args: {
 }): EvaluationResult {
   const { question, material, prompt, response, timeSpentMs } = args;
   if (!material) {
-    throw new EvaluationError("Developer material is not available.", "NOT_READY");
+    throw new Error("Developer material is not available.");
   }
   const warnings: string[] = [...(response.warnings ?? [])];
   const outputFields = question.fields.filter((field) => field.dimension === "output");

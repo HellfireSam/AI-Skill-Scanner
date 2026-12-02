@@ -7,14 +7,15 @@
 | Area | Status |
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
-| Legacy evaluation path (`POST /api/evaluate`, TypeScript agent + Python judge worker, preview-only examinee view) | **Current behaviour for Open-Ended Prompt only**; replaced in Phase 2 (#12–#15) |
+| Validation route (no longer runs Python in-request) | **Disabled until queued Validation lands in #14** |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
 | Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
-| Open-Ended Prompt on the engine with async judging, Conversation type, object storage, Submission, Employee View | **Not built yet** — see the plan |
+| Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
+| Conversation type, object storage, Submission, Employee View, queued Ready/Validation | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 
@@ -96,16 +97,24 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 interface QuestionStrategy {
   readonly type: QuestionType;
   readonly maxTurns: number;
-  start(question): Promise<{ harnessVersion: number | null; modelId: string | null }>;
-  handleUserTurn(context): Promise<{ examineeInput: string | null; selectedOptionIds: number[] | null }>;
-  finalize(context): Promise<EvaluationResult>;
+  start(context): Promise<{ harnessVersion: number | null; modelId: string | null }>;
+  handleUserTurn(context): Promise<{
+    examineeInput: string | null;
+    selectedOptionIds: number[] | null;
+    runs?: AgentRunEvidence[];
+  }>;
+  finalize(context): Promise<StrategyOutcome>;
 }
 ```
 
-The engine owns Event appends and projection writes; a strategy validates and
-produces Turn content or a final score, so it never needs a database handle. The
-streaming form (`AsyncIterable<SessionEvent>`) arrives with the Conversation turn
-loop in Phase 3, where model tokens stream to SSE; the engine still owns the
+`StrategyOutcome` is either `{ kind: "scored", result }` (Multiple Choice, scored
+at finish) or `{ kind: "deferred", request }` (Open-Ended Prompt: the engine
+creates the `scoring` Attempt and enqueues the protocol v2 judge request in the
+same transaction). The engine owns Event appends, projection writes, the agent
+execution port and judge dispatch; a strategy validates and produces Turn content
+or a judge request and never needs a database handle. The streaming form
+(`AsyncIterable<SessionEvent>`) arrives with the Conversation turn loop in Phase
+3, where model tokens stream to SSE; the engine still owns the
 `model_request`/`model_response`/`usage` Event writes.
 
 | Type | Behaviour |
@@ -114,7 +123,7 @@ loop in Phase 3, where model tokens stream to SSE; the engine still owns the
 | `open_ended` | One Turn; the examinee's prompt is the system prompt (parity with today); agent runs through the engine; judging is asynchronous through the queue; Repeat Count applies. |
 | `conversation` | N Turns, branching, tools and skills per capabilities, Submission; unscored in MVP; `finalize` stores evidence and stops. |
 
-`evaluateQuestion` disappears as a type switch; a strategy registry resolves the type. The 39 scoring and 16 question-input unit tests remain the functional baseline, extended by engine, API and e2e tests.
+`evaluateQuestion` and the `/api/evaluate` route are deleted; a strategy registry resolves the type. The 39 scoring and 16 question-input unit tests remain the functional baseline, extended by engine, API and e2e tests.
 
 ## 7. Harness Profile
 
@@ -142,11 +151,11 @@ Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`)
 
 ## 9. Judging worker and Repeat Count
 
-- `open_ended` finish: Attempt created in `scoring`, a pg-boss job is enqueued in the same transaction as the `session_finished` event.
-- The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math.
+- `open_ended` finish: Attempt created in `scoring`, a pg-boss job is enqueued in the same transaction as the `session_finished` event. The pg-boss `db` option lets the job INSERT join the engine's Postgres transaction, so finish and dispatch commit or roll back together.
+- The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math (`applyJudgeOutcome`) and appends `judging_started`/`judging_completed` Events. The queue payload never stores the provider credential; the worker rehydrates it from its own environment.
 - Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
-- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it).
-- Ready validation runs through the same worker; validation and live scoring share one code path.
+- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it). Repeat Count is Open-Ended only.
+- Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation moves onto the same worker/queue with #14.
 
 ## 10. Scoring boundary
 

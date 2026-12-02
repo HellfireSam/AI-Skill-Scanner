@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import type { ValidationRecord } from "@/lib/types";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
@@ -24,41 +23,7 @@ export function ValidatePanel({
   reason,
   initialValidation,
 }: Props) {
-  const router = useRouter();
-  const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
-  const [busy, setBusy] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!busy) return;
-    const interval = setInterval(() => setElapsed((value) => value + 1), 1000);
-    return () => clearInterval(interval);
-  }, [busy]);
-
-  const run = async () => {
-    setBusy(true);
-    setError(null);
-    setElapsed(0);
-    try {
-      const response = await fetch(`/api/questions/${questionKey}/validate`, { method: "POST" });
-      const data = (await response.json()) as {
-        ok: boolean;
-        validation?: ValidationRecord;
-        error?: string;
-      };
-      if (!response.ok || !data.ok || !data.validation) {
-        setError(data.error ?? "Validation failed.");
-      } else {
-        setValidation(data.validation);
-        router.refresh();
-      }
-    } catch (caught) {
-      setError((caught as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [validation] = useState<ValidationRecord | null>(initialValidation);
 
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
@@ -93,30 +58,14 @@ export function ValidatePanel({
                 {structuralReason}
               </div>
             ) : (
-              <button type="button" className="btn btn-primary btn-block" onClick={() => void run()} disabled={busy}>
-                {busy ? `Validating… ${elapsed}s` : "Run pipeline validation"}
-              </button>
-            )}
-
-            {busy ? (
-              <div aria-live="polite">
-                <div className="h-[2px] w-full overflow-hidden bg-rule">
-                  <div className="measure-sweep h-full bg-measure" />
-                </div>
-                <p className="mt-2 text-center font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
-                  Golden answer → agent → judge, once per test case
-                </p>
+              <div className="note">
+                <span className="note-title">Queued validation</span>
+                Validation runs as a queued worker job in the next release (#14); it no longer runs Python inside a
+                request. The stored certificate below still gates Ready.
               </div>
-            ) : null}
+            )}
           </>
         )}
-
-        {error ? (
-          <div className="note note-danger">
-            <span className="note-title">Validation failed</span>
-            {error}
-          </div>
-        ) : null}
       </div>
 
       {validation ? (

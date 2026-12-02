@@ -17,17 +17,24 @@
  * reproduce the judgement.
  */
 
-import type { PgBoss, SendOptions } from "pg-boss";
+import type { Db, PgBoss, SendOptions } from "pg-boss";
 import { loadServerConfig } from "../db/config";
-import type { Logger } from "../logging";
+import { transactionClient } from "../db/client";
+import type { Executor } from "../engine/db";
+import { createLogger, type Logger } from "../logging";
+import { hydrateJudgeRequest, sanitizeJudgeRequest } from "../judge";
 import type { JudgeWorkerRequest } from "../judge/protocol";
 import { runJudgeWorker, type JudgeWorkerRun } from "../judge/worker";
+
+const logger = createLogger({ component: "web", queue: "judge" });
 
 export const JUDGE_JOB = "judge.run";
 export const JUDGE_DEAD_LETTER_QUEUE = "judge.run.dlq";
 
 export interface JudgeJobMetadata {
   questionKey: string;
+  /** Organization scope so the worker can apply the result tenant-safely. */
+  organizationId?: number;
   /** Engine identifiers; absent for validation/one-off jobs. */
   sessionId?: number | string;
   turnId?: number | string;
@@ -98,19 +105,73 @@ export async function sendJudgeJob(
   if (options.retryLimit !== undefined) sendOptions.retryLimit = options.retryLimit;
   if (options.retryDelaySeconds !== undefined) sendOptions.retryDelay = options.retryDelaySeconds;
   if (options.expireInSeconds !== undefined) sendOptions.expireInSeconds = options.expireInSeconds;
-  return boss.send(JUDGE_JOB, data, sendOptions);
+  // Queue payloads are persisted evidence; never write the provider credential.
+  return boss.send(JUDGE_JOB, { ...data, request: sanitizeJudgeRequest(data.request) }, sendOptions);
+}
+
+/**
+ * Adapts a Drizzle Postgres transaction into the pg-boss `IDatabase` seam, so a
+ * job INSERT can join the engine's transaction. The pg-boss `db` option is the
+ * supported way to publish a job atomically with application writes.
+ */
+export function databaseForTransaction(tx: Executor): Db {
+  const client = transactionClient(tx);
+  return {
+    async executeSql(text: string, values?: unknown[]) {
+      const result = await client.query(text, values as unknown[] | undefined);
+      return { rows: result.rows };
+    },
+  };
+}
+
+/**
+ * Enqueues a judge job inside the caller's transaction: either the Session
+ * finish and the job both commit, or neither does (ADR-0012). pg-boss requires
+ * the queue to exist first, which is idempotent.
+ */
+export async function sendJudgeJobInTransaction(
+  boss: PgBoss,
+  tx: Executor,
+  data: JudgeJobData,
+  options: JudgeQueueOptions = {},
+): Promise<string | null> {
+  await ensureJudgeQueue(boss, options);
+  return boss.send(
+    JUDGE_JOB,
+    { ...data, request: sanitizeJudgeRequest(data.request) },
+    {
+      singletonKey: judgeJobKey(data.metadata),
+      db: databaseForTransaction(tx),
+      ...(options.retryLimit !== undefined ? { retryLimit: options.retryLimit } : {}),
+      ...(options.retryDelaySeconds !== undefined ? { retryDelay: options.retryDelaySeconds } : {}),
+      ...(options.expireInSeconds !== undefined ? { expireInSeconds: options.expireInSeconds } : {}),
+    },
+  );
 }
 
 export type JudgeRunner = (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
+
+export interface JudgeHandlerHooks {
+  /** Called before the judge runs so `judging_started` exists while it runs. */
+  onStarted?: (metadata: JudgeJobMetadata) => Promise<void> | void;
+  /** Applies a successful judge result to the owning Session/Attempt (engine). */
+  onOutcome?: (metadata: JudgeJobMetadata, request: JudgeWorkerRequest, run: JudgeWorkerRun) => Promise<void> | void;
+  /** Records a terminal failure after the retries are exhausted. */
+  onTerminalFailure?: (metadata: JudgeJobMetadata, error: Error) => Promise<void> | void;
+}
 
 /** Registers the consumer that runs the real Python judge worker. */
 export async function registerJudgeHandler(
   boss: PgBoss,
   logger: Logger,
-  options: JudgeQueueOptions & { runner?: JudgeRunner } = {},
+  options: JudgeQueueOptions & { runner?: JudgeRunner } & JudgeHandlerHooks = {},
 ): Promise<void> {
   const config = loadServerConfig();
   await ensureJudgeQueue(boss, options);
+  // The queue is the source of truth for how many attempts a job gets; a custom
+  // retry limit must be the one that decides when a failure is terminal.
+  const queue = await boss.getQueue(JUDGE_JOB);
+  const retryLimit = options.retryLimit ?? queue?.retryLimit ?? config.judgeRetryLimit;
   const runner: JudgeRunner =
     options.runner ??
     ((request) =>
@@ -129,17 +190,46 @@ export async function registerJudgeHandler(
         run: metadata.run ?? null,
         attempt: job.retryCount + 1,
       });
-      const result = await runner(job.data.request);
-      logger.info("judge job completed", {
-        jobId: job.id,
-        questionKey: metadata.questionKey,
-        sessionId: metadata.sessionId ?? null,
-        turnId: metadata.turnId ?? null,
-        judged: result.response.judged?.length ?? 0,
-        warnings: result.warnings.length,
-        durationMs: Date.now() - started,
-      });
-      return result.response;
+      try {
+        if (options.onStarted) await options.onStarted(metadata);
+        // Queue payloads are persisted without a provider credential.
+        const request = hydrateJudgeRequest(job.data.request);
+        const result = await runner(request);
+        if (options.onOutcome) await options.onOutcome(metadata, request, result);
+        logger.info("judge job completed", {
+          jobId: job.id,
+          questionKey: metadata.questionKey,
+          sessionId: metadata.sessionId ?? null,
+          turnId: metadata.turnId ?? null,
+          judged: result.response.judged?.length ?? 0,
+          warnings: result.warnings.length,
+          durationMs: Date.now() - started,
+        });
+        return result.response;
+      } catch (error) {
+        const terminal = job.retryCount >= retryLimit;
+        logger.warn("judge job failed", {
+          jobId: job.id,
+          questionKey: metadata.questionKey,
+          sessionId: metadata.sessionId ?? null,
+          attempt: job.retryCount + 1,
+          terminal,
+          error,
+        });
+        if (terminal && options.onTerminalFailure) {
+          try {
+            await options.onTerminalFailure(metadata, error instanceof Error ? error : new Error(String(error)));
+            logger.error("judge job terminally failed", {
+              jobId: job.id,
+              questionKey: metadata.questionKey,
+              sessionId: metadata.sessionId ?? null,
+            });
+          } catch (markError) {
+            logger.error("could not record the terminal judge failure", { jobId: job.id, error: markError });
+          }
+        }
+        throw error;
+      }
     },
   );
 }
@@ -188,7 +278,7 @@ export async function replayJudgeJob(
   if (options.runNow) {
     const runner = options.runner ?? ((request) => runJudgeWorker(request));
     options.logger?.info("judge job replayed in-process", { jobId: source.id, state: source.state });
-    return { source, run: await runner(source.data.request) };
+    return { source, run: await runner(hydrateJudgeRequest(source.data.request)) };
   }
   const replayedJobId = await sendJudgeJob(boss, source.data);
   options.logger?.info("judge job re-enqueued", { jobId: source.id, replayedJobId, state: source.state });

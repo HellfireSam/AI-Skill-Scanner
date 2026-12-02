@@ -49,7 +49,13 @@ export function sessionRowToSnapshot(row: SessionRow): SessionSnapshot {
     status: row.status as SessionSnapshot["status"],
     harnessVersion: row.harnessVersion,
     configHash: row.configHash,
+    materialHash: row.materialHash,
     modelId: row.modelId,
+    tokenBudget: row.tokenBudget,
+    executionBudgetMs: row.executionBudgetMs,
+    rubricSnapshot: row.rubricSnapshot ?? "",
+    judgeStatus: row.judgeStatus as SessionSnapshot["judgeStatus"],
+    judgeError: row.judgeError,
     timeLimitSeconds: row.timeLimitSeconds,
     startedAt: toIso(row.startedAt) as string,
     endedAt: toIso(row.endedAt),
@@ -69,6 +75,14 @@ export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
     selectedOptions: row.selectedOptions,
     status: row.status as TurnSnapshot["status"],
     timeSpentMs: row.timeSpentMs,
+    runsJson: row.runsJson,
+    aggregatedJson: row.aggregatedJson,
+    agentOutput: row.agentOutput,
+    tokensJson: row.tokensJson,
+    agentDurationMs: row.agentDurationMs,
+    modelId: row.modelId,
+    judgeDurationMs: row.judgeDurationMs,
+    warningsJson: row.warningsJson,
     createdAt: toIso(row.createdAt) as string,
     completedAt: toIso(row.completedAt),
   };
@@ -90,6 +104,7 @@ export function attemptRowToSnapshot(row: AttemptRow): AttemptSnapshot {
     selectedOptions: row.selectedOptions,
     agentOutput: row.agentOutput,
     resultJson: row.resultJson,
+    error: row.error,
     rubricSnapshot: row.rubricSnapshot,
     weightedTotal: row.weightedTotal,
     outputScore: row.outputScore,
@@ -133,11 +148,37 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         const endedAt = (event.payload.endedAt as string | null | undefined) ?? event.createdAt;
         if (!status) throw new SessionEngineError("EVENT_LOG_CORRUPT", `${event.kind} has no terminal status.`);
         const current: SessionSnapshot = session;
-        session = { ...current, status, endedAt };
+        session = {
+          ...current,
+          status,
+          endedAt,
+          judgeStatus: (event.payload.judgeStatus as SessionSnapshot["judgeStatus"] | undefined) ?? current.judgeStatus,
+        };
         resultJson = (event.payload.resultJson as string | null | undefined) ?? null;
-        attempt = (event.payload.attempt as AttemptSnapshot | null | undefined) ?? null;
+        attempt = (event.payload.attempt as AttemptSnapshot | null | undefined) ?? attempt;
         break;
       }
+      case "judging_completed": {
+        if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "judging_completed precedes session_started.");
+        const judgedStatus = event.payload.status === "completed" ? "completed" : "failed";
+        const judgeCurrent: SessionSnapshot = session;
+        session = {
+          ...judgeCurrent,
+          judgeStatus: judgedStatus,
+          judgeError: (event.payload.error as string | null | undefined) ?? null,
+        };
+        resultJson = (event.payload.resultJson as string | null | undefined) ?? null;
+        attempt = (event.payload.attempt as AttemptSnapshot | null | undefined) ?? attempt;
+        const judgedTurn = event.payload.turn as TurnSnapshot | undefined;
+        if (judgedTurn) {
+          const index = turns.findIndex((turn) => turn.id === judgedTurn.id);
+          if (index >= 0) turns[index] = { ...judgedTurn };
+          else turns.push({ ...judgedTurn });
+        }
+        break;
+      }
+      case "judging_started":
+        break;
       default:
         break;
     }

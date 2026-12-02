@@ -35,7 +35,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
         title={question.title}
         subtitle={
           question.type === "open_ended"
-            ? "This is the real assessment experience: a countdown, a single submission, a live agent and judge, and full scoring evidence. Your run is stored as a Preview Session — it never becomes an Attempt or appears in analytics."
+            ? "This is the real assessment experience: a countdown, a single submission, a live agent, queued judging, and full scoring evidence. Your run is stored as a Preview Session — it never becomes an Attempt or appears in analytics."
             : "This is the real assessment experience: a countdown, a single submission, and deterministic answer-key scoring. Your run is stored as a Preview Session — it never becomes an Attempt or appears in analytics."
         }
         meta={

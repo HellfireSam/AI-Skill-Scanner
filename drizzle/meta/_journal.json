@@ -29,6 +29,13 @@
       "when": 1796225871949,
       "tag": "0003_session_engine_spine",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796229180705,
+      "tag": "0004_open_ended_async_judging",
+      "breakpoints": true
     }
   ]
 }

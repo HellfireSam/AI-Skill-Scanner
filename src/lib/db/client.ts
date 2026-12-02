@@ -6,7 +6,7 @@
  */
 
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { loadServerConfig } from "./config";
 import * as schema from "./schema";
 
@@ -70,6 +70,21 @@ export async function checkDatabase(): Promise<DatabaseHealth> {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * The pg client bound to an in-flight Drizzle transaction.
+ *
+ * Used only by the queue adapter so a pg-boss job INSERT can join the engine's
+ * transaction (the pg-boss `db` option). Centralised here so a Drizzle internal
+ * change is a one-line fix rather than an engine-wide failure.
+ */
+export function transactionClient(tx: unknown): PoolClient {
+  const session = (tx as { session?: { client?: PoolClient } } | null)?.session;
+  if (!session?.client) {
+    throw new Error("This operation requires a Postgres transaction with a bound pg client.");
+  }
+  return session.client;
 }
 
 export async function closeDb(): Promise<void> {

@@ -12,8 +12,7 @@
  * - lifecycle rules: explicit finish, time-limit expiry (abandoned with zero
  *   Turns, Attempt with Turns), one active examinee Session per employee and
  *   Question, and preview Sessions that never become Attempts or analytics;
- * - the legacy `/api/evaluate` type switch is gone: Multiple Choice is refused
- *   there and runs through `/api/sessions`.
+ * - Multiple Choice and Open-Ended Prompt both run through `/api/sessions`.
  *
  * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
  * name must end in `_test` (TEST_DATABASE_URL). No provider key, network,
@@ -29,6 +28,9 @@ import { closeDb, getDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { events, functions, organizations, sessions } from "../src/lib/db/schema";
 import {
+  applyJudgeFailure,
+  applyJudgeOutcome,
+  beginJudging,
   finishSession,
   getSession,
   getSessionEvents,
@@ -36,18 +38,23 @@ import {
   rebuildSessionProjections,
   startSession,
   submitTurn,
+  sweepStaleJudging,
   verifyEventChain,
 } from "../src/lib/engine";
+import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine";
+import type { JudgeWorkerRun } from "../src/lib/judge/worker";
+import type { JudgeJobData } from "../src/lib/queue/judge";
 import { deleteSessionRow } from "../src/lib/engine/repository";
 import { SessionEngineError } from "../src/lib/engine/types";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { GET as readSessionRoute } from "../src/app/api/sessions/[id]/route";
 import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
-import { POST as evaluateRoute } from "../src/app/api/evaluate/route";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import { scoreMultipleChoice } from "../src/lib/evaluation";
+import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import type { QuestionRecord } from "../src/lib/types";
 import { defaultWeights } from "../src/lib/question-config";
 import {
   countAttempts,
@@ -483,11 +490,11 @@ async function main(): Promise<void> {
   );
   const openEnded = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
   if (!openEnded) throw new Error("The seeded Open-Ended Question is missing.");
-  await expectEngineError(
-    "UNSUPPORTED_QUESTION_TYPE",
-    () => startSession(organizationId, { questionKey: openEnded.key, origin: "preview" }),
-    "Open-Ended Prompt is reported as not yet on the engine (ticket #12)",
-  );
+  const openEndedPreview = await startSession(organizationId, { questionKey: openEnded.key, origin: "preview" });
+  assert(openEndedPreview.questionType === "open_ended", "Open-Ended Prompt starts on the engine");
+  assert(openEndedPreview.harnessVersion !== null, "the Session snapshots the Harness Profile version");
+  assert(openEndedPreview.modelId !== null, "the Session snapshots the provider model id");
+  assert(openEndedPreview.materialHash !== null, "the Session snapshots the developer material hash");
 
   console.log("Question deletion never silently destroys evidence");
   const deleteProbe = await createQuestion(organizationId, {
@@ -625,9 +632,6 @@ async function main(): Promise<void> {
   const callerEmployeeId = await startSessionRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, employeeId: 1 }));
   assert(callerEmployeeId.status === 422, "a caller-supplied employeeId is rejected");
 
-  const legacyMc = await evaluateRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, selectedOptionIds: correctIds }));
-  assert(legacyMc.status === 409, "the legacy /api/evaluate path refuses Multiple Choice");
-  assert((await body(legacyMc)).code === "USE_SESSION_ENDPOINT", "the legacy path points at the Session endpoints");
 
   console.log("HTTP boundary: employee Sessions and role/ownership rules");
   const employeeIdentity = await createExaminee(
@@ -772,6 +776,363 @@ async function main(): Promise<void> {
     "the other Organization owns exactly its own Session",
   );
 
+  console.log("Open-Ended Prompt: Agent Under Test runs, async judging, no request-path Python");
+  const salesQuestion = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
+  if (!salesQuestion) throw new Error("The seeded Open-Ended Question is missing.");
+  const salesMaterials = loadDeveloperMaterial(salesQuestion.key);
+  if (!salesMaterials.material) throw new Error("The seeded Open-Ended material is missing.");
+  const oeSalesEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "sales");
+  assert(oeSalesEmployees.length >= 6, "the seeded demo has enough Sales Employees for the Open-Ended scenarios");
+  const oeClock = makeClock("2026-02-01T09:00:00.000Z");
+  const oePrompt = "You are a customer-success risk analyst. Read the CRM notes as the first user message and produce the exact risk-register format.";
+  const agentRuns: number[] = [];
+  const oeAgentRunner: AgentRunner = async ({ run }) => {
+    agentRuns.push(run);
+    return {
+      agentOutput: `RISK: Renewal blocked | SEVERITY: High | EVIDENCE: "quote ${run}"`,
+      tokens: { input: 100, output: 50, total: 150 },
+      agentDurationMs: 1_000 + run,
+      model: "deepseek-flash",
+    };
+  };
+  const oeJobs: JudgeJobData[] = [];
+  const oeDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      oeJobs.push(data);
+    },
+  };
+  const oeSession = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[1].id },
+    { clock: oeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oeDispatcher },
+  );
+  assert(oeSession.harnessVersion === salesMaterials.material.harness.version, "the Session records the harness version");
+  assert(oeSession.modelId === salesMaterials.material.harness.model.id, "the Session records the harness model id");
+  assert(oeSession.materialHash === salesMaterials.material.materialHash, "the Session records the material hash");
+
+  oeClock.advance(120_000);
+  const oeTurnState = await submitTurn(
+    organizationId,
+    oeSession.id,
+    { examineeInput: oePrompt, timeSpentMs: 120_000 },
+    { clock: oeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oeDispatcher },
+  );
+  assert(agentRuns.length === salesQuestion.nRuns, "the engine executes the Question's Repeat Count agent runs");
+  assert(oeTurnState.turns[0]?.examineeInput === oePrompt, "the Turn records the examinee prompt");
+  const oeEventsAfterTurn = await getSessionEvents(organizationId, oeSession.id);
+  const oeKinds = oeEventsAfterTurn.map((event) => event.kind);
+  assert(oeKinds.includes("model_request"), "the Event log records model_request");
+  assert(oeKinds.includes("model_response"), "the Event log records model_response");
+  assert(oeKinds.includes("usage"), "the Event log records token/latency usage");
+
+  const oeFinished = await finishSession(organizationId, oeSession.id, {
+    clock: oeClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: oeDispatcher,
+  });
+  assert(oeFinished.status === "finished", "an Open-Ended Session finishes without a score");
+  assert(oeFinished.attempt?.status === "scoring", "finishing creates a `scoring` Attempt");
+  assert(oeFinished.judgeStatus === "pending", "the Session is pending judging");
+  assert(oeFinished.result === null, "no values are fabricated while scoring");
+  assert(oeFinished.scoring === true, "the read model exposes the scoring state");
+  assert(oeJobs.length === 1, "exactly one judge job is dispatched");
+  const oeJob = oeJobs[0];
+  assert(oeJob.metadata.sessionId === oeSession.id, "the judge job is keyed by the Session");
+  assert(typeof oeJob.metadata.attemptId === "number", "the judge job is keyed by the Attempt");
+  assert(oeJob.request.agentOutputs.length === salesQuestion.nRuns, "the judge receives every recorded run");
+  assert(oeJob.request.testCase.id === salesMaterials.material.manifest.testCases[0].id, "the judge receives the Test Case");
+  assert(oeJob.request.llm.apiKey === "", "the queued judge payload never stores the provider credential");
+  const judgingEventsBefore = oeEventsAfterTurn.length;
+
+  await beginJudging(oeJob.metadata, { clock: oeClock.clock });
+  const oeAfterBegin = await getSession(organizationId, oeSession.id, { clock: oeClock.clock });
+  assert(oeAfterBegin.judgeStatus === "pending", "judging_started does not complete the Session");
+  const oeStartedEvents = await getSessionEvents(organizationId, oeSession.id);
+  assert(
+    oeStartedEvents.some((event) => event.kind === "judging_started"),
+    "judging_started is recorded before the judge result lands",
+  );
+  const oeJudgeRun = perfectJudgeRun(salesQuestion, oeJob.request.agentOutputs);
+  const oeJudged = await applyJudgeOutcome(oeJob.metadata, oeJudgeRun, { clock: oeClock.clock });
+  assert(oeJudged?.judgeStatus === "completed", "applying the judge result completes judging");
+  assert(oeJudged?.attempt?.status === "scored", "the Attempt becomes scored");
+  assert(oeJudged?.attempt?.weightedTotal === 100, "the moved scoring math yields the expected Weighted Total");
+  assert(oeJudged?.scoring === false, "the Session is no longer scoring");
+  assert(oeJudged?.result?.preview === false, "an examinee result is not a preview");
+  assert(oeJudged?.turns[0]?.tokens?.total === 150, "the Turn records aggregated token usage");
+  assert(oeJudged?.turns[0]?.agentDurationMs !== null, "the Turn records the aggregated agent duration");
+  const oeAllEvents = await getSessionEvents(organizationId, oeSession.id);
+  assert(oeAllEvents.length > judgingEventsBefore, "judging appends Events");
+  assert(oeAllEvents.some((event) => event.kind === "judging_started"), "judging_started is recorded");
+  assert(oeAllEvents.some((event) => event.kind === "judging_completed"), "judging_completed is recorded");
+  assert(verifyEventChain(oeAllEvents).ok, "the judged Event chain verifies");
+  const oeAttemptRow = await getSessionProjectionSnapshot(organizationId, oeSession.id);
+  assert(oeAttemptRow.attempt?.status === "scored", "the Attempt projection is scored");
+  const oeRebuildBefore = await getSessionProjectionSnapshot(organizationId, oeSession.id);
+  await rebuildSessionProjections(organizationId, oeSession.id);
+  equal(
+    await getSessionProjectionSnapshot(organizationId, oeSession.id),
+    oeRebuildBefore,
+    "the judged Open-Ended Session rebuilds byte-identically from its Event log",
+  );
+  const oeSeq = oeJudged?.lastEventSeq;
+  await applyJudgeOutcome(oeJob.metadata, oeJudgeRun, { clock: oeClock.clock });
+  assert(
+    (await getSession(organizationId, oeSession.id)).lastEventSeq === oeSeq,
+    "replaying the same judge result is idempotent (no duplicate Events)",
+  );
+
+  console.log("Open-Ended Preview Session judging");
+  const attemptCountBeforePreview = await countAttempts(organizationId, salesQuestion.id);
+  const oePreviewJobs: JudgeJobData[] = [];
+  const oePreviewDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      oePreviewJobs.push(data);
+    },
+  };
+  const oePreview = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "preview" },
+    { clock: oeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oePreviewDispatcher },
+  );
+  await submitTurn(
+    organizationId,
+    oePreview.id,
+    { examineeInput: oePrompt, timeSpentMs: 90_000 },
+    { clock: oeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oePreviewDispatcher },
+  );
+  const oePreviewFinished = await finishSession(organizationId, oePreview.id, {
+    clock: oeClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: oePreviewDispatcher,
+  });
+  assert(oePreviewFinished.attempt === null, "a Preview Session queues judging without an Attempt");
+  assert(oePreviewFinished.scoring, "the Preview Session is in the scoring state");
+  await applyJudgeOutcome(
+    oePreviewJobs[0].metadata,
+    perfectJudgeRun(salesQuestion, oePreviewJobs[0].request.agentOutputs),
+    { clock: oeClock.clock },
+  );
+  const oePreviewState = await getSession(organizationId, oePreview.id);
+  assert(oePreviewState.result?.preview === true, "the Preview result is stored and flagged as a preview");
+  assert(
+    (await countAttempts(organizationId, salesQuestion.id)) === attemptCountBeforePreview,
+    "a judged Preview Session never creates an Attempt",
+  );
+
+  console.log("Repeat Count executes in the engine (N = 2)");
+  const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
+  if (!financeQuestion) throw new Error("The seeded finance Question is missing.");
+  const financeEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "finance");
+  const repeatRuns: number[] = [];
+  const repeatRunner: AgentRunner = async ({ run }) => {
+    repeatRuns.push(run);
+    return {
+      agentOutput: `DISCREPANCY: total | EXPECTED: $85,500 | FOUND: $84,000 (run ${run})`,
+      tokens: { input: 120, output: 30, total: 150 },
+      agentDurationMs: run === 0 ? 1_000 : 3_000,
+      model: "deepseek-flash",
+    };
+  };
+  const repeatJobs: JudgeJobData[] = [];
+  const repeatDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      repeatJobs.push(data);
+    },
+  };
+  const repeatClock = makeClock("2026-02-02T09:00:00.000Z");
+  const repeatSession = await startSession(
+    organizationId,
+    { questionKey: financeQuestion.key, origin: "examinee", employeeId: financeEmployees[0].id },
+    { clock: repeatClock.clock, agentRunner: repeatRunner, judgeDispatcher: repeatDispatcher },
+  );
+  repeatClock.advance(180_000);
+  await submitTurn(
+    organizationId,
+    repeatSession.id,
+    { examineeInput: "You are a financial auditor. Compare the summary with the invoice lines and use the exact output format.", timeSpentMs: 180_000 },
+    { clock: repeatClock.clock, agentRunner: repeatRunner, judgeDispatcher: repeatDispatcher },
+  );
+  assert(repeatRuns.length === 2, "the engine makes N agent calls for one Open-Ended Turn");
+  await finishSession(organizationId, repeatSession.id, {
+    clock: repeatClock.clock,
+    agentRunner: repeatRunner,
+    judgeDispatcher: repeatDispatcher,
+  });
+  assert(repeatJobs[0].request.agentOutputs.length === 2, "the judge worker is asked to judge every run");
+  const repeatJudged = await applyJudgeOutcome(
+    repeatJobs[0].metadata,
+    perfectJudgeRun(financeQuestion, repeatJobs[0].request.agentOutputs),
+    { clock: repeatClock.clock },
+  );
+  assert(repeatJudged?.turns[0]?.tokens?.total === 300, "Repeat Count Token Efficiency sums the run tokens");
+  assert(repeatJudged?.turns[0]?.agentDurationMs === 2_000, "Repeat Count Execution Time is the mean run duration");
+  assert(repeatJudged?.attempt?.status === "scored", "the Repeat Count Attempt is scored once");
+
+  console.log("Judge failures record a terminal failure instead of stranding the Attempt");
+  const failureJobs: JudgeJobData[] = [];
+  const failureDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      failureJobs.push(data);
+    },
+  };
+  const failureClock = makeClock("2026-02-03T09:00:00.000Z");
+  const failureSession = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[2].id },
+    { clock: failureClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: failureDispatcher },
+  );
+  await submitTurn(
+    organizationId,
+    failureSession.id,
+    { examineeInput: oePrompt, timeSpentMs: 60_000 },
+    { clock: failureClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: failureDispatcher },
+  );
+  const failureFinished = await finishSession(organizationId, failureSession.id, {
+    clock: failureClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: failureDispatcher,
+  });
+  assert(failureFinished.attempt?.status === "scoring", "the Attempt waits in scoring while the queue retries");
+  const failedState = await applyJudgeFailure(failureJobs[0].metadata, new Error("judge model unavailable"), {
+    clock: failureClock.clock,
+  });
+  assert(failedState?.attempt?.status === "failed", "the terminal failure is recorded on the Attempt");
+  assert(failedState?.attempt?.error === "judge model unavailable", "the terminal failure reason is stored");
+  assert(failedState?.judgeStatus === "failed", "the Session records the terminal judge failure");
+  assert(failedState?.result === null, "a failed Attempt has no fabricated result");
+  assert(failedState?.scoring === false, "a failed Attempt is no longer scoring");
+  const failedEvents = await getSessionEvents(organizationId, failureSession.id);
+  const failedCompletion = failedEvents.filter((event) => event.kind === "judging_completed");
+  assert(
+    failedCompletion.some((event) => event.payload.status === "failed"),
+    "the terminal failure is recorded as a judging_completed Event",
+  );
+  await applyJudgeOutcome(
+    failureJobs[0].metadata,
+    perfectJudgeRun(salesQuestion, failureJobs[0].request.agentOutputs),
+    { clock: failureClock.clock },
+  );
+  assert(
+    (await getSession(organizationId, failureSession.id)).lastEventSeq === failedState?.lastEventSeq,
+    "a late success cannot overwrite a recorded terminal failure",
+  );
+
+  console.log("Judge dispatch is atomic with the Session finish");
+  const atomicClock = makeClock("2026-02-04T09:00:00.000Z");
+  const atomicSession = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[3].id },
+    { clock: atomicClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oeDispatcher },
+  );
+  await submitTurn(
+    organizationId,
+    atomicSession.id,
+    { examineeInput: oePrompt, timeSpentMs: 30_000 },
+    { clock: atomicClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oeDispatcher },
+  );
+  const eventsBeforeFailedFinish = (await getSessionEvents(organizationId, atomicSession.id)).length;
+  const failingDispatcher: JudgeDispatcher = {
+    async enqueue() {
+      throw new Error("queue unavailable");
+    },
+  };
+  let finishRejected = false;
+  try {
+    await finishSession(organizationId, atomicSession.id, {
+      clock: atomicClock.clock,
+      agentRunner: oeAgentRunner,
+      judgeDispatcher: failingDispatcher,
+    });
+  } catch (error) {
+    finishRejected = (error as Error).message.includes("queue unavailable");
+  }
+  assert(finishRejected, "a failed judge enqueue fails the finish request");
+  const afterFailedFinish = await getSession(organizationId, atomicSession.id, { clock: atomicClock.clock });
+  assert(afterFailedFinish.status === "active", "the Session stays active when the finish transaction rolls back");
+  assert(afterFailedFinish.attempt === null, "no scoring Attempt survives a rolled-back finish");
+  assert(
+    (await getSessionEvents(organizationId, atomicSession.id)).length === eventsBeforeFailedFinish,
+    "no session_finished Event survives a rolled-back finish",
+  );
+  const retriedFinish = await finishSession(organizationId, atomicSession.id, {
+    clock: atomicClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: oeDispatcher,
+  });
+  assert(retriedFinish.attempt?.status === "scoring", "the finish can be retried once the queue is available");
+
+  console.log("Expiry with an Open-Ended Turn still creates a judged Attempt");
+  const expiryOeClock = makeClock("2026-02-05T09:00:00.000Z");
+  const expiryOeJobs: JudgeJobData[] = [];
+  const expiryOeDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      expiryOeJobs.push(data);
+    },
+  };
+  const expiryOe = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[4].id },
+    { clock: expiryOeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: expiryOeDispatcher },
+  );
+  await submitTurn(
+    organizationId,
+    expiryOe.id,
+    { examineeInput: oePrompt, timeSpentMs: 20_000 },
+    { clock: expiryOeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: expiryOeDispatcher },
+  );
+  expiryOeClock.advance(salesQuestion.timeLimitSeconds * 1000 + 1);
+  const expiredOe = await getSession(organizationId, expiryOe.id, {
+    clock: expiryOeClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: expiryOeDispatcher,
+  });
+  assert(expiredOe.status === "expired", "expiry marks the Open-Ended Session expired");
+  assert(expiredOe.attempt?.status === "scoring", "expiry with Turns creates the scoring Attempt");
+  assert(expiryOeJobs.length === 1, `expiry enqueues judging for the recorded Turn (got ${expiryOeJobs.length})`);
+
+  console.log("Stale scoring Sessions are failed by the sweep");
+  const staleJobs: JudgeJobData[] = [];
+  const staleDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      staleJobs.push(data);
+    },
+  };
+  const staleClock = makeClock("2026-02-06T09:00:00.000Z");
+  const staleSession = await startSession(
+    organizationId,
+    { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[5].id },
+    { clock: staleClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: staleDispatcher },
+  );
+  await submitTurn(
+    organizationId,
+    staleSession.id,
+    { examineeInput: oePrompt, timeSpentMs: 10_000 },
+    { clock: staleClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: staleDispatcher },
+  );
+  await finishSession(organizationId, staleSession.id, {
+    clock: staleClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: staleDispatcher,
+  });
+  assert((await getSession(organizationId, staleSession.id, { clock: staleClock.clock })).scoring, "the Session is stuck scoring before the sweep");
+  staleClock.advance(10 * 60 * 1000);
+  const swept = await sweepStaleJudging(60_000, {
+    clock: staleClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: staleDispatcher,
+  });
+  assert(swept >= 1, "the stale judging sweep finds the stuck Session");
+  const staleState = await getSession(organizationId, staleSession.id, {
+    clock: staleClock.clock,
+    agentRunner: oeAgentRunner,
+    judgeDispatcher: staleDispatcher,
+  });
+  assert(staleState.attempt?.status === "failed", "the sweep records a terminal failure on the Attempt");
+  assert(staleState.judgeStatus === "failed", "the sweep records the failure on the Session");
+  assert(staleState.scoring === false, "the swept Session is no longer scoring");
+  assert(staleJobs.length === 1, "the sweep never re-enqueues a judge job");
+
   console.log("database invariants");
   const oneActive = await db
     .select()
@@ -789,6 +1150,33 @@ async function main(): Promise<void> {
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
+}
+
+function perfectJudgeRun(question: QuestionRecord, agentOutputs: { run: number }[]): JudgeWorkerRun {
+  const outputValues: Record<string, { value: number | boolean; evidence: string }> = {};
+  const promptValues: Record<string, { value: number | boolean; evidence: string }> = {};
+  for (const field of question.fields) {
+    const target = { value: field.kind === "boolean" ? true : field.target, evidence: "recorded evidence" };
+    if (field.dimension === "output") outputValues[field.key] = target;
+    else promptValues[field.key] = target;
+  }
+  return {
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: agentOutputs.map((output) => ({
+        run: output.run,
+        outputValues,
+        promptValues,
+        judgeTokens: { input: 5, output: 5, total: 10 },
+        judgeDurationMs: 1,
+      })),
+      warnings: [],
+    },
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  };
 }
 
 async function createExaminee(

@@ -262,7 +262,16 @@ export const sessions = pgTable(
     status: text("status").notNull().default("active"),
     harnessVersion: integer("harness_version"),
     configHash: text("config_hash").notNull().default(""),
+    materialHash: text("material_hash"),
     modelId: text("model_id"),
+    /** Developer-material budgets snapshotted at start, used to score fairly later. */
+    tokenBudget: integer("token_budget"),
+    executionBudgetMs: integer("execution_budget_ms"),
+    /** Rubric/config snapshot for this Session version; judging scores against it. */
+    rubricSnapshot: text("rubric_snapshot"),
+    /** Asynchronous judging state for Open-Ended Prompt; null for synchronous types. */
+    judgeStatus: text("judge_status"),
+    judgeError: text("judge_error"),
     timeLimitSeconds: integer("time_limit_seconds").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
@@ -274,6 +283,7 @@ export const sessions = pgTable(
   (table) => [
     check("sessions_origin_check", sql`${table.origin} in ('examinee', 'preview')`),
     check("sessions_status_check", sql`${table.status} in ('active', 'finished', 'expired', 'abandoned')`),
+    check("sessions_judge_status_check", sql`${table.judgeStatus} is null or ${table.judgeStatus} in ('pending', 'completed', 'failed')`),
     // Exactly one active examinee Session per employee per Question.
     uniqueIndex("sessions_one_active_examinee")
       .on(table.organizationId, table.employeeId, table.questionId)
@@ -302,6 +312,16 @@ export const turns = pgTable(
     selectedOptions: text("selected_options"),
     status: text("status").notNull().default("complete"),
     timeSpentMs: integer("time_spent_ms"),
+    /** JSON array of per-run Agent Under Test evidence (Open-Ended Repeat Count). */
+    runsJson: text("runs_json"),
+    /** Aggregated AttemptRunResult once judging has landed (evidence projection). */
+    aggregatedJson: text("aggregated_json"),
+    agentOutput: text("agent_output"),
+    tokensJson: text("tokens_json"),
+    agentDurationMs: integer("agent_duration_ms"),
+    modelId: text("model_id"),
+    judgeDurationMs: integer("judge_duration_ms"),
+    warningsJson: text("warnings_json"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
   },
@@ -361,9 +381,12 @@ export const attempts = pgTable(
     promptText: text("prompt_text"),
     selectedOptions: text("selected_options"),
     agentOutput: text("agent_output"),
-    resultJson: text("result_json").notNull(),
+    /** Null while an Open-Ended Attempt is still in `scoring`. */
+    resultJson: text("result_json"),
+    error: text("error"),
     rubricSnapshot: text("rubric_snapshot").notNull(),
-    weightedTotal: doublePrecision("weighted_total").notNull(),
+    /** Null while an Open-Ended Attempt is still in `scoring`. */
+    weightedTotal: doublePrecision("weighted_total"),
     outputScore: doublePrecision("output_score"),
     promptScore: doublePrecision("prompt_score"),
     tokenScore: doublePrecision("token_score"),

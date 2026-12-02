@@ -3,14 +3,15 @@
  * worker request for the recorded outputs, then the frozen Repeat Count
  * aggregation.
  *
- * This is the seam the legacy single-turn evaluation/validation path uses while
- * the Session Engine is being built. The engine ticket replaces it with Session
- * Turns and queued judging; the protocol and aggregation semantics are the same.
+ * Only the legacy synchronous validation route still uses this seam; the live
+ * Open-Ended path runs through the Session Engine (`src/lib/engine/`), which
+ * executes the agent runs itself and queues judging. Queued Validation (#14)
+ * replaces the remaining caller and this module is deleted at the cutover.
  */
 
 import { buildJudgeRequest, runJudgeWorker, type JudgeAgentOutput } from "./judge";
 import type { JudgeLlmConfig, RunJudgeWorkerOptions } from "./judge";
-import { aggregateRuns, type RunAggregate } from "./repeat-count";
+import { aggregateRuns, clampRepeatCount, type RunAggregate } from "./repeat-count";
 import { runHarnessAgent } from "./harness";
 import type { Provider } from "./provider";
 import type {
@@ -44,12 +45,8 @@ export interface OpenEndedTurnRun {
   warnings: string[];
 }
 
-function clampRuns(value: number): number {
-  return Math.max(1, Math.min(Math.trunc(value) || 1, 5));
-}
-
 export async function runOpenEndedTurn(args: RunOpenEndedTurnArgs): Promise<OpenEndedTurnRun> {
-  const runs = clampRuns(args.question.nRuns);
+  const runs = clampRepeatCount(args.question.nRuns);
   const started = Date.now();
   const agentRuns: Array<JudgeAgentOutput & { tokens: TokenUsage; agentDurationMs: number; model: string }> = [];
   for (let run = 0; run < runs; run += 1) {

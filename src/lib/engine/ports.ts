@@ -1,0 +1,46 @@
+/**
+ * Injectable engine seams.
+ *
+ * The engine owns lifecycle, Events and scoring, but two things are external and
+ * must be scriptable in tests: the Agent Under Test (provider adapter) and the
+ * judge dispatch (pg-boss). Production uses the defaults; the G2 replay harness
+ * injects recorded agents and captures judge jobs so it needs no network, key or
+ * Python.
+ */
+
+import type { AgentRunResult } from "../harness";
+import type { JudgeJobData } from "../queue/judge";
+import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
+import type { Executor } from "./db";
+import type { Clock } from "./types";
+
+export interface AgentRunnerArgs {
+  question: QuestionRecord;
+  material: DeveloperMaterial;
+  /** The examinee's prompt (system role for Open-Ended parity). */
+  prompt: string;
+  testCase: DeveloperTestCase;
+  /** Zero-based Repeat Count run index. */
+  run: number;
+}
+
+export type AgentRunner = (args: AgentRunnerArgs) => Promise<AgentRunResult>;
+
+/** Enqueues a judge job inside the caller's transaction (same-transaction handoff). */
+export interface JudgeDispatcher {
+  /**
+   * Optional pre-warm (e.g. start the queue client) so the enqueue itself stays
+   * short and does not hold the Session transaction during queue startup.
+   */
+  warm?(): Promise<void>;
+  enqueue(tx: Executor, data: JudgeJobData): Promise<void>;
+}
+
+export interface EngineOptions {
+  /** Injected clock so expiry, timestamps and durations are deterministic in tests. */
+  clock?: Clock;
+  /** Overrides the provider-backed Agent Under Test (tests, G2 replay). */
+  agentRunner?: AgentRunner;
+  /** Overrides the pg-boss judge enqueue (tests, G2 replay). */
+  judgeDispatcher?: JudgeDispatcher;
+}

@@ -8,12 +8,18 @@
  * with `origin = 'preview'` and never become Attempts (ADR-0014).
  */
 
-import type { EvaluationResult, ProficiencyBand, QuestionType } from "../types";
+import type { EvaluationResult, ProficiencyBand, QuestionType, TokenUsage } from "../types";
+import type { JudgeWorkerRequest } from "../judge/protocol";
 
 export type SessionOrigin = "examinee" | "preview";
 
 /** active → finished | expired; expired with zero Turns → abandoned. */
 export type SessionStatus = "active" | "finished" | "expired" | "abandoned";
+
+/** Asynchronous judging state for Open-Ended Prompt. */
+export type JudgeStatus = "pending" | "completed" | "failed";
+
+export type AttemptStatus = "scored" | "scoring" | "failed";
 
 export type EventActor = "employee" | "admin" | "engine" | "system";
 
@@ -51,12 +57,28 @@ export interface SessionSnapshot {
   status: SessionStatus;
   harnessVersion: number | null;
   configHash: string;
+  materialHash: string | null;
   modelId: string | null;
+  tokenBudget: number | null;
+  executionBudgetMs: number | null;
+  /** Rubric/config snapshot; judging scores against this, not the live Question. */
+  rubricSnapshot: string;
+  judgeStatus: JudgeStatus | null;
+  judgeError: string | null;
   timeLimitSeconds: number;
   startedAt: string;
   endedAt: string | null;
   lastEventSeq: number;
   createdAt: string;
+}
+
+/** One Agent Under Test execution of an Open-Ended Prompt Turn. */
+export interface AgentRunEvidence {
+  run: number;
+  agentOutput: string;
+  tokens: TokenUsage;
+  agentDurationMs: number;
+  model: string;
 }
 
 export interface TurnSnapshot {
@@ -70,6 +92,16 @@ export interface TurnSnapshot {
   selectedOptions: string | null;
   status: TurnStatus;
   timeSpentMs: number | null;
+  /** JSON array of {@link AgentRunEvidence}; null for Multiple Choice. */
+  runsJson: string | null;
+  /** JSON aggregated AttemptRunResult once judging lands; null before. */
+  aggregatedJson: string | null;
+  agentOutput: string | null;
+  tokensJson: string | null;
+  agentDurationMs: number | null;
+  modelId: string | null;
+  judgeDurationMs: number | null;
+  warningsJson: string | null;
   createdAt: string;
   completedAt: string | null;
 }
@@ -81,14 +113,15 @@ export interface AttemptSnapshot {
   questionId: number;
   employeeId: number;
   sessionId: number;
-  status: "scored" | "scoring" | "failed";
+  status: AttemptStatus;
   scoredAt: string | null;
   promptText: string | null;
   selectedOptions: string | null;
   agentOutput: string | null;
-  resultJson: string;
+  resultJson: string | null;
+  error: string | null;
   rubricSnapshot: string;
-  weightedTotal: number;
+  weightedTotal: number | null;
   outputScore: number | null;
   promptScore: number | null;
   tokenScore: number | null;
@@ -119,16 +152,23 @@ export interface SessionTurnState {
   selectedOptionIds: number[];
   status: TurnStatus;
   timeSpentMs: number | null;
+  agentOutput: string | null;
+  tokens: TokenUsage | null;
+  agentDurationMs: number | null;
+  modelId: string | null;
+  judgeDurationMs: number | null;
+  warnings: string[];
   createdAt: string;
   completedAt: string | null;
 }
 
 export interface SessionAttemptState {
   id: number;
-  status: "scored" | "scoring" | "failed";
+  status: AttemptStatus;
   weightedTotal: number | null;
   band: ProficiencyBand | null;
   scoredAt: string | null;
+  error: string | null;
 }
 
 export interface SessionState {
@@ -142,7 +182,10 @@ export interface SessionState {
   employeeId: number | null;
   harnessVersion: number | null;
   configHash: string;
+  materialHash: string | null;
   modelId: string | null;
+  judgeStatus: JudgeStatus | null;
+  judgeError: string | null;
   timeLimitSeconds: number;
   startedAt: string;
   endedAt: string | null;
@@ -151,6 +194,8 @@ export interface SessionState {
   /** The stored EvaluationResult for preview and finished Sessions, if any. */
   result: EvaluationResult | null;
   attempt: SessionAttemptState | null;
+  /** True while an Open-Ended Attempt (or Preview) is still awaiting judging. */
+  scoring: boolean;
 }
 
 /** Minimal Session identity used for HTTP ownership/role checks before any mutation. */
@@ -173,7 +218,7 @@ export interface StartSessionInput {
 export interface SubmitTurnInput {
   /** Multiple Choice Selection: the chosen option ids. */
   selectedOptionIds?: number[];
-  /** Free-text input; unused by Multiple Choice but part of the frozen Turn shape. */
+  /** Open-Ended Prompt: the examinee's prompt (system role for parity). */
   examineeInput?: string | null;
   /** Client-measured writing time, clamped to the Question's time limit. */
   timeSpentMs?: number;
@@ -181,10 +226,6 @@ export interface SubmitTurnInput {
 
 /** Injected clock so expiry and timestamps are testable without sleeping. */
 export type Clock = () => string;
-
-export interface EngineOptions {
-  clock?: Clock;
-}
 
 export function defaultClock(): string {
   return new Date().toISOString();
@@ -201,6 +242,7 @@ export type SessionEngineErrorCode =
   | "SESSION_ACTIVE"
   | "UNSUPPORTED_QUESTION_TYPE"
   | "GUARDRAIL_BLOCKED"
+  | "AGENT_FAILED"
   | "EVENT_LOG_CORRUPT";
 
 export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number> = {
@@ -214,6 +256,7 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   SESSION_ACTIVE: 409,
   UNSUPPORTED_QUESTION_TYPE: 422,
   GUARDRAIL_BLOCKED: 423,
+  AGENT_FAILED: 502,
   EVENT_LOG_CORRUPT: 500,
 };
 
@@ -233,7 +276,10 @@ export class SessionEngineError extends Error {
   }
 }
 
-/** The attempt/result baseline every strategy produces at finalize. */
-export interface StrategyOutcome {
-  result: EvaluationResult;
-}
+/**
+ * A strategy finalizes either synchronously (Multiple Choice: scored result) or
+ * asynchronously (Open-Ended: create a `scoring` Attempt and enqueue the judge).
+ */
+export type StrategyOutcome =
+  | { kind: "scored"; result: EvaluationResult }
+  | { kind: "deferred"; request: JudgeWorkerRequest };

@@ -21,11 +21,15 @@ interface Props {
   multiSelect: boolean;
 }
 
-type Phase = "writing" | "running" | "result" | "error";
+type Phase = "writing" | "running" | "scoring" | "result" | "error";
 
 /** The subset of the engine Session read model this preview surface consumes. */
 interface SessionOutcomePayload {
+  id?: number;
   result: EvaluationResult | null;
+  judgeStatus?: "pending" | "completed" | "failed" | null;
+  judgeError?: string | null;
+  attempt?: { status: "scored" | "scoring" | "failed"; error?: string | null } | null;
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -49,28 +53,33 @@ const MC_STAGES = [
   },
 ];
 
-const STAGES = [
+const AGENT_STAGES = [
   {
     at: 0,
     label: "Agent Under Test is executing your prompt",
     detail: "The prompt is sent as the agent's system prompt, the assessment data as its first user message.",
   },
+];
+
+const JUDGE_STAGES = [
   {
-    at: 16,
+    at: 0,
     label: "Judge is scoring the output rubric",
     detail: "An LLM judge evaluates each rubric field and records evidence.",
   },
   {
-    at: 28,
+    at: 6,
     label: "Judge is scoring the prompt itself",
     detail: "Prompt elements (context, task, role, output format) are checked individually.",
   },
   {
-    at: 38,
+    at: 12,
     label: "Computing dimension scores",
     detail: "The shared scoring engine normalises all five dimensions and the weighted total.",
   },
 ];
+
+const JUDGE_TIMEOUT_MS = 180_000;
 
 function formatClock(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
@@ -88,6 +97,8 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState(question.timeLimitSeconds);
   const [runSeconds, setRunSeconds] = useState(0);
+  const [scoringSeconds, setScoringSeconds] = useState(0);
+  const [sessionId, setSessionId] = useState<number | null>(null);
   const startedAt = useRef<number>(Date.now());
   const submittedRef = useRef(false);
   const stateRef = useRef({ prompt, selected, phase });
@@ -127,13 +138,28 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
           setPhase("result");
           return;
         }
-        const data = await postJson<{ result: EvaluationResult }>("/api/evaluate", {
+        // Open-Ended Prompt runs through the Session Engine too: the Turn records
+        // the Agent Under Test runs, finish enqueues judging, and the result view
+        // polls until the judge result lands (no Python in the request path).
+        const started = await postJson<{ session: { id: number } }>("/api/sessions", {
           questionKey: question.key,
-          prompt,
+        });
+        setSessionId(started.session.id);
+        await postJson<unknown>(`/api/sessions/${started.session.id}/turns`, {
+          examineeInput: prompt,
           timeSpentMs: measuredTimeSpentMs,
         });
-        setResult(data.result);
-        setPhase("result");
+        const finished = await postJson<{ session: SessionOutcomePayload }>(
+          `/api/sessions/${started.session.id}/finish`,
+          {},
+        );
+        if (finished.session.result) {
+          setResult(finished.session.result);
+          setPhase("result");
+          return;
+        }
+        setScoringSeconds(0);
+        setPhase("scoring");
       } catch (caught) {
         setError((caught as Error).message);
         setPhase("error");
@@ -156,21 +182,70 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
     return () => clearInterval(interval);
   }, [phase, question.timeLimitSeconds, submit]);
 
-  // Run timer while the evaluation request is in flight.
+  // Run timer while the Agent Under Test request is in flight.
   useEffect(() => {
     if (phase !== "running") return;
     const interval = setInterval(() => setRunSeconds((value) => value + 1), 1000);
     return () => clearInterval(interval);
   }, [phase]);
 
-  const stages = isMc ? MC_STAGES : STAGES;
+  // Scoring timer while the judge result is pending.
+  useEffect(() => {
+    if (phase !== "scoring") return;
+    const interval = setInterval(() => setScoringSeconds((value) => value + 1), 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  // Poll the Session until judging lands (or terminally fails). The Attempt is in
+  // `scoring`; no values are fabricated while waiting.
+  useEffect(() => {
+    if (phase !== "scoring" || sessionId === null) return;
+    let cancelled = false;
+    const poll = async (): Promise<void> => {
+      try {
+        const response = await fetch(`/api/sessions/${sessionId}`);
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          session?: SessionOutcomePayload;
+        };
+        if (!response.ok || data.ok !== true || !data.session) return;
+        const session = data.session;
+        if (session.result) {
+          setResult(session.result);
+          setPhase("result");
+          return;
+        }
+        if (session.judgeStatus === "failed" || session.attempt?.status === "failed") {
+          setError(session.judgeError ?? session.attempt?.error ?? "Judging failed.");
+          setPhase("error");
+        }
+      } catch {
+        // Transient network errors keep polling until the deadline.
+      }
+    };
+    void poll();
+    const interval = setInterval(() => void poll(), 2_000);
+    const deadline = setTimeout(() => {
+      if (cancelled) return;
+      setError("Judging is taking longer than expected. Your Session is saved; ask an admin to check the judging worker.");
+      setPhase("error");
+    }, JUDGE_TIMEOUT_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      clearTimeout(deadline);
+    };
+  }, [phase, sessionId]);
+
+  const stages = isMc ? MC_STAGES : phase === "scoring" ? JUDGE_STAGES : AGENT_STAGES;
   const activeStage = useMemo(() => {
+    const elapsed = phase === "scoring" ? scoringSeconds : runSeconds;
     let index = 0;
     stages.forEach((stage, stageIndex) => {
-      if (runSeconds >= stage.at) index = stageIndex;
+      if (elapsed >= stage.at) index = stageIndex;
     });
     return index;
-  }, [runSeconds, stages]);
+  }, [phase, runSeconds, scoringSeconds, stages]);
 
   const toggleOption = (id: number) => {
     if (phase !== "writing") return;
@@ -323,14 +398,16 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
               )
             ) : null}
 
-            {phase === "running" ? (
+            {phase === "running" || phase === "scoring" ? (
               <div className="space-y-4" aria-live="polite">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                     <span className={`h-[6px] w-[6px] ${urgent ? "bg-signal" : "bg-measure"} pulse-mark`} />
-                    Measuring response
+                    {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
                   </span>
-                  <span className="font-mono text-[12px] tabular-nums text-muted">{runSeconds}s</span>
+                  <span className="font-mono text-[12px] tabular-nums text-muted">
+                    {phase === "scoring" ? scoringSeconds : runSeconds}s
+                  </span>
                 </div>
                 <div className="h-[2px] w-full overflow-hidden bg-rule">
                   <div className="measure-sweep h-full bg-measure" />
@@ -372,7 +449,9 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
                   })}
                 </div>
                 <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
-                  Usually 20–60 seconds · repeated runs are served from cache
+                  {phase === "scoring"
+                    ? "The judge runs in the worker process; this view updates when the score lands."
+                    : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
                 </p>
               </div>
             ) : null}

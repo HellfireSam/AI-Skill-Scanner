@@ -20,6 +20,7 @@ import next from "next";
 import { closeDb } from "../src/lib/db/client";
 import { loadServerConfig } from "../src/lib/db/config";
 import { createLogger } from "../src/lib/logging";
+import { closeQueueClient } from "../src/lib/queue/client";
 
 async function main(): Promise<void> {
   const config = loadServerConfig();
@@ -50,6 +51,9 @@ async function main(): Promise<void> {
     }, 20_000);
     server.close(async (error) => {
       try {
+        // The web process owns a producer-side queue client for transactional
+        // judge enqueue; drain it before the database pool.
+        await closeQueueClient();
         await closeDb();
       } catch (closeError) {
         logger.error("web database pool close failed", { error: closeError });

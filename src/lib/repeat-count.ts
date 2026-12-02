@@ -40,6 +40,11 @@ export interface RunAggregate {
   [key: string]: unknown;
 }
 
+/** Question.n_runs is 1–5; clamping lives here so every caller agrees. */
+export function clampRepeatCount(value: number): number {
+  return Math.max(1, Math.min(Math.trunc(value) || 1, 5));
+}
+
 export class RepeatCountAggregationError extends Error {
   constructor(message: string) {
     super(message);

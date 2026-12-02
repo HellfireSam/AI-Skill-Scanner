@@ -8,7 +8,7 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
@@ -766,7 +766,16 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
     .innerJoin(functions, eq(functions.id, questions.functionId))
-    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(questions.organizationId, organizationId),
+        // Only scored Attempts enter analytics; `scoring`/`failed` Open-Ended
+        // Attempts have no Weighted Total and must not fabricate one.
+        eq(attempts.status, "scored"),
+        isNotNull(attempts.weightedTotal),
+      ),
+    )
     .orderBy(asc(attempts.createdAt));
   return rows.map((row) => ({
     functionSlug: row.functionSlug,
@@ -775,7 +784,7 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
     type: row.type as QuestionType,
-    weightedTotal: row.weightedTotal,
+    weightedTotal: row.weightedTotal as number,
     outputScore: row.outputScore,
     promptScore: row.promptScore,
     tokenScore: row.tokenScore,

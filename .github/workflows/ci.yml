@@ -103,6 +103,11 @@ jobs:
       - name: Session Engine test
         run: npm run test:engine
 
+      # G2: replay the whole committed fixture bundle (Attempts + Validations)
+      # through the engine and compare to the frozen oracle — offline.
+      - name: G2 engine fixture parity
+        run: npm run test:engine-parity
+
       # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
       - name: Queue integration test
         run: npm run test:queue

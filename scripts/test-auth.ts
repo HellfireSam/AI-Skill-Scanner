@@ -29,7 +29,6 @@ import { POST as createQuestionRoute } from "../src/app/api/questions/route";
 import { DELETE as deleteQuestionRoute, PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
 import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/route";
 import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
-import { POST as evaluateRoute } from "../src/app/api/evaluate/route";
 import { POST as validateRoute } from "../src/app/api/questions/[key]/validate/route";
 import { GET as healthRoute } from "../src/app/api/health/route";
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
@@ -126,7 +125,6 @@ async function main(): Promise<void> {
   assert((await body(anonymousSession)).code === "UNAUTHENTICATED", "the 401 carries the UNAUTHENTICATED code");
   const anonymousCreate = await createQuestionRoute(jsonRequest(null, questionBody(1, "Nope")));
   assert(anonymousCreate.status === 401, "creating a question without a cookie is 401");
-  assert((await evaluateRoute(jsonRequest(null, { questionKey: "x" }))).status === 401, "the legacy evaluate route is 401 unauth");
   const anonymousEmployee = await createEmployeeRoute(jsonRequest(null, { name: "X", email: "x@y.z", functionId: 1 }));
   assert(anonymousEmployee.status === 401, "creating an employee without a cookie is 401");
   const anonymousDelete = await deleteQuestionRoute(new Request(`${BASE}/api/questions/x`, { method: "DELETE" }), {

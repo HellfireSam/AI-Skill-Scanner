@@ -7,8 +7,8 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | Gate | What it proves | Status |
 |---|---|---|
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
-| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands with #12 |
-| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice** (`test:engine`); Open-Ended and Conversation projections join with #12/#16 |
+| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
+| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice and judged Open-Ended** (`test:engine`, `test:engine-parity`); Conversation projections join with #16 |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
 | **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover (#15) |
@@ -65,6 +65,39 @@ If the fixture bundle changes (for example after re-running `npm run fixtures:ge
 - **Parity is byte equality, not a tolerance window.** Scores, bands and validation outcomes must match exactly.
 - **The oracle is the safety net, not the unit tests.** `test:scoring` and `test:questions` cover pure functions; only G2 covers the end-to-end scoring path.
 
+## G2 — Session Engine fixture parity
+
+```bash
+npm run test:engine-parity
+```
+
+Replays the whole committed fixture bundle through the Session Engine and asserts
+byte equality with the frozen oracle, with **no network, no provider key and no
+Python** (`fetch` is blocked, `PATH` is emptied, provider config is injected, the
+judge is scripted and the queue is never started):
+
+- **12 Attempt fixtures:** starts a real Open-Ended examinee Session, runs the
+  recorded Agent Under Test outputs through an injected `agentRunner` (including
+  the finance Question's Repeat Count of 2, with a deliberately non-degenerate
+  per-run split so a broken sum/mean aggregation fails the replay), finishes into
+  a `scoring` Attempt, captures the queued judge request, records
+  `judging_started`, and applies the recorded judgement through
+  `applyJudgeOutcome`. Dimension Scores, Weighted Totals, bands, field evidence,
+  tokens, duration, model, time spent and warnings all match the oracle.
+- **G3 on judged data:** each judged Session's projection (Session + Turn +
+  Attempt, including the judging evidence) is dropped and rebuilt from its Event
+  log to identical state.
+- **1 Preview Session** replayed through the same async path: the result lands on
+  the Session and no Attempt is created.
+- **Both Validation fixtures:** recorded per-case judgements are scored through
+  the engine's field-scoring path and match the oracle's cases and pass/fail
+  outcome (the queued validation job in #14 reuses the same field scoring).
+- **Warning-order edge cases (2):** the missing-judgement and pipeline-warning
+  cases are passed through the engine scoring copy and match the oracle warnings,
+  dimensions and field results.
+- **Repeat Count cases (9):** every frozen aggregation case is replayed through
+  the engine aggregation and matches the oracle byte-for-byte.
+
 ## Session Engine and G3 projection rebuild
 
 ```bash
@@ -96,11 +129,18 @@ that drives the engine facade and the authenticated HTTP boundary:
   correct/wrong/extra selection, multi-select all/partial/negative/all-options, empty
   selection, and the Time Spent endpoints. The offline `test:parity` check also
   reproduces that bundle from the legacy scorer.
+- **Open-Ended async judging:** the engine runs the Agent Under Test through the
+  provider seam, records `model_request`/`model_response`/`usage` Events, finishes
+  into a `scoring` Attempt and dispatches the judge job in the same transaction; a
+  dispatcher failure rolls the whole finish back. `applyJudgeOutcome` produces the
+  scored result through the moved scoring math (idempotently); the Repeat Count
+  aggregation sums tokens and means durations across runs; `applyJudgeFailure`
+  records a terminal failure instead of stranding the Attempt; a late success
+  cannot overwrite a terminal failure.
 - **HTTP boundary:** `/api/sessions`, `/api/sessions/[id]`, `/api/sessions/[id]/turns`
   and `/api/sessions/[id]/finish` return `401` unauthenticated, bind examinee Sessions to
   the signed-in Employee, reject a second active Session with `409 SESSION_ACTIVE`, return
-  `403` for a colleague's Session and `404` for another tenant's Question or Session, and
-  the legacy `POST /api/evaluate` refuses Multiple Choice with `USE_SESSION_ENDPOINT`.
+  `403` for a colleague's Session and `404` for another tenant's Question or Session.
 
 ## Postgres persistence foundation
 
@@ -167,7 +207,11 @@ Two parts, no public network and no provider key:
   (retries, backoff, hard timeout, dead-letter), a job consumed end to end by the
   **real Python worker**, idempotent enqueue per Session/Turn, retry-to-success,
   dead-letter visibility with the payload intact, and in-process replay of a
-  dead-lettered job from its recorded evidence. Retry, poison and concurrency
+  dead-lettered job from its recorded evidence. It also proves judge enqueue is
+  **atomic with the engine transaction** (a committed job is visible; a rolled-back
+  transaction leaves none), that the queued payload never stores the provider
+  credential (the worker rehydrates it), and that the terminal-failure hook fires
+  exactly once after the configured retries. Retry, poison and concurrency
   semantics use a scripted runner; the provider/judge path uses the real worker.
 
 `npm run judge:replay -- --job <id>` re-enqueues a specific job; `--file <path>`
@@ -224,8 +268,8 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
-      → test:provider → build → db:migrate → test:boot → test:db → test:persistence → test:queue
-      → test:auth → test:judge
+      → test:provider → build → db:migrate → test:boot → test:db → test:persistence
+      → test:engine → test:engine-parity → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the

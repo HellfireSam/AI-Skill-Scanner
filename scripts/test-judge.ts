@@ -18,6 +18,8 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../src/lib/db/schema";
 import { PgBoss } from "pg-boss";
 import { closeDb, getPool } from "../src/lib/db/client";
 import { runJudgeWorker, JudgeWorkerError } from "../src/lib/judge/worker";
@@ -31,6 +33,7 @@ import {
   registerJudgeHandler,
   replayJudgeJob,
   sendJudgeJob,
+  sendJudgeJobInTransaction,
   type JudgeJobData,
   type JudgeRunner,
 } from "../src/lib/queue/judge";
@@ -506,6 +509,10 @@ async function partB(): Promise<void> {
 
     console.log("consume and complete with the real Python worker");
     await registerJudgeHandler(boss, logger);
+    // The payload is persisted without the provider credential; the worker
+    // rehydrates it from its own environment.
+    const previousApiKey = process.env.LLM_API_KEY;
+    process.env.LLM_API_KEY = "stub-key";
     const realId = await sendJudgeJob(boss, jobData("real-python", "success", 1, 1, stub.baseUrl));
     const realCompleted = await waitFor(
       async () => {
@@ -515,9 +522,24 @@ async function partB(): Promise<void> {
       30_000,
     );
     assert(realCompleted !== null, "the judge queue runs the real Python worker end to end");
+    assert(
+      realCompleted?.data.request.llm.apiKey === "",
+      "the queued judge payload never stores the provider credential",
+    );
+    if (previousApiKey === undefined) delete process.env.LLM_API_KEY;
+    else process.env.LLM_API_KEY = previousApiKey;
 
     await boss.offWork(JUDGE_JOB);
-    await registerJudgeHandler(boss, logger, { runner });
+    const startedOrder: string[] = [];
+    await registerJudgeHandler(boss, logger, {
+      runner: async (request) => {
+        startedOrder.push("runner");
+        return runner(request);
+      },
+      onStarted: async () => {
+        startedOrder.push("started");
+      },
+    });
     const successId = await sendJudgeJob(boss, jobData("success", "success", 1, 2));
     const completed = await waitFor(
       async () => {
@@ -527,6 +549,10 @@ async function partB(): Promise<void> {
       20_000,
     );
     assert(completed !== null, "the worker consumes and completes a scripted judge job");
+    assert(
+      startedOrder[0] === "started" && startedOrder[1] === "runner",
+      "the judging_started hook fires before the judge runs",
+    );
 
     console.log("retry with backoff until success");
     const retryId = await sendJudgeJob(boss, jobData("retry", "retry", 2, 1));
@@ -573,6 +599,68 @@ async function partB(): Promise<void> {
     assert(replay.run?.response.ok === true, "a dead-lettered job can be replayed in-process from its recorded payload");
     const replaySource = await findJudgeJob(boss, deadLettered?.id as string);
     assert(replaySource !== null && replaySource.state !== "completed", "replaying does not mutate the original evidence");
+
+    console.log("judge enqueue is atomic with the engine transaction");
+    const client = await getPool().connect();
+    try {
+      const db = drizzle(client, { schema });
+      let committedJobId: string | null = null;
+      await db.transaction(async (tx) => {
+        committedJobId = await sendJudgeJobInTransaction(boss, tx, jobData("tx-commit", "success", 88, 1));
+      });
+      assert(typeof committedJobId === "string", "a judge job can be enqueued inside the engine transaction");
+      assert(
+        committedJobId !== null && (await findJudgeJob(boss, committedJobId)) !== null,
+        "the job is visible only after the transaction commits",
+      );
+
+      const beforeRollback = (await boss.findJobs<JudgeJobData>(JUDGE_JOB)).length;
+      let rolledBackId: string | null = null;
+      let rolledBack = false;
+      try {
+        await db.transaction(async (tx) => {
+          rolledBackId = await sendJudgeJobInTransaction(boss, tx, jobData("tx-rollback", "success", 89, 1));
+          throw new Error("force rollback");
+        });
+      } catch (error) {
+        rolledBack = (error as Error).message === "force rollback";
+      }
+      assert(rolledBack, "the application error propagates out of the shared transaction");
+      assert(
+        (await boss.findJobs<JudgeJobData>(JUDGE_JOB)).length === beforeRollback,
+        "a rolled-back transaction leaves no judge job behind",
+      );
+      assert(
+        rolledBackId === null || (await findJudgeJob(boss, rolledBackId)) === null,
+        "the rolled-back judge job is not visible in the queue",
+      );
+    } finally {
+      client.release();
+    }
+
+    console.log("terminal judge failure is recorded after retries");
+    await boss.offWork(JUDGE_JOB);
+    const terminalFailures: string[] = [];
+    await registerJudgeHandler(boss, logger, {
+      runner: async () => {
+        throw new Error("judge model unavailable");
+      },
+      onTerminalFailure: async (_metadata, error) => {
+        terminalFailures.push(error.message);
+      },
+    });
+    const terminalId = await sendJudgeJob(boss, jobData("terminal", "terminal", 77, 1));
+    await waitFor(async () => (terminalFailures.length > 0 ? terminalFailures : null), 30_000);
+    assert(terminalFailures.length === 1, "the terminal failure hook fires exactly once after the retries");
+    assert(terminalFailures[0] === "judge model unavailable", "the terminal failure carries the judge error");
+    const terminalStored = await waitFor(
+      async () => {
+        const stored = terminalId ? await findJudgeJob(boss, terminalId) : null;
+        return stored?.state === "failed" ? stored : null;
+      },
+      20_000,
+    );
+    assert(terminalStored !== null, "the exhausted job is failed after its retries");
   } finally {
     await boss.stop({ graceful: false });
     await stub.close();

@@ -1,3 +1,11 @@
+/**
+ * Golden-answer validation logic kept for the queued Validation job (#14).
+ *
+ * No request calls this module: ticket #12 removed the synchronous validation
+ * route so Python never runs in-request. #14 turns this into a pg-boss producer
+ * plus worker application, exactly like live judging.
+ */
+
 import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { validations } from "./db/schema";

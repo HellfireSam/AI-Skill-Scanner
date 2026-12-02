@@ -94,7 +94,9 @@ leak into the log store through our own log calls.
 The `worker` process consumes the `judge.run` queue and invokes the Python 3
 judge-only worker (`workers/judge/main.py`) for each job. The worker never runs
 the Agent Under Test: the engine records the agent output(s), and the judge
-returns rubric values and evidence over protocol version 2.
+returns rubric values and evidence over protocol version 2. The web process
+enqueues the job inside the same Postgres transaction that creates the `scoring`
+Attempt (pg-boss `db` option), so a judge job is never orphaned from its Session.
 
 - **Material:** `questions/<question-key>/` (manifest, `harness.json`, `judge.py`,
   cases). It is baked into the image; a change requires a rebuild and a
@@ -103,10 +105,19 @@ returns rubric values and evidence over protocol version 2.
   (`JUDGE_RETRY_LIMIT`, `JUDGE_RETRY_DELAY_SECONDS`) and are killed at
   `JUDGE_TIMEOUT_SECONDS`. Jobs are idempotent per Session/Turn via a `stately`
   singleton key.
+- **Result application:** the worker records `judging_started` before invoking the
+  judge, then applies a successful result through the engine's scoring path
+  (`judging_completed`, the Attempt and Session updated). A job that exhausts its
+  retries records a terminal failure on the Attempt instead of leaving it in
+  `scoring` forever, and the worker also sweeps Sessions still `pending` past twice
+  the judge timeout so hard-killed or lost jobs are failed too.
+- **Credential hygiene:** queued payloads never contain `LLM_API_KEY`; the worker
+  rehydrates it from its own environment.
 - **Dead letters:** a poison job is copied to `judge.run.dlq` with the complete
   payload. Replay it with
   `npm run judge:replay -- --job <id>` (re-enqueue) or add `--now` to re-run the
-  recorded payload in-process and print the result.
+  recorded payload in-process and print the result; replaying an already-judged
+  Session is a no-op.
 - **No provider key is needed for the queue tests**; `npm run test:judge` uses a
   local OpenAI-compatible stub and `_test` Postgres.
 
@@ -139,16 +150,20 @@ Never edit a migration that has shipped; add a new one.
 On `SIGTERM`/`SIGINT` the worker stops accepting jobs, waits for the in-flight batch
 (`boss.stop({ graceful: true })`), closes the queue pool and the app pool, and exits
 `0`. The web process (`scripts/web.ts`) stops accepting connections, drains
-in-flight requests, closes the Postgres pool and exits `0`. Both have a 20-second
-hard deadline so a rollout cannot hang on one process. `npm run web` and
-`npm run worker` run the same wrappers on the host.
+in-flight requests, closes its producer-side queue client (started lazily for
+transactional judge enqueue), closes the Postgres pool and exits `0`. Both have a
+20-second hard deadline so a rollout cannot hang on one process. `npm run web`
+and `npm run worker` run the same wrappers on the host.
 
 ## Queue operations
 
 pg-boss keeps its state in the `pgboss` schema of `DATABASE_URL` — separate from
-the app tables, so app migrations never touch queue state. The worker creates and
-migrates that schema on first start, so the database role needs `CREATE` on the
-database (or pre-create the `pgboss` schema) in a locked-down deployment.
+the app tables, so app migrations never touch queue state. Both the worker (consumer)
+and the web process (producer, lazily started for transactional judge enqueue)
+create and migrate that schema on first start, so the database role needs
+`CREATE` on the database (or pre-create the `pgboss` schema and its queues) in a
+locked-down deployment. Do not scale beyond one web replica until the queue
+producer path has been load-tested.
 
 - The demo queue `demo.echo` has `retryLimit: 2`, exponential backoff and a dead
   letter queue `demo.echo.dlq`; `npm run test:queue` proves enqueue → consume →

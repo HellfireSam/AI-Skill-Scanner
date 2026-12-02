@@ -8,7 +8,24 @@
 
 import type { attempts } from "../db/schema";
 import type { Dimension, EvaluationResult, QuestionRecord } from "../types";
-import type { SessionSnapshot } from "./types";
+import type { SessionSnapshot, TurnSnapshot } from "./types";
+
+/** The single rubric/config snapshot shape for a Session version (invariant 8). */
+export function buildRubricSnapshot(
+  question: QuestionRecord,
+  session: Pick<SessionSnapshot, "materialHash" | "harnessVersion" | "modelId">,
+): string {
+  return JSON.stringify({
+    configHash: question.configHash,
+    materialHash: session.materialHash,
+    harnessVersion: session.harnessVersion,
+    modelId: session.modelId,
+    dimensionWeights: question.dimensionWeights,
+    fields: question.fields,
+    answerKey: question.options.filter((option) => option.isCorrect).map((option) => option.id),
+    questionType: question.type,
+  });
+}
 import { SessionEngineError } from "./types";
 
 /** Multiple Choice selections are stored as a JSON array of option ids. */
@@ -30,6 +47,62 @@ function dimensionScore(result: EvaluationResult, dimension: Dimension): number 
   return result.dimensions.find((entry) => entry.dimension === dimension)?.score ?? null;
 }
 
+/** The eight stored score columns for a scored Attempt. */
+export function scoringColumns(result: EvaluationResult): {
+  weightedTotal: number;
+  outputScore: number | null;
+  promptScore: number | null;
+  tokenScore: number | null;
+  timeScore: number | null;
+  executionScore: number | null;
+} {
+  return {
+    weightedTotal: result.weightedTotal ?? 0,
+    outputScore: dimensionScore(result, "output"),
+    promptScore: dimensionScore(result, "prompt"),
+    tokenScore: dimensionScore(result, "token_efficiency"),
+    timeScore: dimensionScore(result, "time_spent"),
+    executionScore: dimensionScore(result, "execution_time"),
+  };
+}
+
+/**
+ * The Attempt row created at finish for asynchronously judged types: it exists in
+ * `scoring` with no result (the result is never fabricated before judging lands).
+ */
+export function scoringAttemptInsertValues(args: {
+  question: QuestionRecord;
+  session: SessionSnapshot;
+  turn: TurnSnapshot;
+  now: string;
+}): typeof attempts.$inferInsert {
+  const { question, session, turn, now } = args;
+  if (session.employeeId === null) {
+    throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
+  }
+  return {
+    organizationId: session.organizationId,
+    questionId: question.id,
+    employeeId: session.employeeId,
+    sessionId: session.id,
+    status: "scoring",
+    scoredAt: null,
+    promptText: turn.examineeInput,
+    selectedOptions: null,
+    agentOutput: null,
+    resultJson: null,
+    error: null,
+    rubricSnapshot: session.rubricSnapshot,
+    weightedTotal: null,
+    outputScore: null,
+    promptScore: null,
+    tokenScore: null,
+    timeScore: null,
+    executionScore: null,
+    createdAt: now,
+  };
+}
+
 /** The complete Attempt row for a finished examinee Session. */
 export function attemptInsertValues(args: {
   question: QuestionRecord;
@@ -41,7 +114,6 @@ export function attemptInsertValues(args: {
   if (session.employeeId === null) {
     throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
   }
-  const answerKey = question.options.filter((option) => option.isCorrect).map((option) => option.id);
   return {
     organizationId: session.organizationId,
     questionId: question.id,
@@ -53,18 +125,8 @@ export function attemptInsertValues(args: {
     selectedOptions: result.mc ? encodeSelectedOptionIds(result.mc.selectedOptionIds) : null,
     agentOutput: result.agentOutput,
     resultJson: JSON.stringify(result),
-    rubricSnapshot: JSON.stringify({
-      configHash: question.configHash,
-      dimensionWeights: question.dimensionWeights,
-      answerKey,
-      questionType: question.type,
-    }),
-    weightedTotal: result.weightedTotal ?? 0,
-    outputScore: dimensionScore(result, "output"),
-    promptScore: dimensionScore(result, "prompt"),
-    tokenScore: dimensionScore(result, "token_efficiency"),
-    timeScore: dimensionScore(result, "time_spent"),
-    executionScore: dimensionScore(result, "execution_time"),
+    rubricSnapshot: session.rubricSnapshot,
+    ...scoringColumns(result),
     createdAt: now,
   };
 }

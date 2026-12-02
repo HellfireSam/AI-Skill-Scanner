@@ -1,9 +1,10 @@
 /**
- * Judging helpers used by the bridging evaluation path and the queue handler.
+ * Judging helpers used by the Session Engine's asynchronous path and the queue
+ * handler, plus the legacy synchronous validation route until #14 moves it.
  *
- * The Session Engine's async judging lands with its own ticket; until then the
- * legacy Open-Ended evaluation/validation path uses these same protocol v2
- * helpers, so the worker contract is exercised by every judge call.
+ * Queued requests never carry the provider credential (see
+ * `sanitizeJudgeRequest`/`hydrateJudgeRequest`); the worker rehydrates it from
+ * its own environment.
  */
 
 import { getLlmConfig } from "../env";
@@ -32,11 +33,21 @@ export interface BuildJudgeRequestArgs {
   promptFields: RubricField[];
   /** Overrides the environment provider configuration (tests, fixtures). */
   llm?: Partial<JudgeLlmConfig>;
+  /**
+   * Set false when a request is persisted in a queue payload: the worker
+   * rehydrates the credential from its own environment, so provider secrets are
+   * never written to the database.
+   */
+  includeApiKey?: boolean;
 }
 
-function llmConfig(overrides: Partial<JudgeLlmConfig> | undefined, runs: number): JudgeLlmConfig {
+function llmConfig(
+  overrides: Partial<JudgeLlmConfig> | undefined,
+  runs: number,
+  includeApiKey: boolean,
+): JudgeLlmConfig {
   const env = getLlmConfig();
-  return {
+  const config: JudgeLlmConfig = {
     baseUrl: env.baseUrl,
     apiKey: env.apiKey,
     model: env.model,
@@ -48,6 +59,19 @@ function llmConfig(overrides: Partial<JudgeLlmConfig> | undefined, runs: number)
     timeoutMs: env.timeoutMs,
     ...overrides,
   };
+  if (!includeApiKey) config.apiKey = "";
+  return config;
+}
+
+/** Removes queued provider credentials; the worker rehydrates them at execution. */
+export function sanitizeJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRequest {
+  return { ...request, llm: { ...request.llm, apiKey: "" } };
+}
+
+/** Fills a queued request's provider credential from this process's environment. */
+export function hydrateJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRequest {
+  if (request.llm.apiKey) return request;
+  return { ...request, llm: { ...request.llm, apiKey: getLlmConfig().apiKey } };
 }
 
 export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerRequest {
@@ -80,6 +104,6 @@ export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerReque
         target: field.target,
         weight: field.weight,
       })),
-    llm: llmConfig(args.llm, args.agentOutputs.length),
+    llm: llmConfig(args.llm, args.agentOutputs.length, args.includeApiKey !== false),
   };
 }

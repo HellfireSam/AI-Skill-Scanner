@@ -21,6 +21,7 @@ import { closeDb } from "../src/lib/db/client";
 import { loadServerConfig } from "../src/lib/db/config";
 import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
+import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
 import { JUDGE_JOB, registerJudgeHandler } from "../src/lib/queue/judge";
 
 let logger = createLogger({ component: "worker" });
@@ -63,10 +64,38 @@ async function main(): Promise<void> {
 
   await boss.start();
   await registerDemoHandler(boss, logger.child({ queue: DEMO_JOB }));
-  await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }));
+  await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }), {
+    // Judging is asynchronous: the worker applies the result through the engine's
+    // scoring math and records judging Events; a terminal failure is recorded
+    // instead of stranding the Attempt in `scoring`.
+    onStarted: async (metadata) => {
+      if (metadata.sessionId === undefined) return;
+      await beginJudging(metadata);
+    },
+    onOutcome: async (metadata, _request, result) => {
+      if (metadata.sessionId === undefined) return; // validation/one-off jobs have no Session
+      await applyJudgeOutcome(metadata, result);
+    },
+    onTerminalFailure: async (metadata, error) => {
+      if (metadata.sessionId === undefined) return;
+      await applyJudgeFailure(metadata, error);
+    },
+  });
   logger.info("judge worker registered", { queue: JUDGE_JOB });
   healthy = true;
   logger.info("worker ready", { jobs: [DEMO_JOB, JUDGE_JOB], healthPort });
+
+  // A hard-killed or lost judge job never reaches the handler's catch. Sweep
+  // Sessions stuck in `scoring` so they get a recorded terminal failure.
+  const staleAfterMs = Math.max(config.judgeTimeoutSeconds * 2_000, 120_000);
+  const sweep = setInterval(() => {
+    void sweepStaleJudging(staleAfterMs)
+      .then((failedCount) => {
+        if (failedCount > 0) logger.warn("stale judging sessions failed", { failedCount, staleAfterMs });
+      })
+      .catch((error: unknown) => logger.error("stale judging sweep failed", { error }));
+  }, 60_000);
+  sweep.unref();
 
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -79,6 +108,7 @@ async function main(): Promise<void> {
       process.exit(1);
     }, 20_000);
     try {
+      clearInterval(sweep);
       health.close();
       await boss.stop({ close: true, graceful: true, timeout: 15_000 });
       await closeDb();

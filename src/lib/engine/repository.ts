@@ -7,7 +7,7 @@
  * and by the projection rebuild.
  */
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { attempts, questions, sessions, turns } from "../db/schema";
 import type { AttemptRow, SessionRow, TurnRow } from "../db/schema";
 import type { QuestionType } from "../types";
@@ -123,7 +123,13 @@ export async function insertSessionProjection(
       status: snapshot.status,
       harnessVersion: snapshot.harnessVersion,
       configHash: snapshot.configHash,
+      materialHash: snapshot.materialHash,
       modelId: snapshot.modelId,
+      tokenBudget: snapshot.tokenBudget,
+      executionBudgetMs: snapshot.executionBudgetMs,
+      rubricSnapshot: snapshot.rubricSnapshot,
+      judgeStatus: snapshot.judgeStatus,
+      judgeError: snapshot.judgeError,
       timeLimitSeconds: snapshot.timeLimitSeconds,
       startedAt: snapshot.startedAt,
       endedAt: snapshot.endedAt,
@@ -143,7 +149,13 @@ export type SessionProjectionPatch = Partial<
     | "status"
     | "harnessVersion"
     | "configHash"
+    | "materialHash"
     | "modelId"
+    | "tokenBudget"
+    | "executionBudgetMs"
+    | "rubricSnapshot"
+    | "judgeStatus"
+    | "judgeError"
     | "timeLimitSeconds"
     | "startedAt"
     | "endedAt"
@@ -178,6 +190,42 @@ export async function insertTurn(executor: Executor, values: typeof turns.$infer
   return row;
 }
 
+/** Sessions whose judge result never landed (worker crash, hard timeout). */
+export async function listStalePendingSessions(
+  executor: Executor,
+  endedBefore: string,
+): Promise<{ id: number; organizationId: number; questionKey?: string }[]> {
+  const rows = await executor
+    .select({
+      id: sessions.id,
+      organizationId: sessions.organizationId,
+      questionKey: questions.key,
+    })
+    .from(sessions)
+    .innerJoin(questions, eq(questions.id, sessions.questionId))
+    .where(
+      and(
+        eq(sessions.judgeStatus, "pending"),
+        isNotNull(sessions.endedAt),
+        lt(sessions.endedAt, endedBefore),
+      ),
+    );
+  return rows.map((row) => ({ id: row.id, organizationId: row.organizationId, questionKey: row.questionKey }));
+}
+
+export async function findAttemptById(
+  executor: Executor,
+  organizationId: number,
+  attemptId: number,
+): Promise<AttemptRow | null> {
+  const rows = await executor
+    .select()
+    .from(attempts)
+    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.id, attemptId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function findAttemptBySession(
   executor: Executor,
   organizationId: number,
@@ -194,6 +242,63 @@ export async function findAttemptBySession(
 export async function insertAttempt(executor: Executor, values: typeof attempts.$inferInsert): Promise<AttemptRow> {
   const [row] = await executor.insert(attempts).values(values).returning();
   return row;
+}
+
+export type AttemptProjectionPatch = Partial<
+  Pick<
+    typeof attempts.$inferInsert,
+    | "status"
+    | "scoredAt"
+    | "promptText"
+    | "selectedOptions"
+    | "agentOutput"
+    | "resultJson"
+    | "error"
+    | "weightedTotal"
+    | "outputScore"
+    | "promptScore"
+    | "tokenScore"
+    | "timeScore"
+    | "executionScore"
+  >
+>;
+
+export async function updateAttemptProjection(
+  executor: Executor,
+  organizationId: number,
+  attemptId: number,
+  patch: AttemptProjectionPatch,
+): Promise<void> {
+  await executor
+    .update(attempts)
+    .set(patch)
+    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.id, attemptId)));
+}
+
+export type TurnProjectionPatch = Partial<
+  Pick<
+    typeof turns.$inferInsert,
+    | "status"
+    | "agentOutput"
+    | "aggregatedJson"
+    | "tokensJson"
+    | "agentDurationMs"
+    | "modelId"
+    | "judgeDurationMs"
+    | "warningsJson"
+  >
+>;
+
+export async function updateTurnProjection(
+  executor: Executor,
+  organizationId: number,
+  turnId: number,
+  patch: TurnProjectionPatch,
+): Promise<void> {
+  await executor
+    .update(turns)
+    .set(patch)
+    .where(and(eq(turns.organizationId, organizationId), eq(turns.id, turnId)));
 }
 
 /** Drops the mutable Session projections (not the Event log) before a rebuild. */
