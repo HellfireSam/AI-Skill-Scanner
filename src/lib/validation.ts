@@ -18,7 +18,7 @@ import { computeConfigHash, insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
 import { materialGate } from "./readiness";
 import { aggregateFields, fieldResultsFor } from "./scoring";
-import { allFieldsFullMarks } from "./evaluation";
+import { allFieldsFullMarks } from "./scoring";
 import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
 import type {

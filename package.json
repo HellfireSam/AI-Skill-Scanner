@@ -31,6 +31,9 @@
     "test:provider": "tsx scripts/test-provider.ts",
     "test:boot": "tsx scripts/test-boot.ts",
     "typecheck": "tsc --noEmit",
+    "prebuild": "npm run guard:legacy",
+    "guard:legacy": "tsx scripts/guard-legacy.ts",
+    "test:legacy": "tsx scripts/test-legacy-guard.ts",
     "test:auth": "tsx scripts/test-auth.ts",
     "test:judge": "tsx scripts/test-judge.ts",
     "judge:replay": "tsx scripts/replay-judge.ts"

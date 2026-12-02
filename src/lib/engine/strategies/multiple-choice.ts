@@ -1,6 +1,6 @@
 /** Multiple Choice Selection: synchronous, deterministic answer-key scoring. */
 
-import { scoreMultipleChoice } from "../../evaluation";
+import { scoreMultipleChoice } from "../multiple-choice-scoring";
 import { decodeSelectedOptionIds } from "../attempts";
 import { SessionEngineError } from "../types";
 import type { QuestionStrategy } from "./types";

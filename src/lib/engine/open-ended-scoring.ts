@@ -3,9 +3,8 @@
  *
  * This is the legacy scoring math moved rather than rewritten: five Dimensions,
  * applicable weights, field scores, weight renormalisation over surviving
- * dimensions, Weighted Total and Proficiency Bands. `src/lib/evaluation.ts`
- * delegates to it so the frozen oracle, the demo seed and the engine all run the
- * same implementation.
+ * dimensions, Weighted Total and Proficiency Bands. The frozen oracle keeps an
+ * independent reference under `scripts/parity/legacy-scoring.ts`.
  *
  * The same module aggregates N judged Repeat Count runs into the recorded
  * `AttemptRunResult` the scorer consumes (ADR-0012/ADR-0015).
@@ -140,6 +139,4 @@ export function aggregateOpenEndedJudgements(args: {
   };
 }
 
-export function allFieldsFullMarks(fields: FieldResult[]): boolean {
-  return fields.every((field) => field.score === 100);
-}
+export { allFieldsFullMarks } from "../scoring";

@@ -1,6 +1,6 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The repository still contains the legacy single-turn evaluation path; the migration is specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The Phase 2 strangler cutover is complete: the engine is the only path, the legacy single-turn surface is deleted, and the offline demo is produced through the engine. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
@@ -15,6 +15,7 @@
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
+| Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type, object storage, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is

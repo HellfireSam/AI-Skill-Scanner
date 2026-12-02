@@ -11,7 +11,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice and judged Open-Ended** (`test:engine`, `test:engine-parity`); Conversation projections join with #16 |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
-| **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover (#15) |
+| **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15) |
 
 ## G1 — unit baseline
 
@@ -24,7 +24,7 @@ These are pure-function tests. They do not catch a moved end-to-end behaviour; G
 
 ## G2 — fixture parity oracle
 
-The legacy scoring path (`src/lib/scoring.ts` and `src/lib/evaluation.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the engine is built and the legacy path is deleted, the engine must reproduce this snapshot byte-for-byte.
+The frozen pre-cutover scoring reference (`scripts/parity/legacy-scoring.ts`, built on `src/lib/scoring.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the Phase 2 cutover deleted the legacy surface, the engine must reproduce this snapshot byte-for-byte.
 
 - **Snapshots:** `data/parity/oracle.json` (Open-Ended end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, Proficiency Band, field values and order, prompt-field values, tokens, agent duration and warnings.
@@ -44,7 +44,7 @@ It runs with **no network, no provider key, no database and no Python**: only th
 
 ### Regenerating the oracle
 
-Only regenerate deliberately, and only while the legacy scoring path still exists:
+Only regenerate deliberately, and only while the frozen pre-cutover reference at `scripts/parity/legacy-scoring.ts` still exists:
 
 ```bash
 npm run parity:generate
@@ -142,6 +142,15 @@ that drives the engine facade and the authenticated HTTP boundary:
   the signed-in Employee, reject a second active Session with `409 SESSION_ACTIVE`, return
   `403` for a colleague's Session and `404` for another tenant's Question or Session.
 
+## G6 — no legacy path
+
+```bash
+npm run test:legacy    # guard self-test
+npm run guard:legacy   # the guard itself (also runs via `prebuild` on every build)
+```
+
+The Phase 2 cutover deleted the legacy `/api/evaluate` route, the Python interactive runner, the stdin/stdout protocol v1, SQLite persistence and the local-disk artifact path. `scripts/guard-legacy.ts` scans the runtime tree (`src/`, `workers/`) and the deleted paths, and fails the production build (through `prebuild`) and CI if any of them reappears: a legacy route string or directory, `evaluateQuestion`, `node:sqlite`, the interactive runner, a protocol-v1 call/constant or the legacy evaluation module. `test:legacy` proves the guard passes on the cut-over tree *and* that it catches each reintroduction in a temporary fixture tree. Docs and ADRs may still describe the deleted path; runtime code may not contain it.
+
 ## Postgres persistence foundation
 
 The persistence suites need Postgres but no provider key and no public network. Start Postgres first:
@@ -160,7 +169,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 4 Questions, 2 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 4 Questions, 2 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, scored, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -274,7 +283,7 @@ real route handlers in-process with a **real signed Auth.js session cookie**:
   cannot log in before exchanging it, the exchange sets the password, and the invite
   is then single-use (reuse returns `410 USED_INVITE`);
 - every protected route returns `401 UNAUTHENTICATED` without a cookie, including the
-  legacy evaluate route and the admin employee-invite route;
+  session, validation and admin employee-invite routes;
 - an employee session returns `403 FORBIDDEN` on admin routes (create/edit question,
   create employee);
 - the Organization always comes from the session: another tenant's Question is `404`

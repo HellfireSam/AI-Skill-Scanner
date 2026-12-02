@@ -1,0 +1,141 @@
+/**
+ * G6 — no legacy path (Phase 2 build guard).
+ *
+ * The strangler cutover deletes the legacy surface, and this guard makes it
+ * impossible to reintroduce it silently: `npm run build` runs it through
+ * `prebuild`, and CI runs it as the G6 gate. It scans the **runtime** source
+ * (`src/` and `workers/`) for the removed route, interactive Python runner,
+ * stdin/stdout protocol version 1, SQLite persistence and local-disk artifacts.
+ * Docs and ADRs may mention the legacy path; runtime code may not contain it.
+ *
+ * Usage: npm run guard:legacy
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+export interface LegacyViolation {
+  file: string;
+  line: number | null;
+  label: string;
+  detail: string;
+}
+
+interface ForbiddenPattern {
+  pattern: RegExp;
+  label: string;
+  detail: string;
+}
+
+const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
+  {
+    pattern: /node:sqlite/,
+    label: "SQLite persistence",
+    detail: "The Postgres repository replaced node:sqlite.",
+  },
+  {
+    pattern: /["'`]\/api\/evaluate\b/,
+    label: "legacy evaluate route",
+    detail: "POST /api/evaluate was deleted; Sessions use /api/sessions.",
+  },
+  {
+    pattern: /\bevaluateQuestion\s*\(/,
+    label: "legacy evaluateQuestion call",
+    detail: "Question types are resolved by the engine strategy registry.",
+  },
+  {
+    pattern: /\bpipeline-runner\b|\brunInteractivePipeline\b/,
+    label: "Python interactive runner",
+    detail: "Python runs only as the queued, judge-only protocol v2 worker.",
+  },
+  {
+    pattern: /protocolVersion\s*:\s*1\b/,
+    label: "judge protocol v1 call",
+    detail: "The judge worker speaks protocol version 2 only.",
+  },
+  {
+    pattern: /\bPROTOCOL_VERSION\s*=\s*1\b/,
+    label: "judge protocol v1 constant",
+    detail: "The judge worker speaks protocol version 2 only.",
+  },
+  {
+    pattern: /["'`]protocolVersion["'`]\s*:\s*1\b/,
+    label: "judge protocol v1 payload",
+    detail: "The judge worker speaks protocol version 2 only.",
+  },
+  {
+    pattern: /["'`]\.\.?\/[^"'`]*\/evaluation["'`]|["'`]@\/lib\/evaluation["'`]/,
+    label: "legacy evaluation module import",
+    detail: "Production scoring lives under src/lib/scoring.ts and src/lib/engine/.",
+  },
+];
+
+/** Deleted files/directories that must never reappear in the runtime tree. */
+const FORBIDDEN_PATHS = [
+  { relative: "src/app/api/evaluate", label: "legacy evaluate route directory" },
+  { relative: "src/lib/pipeline-runner.ts", label: "Python interactive runner" },
+  { relative: "src/lib/evaluation.ts", label: "legacy evaluation module" },
+  { relative: "pipelines", label: "legacy question pipeline directories" },
+];
+
+const SCAN_DIRS = ["src", "workers"];
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".py"]);
+
+function walk(dir: string, files: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, files);
+    else if (entry.isFile() && SOURCE_EXTENSIONS.has(path.extname(entry.name))) files.push(full);
+  }
+  return files;
+}
+
+/** Scans a checkout root for the deleted legacy runtime surface. */
+export function scanLegacy(root: string): LegacyViolation[] {
+  const violations: LegacyViolation[] = [];
+  for (const forbiddenPath of FORBIDDEN_PATHS) {
+    const full = path.join(root, forbiddenPath.relative);
+    if (fs.existsSync(full)) {
+      violations.push({
+        file: forbiddenPath.relative,
+        line: null,
+        label: forbiddenPath.label,
+        detail: "This legacy path must not exist.",
+      });
+    }
+  }
+  for (const dir of SCAN_DIRS) {
+    const full = path.join(root, dir);
+    if (!fs.existsSync(full)) continue;
+    for (const file of walk(full)) {
+      const relative = path.relative(root, file);
+      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      for (const [index, text] of lines.entries()) {
+        for (const forbidden of FORBIDDEN_PATTERNS) {
+          if (!forbidden.pattern.test(text)) continue;
+          violations.push({ file: relative, line: index + 1, label: forbidden.label, detail: forbidden.detail });
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+function main(): void {
+  const violations = scanLegacy(process.cwd());
+  if (violations.length === 0) {
+    console.log("✓ G6 legacy guard: no legacy route, interactive runner, SQLite or protocol-v1 call in src/ or workers/.");
+    return;
+  }
+  console.error("✗ G6 legacy guard failed — the deleted legacy path was reintroduced:");
+  for (const violation of violations) {
+    console.error(`  ${violation.file}${violation.line ? `:${violation.line}` : ""} — ${violation.label}`);
+    console.error(`    ${violation.detail}`);
+  }
+  process.exitCode = 1;
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (invokedDirectly) main();

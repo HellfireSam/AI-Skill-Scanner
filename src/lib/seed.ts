@@ -1,10 +1,16 @@
 /**
  * Offline demo seed for Postgres.
  *
- * Rebuilds the demo Organization, Functions, Employees, Questions, Attempts and
- * Validations from the committed fixture bundle and the developer-owned material.
- * It makes no model call and needs no provider key: every Attempt is re-scored
- * from a recorded fixture response by the legacy scoring path that parity freezes.
+ * Rebuilds the demo Organization, Functions, Employees, Questions, Validations and
+ * Attempts from the committed fixture bundle and the developer-owned material.
+ *
+ * The demo is produced **through the Session Engine**, not by writing projection
+ * rows directly: every Attempt is a real Session (start → Turn → finish) with the
+ * recorded Agent Under Test output and judged evidence injected as the engine's
+ * agent/judge seams, so the Event log, Repeat Count aggregation and scoring math
+ * all run. Validation replays each Golden Answer through the same harness and
+ * judge seams as the queued Validation worker. No provider key, network, Python or
+ * token spend is needed.
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
  * tenant's rows, so another Organization's data is never touched.
@@ -28,23 +34,32 @@ import {
 import {
   createQuestion,
   getLatestValidation,
-  insertAttempt,
   insertEmployee,
   insertFunction,
-  insertValidation,
   listEmployees,
   listQuestions,
 } from "./repository";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import { loadFixtures } from "./fixtures";
+import type { AttemptFixture, ValidationFixture } from "./fixtures";
 import { loadDeveloperMaterial } from "./developer-material";
 import { checkReadiness } from "./readiness";
-import { scoreMultipleChoice, scoreOpenEnded } from "./evaluation";
+import { validateQuestionPipeline } from "./validation";
+import { createRecordedValidationSeams, recordedAgentRunner, recordedJudgeRun } from "./fixture-replay";
+import {
+  applyJudgeOutcome,
+  beginJudging,
+  finishSession,
+  startSession,
+  submitTurn,
+  type AgentRunner,
+  type JudgeDispatcher,
+} from "./engine";
+import type { JudgeJobData } from "./queue/judge";
 import { defaultWeights } from "./question-config";
 import {
   ANSWER_PATTERNS,
-  EMPLOYEE_COUNTS,
   PROMPT_VARIANTS,
   SEED_FUNCTIONS,
   SEED_QUESTIONS,
@@ -53,7 +68,7 @@ import {
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
-import type { EvaluationResult, QuestionRecord, Readiness } from "./types";
+import type { QuestionRecord, Readiness } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -70,10 +85,6 @@ export interface SeedSummary {
   validations: number;
   adminEmail: string;
   readiness: { key: string; functionName: string; state: Readiness }[];
-}
-
-function dimensionScore(result: EvaluationResult, dimension: string): number | null {
-  return result.dimensions.find((entry) => entry.dimension === dimension)?.score ?? null;
 }
 
 async function ensureDemoOrganization(): Promise<ActiveOrganization> {
@@ -126,6 +137,156 @@ async function resetDemoData(organizationId: number): Promise<void> {
   await db.delete(functions).where(eq(functions.organizationId, organizationId));
 }
 
+/** A scripted clock: the seed drives the engine's timestamps without sleeping. */
+function seedClock(startMs: number) {
+  let current = startMs;
+  return {
+    clock: (): string => new Date(current).toISOString(),
+    advance(ms: number): void {
+      current += ms;
+    },
+  };
+}
+
+/**
+ * Produces one demo Attempt through the real engine lifecycle.
+ *
+ * Multiple Choice scores synchronously at finish. Open-Ended creates a `scoring`
+ * Attempt and dispatches a judge job; the seed captures that job and applies the
+ * recorded judgement through the engine, exactly as the queue worker would.
+ */
+async function seedAttemptThroughEngine(args: {
+  organizationId: number;
+  question: QuestionRecord;
+  employeeId: number;
+  finishedAt: number;
+  timeSpentMs: number;
+  examineeInput?: string;
+  selectedOptionIds?: number[];
+  agentRunner?: AgentRunner;
+  fixture?: AttemptFixture;
+}): Promise<void> {
+  const { organizationId, question, employeeId, finishedAt, timeSpentMs } = args;
+  const startedAt = finishedAt - timeSpentMs - 1_000;
+  const clock = seedClock(startedAt);
+  const captured: JudgeJobData[] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      captured.push(data);
+    },
+  };
+  const options = {
+    clock: clock.clock,
+    agentRunner: args.agentRunner,
+    judgeDispatcher: dispatcher,
+  };
+  const session = await startSession(organizationId, { questionKey: question.key, origin: "examinee", employeeId }, options);
+  clock.advance(timeSpentMs);
+  await submitTurn(
+    organizationId,
+    session.id,
+    {
+      examineeInput: args.examineeInput,
+      selectedOptionIds: args.selectedOptionIds,
+      timeSpentMs,
+    },
+    options,
+  );
+  clock.advance(1_000);
+  await finishSession(organizationId, session.id, options);
+  if (question.type !== "open_ended") return;
+  if (!args.fixture) throw new Error(`No recorded fixture for Open-Ended Question ${question.key}.`);
+  const job = captured[0];
+  if (!job) throw new Error(`Finishing ${question.key} did not dispatch a judge job.`);
+  await beginJudging(job.metadata, options);
+  await applyJudgeOutcome(job.metadata, recordedJudgeRun(args.fixture, job.request.agentOutputs), options);
+}
+
+/** Replays every committed Validation through the validation pipeline. */
+async function seedValidations(args: {
+  organizationId: number;
+  questions: Map<string, QuestionRecord>;
+  fixtures: ValidationFixture[];
+}): Promise<number> {
+  const { organizationId, questions, fixtures } = args;
+  let count = 0;
+  for (const seed of SEED_QUESTIONS) {
+    if (seed.type !== "open_ended") continue;
+    const question = questions.get(seed.key);
+    if (!question) continue;
+    const { material } = loadDeveloperMaterial(seed.key);
+    if (!material) continue; // No developer material: the Question is intentionally Not Ready.
+    const fixture = fixtures.find((entry) => entry.questionKey === seed.key);
+    if (!fixture) throw new Error(`No recorded Validation fixture for ${seed.key}.`);
+    await validateQuestionPipeline(organizationId, question, createRecordedValidationSeams(material, fixture));
+    count += 1;
+  }
+  return count;
+}
+
+/** Multiple Choice demo Attempts: real Sessions, synchronous answer-key scoring. */
+async function seedMultipleChoiceAttempts(args: {
+  organizationId: number;
+  question: QuestionRecord;
+  employees: Awaited<ReturnType<typeof listEmployees>>;
+  now: number;
+}): Promise<number> {
+  const { organizationId, question, employees, now } = args;
+  const patterns = ANSWER_PATTERNS[question.key] ?? [];
+  if (patterns.length === 0) return 0;
+  const correctIds = question.options.filter((option) => option.isCorrect).map((option) => option.id);
+  const wrongIds = question.options.filter((option) => !option.isCorrect).map((option) => option.id);
+  let count = 0;
+  for (const [index, employee] of employees.entries()) {
+    const pattern = patterns[index % patterns.length];
+    const selected = pattern.correct ? [correctIds[0]] : [wrongIds[index % wrongIds.length]];
+    const timeSpentMs = Math.round(pattern.timeSpentMs * deterministicJitter(`${employee.id}:${question.key}`));
+    const finishedAt = now - 3 * DAY_MS - index * 13 * HOUR_MS;
+    await seedAttemptThroughEngine({
+      organizationId,
+      question,
+      employeeId: employee.id,
+      finishedAt,
+      timeSpentMs,
+      selectedOptionIds: selected,
+    });
+    count += 1;
+  }
+  return count;
+}
+
+/** Open-Ended demo Attempts: recorded agent runs + recorded judgement through the engine. */
+async function seedOpenEndedAttempts(args: {
+  organizationId: number;
+  question: QuestionRecord;
+  employees: Awaited<ReturnType<typeof listEmployees>>;
+  fixtures: AttemptFixture[];
+  now: number;
+}): Promise<number> {
+  const { organizationId, question, employees, fixtures, now } = args;
+  const variants = PROMPT_VARIANTS[question.key] ?? [];
+  if (fixtures.length === 0 || variants.length === 0) return 0;
+  let count = 0;
+  for (const [index, employee] of employees.entries()) {
+    const fixture = fixtures[index % fixtures.length];
+    const jitter = deterministicJitter(`${employee.id}:${question.key}:${fixture.variantId}`);
+    const timeSpentMs = Math.round(fixture.baseTimeSpentMs * jitter);
+    const finishedAt = now - 3 * DAY_MS - index * 19 * HOUR_MS;
+    await seedAttemptThroughEngine({
+      organizationId,
+      question,
+      employeeId: employee.id,
+      finishedAt,
+      timeSpentMs,
+      examineeInput: fixture.prompt,
+      agentRunner: recordedAgentRunner(fixture),
+      fixture,
+    });
+    count += 1;
+  }
+  return count;
+}
+
 export async function seedDemoData(): Promise<SeedSummary> {
   const organization = await ensureDemoOrganization();
   await resetDemoData(organization.id);
@@ -167,31 +328,18 @@ export async function seedDemoData(): Promise<SeedSummary> {
   }
 
   const fixtures = loadFixtures();
-  const now = Date.now();
-  let validationCount = 0;
-  for (const seed of SEED_QUESTIONS) {
-    if (seed.type !== "open_ended" || !fixtures) continue;
-    const question = created.get(seed.key);
-    if (!question) continue;
-    const fixture = fixtures.validations.find((entry) => entry.questionKey === seed.key);
-    const { material } = loadDeveloperMaterial(seed.key);
-    if (!fixture || !material) continue;
-    const issuedAt = new Date(now - 2 * DAY_MS).toISOString();
-    await insertValidation(organization.id, {
-      questionId: question.id,
-      configHash: question.configHash,
-      materialHash: material.materialHash,
-      harnessVersion: material.harness.version,
-      modelId: material.harness.model.id,
-      passed: fixture.passed,
-      results: fixture.results,
-      createdAt: issuedAt,
-      completedAt: issuedAt,
-    });
-    validationCount += 1;
+  if (!fixtures) {
+    throw new Error("The committed fixture bundle (data/fixtures/fixtures.json) is required for the offline demo.");
   }
 
+  const validationCount = await seedValidations({
+    organizationId: organization.id,
+    questions: created,
+    fixtures: fixtures.validations,
+  });
+
   const allEmployees = await listEmployees(organization.id);
+  const now = Date.now();
   let attemptTotal = 0;
 
   for (const seed of SEED_QUESTIONS) {
@@ -200,81 +348,24 @@ export async function seedDemoData(): Promise<SeedSummary> {
     const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
 
     if (seed.type === "multiple_choice") {
-      const patterns = ANSWER_PATTERNS[seed.key] ?? [];
-      if (patterns.length === 0) continue;
-      const correctIds = question.options.filter((option) => option.isCorrect).map((option) => option.id);
-      const wrongIds = question.options.filter((option) => !option.isCorrect).map((option) => option.id);
-      for (const [index, employee] of functionEmployees.entries()) {
-        const pattern = patterns[index % patterns.length];
-        const selected = pattern.correct ? [correctIds[0]] : [wrongIds[index % wrongIds.length]];
-        const timeSpentMs = Math.round(pattern.timeSpentMs * deterministicJitter(`${employee.id}:${seed.key}`));
-        const result = scoreMultipleChoice(question, selected, timeSpentMs);
-        await insertAttempt(organization.id, {
-          questionId: question.id,
-          employeeId: employee.id,
-          promptText: null,
-          selectedOptions: selected,
-          agentOutput: null,
-          result,
-          rubricSnapshot: {
-            configHash: question.configHash,
-            dimensionWeights: question.dimensionWeights,
-            answerKey: correctIds,
-          },
-          weightedTotal: result.weightedTotal ?? 0,
-          outputScore: dimensionScore(result, "output"),
-          promptScore: dimensionScore(result, "prompt"),
-          tokenScore: dimensionScore(result, "token_efficiency"),
-          timeScore: dimensionScore(result, "time_spent"),
-          executionScore: dimensionScore(result, "execution_time"),
-          createdAt: new Date(now - 3 * DAY_MS - index * 13 * HOUR_MS).toISOString(),
-        });
-        attemptTotal += 1;
-      }
+      attemptTotal += await seedMultipleChoiceAttempts({
+        organizationId: organization.id,
+        question,
+        employees: functionEmployees,
+        now,
+      });
       continue;
     }
 
-    if (!fixtures) continue;
     const { material } = loadDeveloperMaterial(seed.key);
-    if (!material) continue;
-    const variants = PROMPT_VARIANTS[seed.key] ?? [];
-    const questionFixtures = fixtures.attempts.filter((entry) => entry.questionKey === seed.key);
-    if (questionFixtures.length === 0 || variants.length === 0) continue;
-
-    for (const [index, employee] of functionEmployees.entries()) {
-      const fixture = questionFixtures[index % questionFixtures.length];
-      const jitter = deterministicJitter(`${employee.id}:${seed.key}:${fixture.variantId}`);
-      const timeSpentMs = Math.round(fixture.baseTimeSpentMs * jitter);
-      const result = scoreOpenEnded({
-        question,
-        material,
-        prompt: fixture.prompt,
-        response: fixture.response,
-        timeSpentMs,
-      });
-      await insertAttempt(organization.id, {
-        questionId: question.id,
-        employeeId: employee.id,
-        promptText: fixture.prompt,
-        selectedOptions: null,
-        agentOutput: fixture.response.agentOutput ?? null,
-        result,
-        rubricSnapshot: {
-          configHash: question.configHash,
-          materialHash: material.materialHash,
-          dimensionWeights: question.dimensionWeights,
-          fields: question.fields,
-        },
-        weightedTotal: result.weightedTotal ?? 0,
-        outputScore: dimensionScore(result, "output"),
-        promptScore: dimensionScore(result, "prompt"),
-        tokenScore: dimensionScore(result, "token_efficiency"),
-        timeScore: dimensionScore(result, "time_spent"),
-        executionScore: dimensionScore(result, "execution_time"),
-        createdAt: new Date(now - 3 * DAY_MS - index * 19 * HOUR_MS).toISOString(),
-      });
-      attemptTotal += 1;
-    }
+    if (!material) continue; // No developer material: intentionally Not Ready, no attempts.
+    attemptTotal += await seedOpenEndedAttempts({
+      organizationId: organization.id,
+      question,
+      employees: functionEmployees,
+      fixtures: fixtures.attempts.filter((entry) => entry.questionKey === seed.key),
+      now,
+    });
   }
 
   const readiness: SeedSummary["readiness"] = [];

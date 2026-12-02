@@ -1,19 +1,16 @@
 /**
  * FROZEN legacy scoring reference — the G2 safety net.
  *
- * The Session Engine has its own copy of the Open-Ended scoring math at
- * `src/lib/engine/open-ended-scoring.ts`. This module deliberately does **not**
- * import it: `scripts/parity/oracle.ts` regenerates the oracle from *this* code,
- * so "does the engine match the frozen behaviour?" stays an independent
- * comparison rather than the engine checking itself.
+ * This file is the scoring surface as it existed before the Phase 2 cutover. The
+ * Session Engine has its own copy of the Open-Ended math at
+ * `src/lib/engine/open-ended-scoring.ts` and of the Multiple Choice math at
+ * `src/lib/engine/multiple-choice-scoring.ts`. This module deliberately does
+ * **not** import either: `scripts/parity/oracle.ts` regenerates the oracle from
+ * *this* code, so "does the engine match the frozen behaviour?" stays an
+ * independent comparison rather than the engine checking itself.
  *
- * Multiple Choice is the same: this module is the frozen scoring reference. The
- * engine strategy calls it (the math was moved, not rewritten) and
- * `scripts/parity/multiple-choice.ts` freezes its outputs. Both stay until the
- * Phase 2 cleanup (#15) deletes the legacy surface.
- *
- * Do not refactor this file to share code with the engine. The duplication is
- * the point.
+ * It lives under `scripts/parity/` and is never imported by the application.
+ * Do not refactor it to share code with the engine. The duplication is the point.
  */
 
 import {
@@ -27,7 +24,7 @@ import {
   timeSpentScore,
   tokenEfficiencyScore,
   weightedTotalFrom,
-} from "./scoring";
+} from "../../src/lib/scoring";
 import type {
   AttemptRunResult,
   DeveloperMaterial,
@@ -36,7 +33,7 @@ import type {
   FieldResult,
   McOption,
   QuestionRecord,
-} from "./types";
+} from "../../src/lib/types";
 
 export function mcCorrectnessScore(options: McOption[], selectedOptionIds: number[]): { score: number; basis: string } {
   const correct = new Set(options.filter((option) => option.isCorrect).map((option) => option.id));

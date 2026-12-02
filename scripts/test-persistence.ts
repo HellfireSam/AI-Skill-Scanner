@@ -23,7 +23,7 @@ import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
-import { functions, organizations } from "../src/lib/db/schema";
+import { attempts, events, functions, organizations, sessions, validations } from "../src/lib/db/schema";
 import {
   countAttempts,
   createQuestion,
@@ -38,6 +38,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { checkReadiness } from "../src/lib/readiness";
+import { getSessionEvents, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { defaultWeights } from "../src/lib/question-config";
@@ -100,6 +101,41 @@ async function main(): Promise<void> {
     summary.readiness.find((entry) => entry.key === "operations-supplier-escalation-summary")?.state.status ===
       "not_ready",
     "the Open-Ended Question without developer material is Not Ready",
+  );
+
+  console.log("demo evidence is produced through the Session Engine");
+  const db = getDb();
+  const sessionRows = await db.select().from(sessions).where(eq(sessions.organizationId, summary.organization.id));
+  assert(sessionRows.length === 58, "the seed creates one Session per demo Attempt");
+  assert(
+    sessionRows.every((row) => row.origin === "examinee" && row.status === "finished"),
+    "every demo Session is a finished examinee Session",
+  );
+  const attemptRows = await db.select().from(attempts).where(eq(attempts.organizationId, summary.organization.id));
+  assert(attemptRows.length === 58, "the seed creates 58 Attempt projections");
+  assert(
+    attemptRows.every((row) => row.sessionId !== null && row.resultJson !== null && row.scoredAt !== null),
+    "every demo Attempt is scored and linked to its Session",
+  );
+  const eventRows = await db.select().from(events).where(eq(events.organizationId, summary.organization.id));
+  assert(eventRows.length > 58 * 3, "every demo Session has a multi-event, hash-chained log");
+  const sampleEvents = await getSessionEvents(summary.organization.id, sessionRows[0].id);
+  assert(verifyEventChain(sampleEvents).ok, "a seeded Session's Event chain verifies");
+  assert(
+    sampleEvents.some((event) => event.kind === "session_started") &&
+      sampleEvents.some((event) => event.kind === "session_finished"),
+    "the seeded Event log covers start and finish",
+  );
+  const validationRows = await db
+    .select()
+    .from(validations)
+    .where(eq(validations.organizationId, summary.organization.id));
+  assert(validationRows.length === 2, "the seed stores 2 Validation runs");
+  assert(
+    validationRows.every(
+      (row) => row.status === "passed" && row.harnessVersion !== null && row.modelId !== null,
+    ),
+    "every seeded Validation is a settled run with harness and model provenance",
   );
 
   console.log("repeatable, scoped seed");
@@ -226,9 +262,13 @@ async function main(): Promise<void> {
 
   console.log("no SQLite runtime remains");
   assert(!fs.existsSync(path.join(process.cwd(), "src", "lib", "db.ts")), "the legacy SQLite module is deleted");
+  // The G6 guard *mentions* the forbidden import in order to detect it; runtime
+  // code must never reference it.
   const sqliteImports = sourceFiles(path.join(process.cwd(), "src"))
     .concat(sourceFiles(path.join(process.cwd(), "scripts")))
+    .concat(sourceFiles(path.join(process.cwd(), "workers")))
     .filter((file) => !file.endsWith("test-persistence.ts"))
+    .filter((file) => !file.endsWith("guard-legacy.ts") && !file.endsWith("test-legacy-guard.ts"))
     .filter((file) => fs.readFileSync(file, "utf8").includes("node:sqlite"));
   assert(sqliteImports.length === 0, `no source file imports node:sqlite (${sqliteImports.join(", ") || "none"})`);
 

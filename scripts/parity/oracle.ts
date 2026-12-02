@@ -16,7 +16,7 @@
  */
 
 import fs from "node:fs";
-import { allFieldsFullMarks, scoreOpenEnded } from "../../src/lib/evaluation";
+import { allFieldsFullMarks, scoreOpenEnded } from "./legacy-scoring";
 import { loadFixtures } from "../../src/lib/fixtures";
 import { defaultWeights } from "../../src/lib/question-config";
 import { loadDeveloperMaterial } from "../../src/lib/developer-material";
@@ -407,7 +407,7 @@ export function buildOracle(): ParityOracle {
     sources: {
       fixtures: "data/fixtures/fixtures.json",
       repeatCountCases: CASES_RELATIVE_PATH,
-      legacyScoring: ["src/lib/scoring.ts", "src/lib/evaluation.ts", "scripts/parity/legacy-runs-policy.py"],
+      legacyScoring: ["src/lib/scoring.ts", "scripts/parity/legacy-scoring.ts", "scripts/parity/legacy-runs-policy.py"],
     },
     coverage: {
       attemptFixtures: attempts.length,

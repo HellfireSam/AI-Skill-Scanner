@@ -15,7 +15,7 @@ import {
   weightedTotalFrom,
   dimensionEntry,
 } from "../src/lib/scoring";
-import { mcCorrectnessScore } from "../src/lib/evaluation";
+import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
 import type { RubricField } from "../src/lib/types";
 
 let passed = 0;

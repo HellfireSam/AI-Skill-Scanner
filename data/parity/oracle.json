@@ -6,7 +6,7 @@
     "repeatCountCases": "data/parity/repeat-count-cases.json",
     "legacyScoring": [
       "src/lib/scoring.ts",
-      "src/lib/evaluation.ts",
+      "scripts/parity/legacy-scoring.ts",
       "scripts/parity/legacy-runs-policy.py"
     ]
   },

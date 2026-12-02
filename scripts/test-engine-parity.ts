@@ -47,9 +47,8 @@ import {
   allFieldsFullMarks,
   scoreOpenEndedAttempt,
 } from "../src/lib/engine/open-ended-scoring";
-import type { JudgeJudgementEntry } from "../src/lib/judge/protocol";
-import type { JudgeWorkerRun } from "../src/lib/judge/worker";
 import type { JudgeJobData } from "../src/lib/queue/judge";
+import { recordedAgentRunner, recordedJudgeRun } from "../src/lib/fixture-replay";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
@@ -174,57 +173,15 @@ function fixturesByOracleOrder(bundle: { attempts: AttemptFixture[] }): AttemptF
   );
 }
 
-function judgeEntriesFor(
-  fixture: AttemptFixture,
-  agentRuns: { run: number }[],
-): JudgeJudgementEntry[] {
-  const response = fixture.response;
-  return agentRuns.map((agent) => ({
-    run: agent.run,
-    outputValues: response.outputValues ?? {},
-    promptValues: response.promptValues ?? {},
-    judgeTokens: { input: 1, output: 1, total: 2 },
-    judgeDurationMs: 0,
-  }));
-}
-
-function judgeRunFor(entries: JudgeJudgementEntry[]): JudgeWorkerRun {
-  return {
-    response: { protocolVersion: 2, ok: true, judged: entries, warnings: [] },
-    warnings: [],
-    wallMs: 1,
-    stderr: "",
-  };
-}
-
 /**
- * The recorded fixture is already a Repeat Count aggregate, so per-run evidence
- * has to be synthesised. The split is deliberately **non-degenerate** — no
- * single run equals the aggregate — so the replay fails if the engine aggregation
- * stops summing tokens or stops averaging durations instead of reproducing it.
+ * The shared recorded-agent seam, wrapped with a call counter so the replay can
+ * assert every Repeat Count run reached the judge.
  */
-function recordedAgentRunner(fixture: AttemptFixture, callLog: { count: number }): AgentRunner {
-  return async ({ run, question }) => {
+function trackingRecordedAgentRunner(fixture: AttemptFixture, callLog: { count: number }): AgentRunner {
+  const replay = recordedAgentRunner(fixture);
+  return async (args) => {
     callLog.count += 1;
-    const aggregate = fixture.response;
-    const runs = Math.max(1, question.nRuns);
-    const tokens = aggregate.tokens ?? { input: 0, output: 0, total: 0 };
-    const split = (value: number): number => {
-      const base = Math.floor(value / runs);
-      const remainder = value - base * runs;
-      return base + (run < remainder ? 1 : 0);
-    };
-    const duration = aggregate.agentDurationMs ?? 1;
-    // Symmetric offsets sum to zero, so the mean is the recorded duration while
-    // no individual run equals it (except a genuine one-run Question).
-    const delta = runs > 1 ? Math.min(250, duration) : 0;
-    const offset = run === 0 ? (runs - 1) * delta : -delta;
-    return {
-      agentOutput: aggregate.agentOutput ?? "",
-      tokens: { input: split(tokens.input), output: split(tokens.output), total: split(tokens.total) },
-      agentDurationMs: Math.max(1, duration + offset),
-      model: aggregate.model ?? "deepseek-flash",
-    };
+    return replay(args);
   };
 }
 
@@ -277,17 +234,17 @@ async function main(): Promise<void> {
     const session = await startSession(
       organizationId,
       { questionKey: question.key, origin: "examinee", employeeId: employee.id },
-      { clock, agentRunner: recordedAgentRunner(fixture, callLog), judgeDispatcher: dispatcher },
+      { clock, agentRunner: trackingRecordedAgentRunner(fixture, callLog), judgeDispatcher: dispatcher },
     );
     const turnState = await submitTurn(
       organizationId,
       session.id,
       { examineeInput: fixture.prompt, timeSpentMs: fixture.baseTimeSpentMs },
-      { clock: laterClock, agentRunner: recordedAgentRunner(fixture, callLog), judgeDispatcher: dispatcher },
+      { clock: laterClock, agentRunner: trackingRecordedAgentRunner(fixture, callLog), judgeDispatcher: dispatcher },
     );
     const finished = await finishSession(organizationId, session.id, {
       clock: laterClock,
-      agentRunner: recordedAgentRunner(fixture, callLog),
+      agentRunner: trackingRecordedAgentRunner(fixture, callLog),
       judgeDispatcher: dispatcher,
     });
     const label = `${fixture.questionKey}/${fixture.variantId}`;
@@ -297,7 +254,7 @@ async function main(): Promise<void> {
     assert(captured[0]?.request.agentOutputs.length === callLog.count, `${label}: every run is judged`);
 
     await beginJudging(captured[0].metadata, { clock: laterClock });
-    const judgedState = await applyJudgeOutcome(captured[0].metadata, judgeRunFor(judgeEntriesFor(fixture, captured[0].request.agentOutputs)), {
+    const judgedState = await applyJudgeOutcome(captured[0].metadata, recordedJudgeRun(fixture, captured[0].request.agentOutputs), {
       clock: laterClock,
     });
     assert(judgedState?.judgeStatus === "completed", `${label}: judging completes the Attempt`);
@@ -343,17 +300,17 @@ async function main(): Promise<void> {
   const preview = await startSession(
     organizationId,
     { questionKey: previewQuestion.key, origin: "preview" },
-    { clock, agentRunner: recordedAgentRunner(previewFixture, previewLog), judgeDispatcher: previewDispatcher },
+    { clock, agentRunner: trackingRecordedAgentRunner(previewFixture, previewLog), judgeDispatcher: previewDispatcher },
   );
   await submitTurn(
     organizationId,
     preview.id,
     { examineeInput: previewFixture.prompt, timeSpentMs: previewFixture.baseTimeSpentMs },
-    { clock: laterClock, agentRunner: recordedAgentRunner(previewFixture, previewLog), judgeDispatcher: previewDispatcher },
+    { clock: laterClock, agentRunner: trackingRecordedAgentRunner(previewFixture, previewLog), judgeDispatcher: previewDispatcher },
   );
   const previewFinished = await finishSession(organizationId, preview.id, {
     clock: laterClock,
-    agentRunner: recordedAgentRunner(previewFixture, previewLog),
+    agentRunner: trackingRecordedAgentRunner(previewFixture, previewLog),
     judgeDispatcher: previewDispatcher,
   });
   assert(previewFinished.attempt === null, "a Preview Session queues judging without an Attempt");
@@ -361,7 +318,7 @@ async function main(): Promise<void> {
   await beginJudging(previewCaptured[0].metadata, { clock: laterClock });
   await applyJudgeOutcome(
     previewCaptured[0].metadata,
-    judgeRunFor(judgeEntriesFor(previewFixture, previewCaptured[0].request.agentOutputs)),
+    recordedJudgeRun(previewFixture, previewCaptured[0].request.agentOutputs),
     { clock: laterClock },
   );
   const previewState = await getSession(organizationId, preview.id);

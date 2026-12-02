@@ -60,6 +60,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # G6: the deleted legacy path must not reappear (the production build also
+      # runs this guard through prebuild).
+      - name: G6 legacy build guard
+        run: npm run test:legacy
+
       # G1: the legacy unit baseline must pass unchanged.
       - name: G1 scoring tests
         run: npm run test:scoring
@@ -78,7 +83,7 @@ jobs:
       - name: Provider contract tests
         run: npm run test:provider
 
-      # The production build must not need a live database.
+      # The production build must not need a live database; prebuild runs the G6 guard.
       - name: Production build
         run: npm run build
 

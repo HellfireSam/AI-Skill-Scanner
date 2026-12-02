@@ -10,7 +10,7 @@
  * Rules: no database, network, provider key or Python; deterministic output.
  */
 
-import { scoreMultipleChoice } from "../../src/lib/evaluation";
+import { scoreMultipleChoice } from "./legacy-scoring";
 import { defaultWeights } from "../../src/lib/question-config";
 import type { DimensionWeights, McOption, QuestionRecord } from "../../src/lib/types";
 

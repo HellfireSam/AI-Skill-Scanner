@@ -1,0 +1,160 @@
+/**
+ * Recorded-fixture replay seams for the offline demo seed and validation.
+ *
+ * The committed fixture bundle holds the Agent Under Test output(s) and judged
+ * field values recorded before the Phase 2 cutover. The seed produces its demo
+ * Attempts **through the Session Engine** by injecting those recordings as the
+ * engine's agent and judge seams: the real lifecycle, Event log, Repeat Count
+ * aggregation and scoring math run, but no provider key, network or Python is
+ * needed. Validation similarly replays each Golden Answer through the validation
+ * pipeline with recorded harness/judge evidence.
+ *
+ * This module is a fixture adapter, not a production execution path: production
+ * uses the provider adapter and the queued judge worker.
+ */
+
+import type { AgentRunner } from "./engine/ports";
+import type { AttemptFixture, ValidationFixture } from "./fixtures";
+import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
+import type { Provider, ProviderEvent } from "./provider";
+import type { DeveloperMaterial, FieldJudgement, FieldResult, ValidationCaseResult } from "./types";
+import type { ValidationRunOptions } from "./validation";
+
+/**
+ * The recorded fixture is a Repeat Count aggregate, so per-run evidence has to be
+ * synthesised. The split is deliberately non-degenerate — no single run equals
+ * the aggregate — so the engine parity replay would fail if aggregation stopped
+ * summing tokens or averaging durations.
+ */
+export function recordedAgentRunner(fixture: AttemptFixture): AgentRunner {
+  return async ({ run, question }) => {
+    const aggregate = fixture.response;
+    const runs = Math.max(1, question.nRuns);
+    const tokens = aggregate.tokens ?? { input: 0, output: 0, total: 0 };
+    const split = (value: number): number => {
+      const base = Math.floor(value / runs);
+      const remainder = value - base * runs;
+      return base + (run < remainder ? 1 : 0);
+    };
+    const duration = aggregate.agentDurationMs ?? 1;
+    // Symmetric offsets sum to zero, so the mean is the recorded duration while
+    // no individual run equals it (except a genuine one-run Question).
+    const delta = runs > 1 ? Math.min(250, duration) : 0;
+    const offset = run === 0 ? (runs - 1) * delta : -delta;
+    return {
+      agentOutput: aggregate.agentOutput ?? "",
+      tokens: { input: split(tokens.input), output: split(tokens.output), total: split(tokens.total) },
+      agentDurationMs: Math.max(1, duration + offset),
+      model: aggregate.model ?? "deepseek-flash",
+    };
+  };
+}
+
+/** Wraps the recorded judgements as the judge run the engine applies at finish. */
+export function recordedJudgeRun(fixture: AttemptFixture, agentOutputs: { run: number }[]): JudgeWorkerRun {
+  const warnings = fixture.response.warnings ?? [];
+  const judgeDurationMs = fixture.response.judgeDurationMs ?? 0;
+  const runs = Math.max(1, agentOutputs.length);
+  const base = Math.floor(judgeDurationMs / runs);
+  const remainder = judgeDurationMs - base * runs;
+  return {
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: agentOutputs.map((output, index) => ({
+        run: output.run,
+        outputValues: fixture.response.outputValues ?? {},
+        promptValues: fixture.response.promptValues ?? {},
+        judgeTokens: { input: 0, output: 0, total: 0 },
+        judgeDurationMs: base + (index < remainder ? 1 : 0),
+      })),
+      warnings,
+    },
+    warnings,
+    wallMs: 1,
+    stderr: "",
+  };
+}
+
+function judgementsFrom(fields: FieldResult[]): Record<string, FieldJudgement> {
+  const values: Record<string, FieldJudgement> = {};
+  for (const field of fields) {
+    if (field.value === null) continue;
+    values[field.key] = { value: field.value, evidence: field.evidence };
+  }
+  return values;
+}
+
+function recordedValidationCase(fixture: ValidationFixture, testCaseId: string): ValidationCaseResult {
+  const recorded = fixture.results.find((result) => result.testCaseId === testCaseId);
+  if (!recorded) throw new Error(`No recorded validation evidence for test case "${testCaseId}".`);
+  return recorded;
+}
+
+/**
+ * Builds the harness/judge seams that replay a recorded Validation: the provider
+ * returns the recorded Agent Under Test output for the matching Test Case and
+ * the judge returns the recorded field values. Everything else — the validation
+ * runner, field scoring and pass rule — is the real pipeline.
+ */
+export function createRecordedValidationSeams(
+  material: DeveloperMaterial,
+  fixture: ValidationFixture,
+): ValidationRunOptions {
+  const provider: Provider = {
+    async *stream(request): AsyncIterable<ProviderEvent> {
+      const testCase =
+        material.manifest.testCases.find((candidate) => candidate.goldenAnswer === request.systemPrompt) ??
+        material.manifest.testCases.find((candidate) =>
+          request.messages.some(
+            (message) => message.role === "user" && message.content === candidate.input,
+          ),
+        );
+      if (!testCase) {
+        yield {
+          type: "error",
+          code: "invalid_response",
+          retryable: false,
+          message: "The recorded validation evidence does not match a Test Case.",
+        };
+        return;
+      }
+      const recorded = recordedValidationCase(fixture, testCase.id);
+      const output = recorded.agentOutput ?? "";
+      yield { type: "token", text: output };
+      yield {
+        type: "done",
+        output,
+        usage: recorded.tokens ?? { input: 0, output: 0, total: 0 },
+        model: recorded.model ?? material.harness.model.id,
+        steps: 1,
+        finishReason: "stop",
+      };
+    },
+  };
+
+  const judgeRunner = async (request: JudgeWorkerRequest): Promise<JudgeWorkerRun> => {
+    const recorded = recordedValidationCase(fixture, request.testCase.id);
+    const outputValues = judgementsFrom(recorded.fields);
+    const promptValues = judgementsFrom(recorded.promptFields);
+    return {
+      response: {
+        protocolVersion: 2,
+        ok: true,
+        judged: request.agentOutputs.map((output) => ({
+          run: output.run,
+          outputValues,
+          promptValues,
+          judgeTokens: { input: 0, output: 0, total: 0 },
+          judgeDurationMs: 0,
+        })),
+        warnings: [],
+      },
+      warnings: [],
+      wallMs: 1,
+      stderr: "",
+    };
+  };
+
+  return { provider, judgeRunner };
+}

@@ -13,7 +13,7 @@ import { saveFixtures, type AttemptFixture, type ValidationFixture } from "../sr
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { runOpenEndedTurn } from "../src/lib/open-ended-runner";
 import { fieldResultsFor } from "../src/lib/scoring";
-import { allFieldsFullMarks } from "../src/lib/evaluation";
+import { allFieldsFullMarks } from "../src/lib/scoring";
 import { listQuestions } from "../src/lib/repository";
 import { getDemoOrganizationId } from "../src/lib/tenancy";
 import { closeDb } from "../src/lib/db/client";

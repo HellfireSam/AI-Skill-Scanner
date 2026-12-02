@@ -52,7 +52,7 @@ import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/rout
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
-import { scoreMultipleChoice } from "../src/lib/evaluation";
+import { scoreMultipleChoice } from "./parity/legacy-scoring";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import type { QuestionRecord } from "../src/lib/types";
 import { defaultWeights } from "../src/lib/question-config";

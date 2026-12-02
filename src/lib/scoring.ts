@@ -206,3 +206,8 @@ export function validateWeights(
   }
   return { ok: true };
 }
+
+/** True when every field scored full marks (Validation's pass rule). */
+export function allFieldsFullMarks(fields: FieldResult[]): boolean {
+  return fields.every((field) => field.score === 100);
+}

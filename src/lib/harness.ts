@@ -3,8 +3,8 @@
  *
  * Agent execution moved out of Python: the provider adapter (ADR-0019) runs the
  * Agent Under Test from `questions/<key>/harness.json`, and only judging remains
- * in Python. The engine will own Sessions and Turns; this helper is the narrow
- * seam the bridging evaluation/validation path uses until then.
+ * in Python. The engine owns Sessions and Turns; this helper is the narrow seam
+ * an agent run uses ('Open-Ended Turn', Validation and the offline demo replay).
  *
  * For Open-Ended Prompt the examinee's prompt stays in the system role (score
  * parity), and the Harness Profile contributes model, sampling and limits only.
