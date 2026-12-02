@@ -1,0 +1,1 @@
+ALTER TABLE "questions" ADD COLUMN "materials" text DEFAULT '' NOT NULL;

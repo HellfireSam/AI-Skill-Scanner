@@ -157,12 +157,17 @@ export const questions = pgTable(
     title: text("title").notNull(),
     type: text("type").notNull(),
     statement: text("statement").notNull().default(""),
+    /** Admin-authored materials supplied to the Agent Under Test for a Conversation. */
+    materials: text("materials").notNull().default(""),
     desiredAnswer: text("desired_answer").notNull().default(""),
     timeLimitSeconds: integer("time_limit_seconds").notNull().default(600),
     nRuns: integer("n_runs").notNull().default(1),
     dimensionWeights: text("dimension_weights").notNull(),
     /** JSON QuestionCapabilities: optional interaction features enabled per Question. */
     capabilities: text("capabilities").notNull().default("{}"),
+    /** Attempt Policy (ADR-0017): admin-editable, excluded from the config hash. */
+    maxAttempts: integer("max_attempts").notNull().default(1),
+    attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
     configHash: text("config_hash").notNull().default(""),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
@@ -171,6 +176,8 @@ export const questions = pgTable(
   (table) => [
     check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice', 'conversation')`),
     check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
+    check("questions_max_attempts_check", sql`${table.maxAttempts} between 1 and 5`),
+    check("questions_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
     index("idx_questions_function").on(table.functionId),
     index("idx_questions_organization").on(table.organizationId),
@@ -241,6 +248,11 @@ export const validations = pgTable(
     resultsJson: text("results_json").notNull(),
     /** Set when a queued run terminally fails before producing case results. */
     error: text("error"),
+    /**
+     * Conversation only: the Golden Script's declared expectations the replay
+     * checked (completion, required tool calls/Artifacts, Submission, guardrails).
+     */
+    expectationsJson: text("expectations_json"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
   },
@@ -429,6 +441,12 @@ export const attempts = pgTable(
     evidenceJson: text("evidence_json"),
     error: text("error"),
     rubricSnapshot: text("rubric_snapshot").notNull(),
+    /**
+     * Attempt Policy in force when this Attempt was created (ADR-0017). Stored as
+     * a snapshot so a later admin policy change never rewrites history.
+     */
+    maxAttempts: integer("max_attempts").notNull().default(1),
+    attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
     /** Null while an Open-Ended Attempt is still in `scoring`. */
     weightedTotal: doublePrecision("weighted_total"),
     outputScore: doublePrecision("output_score"),
@@ -440,6 +458,8 @@ export const attempts = pgTable(
   },
   (table) => [
     check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed', 'unscored')`),
+    check("attempts_max_attempts_check", sql`${table.maxAttempts} between 1 and 5`),
+    check("attempts_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     index("idx_attempts_question").on(table.questionId),
     index("idx_attempts_employee").on(table.employeeId),
     index("idx_attempts_organization").on(table.organizationId),

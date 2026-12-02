@@ -5,13 +5,18 @@ import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
 import {
+  ATTEMPT_AGGREGATIONS,
+  ATTEMPT_AGGREGATION_LABELS,
+  clampMaxAttempts,
   DIMENSION_LABELS,
   EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
+  type AttemptAggregation,
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
+  type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
@@ -40,10 +45,14 @@ interface Props {
     type: QuestionType;
     functionId: number;
     statement: string;
+    materials: string;
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
     dimensionWeights: DimensionWeights;
+    capabilities: QuestionCapabilities;
+    maxAttempts: number;
+    attemptAggregation: AttemptAggregation;
     archived: boolean;
     fields: {
       key: string;
@@ -79,10 +88,14 @@ export function ConfigEditor({ question, functions }: Props) {
   const [functionId, setFunctionId] = useState(question.functionId);
   const [type, setType] = useState<QuestionType>(question.type);
   const [statement, setStatement] = useState(question.statement);
+  const [materials, setMaterials] = useState(question.materials);
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
   const [weights, setWeights] = useState<DimensionWeights>({ ...question.dimensionWeights });
+  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...question.capabilities });
+  const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
+  const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
       key: field.key,
@@ -119,6 +132,12 @@ export function ConfigEditor({ question, functions }: Props) {
     }
     if (next === "multiple_choice" && options.length < 2) {
       setOptions(emptyOptions());
+    }
+    if (next === "conversation") {
+      setFields([]);
+    }
+    if (next === "conversation" && !capabilities.branching) {
+      setCapabilities((current) => ({ ...current, branching: true }));
     }
   };
 
@@ -167,6 +186,7 @@ export function ConfigEditor({ question, functions }: Props) {
       functionId,
       type,
       statement,
+      materials,
       desiredAnswer,
       timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
       nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
@@ -189,6 +209,9 @@ export function ConfigEditor({ question, functions }: Props) {
         type === "multiple_choice"
           ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
           : undefined,
+      capabilities,
+      maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+      attemptAggregation,
     };
     try {
       const response = await fetch(`/api/questions/${question.key}`, {
@@ -203,8 +226,8 @@ export function ConfigEditor({ question, functions }: Props) {
         setMessage({
           kind: "ok",
           text: typeChanged
-            ? "Saved. The question type changed, so the scoring configuration was reset and the pipeline validation is now stale — re-validate to restore Ready."
-            : "Saved. If scoring configuration changed, the pipeline validation is now stale — re-validate to restore Ready.",
+            ? "Saved. The question type changed, so the scoring configuration was reset and the stored validation is now stale — replay validation to restore Ready."
+            : "Saved. If scoring or capability configuration changed, the stored validation is now stale — replay validation to restore Ready. Attempt Policy changes do not invalidate it.",
         });
         router.refresh();
       }
@@ -243,8 +266,9 @@ export function ConfigEditor({ question, functions }: Props) {
         {typeChanged ? (
           <div className="note note-warn mx-4 mt-4 sm:mx-5">
             <span className="note-title">Changing question type</span>
-            Multiple choice is scored by an answer key, open-ended by rubric fields and a pipeline. Saving this change
-            resets the other scoring configuration and invalidates the pipeline validation.
+            Multiple choice is scored by an answer key, open-ended by rubric fields and a pipeline, and Conversation by a
+            Golden Script replay. Saving this change resets the other scoring configuration and invalidates the stored
+            validation until it is re-run.
           </div>
         ) : null}
 
@@ -284,7 +308,7 @@ export function ConfigEditor({ question, functions }: Props) {
             >
               <option value="open_ended">Open-ended prompt</option>
               <option value="multiple_choice">Multiple choice</option>
-              {question.type === "conversation" ? <option value="conversation">Conversation</option> : null}
+              <option value="conversation">Conversation</option>
             </select>
           </div>
           <div>
@@ -301,25 +325,27 @@ export function ConfigEditor({ question, functions }: Props) {
               onChange={(event) => setTimeMinutes(event.target.value)}
             />
           </div>
-          <div>
-            <label className="label" htmlFor="runs">
-              Runs per evaluation (N)
-            </label>
-            <input
-              id="runs"
-              type="number"
-              min={1}
-              max={5}
-              step={1}
-              className="input"
-              value={nRuns}
-              onChange={(event) => setNRuns(event.target.value)}
-            />
-            <p className="hint">
-              N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median /
-              majority).
-            </p>
-          </div>
+          {type !== "conversation" ? (
+            <div>
+              <label className="label" htmlFor="runs">
+                Runs per evaluation (N)
+              </label>
+              <input
+                id="runs"
+                type="number"
+                min={1}
+                max={5}
+                step={1}
+                className="input"
+                value={nRuns}
+                onChange={(event) => setNRuns(event.target.value)}
+              />
+              <p className="hint">
+                N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median /
+                majority).
+              </p>
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
             <div className="flex items-center justify-between gap-3">
               <label className="label" htmlFor="statement">
@@ -355,6 +381,7 @@ export function ConfigEditor({ question, functions }: Props) {
         </div>
       </section>
 
+      {applicable.length > 0 ? (
       <section className="plate scroll-mt-20" id="weights">
         <div className="plate-head">
           <SectionHeading
@@ -402,6 +429,7 @@ export function ConfigEditor({ question, functions }: Props) {
           </div>
         </div>
       </section>
+      ) : null}
 
       {type === "open_ended" ? (
         <section className="plate scroll-mt-20" id="rubric">
@@ -508,7 +536,7 @@ export function ConfigEditor({ question, functions }: Props) {
             ))}
           </div>
         </section>
-      ) : (
+      ) : type === "multiple_choice" ? (
         <section className="plate scroll-mt-20" id="answer-options">
           <div className="plate-head">
             <SectionHeading
@@ -574,7 +602,133 @@ export function ConfigEditor({ question, functions }: Props) {
             ) : null}
           </div>
         </section>
-      )}
+      ) : null}
+
+      {type === "conversation" ? (
+        <section className="plate scroll-mt-20" id="capabilities">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 03"
+              title="Capabilities"
+              subtitle="Orthogonal interaction features. Only branching is usable in the pilot; the others are stored enforcement seams for later phases."
+            />
+            <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
+          </div>
+          <div className="plate-body space-y-3">
+            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
+              <input
+                type="checkbox"
+                className="checkbox mt-0.5"
+                checked={capabilities.branching}
+                onChange={(event) => setCapabilities((current) => ({ ...current, branching: event.target.checked }))}
+              />
+              <span>
+                <span className="block text-[12.5px] font-medium text-graphite">Branching</span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                  Lets an examinee edit an earlier Turn or regenerate a reply; the active path moves to the new branch
+                  and displaced Turns stay in evidence.
+                </span>
+              </span>
+            </label>
+            {(
+              [
+                ["filesIn", "Files in", "Files sent into the conversation as model input. Phase 4; off in the pilot."],
+                ["imagesIn", "Images in", "Images passed natively to the model. Phase 4; off in the pilot."],
+                ["filesOut", "Files out", "Documents produced by the Agent Under Test. Phase 4; off in the pilot."],
+              ] as const
+            ).map(([key, label, description]) => (
+              <label key={key} className="flex items-start gap-3 border border-rule bg-paper p-3">
+                <input
+                  type="checkbox"
+                  className="checkbox mt-0.5"
+                  checked={capabilities[key]}
+                  onChange={(event) =>
+                    setCapabilities((current) => ({ ...current, [key]: event.target.checked }))
+                  }
+                />
+                <span>
+                  <span className="block text-[12.5px] font-medium text-graphite">{label}</span>
+                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{description}</span>
+                </span>
+              </label>
+            ))}
+            <div>
+              <label className="label" htmlFor="skills">
+                Skills (comma separated, Phase 5)
+              </label>
+              <input
+                id="skills"
+                className="input font-mono text-[12px]"
+                placeholder="none"
+                value={capabilities.skills.join(", ")}
+                onChange={(event) =>
+                  setCapabilities((current) => ({
+                    ...current,
+                    skills: event.target.value
+                      .split(",")
+                      .map((skill) => skill.trim())
+                      .filter((skill) => skill.length > 0),
+                  }))
+                }
+              />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="plate scroll-mt-20" id="attempt-policy">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Form 04"
+            title="Attempt policy"
+            subtitle="Controls how many Attempts an employee may take and how their Final Score is resolved. Excluded from the validation hash."
+          />
+          <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
+        </div>
+        <div className="plate-body grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="max-attempts">
+              Maximum attempts
+            </label>
+            <select
+              id="max-attempts"
+              className="select"
+              value={maxAttempts}
+              onChange={(event) => setMaxAttempts(event.target.value)}
+            >
+              {[1, 2, 3, 4, 5].map((value) => (
+                <option key={value} value={String(value)}>
+                  {value} attempt{value === 1 ? "" : "s"}
+                </option>
+              ))}
+            </select>
+            <p className="hint">
+              Only finished Attempts count. Opening or abandoning a Session never consumes one; the maximum can also be
+              lowered after Attempts exist, which blocks new starts.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="attempt-aggregation">
+              Final Score resolves to
+            </label>
+            <select
+              id="attempt-aggregation"
+              className="select"
+              value={attemptAggregation}
+              onChange={(event) => setAttemptAggregation(event.target.value as AttemptAggregation)}
+            >
+              {ATTEMPT_AGGREGATIONS.map((value) => (
+                <option key={value} value={value}>
+                  {ATTEMPT_AGGREGATION_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            <p className="hint">
+              Stored Attempt scores are never rewritten; the policy snapshot on each Attempt keeps history truthful.
+            </p>
+          </div>
+        </div>
+      </section>
 
       <div className="plate">
         <div className="plate-foot !border-t-0">

@@ -12,6 +12,7 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { loadDeveloperMaterial } from "@/lib/developer-material";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
+import { GoldenScriptPanel } from "@/components/config/GoldenScriptPanel";
 import { HarnessProfilePanel } from "@/components/config/HarnessProfilePanel";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -25,6 +26,7 @@ const SECTION_LINKS = [
   { href: "#answer-options", label: "Answer options" },
   { href: "#validation", label: "Validation certificate" },
   { href: "#harness", label: "Harness Profile" },
+  { href: "#golden-script", label: "Golden Script" },
   { href: "#pipeline", label: "Developer material" },
   { href: "#test-cases", label: "Test cases" },
   { href: "#lifecycle", label: "Lifecycle" },
@@ -50,7 +52,10 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
     if (link.href === "#rubric") return question.type === "open_ended";
     if (link.href === "#answer-options") return question.type === "multiple_choice";
     if (link.href === "#harness" || link.href === "#pipeline") {
-      return question.type === "open_ended" && Boolean(material);
+      return (question.type === "open_ended" || question.type === "conversation") && Boolean(material);
+    }
+    if (link.href === "#golden-script") {
+      return question.type === "conversation" && Boolean(material?.goldenScript);
     }
     if (link.href === "#test-cases") return question.type === "open_ended" && Boolean(material);
     return true;
@@ -102,10 +107,14 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               type: question.type,
               functionId: question.functionId,
               statement: question.statement,
+              materials: question.materials,
               desiredAnswer: question.desiredAnswer,
               timeLimitSeconds: question.timeLimitSeconds,
               nRuns: question.nRuns,
               dimensionWeights: question.dimensionWeights,
+              capabilities: question.capabilities,
+              maxAttempts: question.maxAttempts,
+              attemptAggregation: question.attemptAggregation,
               archived: question.archived,
               fields: question.fields,
               options: question.options,
@@ -164,7 +173,12 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               harnessHash={material.harnessHash}
               replayable={gate.ok && !question.archived}
               replayReason={question.archived ? "Archived questions are not validated." : gate.reason}
+              mode={question.type === "conversation" ? "conversation" : "open_ended"}
             />
+          ) : null}
+
+          {material?.goldenScript ? (
+            <GoldenScriptPanel questionKey={question.key} script={material.goldenScript} />
           ) : null}
 
           {material ? (
@@ -216,9 +230,19 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                     <span className="kv-val font-mono text-[12px]">
                       {material.manifest.supportedFields.length > 0
                         ? material.manifest.supportedFields.join(", ")
-                        : "none"}
+                        : question.type === "conversation"
+                          ? "none (unscored in the pilot)"
+                          : "none"}
                     </span>
                   </div>
+                  {question.type === "conversation" ? (
+                    <div className="kv-row">
+                      <span className="kv-key">Golden Script</span>
+                      <span className="kv-val font-mono text-[12px]">
+                        {material.goldenScript ? `v${material.goldenScript.version} · ${material.goldenScript.turns.length} Turns` : "missing"}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </section>
@@ -231,16 +255,27 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                 <div className="note note-danger">{materialError}</div>
               </div>
             </section>
-          ) : question.type === "open_ended" ? (
+          ) : question.type === "open_ended" || question.type === "conversation" ? (
             <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
                 <SectionHeading title="Developer material" subtitle="No implementation found." />
               </div>
               <div className="plate-body">
                 <div className="note note-warn">
-                  A developer must implement <span className="font-mono">questions/{question.key}/</span> (harness,{" "}
-                  <span className="font-mono">judge.py</span>, <span className="font-mono">manifest.json</span> and
-                  cases) before this question can become Ready.
+                  {question.type === "conversation" ? (
+                    <>
+                      A developer must implement <span className="font-mono">questions/{question.key}/</span> (a
+                      Harness Profile, <span className="font-mono">golden-script.json</span>,{" "}
+                      <span className="font-mono">manifest.json</span> and cases) before this Conversation can become
+                      Ready. You can still preview it from the Examinee View once the material exists.
+                    </>
+                  ) : (
+                    <>
+                      A developer must implement <span className="font-mono">questions/{question.key}/</span> (harness,{" "}
+                      <span className="font-mono">judge.py</span>, <span className="font-mono">manifest.json</span> and
+                      cases) before this question can become Ready.
+                    </>
+                  )}
                 </div>
               </div>
             </section>

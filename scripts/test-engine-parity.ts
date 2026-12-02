@@ -46,7 +46,7 @@ import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "../src/lib/
 import { allFieldsFullMarks } from "../src/lib/scoring";
 import type { JudgeJobData } from "../src/lib/queue/judge";
 import { recordedAgentRunner, recordedJudgeRun } from "../src/lib/fixture-replay";
-import { getQuestionByKey, listEmployees } from "../src/lib/repository";
+import { getQuestionByKey, listEmployees, updateQuestion } from "../src/lib/repository";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { fieldResultsFor } from "../src/lib/scoring";
@@ -208,6 +208,10 @@ async function main(): Promise<void> {
   assert(orderedFixtures.length === 12, "the parity replay covers all 12 Attempt fixtures");
 
   const employees = await listEmployees(organizationId);
+  for (const key of ["sales-northwind-risk-register", "finance-vendor-invoice-audit"]) {
+    await updateQuestion(organizationId, key, { maxAttempts: 5 });
+  }
+  const fixtureEmployeeCursor = new Map<string, number>();
   const clock = () => "2026-03-01T09:00:00.000Z";
   const laterClock = () => "2026-03-01T09:05:00.000Z";
 
@@ -216,9 +220,10 @@ async function main(): Promise<void> {
     const oracleAttempt = oracle.attempts[index];
     const question = await getQuestionByKey(organizationId, fixture.questionKey);
     if (!question) throw new Error(`Missing seeded Question ${fixture.questionKey}`);
-    const employee = employees.find(
-      (candidate) => candidate.functionSlug === question.functionSlug,
-    );
+    const functionEmployees = employees.filter((candidate) => candidate.functionSlug === question.functionSlug);
+    const cursor = fixtureEmployeeCursor.get(question.key) ?? 0;
+    fixtureEmployeeCursor.set(question.key, cursor + 1);
+    const employee = functionEmployees[cursor % functionEmployees.length];
     if (!employee) throw new Error(`No Employee for Function ${question.functionSlug}`);
 
     const callLog = { count: 0 };

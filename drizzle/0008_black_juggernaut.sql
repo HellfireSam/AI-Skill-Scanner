@@ -1,0 +1,1 @@
+ALTER TABLE "validations" ADD COLUMN "expectations_json" text;

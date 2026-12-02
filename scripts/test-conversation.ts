@@ -313,9 +313,15 @@ async function main(): Promise<void> {
   assert(material?.harness.systemPrompt !== null, "the Harness Profile carries a system prompt");
   assert(material?.goldenScript !== null, "the material carries a Golden Script");
   assert((material?.goldenScript?.turns.length ?? 0) === 3, "the Golden Script declares three Turns");
-  const readiness = checkReadiness(question, await getLatestValidation(organizationId, question.id));
+  const seededValidation = await getLatestValidation(organizationId, question.id);
+  const readiness = checkReadiness(question, seededValidation);
 
   assert(readiness.status === "ready", `the seeded Conversation is Ready (${readiness.reason})`);
+  assert(
+    seededValidation?.expectations?.completeWithinLimits === true &&
+      seededValidation?.expectations?.submission !== null,
+    "the seeded Conversation certificate stores its Golden Script replay expectations",
+  );
   assert(question.capabilities.branching === true, "branching is enabled on the seeded Conversation");
   assert(
     question.capabilities.filesIn === false &&
@@ -470,6 +476,15 @@ async function main(): Promise<void> {
     capabilities: { ...question.capabilities, branching: false },
   });
   assert(patched.capabilities.branching === false, "the branching capability is admin-editable configuration");
+  const invalidated = checkReadiness(
+    await getQuestionByKey(organizationId, question.key) as NonNullable<Awaited<ReturnType<typeof getQuestionByKey>>>,
+    await getLatestValidation(organizationId, question.id),
+  );
+  assert(invalidated.status === "not_ready", "a capability/config change drops the Conversation out of Ready");
+  assert(
+    /configuration changed/i.test(invalidated.reason),
+    "the Not Ready reason names the configuration change before an employee could take it",
+  );
   await refreshConversationValidation();
   // A Session snapshots its capabilities at start (like its rubric), so the gate
   // is proven on a Session started while branching is off.
@@ -541,6 +556,7 @@ async function main(): Promise<void> {
       functionId: salesFunctionId,
       type: "conversation",
       statement: "Work with the agent across several Turns to produce a brief.",
+      materials: "Northwind renewal notes supplied by the admin.",
       desiredAnswer: "",
       timeLimitSeconds: 600,
       nRuns: 1,
@@ -553,6 +569,11 @@ async function main(): Promise<void> {
   assert(createdConversation.status === 200 && createdBody.ok, "an admin can author a Conversation Question with capabilities");
   const authored = await getQuestionByKey(organizationId, createdBody.key);
   assert(authored?.capabilities.branching === true, "the authored branching capability is stored and read back");
+  equal(
+    authored?.materials,
+    "Northwind renewal notes supplied by the admin.",
+    "the admin-authored materials are stored and read back for the Conversation",
+  );
 
   console.log("Submission and unscored Attempt");
   await expectEngineError(
@@ -994,6 +1015,53 @@ async function main(): Promise<void> {
   const terminalRead = await collectSse(terminalStream, () => false, terminalAbort);
   assert(terminalRead.frames.some((frame) => frame.event === "session_finished"), "HTTP: the terminal Event is streamed");
   assert(terminalRead.closed, "HTTP: the SSE stream closes once the Session is terminal");
+
+  console.log("Conversation Ready gate and admin preview allowance");
+  const gateQuestion = await getQuestionByKey(organizationId, question.key);
+  if (!gateQuestion) throw new Error("The seeded Conversation Question disappeared.");
+  await updateQuestion(organizationId, question.key, {
+    statement: `${gateQuestion.statement}\n\n(Updated configuration probe.)`,
+  });
+  const changedQuestion = await getQuestionByKey(organizationId, question.key);
+  const changedReadiness = checkReadiness(
+    changedQuestion as NonNullable<Awaited<ReturnType<typeof getQuestionByKey>>>,
+    await getLatestValidation(organizationId, question.id),
+  );
+  assert(changedReadiness.status === "not_ready", "a configuration change drops the Conversation out of Ready");
+  assert(
+    /configuration changed/i.test(changedReadiness.reason),
+    "the Not Ready reason names the configuration change",
+  );
+  const readyEmployee = salesEmployees[10];
+  await expectEngineError(
+    "NOT_READY",
+    () =>
+      startSession(
+        organizationId,
+        { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.id },
+        { clock: clock.clock, conversationAgentRunner: runner },
+      ),
+    "an employee cannot take a not-ready Conversation",
+  );
+  const previewOfNotReady = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "preview" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(previewOfNotReady.status === "active" && previewOfNotReady.origin === "preview", "an admin can still preview a not-ready Conversation");
+  await updateQuestion(organizationId, question.key, { statement: gateQuestion.statement });
+  await refreshConversationValidation();
+  const restoredReadiness = checkReadiness(
+    (await getQuestionByKey(organizationId, question.key)) as NonNullable<Awaited<ReturnType<typeof getQuestionByKey>>>,
+    await getLatestValidation(organizationId, question.id),
+  );
+  assert(restoredReadiness.status === "ready", "a passing replay restores Ready");
+  const employeeAfterReady = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(employeeAfterReady.status === "active", "an employee can take the Conversation once Ready");
 
   console.log("HTTP authorization");
   const otherFunction = salesEmployees[6];

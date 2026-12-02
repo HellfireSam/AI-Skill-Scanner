@@ -13,13 +13,18 @@ export const defaultAgentRunner: AgentRunner = (args) =>
 
 /**
  * The Conversation Agent Under Test: one model call per Turn, with the active
- * path replayed as chat history and the developer-owned system prompt. The first
- * Test Case's input is the Question's materials (case notes, brief, etc.).
+ * path replayed as chat history and the developer-owned system prompt. The
+ * admin-authored Question materials are supplied, falling back to the developer
+ * Test Case input for seeded/pre-#20 Questions.
  */
 export const defaultConversationAgentRunner: ConversationAgentRunner = (args) => {
   const last = args.messages[args.messages.length - 1];
   const history = args.messages.slice(0, -1);
-  const materials = args.material.manifest.testCases[0]?.input ?? "";
+  // Admin-authored materials are the live Question content; the developer Test
+  // Case input is the fallback for seeded/pre-#20 Questions.
+  const materials = args.question.materials.trim()
+    ? args.question.materials
+    : args.material.manifest.testCases[0]?.input ?? "";
   return runHarnessAgent({
     harness: args.material.harness,
     // A Conversation harness always has its own system prompt; the examinee's

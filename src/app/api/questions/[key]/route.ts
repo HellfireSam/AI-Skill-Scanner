@@ -26,18 +26,23 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
       return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
     }
+    // Only replace answer options when the caller actually edits them: recreating
+    // the rows would allocate new ids and break stored Attempt selections.
     const updated = await updateQuestion(organizationId, key, {
       functionId: parsed.value.functionId,
       title: parsed.value.title,
       type: parsed.value.type,
       statement: parsed.value.statement,
+      materials: parsed.value.materials,
       desiredAnswer: parsed.value.desiredAnswer,
       timeLimitSeconds: parsed.value.timeLimitSeconds,
       nRuns: parsed.value.nRuns,
       dimensionWeights: parsed.value.dimensionWeights,
       capabilities: parsed.value.capabilities,
+      maxAttempts: parsed.value.maxAttempts,
+      attemptAggregation: parsed.value.attemptAggregation,
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
-      options: parsed.value.options,
+      ...(body.options !== undefined ? { options: parsed.value.options } : {}),
       archived: parsed.value.archived,
     });
     return NextResponse.json({ ok: true, key: updated.key });

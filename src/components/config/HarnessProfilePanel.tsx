@@ -13,6 +13,8 @@ interface Props {
   /** False when the developer material gate is blocked: replay is unavailable. */
   replayable: boolean;
   replayReason: string;
+  /** Conversation replays the Golden Script; Open-Ended replays the Golden Answer. */
+  mode?: "open_ended" | "conversation";
 }
 
 function limitLabel(value: number, unit = ""): string {
@@ -23,7 +25,14 @@ function limitLabel(value: number, unit = ""): string {
  * Read-only Harness Profile (ADR-0013). Admins never edit it; the only action is
  * to replay the Golden Answer through it via a queued Validation run.
  */
-export function HarnessProfilePanel({ questionKey, harness, harnessHash, replayable, replayReason }: Props) {
+export function HarnessProfilePanel({
+  questionKey,
+  harness,
+  harnessHash,
+  replayable,
+  replayReason,
+  mode = "open_ended",
+}: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -56,7 +65,11 @@ export function HarnessProfilePanel({ questionKey, harness, harnessHash, replaya
       <div className="plate-head">
         <SectionHeading
           title="Harness Profile"
-          subtitle="Developer-owned and versioned. Every examinee on this Question version runs it unchanged."
+          subtitle={
+            mode === "conversation"
+              ? "Developer-owned and versioned. Every Turn on this Question version runs under this harness, unchanged."
+              : "Developer-owned and versioned. Every examinee on this Question version runs it unchanged."
+          }
         />
         <Stamp tone="neutral">v{harness.version}</Stamp>
       </div>
@@ -98,6 +111,26 @@ export function HarnessProfilePanel({ questionKey, harness, harnessHash, replaya
             <span className="kv-key">Step cap</span>
             <span className="kv-val num">{limitLabel(harness.limits.maxSteps)}</span>
           </div>
+          {mode === "conversation" ? (
+            <>
+              <div className="kv-row">
+                <span className="kv-key">Output chars / turn</span>
+                <span className="kv-val num">{limitLabel(harness.limits.maxOutputChars)}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Turn input chars</span>
+                <span className="kv-val num">{limitLabel(harness.limits.maxTurnInputChars)}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Submission chars</span>
+                <span className="kv-val num">{limitLabel(harness.limits.maxSubmissionChars)}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-key">Files / submission</span>
+                <span className="kv-val num">{limitLabel(harness.limits.maxFilesPerSubmission)}</span>
+              </div>
+            </>
+          ) : null}
           <div className="kv-row">
             <span className="kv-key">Skills</span>
             <span className="kv-val font-mono text-[12px]">
@@ -107,7 +140,9 @@ export function HarnessProfilePanel({ questionKey, harness, harnessHash, replaya
         </div>
 
         <div>
-          <div className="label">System prompt template</div>
+          <div className="label">
+            {mode === "conversation" ? "System prompt template (rendered for every Turn)" : "System prompt template"}
+          </div>
           <pre className="mono-block max-h-[240px] scroll-thin">
             {harness.systemPrompt ?? "Null for Open-Ended Prompt: the examinee's prompt fills the system role."}
           </pre>
@@ -123,9 +158,13 @@ export function HarnessProfilePanel({ questionKey, harness, harnessHash, replaya
             title={replayable ? undefined : replayReason}
             onClick={() => void replay()}
           >
-            {busy ? "Queueing replay…" : "Replay validation"}
+            {busy ? "Queueing replay…" : mode === "conversation" ? "Queue Golden Script replay" : "Replay validation"}
           </button>
-          <span className="margin-note">Replays the Golden Answer through this harness and the Judging Pipeline.</span>
+          <span className="margin-note">
+            {mode === "conversation"
+              ? "Replays the Golden Script through this harness and checks its declared expectations."
+              : "Replays the Golden Answer through this harness and the Judging Pipeline."}
+          </span>
         </div>
       </div>
     </section>

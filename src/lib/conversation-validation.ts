@@ -146,5 +146,6 @@ export async function evaluateConversationGoldenScript(
     harnessVersion: material.harness.version,
     modelId: material.harness.model.id,
     error: blockedReason,
+    expectations,
   };
 }

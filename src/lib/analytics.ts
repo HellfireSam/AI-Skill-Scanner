@@ -1,7 +1,9 @@
-import { listAttemptFacts, listEmployees, listFunctions } from "./repository";
+import { listAttemptFacts, listEmployees, listFinalScoreFacts, listFunctions } from "./repository";
+import { resolveFinalScore } from "./attempt-policy";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
+  type AttemptAggregation,
   type Dimension,
   type FunctionSummary,
   type ProficiencyBand,
@@ -28,11 +30,26 @@ export interface DashboardKpis {
   assessed: number;
 }
 
+/** One employee/Question Final Score derived from stored Attempts by policy. */
+export interface FinalScoreRow {
+  employeeId: number;
+  functionSlug: string;
+  questionKey: string;
+  questionTitle: string;
+  aggregation: AttemptAggregation;
+  finalScore: number | null;
+  basedOnAttemptId: number | null;
+  attemptCount: number;
+  scoredAttemptCount: number;
+}
+
 export interface DashboardData {
   kpis: DashboardKpis;
   functions: FunctionSummary[];
   histogram: HistogramBin[];
   dimensionAverages: DimensionAverageRow[];
+  /** Derived per employee per Question; Conversation-only groups have no score. */
+  finalScores: FinalScoreRow[];
   filteredFunction: string | null;
 }
 
@@ -58,10 +75,11 @@ export async function buildDashboard(
   organizationId: number,
   filterSlug: string | null,
 ): Promise<DashboardData> {
-  const [allFunctions, employees, allFacts] = await Promise.all([
+  const [allFunctions, employees, allFacts, finalScoreFacts] = await Promise.all([
     listFunctions(organizationId),
     listEmployees(organizationId),
     listAttemptFacts(organizationId),
+    listFinalScoreFacts(organizationId),
   ]);
   const functions = filterSlug ? allFunctions.filter((fn) => fn.slug === filterSlug) : allFunctions;
   const visibleSlugs = new Set(functions.map((fn) => fn.slug));
@@ -119,6 +137,30 @@ export async function buildDashboard(
     return { dimension, label: DIMENSION_LABELS[dimension], byFunction };
   });
 
+  const groups = new Map<string, typeof finalScoreFacts>();
+  for (const fact of finalScoreFacts) {
+    if (!visibleSlugs.has(fact.functionSlug)) continue;
+    const key = `${fact.employeeId}:${fact.questionId}`;
+    const group = groups.get(key) ?? [];
+    group.push(fact);
+    groups.set(key, group);
+  }
+  const finalScores: FinalScoreRow[] = [...groups.values()].map((group) => {
+    const first = group[0];
+    const resolved = resolveFinalScore(group, first.attemptAggregation);
+    return {
+      employeeId: first.employeeId,
+      functionSlug: first.functionSlug,
+      questionKey: first.questionKey,
+      questionTitle: first.questionTitle,
+      aggregation: first.attemptAggregation,
+      finalScore: resolved.finalScore,
+      basedOnAttemptId: resolved.basedOnAttemptId,
+      attemptCount: resolved.attemptCount,
+      scoredAttemptCount: resolved.scoredAttemptCount,
+    };
+  });
+
   const avgTotal =
     facts.length > 0 ? Math.round((facts.reduce((sum, fact) => sum + fact.weightedTotal, 0) / facts.length) * 10) / 10 : null;
 
@@ -132,6 +174,7 @@ export async function buildDashboard(
     functions: summaries,
     histogram,
     dimensionAverages,
+    finalScores,
     filteredFunction: filterSlug,
   };
 }

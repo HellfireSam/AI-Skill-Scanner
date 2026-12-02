@@ -497,6 +497,18 @@ async function main(): Promise<void> {
         conversationSettled?.modelId === conversationMaterial.harness.model.id,
       "the Conversation certificate stores the harness version and model string",
     );
+    assert(
+      conversationSettled?.expectations !== null &&
+        conversationSettled?.expectations?.completeWithinLimits === true &&
+        conversationSettled?.expectations?.noGuardrailBlock === true &&
+        conversationSettled?.expectations?.submission !== null,
+      "the certificate stores the declared Golden Script expectations",
+    );
+    equal(
+      conversationSettled?.results.every((result) => typeof result.agentOutput === "string") === true,
+      true,
+      "every replay Turn records its agent output",
+    );
     const conversationReady = checkReadiness(
       conversationQuestion,
       await getLatestValidation(organizationId, conversationQuestion.id),

@@ -8,7 +8,14 @@
  * with `origin = 'preview'` and never become Attempts (ADR-0014).
  */
 
-import type { EvaluationResult, ProficiencyBand, QuestionCapabilities, QuestionType, TokenUsage } from "../types";
+import type {
+  AttemptAggregation,
+  EvaluationResult,
+  ProficiencyBand,
+  QuestionCapabilities,
+  QuestionType,
+  TokenUsage,
+} from "../types";
 import type { JudgeWorkerRequest } from "../judge/protocol";
 
 export type SessionOrigin = "examinee" | "preview";
@@ -155,6 +162,9 @@ export interface AttemptSnapshot {
   evidenceJson: string | null;
   error: string | null;
   rubricSnapshot: string;
+  /** Attempt Policy snapshot in force when the Attempt was created (ADR-0017). */
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
   weightedTotal: number | null;
   outputScore: number | null;
   promptScore: number | null;
@@ -212,6 +222,9 @@ export interface SessionAttemptState {
   band: ProficiencyBand | null;
   scoredAt: string | null;
   error: string | null;
+  /** Attempt Policy snapshot in force when this Attempt was created. */
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
 }
 
 /** One Turn's frozen evidence in a Conversation Attempt. */
@@ -361,6 +374,7 @@ export type SessionEngineErrorCode =
   | "SUBMISSION_REQUIRED"
   | "BRANCHING_DISABLED"
   | "TURN_CONFLICT"
+  | "ATTEMPT_LIMIT_REACHED"
   | "ARTIFACT_TYPE_REJECTED"
   | "ARTIFACT_TOO_LARGE"
   | "ARTIFACT_LIMIT_REACHED"
@@ -385,6 +399,7 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   SUBMISSION_REQUIRED: 422,
   BRANCHING_DISABLED: 422,
   TURN_CONFLICT: 409,
+  ATTEMPT_LIMIT_REACHED: 409,
   ARTIFACT_TYPE_REJECTED: 422,
   ARTIFACT_TOO_LARGE: 413,
   ARTIFACT_LIMIT_REACHED: 422,

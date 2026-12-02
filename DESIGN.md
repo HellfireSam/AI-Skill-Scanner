@@ -472,9 +472,9 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 
 **The State Is a Stamp Rule.** State is a bordered stamp that prints its word — Ready, Not ready, Pass, Fail, Archived, Preview · not recorded — with a tinted ground and a 6px square mark for readiness. Colour never carries the state alone.
 
-## Planned: Conversation Surface (interaction model)
+## Conversation Surface (interaction model)
 
-**Status:** the interaction model is specified here; the full visual specification for these components is a Phase 3 deliverable (see [docs/implementation-plan.md](docs/implementation-plan.md)). Until then this section is the binding brief so the surface is not improvised during engine work. It inherits every rule above; it adds no new colour, type or elevation.
+**Status:** built in Phase 3 (#17) as `src/components/examinee/ConversationRunner.tsx` over the pure reducer `src/lib/conversation-transcript.ts` (unit-tested by `npm run test:transcript`). The Submission plate in this brief stays on the same page and lands with #19; the transcript, composer, branch controls, timer, Standard-harness stamp and guardrail limit messages are implemented here. The surface inherits every rule above; it adds no new colour, type or elevation.
 
 **Read this as a record, not a messenger.** A Conversation is a sequence of Turns in a Session, and the transcript is evidence of how the examinee worked — so it is printed as plate records, not as chat bubbles. No avatars, no rounded message cards, no shadows, no typing dots; state is a stamp and work-in-progress is the existing `.measure-sweep`, not a spinner.
 

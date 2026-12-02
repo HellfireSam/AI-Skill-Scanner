@@ -1,5 +1,48 @@
 export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
 
+/** How a Question resolves its Final Score across an employee's Attempts (ADR-0017). */
+export type AttemptAggregation = "first" | "latest" | "highest" | "average";
+
+export const ATTEMPT_AGGREGATIONS: AttemptAggregation[] = ["first", "latest", "highest", "average"];
+
+export const ATTEMPT_AGGREGATION_LABELS: Record<AttemptAggregation, string> = {
+  first: "First attempt",
+  latest: "Latest attempt",
+  highest: "Highest score",
+  average: "Average score",
+};
+
+export interface AttemptPolicy {
+  /** 1–5; only finished Attempts count against it. */
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
+}
+
+export const DEFAULT_ATTEMPT_POLICY: AttemptPolicy = { maxAttempts: 1, attemptAggregation: "highest" };
+
+/** Coerces a raw maxAttempts value into the supported 1–5 range. */
+export function clampMaxAttempts(value: number | undefined | null): number {
+  if (value === undefined || value === null || !Number.isFinite(value)) return DEFAULT_ATTEMPT_POLICY.maxAttempts;
+  return Math.min(5, Math.max(1, Math.round(value)));
+}
+
+/** Narrows an unknown value to a supported aggregation. */
+export function isAttemptAggregation(value: unknown): value is AttemptAggregation {
+  return typeof value === "string" && ATTEMPT_AGGREGATIONS.includes(value as AttemptAggregation);
+}
+
+export function normaliseAttemptAggregation(value: unknown): AttemptAggregation {
+  return isAttemptAggregation(value) ? value : DEFAULT_ATTEMPT_POLICY.attemptAggregation;
+}
+
+/** One stored Attempt's score facts, used to derive a Final Score. */
+export interface AttemptScoreFact {
+  id: number;
+  status: "scored" | "scoring" | "failed" | "unscored";
+  weightedTotal: number | null;
+  createdAt: string;
+}
+
 /**
  * Orthogonal per-Question interaction features (architecture doc §2).
  *
@@ -152,11 +195,15 @@ export interface QuestionRecord {
   title: string;
   type: QuestionType;
   statement: string;
+  /** Admin-authored materials supplied to the Agent Under Test. */
+  materials: string;
   desiredAnswer: string;
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
   configHash: string;
   archived: boolean;
   createdAt: string;
@@ -389,6 +436,8 @@ export interface SettledValidationResult extends ValidationFingerprint {
   results: ValidationCaseResult[];
   /** Set when the run failed before or outside per-case results. */
   error?: string | null;
+  /** Conversation only: the declared Golden Script expectations the replay checked. */
+  expectations?: ConversationGoldenExpectations | null;
 }
 
 /** Shown while the worker owns a validation run. */
@@ -412,6 +461,8 @@ export interface ValidationRecord extends ValidationFingerprint {
   results: ValidationCaseResult[];
   /** Set when a queued run terminally fails before producing case results. */
   error: string | null;
+  /** Conversation only: the declared Golden Script expectations this replay checked. */
+  expectations: ConversationGoldenExpectations | null;
   createdAt: string;
   completedAt: string | null;
 }

@@ -71,6 +71,7 @@ export async function evaluateQuestionPipeline(
       harnessVersion: outcome.harnessVersion,
       modelId: outcome.modelId,
       error: outcome.error ?? null,
+      expectations: outcome.expectations ?? null,
     };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");

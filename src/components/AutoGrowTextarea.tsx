@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useRef } from "react";
 
 interface Props extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> {
   value: string;
@@ -12,7 +12,10 @@ interface Props extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 
  * fixed row height. Used where an admin edits prose that must be readable
  * in full at every viewport (the judge instruction on a rubric field).
  */
-export function AutoGrowTextarea({ value, onValueChange, className, ...rest }: Props) {
+export const AutoGrowTextarea = forwardRef<HTMLTextAreaElement, Props>(function AutoGrowTextarea(
+  { value, onValueChange, className, ...rest },
+  forwardedRef,
+) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
   const resize = () => {
@@ -28,7 +31,11 @@ export function AutoGrowTextarea({ value, onValueChange, className, ...rest }: P
 
   return (
     <textarea
-      ref={ref}
+      ref={(node) => {
+        ref.current = node;
+        if (typeof forwardedRef === "function") forwardedRef(node);
+        else if (forwardedRef) forwardedRef.current = node;
+      }}
       rows={1}
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
@@ -37,4 +44,4 @@ export function AutoGrowTextarea({ value, onValueChange, className, ...rest }: P
       {...rest}
     />
   );
-}
+});

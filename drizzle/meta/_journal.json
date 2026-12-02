@@ -57,6 +57,27 @@
       "when": 1796235517788,
       "tag": "0007_first_scarlet_spider",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796237121081,
+      "tag": "0008_black_juggernaut",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796237154525,
+      "tag": "0009_crazy_marten_broadcloak",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796238084802,
+      "tag": "0010_large_infant_terrible",
+      "breakpoints": true
     }
   ]
 }

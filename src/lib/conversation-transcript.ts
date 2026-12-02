@@ -1,0 +1,441 @@
+/**
+ * Pure Conversation transcript reducer (ticket #17).
+ *
+ * The examinee chat surface is a projection of the Session Event log. This module
+ * is deliberately framework-free so the client view logic can be unit tested:
+ * events are applied idempotently by sequence number, the active root-to-leaf path
+ * is derived from the Turn tree exactly as the server derives it, and streaming,
+ * reconnect, Submission draft and guardrail notices are state transitions.
+ *
+ * It never talks to the network or the database.
+ */
+
+import type { QuestionCapabilities, TokenUsage } from "./types";
+import type {
+  SessionArtifactState,
+  SessionEvent,
+  SessionState,
+  SessionStatus,
+  SessionTurnState,
+} from "./engine/types";
+
+/** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
+export type TranscriptEvent = Pick<SessionEvent, "seq" | "kind" | "payload">;
+
+export type ConnectionState = "idle" | "connecting" | "live" | "reconnecting" | "closed";
+
+export interface ConversationTurnView {
+  id: number;
+  parentTurnId: number | null;
+  seq: number;
+  examineeInput: string | null;
+  agentOutput: string | null;
+  tokens: TokenUsage | null;
+  agentDurationMs: number | null;
+  modelId: string | null;
+  createdAt: string;
+  /** Tool calls recorded for this Turn (empty in the pilot: tools are Phase 4/5). */
+  toolCalls: { id?: string; name: string }[];
+}
+
+export type PendingTurnMode = "append" | "edit" | "regenerate";
+
+export interface PendingTurn {
+  clientRequestId: string;
+  input: string;
+  mode: PendingTurnMode;
+  /** The Turn being edited or regenerated; null for an append. */
+  targetTurnId: number | null;
+}
+
+export interface GuardrailNotice {
+  seq: number;
+  outcome: "warn" | "block";
+  rule: string;
+  reason: string;
+}
+
+export interface ConversationError {
+  code: string | null;
+  message: string;
+}
+
+export interface SubmissionDraft {
+  text: string;
+  artifactIds: number[];
+}
+
+export interface ConversationTranscriptState {
+  sessionId: number | null;
+  questionKey: string | null;
+  status: SessionStatus;
+  capabilities: QuestionCapabilities;
+  maxTurns: number;
+  harnessVersion: number | null;
+  modelId: string | null;
+  turns: Record<number, ConversationTurnView>;
+  activePathTurnIds: number[];
+  lastEventSeq: number;
+  pending: PendingTurn | null;
+  streaming: boolean;
+  connection: ConnectionState;
+  notices: GuardrailNotice[];
+  error: ConversationError | null;
+  submission: SubmissionDraft;
+  artifacts: SessionArtifactState[];
+  hasBranched: boolean;
+}
+
+export const initialTranscriptState: ConversationTranscriptState = {
+  sessionId: null,
+  questionKey: null,
+  status: "active",
+  capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
+  maxTurns: 1,
+  harnessVersion: null,
+  modelId: null,
+  turns: {},
+  activePathTurnIds: [],
+  lastEventSeq: 0,
+  pending: null,
+  streaming: false,
+  connection: "idle",
+  notices: [],
+  error: null,
+  submission: { text: "", artifactIds: [] },
+  artifacts: [],
+  hasBranched: false,
+};
+
+export type TranscriptAction =
+  | { type: "session_loaded"; session: SessionState }
+  | { type: "event"; event: TranscriptEvent }
+  | { type: "turn_started"; clientRequestId: string; input: string; mode: PendingTurnMode; targetTurnId: number | null }
+  | { type: "turn_succeeded"; session: SessionState }
+  | { type: "turn_failed"; message: string; code?: string | null }
+  | { type: "connection"; connection: ConnectionState }
+  | { type: "draft_text"; text: string }
+  | { type: "draft_artifacts"; artifactIds: number[] }
+  | { type: "clear_error" };
+
+function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
+  return {
+    id: turn.id,
+    parentTurnId: turn.parentTurnId,
+    seq: turn.seq,
+    examineeInput: turn.examineeInput,
+    agentOutput: turn.agentOutput,
+    tokens: turn.tokens,
+    agentDurationMs: turn.agentDurationMs,
+    modelId: turn.modelId,
+    createdAt: turn.createdAt,
+    toolCalls: [],
+  };
+}
+
+function turnsFromSession(session: SessionState): Record<number, ConversationTurnView> {
+  const turns: Record<number, ConversationTurnView> = {};
+  for (const turn of session.turns) turns[turn.id] = fromSessionTurn(turn);
+  return turns;
+}
+
+function turnFromEventPayload(payload: Record<string, unknown>): ConversationTurnView | null {
+  const raw = payload.turn as
+    | {
+        id?: unknown;
+        parentTurnId?: unknown;
+        seq?: unknown;
+        examineeInput?: unknown;
+        agentOutput?: unknown;
+        tokensJson?: unknown;
+        agentDurationMs?: unknown;
+        modelId?: unknown;
+        createdAt?: unknown;
+      }
+    | undefined;
+  if (!raw || typeof raw.id !== "number") return null;
+  let tokens: TokenUsage | null = null;
+  if (typeof raw.tokensJson === "string") {
+    try {
+      const parsed = JSON.parse(raw.tokensJson) as TokenUsage;
+      if (parsed && typeof parsed.total === "number") tokens = parsed;
+    } catch {
+      tokens = null;
+    }
+  }
+  return {
+    id: raw.id,
+    parentTurnId: typeof raw.parentTurnId === "number" ? raw.parentTurnId : null,
+    seq: typeof raw.seq === "number" ? raw.seq : 0,
+    examineeInput: typeof raw.examineeInput === "string" ? raw.examineeInput : null,
+    agentOutput: typeof raw.agentOutput === "string" ? raw.agentOutput : null,
+    tokens,
+    agentDurationMs: typeof raw.agentDurationMs === "number" ? raw.agentDurationMs : null,
+    modelId: typeof raw.modelId === "string" ? raw.modelId : null,
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+    toolCalls: [],
+  };
+}
+
+/**
+ * The active root-to-leaf chain: newest root wins and, at each level, the newest
+ * child wins. Mirrors `src/lib/engine/conversation.ts` so the client and server
+ * always agree on what will be assessed.
+ */
+export function deriveActivePath(turns: Record<number, ConversationTurnView>): number[] {
+  const children = new Map<number | null, ConversationTurnView[]>();
+  for (const turn of Object.values(turns)) {
+    const list = children.get(turn.parentTurnId) ?? [];
+    list.push(turn);
+    children.set(turn.parentTurnId, list);
+  }
+  for (const list of children.values()) list.sort((a, b) => a.seq - b.seq);
+  const path: number[] = [];
+  const seen = new Set<number>();
+  let current = children.get(null)?.at(-1) ?? null;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    path.push(current.id);
+    current = children.get(current.id)?.at(-1) ?? null;
+  }
+  return path;
+}
+
+function activeTurnId(state: ConversationTranscriptState): number | null {
+  return state.activePathTurnIds.at(-1) ?? null;
+}
+
+function updateActiveTurnOutput(
+  state: ConversationTranscriptState,
+  patch: Partial<ConversationTurnView>,
+): Record<number, ConversationTurnView> {
+  const turnId = activeTurnId(state);
+  if (turnId === null || !state.turns[turnId]) return state.turns;
+  return { ...state.turns, [turnId]: { ...state.turns[turnId], ...patch } };
+}
+
+/** Applies one Event. Duplicate and stale sequences are ignored (idempotent). */
+function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent): ConversationTranscriptState {
+  if (event.seq <= state.lastEventSeq) return state;
+  const next: ConversationTranscriptState = { ...state, lastEventSeq: event.seq };
+  switch (event.kind) {
+    case "user_prompt": {
+      const turn = turnFromEventPayload(event.payload);
+      if (!turn) return next;
+      const turns = { ...state.turns, [turn.id]: { ...state.turns[turn.id], ...turn } };
+      return { ...next, turns, activePathTurnIds: deriveActivePath(turns) };
+    }
+    case "branch_created": {
+      const turn = turnFromEventPayload(event.payload);
+      const turns = turn ? { ...state.turns, [turn.id]: { ...state.turns[turn.id], ...turn } } : state.turns;
+      const active = event.payload.activePathTurnIds;
+      return {
+        ...next,
+        turns,
+        activePathTurnIds: Array.isArray(active)
+          ? active.filter((value): value is number => typeof value === "number")
+          : state.activePathTurnIds,
+        hasBranched: true,
+      };
+    }
+    case "model_response": {
+      const output = typeof event.payload.agentOutput === "string" ? event.payload.agentOutput : null;
+      return {
+        ...next,
+        turns: updateActiveTurnOutput(state, output === null ? {} : { agentOutput: output }),
+        // The Turn's reply landed: a reconnect that missed the POST response can
+        // still leave the composer usable.
+        streaming: false,
+        pending: null,
+      };
+    }
+    case "usage": {
+      const tokens = event.payload.tokens as TokenUsage | undefined;
+      const agentDurationMs =
+        typeof event.payload.agentDurationMs === "number" ? event.payload.agentDurationMs : undefined;
+      if (!tokens && agentDurationMs === undefined) return next;
+      return {
+        ...next,
+        turns: updateActiveTurnOutput(state, {
+          ...(tokens ? { tokens } : {}),
+          ...(agentDurationMs !== undefined ? { agentDurationMs } : {}),
+        }),
+      };
+    }
+    case "guardrail_verdict": {
+      const outcome = event.payload.outcome;
+      if (outcome !== "warn" && outcome !== "block") return next;
+      const notice: GuardrailNotice = {
+        seq: event.seq,
+        outcome,
+        rule: typeof event.payload.rule === "string" ? event.payload.rule : "guardrail",
+        reason: typeof event.payload.reason === "string" ? event.payload.reason : "A guardrail blocked the Turn.",
+      };
+      return { ...next, notices: [...state.notices, notice] };
+    }
+    case "tool_call": {
+      const turnId = activeTurnId(state);
+      if (turnId === null || !state.turns[turnId]) return next;
+      const name = typeof event.payload.name === "string" ? event.payload.name : "tool";
+      const call = {
+        ...(typeof event.payload.id === "string" ? { id: event.payload.id } : {}),
+        name,
+      };
+      return {
+        ...next,
+        turns: {
+          ...state.turns,
+          [turnId]: { ...state.turns[turnId], toolCalls: [...state.turns[turnId].toolCalls, call] },
+        },
+      };
+    }
+    case "artifact_added": {
+      const artifact = event.payload.artifact as
+        | { id?: unknown; filename?: unknown; mimeType?: unknown; sizeBytes?: unknown; scanStatus?: unknown; createdAt?: unknown }
+        | undefined;
+      if (!artifact || typeof artifact.id !== "number") return next;
+      if (state.artifacts.some((existing) => existing.id === artifact.id)) return next;
+      return {
+        ...next,
+        artifacts: [
+          ...state.artifacts,
+          {
+            id: artifact.id,
+            filename: typeof artifact.filename === "string" ? artifact.filename : "artifact",
+            mimeType: typeof artifact.mimeType === "string" ? artifact.mimeType : "application/octet-stream",
+            sizeBytes: typeof artifact.sizeBytes === "number" ? artifact.sizeBytes : 0,
+            scanStatus: artifact.scanStatus === "infected" || artifact.scanStatus === "error" ? artifact.scanStatus : "clean",
+            createdAt: typeof artifact.createdAt === "string" ? artifact.createdAt : "",
+          },
+        ],
+      };
+    }
+    case "submission_updated": {
+      const submission = event.payload.submission as { text?: unknown; artifactIds?: unknown } | undefined;
+      if (!submission) return next;
+      return {
+        ...next,
+        submission: {
+          text: typeof submission.text === "string" ? submission.text : state.submission.text,
+          artifactIds: Array.isArray(submission.artifactIds)
+            ? submission.artifactIds.filter((value): value is number => typeof value === "number")
+            : state.submission.artifactIds,
+        },
+      };
+    }
+    case "session_finished":
+    case "session_expired": {
+      const status = event.payload.status;
+      return {
+        ...next,
+        status:
+          status === "finished" || status === "expired" || status === "abandoned" ? status : state.status,
+        streaming: false,
+        pending: null,
+        connection: "closed",
+      };
+    }
+    default:
+      return next;
+  }
+}
+
+/** True when the Session's Turn map holds Turns outside the active path. */
+export function isBranched(turns: Record<number, ConversationTurnView>, activePathTurnIds: number[]): boolean {
+  const active = new Set(activePathTurnIds);
+  return Object.values(turns).some((turn) => !active.has(turn.id));
+}
+
+export function reduceTranscript(
+  state: ConversationTranscriptState,
+  action: TranscriptAction,
+): ConversationTranscriptState {
+  switch (action.type) {
+    case "session_loaded": {
+      const { session } = action;
+      return {
+        ...state,
+        sessionId: session.id,
+        questionKey: session.questionKey,
+        status: session.status,
+        capabilities: session.capabilities,
+        maxTurns: session.maxTurns,
+        harnessVersion: session.harnessVersion,
+        modelId: session.modelId,
+        turns: turnsFromSession(session),
+        activePathTurnIds: session.activePathTurnIds,
+        lastEventSeq: Math.max(state.lastEventSeq, session.lastEventSeq),
+        submission: {
+          text: session.submission?.text ?? "",
+          artifactIds: session.submission?.artifactIds ?? [],
+        },
+        artifacts: session.artifacts,
+        hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
+      };
+    }
+    case "event":
+      return applyEvent(state, action.event);
+    case "turn_started":
+      return {
+        ...state,
+        pending: {
+          clientRequestId: action.clientRequestId,
+          input: action.input,
+          mode: action.mode,
+          targetTurnId: action.targetTurnId,
+        },
+        streaming: true,
+        error: null,
+      };
+    case "turn_succeeded": {
+      const { session } = action;
+      return {
+        ...state,
+        status: session.status,
+        capabilities: session.capabilities,
+        maxTurns: session.maxTurns,
+        turns: turnsFromSession(session),
+        activePathTurnIds: session.activePathTurnIds,
+        submission: {
+          text: session.submission?.text ?? state.submission.text,
+          artifactIds: session.submission?.artifactIds ?? state.submission.artifactIds,
+        },
+        pending: null,
+        streaming: false,
+        connection: session.status === "active" ? state.connection : "closed",
+        artifacts: session.artifacts,
+        hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
+      };
+    }
+    case "turn_failed":
+      return {
+        ...state,
+        pending: null,
+        streaming: false,
+        error: { code: action.code ?? null, message: action.message },
+      };
+    case "connection":
+      return { ...state, connection: action.connection };
+    case "draft_text":
+      return { ...state, submission: { ...state.submission, text: action.text } };
+    case "draft_artifacts":
+      return { ...state, submission: { ...state.submission, artifactIds: action.artifactIds } };
+    case "clear_error":
+      return { ...state, error: null };
+    default:
+      return state;
+  }
+}
+
+/** A stable, render-ready transcript: the active turns in path order. */
+export function activeTranscript(state: ConversationTranscriptState): ConversationTurnView[] {
+  return state.activePathTurnIds
+    .map((turnId) => state.turns[turnId])
+    .filter((turn): turn is ConversationTurnView => turn !== undefined);
+}
+
+/** Turns retained in the Event log but outside the active transcript. */
+export function displacedTurnCount(state: ConversationTranscriptState): number {
+  const active = new Set(state.activePathTurnIds);
+  return Object.values(state.turns).filter((turn) => !active.has(turn.id)).length;
+}

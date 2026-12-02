@@ -124,6 +124,15 @@ jobs:
       - name: Attachment storage test
         run: npm run test:storage
 
+      # Pure Conversation transcript reducer: idempotent Events, active path,
+      # streaming/reconnect state, guardrail notices — no browser or database.
+      - name: Conversation transcript reducer test
+        run: npm run test:transcript
+
+      # Attempt Policy, per-Attempt policy snapshots and the derived Final Score.
+      - name: Attempt Policy and Final Score test
+        run: npm run test:policy
+
       # Ready derivation and queued Validation: hashes, model drift, the worker
       # job, route guards and archive behaviour — offline.
       - name: Queued Ready/Validation test

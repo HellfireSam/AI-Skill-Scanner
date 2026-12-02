@@ -3,13 +3,20 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ATTEMPT_AGGREGATIONS,
+  ATTEMPT_AGGREGATION_LABELS,
+  clampMaxAttempts,
+  DEFAULT_ATTEMPT_POLICY,
+  DEFAULT_CAPABILITIES,
   DIMENSION_LABELS,
   EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
+  type AttemptAggregation,
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
+  type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
@@ -57,11 +64,17 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   const [functionId, setFunctionId] = useState(functions[0]?.id ?? 0);
   const [type, setType] = useState<QuestionType>("open_ended");
   const [statement, setStatement] = useState("");
+  const [materials, setMaterials] = useState("");
   const [desiredAnswer, setDesiredAnswer] = useState("");
   const [timeMinutes, setTimeMinutes] = useState("10");
   const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
   const [fields, setFields] = useState<DraftField[]>(defaultPromptFields.map((field) => ({ ...field })));
   const [options, setOptions] = useState(draftOptions());
+  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...DEFAULT_CAPABILITIES });
+  const [maxAttempts, setMaxAttempts] = useState(String(DEFAULT_ATTEMPT_POLICY.maxAttempts));
+  const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
+    DEFAULT_ATTEMPT_POLICY.attemptAggregation,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,9 +87,17 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
 
   const changeType = (next: QuestionType) => {
     setType(next);
+    if (next === "conversation") {
+      setWeights({ ...EMPTY_WEIGHTS });
+      setFields([]);
+      setTimeMinutes("15");
+      setCapabilities({ ...DEFAULT_CAPABILITIES, branching: true });
+      return;
+    }
     setWeights(next === "open_ended" ? { ...defaultOpenWeights } : { ...defaultMcWeights });
     setFields(next === "open_ended" ? defaultPromptFields.map((field) => ({ ...field })) : []);
     setTimeMinutes(next === "open_ended" ? "10" : "3");
+    setCapabilities({ ...DEFAULT_CAPABILITIES });
   };
 
   const submit = async () => {
@@ -91,11 +112,15 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
           functionId,
           type,
           statement,
+          materials: type === "conversation" ? materials : "",
           desiredAnswer,
           timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
           dimensionWeights: weights,
           fields: type === "open_ended" ? fields : [],
           options: type === "multiple_choice" ? options : undefined,
+          capabilities,
+          maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+          attemptAggregation,
         }),
       });
       const data = (await response.json()) as { ok: boolean; key?: string; error?: string };
@@ -123,10 +148,10 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
         </div>
         <div className="plate-body grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            "The question is created as Not Ready for open-ended questions.",
-            "A developer implements the Harness Profile, Judging Pipeline and cases in questions/<question-key>/.",
-            "You run validation from Config View; when the golden answer scores full marks, the question becomes Ready.",
-            "Multiple choice questions are Ready once the key and weights are set.",
+            "The question is created as Not Ready unless it is fully specified.",
+            "A developer implements the Harness Profile and developer material in questions/<question-key>/.",
+            "You replay validation from Config View; when it passes, the question becomes Ready.",
+            "Multiple choice questions are Ready once the key and weights are set; Conversations need a passing Golden Script replay.",
           ].map((step, index) => (
             <div key={step} className="flex items-start gap-3">
               <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-[11px] text-muted">
@@ -190,6 +215,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
               >
                 <option value="open_ended">Open-ended prompt</option>
                 <option value="multiple_choice">Multiple choice</option>
+                <option value="conversation">Conversation</option>
               </select>
             </div>
             <div>
@@ -236,6 +262,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
           </div>
         </section>
 
+        {applicable.length > 0 ? (
         <section className="plate">
           <div className="plate-head">
             <SectionHeading
@@ -282,6 +309,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
             </div>
           </div>
         </section>
+        ) : null}
 
         {type === "open_ended" ? (
           <section className="plate">
@@ -384,7 +412,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
               ))}
             </div>
           </section>
-        ) : (
+        ) : type === "multiple_choice" ? (
           <section className="plate">
             <div className="plate-head">
               <SectionHeading
@@ -447,7 +475,85 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
               ))}
             </div>
           </section>
-        )}
+        ) : null}
+
+        {type === "conversation" ? (
+          <section className="plate">
+            <div className="plate-head">
+              <SectionHeading
+                title="Capabilities"
+                subtitle="Only branching is usable in the pilot. The other features are stored enforcement seams for later phases."
+              />
+              <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
+            </div>
+            <div className="plate-body space-y-2">
+              <label className="flex items-start gap-3 border border-rule bg-paper p-3">
+                <input
+                  type="checkbox"
+                  className="checkbox mt-0.5"
+                  checked={capabilities.branching}
+                  onChange={(event) => setCapabilities((current) => ({ ...current, branching: event.target.checked }))}
+                />
+                <span>
+                  <span className="block text-[12.5px] font-medium text-graphite">Branching</span>
+                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                    Edit an earlier Turn or regenerate a reply; the active path moves to the new branch.
+                  </span>
+                </span>
+              </label>
+              <p className="text-[12px] leading-relaxed text-muted">
+                Files in/out, images and Skills stay off in the pilot; a developer enables them through the Harness
+                Profile and Question capabilities in later phases.
+              </p>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              title="Attempt policy"
+              subtitle="How many Attempts an employee may take and how their Final Score is resolved. Excluded from the validation hash."
+            />
+            <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
+          </div>
+          <div className="plate-body grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="new-max-attempts">
+                Maximum attempts
+              </label>
+              <select
+                id="new-max-attempts"
+                className="select"
+                value={maxAttempts}
+                onChange={(event) => setMaxAttempts(event.target.value)}
+              >
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <option key={value} value={String(value)}>
+                    {value} attempt{value === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="new-attempt-aggregation">
+                Final Score resolves to
+              </label>
+              <select
+                id="new-attempt-aggregation"
+                className="select"
+                value={attemptAggregation}
+                onChange={(event) => setAttemptAggregation(event.target.value as AttemptAggregation)}
+              >
+                {ATTEMPT_AGGREGATIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {ATTEMPT_AGGREGATION_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </section>
 
       {error ? (
         <div className="note note-danger">

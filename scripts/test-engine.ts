@@ -59,11 +59,13 @@ import { defaultWeights } from "../src/lib/question-config";
 import {
   countAttempts,
   createQuestion,
+  insertEmployee,
   deleteQuestion,
   deleteQuestionForce,
   getLatestValidation,
   getQuestionByKey,
   listEmployees,
+  updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, repoPath } from "./parity/paths";
@@ -151,18 +153,34 @@ async function main(): Promise<void> {
   const itEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "it");
   const itEmployee = itEmployees[0];
   const itFunctionId = itEmployee.functionId;
+  // The demo seed intentionally ships finished Attempts for demo employees; these
+  // lifecycle suites exercise many Sessions, so allow retries and use a fresh
+  // employee for the repeated Multiple Choice lifecycle.
+  const seededQuestionKeys = [
+    "it-json-incident-extraction",
+    "sales-northwind-risk-register",
+    "finance-vendor-invoice-audit",
+  ];
+  for (const key of seededQuestionKeys) await updateQuestion(organizationId, key, { maxAttempts: 5 });
+  const lifecycleEmployeeId = await insertEmployee(
+    organizationId,
+    "Engine Lifecycle Employee",
+    "engine-lifecycle@northstar-demo.com",
+    itFunctionId,
+    "Mid",
+  );
 
   console.log("Multiple Choice Session lifecycle (examinee)");
   const attemptsBeforeFirstEngineAttempt = await countAttempts(organizationId, itQuestion.id);
   const clock = makeClock("2026-01-05T09:00:00.000Z");
   const started = await startSession(
     organizationId,
-    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
     { clock: clock.clock },
   );
   assert(started.status === "active", "a Session starts active");
   assert(started.origin === "examinee", "the Session origin is examinee");
-  assert(started.employeeId === itEmployee.id, "the examinee Session is linked to the Employee");
+  assert(started.employeeId === lifecycleEmployeeId, "the examinee Session is linked to the Employee");
   assert(started.harnessVersion === null && started.modelId === null, "Multiple Choice has no Harness Profile or model");
   assert(started.configHash === itQuestion.configHash, "the Question config hash is snapshotted on the Session");
   assert(started.turns.length === 0, "a new Session has no Turns");
@@ -180,7 +198,7 @@ async function main(): Promise<void> {
     () =>
       startSession(
         organizationId,
-        { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+        { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
         { clock: clock.clock },
       ),
     "a second active examinee Session on the same Question is rejected",
@@ -356,7 +374,7 @@ async function main(): Promise<void> {
   const expiryClock = makeClock("2026-01-08T09:00:00.000Z");
   const idle = await startSession(
     organizationId,
-    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
     { clock: expiryClock.clock },
   );
   expiryClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
@@ -372,7 +390,7 @@ async function main(): Promise<void> {
   const turnClock = makeClock("2026-01-09T09:00:00.000Z");
   const withTurn = await startSession(
     organizationId,
-    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
     { clock: turnClock.clock },
   );
   await submitTurn(organizationId, withTurn.id, { selectedOptionIds: correctIds, timeSpentMs: 20_000 }, { clock: turnClock.clock });
@@ -385,13 +403,13 @@ async function main(): Promise<void> {
   const restartClock = makeClock("2026-01-10T12:00:00.000Z");
   const stale = await startSession(
     organizationId,
-    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
     { clock: restartClock.clock },
   );
   restartClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
   const fresh = await startSession(
     organizationId,
-    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
     { clock: restartClock.clock },
   );
   assert(fresh.status === "active", "an expired Session does not block a fresh start (no stale SESSION_ACTIVE)");
@@ -1142,7 +1160,7 @@ async function main(): Promise<void> {
         eq(sessions.organizationId, organizationId),
         eq(sessions.origin, "examinee"),
         eq(sessions.status, "active"),
-        eq(sessions.employeeId, itEmployee.id),
+        eq(sessions.employeeId, lifecycleEmployeeId),
         eq(sessions.questionId, itQuestion.id),
       ),
     );

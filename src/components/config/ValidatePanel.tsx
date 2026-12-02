@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { VALIDATION_IN_PROGRESS_REASON, isValidationInFlight, type ValidationRecord } from "@/lib/types";
 import { triggerValidation } from "@/lib/validation-trigger";
+import { ReplayExpectations } from "@/components/config/ReplayExpectations";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
 interface Props {
@@ -242,6 +243,11 @@ export function ValidatePanel({
               <span className="kv-key">Model</span>
               <span className="kv-val font-mono text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
+            {validation.expectations ? (
+              <div className="sm:col-span-2">
+                <ReplayExpectations expectations={validation.expectations} />
+              </div>
+            ) : null}
           </div>
           <div className="space-y-2 px-4 pb-4 sm:px-5">
             {validation.results.map((result) => (
@@ -252,6 +258,9 @@ export function ValidatePanel({
                 </summary>
                 <div className="space-y-1.5 border-t border-rule px-3 py-2.5">
                   {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
+                  {questionType === "conversation" && result.agentOutput ? (
+                    <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
+                  ) : null}
                   {result.model ? (
                     <p className="font-mono text-[11px] text-faint">model: {result.model}</p>
                   ) : null}

@@ -235,6 +235,7 @@ async function seedValidations(args: {
         passed: outcome.passed,
         results: outcome.results,
         error: outcome.error ?? null,
+        expectations: outcome.expectations ?? null,
       });
       count += 1;
       continue;

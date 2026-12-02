@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0021, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0023, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -18,10 +18,12 @@
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type: branching Turn tree, active path, caps, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
 | Per-Question Capabilities: typed, stored, hashed, snapshotted, admin-editable through the question API; branching gated | **Built** — #16; Config View capability controls with Conversation authoring (#20) |
-| Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; offline seed uses a committed replay fixture | **Built** — #16 |
+| Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; replay expectations stored on the certificate; admin preview of not-ready Conversations | **Built** — #16, #20 (ADR-0022) |
+| Conversation chat surface: pure transcript reducer, composer, edit/regenerate controls, timer, Standard-harness stamp, guardrail limit messages | **Built** — #17 |
+| Attempt Policy (`maxAttempts`, aggregation), attempt limit enforcement, per-Attempt policy snapshots and derived Final Score | **Built** — #21 (ADR-0023) |
 | SSE session Event stream with sequence ids and resumable reconnect; idempotent Turn submission | **Built** — ticket #16 |
 | Object storage port, upload pipeline with malware scanning, content-addressed Artifacts, signed download URLs | **Built** — ticket #18 (ADR-0021) |
-| Conversation chat surface, Submission panel, Ready replay, Evidence Plate, Employee View | **Not built yet** — Phase 3 tickets #17–#26 |
+| Submission panel, Evidence Plate, Employee View, dashboard analytics, hardening and acceptance | **Not built yet** — Phase 3 tickets #19, #22–#26 |
 
 ## 1. What the architecture is
 
@@ -75,6 +77,7 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 - **Attempt**: a finished examinee Session, storing Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it.
 - **Harness Profile**: developer-owned, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits).
 - **Attempt Policy**: admin-editable, per question: `maxAttempts` (default 1) and `attemptAggregation` (`first | latest | highest | average`, default `highest`).
+- **Question content**: the admin authors the statement, Materials (the content supplied to a Conversation's Agent Under Test), desired answer, time limit, Capabilities and Attempt Policy; developer material adds the Harness Profile, Golden Script/Test Cases and Judging Pipeline.
 
 ## 4. Session lifecycle and branching
 
@@ -169,7 +172,7 @@ Preserved for existing types: five Scoring Dimensions with per-type applicabilit
 
 Conversation Questions are **not scored** in the MVP: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The deferred assessment framework will score from the event log; whether it scores the active path or the whole tree is left open and requires no schema change (`parentTurnId` and the event log carry both).
 
-Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt.
+Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. The policy is admin-editable and excluded from the config hash; only finished Attempts count against `maxAttempts` (opening or abandoning a Session consumes nothing, an unscored Conversation Attempt does count), and a start beyond the limit is rejected with `409 ATTEMPT_LIMIT_REACHED`. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt (ADR-0023).
 
 ## 11. Submission
 
@@ -199,13 +202,13 @@ Ready is derived, never stored:
 
 - **`multiple_choice`:** answer key and applicable weights valid. No validation.
 - **`open_ended`:** Judging Pipeline resolves; manifest covers every current output Rubric Field; a stored Validation passes for the current config hash and pipeline hash; the developer-owned harness version is unchanged.
-- **`conversation`:** the developer-owned harness is valid and its hash matches; a stored Golden Script replay passes — the script runs to completion within limits, declared expectations hold (required tool calls/artifacts, Submission accepted, no guardrail block), and the replay record is stored with harness and provider versions.
+- **`conversation`:** the developer-owned material is valid (Harness Profile with a system prompt, Golden Script, supported template variables) and a settled Golden Script replay passes — the script runs to completion within limits, declared expectations hold (required tool calls/Artifacts, a declared Submission, no guardrail block), and the certificate stores the expectations, harness version, provider model string, config hash and material hash.
 
-Validation is triggered explicitly (admin action in the Config View, run as a queued job) and invalidated by any change to configuration, harness, Judging Pipeline or model version. Only Ready Questions can be taken.
+Validation is triggered explicitly (admin action in the Config View, run as a queued job) and invalidated by any change to configuration, Capabilities, harness, developer material or provider model string. Only Ready Questions can be taken by employees; an admin may still preview a structurally valid but not-Ready Conversation, and the Not Ready reason is shown before an employee could take it.
 
 ## 16. Attempt policy and the employee experience
 
-Employees authenticate with invite-based credentials, see the Ready Questions for their Function, and may retry up to the Question's `maxAttempts`. Exactly one active Session per employee per Question; abandoned Sessions do not consume attempts. Each employee sees their own Attempts and evidence read-only. There is no Test/cohort/assignment entity in the pilot; that is a product decision for later.
+Employees authenticate with invite-based credentials, see the Ready Questions for their Function, and may retry up to the Question's `maxAttempts`. Exactly one active Session per employee per Question; opening or abandoning a Session never consumes an attempt. Each employee sees their own Attempts and evidence read-only. There is no Test/cohort/assignment entity in the pilot; that is a product decision for later. The employee workspace that surfaces these rules is #24; the policy enforcement and derived Final Score are built (#21).
 
 ## 17. Preview Sessions
 

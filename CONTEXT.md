@@ -32,6 +32,10 @@ _Avoid_: invitation email, signup, magic link
 An assessment item belonging to exactly one Function, identified by an immutable Question Key and presented to an examinee as a Session.
 _Avoid_: task, exercise, test
 
+**Materials**:
+The admin-authored content supplied to the Agent Under Test as the Conversation's background and shown to the examinee with the statement. Developer Test Case material is used for validation and as the fallback for Questions authored before materials were editable.
+_Avoid_: dataset, attachments, assessment data
+
 **Question Key**:
 The immutable identifier that links a Question to its developer-owned material: Harness Profile, Golden Script and Judging Pipeline.
 _Avoid_: slug, ID
@@ -131,6 +135,10 @@ _Avoid_: tool, plugin
 **Guardrail**:
 A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires.
 _Avoid_: filter, moderation
+
+**Standard Harness**:
+The examinee-facing name for the developer-owned Harness Profile, stamped in the Conversation surface to make the fairness claim visible: the agent is configured by the platform, not by the examinee's own prompt.
+_Avoid_: standard config, system prompt
 
 **Judging Pipeline**:
 The developer-owned, per-Question code that scores an Attempt offline. It does not run the Agent Under Test.

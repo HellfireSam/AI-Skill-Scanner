@@ -25,6 +25,9 @@ import {
 import { sha256, stableStringify } from "./hash";
 import { slugify } from "./question-config";
 import type {
+  AttemptAggregation,
+  AttemptScoreFact,
+  ConversationGoldenExpectations,
   DimensionWeights,
   McOption,
   QuestionCapabilities,
@@ -37,7 +40,12 @@ import type {
   ValidationRecord,
   ValidationStatus,
 } from "./types";
-import { DEFAULT_CAPABILITIES, normaliseCapabilities } from "./types";
+import {
+  clampMaxAttempts,
+  DEFAULT_CAPABILITIES,
+  normaliseAttemptAggregation,
+  normaliseCapabilities,
+} from "./types";
 
 /** A Drizzle transaction from the app database, so helpers can run inside one. */
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -285,11 +293,14 @@ async function questionRowToRecord(
     title: row.title,
     type: row.type as QuestionType,
     statement: row.statement,
+    materials: row.materials,
     desiredAnswer: row.desiredAnswer,
     timeLimitSeconds: row.timeLimitSeconds,
     nRuns: row.nRuns,
     dimensionWeights: JSON.parse(row.dimensionWeights) as DimensionWeights,
     capabilities: parseCapabilities(row.capabilities),
+    maxAttempts: row.maxAttempts,
+    attemptAggregation: row.attemptAggregation as AttemptAggregation,
     configHash: row.configHash,
     archived: row.archived,
     createdAt: row.createdAt,
@@ -309,11 +320,14 @@ function selectQuestionWithFunction() {
       title: questions.title,
       type: questions.type,
       statement: questions.statement,
+      materials: questions.materials,
       desiredAnswer: questions.desiredAnswer,
       timeLimitSeconds: questions.timeLimitSeconds,
       nRuns: questions.nRuns,
       dimensionWeights: questions.dimensionWeights,
       capabilities: questions.capabilities,
+      maxAttempts: questions.maxAttempts,
+      attemptAggregation: questions.attemptAggregation,
       configHash: questions.configHash,
       archived: questions.archived,
       createdAt: questions.createdAt,
@@ -397,6 +411,7 @@ export async function listQuestionSummaries(organizationId: number): Promise<Que
 export function computeConfigHash(record: {
   title: string;
   statement: string;
+  materials: string;
   desiredAnswer: string;
   type: QuestionType;
   functionId: number;
@@ -410,6 +425,7 @@ export function computeConfigHash(record: {
   const payload = {
     title: record.title,
     statement: record.statement,
+    materials: record.materials,
     desiredAnswer: record.desiredAnswer,
     type: record.type,
     functionId: record.functionId,
@@ -481,11 +497,14 @@ export interface QuestionWriteInput {
   title: string;
   type: QuestionType;
   statement: string;
+  materials?: string;
   desiredAnswer: string;
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
   capabilities?: QuestionCapabilities;
+  maxAttempts?: number;
+  attemptAggregation?: AttemptAggregation;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
 }
@@ -512,11 +531,14 @@ export async function createQuestion(
         title: input.title,
         type: input.type,
         statement: input.statement,
+        materials: input.materials ?? "",
         desiredAnswer: input.desiredAnswer,
         timeLimitSeconds: input.timeLimitSeconds,
         nRuns: input.nRuns,
         dimensionWeights: JSON.stringify(input.dimensionWeights),
         capabilities: encodeCapabilities(input.capabilities ?? DEFAULT_CAPABILITIES),
+        maxAttempts: clampMaxAttempts(input.maxAttempts),
+        attemptAggregation: normaliseAttemptAggregation(input.attemptAggregation),
         configHash: "",
         archived: false,
         createdAt: now,
@@ -553,11 +575,14 @@ export async function updateQuestion(
         title: patch.title ?? existing.title,
         type: patch.type ?? existing.type,
         statement: patch.statement ?? existing.statement,
+        materials: patch.materials ?? existing.materials,
         desiredAnswer: patch.desiredAnswer ?? existing.desiredAnswer,
         timeLimitSeconds: patch.timeLimitSeconds ?? existing.timeLimitSeconds,
         nRuns: patch.nRuns ?? existing.nRuns,
         dimensionWeights: JSON.stringify(patch.dimensionWeights ?? existing.dimensionWeights),
         capabilities: encodeCapabilities(patch.capabilities ?? existing.capabilities),
+        maxAttempts: clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts),
+        attemptAggregation: normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation),
         archived: patch.archived ?? existing.archived,
         updatedAt: now,
       })
@@ -654,6 +679,55 @@ export async function deleteQuestionForce(
   return { deleted: true, deletedAttempts: attemptCount, deletedSessions: sessionIds.length };
 }
 
+/** Finished Attempts count against maxAttempts; Sessions that never became Attempts do not. */
+export async function countAttemptsForEmployee(
+  organizationId: number,
+  employeeId: number,
+  questionId: number,
+): Promise<number> {
+  const [row] = await getDb()
+    .select({ value: count() })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.employeeId, employeeId),
+        eq(attempts.questionId, questionId),
+      ),
+    );
+  return Number(row?.value ?? 0);
+}
+
+/** The stored score facts one employee/Question Final Score is derived from. */
+export async function listAttemptScoreFacts(
+  organizationId: number,
+  employeeId: number,
+  questionId: number,
+): Promise<AttemptScoreFact[]> {
+  const rows = await getDb()
+    .select({
+      id: attempts.id,
+      status: attempts.status,
+      weightedTotal: attempts.weightedTotal,
+      createdAt: attempts.createdAt,
+    })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.employeeId, employeeId),
+        eq(attempts.questionId, questionId),
+      ),
+    )
+    .orderBy(asc(attempts.createdAt), asc(attempts.id));
+  return rows.map((row) => ({
+    id: row.id,
+    status: row.status as AttemptScoreFact["status"],
+    weightedTotal: row.weightedTotal,
+    createdAt: new Date(row.createdAt).toISOString(),
+  }));
+}
+
 export async function countAttempts(organizationId: number, questionId: number): Promise<number> {
   const [row] = await getDb()
     .select({ value: count() })
@@ -683,6 +757,9 @@ function validationRowToRecord(row: ValidationRow): ValidationRecord {
     passed: row.passed,
     results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
     error: row.error,
+    expectations: row.expectationsJson
+      ? (JSON.parse(row.expectationsJson) as ConversationGoldenExpectations)
+      : null,
     createdAt: row.createdAt,
     completedAt: row.completedAt,
   };
@@ -770,6 +847,7 @@ export async function insertValidation(
       passed: input.passed,
       resultsJson: JSON.stringify(input.results),
       error: input.error ?? null,
+      expectationsJson: input.expectations ? JSON.stringify(input.expectations) : null,
       createdAt,
       completedAt: input.completedAt ?? createdAt,
     })
@@ -839,6 +917,7 @@ export async function settleValidation(
       harnessVersion: input.harnessVersion,
       modelId: input.modelId,
       error: null,
+      expectationsJson: input.expectations ? JSON.stringify(input.expectations) : null,
       completedAt,
     })
     .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
@@ -985,6 +1064,49 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     timeScore: row.timeScore,
     executionScore: row.executionScore,
     createdAt: row.createdAt,
+  }));
+}
+
+export interface FinalScoreFactRow extends AttemptScoreFact {
+  employeeId: number;
+  questionId: number;
+  questionKey: string;
+  questionTitle: string;
+  functionSlug: string;
+  attemptAggregation: AttemptAggregation;
+}
+
+/** Every Attempt fact needed to derive Final Scores for the dashboard. */
+export async function listFinalScoreFacts(organizationId: number): Promise<FinalScoreFactRow[]> {
+  const rows = await getDb()
+    .select({
+      id: attempts.id,
+      employeeId: attempts.employeeId,
+      questionId: attempts.questionId,
+      questionKey: questions.key,
+      questionTitle: questions.title,
+      functionSlug: functions.slug,
+      attemptAggregation: questions.attemptAggregation,
+      status: attempts.status,
+      weightedTotal: attempts.weightedTotal,
+      createdAt: attempts.createdAt,
+    })
+    .from(attempts)
+    .innerJoin(questions, eq(questions.id, attempts.questionId))
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
+    .orderBy(asc(attempts.createdAt), asc(attempts.id));
+  return rows.map((row) => ({
+    id: row.id,
+    employeeId: row.employeeId,
+    questionId: row.questionId,
+    questionKey: row.questionKey,
+    questionTitle: row.questionTitle,
+    functionSlug: row.functionSlug,
+    attemptAggregation: row.attemptAggregation as AttemptAggregation,
+    status: row.status as AttemptScoreFact["status"],
+    weightedTotal: row.weightedTotal,
+    createdAt: new Date(row.createdAt).toISOString(),
   }));
 }
 

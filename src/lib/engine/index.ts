@@ -29,8 +29,13 @@ import { loadDeveloperMaterial } from "../developer-material";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobData, JudgeJobMetadata } from "../queue/judge";
 import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
-import { getLatestValidation, getEmployeeById, getQuestionByKey } from "../repository";
-import { checkReadiness } from "../readiness";
+import {
+  countAttemptsForEmployee,
+  getEmployeeById,
+  getLatestValidation,
+  getQuestionByKey,
+} from "../repository";
+import { checkReadiness, materialGate } from "../readiness";
 import { bandOf, clamp } from "../scoring";
 import { DEFAULT_CAPABILITIES, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type TokenUsage } from "../types";
 import {
@@ -60,6 +65,7 @@ import {
   type GuardrailVerdict,
 } from "./guardrails";
 import { submissionColumns } from "./submission";
+import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
 import type { Executor } from "./db";
 import type { EngineOptions } from "./ports";
@@ -318,6 +324,8 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         band: bandOf(attemptRow.weightedTotal),
         scoredAt: toIso(attemptRow.scoredAt),
         error: attemptRow.error,
+        maxAttempts: attemptRow.maxAttempts,
+        attemptAggregation: attemptRow.attemptAggregation as SessionAttemptState["attemptAggregation"],
       }
     : null;
   const turnSnapshots = turnRows.map(turnRowToSnapshot);
@@ -410,11 +418,34 @@ export async function startSession(
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   if (readiness.status !== "ready") {
-    throw new SessionEngineError("NOT_READY", readiness.reason);
+    // Admins can still preview a Conversation whose developer material is valid
+    // but whose Validation is stale or absent: the harness and Golden Script are
+    // what execute, so a preview stays honest while the Ready gate blocks
+    // examinees (ADR-0004 extension).
+    // Preview needs structurally valid developer material (harness + Golden
+    // Script), not merely a Validation certificate; a half-built harness must not
+    // run even as a preview.
+    const previewableConversation =
+      input.origin === "preview" && question.type === "conversation" && materialGate(question).ok;
+    if (!previewableConversation) {
+      throw new SessionEngineError("NOT_READY", readiness.reason);
+    }
   }
 
   const db = getDb();
   if (employeeId !== null) {
+    // Only finished Attempts count against maxAttempts; Sessions that never
+    // produced one (including abandoned Sessions) never consume an attempt.
+    const attemptsUsed = await countAttemptsForEmployee(organizationId, employeeId, question.id);
+    if (!canStartAttempt(question, attemptsUsed)) {
+      throw new SessionEngineError(
+        "ATTEMPT_LIMIT_REACHED",
+        `This Question allows ${question.maxAttempts} finished attempt${question.maxAttempts === 1 ? "" : "s"}; ${attemptsUsed} already ${
+          attemptsUsed === 1 ? "counts" : "count"
+        }.`,
+        { maxAttempts: question.maxAttempts, attemptsUsed },
+      );
+    }
     const existing = await findActiveExamineeSession(db, organizationId, employeeId, question.id);
     if (existing) {
       // Expiry is lazy; a Session past its time limit is abandoned here so it

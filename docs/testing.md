@@ -109,7 +109,13 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
 
 - **Type and readiness:** the seeded Conversation Question has a valid Harness Profile (with a
   system prompt) and Golden Script, branches on, and the other Capabilities present but off; the
-  seeded Session snapshots the harness version, provider model id and effective Turn cap.
+  seeded Session snapshots the harness version, provider model id and effective Turn cap; the
+  seeded certificate stores the declared replay expectations; a configuration/capability change
+  drops Ready with the exact reason, an employee start is `NOT_READY`, an admin preview still
+  starts, and a passing replay restores Ready.
+- **Authoring:** an admin can create a Conversation shell through the question API with
+  Capabilities (branching) and Materials, and read both back; the live Conversation supplies the
+  authored Materials to the Standard harness (developer Test Case material is the fallback).
 - **Branching tree:** Turns record a parent link and one active root-to-leaf chain; editing an
   earlier Turn and regenerating a Turn create retained siblings, move the active chain, keep the
   displaced subtree in the Event log and record `branch_created`; the capability gate refuses
@@ -139,6 +145,41 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   to end.
 - **G3:** the Conversation projection (Turn tree, Submission, unscored Attempt evidence) rebuilds
   from the Event log to identical state.
+
+## Conversation chat surface reducer
+
+```bash
+npm run test:transcript
+```
+
+A pure, no-database/no-browser unit suite for `src/lib/conversation-transcript.ts`:
+Session load and the derived active path; idempotent Event application (a duplicate
+or stale sequence is ignored byte-for-byte); branch Events moving the active path
+while displaced Turns stay in the map/evidence; streaming lifecycle
+(`turn_started` → `model_response`/`usage` or `turn_failed`); guardrail warn/block
+notices with their human-readable reasons; tool-call and Artifact evidence rows;
+reconnect state and replay from the last sequence number; Submission draft updates;
+terminal Session close; and the POST response never advancing the Event watermark
+(the stream owns it).
+
+## Attempt Policy and Final Score
+
+```bash
+npm run test:policy
+```
+
+A real-Postgres suite with a scripted clock proving: the pure Final Score
+derivation for `first`, `latest`, `highest` and `average` (unscored Attempts
+counted but never scored); the policy is admin-editable through the question API,
+defaults to 1/highest, clamps out-of-range input, and is **excluded from the config
+hash** so a policy change leaves the stored Validation and Ready intact; only
+finished Attempts count against `maxAttempts`, with a start beyond the limit
+returning `409 ATTEMPT_LIMIT_REACHED`; opening and abandoning Sessions consume no
+Attempt; every Attempt snapshots the policy in force and later policy changes never
+rewrite stored scores/results; a Conversation Attempt is unscored and derives no
+Final Score; the dashboard's derived `finalScores` rows (including a null score for a
+Conversation-only employee/Question); and a partial question PATCH preserves
+answer-option ids.
 
 ## Artifact uploads, storage and signed links
 
@@ -390,7 +431,8 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
-      → test:engine → test:engine-parity → test:conversation → test:storage → test:queue → test:auth → test:judge
+      → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
+      → test:policy → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
