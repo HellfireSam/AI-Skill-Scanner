@@ -103,6 +103,10 @@ _Avoid_: test, check
 The status of a Question whose Pipeline is present, covers its current Rubric Fields, and whose stored Validation passes for the current configuration. Only Ready Questions can be taken.
 _Avoid_: active, complete
 
+**Repeat Count**:
+The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens.
+_Avoid_: retries, attempts
+
 **Attempt**:
 One examinee's completed run of one Question, storing per-dimension scores, a weighted total and a snapshot of the rubric used. A Preview Run is not an Attempt.
 _Avoid_: submission, record

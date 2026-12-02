@@ -7,7 +7,7 @@
     "figures_accurate",
     "format_violations"
   ],
-  "tokenBudget": 2500,
+  "tokenBudget": 5000,
   "executionBudgetMs": 25000,
   "agent": {
     "name": "Vendor Spend Auditor",

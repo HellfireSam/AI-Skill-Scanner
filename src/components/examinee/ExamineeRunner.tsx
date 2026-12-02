@@ -168,7 +168,9 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
               <h2 className="section-title">Your response</h2>
               <p className="section-sub">
                 {isMc
-                  ? "Select the option you would give the agent."
+                  ? multiSelect
+                    ? "Select every option that applies; negative marking applies."
+                    : "Select the option you would give the agent."
                   : "Write the prompt that becomes the agent's system prompt."}
               </p>
             </div>

@@ -70,6 +70,7 @@ export async function evaluateQuestion(input: EvaluateInput): Promise<Evaluation
     const { response } = await runPipeline({
       entry,
       prompt,
+      runs: question.nRuns,
       testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
       outputFields: question.fields.filter((field) => field.dimension === "output"),
       promptFields: question.fields.filter((field) => field.dimension === "prompt"),

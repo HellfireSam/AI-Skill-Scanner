@@ -20,6 +20,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const gate = pipelineGate(question);
   const functions = listFunctions();
   const attempts = countAttempts(question.id);
+  const correctCount = question.options.filter((option) => option.isCorrect).length;
   const { entry, error: pipelineError } = loadPipeline(question.key);
 
   return (
@@ -38,7 +39,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         subtitle="Author the question design, rubric fields and weights. Test cases, golden answers and scoring logic stay developer-owned in the pipeline directory."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={question.type} />
+            <TypeBadge type={question.type} multiSelect={correctCount > 1} />
             <StatusBadge status={readiness.status} reason={readiness.reason} />
             {readiness.status === "ready" ? (
               <Link href={`/admin/questions/${question.key}/examinee`} className="btn-primary">

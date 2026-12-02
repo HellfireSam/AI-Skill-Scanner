@@ -1,0 +1,133 @@
+/**
+ * Cross-platform readiness check for a fresh clone.
+ * Run with: npm run doctor
+ *
+ * Verifies the things that usually break a first run: Node version, model
+ * configuration, seeded database + fixtures, a usable Python interpreter (for
+ * live evaluations), pipeline manifests, and whether a dev server is running.
+ * It never prints the API key and never creates or modifies the database.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { getDbPath, getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
+import { resolvePython } from "../src/lib/pipeline-runner";
+import { scanPipelines } from "../src/lib/registry";
+
+interface Check {
+  ok: boolean;
+  blocking: boolean;
+  label: string;
+  detail: string;
+}
+
+const checks: Check[] = [];
+
+function add(check: Check): void {
+  checks.push(check);
+}
+
+async function serverRunning(): Promise<{ running: boolean; detail: string }> {
+  try {
+    const response = await fetch("http://127.0.0.1:3100/", { signal: AbortSignal.timeout(1500) });
+    return { running: true, detail: `dev server responded (HTTP ${response.status})` };
+  } catch {
+    return { running: false, detail: "no dev server on port 3100 (run `npm run dev`)" };
+  }
+}
+
+async function main(): Promise<void> {
+  loadEnv();
+  const cwd = process.cwd();
+  console.log(`Prompting Fluency Evaluation — readiness check\nWorking directory: ${cwd}\n`);
+
+  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  add({
+    ok: nodeMajor >= 24,
+    blocking: true,
+    label: "Node.js version",
+    detail: `v${process.versions.node}${nodeMajor >= 24 ? "" : " — Node 24+ is required for node:sqlite"}`,
+  });
+
+  const envFile = [".env.local", ".env"]
+    .map((file) => path.join(cwd, file))
+    .find((file) => fs.existsSync(file));
+  add({
+    ok: Boolean(envFile),
+    blocking: true,
+    label: "Environment file",
+    detail: envFile ? `found ${path.basename(envFile)}` : "missing .env.local — copy .env.example and add LLM_API_KEY",
+  });
+
+  const llm = getLlmConfig();
+  add({
+    ok: llm.apiKey.trim().length > 0,
+    blocking: true,
+    label: "Model API key",
+    detail: llm.apiKey.trim().length > 0 ? `configured (${llm.model} @ ${llm.baseUrl})` : "LLM_API_KEY is empty",
+  });
+
+  const fixturesFile = path.join(getFixturesDir(), "fixtures.json");
+  add({
+    ok: fs.existsSync(fixturesFile),
+    blocking: true,
+    label: "Committed fixtures",
+    detail: fs.existsSync(fixturesFile) ? "data/fixtures/fixtures.json present" : "fixtures missing from the checkout",
+  });
+
+  const dbFile = getDbPath();
+  add({
+    ok: fs.existsSync(dbFile),
+    blocking: true,
+    label: "Seeded database",
+    detail: fs.existsSync(dbFile) ? dbFile : "missing — run `npm run seed`",
+  });
+
+  let pythonDetail = "";
+  let pythonOk = false;
+  try {
+    const python = resolvePython();
+    const result = spawnSync(python, ["--version"], { encoding: "utf8", windowsHide: true });
+    pythonDetail = `${python} (${(result.stdout || result.stderr || "").trim() || "version unknown"})`;
+    pythonOk = result.status === 0;
+  } catch (error) {
+    pythonDetail = `${(error as Error).message} — live evaluations will fail until this is fixed (set PYTHON_BIN if installed but not on PATH)`;
+  }
+  add({ ok: pythonOk, blocking: false, label: "Python 3 interpreter", detail: pythonDetail });
+
+  const pipelines = scanPipelines();
+  add({
+    ok: pipelines.errors.size === 0,
+    blocking: false,
+    label: "Pipeline manifests",
+    detail:
+      pipelines.errors.size === 0
+        ? `${pipelines.entries.size} valid pipeline(s)`
+        : [...pipelines.errors.entries()].map(([key, error]) => `${key}: ${error}`).join("; "),
+  });
+
+  const server = await serverRunning();
+  add({ ok: server.running, blocking: false, label: "Dev server", detail: server.detail });
+
+  for (const check of checks) {
+    const symbol = check.ok ? "✓" : check.blocking ? "✗" : "!";
+    console.log(`  ${symbol} ${check.label}: ${check.detail}`);
+  }
+
+  const blockingFailures = checks.filter((check) => check.blocking && !check.ok);
+  const warnings = checks.filter((check) => !check.blocking && !check.ok);
+  console.log(
+    `\n${blockingFailures.length === 0 ? "Ready to run." : `${blockingFailures.length} blocking issue(s) to fix.`}` +
+      (warnings.length > 0 ? ` ${warnings.length} warning(s).` : ""),
+  );
+  if (blockingFailures.length > 0) {
+    console.log("Next step: fix the ✗ items above, then run `npm run seed` (if the database is missing) and `npm run dev`.");
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

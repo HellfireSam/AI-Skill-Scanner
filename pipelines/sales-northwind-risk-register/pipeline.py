@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "_shared"))
 
 from llm import LlmClient, emit, run_agent  # noqa: E402
 from judge import judge_output, judge_prompt  # noqa: E402
+from runs import aggregate_runs  # noqa: E402
 
 
 def main() -> None:
@@ -30,30 +31,46 @@ def main() -> None:
         prompt_fields = request.get("promptFields") or []
         test_case = request["testCase"]
 
-        agent = run_agent(
-            client,
-            system_prompt=request["prompt"],
-            user_message=test_case["input"],
-            max_tokens=5000,
-        )
-        output_values = judge_output(client, test_case["input"], agent["content"], output_fields)
-        prompt_values = judge_prompt(client, request["prompt"], prompt_fields) if prompt_fields else {}
+        runs_requested = max(1, min(int(request.get("runs") or 1), 5))
+        runs = []
+        for _ in range(runs_requested):
+            agent = run_agent(
+                client,
+                system_prompt=request["prompt"],
+                user_message=test_case["input"],
+                max_tokens=5000,
+            )
+            output_values = judge_output(client, test_case["input"], agent["content"], output_fields)
+            prompt_values = judge_prompt(client, request["prompt"], prompt_fields) if prompt_fields else {}
+            runs.append(
+                {
+                    "agentOutput": agent["content"],
+                    "outputValues": output_values,
+                    "promptValues": prompt_values,
+                    "tokens": agent["usage"],
+                    "agentDurationMs": agent["elapsedMs"],
+                    "model": agent["model"],
+                }
+            )
+        aggregated = aggregate_runs(runs)
+        agent_tokens = aggregated["tokens"]
         total = client.usage()
         emit(
             {
                 "protocolVersion": 1,
                 "ok": True,
-                "agentOutput": agent["content"],
-                "outputValues": output_values,
-                "promptValues": prompt_values,
-                "tokens": agent["usage"],
+                "agentOutput": aggregated["agentOutput"],
+                "outputValues": aggregated["outputValues"],
+                "promptValues": aggregated["promptValues"],
+                "tokens": agent_tokens,
                 "judgeTokens": {
-                    "input": total["input"] - agent["usage"]["input"],
-                    "output": total["output"] - agent["usage"]["output"],
-                    "total": total["total"] - agent["usage"]["total"],
+                    "input": total["input"] - agent_tokens["input"],
+                    "output": total["output"] - agent_tokens["output"],
+                    "total": total["total"] - agent_tokens["total"],
                 },
-                "agentDurationMs": agent["elapsedMs"],
-                "model": agent["model"],
+                "agentDurationMs": aggregated["agentDurationMs"],
+                "model": aggregated.get("model") or runs[0]["model"],
+                "runs": runs_requested,
             }
         )
     except Exception as error:  # noqa: BLE001 - the protocol reports all failures as data

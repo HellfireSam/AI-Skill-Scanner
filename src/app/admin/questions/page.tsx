@@ -85,7 +85,7 @@ export default async function QuestionLogPage({
                         {summary.title}
                       </Link>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <TypeBadge type={summary.type} />
+                        <TypeBadge type={summary.type} multiSelect={summary.correctCount > 1} />
                         <span className="max-w-[320px] truncate font-mono text-[10.5px] text-ink-300">{summary.key}</span>
                       </div>
                     </td>

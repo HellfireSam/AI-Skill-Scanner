@@ -43,6 +43,7 @@ npm install
 Copy-Item .env.example .env.local   # then edit .env.local and put your API key in LLM_API_KEY
 notepad .env.local
 npm run seed                        # builds storage\pfe.db from committed fixtures — offline and free
+npm run doctor                      # optional first-run check: Node, env, DB, Python, pipelines
 npm run dev                         # http://127.0.0.1:3100
 ```
 
@@ -65,9 +66,12 @@ Notes for Windows:
   The server also sets `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` so the JSON protocol is safe on Windows consoles.
 - Paths containing spaces are fine; clone wherever you like.
 - Use a normal user shell; port 3100 must be free.
+- If anything is off, run `npm run doctor` — it reports Node version, `.env.local`, API key presence (never the key
+  itself), database, fixtures, Python interpreter and pipeline manifests.
 
 `npm run seed` is required before the first `npm run dev`. The database lives at `storage/pfe.db` (Windows:
-`storage\pfe.db`) and is gitignored. Never commit `.env.local` — it holds your API key and is already gitignored.
+`storage\pfe.db`) and is gitignored. If you re-run `npm run seed` while the dev server is running, restart
+`npm run dev` afterwards so it reopens the replaced database file. Never commit `.env.local` — it holds your API key and is already gitignored.
 
 ### Demo path
 
@@ -85,7 +89,10 @@ Notes for Windows:
    governance story. Open its Config View to see the exact missing-pipeline reason.
 8. **New question** — create one; it starts Not Ready until a developer adds `pipelines/<question-key>/` and you
    validate it.
-9. **Employee View** nav item — the "coming soon" placeholder.
+9. **Authoring gaps exercise** — in any Config View mark two answer options as correct to author a multi-select
+   question; change a question's type (with the reset warning); set Runs per evaluation (N); or permanently delete a
+   question after confirming the attempt cascade.
+10. **Employee View** nav item — the "coming soon" placeholder.
 
 ## How scoring works
 
@@ -103,6 +110,10 @@ Each attempt is normalised to five 0–100 dimension scores and a weighted total
   question and must sum to 100 over applicable dimensions.
 - Multiple choice scoring is deterministic: single-select 100/0; multi-select uses
   `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0 (negative marking, so "select all" loses).
+  Admins author single- or multi-select questions in the Config View by ticking one or more correct options.
+- **Repeat Count (N):** each evaluation can run the pipeline N times (1–5, admin-editable). Quality verdicts are the
+  consensus across runs (median counts / majority booleans), Execution Time is the mean, and Token Efficiency sums the
+  tokens — so a question's token budget covers all N runs. Finance demonstrates N = 2; the rest default to 1.
 - Rubric field kinds: `count_at_least` = `min(value/target, 1) × 100`; `count_at_most` = 100 at target, then −25 points
   per excess occurrence, floored at 0; `boolean` = 0 or 100. A dimension is the weighted average of its fields.
 - Every attempt stores the rubric snapshot it was scored with, so historical scores stay stable when an admin edits
@@ -131,6 +142,7 @@ src/lib/                     types, schema + node:sqlite, repository, scoring en
 pipelines/
   _shared/llm.py             OpenAI-compatible client, reasoning-aware retries, response cache
   _shared/judge.py           LLM-as-judge helpers returning {value, evidence} per rubric field
+  _shared/runs.py            Repeat Count aggregation: consensus verdicts, mean duration, summed tokens
   <question-key>/manifest.json   supported fields, budgets, test cases, golden answers
   <question-key>/pipeline.py     developer-owned execution logic (stdlib-only Python 3)
 data/fixtures/fixtures.json  committed outputs of real pipeline runs; replayed by `npm run seed`
@@ -186,3 +198,6 @@ npm run typecheck
 - The same model generates and judges (self-grading bias); a separate judge model is future work.
 - Seeded attempts replay a small set of real pipeline outputs, so repeated attempts by the same fixture share scores.
 - Preview runs are intentionally not persisted ([ADR-0006](./docs/adr/0006-preview-runs-and-seeded-attempts.md)).
+- Deleting a question with recorded attempts requires explicit confirmation and also deletes those attempts; archiving
+  is the reversible option.
+- Repeat Count is implemented and demonstrated on Finance (N = 2); other questions default to 1 to bound model cost.

@@ -1,11 +1,13 @@
 import { DIMENSION_LABELS, type ProficiencyBand, type QuestionType } from "@/lib/types";
 
-export function TypeBadge({ type }: { type: QuestionType }) {
-  return (
-    <span className="badge bg-ink-100 text-ink-700">
-      {type === "open_ended" ? "Open-ended prompt" : "Multiple choice"}
-    </span>
-  );
+export function TypeBadge({ type, multiSelect }: { type: QuestionType; multiSelect?: boolean }) {
+  const label =
+    type === "open_ended"
+      ? "Open-ended prompt"
+      : multiSelect
+        ? "Multiple choice · multi-select"
+        : "Multiple choice";
+  return <span className="badge bg-ink-100 text-ink-700">{label}</span>;
 }
 
 export function StatusBadge({ status, reason }: { status: "ready" | "not_ready"; reason?: string }) {

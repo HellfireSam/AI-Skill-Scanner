@@ -39,7 +39,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={question.type} />
+            <TypeBadge type={question.type} multiSelect={correctCount > 1} />
             <StatusBadge status={readiness.status} reason={readiness.reason} />
             <span className="badge bg-accent-100 text-accent-600">Preview · not recorded</span>
           </div>

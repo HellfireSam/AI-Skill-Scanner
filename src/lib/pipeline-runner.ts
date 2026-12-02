@@ -15,6 +15,7 @@ export class PipelineError extends Error {
 export interface PipelineRunArgs {
   entry: PipelineManifestEntry;
   prompt: string;
+  runs: number;
   testCase: { id: string; label: string; input: string };
   outputFields: RubricField[];
   promptFields: RubricField[];
@@ -69,6 +70,7 @@ export async function runPipeline(args: PipelineRunArgs): Promise<PipelineRunRes
     protocolVersion: 1,
     questionKey: args.entry.manifest.key,
     prompt: args.prompt,
+    runs: Math.max(1, Math.min(args.runs || 1, 5)),
     testCase: args.testCase,
     outputFields: fieldPayload(args.outputFields, "output"),
     promptFields: fieldPayload(args.promptFields, "prompt"),
@@ -79,7 +81,7 @@ export async function runPipeline(args: PipelineRunArgs): Promise<PipelineRunRes
       reasoningEffort: llm.reasoningEffort,
       cacheEnabled: llm.cacheEnabled,
       cacheDir: llm.cacheDir,
-      maxCalls: llm.maxCallsPerEvaluation,
+      maxCalls: Math.max(4, llm.maxCallsPerEvaluation) * Math.max(1, Math.min(args.runs || 1, 5)),
       timeoutMs: llm.timeoutMs,
     },
   };

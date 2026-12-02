@@ -273,6 +273,7 @@ A strong prompt names the role (customer-success risk analyst), the context (the
     title: "Vendor invoice discrepancy audit",
     type: "open_ended",
     timeLimitSeconds: 600,
+    nRuns: 2,
     statement: `Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.
 
 The agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent's system prompt.

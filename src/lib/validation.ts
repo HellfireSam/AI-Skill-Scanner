@@ -22,6 +22,7 @@ export async function validateQuestionPipeline(question: QuestionRecord): Promis
       const { response } = await runPipeline({
         entry,
         prompt: testCase.goldenAnswer,
+        runs: question.nRuns,
         testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
         outputFields,
         promptFields,

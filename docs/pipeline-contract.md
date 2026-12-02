@@ -68,6 +68,7 @@ change. Only output-dimension field keys need to be listed in `supportedFields`.
   "protocolVersion": 1,
   "questionKey": "sales-northwind-risk-register",
   "prompt": "<examinee prompt>",
+  "runs": 1,
   "testCase": { "id": "northwind", "label": "...", "input": "<material text>" },
   "outputFields": [
     { "key": "risks_identified", "label": "Risks identified", "description": "...", "kind": "count_at_least", "target": 10 }
@@ -108,11 +109,40 @@ change. Only output-dimension field keys need to be listed in `supportedFields`.
 }
 ```
 
-- `tokens` must report **agent** tokens only — Token Efficiency is scored from them. `judgeTokens` is informational.
-- `agentDurationMs` feeds Execution Time; it is agent wall-clock, excluding judge time.
+- `tokens` must report **agent** tokens only — Token Efficiency is scored from them, summed across all N runs.
+  `judgeTokens` is informational.
+- `agentDurationMs` feeds Execution Time; it is the mean agent wall-clock across the N runs, excluding judge time.
+- `runs` in the request is the question's Repeat Count (1–5). Pipelines should loop and aggregate using
+  `pipelines/_shared/runs.py` (see below).
 - Report failures as `{"protocolVersion":1,"ok":false,"error":"…"}` and exit 0. The server surfaces the error to the
   Examinee View/validation result; the pipeline is never allowed to throw a raw stack trace at the UI.
 - The runner enforces a 120-second process timeout and returns stderr detail on failure.
+
+## Repeat Count (N runs)
+
+When `runs > 1`, execute the pipeline N times and aggregate with the shared policy in `_shared/runs.py`:
+
+```python
+from runs import aggregate_runs
+
+runs = []
+for _ in range(request.get("runs", 1)):
+    agent = run_agent(client, request["prompt"], test_case["input"])
+    runs.append({
+        "agentOutput": agent["content"],
+        "outputValues": judge_output(client, test_case["input"], agent["content"], output_fields),
+        "promptValues": judge_prompt(client, request["prompt"], prompt_fields),
+        "tokens": agent["usage"],
+        "agentDurationMs": agent["elapsedMs"],
+        "model": agent["model"],
+    })
+aggregated = aggregate_runs(runs)
+```
+
+Policy: quality verdicts are consensus (median counts / majority booleans), evidence comes from a matching run,
+`agentDurationMs` is the mean, `tokens` are summed (Token Efficiency budgets cover all N runs), and the displayed
+`agentOutput` is the run closest to the consensus. Validation requires the consensus to score full marks. Changing N
+changes the question config hash, so re-run validation afterwards.
 
 ## Shared harness
 
@@ -155,4 +185,6 @@ prompt_values = judge_prompt(client, request["prompt"], prompt_fields)
 - `Needs revalidation` — config/pipeline/shared-harness hash changed after the last validation; re-run validation.
 - `Judge returned unusable JSON after a retry` — the judge response was truncated; reduce evidence quote sizes or raise
   the judge token budget in `_shared/judge.py`.
+- Repeat Count appears in the Config View but evaluation feels single-run — the pipeline has not yet been updated to
+  loop over `runs` and call `aggregate_runs` (see the Repeat Count section).
 - Stale cached responses when iterating on prompt wording: delete `.cache/llm/` or set `LLM_CACHE=0`.

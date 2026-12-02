@@ -2,7 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DIMENSION_LABELS, FIELD_KIND_LABELS, type DimensionWeights, type FieldDimension, type FieldKind, type QuestionType } from "@/lib/types";
+import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
+import {
+  DIMENSION_LABELS,
+  FIELD_KIND_LABELS,
+  type DimensionWeights,
+  type FieldDimension,
+  type FieldKind,
+  type QuestionType,
+} from "@/lib/types";
 
 interface EditableField {
   key?: string;
@@ -51,13 +59,21 @@ const APPLICABLE: Record<QuestionType, (keyof DimensionWeights)[]> = {
   multiple_choice: ["output", "time_spent"],
 };
 
+const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
+
+function emptyOptions(): EditableOption[] {
+  return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
+}
+
 export function ConfigEditor({ question, functions }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(question.title);
   const [functionId, setFunctionId] = useState(question.functionId);
+  const [type, setType] = useState<QuestionType>(question.type);
   const [statement, setStatement] = useState(question.statement);
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
+  const [nRuns, setNRuns] = useState(String(question.nRuns));
   const [weights, setWeights] = useState<DimensionWeights>({ ...question.dimensionWeights });
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
@@ -71,16 +87,32 @@ export function ConfigEditor({ question, functions }: Props) {
     })),
   );
   const [options, setOptions] = useState<EditableOption[]>(
-    question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+    question.options.length > 0
+      ? question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
+      : emptyOptions(),
   );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
-  const applicable = APPLICABLE[question.type];
+  const applicable = APPLICABLE[type];
   const weightSum = useMemo(
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
     [applicable, weights],
   );
+  const typeChanged = type !== question.type;
+  const correctCount = options.filter((option) => option.isCorrect).length;
+
+  const changeType = (next: QuestionType) => {
+    if (next === type) return;
+    setType(next);
+    setWeights(defaultWeights(next));
+    if (next === "open_ended" && fields.length === 0) {
+      setFields(defaultPromptFields().map((field) => ({ ...field })));
+    }
+    if (next === "multiple_choice" && options.length < 2) {
+      setOptions(emptyOptions());
+    }
+  };
 
   const updateField = (index: number, patch: Partial<EditableField>) => {
     setFields((current) => current.map((field, fieldIndex) => (fieldIndex === index ? { ...field, ...patch } : field)));
@@ -104,30 +136,51 @@ export function ConfigEditor({ question, functions }: Props) {
     setFields((current) => current.filter((_, fieldIndex) => fieldIndex !== index));
   };
 
+  const updateOption = (index: number, patch: Partial<EditableOption>) => {
+    setOptions((current) => current.map((option, optionIndex) => (optionIndex === index ? { ...option, ...patch } : option)));
+  };
+
+  const addOption = () => {
+    setOptions((current) => [
+      ...current,
+      { label: OPTION_LABELS[current.length] ?? String(current.length + 1), text: "", isCorrect: false },
+    ]);
+  };
+
+  const removeOption = (index: number) => {
+    setOptions((current) => current.filter((_, optionIndex) => optionIndex !== index));
+  };
+
   const save = async () => {
     setSaving(true);
     setMessage(null);
     const payload = {
       title,
       functionId,
-      type: question.type,
+      type,
       statement,
       desiredAnswer,
       timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
-      nRuns: question.nRuns,
+      nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
       dimensionWeights: Object.fromEntries(
         Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
       ),
-      fields: fields.map((field) => ({
-        key: field.key,
-        label: field.label,
-        description: field.description,
-        kind: field.kind,
-        target: Number(field.target) || 0,
-        weight: Number(field.weight) || 1,
-        dimension: field.dimension,
-      })),
-      options: question.type === "multiple_choice" ? options : undefined,
+      fields:
+        type === "open_ended"
+          ? fields.map((field) => ({
+              key: field.key,
+              label: field.label,
+              description: field.description,
+              kind: field.kind,
+              target: Number(field.target) || 0,
+              weight: Number(field.weight) || 1,
+              dimension: field.dimension,
+            }))
+          : [],
+      options:
+        type === "multiple_choice"
+          ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
+          : undefined,
     };
     try {
       const response = await fetch(`/api/questions/${question.key}`, {
@@ -141,7 +194,9 @@ export function ConfigEditor({ question, functions }: Props) {
       } else {
         setMessage({
           kind: "ok",
-          text: "Saved. If scoring configuration changed, the pipeline validation is now stale — re-validate to restore Ready.",
+          text: typeChanged
+            ? "Saved. The question type changed, so the scoring configuration was reset and the pipeline validation is now stale — re-validate to restore Ready."
+            : "Saved. If scoring configuration changed, the pipeline validation is now stale — re-validate to restore Ready.",
         });
         router.refresh();
       }
@@ -177,6 +232,14 @@ export function ConfigEditor({ question, functions }: Props) {
           </div>
         ) : null}
 
+        {typeChanged ? (
+          <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-100/50 p-3 text-[11.5px] leading-relaxed text-ink-700">
+            <span className="font-semibold text-ink-800">Changing question type.</span> Multiple choice is scored by an
+            answer key, open-ended by rubric fields and a pipeline. Saving this change resets the other scoring
+            configuration and invalidates the pipeline validation.
+          </div>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="title">
@@ -202,6 +265,20 @@ export function ConfigEditor({ question, functions }: Props) {
             </select>
           </div>
           <div>
+            <label className="label" htmlFor="type">
+              Question type
+            </label>
+            <select
+              id="type"
+              className="input"
+              value={type}
+              onChange={(event) => changeType(event.target.value as QuestionType)}
+            >
+              <option value="open_ended">Open-ended prompt</option>
+              <option value="multiple_choice">Multiple choice</option>
+            </select>
+          </div>
+          <div>
             <label className="label" htmlFor="time">
               Time limit (minutes)
             </label>
@@ -214,6 +291,24 @@ export function ConfigEditor({ question, functions }: Props) {
               value={timeMinutes}
               onChange={(event) => setTimeMinutes(event.target.value)}
             />
+          </div>
+          <div>
+            <label className="label" htmlFor="runs">
+              Runs per evaluation (N)
+            </label>
+            <input
+              id="runs"
+              type="number"
+              min={1}
+              max={5}
+              step={1}
+              className="input"
+              value={nRuns}
+              onChange={(event) => setNRuns(event.target.value)}
+            />
+            <p className="mt-1 text-[10.5px] leading-snug text-ink-400">
+              N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median/majority).
+            </p>
           </div>
           <div className="sm:col-span-2">
             <div className="flex items-center justify-between">
@@ -242,8 +337,8 @@ export function ConfigEditor({ question, functions }: Props) {
           </div>
         </div>
         <p className="mt-3 text-[11px] text-ink-400">
-          Question type is <span className="font-semibold text-ink-600">{question.type === "open_ended" ? "open-ended prompt" : "multiple choice"}</span> and cannot be changed after creation. Question key{" "}
-          <span className="font-mono">{question.key}</span> is immutable and links this question to its pipeline.
+          Question key <span className="font-mono">{question.key}</span> is immutable and links this question to its
+          pipeline.
         </p>
       </div>
 
@@ -284,7 +379,7 @@ export function ConfigEditor({ question, functions }: Props) {
         </div>
       </div>
 
-      {question.type === "open_ended" ? (
+      {type === "open_ended" ? (
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
             <div>
@@ -303,9 +398,7 @@ export function ConfigEditor({ question, functions }: Props) {
             </div>
           </div>
           <div className="space-y-3 p-5">
-            {fields.length === 0 ? (
-              <p className="text-sm text-ink-400">No rubric fields yet.</p>
-            ) : null}
+            {fields.length === 0 ? <p className="text-sm text-ink-400">No rubric fields yet.</p> : null}
             {fields.map((field, index) => (
               <div key={`${field.key ?? "new"}-${index}`} className="rounded-xl border border-ink-100 bg-ink-50/40 p-3.5">
                 <div className="grid gap-3 lg:grid-cols-12">
@@ -316,7 +409,9 @@ export function ConfigEditor({ question, functions }: Props) {
                       value={field.label}
                       onChange={(event) => updateField(index, { label: event.target.value })}
                     />
-                    <div className="mt-1 font-mono text-[10px] text-ink-300">{field.key ?? "key auto-generated on save"}</div>
+                    <div className="mt-1 font-mono text-[10px] text-ink-300">
+                      {field.key ?? "key auto-generated on save"}
+                    </div>
                   </div>
                   <div className="lg:col-span-3">
                     <label className="label">Judge instruction</label>
@@ -388,25 +483,17 @@ export function ConfigEditor({ question, functions }: Props) {
             <div>
               <h2 className="section-title">Answer options</h2>
               <p className="section-sub">
-                Scored deterministically against the key: single-select is 100/0, multi-select uses negative marking.
+                Tick every correct option. One tick = single-select; two or more = multi-select (negative marking).
               </p>
             </div>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() =>
-                setOptions((current) => [
-                  ...current,
-                  {
-                    label: String.fromCharCode(65 + current.length),
-                    text: "",
-                    isCorrect: false,
-                  },
-                ])
-              }
-            >
-              + Option
-            </button>
+            <div className="flex items-center gap-2">
+              <span className="badge bg-ink-100 text-ink-600">
+                {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
+              </span>
+              <button type="button" className="btn-secondary" onClick={addOption}>
+                + Option
+              </button>
+            </div>
           </div>
           <div className="space-y-3 p-5">
             {options.map((option, index) => (
@@ -416,13 +503,7 @@ export function ConfigEditor({ question, functions }: Props) {
                   <input
                     className="input"
                     value={option.label}
-                    onChange={(event) =>
-                      setOptions((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, label: event.target.value } : item,
-                        ),
-                      )
-                    }
+                    onChange={(event) => updateOption(index, { label: event.target.value })}
                   />
                 </div>
                 <div className="lg:col-span-8">
@@ -430,33 +511,22 @@ export function ConfigEditor({ question, functions }: Props) {
                   <textarea
                     className="input min-h-[70px]"
                     value={option.text}
-                    onChange={(event) =>
-                      setOptions((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, text: event.target.value } : item,
-                        ),
-                      )
-                    }
+                    onChange={(event) => updateOption(index, { text: event.target.value })}
                   />
                 </div>
                 <div className="flex items-end gap-2 lg:col-span-3">
                   <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs font-medium text-ink-700">
                     <input
-                      type="radio"
-                      name="correct-option"
+                      type="checkbox"
                       checked={option.isCorrect}
-                      onChange={() =>
-                        setOptions((current) =>
-                          current.map((item, itemIndex) => ({ ...item, isCorrect: itemIndex === index })),
-                        )
-                      }
+                      onChange={(event) => updateOption(index, { isCorrect: event.target.checked })}
                     />
                     Correct
                   </label>
                   <button
                     type="button"
                     className="btn-danger"
-                    onClick={() => setOptions((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                    onClick={() => removeOption(index)}
                     disabled={options.length <= 2}
                   >
                     Remove
@@ -464,18 +534,19 @@ export function ConfigEditor({ question, functions }: Props) {
                 </div>
               </div>
             ))}
-            <p className="text-[11px] text-ink-400">
-              For a multi-select question, mark every correct option. The single/multi mode shown to examinees is derived
-              from this key.
-            </p>
+            {correctCount === 0 ? (
+              <p className="text-[11px] font-semibold text-rose-500">
+                Mark at least one option as correct, otherwise the question cannot become Ready.
+              </p>
+            ) : null}
           </div>
         </div>
       )}
 
       <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white p-4 shadow-card">
         <p className="max-w-xl text-[11px] leading-relaxed text-ink-400">
-          Editing rubric fields or weights changes the question&apos;s config hash, which invalidates the stored pipeline
-          validation until it is re-run.
+          Editing rubric fields, weights, runs or the question type changes the question&apos;s config hash, which
+          invalidates the stored pipeline validation until it is re-run.
         </p>
         <button type="button" className="btn-primary" onClick={() => void save()} disabled={saving}>
           {saving ? "Saving…" : "Save changes"}

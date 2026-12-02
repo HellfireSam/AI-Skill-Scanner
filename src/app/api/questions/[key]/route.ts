@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { getFunctionById, getQuestionByKey, updateQuestion, deleteQuestion, countAttempts } from "@/lib/repository";
+import {
+  countAttempts,
+  deleteQuestion,
+  deleteQuestionForce,
+  getFunctionById,
+  getQuestionByKey,
+  updateQuestion,
+} from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +19,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body, existing);
     if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
-    if (parsed.value.type !== existing.type) {
-      return NextResponse.json(
-        { ok: false, error: "Question type cannot be changed after creation." },
-        { status: 400 },
-      );
-    }
     if (!getFunctionById(parsed.value.functionId)) {
       return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
     }
@@ -40,23 +41,34 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
   }
 }
 
-export async function DELETE(_request: Request, context: { params: Promise<{ key: string }> }) {
+export async function DELETE(request: Request, context: { params: Promise<{ key: string }> }) {
   try {
     const { key } = await context.params;
     const existing = getQuestionByKey(key);
     if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
+    const force = new URL(request.url).searchParams.get("force") === "1";
     const attempts = countAttempts(existing.id);
-    if (attempts > 0) {
+    if (attempts > 0 && !force) {
       return NextResponse.json(
-        { ok: false, error: "This question has recorded attempts; archive it instead of deleting." },
+        {
+          ok: false,
+          error: `This question has ${attempts} recorded attempt(s). Archive it, or retry with force=1 to delete it and its attempts permanently.`,
+        },
         { status: 409 },
       );
+    }
+    if (force) {
+      const result = deleteQuestionForce(key);
+      if (!result.deleted) {
+        return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, deletedAttempts: result.deletedAttempts });
     }
     const result = deleteQuestion(key);
     if (!result.deleted) {
       return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, deletedAttempts: 0 });
   } catch (error) {
     return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
   }

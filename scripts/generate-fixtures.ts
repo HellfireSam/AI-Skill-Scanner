@@ -61,6 +61,7 @@ async function main(): Promise<void> {
       const { response } = await runPipeline({
         entry,
         prompt: variant.prompt,
+        runs: question.nRuns,
         testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
         outputFields,
         promptFields,
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
         const { response } = await runPipeline({
           entry,
           prompt: caseItem.goldenAnswer,
+          runs: question.nRuns,
           testCase: { id: caseItem.id, label: caseItem.label, input: caseItem.input },
           outputFields,
           promptFields,

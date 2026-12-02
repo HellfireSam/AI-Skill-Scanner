@@ -9,11 +9,13 @@
     "start": "next start -p 3100",
     "seed": "tsx scripts/seed.ts",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
-    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-pipelines.ts",
+    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts && tsx scripts/test-pipelines.ts",
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:pipelines": "tsx scripts/test-pipelines.ts",
     "typecheck": "tsc --noEmit",
-    "fixtures:validations": "tsx scripts/generate-validations.ts"
+    "fixtures:validations": "tsx scripts/generate-validations.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "test:questions": "tsx scripts/test-question-input.ts"
   },
   "dependencies": {
     "next": "15.5.29",

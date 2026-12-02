@@ -37,11 +37,18 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
   };
 
   const remove = async () => {
-    if (!window.confirm("Delete this question permanently? This cannot be undone.")) return;
+    const warning =
+      attempts > 0
+        ? `Permanently delete this question AND its ${attempts} recorded attempt(s)?\n\nThis cannot be undone. Archive instead if you want to keep the records.`
+        : "Permanently delete this question? This cannot be undone.";
+    if (!window.confirm(warning)) return;
+    if (attempts > 0 && !window.confirm("Last check: delete the question and all recorded attempts?")) return;
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/questions/${questionKey}`, { method: "DELETE" });
+      const response = await fetch(`/api/questions/${questionKey}${attempts > 0 ? "?force=1" : ""}`, {
+        method: "DELETE",
+      });
       const data = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !data.ok) {
         setError(data.error ?? "Could not delete the question.");
@@ -60,9 +67,7 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
     <div className="card-pad">
       <h2 className="section-title">Lifecycle</h2>
       <p className="section-sub">
-        {attempts > 0
-          ? `This question has ${attempts} recorded attempt${attempts === 1 ? "" : "s"}, so it can be archived but not deleted.`
-          : "No attempts recorded for this question, so it can be deleted."}
+        Archiving is reversible and keeps records. Permanent deletion removes the question and any recorded attempts.
       </p>
       {error ? (
         <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-100/50 p-3 text-[11.5px] text-ink-800">
@@ -73,8 +78,8 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => void setArchived(!archived)}>
           {archived ? "Restore question" : "Archive question"}
         </button>
-        <button type="button" className="btn-danger" disabled={busy || attempts > 0} onClick={() => void remove()}>
-          Delete question
+        <button type="button" className="btn-danger" disabled={busy} onClick={() => void remove()}>
+          Delete permanently
         </button>
       </div>
       {archived ? (

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T05:00:02.013Z",
+  "generatedAt": "2026-12-02T06:03:53.845Z",
   "model": "deepseek-flash",
   "attempts": [
     {
@@ -59,7 +59,8 @@
           "total": 3737
         },
         "agentDurationMs": 16135,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 385000
     },
@@ -120,7 +121,8 @@
           "total": 3864
         },
         "agentDurationMs": 17217,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 305000
     },
@@ -181,7 +183,8 @@
           "total": 3944
         },
         "agentDurationMs": 10729,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 250000
     },
@@ -242,7 +245,8 @@
           "total": 4929
         },
         "agentDurationMs": 9833,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 195000
     },
@@ -303,7 +307,8 @@
           "total": 3921
         },
         "agentDurationMs": 5590,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 120000
     },
@@ -364,7 +369,8 @@
           "total": 2929
         },
         "agentDurationMs": 6427,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 1
       },
       "baseTimeSpentMs": 75000
     },
@@ -415,17 +421,18 @@
           }
         },
         "tokens": {
-          "input": 323,
-          "output": 354,
-          "total": 677
+          "input": 646,
+          "output": 708,
+          "total": 1354
         },
         "judgeTokens": {
-          "input": 1420,
-          "output": 614,
-          "total": 2034
+          "input": 2840,
+          "output": 1228,
+          "total": 4068
         },
         "agentDurationMs": 2702,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 370000
     },
@@ -476,17 +483,18 @@
           }
         },
         "tokens": {
-          "input": 254,
-          "output": 958,
-          "total": 1212
+          "input": 508,
+          "output": 1916,
+          "total": 2424
         },
         "judgeTokens": {
-          "input": 1379,
-          "output": 1102,
-          "total": 2481
+          "input": 2758,
+          "output": 2204,
+          "total": 4962
         },
         "agentDurationMs": 5931,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 290000
     },
@@ -537,17 +545,18 @@
           }
         },
         "tokens": {
-          "input": 230,
-          "output": 532,
-          "total": 762
+          "input": 460,
+          "output": 1064,
+          "total": 1524
         },
         "judgeTokens": {
-          "input": 1363,
-          "output": 1044,
-          "total": 2407
+          "input": 2726,
+          "output": 2088,
+          "total": 4814
         },
         "agentDurationMs": 3259,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 240000
     },
@@ -598,17 +607,18 @@
           }
         },
         "tokens": {
-          "input": 182,
-          "output": 879,
-          "total": 1061
+          "input": 364,
+          "output": 1758,
+          "total": 2122
         },
         "judgeTokens": {
-          "input": 1342,
-          "output": 1167,
-          "total": 2509
+          "input": 2684,
+          "output": 2334,
+          "total": 5018
         },
         "agentDurationMs": 5337,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 180000
     },
@@ -659,17 +669,18 @@
           }
         },
         "tokens": {
-          "input": 165,
-          "output": 1146,
-          "total": 1311
+          "input": 330,
+          "output": 2292,
+          "total": 2622
         },
         "judgeTokens": {
-          "input": 1503,
-          "output": 1993,
-          "total": 3496
+          "input": 3006,
+          "output": 3986,
+          "total": 6992
         },
         "agentDurationMs": 9407,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 110000
     },
@@ -720,17 +731,18 @@
           }
         },
         "tokens": {
-          "input": 159,
-          "output": 846,
-          "total": 1005
+          "input": 318,
+          "output": 1692,
+          "total": 2010
         },
         "judgeTokens": {
-          "input": 1390,
-          "output": 2270,
-          "total": 3660
+          "input": 2780,
+          "output": 4540,
+          "total": 7320
         },
         "agentDurationMs": 4905,
-        "model": "deepseek-flash"
+        "model": "deepseek-flash",
+        "runs": 2
       },
       "baseTimeSpentMs": 70000
     }
@@ -1076,9 +1088,9 @@
             }
           ],
           "tokens": {
-            "input": 327,
-            "output": 345,
-            "total": 672
+            "input": 654,
+            "output": 690,
+            "total": 1344
           },
           "error": null
         },
@@ -1188,9 +1200,9 @@
             }
           ],
           "tokens": {
-            "input": 330,
-            "output": 325,
-            "total": 655
+            "input": 660,
+            "output": 650,
+            "total": 1310
           },
           "error": null
         }

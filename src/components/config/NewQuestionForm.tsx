@@ -58,6 +58,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   const [error, setError] = useState<string | null>(null);
 
   const applicable = APPLICABLE[type];
+  const correctCount = options.filter((option) => option.isCorrect).length;
   const weightSum = useMemo(
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
     [applicable, weights],
@@ -324,9 +325,16 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
           </div>
         ) : (
           <div>
-            <div className="mb-2">
-              <h2 className="section-title">Answer options</h2>
-              <p className="section-sub">Mark the correct option with the radio button.</p>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="section-title">Answer options</h2>
+                <p className="section-sub">
+                  Tick every correct option. One tick = single-select; two or more = multi-select (negative marking).
+                </p>
+              </div>
+              <span className="badge bg-ink-100 text-ink-600">
+                {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
+              </span>
             </div>
             <div className="space-y-2">
               {options.map((option, index) => (
@@ -362,12 +370,13 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   <div className="flex items-end sm:col-span-2">
                     <label className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs font-medium text-ink-700">
                       <input
-                        type="radio"
-                        name="new-correct"
+                        type="checkbox"
                         checked={option.isCorrect}
-                        onChange={() =>
+                        onChange={(event) =>
                           setOptions((current) =>
-                            current.map((item, itemIndex) => ({ ...item, isCorrect: itemIndex === index })),
+                            current.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, isCorrect: event.target.checked } : item,
+                            ),
                           )
                         }
                       />

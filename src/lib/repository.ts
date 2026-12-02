@@ -81,6 +81,7 @@ export interface QuestionSummaryRow {
   archived: boolean;
   attempts: number;
   avgTotal: number | null;
+  correctCount: number;
 }
 
 export interface AttemptFact {
@@ -224,7 +225,8 @@ export function listQuestionSummaries(): QuestionSummaryRow[] {
     .prepare(
       `SELECT q.id, q.key, q.title, q.type, q.function_id, f.slug AS function_slug, f.name AS function_name,
               q.time_limit_seconds, q.archived,
-              COUNT(a.id) AS attempts, AVG(a.weighted_total) AS avg_total
+              COUNT(a.id) AS attempts, AVG(a.weighted_total) AS avg_total,
+              (SELECT COUNT(*) FROM mc_options o WHERE o.question_id = q.id AND o.is_correct = 1) AS correct_count
        FROM questions q
        JOIN functions f ON f.id = q.function_id
        LEFT JOIN attempts a ON a.question_id = q.id
@@ -243,6 +245,7 @@ export function listQuestionSummaries(): QuestionSummaryRow[] {
     archived: number;
     attempts: number;
     avg_total: number | null;
+    correct_count: number;
   }[];
   return rows.map((row) => ({
     id: row.id,
@@ -256,6 +259,7 @@ export function listQuestionSummaries(): QuestionSummaryRow[] {
     archived: row.archived === 1,
     attempts: row.attempts,
     avgTotal: row.avg_total,
+    correctCount: Number(row.correct_count ?? 0),
   }));
 }
 
@@ -449,6 +453,23 @@ export function deleteQuestion(key: string): { deleted: boolean; reason?: string
   }
   getDb().prepare("DELETE FROM questions WHERE id = ?").run(question.id);
   return { deleted: true };
+}
+
+export function deleteQuestionForce(key: string): { deleted: boolean; deletedAttempts: number; reason?: string } {
+  const question = getQuestionByKey(key);
+  if (!question) return { deleted: false, deletedAttempts: 0, reason: "Question not found." };
+  const attempts = countAttempts(question.id);
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM attempts WHERE question_id = ?").run(question.id);
+    db.prepare("DELETE FROM questions WHERE id = ?").run(question.id);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    return { deleted: false, deletedAttempts: 0, reason: (error as Error).message };
+  }
+  return { deleted: true, deletedAttempts: attempts };
 }
 
 export function countAttempts(questionId: number): number {
