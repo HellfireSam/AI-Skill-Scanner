@@ -10,13 +10,12 @@ export default function NewQuestionPage() {
   const functions = listFunctions();
   return (
     <div>
-      <div className="mb-4 text-xs">
-        <Link href="/admin/questions" className="text-ink-400 transition hover:text-ink-800">
-          ← Question log
-        </Link>
-      </div>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/admin/questions">Question log</Link>
+        <span>/</span>
+        <span>New question</span>
+      </nav>
       <PageHeader
-        eyebrow="Question log"
         title="Create a question"
         subtitle="Admins author the design and rubric. The scoring pipeline itself is implemented by developers behind the scenes."
       />

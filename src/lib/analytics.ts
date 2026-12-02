@@ -132,11 +132,18 @@ export function buildDashboard(filterSlug: string | null): DashboardData {
 }
 
 export function bandColor(band: ProficiencyBand): string {
-  if (band === "Advanced") return "#12b886";
-  if (band === "Proficient") return "#4f6dff";
-  return "#f2a900";
+  if (band === "Advanced") return "var(--ready)";
+  if (band === "Proficient") return "var(--measure)";
+  return "var(--pending)";
 }
 
-export const FUNCTION_COLORS = ["#4f6dff", "#12b886", "#7c5cff", "#f2a900", "#e5484d", "#0ea5e9"];
+export const FUNCTION_COLORS = [
+  "var(--series-1)",
+  "var(--series-2)",
+  "var(--series-3)",
+  "var(--series-4)",
+  "var(--muted)",
+  "var(--graphite)",
+];
 
 export { BAND_KEYS };

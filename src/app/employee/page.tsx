@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { PageHeader, SectionHeading, Stamp } from "@/components/ui";
 
-export const metadata = { title: "Employee View · coming soon" };
+export const metadata = { title: "Employee view · coming soon" };
 
 const FEATURES = [
   {
@@ -17,55 +18,126 @@ const FEATURES = [
   },
 ];
 
+function BrandMark() {
+  return (
+    <svg
+      className="brand-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      <rect x="1.5" y="1.5" width="21" height="21" />
+      <path d="M6.5 17.5V6.5h11" />
+      <path d="M6.5 13.5h2M6.5 10h2M14 17.5v-2M17.5 17.5v-2" />
+    </svg>
+  );
+}
+
 export default function EmployeePage() {
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center px-6 py-12">
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-500 text-sm font-black text-white">
-            PF
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-ink-900">
-            Prompting Fluency <span className="font-normal text-ink-400">/ Employee</span>
-          </span>
+    <div className="shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Link href="/employee" className="brand">
+            <BrandMark />
+            <span className="wordmark">Prompting Fluency</span>
+            <span className="wordmark-sub">Employee</span>
+          </Link>
+          <div className="topbar-meta">
+            <span className="topbar-note">Not in this build</span>
+            <Link href="/admin/dashboard" className="btn btn-secondary btn-sm">
+              Back to admin
+            </Link>
+          </div>
         </div>
-        <Link href="/admin/dashboard" className="btn-secondary">
-          Back to Admin View
-        </Link>
-      </div>
+      </header>
 
-      <div className="card-pad">
-        <div className="badge bg-amber-100 text-amber-500">Planned · not in this MVP</div>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink-950">The employee experience is next</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
-          This MVP focuses on the Admin View: the scoring dashboard, the question log, question configuration and a fully
-          working Examinee View that admins can preview. The employee-facing experience is scoped but deliberately not
-          built yet.
-        </p>
+      <main className="wrap">
+        <PageHeader
+          title="The employee experience is next"
+          subtitle="This MVP focuses on the Admin View: the measurement dashboard, the question log, question configuration and a fully working Examinee View that admins can preview."
+          meta={
+            <>
+              <Stamp tone="pending">Planned · not in this MVP</Stamp>
+              <Stamp tone="neutral">Employee view</Stamp>
+            </>
+          }
+        />
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <div key={feature.title} className="rounded-xl border border-ink-100 bg-ink-50/50 p-4">
-              <div className="text-sm font-semibold text-ink-900">{feature.title}</div>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-500">{feature.body}</p>
+        <div className="grid gap-6 xl:grid-cols-12">
+          <section className="plate min-w-0 xl:col-span-8">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Specification"
+                title="What the employee experience covers"
+                subtitle="Scoped, deliberately not built yet. Each part reuses the governed question and scoring system."
+              />
             </div>
-          ))}
-        </div>
+            <div className="table-wrap hidden sm:block">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="w-[46px]">#</th>
+                    <th className="w-[190px]">Part</th>
+                    <th>Scope</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {FEATURES.map((feature, index) => (
+                    <tr key={feature.title}>
+                      <td className="num font-mono text-[11px] text-faint">{String(index + 1).padStart(2, "0")}</td>
+                      <td className="font-medium text-ink">{feature.title}</td>
+                      <td className="max-w-[52ch] text-[12.5px] leading-relaxed text-muted">{feature.body}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="divide-y divide-rule sm:hidden">
+              {FEATURES.map((feature, index) => (
+                <div key={feature.title} className="px-4 py-3">
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-[11px] text-faint">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="text-[13px] font-medium text-ink">{feature.title}</span>
+                  </div>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted">{feature.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
 
-        <div className="mt-6 rounded-xl border border-dashed border-ink-200 p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">Prepared in the data model</div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-ink-500">
-            Employees already exist per function and seeded attempts are attributed to them, so the employee view can be
-            added without reshaping the dashboard. When it ships, Preview Runs will remain separate from recorded attempts.
-          </p>
+          <aside className="min-w-0 xl:col-span-4">
+            <section className="panel">
+              <div className="plate-head">
+                <SectionHeading
+                  title="Prepared in the data model"
+                  subtitle="The employee view can be added without reshaping the dashboard."
+                />
+              </div>
+              <div className="plate-body">
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  Employees already exist per function and seeded attempts are attributed to them. When the Employee
+                  View ships, Preview Runs will remain separate from recorded Attempts.
+                </p>
+              </div>
+              <div className="plate-foot">
+                <Link href="/admin/dashboard" className="btn-link">
+                  Return to the dashboard
+                </Link>
+              </div>
+            </section>
+          </aside>
         </div>
-      </div>
+      </main>
 
-      <div className="mt-6 text-center text-[11px] text-ink-400">
-        <Link href="/admin/dashboard" className="hover:text-ink-700">
-          ← Return to the admin dashboard
-        </Link>
-      </div>
+      <footer className="footer">
+        <div className="footer-inner">
+          <span>Employee view · scoped, not built</span>
+          <span>Preview runs are not recorded</span>
+        </div>
+      </footer>
     </div>
   );
 }

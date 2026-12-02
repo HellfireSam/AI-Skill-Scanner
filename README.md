@@ -7,6 +7,9 @@ pipeline, five-dimension scoring with evidence). The employee-facing experience 
 placeholder page documents its intended scope.
 
 - Design vocabulary: [CONTEXT.md](./CONTEXT.md)
+- Visual design system: [DESIGN.md](./DESIGN.md)
+- Product truth and demo context: [PRODUCT.md](./PRODUCT.md)
+- Current UI screenshots: [docs/screenshots/](./docs/screenshots/)
 - Decisions: [docs/adr/](./docs/adr/)
 - Developer-facing pipeline contract: [docs/pipeline-contract.md](./docs/pipeline-contract.md)
 - Market research that informed the UX: [docs/research/reference-platforms.md](./docs/research/reference-platforms.md)

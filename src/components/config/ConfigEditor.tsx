@@ -11,6 +11,8 @@ import {
   type FieldKind,
   type QuestionType,
 } from "@/lib/types";
+import { SectionHeading, Stamp } from "@/components/ui";
+import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
 interface EditableField {
   key?: string;
@@ -60,6 +62,14 @@ const APPLICABLE: Record<QuestionType, (keyof DimensionWeights)[]> = {
 };
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
+
+const WEIGHT_TONES: Record<string, string> = {
+  output: "var(--measure)",
+  prompt: "var(--measure-deep)",
+  token_efficiency: "var(--series-2)",
+  time_spent: "var(--series-3)",
+  execution_time: "var(--graphite)",
+};
 
 function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
@@ -207,40 +217,40 @@ export function ConfigEditor({ question, functions }: Props) {
     }
   };
 
+  const saveButton = (
+    <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving}>
+      {saving ? "Saving…" : "Save changes"}
+    </button>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="card-pad">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="section-title">Question design</h2>
-            <p className="section-sub">Admin-owned content. Shown to the examinee and used by the pipeline.</p>
-          </div>
-          <button type="button" className="btn-primary" onClick={() => void save()} disabled={saving}>
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+    <div className="min-w-0 space-y-6">
+      <section className="plate scroll-mt-20" id="design">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Form 01"
+            title="Question design"
+            subtitle="Admin-owned content. Shown to the examinee and consumed by the pipeline."
+          />
+          {saveButton}
         </div>
 
         {message ? (
-          <div
-            className={`mb-4 rounded-xl border p-3 text-xs ${
-              message.kind === "ok"
-                ? "border-mint-500/30 bg-mint-100/40 text-ink-700"
-                : "border-rose-500/30 bg-rose-100/50 text-ink-800"
-            }`}
-          >
+          <div className={`mx-4 mt-4 border px-3.5 py-3 text-[12px] leading-relaxed sm:mx-5 ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}>
+            <span className="note-title">{message.kind === "ok" ? "Saved" : "Not saved"}</span>
             {message.text}
           </div>
         ) : null}
 
         {typeChanged ? (
-          <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-100/50 p-3 text-[11.5px] leading-relaxed text-ink-700">
-            <span className="font-semibold text-ink-800">Changing question type.</span> Multiple choice is scored by an
-            answer key, open-ended by rubric fields and a pipeline. Saving this change resets the other scoring
-            configuration and invalidates the pipeline validation.
+          <div className="note note-warn mx-4 mt-4 sm:mx-5">
+            <span className="note-title">Changing question type</span>
+            Multiple choice is scored by an answer key, open-ended by rubric fields and a pipeline. Saving this change
+            resets the other scoring configuration and invalidates the pipeline validation.
           </div>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="plate-body grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="title">
               Title
@@ -253,7 +263,7 @@ export function ConfigEditor({ question, functions }: Props) {
             </label>
             <select
               id="function"
-              className="input"
+              className="select"
               value={functionId}
               onChange={(event) => setFunctionId(Number(event.target.value))}
             >
@@ -270,7 +280,7 @@ export function ConfigEditor({ question, functions }: Props) {
             </label>
             <select
               id="type"
-              className="input"
+              className="select"
               value={type}
               onChange={(event) => changeType(event.target.value as QuestionType)}
             >
@@ -306,125 +316,144 @@ export function ConfigEditor({ question, functions }: Props) {
               value={nRuns}
               onChange={(event) => setNRuns(event.target.value)}
             />
-            <p className="mt-1 text-[10.5px] leading-snug text-ink-400">
-              N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median/majority).
+            <p className="hint">
+              N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median /
+              majority).
             </p>
           </div>
           <div className="sm:col-span-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <label className="label" htmlFor="statement">
                 Problem statement (shown to examinee)
               </label>
-              <span className="badge bg-ink-100 text-ink-500">markdown / plain text</span>
+              <span className="stamp stamp-neutral">markdown / plain text</span>
             </div>
             <textarea
               id="statement"
-              className="input min-h-[200px] font-mono text-[12.5px] leading-relaxed"
+              className="textarea min-h-[200px] font-mono text-[12.5px]"
               value={statement}
               onChange={(event) => setStatement(event.target.value)}
             />
           </div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor="desired">
-              Desired answer — worked example (shown to examinee as material, never used for scoring)
+              Desired answer — worked example
             </label>
+            <p className="hint mb-1.5">Shown to the examinee as material; never used for scoring.</p>
             <textarea
               id="desired"
-              className="input min-h-[120px] font-mono text-[12.5px] leading-relaxed"
+              className="textarea min-h-[120px] font-mono text-[12.5px]"
               value={desiredAnswer}
               onChange={(event) => setDesiredAnswer(event.target.value)}
             />
           </div>
         </div>
-        <p className="mt-3 text-[11px] text-ink-400">
-          Question key <span className="font-mono">{question.key}</span> is immutable and links this question to its
-          pipeline.
-        </p>
-      </div>
+        <div className="plate-foot">
+          <p className="margin-note">
+            Question key <span className="text-graphite">{question.key}</span> is immutable and links this question to
+            its pipeline.
+          </p>
+        </div>
+      </section>
 
-      <div className="card-pad">
-        <div className="mb-3 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="section-title">Scoring dimension weights</h2>
-            <p className="section-sub">Applicable weights must sum to 100. Inapplicable dimensions are ignored.</p>
-          </div>
-          <span
-            className={`badge ${Math.abs(weightSum - 100) < 0.01 ? "bg-mint-100 text-mint-500" : "bg-rose-100 text-rose-500"}`}
-          >
-            sum {weightSum}%
-          </span>
+      <section className="plate scroll-mt-20" id="weights">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Form 02"
+            title="Scoring dimension weights"
+            subtitle="Applicable weights must sum to 100. Inapplicable dimensions are ignored."
+          />
+          <Stamp tone={Math.abs(weightSum - 100) < 0.01 ? "ready" : "danger"}>sum {weightSum}%</Stamp>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {applicable.map((dimension) => (
-            <div key={dimension}>
-              <label className="label" htmlFor={`weight-${dimension}`}>
-                {DIMENSION_LABELS[dimension]}
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id={`weight-${dimension}`}
-                  type="number"
-                  min={0}
-                  max={100}
-                  className="input"
-                  value={weights[dimension]}
-                  onChange={(event) =>
-                    setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
-                  }
+        <div className="plate-body">
+          <div className="mb-5 flex h-2 w-full border border-rule bg-paper" aria-hidden="true">
+            {applicable.map((dimension) => {
+              const value = Number(weights[dimension]) || 0;
+              return value > 0 ? (
+                <div
+                  key={dimension}
+                  style={{ width: `${(value / Math.max(weightSum, 1)) * 100}%`, backgroundColor: WEIGHT_TONES[dimension] }}
+                  title={`${DIMENSION_LABELS[dimension]} ${value}%`}
                 />
-                <span className="text-xs text-ink-400">%</span>
+              ) : null;
+            })}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {applicable.map((dimension) => (
+              <div key={dimension}>
+                <label className="label" htmlFor={`weight-${dimension}`}>
+                  {DIMENSION_LABELS[dimension]}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id={`weight-${dimension}`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="input"
+                    value={weights[dimension]}
+                    onChange={(event) =>
+                      setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
+                    }
+                  />
+                  <span className="font-mono text-[11px] text-faint">%</span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
 
       {type === "open_ended" ? (
-        <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-            <div>
-              <h2 className="section-title">Rubric fields</h2>
-              <p className="section-sub">
-                Admin-owned metrics. Output fields must be supported by the pipeline; prompt elements are judged generically.
-              </p>
-            </div>
+        <section className="plate scroll-mt-20" id="rubric">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 03"
+              title="Rubric fields"
+              subtitle="Output fields must be supported by the pipeline; prompt elements are judged generically."
+            />
             <div className="flex gap-2">
-              <button type="button" className="btn-secondary" onClick={() => addField("output")}>
-                + Output field
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("output")}>
+                Add output field
               </button>
-              <button type="button" className="btn-secondary" onClick={() => addField("prompt")}>
-                + Prompt element
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("prompt")}>
+                Add prompt element
               </button>
             </div>
           </div>
-          <div className="space-y-3 p-5">
-            {fields.length === 0 ? <p className="text-sm text-ink-400">No rubric fields yet.</p> : null}
+          <div className="space-y-2 p-4 sm:p-5">
+            {fields.length === 0 ? (
+              <p className="text-[12px] text-muted">No rubric fields yet. Add one to start scoring.</p>
+            ) : null}
             {fields.map((field, index) => (
-              <div key={`${field.key ?? "new"}-${index}`} className="rounded-xl border border-ink-100 bg-ink-50/40 p-3.5">
-                <div className="grid gap-3 lg:grid-cols-12">
-                  <div className="lg:col-span-4">
+              <div key={`${field.key ?? "new"}-${index}`} className="border border-rule bg-paper p-3">
+                <div className="grid gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
                     <label className="label">Label</label>
                     <input
                       className="input"
+                      aria-label={`Rubric field ${index + 1} label`}
                       value={field.label}
                       onChange={(event) => updateField(index, { label: event.target.value })}
                     />
-                    <div className="mt-1 font-mono text-[10px] text-ink-300">
-                      {field.key ?? "key auto-generated on save"}
-                    </div>
+                    <div className="mono-key mt-1 truncate">{field.key ?? "key generated on save"}</div>
                   </div>
-                  <div className="lg:col-span-3">
+                  <div className="sm:col-span-9">
                     <label className="label">Judge instruction</label>
-                    <input
-                      className="input"
+                    <AutoGrowTextarea
+                      className="textarea min-h-[44px] resize-none"
+                      aria-label={`Rubric field ${index + 1} judge instruction`}
                       value={field.description}
-                      onChange={(event) => updateField(index, { description: event.target.value })}
+                      onValueChange={(value) => updateField(index, { description: value })}
                     />
                   </div>
-                  <div className="lg:col-span-2">
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
                     <label className="label">Dimension</label>
                     <select
-                      className="input"
+                      className="select"
+                      aria-label={`Rubric field ${index + 1} dimension`}
                       value={field.dimension}
                       onChange={(event) => updateField(index, { dimension: event.target.value as FieldDimension })}
                     >
@@ -432,10 +461,11 @@ export function ConfigEditor({ question, functions }: Props) {
                       <option value="prompt">Prompt</option>
                     </select>
                   </div>
-                  <div className="lg:col-span-3">
+                  <div className="sm:col-span-4">
                     <label className="label">Kind</label>
                     <select
-                      className="input"
+                      className="select"
+                      aria-label={`Rubric field ${index + 1} kind`}
                       value={field.kind}
                       onChange={(event) => updateField(index, { kind: event.target.value as FieldKind })}
                     >
@@ -446,29 +476,31 @@ export function ConfigEditor({ question, functions }: Props) {
                       ))}
                     </select>
                   </div>
-                  <div className="lg:col-span-2">
+                  <div className="sm:col-span-2">
                     <label className="label">Target</label>
                     <input
                       type="number"
                       min={0}
                       className="input"
+                      aria-label={`Rubric field ${index + 1} target`}
                       value={field.target}
                       onChange={(event) => updateField(index, { target: Number(event.target.value) || 0 })}
                     />
                   </div>
-                  <div className="lg:col-span-2">
+                  <div className="sm:col-span-2">
                     <label className="label">Weight</label>
                     <input
                       type="number"
                       min={0.1}
                       step={0.1}
                       className="input"
+                      aria-label={`Rubric field ${index + 1} weight`}
                       value={field.weight}
                       onChange={(event) => updateField(index, { weight: Number(event.target.value) || 1 })}
                     />
                   </div>
-                  <div className="flex items-end lg:col-span-2">
-                    <button type="button" className="btn-danger w-full" onClick={() => removeField(index)}>
+                  <div className="flex items-end sm:col-span-1 sm:justify-end">
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => removeField(index)}>
                       Remove
                     </button>
                   </div>
@@ -476,32 +508,32 @@ export function ConfigEditor({ question, functions }: Props) {
               </div>
             ))}
           </div>
-        </div>
+        </section>
       ) : (
-        <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-            <div>
-              <h2 className="section-title">Answer options</h2>
-              <p className="section-sub">
-                Tick every correct option. One tick = single-select; two or more = multi-select (negative marking).
-              </p>
-            </div>
+        <section className="plate scroll-mt-20" id="answer-options">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 03"
+              title="Answer options"
+              subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
+            />
             <div className="flex items-center gap-2">
-              <span className="badge bg-ink-100 text-ink-600">
+              <Stamp tone="neutral">
                 {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
-              </span>
-              <button type="button" className="btn-secondary" onClick={addOption}>
-                + Option
+              </Stamp>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
+                Add option
               </button>
             </div>
           </div>
-          <div className="space-y-3 p-5">
+          <div className="space-y-2 p-4 sm:p-5">
             {options.map((option, index) => (
-              <div key={index} className="grid gap-3 rounded-xl border border-ink-100 bg-ink-50/40 p-3.5 lg:grid-cols-12">
+              <div key={index} className="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
                 <div className="lg:col-span-1">
                   <label className="label">Label</label>
                   <input
                     className="input"
+                    aria-label={`Option ${index + 1} label`}
                     value={option.label}
                     onChange={(event) => updateOption(index, { label: event.target.value })}
                   />
@@ -509,15 +541,17 @@ export function ConfigEditor({ question, functions }: Props) {
                 <div className="lg:col-span-8">
                   <label className="label">Option text</label>
                   <textarea
-                    className="input min-h-[70px]"
+                    className="textarea min-h-[70px]"
+                    aria-label={`Option ${index + 1} text`}
                     value={option.text}
                     onChange={(event) => updateOption(index, { text: event.target.value })}
                   />
                 </div>
                 <div className="flex items-end gap-2 lg:col-span-3">
-                  <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs font-medium text-ink-700">
+                  <label className="flex flex-1 cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite">
                     <input
                       type="checkbox"
+                      className="checkbox"
                       checked={option.isCorrect}
                       onChange={(event) => updateOption(index, { isCorrect: event.target.checked })}
                     />
@@ -525,7 +559,7 @@ export function ConfigEditor({ question, functions }: Props) {
                   </label>
                   <button
                     type="button"
-                    className="btn-danger"
+                    className="btn btn-danger btn-sm"
                     onClick={() => removeOption(index)}
                     disabled={options.length <= 2}
                   >
@@ -535,22 +569,22 @@ export function ConfigEditor({ question, functions }: Props) {
               </div>
             ))}
             {correctCount === 0 ? (
-              <p className="text-[11px] font-semibold text-rose-500">
+              <p className="text-[11px] font-medium text-signal">
                 Mark at least one option as correct, otherwise the question cannot become Ready.
               </p>
             ) : null}
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white p-4 shadow-card">
-        <p className="max-w-xl text-[11px] leading-relaxed text-ink-400">
-          Editing rubric fields, weights, runs or the question type changes the question&apos;s config hash, which
-          invalidates the stored pipeline validation until it is re-run.
-        </p>
-        <button type="button" className="btn-primary" onClick={() => void save()} disabled={saving}>
-          {saving ? "Saving…" : "Save changes"}
-        </button>
+      <div className="plate">
+        <div className="plate-foot !border-t-0">
+          <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
+            Editing rubric fields, weights, runs or the question type changes the question&apos;s config hash, which
+            invalidates the stored pipeline validation until it is re-run.
+          </p>
+          {saveButton}
+        </div>
       </div>
     </div>
   );

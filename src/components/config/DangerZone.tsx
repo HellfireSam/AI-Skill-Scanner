@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SectionHeading } from "@/components/ui";
 
 interface Props {
   questionKey: string;
@@ -64,27 +65,30 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
   };
 
   return (
-    <div className="card-pad">
-      <h2 className="section-title">Lifecycle</h2>
-      <p className="section-sub">
-        Archiving is reversible and keeps records. Permanent deletion removes the question and any recorded attempts.
-      </p>
-      {error ? (
-        <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-100/50 p-3 text-[11.5px] text-ink-800">
-          {error}
-        </div>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void setArchived(!archived)}>
-          {archived ? "Restore question" : "Archive question"}
-        </button>
-        <button type="button" className="btn-danger" disabled={busy} onClick={() => void remove()}>
-          Delete permanently
-        </button>
+    <section className="panel scroll-mt-20" id="lifecycle">
+      <div className="plate-head">
+        <SectionHeading
+          title="Lifecycle"
+          subtitle="Archiving is reversible and keeps records. Permanent deletion removes the question and any recorded attempts."
+        />
       </div>
-      {archived ? (
-        <p className="mt-2 text-[11px] text-amber-500">This question is archived and cannot be taken.</p>
-      ) : null}
-    </div>
+      <div className="plate-body">
+        {error ? (
+          <div className="note note-danger mb-3">
+            <span className="note-title">Could not update the question</span>
+            {error}
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void setArchived(!archived)}>
+            {archived ? "Restore question" : "Archive question"}
+          </button>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}>
+            Delete permanently
+          </button>
+        </div>
+        {archived ? <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.07em] text-pending">This question is archived and cannot be taken.</p> : null}
+      </div>
+    </section>
   );
 }

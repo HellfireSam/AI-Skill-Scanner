@@ -10,6 +10,8 @@ import {
   type FieldKind,
   type QuestionType,
 } from "@/lib/types";
+import { SectionHeading, Stamp } from "@/components/ui";
+import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
 interface Props {
   functions: { id: number; slug: string; name: string }[];
@@ -37,6 +39,14 @@ interface DraftField {
 const APPLICABLE: Record<QuestionType, (keyof DimensionWeights)[]> = {
   open_ended: ["output", "prompt", "token_efficiency", "time_spent", "execution_time"],
   multiple_choice: ["output", "time_spent"],
+};
+
+const WEIGHT_TONES: Record<string, string> = {
+  output: "var(--measure)",
+  prompt: "var(--measure-deep)",
+  token_efficiency: "var(--series-2)",
+  time_spent: "var(--series-3)",
+  execution_time: "var(--graphite)",
 };
 
 function draftOptions() {
@@ -105,133 +115,184 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   };
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="card-pad space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="label" htmlFor="new-title">
-              Title
-            </label>
-            <input
-              id="new-title"
-              className="input"
-              placeholder="e.g. Supplier escalation summary"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="new-function">
-              Function
-            </label>
-            <select
-              id="new-function"
-              className="input"
-              value={functionId}
-              onChange={(event) => setFunctionId(Number(event.target.value))}
-            >
-              {functions.map((fn) => (
-                <option key={fn.id} value={fn.id}>
-                  {fn.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="new-type">
-              Question type
-            </label>
-            <select
-              id="new-type"
-              className="input"
-              value={type}
-              onChange={(event) => changeType(event.target.value as QuestionType)}
-            >
-              <option value="open_ended">Open-ended prompt</option>
-              <option value="multiple_choice">Multiple choice</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="new-time">
-              Time limit (minutes)
-            </label>
-            <input
-              id="new-time"
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="input"
-              value={timeMinutes}
-              onChange={(event) => setTimeMinutes(event.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label" htmlFor="new-statement">
-              Problem statement
-            </label>
-            <textarea
-              id="new-statement"
-              className="input min-h-[180px] font-mono text-[12.5px] leading-relaxed"
-              value={statement}
-              onChange={(event) => setStatement(event.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label" htmlFor="new-desired">
-              Desired answer — worked example
-            </label>
-            <textarea
-              id="new-desired"
-              className="input min-h-[100px] font-mono text-[12.5px] leading-relaxed"
-              value={desiredAnswer}
-              onChange={(event) => setDesiredAnswer(event.target.value)}
-            />
-          </div>
+    <div className="space-y-6">
+      <section className="panel">
+        <div className="plate-head">
+          <SectionHeading
+            title="What happens next"
+            subtitle="The gate is deliberate: nothing is takeable until it passes."
+          />
         </div>
-
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <div>
-              <h2 className="section-title">Dimension weights</h2>
-              <p className="section-sub">Defaults come from the question type; fine-tune later in the Config View.</p>
+        <div className="plate-body grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            "The question is created as Not Ready for open-ended questions.",
+            "A developer implements the pipeline in pipelines/<question-key>/.",
+            "You run validation from Config View; when the golden answer scores full marks, the question becomes Ready.",
+            "Multiple choice questions are Ready once the key and weights are set.",
+          ].map((step, index) => (
+            <div key={step} className="flex items-start gap-3">
+              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-[11px] text-muted">
+                {index + 1}
+              </span>
+              <span className="text-[12px] leading-relaxed text-muted">{step}</span>
             </div>
-            <span
-              className={`badge ${Math.abs(weightSum - 100) < 0.01 ? "bg-mint-100 text-mint-500" : "bg-rose-100 text-rose-500"}`}
-            >
-              sum {weightSum}%
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {applicable.map((dimension) => (
-              <div key={dimension}>
-                <label className="label">{DIMENSION_LABELS[dimension]}</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  className="input"
-                  value={weights[dimension]}
-                  onChange={(event) =>
-                    setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
-                  }
-                />
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
+      </section>
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 01"
+              title="Question design"
+              subtitle="Admin-owned content. The statement and worked example are shown to the examinee; the pipeline consumes them too."
+            />
+            <Stamp tone="neutral">{type === "open_ended" ? "Open-ended" : "Multiple choice"}</Stamp>
+          </div>
+          <div className="plate-body grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="new-title">
+                Title
+              </label>
+              <input
+                id="new-title"
+                className="input"
+                placeholder="e.g. Supplier escalation summary"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="new-function">
+                Function
+              </label>
+              <select
+                id="new-function"
+                className="select"
+                value={functionId}
+                onChange={(event) => setFunctionId(Number(event.target.value))}
+              >
+                {functions.map((fn) => (
+                  <option key={fn.id} value={fn.id}>
+                    {fn.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="new-type">
+                Question type
+              </label>
+              <select
+                id="new-type"
+                className="select"
+                value={type}
+                onChange={(event) => changeType(event.target.value as QuestionType)}
+              >
+                <option value="open_ended">Open-ended prompt</option>
+                <option value="multiple_choice">Multiple choice</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="new-time">
+                Time limit (minutes)
+              </label>
+              <input
+                id="new-time"
+                type="number"
+                min={0.5}
+                step={0.5}
+                className="input"
+                value={timeMinutes}
+                onChange={(event) => setTimeMinutes(event.target.value)}
+              />
+            </div>
+            <div className="flex items-end">
+              <p className="hint mb-1">
+                Runs per evaluation, rubric fields and answer keys are configured in the Config View after creation.
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="new-statement">
+                Problem statement (shown to examinee)
+              </label>
+              <textarea
+                id="new-statement"
+                className="textarea min-h-[180px] font-mono text-[12.5px]"
+                value={statement}
+                onChange={(event) => setStatement(event.target.value)}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="new-desired">
+                Desired answer — worked example (material, never scored)
+              </label>
+              <textarea
+                id="new-desired"
+                className="textarea min-h-[100px] font-mono text-[12.5px]"
+                value={desiredAnswer}
+                onChange={(event) => setDesiredAnswer(event.target.value)}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              title="Dimension weights"
+              subtitle="Applicable weights must sum to 100. Defaults come from the question type; fine-tune later in Config View."
+            />
+            <Stamp tone={Math.abs(weightSum - 100) < 0.01 ? "ready" : "danger"}>sum {weightSum}%</Stamp>
+          </div>
+          <div className="plate-body">
+            <div className="mb-5 flex h-2 w-full border border-rule bg-paper" aria-hidden="true">
+              {applicable.map((dimension) => {
+                const value = Number(weights[dimension]) || 0;
+                return value > 0 ? (
+                  <div
+                    key={dimension}
+                    style={{ width: `${(value / Math.max(weightSum, 1)) * 100}%`, backgroundColor: WEIGHT_TONES[dimension] }}
+                    title={`${DIMENSION_LABELS[dimension]} ${value}%`}
+                  />
+                ) : null;
+              })}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {applicable.map((dimension) => (
+                <div key={dimension}>
+                  <label className="label" htmlFor={`new-weight-${dimension}`}>
+                    {DIMENSION_LABELS[dimension]}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`new-weight-${dimension}`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      className="input"
+                      value={weights[dimension]}
+                      onChange={(event) =>
+                        setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
+                      }
+                    />
+                    <span className="font-mono text-[11px] text-faint">%</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {type === "open_ended" ? (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <div>
-                <h2 className="section-title">Rubric fields</h2>
-                <p className="section-sub">
-                  Prompt elements are pre-filled. Output fields must be supported by the pipeline you ask a developer to build.
-                </p>
-              </div>
+          <section className="plate">
+            <div className="plate-head">
+              <SectionHeading
+                title="Rubric fields"
+                subtitle="Prompt elements are pre-filled. Output fields must be supported by the pipeline a developer builds."
+              />
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn btn-secondary btn-sm"
                 onClick={() =>
                   setFields((current) => [
                     ...current,
@@ -246,13 +307,13 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   ])
                 }
               >
-                + Output field
+                Add output field
               </button>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 p-4 sm:p-5">
               {fields.map((field, index) => (
-                <div key={index} className="grid gap-2 rounded-xl border border-ink-100 bg-ink-50/40 p-3 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
+                <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
                     <label className="label">Label</label>
                     <input
                       className="input"
@@ -268,13 +329,13 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   </div>
                   <div className="sm:col-span-4">
                     <label className="label">Judge instruction</label>
-                    <input
-                      className="input"
+                    <AutoGrowTextarea
+                      className="textarea min-h-[44px] resize-none"
                       value={field.description}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         setFields((current) =>
                           current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, description: event.target.value } : item,
+                            itemIndex === index ? { ...item, description: value } : item,
                           ),
                         )
                       }
@@ -283,7 +344,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   <div className="sm:col-span-2">
                     <label className="label">Dimension</label>
                     <select
-                      className="input"
+                      className="select"
                       value={field.dimension}
                       onChange={(event) =>
                         setFields((current) =>
@@ -302,7 +363,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   <div className="sm:col-span-2">
                     <label className="label">Kind</label>
                     <select
-                      className="input"
+                      className="select"
                       value={field.kind}
                       onChange={(event) =>
                         setFields((current) =>
@@ -322,23 +383,21 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         ) : (
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="section-title">Answer options</h2>
-                <p className="section-sub">
-                  Tick every correct option. One tick = single-select; two or more = multi-select (negative marking).
-                </p>
-              </div>
-              <span className="badge bg-ink-100 text-ink-600">
+          <section className="plate">
+            <div className="plate-head">
+              <SectionHeading
+                title="Answer options"
+                subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
+              />
+              <Stamp tone="neutral">
                 {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
-              </span>
+              </Stamp>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 p-4 sm:p-5">
               {options.map((option, index) => (
-                <div key={index} className="grid gap-2 rounded-xl border border-ink-100 bg-ink-50/40 p-3 sm:grid-cols-12">
+                <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-12">
                   <div className="sm:col-span-1">
                     <label className="label">Label</label>
                     <input
@@ -356,7 +415,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                   <div className="sm:col-span-9">
                     <label className="label">Option text</label>
                     <textarea
-                      className="input min-h-[64px]"
+                      className="textarea min-h-[64px]"
                       value={option.text}
                       onChange={(event) =>
                         setOptions((current) =>
@@ -368,9 +427,10 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                     />
                   </div>
                   <div className="flex items-end sm:col-span-2">
-                    <label className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs font-medium text-ink-700">
+                    <label className="flex w-full cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite">
                       <input
                         type="checkbox"
+                        className="checkbox"
                         checked={option.isCorrect}
                         onChange={(event) =>
                           setOptions((current) =>
@@ -386,44 +446,24 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
-      </div>
 
-      <div className="space-y-4">
-        <div className="card-pad">
-          <h2 className="section-title">What happens next</h2>
-          <ol className="mt-2 space-y-2 text-[12px] leading-relaxed text-ink-600">
-            <li>
-              <span className="font-semibold text-ink-800">1.</span> The question is created as{" "}
-              <span className="font-semibold">Not Ready</span> for open-ended questions.
-            </li>
-            <li>
-              <span className="font-semibold text-ink-800">2.</span> A developer implements the pipeline in{" "}
-              <span className="font-mono text-[11px]">pipelines/&lt;question-key&gt;/</span>.
-            </li>
-            <li>
-              <span className="font-semibold text-ink-800">3.</span> You run validation from the Config View; when the
-              golden answer scores full marks the question becomes Ready.
-            </li>
-            <li>
-              <span className="font-semibold text-ink-800">4.</span> Multiple choice questions are Ready immediately once
-              the key is set.
-            </li>
-          </ol>
+      {error ? (
+        <div className="note note-danger">
+          <span className="note-title">Could not create the question</span>
+          {error}
         </div>
+      ) : null}
 
-        {error ? (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-100/50 p-3.5 text-[12px] text-ink-800">{error}</div>
-        ) : null}
-
-        <div className="card-pad">
-          <button type="button" className="btn-primary w-full" onClick={() => void submit()} disabled={saving}>
+      <div className="plate-focus">
+        <div className="plate-foot !border-t-0">
+          <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
+            The question opens in Config View to finish its rubric fields and runs.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={saving}>
             {saving ? "Creating…" : "Create question"}
           </button>
-          <p className="mt-2 text-center text-[11px] text-ink-400">
-            You will be taken to the Config View to finish setting up rubric fields.
-          </p>
         </div>
       </div>
     </div>

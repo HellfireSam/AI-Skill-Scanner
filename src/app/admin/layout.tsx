@@ -1,31 +1,48 @@
 import Link from "next/link";
 import { NavLinks } from "@/components/NavLinks";
 
+function BrandMark() {
+  return (
+    <svg
+      className="brand-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      <rect x="1.5" y="1.5" width="21" height="21" />
+      <path d="M6.5 17.5V6.5h11" />
+      <path d="M6.5 13.5h2M6.5 10h2M14 17.5v-2M17.5 17.5v-2" />
+    </svg>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-ink-50">
-      <header className="sticky top-0 z-30 border-b border-ink-800/60 bg-ink-950">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 px-5">
-          <Link href="/admin/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-500 text-[13px] font-black text-white">
-              PF
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-white">
-              Prompting Fluency <span className="font-normal text-white/45">/ Admin</span>
-            </span>
+    <div className="shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Link href="/admin/dashboard" className="brand">
+            <BrandMark />
+            <span className="wordmark">Prompting Fluency</span>
+            <span className="wordmark-sub">Admin</span>
           </Link>
           <NavLinks />
-          <div className="flex items-center gap-2.5">
-            <span className="hidden text-xs text-white/40 sm:block">Northstar Group</span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-[11px] font-semibold text-white">
-              AD
-            </span>
+          <div className="topbar-meta">
+            <span className="topbar-note">Synthetic demo data</span>
+            <span className="stamp stamp-neutral">Admin</span>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-5 py-7">{children}</main>
-      <footer className="mx-auto max-w-7xl px-5 pb-8 pt-2 text-[11px] text-ink-400">
-        MVP demo · seeded data · evaluations use a live DeepSeek model behind a cached adapter
+
+      <main className="wrap">{children}</main>
+
+      <footer className="footer">
+        <div className="footer-inner">
+          <span>Seeded demo dataset · evaluations use a live DeepSeek model behind a cached adapter</span>
+          <span>Preview runs are not recorded</span>
+        </div>
       </footer>
     </div>
   );

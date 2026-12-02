@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { EvaluationResult, McOption, QuestionType } from "@/lib/types";
+import type { EvaluationResult, QuestionType } from "@/lib/types";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
+import { Stamp } from "@/components/ui";
 
 interface ClientQuestion {
   key: string;
@@ -23,10 +24,26 @@ interface Props {
 type Phase = "writing" | "running" | "result" | "error";
 
 const STAGES = [
-  { at: 0, label: "Agent Under Test is executing your prompt", detail: "The prompt is sent as the agent's system prompt, the assessment data as its first user message." },
-  { at: 16, label: "Judge is scoring the output rubric", detail: "An LLM judge evaluates each rubric field and records evidence." },
-  { at: 28, label: "Judge is scoring the prompt itself", detail: "Prompt elements (context, task, role, output format) are checked individually." },
-  { at: 38, label: "Computing dimension scores", detail: "The shared scoring engine normalises all five dimensions and the weighted total." },
+  {
+    at: 0,
+    label: "Agent Under Test is executing your prompt",
+    detail: "The prompt is sent as the agent's system prompt, the assessment data as its first user message.",
+  },
+  {
+    at: 16,
+    label: "Judge is scoring the output rubric",
+    detail: "An LLM judge evaluates each rubric field and records evidence.",
+  },
+  {
+    at: 28,
+    label: "Judge is scoring the prompt itself",
+    detail: "Prompt elements (context, task, role, output format) are checked individually.",
+  },
+  {
+    at: 38,
+    label: "Computing dimension scores",
+    detail: "The shared scoring engine normalises all five dimensions and the weighted total.",
+  },
 ];
 
 function formatClock(seconds: number): string {
@@ -122,27 +139,25 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
     }
   };
 
-  const disabled = phase !== "writing";
   const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
   const urgent = remaining <= 60;
+  const elapsedFraction = Math.min(1, Math.max(0, 1 - remaining / question.timeLimitSeconds));
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
+    <div className="space-y-6">
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        <section className="panel min-w-0 xl:col-span-5" aria-labelledby="materials-title">
+          <div className="plate-head">
             <div>
-              <h2 className="section-title">Question</h2>
+              <h2 className="section-title" id="materials-title">
+                Materials
+              </h2>
               <p className="section-sub">{question.title}</p>
             </div>
-            <span className="badge bg-ink-100 text-ink-700">
-              {isMc ? "Multiple choice" : "Open-ended prompt"}
-            </span>
+            <Stamp tone="neutral">{isMc ? "Multiple choice" : "Open-ended prompt"}</Stamp>
           </div>
-          <div className="max-h-[640px] space-y-4 overflow-auto p-5 scroll-thin">
-            <div className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-ink-800">
-              {question.statement}
-            </div>
+          <div className="max-h-[620px] space-y-4 overflow-auto p-4 sm:p-5">
+            <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-graphite">{question.statement}</div>
             {materials ? (
               <div>
                 <div className="label">Assessment data supplied to the agent</div>
@@ -150,49 +165,57 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
               </div>
             ) : null}
             {question.desiredAnswer ? (
-              <details className="rounded-xl border border-ink-100 bg-ink-50/60 p-3.5">
-                <summary className="cursor-pointer text-xs font-semibold text-ink-700">
+              <details className="border border-rule bg-paper">
+                <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
                   Worked example (desired answer)
                 </summary>
-                <div className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink-600">
+                <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
                   {question.desiredAnswer}
                 </div>
               </details>
             ) : null}
           </div>
-        </div>
+        </section>
 
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
+        <section className="plate-focus min-w-0 xl:col-span-7" aria-labelledby="response-title">
+          <div className="plate-head !items-center">
             <div>
-              <h2 className="section-title">Your response</h2>
+              <h2 className="section-title" id="response-title">
+                {isMc ? "Your selection" : "Your prompt"}
+              </h2>
               <p className="section-sub">
                 {isMc
                   ? multiSelect
                     ? "Select every option that applies; negative marking applies."
                     : "Select the option you would give the agent."
-                  : "Write the prompt that becomes the agent's system prompt."}
+                  : "One submission. It becomes the agent's system prompt exactly as written."}
               </p>
             </div>
-            <div
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-sm font-semibold ${
-                phase === "writing"
-                  ? urgent
-                    ? "bg-rose-100 text-rose-500"
-                    : "bg-ink-100 text-ink-700"
-                  : "bg-ink-100 text-ink-400"
-              }`}
-              title="Time remaining"
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${urgent && phase === "writing" ? "bg-rose-500" : "bg-ink-400"}`} />
-              {formatClock(remaining)}
+            <div className="shrink-0 text-right">
+              <div className="measure-label">Time remaining</div>
+              <div
+                className={`font-mono text-[28px] leading-none tracking-[-0.02em] tabular-nums ${
+                  urgent && phase === "writing" ? "text-signal" : phase === "writing" ? "text-ink" : "text-faint"
+                }`}
+              >
+                {formatClock(remaining)}
+              </div>
             </div>
           </div>
 
-          <div className="p-5">
+          {phase === "writing" ? (
+            <div className="h-[3px] w-full bg-sunk" aria-hidden="true">
+              <div
+                className={`h-full ${urgent ? "bg-signal" : "bg-measure"}`}
+                style={{ width: `${elapsedFraction * 100}%` }}
+              />
+            </div>
+          ) : null}
+
+          <div className="p-4 sm:p-5">
             {phase !== "writing" ? (
               <div className="mb-4">
-                <div className="label">{isMc ? "Your selection" : "Your submitted prompt"}</div>
+                <div className="label">{isMc ? "Submitted selection" : "Submitted prompt"}</div>
                 <pre className="mono-block max-h-[220px] scroll-thin">
                   {isMc
                     ? selected.length > 0
@@ -208,7 +231,7 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
 
             {phase === "writing" ? (
               isMc ? (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {question.options.map((option) => {
                     const active = selected.includes(option.id);
                     return (
@@ -216,25 +239,26 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
                         key={option.id}
                         type="button"
                         onClick={() => toggleOption(option.id)}
-                        className={`flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition ${
+                        aria-pressed={active}
+                        className={`flex w-full items-start gap-3 border p-3.5 text-left transition-colors ${
                           active
-                            ? "border-accent-500 bg-accent-100/60 ring-1 ring-accent-500/30"
-                            : "border-ink-100 hover:border-ink-200 hover:bg-ink-50"
+                            ? "border-measure bg-measure-tint"
+                            : "border-rule bg-plate hover:border-rule-strong hover:bg-paper"
                         }`}
                       >
                         <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            active ? "bg-accent-500 text-white" : "bg-ink-100 text-ink-500"
+                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                            active ? "border-measure bg-measure text-white" : "border-rule-strong text-muted"
                           }`}
                         >
                           {option.label}
                         </span>
-                        <span className="text-[13px] leading-relaxed text-ink-800">{option.text}</span>
+                        <span className="text-[13px] leading-relaxed text-graphite">{option.text}</span>
                       </button>
                     );
                   })}
-                  <p className="mt-2 text-[11px] text-ink-400">
-                    {multiSelect ? "Select all that apply." : "Select one option."} Keep an eye on the timer.
+                  <p className="pt-1 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                    {multiSelect ? "Select all that apply" : "Select one option"} · timer auto-submits at 0:00
                   </p>
                 </div>
               ) : (
@@ -242,23 +266,32 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
                   <textarea
                     value={prompt}
                     onChange={(event) => setPrompt(event.target.value)}
-                    placeholder={"Write the prompt you want the agent to follow…"}
-                    className="input min-h-[340px] resize-y font-mono text-[12.5px] leading-relaxed"
+                    placeholder="Write the prompt you want the agent to follow…"
+                    aria-label="Your prompt"
+                    className="input min-h-[320px] resize-y font-mono text-[12.5px] leading-relaxed"
                     spellCheck={false}
                   />
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-ink-400">
-                    <span>{prompt.length.toLocaleString()} characters · ≈{Math.ceil(prompt.length / 4).toLocaleString()} tokens</span>
-                    <span>Your prompt is used exactly as written — no follow-up turns.</span>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                    <span>
+                      {prompt.length.toLocaleString()} characters · ≈{Math.ceil(prompt.length / 4).toLocaleString()} tokens
+                    </span>
+                    <span>No follow-up turns</span>
                   </div>
                 </div>
               )
             ) : null}
 
             {phase === "running" ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-                  <span className="pulse-dot h-2 w-2 rounded-full bg-accent-500" />
-                  Evaluating your response… {runSeconds}s
+              <div className="space-y-4" aria-live="polite">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                    <span className={`h-[6px] w-[6px] ${urgent ? "bg-signal" : "bg-measure"} pulse-mark`} />
+                    Measuring response
+                  </span>
+                  <span className="font-mono text-[12px] tabular-nums text-muted">{runSeconds}s</span>
+                </div>
+                <div className="h-[2px] w-full overflow-hidden bg-rule">
+                  <div className="measure-sweep h-full bg-measure" />
                 </div>
                 <div className="space-y-2">
                   {STAGES.map((stage, index) => {
@@ -267,37 +300,46 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
                     return (
                       <div
                         key={stage.label}
-                        className={`flex items-start gap-3 rounded-xl border p-3 transition ${
-                          active ? "border-accent-500/40 bg-accent-100/40" : done ? "border-mint-500/30 bg-mint-100/30" : "border-ink-100"
+                        className={`flex items-start gap-3 border p-3 ${
+                          active ? "border-measure bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
                         }`}
                       >
                         <span
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                            done ? "bg-mint-500 text-white" : active ? "bg-accent-500 text-white" : "bg-ink-100 text-ink-400"
+                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                            done
+                              ? "border-ready bg-ready text-white"
+                              : active
+                                ? "border-measure bg-measure text-white"
+                                : "border-rule-strong text-faint"
                           }`}
                         >
-                          {done ? "✓" : index + 1}
+                          {done ? (
+                            <svg viewBox="0 0 12 12" className="h-[10px] w-[10px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                              <path d="M2.4 6.2l2.4 2.4 4.8-5.2" />
+                            </svg>
+                          ) : (
+                            index + 1
+                          )}
                         </span>
                         <div>
-                          <div className="text-[12.5px] font-semibold text-ink-800">{stage.label}</div>
-                          <div className="mt-0.5 text-[11px] leading-snug text-ink-400">{stage.detail}</div>
+                          <div className="text-[12.5px] font-medium text-graphite">{stage.label}</div>
+                          <div className="mt-0.5 text-[12px] leading-snug text-muted">{stage.detail}</div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-ink-400">
-                  The model is a reasoning model, so a live run usually takes 20–60 seconds. Repeated runs of the same
-                  prompt are served from the response cache.
+                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                  Usually 20–60 seconds · repeated runs are served from cache
                 </p>
               </div>
             ) : null}
 
             {phase === "error" ? (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-100/50 p-4 text-sm text-ink-800">
-                <div className="font-semibold text-rose-500">Evaluation failed</div>
-                <p className="mt-1 text-[12.5px] leading-relaxed">{error}</p>
-                <button type="button" className="btn-secondary mt-3" onClick={() => window.location.reload()}>
+              <div className="note note-danger">
+                <span className="note-title">Evaluation failed</span>
+                <p className="mb-3">{error}</p>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
                   Start a new attempt
                 </button>
               </div>
@@ -305,24 +347,26 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
           </div>
 
           {phase === "writing" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 bg-ink-50/50 px-5 py-3.5">
-              <span className="text-[11px] text-ink-400">
-                One submission · timer auto-submits at 0:00
+            <div className="plate-foot">
+              <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                One submission · auto-submits at 0:00
               </span>
-              <button type="button" className="btn-primary" disabled={!canSubmit} onClick={() => void submit(false)}>
+              <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit(false)}>
                 Submit &amp; evaluate
               </button>
             </div>
           ) : null}
           {phase === "result" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 bg-ink-50/50 px-5 py-3.5">
-              <span className="text-[11px] text-ink-400">Preview run — nothing was recorded.</span>
-              <button type="button" className="btn-secondary" onClick={() => window.location.reload()}>
+            <div className="plate-foot">
+              <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                Preview run — nothing was recorded
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
                 New attempt
               </button>
             </div>
           ) : null}
-        </div>
+        </section>
       </div>
 
       {phase === "result" && result ? <EvaluationResultView result={result} /> : null}

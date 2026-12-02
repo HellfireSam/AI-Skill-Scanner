@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ValidationRecord } from "@/lib/types";
-import { StatusBadge, formatScore } from "@/components/ui";
+import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
 interface Props {
   questionKey: string;
@@ -61,86 +61,101 @@ export function ValidatePanel({
   };
 
   return (
-    <div className="card-pad">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="section-title">Pipeline status</h2>
-          <p className="section-sub">Ready is gated by a stored, golden-answer validation.</p>
-        </div>
-        <StatusBadge status={status} reason={reason} />
+    <section className="plate-focus scroll-mt-20" id="validation">
+      <div className="plate-head">
+        <SectionHeading
+          title="Validation certificate"
+          subtitle="Ready is gated by a stored golden-answer validation for the current configuration."
+        />
+        <StatusStamp status={status} reason={reason} />
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-ink-600">{reason}</p>
 
-      {questionType === "multiple_choice" ? (
-        <div className="mt-4 rounded-xl border border-ink-100 bg-ink-50/60 p-3.5 text-[11.5px] leading-relaxed text-ink-500">
-          Multiple choice questions are scored deterministically by their answer key, so no pipeline validation is
-          required. Edit the key in the answer options below.
-        </div>
-      ) : (
-        <>
-          <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/60 p-3.5 text-[11.5px] leading-relaxed text-ink-500">
-            <span className="font-semibold text-ink-700">What validation does:</span> runs the developer-owned golden
-            answer through the pipeline on every test case and requires full marks on every rubric field. It makes real
-            model calls (usually 60–120 seconds) and is cached on repeat runs.
+      <div className="plate-body space-y-3">
+        <p className="text-[12px] leading-relaxed text-graphite">{reason}</p>
+
+        {questionType === "multiple_choice" ? (
+          <div className="note">
+            <span className="note-title">Deterministic scoring</span>
+            Multiple choice questions are scored by their answer key, so no pipeline validation is required. Edit the
+            key in the answer options.
           </div>
-
-          {!structuralOk ? (
-            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-100/50 p-3.5 text-[11.5px] leading-relaxed text-ink-700">
-              Structurally blocked: {structuralReason}
+        ) : (
+          <>
+            <div className="note">
+              <span className="note-title">What validation does</span>
+              Runs the developer-owned golden answer through the pipeline on every test case and requires full marks on
+              every rubric field. It makes real model calls (usually 60–120 seconds) and is cached on repeat runs.
             </div>
-          ) : (
-            <button type="button" className="btn-primary mt-3 w-full" onClick={() => void run()} disabled={busy}>
-              {busy ? `Validating… ${elapsed}s` : "Run pipeline validation"}
-            </button>
-          )}
 
-          {busy ? (
-            <p className="mt-2 text-center text-[11px] text-ink-400">
-              Golden answer → agent → judge, once per test case. Do not close the tab.
-            </p>
-          ) : null}
+            {!structuralOk ? (
+              <div className="note note-warn">
+                <span className="note-title">Structurally blocked</span>
+                {structuralReason}
+              </div>
+            ) : (
+              <button type="button" className="btn btn-primary btn-block" onClick={() => void run()} disabled={busy}>
+                {busy ? `Validating… ${elapsed}s` : "Run pipeline validation"}
+              </button>
+            )}
 
-          {error ? (
-            <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-100/50 p-3 text-[11.5px] text-ink-800">
-              {error}
-            </div>
-          ) : null}
-        </>
-      )}
+            {busy ? (
+              <div aria-live="polite">
+                <div className="h-[2px] w-full overflow-hidden bg-rule">
+                  <div className="measure-sweep h-full bg-measure" />
+                </div>
+                <p className="mt-2 text-center font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                  Golden answer → agent → judge, once per test case
+                </p>
+              </div>
+            ) : null}
+          </>
+        )}
+
+        {error ? (
+          <div className="note note-danger">
+            <span className="note-title">Validation failed</span>
+            {error}
+          </div>
+        ) : null}
+      </div>
 
       {validation ? (
-        <div className="mt-4 border-t border-ink-100 pt-3">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">
-              Latest validation
+        <div className="border-t border-rule">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+            <span className="figure-ref !mb-0">Certificate</span>
+            <Stamp tone={validation.passed ? "ready" : "danger"}>
+              {validation.passed ? "Validation passed" : "Validation failed"}
+            </Stamp>
+          </div>
+          <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
+            <div className="kv-row">
+              <span className="kv-key">Issued</span>
+              <span className="kv-val">{new Date(validation.createdAt).toLocaleString()}</span>
             </div>
-            <span
-              className={`badge ${validation.passed ? "bg-mint-100 text-mint-500" : "bg-rose-100 text-rose-500"}`}
-            >
-              {validation.passed ? "passed" : "failed"}
-            </span>
+            <div className="kv-row">
+              <span className="kv-key">Pipeline</span>
+              <span className="kv-val font-mono text-[12px]">{validation.pipelineHash.slice(0, 16)}…</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Configuration</span>
+              <span className="kv-val font-mono text-[12px]">{validation.configHash.slice(0, 16)}…</span>
+            </div>
           </div>
-          <div className="mt-1 text-[11px] text-ink-400">
-            {new Date(validation.createdAt).toLocaleString()} · pipeline {validation.pipelineHash.slice(0, 10)} · config{" "}
-            {validation.configHash.slice(0, 10)}
-          </div>
-          <div className="mt-2 space-y-2">
+          <div className="space-y-2 px-4 pb-4 sm:px-5">
             {validation.results.map((result) => (
-              <details key={result.testCaseId} className="rounded-lg border border-ink-100 p-2.5" open={!result.passed}>
-                <summary className="cursor-pointer text-[11.5px] font-medium text-ink-700">
-                  <span className={result.passed ? "text-mint-500" : "text-rose-500"}>
-                    {result.passed ? "PASS" : "FAIL"}
-                  </span>{" "}
-                  {result.label}
-                  {result.error ? ` — ${result.error}` : ""}
+              <details key={result.testCaseId} className="border border-rule bg-paper" open={!result.passed}>
+                <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
+                  <span className="text-[12px] font-medium text-graphite">{result.label}</span>
+                  <Stamp tone={result.passed ? "ready" : "danger"}>{result.passed ? "Pass" : "Fail"}</Stamp>
                 </summary>
-                <div className="mt-2 space-y-1">
+                <div className="space-y-1.5 border-t border-rule px-3 py-2.5">
+                  {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
                   {[...result.fields, ...result.promptFields].map((field) => (
-                    <div key={field.key} className="flex items-baseline justify-between gap-3 text-[11px]">
-                      <span className="text-ink-600">{field.label}</span>
-                      <span className="font-mono text-ink-500">
-                        value {String(field.value)} / target {field.kind === "boolean" ? (field.target ? "required" : "n/a") : field.target} ·{" "}
-                        <span className={field.score === 100 ? "text-mint-500" : "text-rose-500"}>{formatScore(field.score)}</span>
+                    <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
+                      <span className="text-muted">{field.label}</span>
+                      <span className="font-mono text-graphite">
+                        {String(field.value)} / {field.kind === "boolean" ? (field.target ? "required" : "n/a") : field.target}
+                        <span className={field.score === 100 ? "text-ready" : "text-signal"}> · {formatScore(field.score)}</span>
                       </span>
                     </div>
                   ))}
@@ -149,7 +164,15 @@ export function ValidatePanel({
             ))}
           </div>
         </div>
-      ) : null}
-    </div>
+      ) : (
+        <div className="plate-foot">
+          <span className="margin-note">
+            {questionType === "multiple_choice"
+              ? "No pipeline validation applies to answer-key scoring."
+              : "No validation stored for this configuration yet."}
+          </span>
+        </div>
+      )}
+    </section>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getFunctionBySlug, getLatestValidation, listFunctions, listQuestionSummaries, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { bandOf } from "@/lib/scoring";
-import { PageHeader, StatusBadge, TypeBadge, formatScore } from "@/components/ui";
+import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -22,53 +22,110 @@ export default async function QuestionLogPage({
     questions.map((question) => [question.key, checkReadiness(question, getLatestValidation(question.id))]),
   );
   const summaries = listQuestionSummaries().filter((summary) => (filter ? summary.functionSlug === filter : true));
+  const activeQuestions = questions.filter((question) => !question.archived);
+  const readyCount = activeQuestions.filter(
+    (question) => readinessByKey.get(question.key)?.status === "ready",
+  ).length;
+  const archivedCount = questions.filter((question) => question.archived).length;
+  const attemptCount = summaries.reduce((sum, summary) => sum + summary.attempts, 0);
 
   return (
     <div>
       <PageHeader
-        eyebrow="Question log"
-        title="Questions by function"
-        subtitle="Each question belongs to one function. Open the Config View to author it, or the Examinee View to experience it exactly as an employee would."
+        title="Question log"
+        subtitle="Every question authored against a function. Config View is where a question is written and validated; Examinee View is the assessment exactly as an employee receives it."
         actions={
-          <Link href="/admin/questions/new" className="btn-primary">
+          <Link href="/admin/questions/new" className="btn btn-primary">
             New question
           </Link>
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-1.5">
-        <Link
-          href="/admin/questions"
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-            filter === null ? "bg-ink-950 text-white" : "bg-white text-ink-500 ring-1 ring-ink-100 hover:text-ink-900"
-          }`}
-        >
-          All functions
-        </Link>
-        {functions.map((fn) => (
+      <div className="grid gap-6 xl:grid-cols-[196px_minmax(0,1fr)] xl:gap-8">
+        <nav className="hidden xl:block" aria-label="Page sections">
+          <div className="sticky top-20 space-y-4">
+            <section className="panel">
+              <div className="border-b border-rule px-3 py-2.5">
+                <span className="figure-ref !mb-0">On this page</span>
+              </div>
+              <nav className="divide-y divide-rule">
+                <a href="#register" className="flex items-baseline justify-between gap-2 px-3 py-2 text-[12px] text-graphite transition-colors hover:bg-paper hover:text-ink">
+                  <span>Table 01 Register</span>
+                  <span className="font-mono text-[11px] text-faint">01</span>
+                </a>
+                <a href="#reading" className="flex items-baseline justify-between gap-2 px-3 py-2 text-[12px] text-graphite transition-colors hover:bg-paper hover:text-ink">
+                  <span>Reading the log</span>
+                  <span className="font-mono text-[11px] text-faint">02</span>
+                </a>
+              </nav>
+            </section>
+          </div>
+        </nav>
+        <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4">
+        <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-muted">Scope</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Link
-            key={fn.slug}
-            href={`/admin/questions?function=${fn.slug}`}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              filter === fn.slug ? "bg-ink-950 text-white" : "bg-white text-ink-500 ring-1 ring-ink-100 hover:text-ink-900"
-            }`}
+            href="/admin/questions"
+            aria-current={filter === null ? "page" : undefined}
+            className={
+              filter === null
+                ? "border-b-2 border-measure pb-1 text-[13px] font-medium text-ink"
+                : "border-b-2 border-transparent pb-1 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+            }
           >
-            {fn.name}
+            All functions
           </Link>
-        ))}
+          {functions.map((fn) => {
+            const active = filter === fn.slug;
+            return (
+              <Link
+                key={fn.slug}
+                href={`/admin/questions?function=${fn.slug}`}
+                aria-current={active ? "page" : undefined}
+                className={
+                  active
+                    ? "border-b-2 border-measure pb-1 text-[13px] font-medium text-ink"
+                    : "border-b-2 border-transparent pb-1 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+                }
+              >
+                {fn.name}
+              </Link>
+            );
+          })}
+        </div>
+        <div className="ml-auto flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.08em] text-faint">
+          <span>{activeQuestions.length} active</span>
+          <span>{readyCount} ready</span>
+          <span>{archivedCount} archived</span>
+        </div>
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
+      <div className="group-head">
+        <span className="group-label">Register</span>
+        <span className="group-rule" />
+        <span className="group-note">one row per question</span>
+      </div>
+
+      <div className="plate-focus scroll-mt-24" id="register">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Table 01"
+            title="Questions by function"
+            subtitle="A question can only be taken when its readiness gate is satisfied."
+          />
+          <span className="stamp stamp-neutral">{summaries.length} shown</span>
+        </div>
+        <div className="table-wrap hidden md:block">
+          <table className="data-table min-w-[860px]">
             <thead>
-              <tr className="border-b border-ink-100 bg-ink-50/60">
-                <th className="table-th">Question</th>
-                <th className="table-th">Function</th>
-                <th className="table-th">Status</th>
-                <th className="table-th">Attempts</th>
-                <th className="table-th">Avg total</th>
-                <th className="table-th text-right">Actions</th>
+              <tr>
+                <th>Question</th>
+                <th className="hidden sm:table-cell">Function</th>
+                <th className="w-[300px]">Readiness</th>
+                <th className="text-right">Attempts</th>
+                <th className="text-right">Avg total</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -76,51 +133,58 @@ export default async function QuestionLogPage({
                 const readiness = readinessByKey.get(summary.key);
                 const ready = readiness?.status === "ready";
                 return (
-                  <tr key={summary.key} className="border-b border-ink-100 last:border-0 hover:bg-ink-50/40">
-                    <td className="table-td">
-                      <Link
-                        href={`/admin/questions/${summary.key}/config`}
-                        className="font-semibold text-ink-900 hover:text-accent-600"
-                      >
+                  <tr key={summary.key}>
+                    <td>
+                      <Link href={`/admin/questions/${summary.key}/config`} className="strong-link text-[13.5px]">
                         {summary.title}
                       </Link>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <TypeBadge type={summary.type} multiSelect={summary.correctCount > 1} />
-                        <span className="max-w-[320px] truncate font-mono text-[10.5px] text-ink-300">{summary.key}</span>
+                        <TypeMark type={summary.type} multiSelect={summary.correctCount > 1} />
+                        <span className="mono-key max-w-[320px] truncate">{summary.key}</span>
                       </div>
                     </td>
-                    <td className="table-td">{summary.functionName}</td>
-                    <td className="table-td">
-                      <StatusBadge status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
+                    <td className="hidden font-mono text-[11px] uppercase tracking-[0.06em] text-muted sm:table-cell">
+                      {summary.functionName}
+                    </td>
+                    <td>
+                      <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                       {!ready ? (
-                        <div className="mt-1.5 max-w-[280px] text-[11px] leading-snug text-ink-400">
-                          {readiness?.reason}
-                        </div>
+                        <p className="mt-1.5 max-w-[42ch] text-[12px] leading-snug text-muted">{readiness?.reason}</p>
+                      ) : (
+                        <p className="mt-1.5 max-w-[42ch] text-[12px] leading-snug text-faint">
+                          Validation stored · pipeline present · rubric covered
+                        </p>
+                      )}
+                    </td>
+                    <td className="num text-right">{summary.attempts}</td>
+                    <td className="text-right">
+                      <span className="num font-medium">{formatScore(summary.avgTotal ?? null)}</span>
+                      {summary.avgTotal !== null ? (
+                        <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          {bandOf(summary.avgTotal)}
+                        </span>
                       ) : null}
                     </td>
-                    <td className="table-td">{summary.attempts}</td>
-                    <td className="table-td">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold">{formatScore(summary.avgTotal ?? null)}</span>
-                        {summary.avgTotal !== null ? (
-                          <span className="text-[11px] text-ink-400">{bandOf(summary.avgTotal)}</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="table-td">
+                    <td>
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/admin/questions/${summary.key}/config`} className="btn-secondary px-2.5 py-1.5 text-xs">
+                        <Link
+                          href={`/admin/questions/${summary.key}/config`}
+                          className="btn btn-secondary btn-sm"
+                        >
                           Config
                         </Link>
                         {ready ? (
                           <Link
                             href={`/admin/questions/${summary.key}/examinee`}
-                            className="btn-primary px-2.5 py-1.5 text-xs"
+                            className="btn btn-primary btn-sm"
                           >
                             Preview
                           </Link>
                         ) : (
-                          <span className="btn-secondary cursor-not-allowed px-2.5 py-1.5 text-xs opacity-40" title={readiness?.reason}>
+                          <span
+                            className="btn btn-secondary btn-sm cursor-not-allowed opacity-40"
+                            title={readiness?.reason}
+                          >
                             Preview
                           </span>
                         )}
@@ -132,32 +196,119 @@ export default async function QuestionLogPage({
             </tbody>
           </table>
         </div>
+        <div className="divide-y divide-rule md:hidden">
+          {summaries.map((summary) => {
+            const readiness = readinessByKey.get(summary.key);
+            const ready = readiness?.status === "ready";
+            return (
+              <div key={summary.key} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Link href={`/admin/questions/${summary.key}/config`} className="strong-link text-[13.5px]">
+                    {summary.title}
+                  </Link>
+                  <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <TypeMark type={summary.type} multiSelect={summary.correctCount > 1} />
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">
+                    {summary.functionName}
+                  </span>
+                </div>
+                <div className="mono-key mt-1 truncate">{summary.key}</div>
+                {!ready ? (
+                  <p className="mt-1.5 text-[12px] leading-snug text-muted">{readiness?.reason}</p>
+                ) : (
+                  <p className="mt-1.5 text-[12px] leading-snug text-faint">
+                    Validation stored · pipeline present · rubric covered
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                    {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)}
+                    {summary.avgTotal !== null ? ` · ${bandOf(summary.avgTotal)}` : ""}
+                  </span>
+                  <div className="flex gap-2">
+                    <Link href={`/admin/questions/${summary.key}/config`} className="btn btn-secondary btn-sm">
+                      Config
+                    </Link>
+                    {ready ? (
+                      <Link href={`/admin/questions/${summary.key}/examinee`} className="btn btn-primary btn-sm">
+                        Preview
+                      </Link>
+                    ) : (
+                      <span className="btn btn-secondary btn-sm cursor-not-allowed opacity-40" title={readiness?.reason}>
+                        Preview
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
         {summaries.length === 0 ? (
-          <div className="p-8 text-center text-sm text-ink-400">No questions in this function yet.</div>
+          <div className="plate-body">
+            <div className="empty">
+              <div className="empty-title">No questions in this function yet</div>
+              <div className="empty-body">
+                A question starts as Not Ready. Create one, then have a developer implement its pipeline.
+              </div>
+            </div>
+          </div>
         ) : null}
+        <div className="plate-foot">
+          <span className="margin-note">
+            {attemptCount} recorded attempts across the {summaries.length} question
+            {summaries.length === 1 ? "" : "s"} shown
+          </span>
+          <span className="margin-note hidden sm:block">Preview runs are never recorded</span>
+        </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="card-pad">
-          <div className="text-xs font-semibold text-ink-900">Ready means validated</div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-500">
-            An open-ended question is Ready only when its developer-owned pipeline exists, covers every rubric field, and
-            its golden answer scores full marks on every test case.
-          </p>
+      <section className="mt-12 scroll-mt-24" id="reading">
+        <div className="group-head">
+          <span className="group-label">Reference</span>
+          <span className="group-rule" />
+          <span className="group-note">how to read readiness and attempts</span>
         </div>
-        <div className="card-pad">
-          <div className="text-xs font-semibold text-ink-900">Multiple choice is different</div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-500">
-            Multiple choice questions need no pipeline: their answer key is the scoring logic, so they are Ready once the
-            key and weights are configured.
-          </p>
+        <div className="panel">
+          <div className="plate-head">
+            <SectionHeading
+              title="Reading the log"
+              subtitle="What separates a validated question from one that merely exists."
+            />
+          </div>
+          <div className="plate-body grid gap-x-8 gap-y-5 md:grid-cols-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Stamp tone="ready">Ready</Stamp>
+              </div>
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
+                An open-ended question is Ready only when its developer-owned pipeline exists, covers every rubric
+                field, and its golden answer scores full marks on every test case.
+              </p>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <Stamp tone="neutral">Multiple choice</Stamp>
+              </div>
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
+                Multiple choice questions need no pipeline: their answer key is the scoring logic, so they are Ready
+                once the key and weights are configured.
+              </p>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <Stamp tone="measure">Attempts</Stamp>
+              </div>
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
+                Admin preview runs are never recorded, so the dashboard measures only the seeded employee attempts.
+                The Evaluate flow you experience in Preview is the real one.
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="card-pad">
-          <div className="text-xs font-semibold text-ink-900">Attempts come from seed</div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-500">
-            Admin preview runs are never recorded, so the dashboard analyses only the seeded employee attempts. The
-            Evaluate flow you experience in Preview is the real one.
-          </p>
+      </section>
         </div>
       </div>
     </div>

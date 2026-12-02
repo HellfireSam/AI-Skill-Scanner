@@ -6,9 +6,20 @@ import { loadPipeline } from "@/lib/registry";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
-import { PageHeader, StatusBadge, TypeBadge } from "@/components/ui";
+import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+const SECTION_LINKS = [
+  { href: "#design", label: "Question design" },
+  { href: "#weights", label: "Dimension weights" },
+  { href: "#rubric", label: "Rubric fields" },
+  { href: "#answer-options", label: "Answer options" },
+  { href: "#validation", label: "Validation certificate" },
+  { href: "#pipeline", label: "Pipeline" },
+  { href: "#test-cases", label: "Test cases" },
+  { href: "#lifecycle", label: "Lifecycle" },
+];
 
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -22,41 +33,52 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const attempts = countAttempts(question.id);
   const correctCount = question.options.filter((option) => option.isCorrect).length;
   const { entry, error: pipelineError } = loadPipeline(question.key);
+  const links = SECTION_LINKS.filter((link) => {
+    if (link.href === "#rubric") return question.type === "open_ended";
+    if (link.href === "#answer-options") return question.type === "multiple_choice";
+    if (link.href === "#test-cases") return question.type === "open_ended" && Boolean(entry);
+    return true;
+  });
 
   return (
     <div>
-      <div className="mb-4 text-xs">
-        <Link href="/admin/questions" className="text-ink-400 transition hover:text-ink-800">
-          ← Question log
-        </Link>
-        <span className="mx-2 text-ink-300">/</span>
-        <span className="text-ink-500">{question.functionName}</span>
-      </div>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/admin/questions">Question log</Link>
+        <span>/</span>
+        <span>{question.functionName}</span>
+      </nav>
 
       <PageHeader
-        eyebrow="Config View"
         title={question.title}
         subtitle="Author the question design, rubric fields and weights. Test cases, golden answers and scoring logic stay developer-owned in the pipeline directory."
+        meta={
+          <>
+            <TypeMark type={question.type} multiSelect={correctCount > 1} />
+            <StatusStamp status={readiness.status} reason={readiness.reason} />
+            {question.archived ? <Stamp tone="pending">Archived</Stamp> : null}
+          </>
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={question.type} multiSelect={correctCount > 1} />
-            <StatusBadge status={readiness.status} reason={readiness.reason} />
-            {readiness.status === "ready" ? (
-              <Link href={`/admin/questions/${question.key}/examinee`} className="btn-primary">
-                Open Examinee View
-              </Link>
-            ) : null}
-          </div>
+          readiness.status === "ready" ? (
+            <Link href={`/admin/questions/${question.key}/examinee`} className="btn btn-primary">
+              Open examinee view
+            </Link>
+          ) : null
         }
       />
 
-      <div className="mb-4 rounded-xl border border-ink-100 bg-white px-4 py-3 text-xs text-ink-500 shadow-card">
-        <span className="font-semibold text-ink-700">Status:</span> {readiness.reason}
-        {question.archived ? <span className="ml-2 font-semibold text-amber-500">Archived</span> : null}
+      <div className="note note-measure mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-measure">Status</span>
+        <p className="text-[12.5px] leading-relaxed text-graphite">{readiness.reason}</p>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="space-y-4">
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
+          <div className="group-head">
+            <span className="group-label">Authoring</span>
+            <span className="group-rule" />
+            <span className="group-note">editable configuration</span>
+          </div>
           <ConfigEditor
             question={{
               key: question.key,
@@ -76,7 +98,32 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           />
         </div>
 
-        <div className="space-y-4">
+        <aside className="min-w-0 space-y-6 xl:col-span-4">
+          <section className="panel hidden xl:block">
+            <div className="plate-head">
+              <SectionHeading title="On this page" subtitle="The configuration, its evidence and its gate." />
+            </div>
+            <nav className="divide-y divide-rule" aria-label="Config sections">
+              {links.map((link, index) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-[12.5px] text-graphite transition-colors hover:bg-paper hover:text-ink sm:px-5"
+                >
+                  <span>{link.label}</span>
+                  <span className="font-mono text-[11px] tabular-nums text-faint">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                </a>
+              ))}
+            </nav>
+          </section>
+
+          <div className="group-head">
+            <span className="group-label">Evidence</span>
+            <span className="group-rule" />
+          </div>
+
           <ValidatePanel
             questionKey={question.key}
             questionType={question.type}
@@ -87,130 +134,114 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             initialValidation={validation}
           />
 
+          <div className="group-head mt-2">
+            <span className="group-label">Developer-owned</span>
+            <span className="group-rule" />
+            <span className="group-note">read-only implementation</span>
+          </div>
+
           {entry ? (
-            <div className="card-pad">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="section-title">Pipeline</h2>
-                  <p className="section-sub">Developer-owned implementation, read-only here.</p>
-                </div>
-                <span className="badge bg-ink-100 text-ink-500">v{entry.manifest.version}</span>
+            <section className="panel scroll-mt-20" id="pipeline">
+              <div className="plate-head">
+                <SectionHeading title="Pipeline" subtitle="Developer-owned implementation, read-only here." />
+                <Stamp tone="neutral">v{entry.manifest.version}</Stamp>
               </div>
-              <div className="mt-3 space-y-2 text-[11.5px] leading-relaxed text-ink-600">
-                <div>
-                  <span className="font-semibold text-ink-800">Agent:</span> {entry.manifest.agent.name} —{" "}
-                  {entry.manifest.agent.description}
-                </div>
-                <div>
-                  <span className="font-semibold text-ink-800">Directory:</span>{" "}
-                  <span className="font-mono text-[11px]">pipelines/{question.key}/</span>
-                </div>
-                <div>
-                  <span className="font-semibold text-ink-800">Manifest hash:</span>{" "}
-                  <span className="font-mono text-[11px]">{entry.hash.slice(0, 16)}…</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="rounded-lg border border-ink-100 bg-ink-50/60 p-2.5">
-                    <div className="text-[10px] uppercase tracking-wider text-ink-400">Token budget</div>
-                    <div className="text-sm font-semibold text-ink-900">
-                      {entry.manifest.tokenBudget.toLocaleString()}
-                    </div>
+              <div className="plate-body">
+                <div className="kv">
+                  <div className="kv-row">
+                    <span className="kv-key">Agent</span>
+                    <span className="kv-val">
+                      {entry.manifest.agent.name}
+                      <span className="mt-0.5 block text-[12px] text-muted">{entry.manifest.agent.description}</span>
+                    </span>
                   </div>
-                  <div className="rounded-lg border border-ink-100 bg-ink-50/60 p-2.5">
-                    <div className="text-[10px] uppercase tracking-wider text-ink-400">Exec budget</div>
-                    <div className="text-sm font-semibold text-ink-900">
-                      {(entry.manifest.executionBudgetMs / 1000).toFixed(0)}s
-                    </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Directory</span>
+                    <span className="kv-val font-mono text-[12px]">pipelines/{question.key}/</span>
                   </div>
-                </div>
-                <div>
-                  <span className="font-semibold text-ink-800">Supported output fields:</span>{" "}
-                  {entry.manifest.supportedFields.length > 0 ? (
-                    <span className="font-mono text-[11px]">{entry.manifest.supportedFields.join(", ")}</span>
-                  ) : (
-                    <span>none</span>
-                  )}
+                  <div className="kv-row">
+                    <span className="kv-key">Manifest</span>
+                    <span className="kv-val font-mono text-[12px]">{entry.hash.slice(0, 16)}…</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Token budget</span>
+                    <span className="kv-val num">{entry.manifest.tokenBudget.toLocaleString()}</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Exec budget</span>
+                    <span className="kv-val num">{(entry.manifest.executionBudgetMs / 1000).toFixed(0)}s</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Output fields</span>
+                    <span className="kv-val font-mono text-[12px]">
+                      {entry.manifest.supportedFields.length > 0 ? entry.manifest.supportedFields.join(", ") : "none"}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
           ) : pipelineError ? (
-            <div className="card-pad">
-              <h2 className="section-title">Pipeline</h2>
-              <p className="section-sub">The pipeline directory exists but is invalid.</p>
-              <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-100/50 p-3 text-[11.5px] leading-relaxed text-ink-800">
-                {pipelineError}
+            <section className="panel scroll-mt-20" id="pipeline">
+              <div className="plate-head">
+                <SectionHeading title="Pipeline" subtitle="The pipeline directory exists but is invalid." />
               </div>
-            </div>
+              <div className="plate-body">
+                <div className="note note-danger">{pipelineError}</div>
+              </div>
+            </section>
           ) : question.type === "open_ended" ? (
-            <div className="card-pad">
-              <h2 className="section-title">Pipeline</h2>
-              <p className="section-sub">No implementation found.</p>
-              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-100/50 p-3 text-[11.5px] leading-relaxed text-ink-700">
-                A developer must implement <span className="font-mono">pipelines/{question.key}/pipeline.py</span> and{" "}
-                <span className="font-mono">manifest.json</span> before this question can become Ready.
+            <section className="panel scroll-mt-20" id="pipeline">
+              <div className="plate-head">
+                <SectionHeading title="Pipeline" subtitle="No implementation found." />
               </div>
-            </div>
+              <div className="plate-body">
+                <div className="note note-warn">
+                  A developer must implement <span className="font-mono">pipelines/{question.key}/pipeline.py</span> and{" "}
+                  <span className="font-mono">manifest.json</span> before this question can become Ready.
+                </div>
+              </div>
+            </section>
           ) : null}
 
           {question.type === "open_ended" && entry ? (
-            <div className="card-pad">
-              <h2 className="section-title">Test cases</h2>
-              <p className="section-sub">
-                Developer-owned scenarios. The first case is the version shown to examinees during a live run.
-              </p>
-              <div className="mt-3 space-y-2">
+            <section className="panel scroll-mt-20" id="test-cases">
+              <div className="plate-head">
+                <SectionHeading
+                  title="Test cases"
+                  subtitle="Developer-owned scenarios. The first case is the version shown during a live run."
+                />
+                <Stamp tone="neutral">{entry.manifest.testCases.length}</Stamp>
+              </div>
+              <div className="space-y-2 p-4 sm:p-5">
                 {entry.manifest.testCases.map((testCase, index) => (
-                  <details key={testCase.id} className="rounded-xl border border-ink-100 p-3">
-                    <summary className="cursor-pointer text-[12px] font-semibold text-ink-800">
-                      {testCase.label}
-                      {index === 0 ? (
-                        <span className="ml-2 badge bg-accent-100 text-accent-600">live run case</span>
-                      ) : null}
+                  <details key={testCase.id} className="border border-rule bg-paper">
+                    <summary className="disclosure px-3 py-2">
+                      <span className="text-[12px] font-medium text-graphite">{testCase.label}</span>
+                      {index === 0 ? <Stamp tone="measure">Live run case</Stamp> : null}
                     </summary>
-                    <div className="mt-2 space-y-2">
+                    <div className="space-y-2 border-t border-rule p-3">
                       <div>
                         <div className="label">Input material</div>
-                        <pre className="mono-block max-h-[220px] scroll-thin">{testCase.input}</pre>
+                        <pre className="mono-block max-h-[200px] scroll-thin">{testCase.input}</pre>
                       </div>
                       <div>
                         <div className="label">Golden answer (expected examinee prompt)</div>
-                        <pre className="mono-block max-h-[220px] scroll-thin">{testCase.goldenAnswer}</pre>
+                        <pre className="mono-block max-h-[200px] scroll-thin">{testCase.goldenAnswer}</pre>
                       </div>
                     </div>
                   </details>
                 ))}
               </div>
-            </div>
+            </section>
           ) : null}
 
-          {question.type === "multiple_choice" ? (
-            <div className="card-pad">
-              <h2 className="section-title">Answer key</h2>
-              <p className="section-sub">Deterministic scoring — no judge, no pipeline.</p>
-              <div className="mt-3 space-y-2">
-                {question.options.map((option) => (
-                  <div
-                    key={option.id}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-[12px] ${
-                      option.isCorrect ? "border-mint-500/40 bg-mint-100/40" : "border-ink-100"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                        option.isCorrect ? "bg-mint-500 text-white" : "bg-ink-100 text-ink-500"
-                      }`}
-                    >
-                      {option.label}
-                    </span>
-                    <span className="leading-relaxed text-ink-800">{option.text}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <div className="group-head mt-2">
+            <span className="group-label">Lifecycle</span>
+            <span className="group-rule" />
+          </div>
 
           <DangerZone questionKey={question.key} archived={question.archived} attempts={attempts} />
-        </div>
+        </aside>
       </div>
     </div>
   );

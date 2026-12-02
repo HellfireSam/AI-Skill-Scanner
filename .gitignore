@@ -12,3 +12,22 @@ next-env.d.ts
 # Python caches
 __pycache__/
 *.pyc
+
+# Impeccable skill install and working files
+# Shared design artifacts stay tracked: PRODUCT.md, DESIGN.md, .impeccable/design.json,
+# .impeccable/surfaces/, .impeccable/critique/, .impeccable/config.json.
+.dsh/
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/mocks/
+**/.impeccable/reference/
+**/.impeccable/live/server.json
+**/.impeccable/live/sessions/
+**/.impeccable/live/previews/
+**/.impeccable/live/annotations/
+**/.impeccable/live/cache/
+**/.impeccable/live/*.png
