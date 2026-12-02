@@ -1,5 +1,7 @@
 # Reference platforms: prompt-engineering assessment
 
+**Status:** research note from before the multi-turn direction change, kept as context for question design. It records the then-current two-type market split; the platform now has three Question Types and developer material split into Harness Profile and Judging Pipeline (see [architecture-session-engine.md](../architecture-session-engine.md), ADR-0011 and ADR-0013). Where this note says "Pipeline", read Harness Profile for execution and Judging Pipeline for scoring.
+
 Research note for the Prompting Fluency Evaluation Platform (question design, exam UX, admin UX). Sources are the vendors' own product/support pages, fetched for this note. Pages that were JS-only or Cloudflare-blocked are flagged; their text was recovered through a reader proxy.
 
 ## Adaface — "Prompt Engineering Online Test"
@@ -80,7 +82,7 @@ The closest analogue to our product: function-tailored AI tasks for **sales, mar
 1. **Our two-type split is the market norm**: single/multi-select MCQ (Adaface, TestDome) plus "write a prompt that gets executed against hidden material" (TestDome, Codility). No product found scores the prompt itself on five dimensions — that is our differentiator.
 2. **Make the open-ended question a task, not a topic.** Attach the material (deal notes, invoice export), state the exact output contract with sentinel values, and give one worked input→output example. This is what makes both deterministic checks and judge scoring possible.
 3. **Copy TestDome's multi-select maths** for Multiple Choice Selection: `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0 — otherwise "select all" scores full marks.
-4. **Gate "Ready" the way TestDome gates a question:** Ready only when a golden answer scores full marks on its Test Cases. This gives the admin a real validation step and maps exactly onto our Pipeline/Test Case/Ready vocabulary.
+4. **Gate "Ready" the way TestDome gates a question:** Ready only when a golden answer scores full marks on its Test Cases. This gives the admin a real validation step and maps exactly onto our Harness Profile / Test Case / Ready vocabulary.
 5. **Nondeterminism needs a stated policy.** TestDome repeats each validation N times in parallel and passes if any run passes; Codility removes generative models from scoring entirely. For us, fix per question whether Execution Time is the mean of N runs and Token Efficiency their sum, and store N — otherwise the two efficiency dimensions are not comparable across attempts.
 6. **Score at criterion level, not one holistic verdict.** Codility measured a repeatable whole-response judge that still disagreed with experts; per-Rubric-Field 0/1 verdicts are auditable and map directly onto our Rubric Fields.
 7. **Admin dashboard pattern worth stealing:** per-Function rows contrasting "assigned/trained" with "demonstrated", plus score distributions per dimension. Adaface's radar (candidate vs company vs industry average) is a cheap second view if one chart is not enough.

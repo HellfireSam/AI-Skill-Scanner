@@ -1,0 +1,199 @@
+# Session Engine architecture (design of record)
+
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The repository still contains the legacy single-turn MVP; the migration is specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+
+## Implementation status
+
+| Area | Status |
+|---|---|
+| Design (this document, CONTEXT.md, ADRs 0008–0018, implementation plan) | **Settled** |
+| Legacy MVP (SQLite, `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current code**, being replaced |
+| Session Engine, Postgres, auth/tenancy, queue, conversation type, Submission, Employee View | **Not built yet** — see the plan |
+
+## 1. What the architecture is
+
+One engine serves every Question Type. A **Session** is the durable container for one run at a Question; it holds a tree of **Turns**, a **Submission** for Conversation questions, **Artifacts**, and an append-only **Event** log. The same engine runs `multiple_choice`, `open_ended` and `conversation` questions through a strategy per type, so there is one lifecycle, one guardrail chain and one evidence model rather than a branch per type.
+
+```
+Browser (chat UI, SSE, uploads, artifact download)
+      |
+Next.js (UI + thin route handlers; Auth.js sessions)
+      |
+Session Engine (TypeScript domain layer)
+  - QuestionStrategy per type: start / handleUserTurn / finalize
+  - Guardrail chain: pre-call, post-call
+  - Event store (append) + projections (same transaction)
+  - Provider Adapter -> OpenAI-compatible endpoint (AI SDK core)
+      |
+pg-boss job queue --> Node workers (upload scan/extraction) --> Python judge worker
+      |
+Postgres (migrations via Drizzle)   Object storage (Artifacts)
+```
+
+The interactive path is TypeScript. Python remains the language of developer-owned **Judging Pipelines** and the future assessment framework, running only behind the queue.
+
+## 2. Naming: type and capabilities
+
+A Question is described by two orthogonal fields:
+
+- **Question Type** (`type`): `multiple_choice`, `open_ended`, `conversation` — the interaction model.
+- **Capabilities**: `filesIn`, `imagesIn`, `filesOut`, `skills[]`, `branching` — optional interaction features enabled per Question.
+
+Type answers "what kind of interaction is this"; capabilities answer "what is enabled". Capabilities are admin-editable question configuration. The admin never edits harness internals (ADR-0013).
+
+## 3. Domain model
+
+```
+Organization 1--* Function 1--* Question
+Question 1--* Session            Session 0..1 Attempt
+Question 1--1 Harness Profile    (developer-owned, versioned by hash)
+Session 1--* Turn                (tree via parentTurnId; one active path)
+Session 0..1 Submission          (Conversation only: text + Artifacts)
+Session 1--* Event               (append-only, ordered, hash-chained)
+Turn 1--* Artifact               (uploaded or generated)
+Question 1--1 Attempt Policy     (maxAttempts + aggregation)
+```
+
+- **Session**: one run at a Question, origin `examinee | preview`, status `active | finished | expired | abandoned`. A Session taken by an employee becomes an Attempt when it finishes; a preview Session never does.
+- **Turn**: one examinee input plus everything the Agent Under Test produces in response to it, including tool calls. The unit of branching.
+- **Submission**: the examinee's declared deliverable for a Conversation — text and optional attached Artifacts. At most one per Session, editable until finish.
+- **Artifact**: any file or image stored with a Session, uploaded or generated, identified by content hash.
+- **Event**: immutable, ordered record of something that happened in a Session; authoritative for replay and assessment.
+- **Attempt**: a finished examinee Session, storing Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it.
+- **Harness Profile**: developer-owned, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits).
+- **Attempt Policy**: admin-editable, per question: `maxAttempts` (default 1) and `attemptAggregation` (`first | latest | highest | average`, default `highest`).
+
+## 4. Session lifecycle and branching
+
+1. **Start**: creates a Session (origin, status `active`, harness version, config hash, model id). Opening a Session does not consume an Attempt.
+2. **Turns**: each user input creates a Turn (`parentTurnId` = the active leaf); the engine runs the agent loop, streams events, and records usage, latency, tool calls and artifacts.
+3. **Branching** (Conversation, when `branching` is on): editing an earlier Turn or regenerating a Turn creates a new sibling Turn under its parent and moves the `activeChild` chain; the displaced subtree is retained but inactive. No branch-navigation UI in the MVP; the tree is kept in the event log.
+4. **Submission**: Conversation only. One Submission per Session, text plus optional files, editable until finish; every revision is an event; the last one at finish wins.
+5. **Finish**: explicit finish (Submission required for Conversation: text or at least one file) or automatic on the time limit (`expired`).
+   - Finished examinee Session with at least one real Turn → **Attempt**. Expired with zero Turns → `abandoned`, no Attempt.
+   - Finished preview Session → persisted, flagged, never an Attempt.
+6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt and stops.
+7. **Abandoned**: a Session left active past its window becomes `abandoned`; no Attempt; does not consume an attempt under the Attempt Policy.
+
+## 5. Event log
+
+- Append-only, per Session, with monotonic `seq`, timestamp, actor, kind, payload and `prevHash`/`hash` for tamper evidence.
+- Written in the same transaction as its projections; projections are rebuildable from zero and have a rebuild test.
+- No session mutation may bypass the event store.
+- Event kinds: `session_started`, `user_prompt`, `artifact_added`, `skill_invoked`, `model_request`, `model_response`, `tool_call`, `tool_result`, `artifact_created`, `usage`, `guardrail_verdict`, `branch_created`, `submission_updated`, `judging_started`, `judging_completed`, `session_finished`, `session_expired`.
+- **Consumers**: the UI (projections), the guardrail chain (usage and verdicts), Ready validation (replay), and the deferred assessment framework, which reads **only** the event log.
+- Evidence contract for an unscored Conversation Attempt (frozen now so assessment can be built later without migration): every `user_prompt` with full text; per-Turn active path ids; per-Turn token usage and latency; tool calls and Artifacts; guardrail verdicts; the Submission; harness version, config hash and model id; Session start/end timestamps.
+
+## 6. Question strategies
+
+```ts
+interface QuestionStrategy {
+  start(question, attemptContext): Promise<Session>;
+  handleUserTurn(session, input): AsyncIterable<SessionEvent>;
+  finalize(session): Promise<AttemptResult>;
+}
+```
+
+| Type | Behaviour |
+|---|---|
+| `multiple_choice` | One Turn, deterministic answer-key scoring, no model call, synchronous result. |
+| `open_ended` | One Turn; the examinee's prompt is the system prompt (parity with today); agent runs through the engine; judging is asynchronous through the queue; Repeat Count applies. |
+| `conversation` | N Turns, branching, tools and skills per capabilities, Submission; unscored in MVP; `finalize` stores evidence and stops. |
+
+`evaluateQuestion` disappears as a type switch; a strategy registry resolves the type. The 39 scoring and 16 question-input unit tests remain the functional baseline, extended by engine, API and e2e tests.
+
+## 7. Harness Profile
+
+Developer-owned, per Question Key, versioned and hashed into the question config hash. Fields:
+
+- system prompt, with template variables for question context and materials;
+- model id and sampling (temperature, max tokens, reasoning effort);
+- allowed skills/tools;
+- turn, token, file-size and step limits.
+
+Rules: every examinee on the same question version runs the identical harness; the Config View shows it read-only plus a replay action; changing the harness drops Ready until the golden material is replayed; the provider's exact model string is recorded on the Session and a change under a frozen profile drops Ready (model-drift guard). For `open_ended`, for score parity, the examinee's prompt stays in the system role and the harness carries model, sampling and limits only.
+
+## 8. Provider adapter
+
+One provider-specific component, built on the Vercel AI SDK core behind a thin wrapper of our own. It:
+
+1. maps a provider-neutral request (system prompt, turn path, attachments, tools, settings) to the provider format;
+2. normalises streaming into one event stream (token, tool-call start/end, done, error);
+3. maps responses and usage back into internal types;
+4. handles capability gaps (text extraction for models without native file input);
+5. runs the tool loop with a maximum step count;
+6. applies retries, timeouts and rate-limit handling, logging each failure.
+
+Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`) for all questions, recorded in the harness. The same model currently judges its own output for Open-Ended; separating the judge model is a documented post-pilot improvement because it re-baselines every validation. A local OpenAI-compatible endpoint (vLLM/Ollama) is a base-URL change.
+
+## 9. Judging worker and Repeat Count
+
+- `open_ended` finish: Attempt created in `scoring`, a pg-boss job is enqueued in the same transaction as the `session_finished` event.
+- The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math.
+- Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
+- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation reproduces `pipelines/_shared/runs.py` (consensus counts/booleans, mean duration, summed tokens, best-matching output).
+- Ready validation runs through the same worker; validation and live scoring share one code path.
+
+## 10. Scoring boundary
+
+Preserved for existing types: five Scoring Dimensions with per-type applicability, admin-editable weights summing to 100, `fieldScore` semantics, weight renormalisation over surviving dimensions, the Weighted Total formula, Proficiency Bands (60/80), and the multi-select negative-marking rule. These are frozen by a fixture-parity gate; see the plan.
+
+Conversation Questions are **not scored** in the MVP: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The deferred assessment framework will score from the event log; whether it scores the active path or the whole tree is left open and requires no schema change (`parentTurnId` and the event log carry both).
+
+Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt.
+
+## 11. Submission
+
+Conversation only. One per Session, text plus optional attachments, editable until finish, revisions recorded as events. This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission attachments are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
+
+## 12. Files and artifacts
+
+- **Upload (MVP):** object storage, MIME and size validation, malware scan, owner and content hash, short-lived signed download links. Extraction (PDF/DOCX/XLSX/CSV → text/tables) and image handling are Phase 4.
+- **Files in:** pilot is text-in; documents are extracted and images passed natively (hybrid strategy, recorded in the harness) from Phase 4 onward; `filesIn`/`imagesIn` gate availability.
+- **Files out:** Phase 4 produces documents through deterministic builders in a locked-down worker. There is **no arbitrary code execution** and no sandbox in the pilot (ADR-0016); a workspace-style agentic type is out of scope.
+
+## 13. Skills
+
+Phase 5: versioned skill packages in a registry (instructions plus optional scripts), whitelisted per Question through `skills[]`, every invocation recorded as an event. Not in the pilot.
+
+## 14. Guardrails
+
+Every model call passes a guardrail chain whose verdicts are logged. Outcomes: `allow`, `warn`, `throttle`, `block`, configured per Question.
+
+- **Pilot scope (ADR-pending plan detail):** per-turn and per-session token caps, turn cap, file type/size limits, output-size limit, per-employee rate limit, one active Session per employee per Question at a time. Enforced in the engine, not the UI.
+- **Deferred:** LLM-based prompt-injection/jailbreak screening and duplicate/padding detection. Impact is bounded in the pilot because there is no code execution, no file input and no file output yet; every prompt is still in the event log, so screening can be added later without losing evidence.
+- A gateway (LiteLLM) is a documented later option for budget enforcement; the event log remains the source of truth for usage.
+
+## 15. Ready and Validation
+
+Ready is derived, never stored:
+
+- **`multiple_choice`:** answer key and applicable weights valid. No validation.
+- **`open_ended`:** Judging Pipeline resolves; manifest covers every current output Rubric Field; a stored Validation passes for the current config hash and pipeline hash; the developer-owned harness version is unchanged.
+- **`conversation`:** the developer-owned harness is valid and its hash matches; a stored Golden Script replay passes — the script runs to completion within limits, declared expectations hold (required tool calls/artifacts, Submission accepted, no guardrail block), and the replay record is stored with harness and provider versions.
+
+Validation is triggered explicitly (admin action in the Config View, run as a queued job) and invalidated by any change to configuration, harness, Judging Pipeline or model version. Only Ready Questions can be taken.
+
+## 16. Attempt policy and the employee experience
+
+Employees authenticate with invite-based credentials, see the Ready Questions for their Function, and may retry up to the Question's `maxAttempts`. Exactly one active Session per employee per Question; abandoned Sessions do not consume attempts. Each employee sees their own Attempts and evidence read-only. There is no Test/cohort/assignment entity in the pilot; that is a product decision for later.
+
+## 17. Preview Sessions
+
+An admin's Preview Run is a real Session with `origin = preview`: stored, flagged, guardrailed, subject to retention, visible in the admin evidence view, never an Attempt, never in analytics (ADR-0014).
+
+## 18. Persistence, tenancy and security
+
+- **Postgres** with Drizzle migrations; every table carries an Organization reference; tenancy is enforced in the repository layer, not per route.
+- **Object storage** (S3-compatible) for Artifacts and exported logs; signed short-lived URLs; encryption at rest.
+- **Auth.js** self-hosted, invite-based credentials, roles admin/employee; no SSO at pilot, with an OIDC/SAML adapter as the documented path.
+- **CSRF protection**, rate limiting and authentication on all session endpoints; secrets in the platform store; the legacy exposed `LLM_API_KEY` is rotated before pilot.
+- **Retention:** pilot retains all data indefinitely (ADR-0018); a documented retention/deletion policy is required before any external customer data is stored.
+
+## 19. Out of scope and deferred
+
+- Conversation assessment framework (rubric, scores, bands, tree-vs-path decision) — later phase, event-log contract frozen now.
+- Arbitrary code execution sandbox and files generated by code — deferred (ADR-0016).
+- Skills registry, LLM-based injection screening, gateway budget enforcement — later phases.
+- Test/cohort entity, per-customer deployments, SSO, data residency, per-Organization retention controls — post-pilot.
+- Workspace-style agentic question type — concept only.

@@ -1,46 +1,61 @@
-# Pipeline contract (developer-facing)
+# Developer material contract (harness, Judging Pipeline, golden material)
 
-Question pipelines are **developer-owned** and deliberately outside the admin interface. The admin edits the question
-design and rubric in the UI; the pipeline supplies the test cases, golden answers, agent execution and scoring logic.
-Read [CONTEXT.md](../CONTEXT.md) for the vocabulary (Question Key, Golden Answer, Validation, Ready).
+Developer-owned material is deliberately outside the admin interface. Admins author the Question (statement, materials, capabilities, time limit, rubric fields, Attempt Policy); developers supply everything that defines how the Agent Under Test is run and how an Attempt is judged. Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 and ADR-0013.
 
 ## Directory layout
 
 ```
-pipelines/<question-key>/
-├── manifest.json          # declarative: supported fields, budgets, test cases, golden answers
-├── pipeline.py            # executable: agent run + judge calls, JSON in / JSON out
-└── cases/                 # optional material files referenced by the manifest
-    ├── notes-a.md
-    ├── notes-b.md
-    └── golden-prompt.md
+questions/<question-key>/
+├── manifest.json        # declarative: fields, budgets, test cases, golden material references
+├── harness.json         # the Harness Profile: system prompt template, model, sampling, skills, limits
+├── judge.py             # Open-Ended only: the Judging Pipeline (protocol version 2, judge-only)
+├── golden-script.json   # Conversation only: ordered examinee inputs + declared expectations
+└── cases/               # material files referenced by the manifest and the golden script
+    ├── brief-a.md
+    └── golden-answer.md
 ```
 
-`<question-key>` is the immutable `questions.key` value. Adding a directory (with a valid manifest and script) is what
-turns an admin-created question from *Not Ready* into a validatable question.
+`<question-key>` is the immutable `questions.key` value. The legacy `pipelines/<key>/pipeline.py` layout is decomposed during migration: agent execution moves into `harness.json`, judging into `judge.py`, test cases and golden answers into `manifest.json` + `cases/`, and Repeat Count into the engine.
 
-The helper modules live in `pipelines/_shared/` and are hashed into every pipeline's validation identity, so changing
-them invalidates existing validations.
+## harness.json
+
+```json
+{
+  "version": 1,
+  "systemPrompt": "You are helping an employee. Use the materials provided. The date is {{date}}.",
+  "templateVariables": ["date", "questionContext"],
+  "model": { "id": "deepseek-flash", "temperature": 0.0, "maxTokens": 5000, "reasoningEffort": "low" },
+  "skills": [],
+  "limits": { "maxTurns": 20, "maxTokensPerTurn": 4000, "maxSessionTokens": 60000, "maxFileBytes": 10485760, "maxSteps": 8 }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | Developer-controlled harness version. It is hashed into the question config hash. |
+| `systemPrompt` | Template for the Agent Under Test's system prompt. For `open_ended` this is **not used**: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
+| `model` | The model and sampling recorded in every Session. The provider's exact model string is stored with the Session; a change under a frozen harness drops Ready until re-validated. |
+| `skills` | Whitelisted skills (Phase 5). |
+| `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. |
+
+The admin cannot edit this file. The Config View shows it read-only and offers a replay action.
 
 ## manifest.json
 
 ```json
 {
   "key": "sales-northwind-risk-register",
-  "version": 1,
+  "version": 2,
   "supportedFields": ["risks_identified", "unsupported_claims", "evidence_gaps", "malformed_lines"],
   "tokenBudget": 2500,
   "executionBudgetMs": 25000,
-  "agent": {
-    "name": "Account Risk Analyst",
-    "description": "Reads CRM account notes and compiles a risk register."
-  },
+  "agent": { "name": "Account Risk Analyst", "description": "Reads CRM account notes and compiles a risk register." },
   "testCases": [
     {
       "id": "northwind",
       "label": "Northwind Traders — renewal account notes",
       "inputFile": "cases/northwind-notes.md",
-      "goldenAnswerFile": "cases/golden-prompt.md"
+      "goldenAnswerFile": "cases/golden-answer.md"
     }
   ]
 }
@@ -49,142 +64,99 @@ them invalidates existing validations.
 | Field | Meaning |
 |---|---|
 | `key` | Must equal the directory name. |
-| `supportedFields` | Every output-dimension Rubric Field key the pipeline can score. Admins can add fields; a field outside this list makes the question Not Ready with a field-mismatch reason. |
+| `supportedFields` | Every output-dimension Rubric Field key the Judging Pipeline can score. A field outside this list makes the Question Not Ready with a field-mismatch reason. |
 | `tokenBudget` | Agent tokens considered efficient (scored as `budget / actual`, capped at 100). |
 | `executionBudgetMs` | Agent wall-clock budget: full marks at ≤ half, linear to 0 at the budget. |
 | `agent` | Display metadata for the Config View. |
-| `testCases` | At least one. `testCases[0]` is the case shown to examinees during a live run; all cases are used for validation. Each case may inline `input` / `goldenAnswer` or reference files with `inputFile` / `goldenAnswerFile` (paths relative to the pipeline directory). |
+| `testCases` | At least one. `testCases[0]` is the case shown to examinees during a live run; all cases are used for validation. Each case may inline `input`/`goldenAnswer` or reference files (paths relative to the directory). |
+| `goldenScript` | Conversation only: path to `golden-script.json`. |
 
-The golden answer is a **prompt** (what a strong examinee would write), not an agent output. Validation runs it through
-the pipeline and requires full marks on every rubric field.
+The Golden Answer is a **prompt** (what a strong examinee would write) for Open-Ended Questions. Validation runs it through the engine and requires full marks on every rubric field. Prompt-dimension fields are judged generically, so admins can add prompt elements without a developer change; only output-dimension field keys belong in `supportedFields`.
 
-Prompt-dimension fields are judged generically by the shared judge, so admins can add prompt elements without a pipeline
-change. Only output-dimension field keys need to be listed in `supportedFields`.
-
-## Request (TypeScript → Python, stdin)
+## golden-script.json (Conversation)
 
 ```json
 {
-  "protocolVersion": 1,
-  "questionKey": "sales-northwind-risk-register",
-  "prompt": "<examinee prompt>",
-  "runs": 1,
-  "testCase": { "id": "northwind", "label": "...", "input": "<material text>" },
-  "outputFields": [
-    { "key": "risks_identified", "label": "Risks identified", "description": "...", "kind": "count_at_least", "target": 10 }
+  "version": 1,
+  "turns": [
+    { "input": "Draft the risk register from the attached notes.", "attach": ["cases/brief-a.md"] },
+    { "input": "Turn the top three risks into an executive summary.", "expect": { "artifactKinds": ["document"] } }
   ],
-  "promptFields": [
-    { "key": "prompt_context", "label": "Context", "description": "...", "kind": "boolean", "target": 1 }
-  ],
-  "llm": {
-    "baseUrl": "https://api.deepseek.com",
-    "apiKey": "…",
-    "model": "deepseek-flash",
-    "reasoningEffort": "low",
-    "cacheEnabled": true,
-    "cacheDir": "/abs/path/.cache/llm",
-    "maxCalls": 5,
-    "timeoutMs": 45000
+  "expectations": {
+    "submissionRequired": true,
+    "requiredToolCalls": [],
+    "maxTurns": 20,
+    "noGuardrailBlocks": true
   }
 }
 ```
 
-## Response (Python → TypeScript, stdout)
+A replay drives the script through the engine like an examinee would, records every event and checks the declared expectations. There is no exact-output comparison: Conversations are non-deterministic. A conversation Question is Ready when the harness hash matches and the stored replay passes every expectation within limits.
+
+## Judging Pipeline protocol (version 2, judge-only)
+
+The engine runs the Agent Under Test and records its output(s). The judge worker receives recorded outputs and returns judged values; it never executes the agent and never builds the examinee's system prompt.
+
+### Request (engine → judge worker)
 
 ```json
 {
-  "protocolVersion": 1,
-  "ok": true,
-  "agentOutput": "<raw agent output>",
-  "outputValues": {
-    "risks_identified": { "value": 10, "evidence": "RISK: The 31 Jan renewal…" }
-  },
-  "promptValues": {
-    "prompt_context": { "value": true, "evidence": "You will receive CRM account notes…" }
-  },
-  "tokens": { "input": 551, "output": 3014, "total": 3565 },
-  "judgeTokens": { "input": 2020, "output": 1915, "total": 3935 },
-  "agentDurationMs": 15842,
-  "model": "deepseek-flash"
+  "protocolVersion": 2,
+  "questionKey": "sales-northwind-risk-register",
+  "prompt": "<examinee prompt, Open-Ended only>",
+  "testCase": { "id": "northwind", "label": "...", "input": "<material text>" },
+  "agentOutputs": [
+    { "run": 0, "agentOutput": "<raw agent output>", "tokens": { "input": 551, "output": 3014, "total": 3565 }, "agentDurationMs": 15842, "model": "deepseek-flash" }
+  ],
+  "outputFields": [
+    { "key": "risks_identified", "label": "Risks identified", "description": "...", "kind": "count_at_least", "target": 10, "weight": 1 }
+  ],
+  "promptFields": [
+    { "key": "prompt_context", "label": "Context", "description": "...", "kind": "boolean", "target": 1, "weight": 1 }
+  ],
+  "llm": { "baseUrl": "https://api.deepseek.com", "apiKey": "…", "model": "deepseek-flash", "reasoningEffort": "low", "cacheEnabled": true, "cacheDir": "/abs/path/.cache/llm", "maxCalls": 5, "timeoutMs": 45000 }
 }
 ```
 
-- `tokens` must report **agent** tokens only — Token Efficiency is scored from them, summed across all N runs.
-  `judgeTokens` is informational.
-- `agentDurationMs` feeds Execution Time; it is the mean agent wall-clock across the N runs, excluding judge time.
-- `runs` in the request is the question's Repeat Count (1–5). Pipelines should loop and aggregate using
-  `pipelines/_shared/runs.py` (see below).
-- Report failures as `{"protocolVersion":1,"ok":false,"error":"…"}` and exit 0. The server surfaces the error to the
-  Examinee View/validation result; the pipeline is never allowed to throw a raw stack trace at the UI.
-- The runner enforces a 120-second process timeout and returns stderr detail on failure.
+### Response (judge worker → engine)
 
-## Repeat Count (N runs)
-
-When `runs > 1`, execute the pipeline N times and aggregate with the shared policy in `_shared/runs.py`:
-
-```python
-from runs import aggregate_runs
-
-runs = []
-for _ in range(request.get("runs", 1)):
-    agent = run_agent(client, request["prompt"], test_case["input"])
-    runs.append({
-        "agentOutput": agent["content"],
-        "outputValues": judge_output(client, test_case["input"], agent["content"], output_fields),
-        "promptValues": judge_prompt(client, request["prompt"], prompt_fields),
-        "tokens": agent["usage"],
-        "agentDurationMs": agent["elapsedMs"],
-        "model": agent["model"],
-    })
-aggregated = aggregate_runs(runs)
+```json
+{
+  "protocolVersion": 2,
+  "ok": true,
+  "judged": [
+    {
+      "run": 0,
+      "outputValues": { "risks_identified": { "value": 10, "evidence": "RISK: The 31 Jan renewal…" } },
+      "promptValues": { "prompt_context": { "value": true, "evidence": "You will receive CRM account notes…" } },
+      "judgeTokens": { "input": 2020, "output": 1915, "total": 3935 }
+    }
+  ],
+  "warnings": []
+}
 ```
 
-Policy: quality verdicts are consensus (median counts / majority booleans), evidence comes from a matching run,
-`agentDurationMs` is the mean, `tokens` are summed (Token Efficiency budgets cover all N runs), and the displayed
-`agentOutput` is the run closest to the consensus. Validation requires the consensus to score full marks. Changing N
-changes the question config hash, so re-run validation afterwards.
+- One `judged` entry per requested agent output; the engine validates that every requested field came back.
+- Report failures as `{"protocolVersion":2,"ok":false,"error":"…"}` and exit 0. The queue marks the job failed and retries with backoff; the Attempt stays in `scoring` until a score or a terminal failure is recorded.
+- The worker is invoked by the queue, not by an HTTP request; the per-job timeout replaces the legacy 120-second subprocess kill.
+- Judging Pipelines must remain **standard-library-only** Python 3.
 
-## Shared harness
+## Repeat Count
 
-```python
-from llm import LlmClient, run_agent, emit
-from judge import judge_output, judge_prompt
+Repeat Count (`runs` 1–5, Open-Ended Prompt only) is executed by the Session Engine: N agent calls for the single Turn, each judged by the worker. Aggregation is owned by the engine and reproduces the legacy `_shared/runs.py` policy exactly — median counts, majority booleans, evidence from a run matching the consensus, mean agent duration, summed agent tokens, displayed output from the run closest to the consensus. The aggregation port is covered by the fixture-parity gate.
 
-agent = run_agent(client, system_prompt=request["prompt"], user_message=request["testCase"]["input"])
-output_values = judge_output(client, request["testCase"]["input"], agent["content"], output_fields)
-prompt_values = judge_prompt(client, request["prompt"], prompt_fields)
-```
+## Hashes and validation identity
 
-- `LlmClient` is an OpenAI-compatible chat client with a content-addressed disk cache, a per-evaluation call budget, a
-  JSON-mode fallback and one retry with a larger token budget when the judge returns unparseable JSON. It raises
-  `LlmError` with an actionable message when the key is missing or the request fails.
-- The model defaults to a reasoning model, so token budgets must account for reasoning tokens. Empty `content`
-  usually means `max_tokens` was exhausted by reasoning — raise it.
-- Pipelines must be **standard-library-only** Python 3 (no pip installs): the demo environment only guarantees Python 3.
-- The examinee's prompt is sent as the system prompt and the test-case material as the first user message, matching the
-  market convention for prompt-engineering work-sample questions.
+Two hashes protect Ready, both stored on the Validation record:
 
-## Adding a pipeline to an admin-created question
+1. **Question config hash** — admin-editable configuration (statement, materials, type, capabilities, time limit, weights, rubric fields, Repeat Count, Attempt Policy excluded) **plus the Harness Profile version hash**. Changing anything, including the harness, invalidates Ready.
+2. **Developer material hash** — `manifest.json`, `judge.py`, `golden-script.json`, `cases/`, and the shared Python judge helpers.
 
-1. Admin creates the question (Config View / New question) and configures output Rubric Fields. Status: Not Ready —
-   `No pipeline found`.
-2. Developer creates `pipelines/<question-key>/manifest.json`, `pipeline.py` and case material files, listing every
-   output field key in `supportedFields`.
-3. Admin opens the Config View → **Run pipeline validation**. All test cases must pass (golden answer scores full marks
-   on every field, including prompt elements).
-4. Status becomes Ready. Any later edit to the question config, the pipeline, or `_shared/` invalidates the validation
-   and the question returns to Not Ready until re-validated.
+Validation is triggered explicitly from the Config View and runs as a queued job. It stores per-case results, the model string, harness version, config hash and material hash. A change to any of them, or to the provider's model string, returns the Question to Not Ready.
 
-## Troubleshooting
+## Migration notes
 
-- `Python 3 was not found on PATH` (Windows) — install Python 3.11+ from python.org with "Add python.exe to PATH", or
-  set `PYTHON_BIN` to the interpreter path before restarting the server. The runner probes `python`, then `py`, then
-  `python3` on Windows and passes `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` to keep the JSON protocol UTF-8-safe.
-- `No pipeline found` — directory missing or named differently from the question key.
-- `Field mismatch` — an admin-declared output field is absent from `supportedFields`.
-- `Needs revalidation` — config/pipeline/shared-harness hash changed after the last validation; re-run validation.
-- `Judge returned unusable JSON after a retry` — the judge response was truncated; reduce evidence quote sizes or raise
-  the judge token budget in `_shared/judge.py`.
-- Repeat Count appears in the Config View but evaluation feels single-run — the pipeline has not yet been updated to
-  loop over `runs` and call `aggregate_runs` (see the Repeat Count section).
-- Stale cached responses when iterating on prompt wording: delete `.cache/llm/` or set `LLM_CACHE=0`.
+1. Legacy `pipelines/<key>/manifest.json` survives (minus agent execution concerns); `supportedFields`, budgets, test cases and golden answers map directly.
+2. Split `pipeline.py`: model/sampling/limits/system-prompt behaviour becomes `harness.json`; the judge calls become `judge.py` on protocol version 2; Repeat Count loops are deleted from Python.
+3. Re-run validation for every question after migration; the fixture-parity gate must pass first.
+4. Conversation questions need new `harness.json` and `golden-script.json`; the admin creates the question shell and capabilities first.

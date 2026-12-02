@@ -8,58 +8,61 @@ web
 
 ## Users
 
-The MVP is demoed by a **consultant presenting AI-readiness to client executives**, usually screen-shared in a live sales or advisory session. The executives are evaluating whether this is a serious, governed assessment instrument rather than a quiz toy.
+An enterprise assessment platform for AI prompting fluency, demoed to executives and operated by real admins and employees during an internal pilot.
 
-The product roles the app actually serves, recorded from the repository:
-
-- **Admins** (L&D / people-analytics) who author questions, run pipeline validation, monitor attempts and scores.
-- **Examinees** who take a question under a timer; today this is reachable as the admin's Preview Run only.
-- **Employees** are in scope as a chapter of the product but the Employee View is deliberately not built yet.
+- **Admins** (L&D / people analytics) author and monitor Questions, hold Questions to the Ready gate, review Attempt evidence and manage their Organization's employees.
+- **Employees** take Ready Questions for their Function in a Session, may retry up to the Question's Attempt Policy limit, and can review their own Attempts.
+- **Executives and buyers** are shown the instrument, usually screen-shared: they are judging whether this is a serious, governed measurement system rather than a quiz toy.
 
 ## Product Purpose
 
-Assess employees' AI prompting fluency across business functions. Admins author per-Function Questions and monitor seeded activity; examinees take a Question under a timer; a shared scoring engine turns each Attempt into five normalised Dimension Scores and a Weighted Total, with rubric evidence attached. Success means an executive can see a credible, governed assessment system, and an admin can author, validate and monitor one without hidden machinery.
+Assess employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work across five normalised Scoring Dimensions, while multi-turn Conversation work is captured as complete evidence for a later assessment framework. Success means an executive can see a credible, governed instrument, and an admin can author, validate and monitor one without hidden machinery.
 
 ## Positioning
 
-**The governance is the product.** A Question is only takeable once a developer-owned Pipeline exists, covers its current Rubric Fields, and a stored Golden Answer validation passes on every Test Case for the current configuration. Every displayed score traces back to rubric evidence and to the configuration it was scored under. A neighbouring quiz tool could copy the dashboard; it could not truthfully copy that gate.
+**The governance is the product.** A Question is only takeable once developer-owned material exists, the harness is valid, and a stored Validation passes for the current configuration: an exact full-marks check for Open-Ended Prompt, a deterministic answer key for Multiple Choice Selection, and a recorded Golden Script replay against declared expectations for Conversation. Every examinee on a Question version runs the identical Harness Profile. Every displayed score traces to rubric evidence and the configuration it was scored under. A neighbouring quiz tool could copy the dashboard; it could not truthfully copy that gate — nor the event log that makes a conversation replayable.
 
 ## Operating Context
 
-- The surface is shown live, often screen-shared to several people at once, and read from a distance during a demo; it is also operated for real by an admin.
-- Seeded attempts (58 across Sales / Finance / IT; Operations empty) are the dashboard's data. Evaluation calls use a live DeepSeek model behind a cached adapter.
-- Pipeline Validation makes real model calls and takes roughly 60-120 seconds; repeat runs are cached.
-- Preview Runs from the Examinee View are evaluated but never recorded as Attempts.
-- Pipeline implementations are Python and stay developer-owned outside the admin interface.
-- The app is a Next.js 15 / React 19 / Tailwind app, Node 24 with `node:sqlite`, seeded offline from committed fixtures.
+- Admins and employees use the platform through a browser; Sessions stream over SSE, and a Conversation reads like a chat with a materials rail, edit/regenerate controls and a Submission panel.
+- Multi-turn questions are like ChatGPT/DeepSeek sessions: text in, branching, a text-plus-files Submission out. Files sent *into* the conversation and generated files are Phase 4 capabilities; the pilot is text-in with Submission attachments.
+- Open-Ended Prompt results arrive asynchronously: finishing opens a short "scoring" state while the queued judge worker runs.
+- Conversation Attempts are stored **unscored** in the pilot and shown as "awaiting assessment"; they are excluded from Proficiency Band statistics.
+- Employees may retry up to each Question's Attempt Policy (`maxAttempts`, default 1); the dashboard uses the aggregated Final Score (default: highest Attempt).
+- The platform is multi-tenant by Organization, single deployment, invite-based accounts, no SSO at pilot.
+- Seeded demo attempts remain committed fixtures and open offline with no token spend; real employee Attempts are the pilot's data.
+- The pilot is internal only: data is retained indefinitely until a retention and deletion policy is written (ADR-0018).
 
 ## Capabilities and Constraints
 
-- Existing routes, behaviour, data and workflows are in scope to redesign visually; content truth is preserved.
-- Admin View: Function-grouped dashboard, Question Log, Config View (design, rubric fields, weights, Test Cases, validation, lifecycle), new-question authoring, Examinee View preview with live evaluation and full result evidence.
-- Employee View is a documented "coming soon" placeholder.
-- The five Scoring Dimensions are Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time; Multiple Choice questions carry only Output and Time Spent.
-- Repeat Count (1-5) executes independent runs; quality is consensus, Execution Time mean, Token Efficiency sum.
-- **Explicit user decision:** remove the fictional "Northstar Group" organisation framing from the interface. Keep the product name **Prompting Fluency**. No invented customers, benchmarks, pricing or deployment claims.
+- **Question Types:** Multiple Choice Selection, Open-Ended Prompt, Conversation. **Capabilities** (files in, images in, files out, skills, branching) are enabled per Question, separately from type.
+- **Admin View:** Function-grouped dashboard, Question Log, Config View (design, capabilities, rubric fields, weights, Test Cases, Attempt Policy, validation, lifecycle), new-question authoring, Preview Sessions.
+- **Conversation authoring:** admins author the Question shell (statement, materials, capabilities, time limit, Attempt Policy); harness and Golden Script stay developer-owned and are shown read-only with a replay action.
+- **Employee View:** login, Ready Questions for the Function, take/retry within the Attempt Policy, own Attempt history and evidence.
+- **Scoring:** the five Scoring Dimensions (Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time) apply to Open-Ended Prompt; Multiple Choice Selection carries Output Scoring and Time Spent only; Conversation has no Dimensions in the pilot.
+- **Repeat Count** (1–5) is Open-Ended only: consensus quality, mean Execution Time, summed tokens.
+- **Guardrails at pilot:** token, turn, file-size, output-size and per-employee rate limits, one active Session per Question; LLM-based injection screening is deferred.
+- **No arbitrary code execution, no sandbox, no workspace agent type** in the pilot; generated documents are produced by deterministic builders.
+- **Out of scope for the pilot:** SSO, per-customer deployments, data residency, Test/cohort assignment groupings, retention controls, Conversation scoring.
+- **Explicit user decision:** keep the product name **Prompting Fluency**; no invented customers, benchmarks, pricing or deployment claims.
 
 ## Brand Commitments
 
 - Product name: **Prompting Fluency**. Admin framing stays ("Admin", "Admin View").
-- The vocabulary in `CONTEXT.md` is the product's voice: Function, Question, Question Key, Rubric Field, Scoring Dimension, Weighted Total, Proficiency Band, Pipeline, Validation, Ready, Attempt, Preview Run, Config View, Examinee View.
-- No real-client framing: the "Northstar Group" demo org is removed.
+- The vocabulary in [CONTEXT.md](CONTEXT.md) is the product's voice — including Organization, Session, Turn, Submission, Artifact, Event, Harness Profile, Golden Script, Attempt Policy and Final Score.
+- Synthetic demo data is always labelled as synthetic; no real-client framing.
 
 ## Evidence on Hand
 
-- Seeded fixtures and database via `npm run seed`: 4 Functions, 4 Questions, 58 Attempts with realistic times and tokens.
-- Two working open-ended pipelines (`sales-northwind-risk-register`, `finance-vendor-invoice-audit`) with real Test Cases, Golden Answers, validation records and manifests.
-- One Multiple Choice question (IT) scored deterministically.
-- Committed incumbent screenshots under `docs/screenshots/`.
-- These are synthetic demo data and must be labelled as such wherever a viewer could mistake them for real customer results.
+- Legacy seeded fixtures and demo database: 4 Functions, 4 Questions, 58 Attempts, two working Open-Ended Judging material sets and one Multiple Choice question; committed screenshots under `docs/screenshots/`.
+- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0018.
+- The Session Engine, Conversation Question, Employee View and tenancy are designed but **not built**; the repository still contains the legacy MVP. See the plan's status table.
 
 ## Product Principles
 
-1. **Never let governance hide.** Readiness, validation and the developer-owned boundary should be visible where a question is, not buried in a status sentence.
-2. **Evidence over assertion.** A number without its rubric evidence and configuration is a claim, not a measurement.
-3. **Executive-legible in ten seconds, expert-deep on demand.** The demo viewer must read the system at a glance; the admin must be able to drill without losing place.
-4. **Synthetic is labelled.** Demo data never masquerades as customer evidence.
-5. **The instrument, not the game.** Serious assessment software; no gamification, no hype, no mascots.
+1. **Never let governance hide.** Readiness, validation and the developer-owned boundary are visible where a Question is, not buried in a status sentence.
+2. **Evidence over assertion.** A number without its rubric evidence and configuration is a claim, not a measurement; a Conversation without a score still shows its full evidence.
+3. **Identical harness, identical measurement.** Every examinee on a Question version runs exactly the same harness; that is what makes a score comparable.
+4. **Executive-legible in ten seconds, expert-deep on demand.**
+5. **Synthetic is labelled.** Demo data never masquerades as customer evidence.
+6. **The instrument, not the game.** Serious assessment software; no gamification, no hype, no mascots.

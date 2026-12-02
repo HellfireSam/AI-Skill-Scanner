@@ -1,107 +1,57 @@
-# Prompting Fluency Evaluation Platform — MVP
+# Prompting Fluency Evaluation Platform
 
-An enterprise platform for assessing employees' AI prompting fluency across business functions. This MVP is a
-working, seeded demo of the **Admin View** (dashboard, question log, question configuration, pipeline validation) and
-a fully functional **Examinee View** (timer, single-shot prompt or multiple-choice submission, live agent + LLM-judge
-pipeline, five-dimension scoring with evidence). The employee-facing experience is deliberately **not built yet**; a
-placeholder page documents its intended scope.
+An enterprise platform for assessing employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work, with governed validation gates over developer-owned material.
 
-- Design vocabulary: [CONTEXT.md](./CONTEXT.md)
-- Visual design system: [DESIGN.md](./DESIGN.md)
-- Product truth and demo context: [PRODUCT.md](./PRODUCT.md)
-- Current UI screenshots: [docs/screenshots/](./docs/screenshots/)
-- Decisions: [docs/adr/](./docs/adr/)
-- Developer-facing pipeline contract: [docs/pipeline-contract.md](./docs/pipeline-contract.md)
-- Market research that informed the UX: [docs/research/reference-platforms.md](./docs/research/reference-platforms.md)
+**Design settled; migration in progress.** The repository still contains the legacy single-turn MVP (SQLite, one `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view). The Session Engine, Conversation Questions, Submission, Employee View, Postgres and tenancy are designed and specified but not yet built.
 
-## Quick start
+## Status
 
-Prerequisites:
+| Area | Status |
+|---|---|
+| Design of record, ADRs, implementation plan | **Settled** — see the docs below |
+| Legacy MVP (single-turn, SQLite, local demo) | **Current code**, being replaced |
+| Postgres + tenancy + auth + queue + storage | Designed — Phase 1 |
+| Session Engine + parity for existing types + async judging | Designed — Phase 2 |
+| Conversation + Submission + Employee View + Ready gate | Designed — Phase 3 (pilot cut) |
+| Files/tools, skills, guardrail expansion, retention | Designed — Phases 4–5 |
+| Conversation assessment framework | Deferred — Phase 6 |
 
-- **Node.js 24+** — required because persistence uses Node's built-in `node:sqlite` module.
-- **Python 3.11+** — required for live evaluations and pipeline validation (the per-question pipelines are Python).
-  The database seeding step does not need Python.
-- An OpenAI-compatible model endpoint (DeepSeek by default).
+## Documentation
 
-### macOS / Linux
+- **Design of record:** [docs/architecture-session-engine.md](docs/architecture-session-engine.md)
+- **Migration plan and gates:** [docs/implementation-plan.md](docs/implementation-plan.md)
+- **Developer material contract (harness, judging, golden material):** [docs/pipeline-contract.md](docs/pipeline-contract.md)
+- **Vocabulary:** [CONTEXT.md](CONTEXT.md)
+- **Product truth:** [PRODUCT.md](PRODUCT.md)
+- **Visual design system:** [DESIGN.md](DESIGN.md)
+- **Engineering hand-off:** [HANDOFF.md](HANDOFF.md)
+- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0018 define the current design.)
+- Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
+
+## Running the current (legacy) code
+
+This is the demo of the pre-migration MVP. It is useful for seeing the product surface and for producing the fixture-based parity evidence the migration needs; it is not the target architecture.
+
+Prerequisites: **Node.js 24+** (`node:sqlite`), **Python 3.11+** (legacy live evaluations and validation), and an OpenAI-compatible endpoint (DeepSeek by default).
 
 ```bash
 npm install
-cp .env.example .env.local   # then put your API key in LLM_API_KEY
+cp .env.example .env.local   # put your key in LLM_API_KEY
 npm run seed                 # builds storage/pfe.db from committed fixtures — offline and free
 npm run dev                  # http://127.0.0.1:3100
 ```
 
-### Windows
+Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, database, fixtures, Python and pipeline manifests. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
 
-Open **PowerShell** (recommended) or **cmd.exe** inside the cloned folder.
+- `npm run seed` is required before the first `npm run dev`; the database is gitignored. Never commit `.env.local`.
+- Demo path: Dashboard (58 seeded Attempts across Sales, Finance, IT; Operations empty) → Question Log → Sales/Finance Config View and Examinee View (real agent + judge, five dimensions, evidence) → IT multiple choice → Operations Not Ready → authoring flows.
+- Preview Runs in the legacy Examinee View are evaluated but not recorded.
 
-PowerShell:
+## How scoring works (unchanged for existing types)
 
-```powershell
-node --version               # must be v24 or newer
-python --version             # must be 3.11 or newer; install from python.org with "Add python.exe to PATH"
+Each Attempt is normalised into 0–100 Dimension Scores and a Weighted Total.
 
-npm install
-Copy-Item .env.example .env.local   # then edit .env.local and put your API key in LLM_API_KEY
-notepad .env.local
-npm run seed                        # builds storage\pfe.db from committed fixtures — offline and free
-npm run doctor                      # optional first-run check: Node, env, DB, Python, pipelines
-npm run dev                         # http://127.0.0.1:3100
-```
-
-cmd.exe equivalents for the two file commands (`npm ...` is identical in both shells):
-
-```bat
-copy .env.example .env.local
-notepad .env.local
-```
-
-> `Copy-Item` is a PowerShell cmdlet and does not exist in cmd.exe — that is the most common first-run error.
-> In Notepad, fill in the `LLM_API_KEY=` line, save, and close.
-
-Notes for Windows:
-
-- Pipelines are launched with `python`, falling back to the `py` launcher and then `python3`. If none is found, set
-  `PYTHON_BIN` to the full interpreter path, then restart `npm run dev`:
-  - PowerShell: `$env:PYTHON_BIN = "C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe"`
-  - cmd.exe: `set PYTHON_BIN=C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe`
-  The server also sets `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` so the JSON protocol is safe on Windows consoles.
-- Paths containing spaces are fine; clone wherever you like.
-- Use a normal user shell; port 3100 must be free.
-- If anything is off, run `npm run doctor` — it reports Node version, `.env.local`, API key presence (never the key
-  itself), database, fixtures, Python interpreter and pipeline manifests.
-
-`npm run seed` is required before the first `npm run dev`. The database lives at `storage/pfe.db` (Windows:
-`storage\pfe.db`) and is gitignored. If you re-run `npm run seed` while the dev server is running, restart
-`npm run dev` afterwards so it reopens the replaced database file. Never commit `.env.local` — it holds your API key and is already gitignored.
-
-### Demo path
-
-1. **Dashboard** — 58 seeded attempts across Sales, Finance and IT; KPI row, per-function summary, weighted-total
-   distribution, per-dimension averages, and the Operations empty state.
-2. **Question Log** — per-function catalog with Ready / Not Ready status and reasons.
-3. **Sales (Ready, open-ended)** → *Config View* — editable design, rubric fields and weights; read-only test cases,
-   golden answers, pipeline manifest and latest validation; **Open Examinee View**.
-4. **Examinee View** — countdown timer, prompt editor, worked example, live staged evaluation (real agent + judge),
-   then the full result: weighted total, five dimension scores, rubric evidence, agent output. Preview runs are never
-   recorded.
-5. **Finance (Ready, open-ended)** — same flow with a different rubric shape (discrepancy audit).
-6. **IT (Ready, multiple choice)** — deterministic answer key; timer + immediate scoring, no pipeline.
-7. **Operations (Not Ready)** — created in the admin, rubric configured, but no developer pipeline yet: the
-   governance story. Open its Config View to see the exact missing-pipeline reason.
-8. **New question** — create one; it starts Not Ready until a developer adds `pipelines/<question-key>/` and you
-   validate it.
-9. **Authoring gaps exercise** — in any Config View mark two answer options as correct to author a multi-select
-   question; change a question's type (with the reset warning); set Runs per evaluation (N); or permanently delete a
-   question after confirming the attempt cascade.
-10. **Employee View** nav item — the "coming soon" placeholder.
-
-## How scoring works
-
-Each attempt is normalised to five 0–100 dimension scores and a weighted total.
-
-| Dimension | Open-ended | Multiple choice | Measurement |
+| Dimension | Open-Ended Prompt | Multiple Choice Selection | Measurement |
 |---|---|---|---|
 | Output Scoring | yes | yes (answer correctness) | Rubric-field judgements from an LLM judge; each field is `count_at_least`, `count_at_most`, or `boolean` |
 | Prompt Scoring | yes | no | Prompt elements (Context, Task, Role, Output Format) judged 0/1 each |
@@ -109,55 +59,40 @@ Each attempt is normalised to five 0–100 dimension scores and a weighted total
 | Time Spent | yes | yes | Time used vs the limit: full marks at ≤ half the limit, linear to 0 at the limit |
 | Execution Time | yes | no | Agent wall-clock vs the execution budget: full marks at ≤ half the budget |
 
-- Default weights: open-ended **35 / 25 / 15 / 15 / 10**; multiple choice **80 / 20**. Weights are admin-editable per
-  question and must sum to 100 over applicable dimensions.
-- Multiple choice scoring is deterministic: single-select 100/0; multi-select uses
-  `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0 (negative marking, so "select all" loses).
-  Admins author single- or multi-select questions in the Config View by ticking one or more correct options.
-- **Repeat Count (N):** each evaluation can run the pipeline N times (1–5, admin-editable). Quality verdicts are the
-  consensus across runs (median counts / majority booleans), Execution Time is the mean, and Token Efficiency sums the
-  tokens — so a question's token budget covers all N runs. Finance demonstrates N = 2; the rest default to 1.
-- Rubric field kinds: `count_at_least` = `min(value/target, 1) × 100`; `count_at_most` = 100 at target, then −25 points
-  per excess occurrence, floored at 0; `boolean` = 0 or 100. A dimension is the weighted average of its fields.
-- Every attempt stores the rubric snapshot it was scored with, so historical scores stay stable when an admin edits
-  the question.
+- Default weights: Open-Ended Prompt **35 / 25 / 15 / 15 / 10**; Multiple Choice Selection **80 / 20**. Weights are admin-editable and must sum to 100 over applicable dimensions.
+- Multiple choice scoring is deterministic: single-select 100/0; multi-select uses `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0 (negative marking).
+- Repeat Count (N, 1–5) is **Open-Ended only** in the target design: consensus quality, mean Execution Time, summed tokens. Finance demonstrates N = 2.
+- Every Attempt stores the rubric snapshot it was scored with, so historical scores stay stable.
+- **Conversation Questions are unscored in the pilot.** Their Attempts store the transcript, per-Turn tokens and latency, Artifacts, guardrail verdicts and the Submission as evidence for the deferred assessment framework, and are excluded from Proficiency Band analytics.
+- **Attempt Policy:** each Question defines `maxAttempts` (default 1) and which Attempt produces the Final Score (`first`, `latest`, `highest` — default — or `average`).
 
-## Ready lifecycle
+## Ready lifecycle (target design)
 
-- **Open-ended:** Ready iff a pipeline resolves for the Question Key, the pipeline manifest covers every current
-  output rubric field, and a **stored validation** passes (golden answer scores full marks on every test case) for the
-  current config hash and pipeline hash. Edit the question config or the pipeline → status flips to Needs revalidation.
-- **Multiple choice:** Ready once the answer key, applicable dimensions and weights are configured — no pipeline.
-- Validation is triggered explicitly from the Config View ("Run pipeline validation"); it makes real model calls and
-  the results are stored with a timestamp and hashes.
+- **Open-Ended Prompt:** Ready iff the Judging Pipeline resolves, the manifest covers every current output Rubric Field, a stored Validation passes for the current config hash and pipeline hash, and the developer-owned harness version is unchanged.
+- **Multiple Choice Selection:** Ready once the answer key, applicable dimensions and weights are configured.
+- **Conversation:** Ready iff the harness is valid and a stored Golden Script replay passes its declared expectations within limits (no exact-output comparison).
+- Validation is triggered explicitly from the Config View and runs as a queued job; the validation and live scoring share one judge worker. Any change to configuration, harness, Judging Pipeline or the provider's model version returns the Question to Not Ready.
+- Only Ready Questions can be taken.
 
-## Architecture
+## Target architecture (summary)
 
 ```
-src/app/                     Next.js App Router
-  admin/dashboard            scoring dashboard (server component + hand-rolled SVG charts)
-  admin/questions            question log, new question, [key]/config, [key]/examinee
-  api/evaluate               Preview/evaluation endpoint (agent → judge → scoring)
-  api/questions…             create / update / delete / validate
-  employee                   "coming soon" placeholder
-src/lib/                     types, schema + node:sqlite, repository, scoring engine, readiness,
-                             pipeline registry + subprocess runner, validation, analytics
-pipelines/
-  _shared/llm.py             OpenAI-compatible client, reasoning-aware retries, response cache
-  _shared/judge.py           LLM-as-judge helpers returning {value, evidence} per rubric field
-  _shared/runs.py            Repeat Count aggregation: consensus verdicts, mean duration, summed tokens
-  <question-key>/manifest.json   supported fields, budgets, test cases, golden answers
-  <question-key>/pipeline.py     developer-owned execution logic (stdlib-only Python 3)
-data/fixtures/fixtures.json  committed outputs of real pipeline runs; replayed by `npm run seed`
-scripts/                     seed, fixture generation, validation refresh, tests
+Browser (chat UI, SSE, uploads, artifact download)
+      |
+Next.js (UI + thin route handlers; Auth.js)
+      |
+Session Engine (TypeScript) — strategies per type, guardrail chain, event store + projections
+      |
+Provider Adapter -> OpenAI-compatible endpoint (AI SDK core)
+      |
+pg-boss queue -> Node workers -> Python judge worker (developer-owned Judging Pipelines)
+      |
+Postgres (Drizzle)   Object storage (Artifacts)
 ```
 
-The Next.js server spawns `python3 pipelines/<key>/pipeline.py` and exchanges one JSON request/response over
-stdin/stdout. See [docs/pipeline-contract.md](./docs/pipeline-contract.md) to add or change a pipeline.
+Legacy layout for the current code: `src/app` (admin/examinee routes), `src/lib` (schema, repository, scoring, readiness, pipeline runner), `pipelines/` (legacy Python agent+judge pipelines), `data/fixtures/fixtures.json`, `scripts/` (seed, fixture generation, tests). The target layout is described in [docs/architecture-session-engine.md](docs/architecture-session-engine.md); migration decomposes the legacy pipelines into harness, judge and golden material.
 
-## Model configuration
-
-`.env.local`:
+## Model configuration (legacy and pilot)
 
 ```
 LLM_BASE_URL=https://api.deepseek.com
@@ -167,40 +102,34 @@ LLM_CACHE=1
 LLM_REASONING_EFFORT=low
 ```
 
-- The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so `max_tokens`
-  budgets include reasoning tokens and one live evaluation takes ~20–40 seconds.
-- Responses are cached by content hash in `.cache/llm/`, so repeated demos and re-validations are free and instant.
-  Set `LLM_CACHE=0` to bypass.
-- Seeded attempts are replayed from committed fixtures, so `npm run seed` makes **no** model calls. Only live
-  Examinee evaluations and validation runs call the model.
+The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Responses are cached by content hash in `.cache/llm/`. The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation). **The legacy `LLM_API_KEY` in this working tree must be rotated before the pilot.**
 
 ## Regenerating fixtures
 
-Only needed if pipelines, golden answers or test cases change:
+Only if legacy pipelines, golden answers or test cases change; the fixture set is the basis of the offline demo and the parity gate.
 
 ```bash
-npm run fixtures:generate   # real model calls, ~5–10 minutes, writes data/fixtures/fixtures.json
-npm run seed                # replays fixtures into the database
-npm run fixtures:validations  # after rubric-weight/budget-only edits (cached, fast)
+npm run fixtures:generate     # real model calls, ~5–10 minutes
+npm run seed
+npm run fixtures:validations  # after weight/budget-only edits (cached, fast)
 ```
 
 ## Tests
 
 ```bash
-npm run test:scoring    # deterministic scoring-engine unit tests
-npm run test:pipelines  # golden-answer validation for every open-ended pipeline (cached)
+npm run test:scoring    # 39 deterministic scoring-engine tests
+npm run test:questions  # 16 question-input tests
+npm run test:pipelines  # legacy golden-answer validation runner (needs cache or a key; writes validations)
 npm run typecheck
 ```
 
-## Known limitations / next steps
+The migration adds the gates that matter: **fixture parity** (offline replay of `data/fixtures/fixtures.json` producing byte-identical scores to the legacy engine), projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
-- Employee view (login, assigned tests, past records) is not implemented; the data model already attributes attempts
-  to employees and functions.
-- Weights and token/execution budgets are MVP design choices — no external benchmark exists for prompt scoring,
-  token efficiency or execution time.
-- The same model generates and judges (self-grading bias); a separate judge model is future work.
-- Seeded attempts replay a small set of real pipeline outputs, so repeated attempts by the same fixture share scores.
-- Preview runs are intentionally not persisted ([ADR-0006](./docs/adr/0006-preview-runs-and-seeded-attempts.md)).
-- Deleting a question with recorded attempts requires explicit confirmation and also deletes those attempts; archiving
-  is the reversible option.
-- Repeat Count is implemented and demonstrated on Finance (N = 2); other questions default to 1 to bound model cost.
+## Known limitations and deliberate deferrals
+
+- The Employee View, Conversation Question, Submission, multi-tenancy and Session Engine are designed but not built; the plan defines the phases and gates.
+- Conversation Questions are unscored until the assessment framework exists; whether assessment scores the active path or the whole tree is deliberately open.
+- Same model generates and judges for Open-Ended Prompt today.
+- Retention and deletion policy is deliberately deferred for the internal pilot, and must be written before any external customer's employee data is stored ([ADR-0018](docs/adr/0018-pilot-retention-deferred.md)).
+- No arbitrary code execution, sandbox or workspace agent type in the pilot ([ADR-0016](docs/adr/0016-no-code-execution-sandbox-at-pilot.md)).
+- SSO, per-customer deployments, data residency and Test/cohort groupings are post-pilot.
