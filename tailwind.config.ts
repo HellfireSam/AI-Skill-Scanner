@@ -12,11 +12,14 @@ const config: Config = {
       colors: {
         paper: "#f2f4f1",
         plate: "#fbfcfa",
+        panel: "#edf0ec",
+        "panel-strong": "#e4e9e3",
+        zebra: "#f5f7f3",
         sunk: "#e9ece8",
         ink: "#15191a",
         graphite: "#333b39",
         muted: "#59635f",
-        faint: "#646e69",
+        faint: "#5d6762",
         rule: "#c9d0cb",
         "rule-strong": "#98a29c",
         measure: {

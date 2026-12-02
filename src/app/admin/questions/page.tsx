@@ -44,7 +44,7 @@ export default async function QuestionLogPage({
       <div className="grid gap-6 xl:grid-cols-[196px_minmax(0,1fr)] xl:gap-8">
         <nav className="hidden xl:block" aria-label="Page sections">
           <div className="sticky top-20 space-y-4">
-            <section className="plate">
+            <section className="panel">
               <div className="border-b border-rule px-3 py-2.5">
                 <span className="figure-ref !mb-0">On this page</span>
               </div>
@@ -101,7 +101,13 @@ export default async function QuestionLogPage({
         </div>
       </div>
 
-      <div className="plate scroll-mt-24" id="register">
+      <div className="group-head">
+        <span className="group-label">Register</span>
+        <span className="group-rule" />
+        <span className="group-note">one row per question</span>
+      </div>
+
+      <div className="plate-focus scroll-mt-24" id="register">
         <div className="plate-head">
           <SectionHeading
             figure="Table 01"
@@ -259,8 +265,13 @@ export default async function QuestionLogPage({
         </div>
       </div>
 
-      <section className="mt-8 scroll-mt-24" id="reading">
-        <div className="plate">
+      <section className="mt-12 scroll-mt-24" id="reading">
+        <div className="group-head">
+          <span className="group-label">Reference</span>
+          <span className="group-rule" />
+          <span className="group-note">how to read readiness and attempts</span>
+        </div>
+        <div className="panel">
           <div className="plate-head">
             <SectionHeading
               title="Reading the log"

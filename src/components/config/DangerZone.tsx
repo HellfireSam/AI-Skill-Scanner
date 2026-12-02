@@ -65,7 +65,7 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
   };
 
   return (
-    <section className="plate scroll-mt-20" id="lifecycle">
+    <section className="panel scroll-mt-20" id="lifecycle">
       <div className="plate-head">
         <SectionHeading
           title="Lifecycle"

@@ -146,12 +146,11 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
   return (
     <div className="space-y-6">
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <section className="plate min-w-0 xl:col-span-5" aria-labelledby="materials-title">
+        <section className="panel min-w-0 xl:col-span-5" aria-labelledby="materials-title">
           <div className="plate-head">
             <div>
-              <span className="figure-ref">Materials</span>
               <h2 className="section-title" id="materials-title">
-                Question
+                Materials
               </h2>
               <p className="section-sub">{question.title}</p>
             </div>
@@ -178,10 +177,9 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
           </div>
         </section>
 
-        <section className="plate min-w-0 xl:col-span-7" aria-labelledby="response-title">
+        <section className="plate-focus min-w-0 xl:col-span-7" aria-labelledby="response-title">
           <div className="plate-head !items-center">
             <div>
-              <span className="figure-ref">Response</span>
               <h2 className="section-title" id="response-title">
                 {isMc ? "Your selection" : "Your prompt"}
               </h2>

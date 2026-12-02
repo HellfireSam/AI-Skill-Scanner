@@ -74,6 +74,11 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-8">
+          <div className="group-head">
+            <span className="group-label">Authoring</span>
+            <span className="group-rule" />
+            <span className="group-note">editable configuration</span>
+          </div>
           <ConfigEditor
             question={{
               key: question.key,
@@ -94,7 +99,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         </div>
 
         <aside className="min-w-0 space-y-6 xl:col-span-4">
-          <section className="plate hidden xl:block">
+          <section className="panel hidden xl:block">
             <div className="plate-head">
               <SectionHeading title="On this page" subtitle="The configuration, its evidence and its gate." />
             </div>
@@ -114,6 +119,11 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             </nav>
           </section>
 
+          <div className="group-head">
+            <span className="group-label">Evidence</span>
+            <span className="group-rule" />
+          </div>
+
           <ValidatePanel
             questionKey={question.key}
             questionType={question.type}
@@ -124,8 +134,14 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             initialValidation={validation}
           />
 
+          <div className="group-head mt-2">
+            <span className="group-label">Developer-owned</span>
+            <span className="group-rule" />
+            <span className="group-note">read-only implementation</span>
+          </div>
+
           {entry ? (
-            <section className="plate scroll-mt-20" id="pipeline">
+            <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
                 <SectionHeading title="Pipeline" subtitle="Developer-owned implementation, read-only here." />
                 <Stamp tone="neutral">v{entry.manifest.version}</Stamp>
@@ -165,7 +181,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               </div>
             </section>
           ) : pipelineError ? (
-            <section className="plate scroll-mt-20" id="pipeline">
+            <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
                 <SectionHeading title="Pipeline" subtitle="The pipeline directory exists but is invalid." />
               </div>
@@ -174,7 +190,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               </div>
             </section>
           ) : question.type === "open_ended" ? (
-            <section className="plate scroll-mt-20" id="pipeline">
+            <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
                 <SectionHeading title="Pipeline" subtitle="No implementation found." />
               </div>
@@ -188,7 +204,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           ) : null}
 
           {question.type === "open_ended" && entry ? (
-            <section className="plate scroll-mt-20" id="test-cases">
+            <section className="panel scroll-mt-20" id="test-cases">
               <div className="plate-head">
                 <SectionHeading
                   title="Test cases"
@@ -218,6 +234,11 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               </div>
             </section>
           ) : null}
+
+          <div className="group-head mt-2">
+            <span className="group-label">Lifecycle</span>
+            <span className="group-rule" />
+          </div>
 
           <DangerZone questionKey={question.key} archived={question.archived} attempts={attempts} />
         </aside>

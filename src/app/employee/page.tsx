@@ -109,7 +109,7 @@ export default function EmployeePage() {
           </section>
 
           <aside className="min-w-0 xl:col-span-4">
-            <section className="plate">
+            <section className="panel">
               <div className="plate-head">
                 <SectionHeading
                   title="Prepared in the data model"

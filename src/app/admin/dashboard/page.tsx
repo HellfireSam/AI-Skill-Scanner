@@ -153,9 +153,16 @@ export default async function DashboardPage({
         </span>
       </div>
 
+      <section aria-label="Measurement">
+      <div className="group-head">
+        <span className="group-label">Measurement</span>
+        <span className="group-rule" />
+        <span className="group-note">weighted totals across the programme</span>
+      </div>
+
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <section className="min-w-0 scroll-mt-24 xl:col-span-8" id="figure-01" aria-labelledby="figure-01">
-          <div className="plate">
+          <div className="plate-focus">
             <div className="plate-head">
               <SectionHeading
                 figure="Fig. 01"
@@ -217,7 +224,7 @@ export default async function DashboardPage({
         </section>
 
         <aside className="min-w-0 xl:col-span-4">
-          <div className="plate">
+          <div className="panel">
             <div className="plate-head">
               <SectionHeading
                 title="Readiness gate"
@@ -287,8 +294,16 @@ export default async function DashboardPage({
           />
         </MeasureStrip>
       </div>
+      </section>
 
-      <section className="mt-8 scroll-mt-24" id="table-01" aria-labelledby="table-01">
+      <section aria-label="Record" className="mt-12">
+        <div className="group-head">
+          <span className="group-label">Record</span>
+          <span className="group-rule" />
+          <span className="group-note">participation and dimension profile</span>
+        </div>
+      <div className="space-y-6">
+      <section className="scroll-mt-24" id="table-01" aria-labelledby="table-01">
         <div className="plate">
           <div className="plate-head">
             <SectionHeading
@@ -361,7 +376,7 @@ export default async function DashboardPage({
         </div>
       </section>
 
-      <section className="mt-8 scroll-mt-24" id="figure-02" aria-labelledby="figure-02">
+      <section className="scroll-mt-24" id="figure-02" aria-labelledby="figure-02">
         <div className="plate">
           <div className="plate-head">
             <SectionHeading
@@ -373,9 +388,17 @@ export default async function DashboardPage({
           <DimensionMatrix rows={data.dimensionAverages} functions={data.functions} colors={colors} />
         </div>
       </section>
+      </div>
+      </section>
 
-      <section className="mt-8 scroll-mt-24" id="figure-03" aria-labelledby="figure-03">
-        <div className="plate">
+      <section aria-label="Method" className="mt-12">
+        <div className="group-head">
+          <span className="group-label">Method</span>
+          <span className="group-rule" />
+          <span className="group-note">how a score is built</span>
+        </div>
+      <section className="scroll-mt-24" id="figure-03" aria-labelledby="figure-03">
+        <div className="panel">
           <div className="plate-head">
             <SectionHeading
               figure="Fig. 03"
@@ -420,6 +443,7 @@ export default async function DashboardPage({
             </p>
           </div>
         </div>
+      </section>
       </section>
         </div>
       </div>

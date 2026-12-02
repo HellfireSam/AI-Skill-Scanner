@@ -116,7 +116,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
 
   return (
     <div className="space-y-6">
-      <section className="plate">
+      <section className="panel">
         <div className="plate-head">
           <SectionHeading
             title="What happens next"
@@ -456,7 +456,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
         </div>
       ) : null}
 
-      <div className="plate">
+      <div className="plate-focus">
         <div className="plate-foot !border-t-0">
           <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
             The question opens in Config View to finish its rubric fields and runs.

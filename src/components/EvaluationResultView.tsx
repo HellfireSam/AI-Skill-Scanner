@@ -93,7 +93,7 @@ export function EvaluationResultView({ result }: { result: EvaluationResult }) {
   const dimensions = result.dimensions.filter((dimension) => dimension.applicable || dimension.score !== null);
   return (
     <div className="space-y-6">
-      <section className="plate" id="result">
+      <section className="plate-focus" id="result">
         <div className="plate-head">
           <SectionHeading
             figure="Result"
@@ -222,11 +222,18 @@ export function EvaluationResultView({ result }: { result: EvaluationResult }) {
         </section>
       ) : null}
 
-      <FieldTable fields={result.fieldResults} title="Output scoring rubric" figure="Table 03" />
-      <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric" figure="Table 04" />
+      <div className="group-head mt-2">
+        <span className="group-label">Rubric evidence</span>
+        <span className="group-rule" />
+        <span className="group-note">the judge's record behind each score</span>
+      </div>
+      <div className="space-y-6">
+        <FieldTable fields={result.fieldResults} title="Output scoring rubric" figure="Table 03" />
+        <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric" figure="Table 04" />
+      </div>
 
       {result.agentOutput ? (
-        <section className="plate">
+        <section className="panel">
           <div className="plate-head">
             <SectionHeading
               figure="Appendix"

@@ -61,7 +61,7 @@ export function ValidatePanel({
   };
 
   return (
-    <section className="plate scroll-mt-20" id="validation">
+    <section className="plate-focus scroll-mt-20" id="validation">
       <div className="plate-head">
         <SectionHeading
           title="Validation certificate"

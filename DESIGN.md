@@ -4,11 +4,14 @@ description: A measurement instrument, not a dashboard — annotated figure plat
 colors:
   paper: "#f2f4f1"
   plate: "#fbfcfa"
+  panel: "#edf0ec"
+  panel-strong: "#e4e9e3"
+  zebra: "#f5f7f3"
   sunk: "#e9ece8"
   ink: "#15191a"
   graphite: "#333b39"
   muted: "#59635f"
-  faint: "#646e69"
+  faint: "#5d6762"
   rule: "#c9d0cb"
   rule-strong: "#98a29c"
   measure: "#1f4e79"
@@ -154,6 +157,32 @@ components:
     backgroundColor: "{colors.plate}"
     textColor: "{colors.muted}"
     padding: "12px 16px"
+  plate-focus:
+    backgroundColor: "{colors.plate}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.square}"
+    padding: "16px 20px"
+  plate-focus-head:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    padding: "14px 16px"
+  panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.square}"
+    padding: "16px 20px"
+  panel-head:
+    backgroundColor: "{colors.panel-strong}"
+    textColor: "{colors.ink}"
+    padding: "14px 16px"
+  panel-foot:
+    backgroundColor: "{colors.panel-strong}"
+    textColor: "{colors.muted}"
+    padding: "12px 16px"
+  group-head:
+    backgroundColor: "transparent"
+    textColor: "{colors.muted}"
+    typography: "{typography.label}"
   stamp-ready:
     backgroundColor: "{colors.ready-tint}"
     textColor: "{colors.ready}"
@@ -176,6 +205,10 @@ components:
     textColor: "{colors.muted}"
     typography: "{typography.label}"
     padding: "10px 12px"
+  data-table-row-even:
+    backgroundColor: "{colors.zebra}"
+  data-table-row-hover:
+    backgroundColor: "{colors.panel}"
   nav-link:
     textColor: "{colors.muted}"
     padding: "0 12px"
@@ -201,13 +234,16 @@ components:
 
 Prompting Fluency is built as a measurement instrument, and the instrument's printed output is the interface. Every headline number is an annotated figure: a plate with a figure reference, a title that says what was measured, the plot or table itself, band cut-lines at 60 and 80, a reading block in words, and a caption carrying `n`, the function count and the provenance of the scores. The category's KPI-card grid is refused rather than restyled — a number that cannot show the evidence that produced it has no place on the page.
 
-The material world is cool plate-white on a slightly cooler paper ground, graphite ink, and hairline rules that do the separating work that shadows do elsewhere. Corners are square everywhere a datum lives; only controls that can be pressed carry a 2px radius. Colour is a small, employed set: one measurement blue for interaction, selection, evidence links and the 60/80 band limits; one signal red for failure, error and a missed answer; a validated green that encodes only a gate that has passed, never a series; a pending ochre that likewise only encodes band state; and four series inks — blue, teal, umber, graphite — that exist only where a function or a dimension is being categorised. Type is a technical grotesque for language and a mono for data, and the mono is never a costume — it is where keys, units, hashes and figure references actually live.
+The material world is cool plate-white on a slightly cooler paper ground, graphite ink, and hairline rules that do the separating work that shadows do elsewhere. Corners are square everywhere a datum lives; only controls that can be pressed carry a 2px radius. Surfaces are ranked, not equal: a plate is the ordinary bright working surface, a page may promote one plate to the focal surface with a hairline-strong edge and a paper head band, and anything whose job is to support, record or explain steps down to the panel tone for its body and a darker recessed band for its head and foot. Colour is a small, employed set: one measurement blue for interaction, selection, evidence links and the 60/80 band limits; one signal red for failure, error and a missed answer; a validated green that encodes only a gate that has passed, never a series; a pending ochre that likewise only encodes band state; and four series inks — blue, teal, umber, graphite — that exist only where a function or a dimension is being categorised. Type is a technical grotesque for language and a mono for data, and the mono is never a costume — it is where keys, units, hashes and figure references actually live.
 
-The tone is laboratory, not terminal. Standard web controls stay standard: labelled buttons, native selects, checkboxes, disclosure rows, a sticky top bar. Nothing dresses up as an IDE, and nothing celebrates. A demo viewer reads the governing fact in ten seconds — each figure is one plate, each state is a word in a stamp, each eligibility claim has a gate column beside it. On the long pages the instrument then prints its own map: a numbered "On this page" rail in the left margin says where the evidence sits, and it is navigation only.
+The tone is laboratory, not terminal. Standard web controls stay standard: labelled buttons, native selects, checkboxes, disclosure rows, a sticky top bar. Nothing dresses up as an IDE, and nothing celebrates. A demo viewer reads the governing fact in ten seconds — each figure is one plate, each state is a word in a stamp, each eligibility claim has a gate column beside it. On the long pages the instrument then prints its own map: a numbered "On this page" rail in the left margin says where the evidence sits, and it is navigation only. The pages also name their own zones rather than leaving grouping to whitespace: an 11px mono label closed by a hairline rule opens each group of plates — Measurement, Record, Method on the dashboard — and the 48px between groups against the 24px inside one is what makes a zone legible before a single heading is read.
 
 **Key Characteristics:**
 - Cool plate-white ground, graphite ink, 1px hairline rules; no shadows on surfaces.
 - One dominant figure plate per page; the measurement strip sits beneath it, never above it.
+- Surfaces are ranked: an ordinary plate, at most one focal plate per page (hairline-strong edge, paper head band), and the recessed panel that carries evidence, reference and gate.
+- Page zones open with one 11px mono label on a hairline rule and separate at 48px; surfaces inside a zone sit 24px apart.
+- Long registers band every even row in the zebra tint and hover to the panel-strong tone, so rows scan without vertical rules.
 - Every figure carries its unit, sample size and provenance in the same plate.
 - Square corners on every data surface (0px); 2px radius only on buttons, inputs, selects and textareas.
 - Measurement blue and signal red for work and failure; green and ochre are band state only; blue, teal, umber and graphite carry the series.
@@ -218,7 +254,7 @@ The tone is laboratory, not terminal. Standard web controls stay standard: label
 
 ## Colors
 
-A cool instrument palette: a paper ground and plate surfaces a shade apart, graphite ink, two hairline strengths, one measurement blue, one signal red, four series inks, and two band-state colours that only ever encode a value. The system is light-only (`color-scheme: light`); no dark variant exists in the build. Every enabled text pairing clears 4.5:1 — the faintest is faint slate on paper (4.77:1); disabled controls, which are dimmed to 45%, are the only exemption.
+A cool instrument palette: a paper ground and plate surfaces a shade apart, a panel tone a step below the paper for supporting surfaces, graphite ink, two hairline strengths, one measurement blue, one signal red, four series inks, and two band-state colours that only ever encode a value. The surface ramp orders the neutrals by measured luminance — plate white (0.97), the zebra stripe (0.92), paper (0.90), panel (0.86), recessed grey (0.83) and the panel's strong band (0.80) — so the ranking is a measured ramp rather than a set of near-identical whites. The system is light-only (`color-scheme: light`); no dark variant exists in the build. Every enabled text pairing clears 4.5:1 — the faintest is faint slate on a panel's recessed head band (4.76:1), and the 11px figure reference that sits there is exactly the pairing that forced the faint tone darker; disabled controls, which are dimmed to 45%, are the only exemption.
 
 ### Primary
 - **Measurement Blue** (#1f4e79): the working colour. Primary buttons, the active nav and filter underline, links and evidence links, `:focus-visible` outlines, the caret and the checked checkbox, the dashed 60/80 band cut-lines in `Fig. 01`, the "Proficient" band state, the first dimension ink in the scoring-weight bar, and the first categorical series.
@@ -240,15 +276,18 @@ A cool instrument palette: a paper ground and plate surfaces a shade apart, grap
 - **Series Graphite** (#59635f): the fourth categorical series (Operations) and the fifth dimension ink (execution time) — the muted slate doing double duty as an ink.
 
 ### Neutral
-- **Cool Paper** (#f2f4f1): the page ground, table head fill, note fill, and every mono block's ground. It is the instrument's paper, slightly cooler and darker than a plate.
+- **Cool Paper** (#f2f4f1): the page ground, table head fill, note fill, every mono block's ground, and the focal plate's head band. It is the instrument's paper, slightly cooler and darker than a plate.
 - **Plate White** (#fbfcfa): every plate, the sticky top bar, and every input. One step lighter than paper, which is what makes a plate read as a printed sheet laid on the desk.
-- **Recessed Grey** (#e9ece8): disabled input fills and the ghost button's hover — the only "sunken" tone in the system.
+- **Panel Grey** (#edf0ec): the supporting surface, one tonal step below the paper ground and two below a plate — the dashboard's readiness gate and five-dimension model, both section rails, the question log's reference note, a config page's pipeline, test-case and lifecycle blocks, the examinee's materials panel, the result's agent-output appendix, the employee aside, and the new-question explainer. A surface that only supports, records or explains takes this tone and recedes.
+- **Recessed Panel Band** (#e4e9e3): the head and foot band of a panel, one step below the panel's own body and the darkest surface tone in the palette — the ground a panel title, a readiness stamp and a panel foot sit on. It is a band, never a page or a plate.
+- **Band Tint** (#f5f7f3): the stripe on every even table row, one step under plate white and one over paper — so it darkens a plate's rows and lightens a panel's, and either way a long register or an evidence table scans by row with no vertical rules. It is a tint on the row's cells, not a surface of its own.
+- **Recessed Grey** (#e9ece8): disabled input fills and the ghost button's hover — the only "sunken" control tone in the system; a panel's band is a surface step, not a control fill.
 - **Graphite Ink** (#15191a): page titles, section titles, primary numerals, active navigation, and the text colour of a pressed-or-selected control.
 - **Soft Graphite** (#333b39): table cell copy, note body copy, rail link text, and quiet body text inside a plate.
 - **Muted Slate** (#59635f): page ledes, captions, secondary cell text, inactive navigation, and the text of the ghost button.
-- **Faint Slate** (#646e69): the smallest meta — figure references, units, placeholders, mono keys, footer lines, reading notes, and a rail link's number.
-- **Hairline** (#c9d0cb): every 1px divider, plate border, table rule and chart gridline.
-- **Hairline Strong** (#98a29c): input and stamp borders, the checkbox border, the scrollbar thumb, and the dashed border of an empty state.
+- **Faint Slate** (#5d6762): the smallest meta — figure references, units, placeholders, mono keys, footer lines, reading notes, group notes, and a rail link's number. Darkened from the retired #646e69 so it still clears 4.5:1 on every surface it lands on: 4.76:1 on a panel's recessed band, 5.10:1 on a panel, 5.30:1 on paper, 5.70:1 on a plate. The retired value measured 4.29:1 on the recessed band — the one pairing the new tonal step broke.
+- **Hairline** (#c9d0cb): every 1px divider, an ordinary plate's or a panel's border, table rule and chart gridline.
+- **Hairline Strong** (#98a29c): the focal plate's edge and the rule beneath its head band, the hairline a zone label draws, input and stamp borders, the checkbox border, the scrollbar thumb, and the dashed border of an empty state.
 
 ### Named Rules
 
@@ -275,7 +314,7 @@ Both faces are self-hosted as woff2 from `/fonts`, each with a latin and a latin
 - **Measure** (500, 30px / 1, -0.02em): a measurement strip's value, always tabular, with its unit at 11px mono and its note at 11–12px. The result certificate's dimension cells set the same value at 22px beside the cell label.
 - **Body** (400, 13px / 1.625): table cells and general interface copy; ledes run at 13px with a 72ch cap, section subtitles at 12px with a 70ch cap. Field text runs at 13.5px, table primary cells at 13px, secondary and judge-evidence cells at 12px.
 - **Small** (400, 12px / 1.625): notes, figure captions, reading bullets, hints, and any secondary sentence inside a plate. Captions cap at 64ch; evidence cells at 46ch.
-- **Label** (400, 11px mono, uppercase, 0.09em): field labels, table heads, stamps, breadcrumbs, figure references, units, keys and rail numbers. The floor of the system.
+- **Label** (400, 11px mono, uppercase, 0.09em): field labels, table heads, stamps, breadcrumbs, figure references, units, keys, rail numbers and zone labels — the zone label runs a touch wider, at 0.1em. The floor of the system.
 - **Data** (400, 12px mono, 0.01em): question keys, hashes, model names, manifest paths, and preformatted evidence blocks.
 - **Control** (600, 13px / 1): every button label. Small buttons drop to 12px.
 
@@ -291,11 +330,13 @@ Both faces are self-hosted as woff2 from `/fonts`, each with a latin and a latin
 
 A 1440px maximum frame, a 16px page gutter on mobile and 24px at `sm`, with 28px vertical page padding on mobile and 36px at `sm`. The page opens with a page header — title, a 13px lede capped at 72ch, an optional meta row of stamps, and right-aligned actions — closed by a 1px hairline and 20px of padding.
 
-The long pages carry a section rail. At `xl` the dashboard and the question log open a two-column frame — a 196px rail and the content column, 32px apart — and the rail is one sticky plate, held 80px below the top of the viewport, headed `ON THIS PAGE` and listing numbered anchor links: four on the dashboard (`01` Fig. 01, `02` Table 01, `03` Fig. 02, `04` Fig. 03) and two on the question log (`01` Table 01, `02` Reading the log). The rail is navigation only — no stamps, no counts, no summary plates, no second copy of a number. Its origin is the config page, which places the same numbered plate at the head of its evidence column and lists up to seven sections filtered to the question type. Below `xl` the rail is not rendered at all; the page stacks in source order and the sections keep their anchor ids. Anchored sections carry a scroll margin (96px, 80px on the config page) so a jump clears the sticky bar.
+The long pages carry a section rail. At `xl` the dashboard and the question log open a two-column frame — a 196px rail and the content column, 32px apart — and the rail is one sticky panel, held 80px below the top of the viewport, headed `ON THIS PAGE` and listing numbered anchor links: four on the dashboard (`01` Fig. 01, `02` Table 01, `03` Fig. 02, `04` Fig. 03) and two on the question log (`01` Table 01, `02` Reading the log). The rail is navigation only — no stamps, no counts, no summary plates, no second copy of a number. Its origin is the config page, which places the same numbered panel at the head of its aside, above the Evidence zone, and lists up to seven sections filtered to the question type. Below `xl` the rail is not rendered at all; the page stacks in source order and the sections keep their anchor ids. Anchored sections carry a scroll margin (96px, 80px on the config page) so a jump clears the sticky bar.
 
 Page-level composition then uses the same 12-column grid at `xl` with a 24px gap: measurement in the left eight columns and an evidence column in the right four (dashboard, config, employee). The examinee page inverts that to 5/7 — materials left, the response surface dominant right — and the new-question form runs full width as a stack of form plates with their own internal grids. Below `xl` columns stack full width in source order, measurement first.
 
-The plate rhythm is the layout's real grammar. A plate is flush to its column, hairline-bordered, and divided into head, body and foot by 1px rules. Plates stack at a 24px gap; page sections separate at 32px. Within a figure, the plot takes the full body width and the reading sits beneath it as a hairline-separated block — an 11px mono `READING` label, then a two-column list of 12px reading bullets at `sm` that stacks to one column on mobile. Tables that cannot compress get a `min-width` (680–900px) inside a horizontally scrolling wrapper rather than crushed cells; columns disappear at `sm`, `md` and `lg` in a fixed order — the least load-bearing first. Where a row cannot survive even that, it reflows instead: the question log's register becomes stacked records below `md`, the result's rubric tables become per-field records below `md`, the employee specification becomes a divided list below `sm`, and `Fig. 01` becomes a five-row band reflow below `sm`.
+The plate rhythm is the layout's real grammar. A plate is flush to its column, drawn with a 1px border — hairline, or hairline-strong when it is the focal plate — and divided into head, body and foot by 1px rules. Surfaces stack at a 24px gap inside a zone; zones separate at 48px, so the grouping is legible before a heading names it. Within a figure, the plot takes the full body width and the reading sits beneath it as a hairline-separated block — an 11px mono `READING` label, then a two-column list of 12px reading bullets at `sm` that stacks to one column on mobile. Tables that cannot compress get a `min-width` (680–900px) inside a horizontally scrolling wrapper rather than crushed cells; columns disappear at `sm`, `md` and `lg` in a fixed order — the least load-bearing first. Where a row cannot survive even that, it reflows instead: the question log's register becomes stacked records below `md`, the result's rubric tables become per-field records below `md`, the employee specification becomes a divided list below `sm`, and `Fig. 01` becomes a five-row band reflow below `sm`.
+
+Zones are labelled, not inferred. A zone opens with a group head — an 11px mono uppercase label at 0.1em in muted slate, a 1px hairline-strong rule that takes the remaining width, and, when the zone needs its scope named, a 12px mono note in faint slate at the right, hidden below `sm` — set 16px above what it names. The dashboard runs three: Measurement (Fig. 01, the readiness gate, the measurement strip), Record (Table 01, Fig. 02) and Method (Fig. 03). The question log runs Register (Table 01) and Reference (Reading the log). A question's config page labels its authoring column Authoring and its aside Evidence, Developer-owned and Lifecycle; that aside is a 24px column, so its zones follow the column's rhythm rather than the page's 48px, and its On this page rail sits above the first label as the page's map rather than as a zone. A result labels its rubric block Rubric evidence. A label is a zone name and nothing else: it is not a heading for the plate beneath it, and it never repeats that plate's title.
 
 The measurement strip is the layout's one deliberate rhythm break: a full-width band between hairline rules with 2-up cells on mobile and 4-up at `lg`, each cell padded 16px. The certificate's five-dimension strip runs 2-up below `lg` and 5-up at `lg`, its odd last cell spanning the row. The top bar is sticky, 56px tall at `sm`, with the navigation wrapping to its own scrolling row beneath the brand below 640px and the "synthetic demo data" note appearing only at `md`. Density is demo-scale: roughly 28–36px of page padding, 12–20px inside a plate, 10–14px in a table row — tight enough to read from a distance when screen-shared, open enough to take in at a glance.
 
@@ -307,9 +348,11 @@ The measurement strip is the layout's one deliberate rhythm break: a full-width 
 
 **The Rail Is Navigation Rule.** The section rail holds numbered anchors and nothing else — no stamps, no counts, no miniature figures, no summary plates. It exists to say where the evidence sits, so a rail that starts reporting numbers is a second dashboard growing in the margin. Below `xl` it disappears rather than compressing.
 
+**The Labelled Zone Rule.** Every zone carries exactly one label — 11px mono uppercase on a hairline rule that runs to its column's edge — and the label names the zone, never the plate. It is a section mark beside the headings, not a kicker stacked above the heading that already names the thing. Zones separate at 48px and the surfaces inside a zone at 24px. A group head on a single plate is noise; a zone without one is an unmarked region.
+
 ## Elevation & Depth
 
-The system is flat. Depth is tonal and drawn, not cast: a cool paper ground, a plate-white surface one step lighter, a recessed grey for disabled fills and the ghost hover, and 1px hairlines at two strengths doing all the separation that shadows do in a card system. A plate sits on the paper because its ground is lighter and its border is visible, not because it floats. Focus is an outline, not a glow: a 2px measurement-blue ring offset 2px, plus a 2px wash ring on inputs. The rail is flush with the page: no shadow, no sticky backdrop, same plate as everything else.
+The system is flat. Depth is tonal and drawn, not cast: a cool paper ground, and three surface roles ranked by tone and edge. An ordinary plate is plate white inside a 1px hairline. The focal plate is the same white body drawn with a hairline-strong edge and a `--paper` head band, which makes it the strongest-edged object on the page's brightest surface tone — a plain plate has the same white body but a hairline edge and no head band. A panel sits a step below the paper ground: a panel-grey body inside the light hairline, with its head and foot on panel-strong, the darkest surface tone in the palette — so a panel's edge stays quiet while its bands visibly recess. Recessed grey remains for state alone: disabled fills and the ghost hover. A plate sits on the paper because its ground is lighter and its border is visible, not because it floats. Focus is an outline, not a glow: a 2px measurement-blue ring offset 2px, plus a 2px wash ring on inputs. The rail is flush with the page: no shadow, no sticky backdrop, and the panel tone, so it reads as navigation rather than as a figure.
 
 Exactly one shadow exists as a token — the popover shadow — and no shipped surface currently casts it. It is reserved for a true overlay layer above the page; it is never used to lift a plate, a table, a stamp, a button or the rail.
 
@@ -318,13 +361,17 @@ Exactly one shadow exists as a token — the popover shadow — and no shipped s
 
 ### Named Rules
 
-**The Flat-Plate Rule.** Surfaces are flat at rest. Depth comes from the paper/plate/sunk tonal steps and 1px hairlines; the only shadow token belongs to overlays above the page. A shadowed or lifted plate is a card and is not this system.
+**The One Focal Surface Rule.** A page promotes at most one surface to the focal treatment — plate-white body, hairline-strong edge, paper head band — and never two in the same zone. In the build that is the dashboard's `Fig. 01`, a question's validation certificate, the examinee's response surface, a result's measurement certificate and the new-question commit bar and the question log's register. Focal is a treatment, not a size: on a config page the authoring form still owns the most area, and the certificate carries the edge because it is the claim that settles the page. Two focal surfaces are two theses, and the reader has to choose between them.
+
+**The Receding Evidence Rule.** A surface whose job is to support, explain, record or gate takes the panel tone, never the focal one: the readiness gate, both section rails, the method and model plate, the question log's reference note, a config page's pipeline, test-case and lifecycle blocks, the materials panel, the agent-output appendix and the employee aside. Evidence recedes one step; it never competes with the figure it proves.
+
+**The Flat-Plate Rule.** Surfaces are flat at rest. Depth comes from the paper, plate, panel and sunk tonal steps and 1px hairlines; the only shadow token belongs to overlays above the page. A shadowed or lifted plate is a card and is not this system.
 
 ## Shapes
 
 The form language is ruled paper: rectangles on a hairline grid, corners square wherever a datum lives. Plates, tables, chart bars, swatches, stamps, status marks, checkboxes, band bars, progress bars, the answer-letter box and the brand mark all sit at 0px radius. The only radius in the system is the 2px on buttons, inputs, selects and textareas — the pressable affordance, and the only place a curve is allowed to appear.
 
-Borders come in three weights of intent: a 1px hairline for every separator and plate edge, a stronger 1px for inputs and stamps and the dashed border of an empty state, and a 2px coloured underline for an active tab or nav item, inset 8px from the item's edges. There are no pills, no circles, no clipped corners, no rounded avatars. Progress and proportion are drawn as flat square-ended bars inside a 1px frame, with 6px square status marks rather than dots. Even the scrollbar is squared: a 10px track with a hairline-strong thumb inside a 3px paper border, no rounding.
+Borders come in three weights of intent: a 1px hairline for every separator and for an ordinary plate's or a panel's edge, a stronger 1px for the one focal plate's edge, inputs, stamps and the dashed border of an empty state, and a 2px coloured underline for an active tab or nav item, inset 8px from the item's edges. There are no pills, no circles, no clipped corners, no rounded avatars. Progress and proportion are drawn as flat square-ended bars inside a 1px frame, with 6px square status marks rather than dots. Even the scrollbar is squared: a 10px track with a hairline-strong thumb inside a 3px paper border, no rounding.
 
 Every mark is drawn rather than typed. The select chevron is a 10×6 SVG path (1.4px stroke), the disclosure sign a 10×10 path that becomes a horizontal rule when open (1.2px), the completed-run check a 12×12 path (1.8px), the status mark a 6px square, and the brand a 24-unit square frame with an L rule and two tick pairs (1.5px, `currentColor`). The same brand geometry is the favicon (`src/app/icon.svg`, inked #15191a). No icon font, no glyph character and no raster asset stands in for a mark.
 
@@ -353,9 +400,11 @@ Every mark is drawn rather than typed. The select chevron is a 10×6 SVG path (1
 
 ### Plates (the container)
 - **Corner Style:** square (0px), flush to its grid column.
-- **Background:** plate white on the paper ground.
+- **Surface roles:** three roles share one geometry. The ordinary plate is the bright working surface. The focal plate (`.plate-focus`) is the page's one focal surface — the same plate-white body, a hairline-strong edge, and a head band on `--paper` with a hairline-strong rule beneath it. The panel (`.panel`) is the supporting surface — a panel-grey body, a light hairline edge, and head and foot bands on panel-strong.
+- **Which role:** the focal role goes to the surface that carries the page's claim or the act that settles it; the panel role to anything that supports, records, explains or gates another surface; an ordinary plate to everything else — a middle-rank figure, a register, a form.
+- **Background:** an ordinary plate is plate white on the paper ground; the focal plate is the same white body under a paper head band; a panel is panel grey with bands one step darker than its own body.
 - **Shadow Strategy:** none — see Elevation & Depth. Depth is the tonal step and the border.
-- **Border:** 1px hairline on all sides, with 1px rules between head, body and foot.
+- **Border:** 1px hairline on all sides of an ordinary plate or a panel, with 1px rules between head, body and foot. The focal plate swaps its edge and its head rule to hairline-strong.
 - **Internal Padding:** head 14px vertical and 16–20px horizontal; body 16–20px; foot 12px vertical and 16–20px horizontal. The head holds a figure reference, title, subtitle and an aside (legend, stamp or action); the foot holds a caption and a quiet link.
 - **Figure header:** an 11px mono uppercase reference (`FIG. 01`, `TABLE 01`, `FORM 01`, `RESULT`, `APPENDIX`, `SPECIFICATION`) 4px above a 17px title, a 12px subtitle beneath, and the legend or stamp pushed to the right.
 
@@ -375,7 +424,11 @@ Every mark is drawn rather than typed. The select chevron is a 10×6 SVG path (1
 
 ### Section Rail
 
-The instrument's table of contents: a 196px plate, sticky 80px below the top of the viewport on the dashboard and question log, opened by an 11px mono uppercase `ON THIS PAGE` head closed by a hairline and continued by a column of numbered anchor links divided by hairlines. A link is 12px graphite with its number at 11px mono faint on the right, padded 8px by 12px, and hover fills the row with paper. The dashboard and question log place it in the left frame column at `xl`; the config page carries the same pattern as a plate head — a 17px `On this page` title over a 12px subtitle — at the head of its evidence column, not sticky, its links at 12.5px with 10px by 16px padding and up to seven sections filtered to the question type. It is navigation only, and it is not rendered below `xl`.
+The instrument's table of contents: a 196px panel, sticky 80px below the top of the viewport on the dashboard and question log, opened by an 11px mono uppercase `ON THIS PAGE` head closed by a hairline and continued by a column of numbered anchor links divided by hairlines. A link is 12px graphite with its number at 11px mono faint on the right, padded 8px by 12px, and hover fills the row with paper. The dashboard and question log place it in the left frame column at `xl`; the config page carries the same pattern as a plate head on its panel — a 17px `On this page` title over a 12px subtitle — at the head of its aside, not sticky, its links at 12.5px with 10px by 16px padding and up to seven sections filtered to the question type. The rail takes the panel tone in every position, so a navigation object never reads as a figure. It is navigation only, and it is not rendered below `xl`.
+
+### Zone Labels
+
+Each zone opens with a group head: an 11px mono uppercase label at 0.1em in muted slate, a 1px hairline-strong rule that takes the remaining width, and an optional 12px mono note at 0.02em in faint slate pinned right. The head sits 16px above the first surface of its zone and draws no rule above itself — the rule it carries is the only line. Notes are hidden below `sm`, so a zone is labelled by the word alone on a phone. Labels are zone names (`Measurement`, `Record`, `Method`, `Register`, `Reference`, `Authoring`, `Evidence`, `Developer-owned`, `Lifecycle`, `Rubric evidence`), never a heading for the plate beneath them: the plate's figure reference and 17px title do that job. The label is a section mark on a rule, not a kicker stacked over a headline — the label names a region, the heading names an object, and the two never swap jobs.
 
 ### Measurement Strip
 
@@ -383,21 +436,21 @@ The system's signature figure element. A full-width band between hairlines, 2-up
 
 ### Data Tables
 
-Hairline-bordered rows, no vertical rules. The head is 11px mono uppercase in muted slate on a paper fill with a 1px rule above and below; body cells are 13px in soft graphite with 12px vertical padding and a 100ms `paper/70` row hover. Numeric cells are right-aligned and tabular, with the number in ink and its band or weight beside it at 11px mono. A table that cannot compress scrolls horizontally inside its plate rather than collapsing; below `md` the question log's register reflows into one stacked record per question (title, readiness stamp, type mark, function, key, reason, then `attempts · average · band` beside the actions), and the result's rubric tables (Table 03 / 04) reflow into per-field records with a two-up Target / Judged pair and the judge evidence beneath a hairline.
+Hairline-bordered rows, no vertical rules. The head is 11px mono uppercase in muted slate on a paper fill with a 1px rule above and below; body cells are 13px in soft graphite with 12px vertical padding and a 100ms colour-only transition. Rows are banded: every even row puts the zebra tint (#f5f7f3) on its cells, so a long register or evidence table scans by row without gaining a vertical rule, and hover moves any row's cells — striped or not — to the panel tone (#edf0ec). The stripe is a tint, not a border: no row draws an extra line. Numeric cells are right-aligned and tabular, with the number in ink and its band or weight beside it at 11px mono. A table that cannot compress scrolls horizontally inside its plate rather than collapsing; below `md` the question log's register reflows into one stacked record per question (title, readiness stamp, type mark, function, key, reason, then `attempts · average · band` beside the actions), and the result's rubric tables (Table 03 / 04) reflow into per-field records with a two-up Target / Judged pair and the judge evidence beneath a hairline.
 
 ### The Figure Plate (histogram)
 
-`Fig. 01` is the canonical composition: a viewBox-based SVG (820×320 units) inside a plate, band labels across the top margin, dashed 60/80 cut-lines through the plot, hairline y-gridlines and mono tick labels, grouped 20-point bars in the series inks (alternating bars carrying a plate-stripe hatch for texture at print weight), a `WEIGHTED TOTAL` / `ATTEMPTS` axis pair in 0.08em mono, and `n=` beneath each bin. SVG text is sized in viewBox units so it renders above the floor: 12px band labels at 0.05em, 12px tick labels, 13px bin labels, 12px `n=`, 11px cut-limit numbers and 11px axis labels. Beneath the plot a hairline and an 11px `READING` label open the reading block, whose 12px bullets run two-up at `sm`. The plate foot carries the caption with `n`, the function count, the band limits and the provenance.
+`Fig. 01` is the canonical composition: a viewBox-based SVG (820×320 units) inside a plate, band labels across the top margin, dashed 60/80 cut-lines through the plot, hairline y-gridlines and mono tick labels, grouped 20-point bars in the series inks (alternating bars carrying a plate-stripe hatch for texture at print weight), a `WEIGHTED TOTAL` / `ATTEMPTS` axis pair in 0.08em mono, and `n=` beneath each bin. The plate is the dashboard's focal surface — hairline-strong edge and a paper head band — so the figure is the strongest-edged object on the page's brightest ground. SVG text is sized in viewBox units so it renders above the floor: 12px band labels at 0.05em, 12px tick labels, 13px bin labels, 12px `n=`, 11px cut-limit numbers and 11px axis labels. Beneath the plot a hairline and an 11px `READING` label open the reading block, whose 12px bullets run two-up at `sm`. The plate foot carries the caption with `n`, the function count, the band limits and the provenance.
 
 Below `sm` the figure is not scaled down — it is re-drawn as `HistogramBands`: five stacked rows, one per 20-point band, each with its band label and `n` at 11px mono above a 14px proportion bar divided into the series inks, closed by a mono note that bars are scaled to the busiest band and that the limits are 60 / 80. `Fig. 02` reflows the same way, from a dimension matrix table at `md` and up to one stacked block per function, each dimension a labelled 6px bar with the 60/80 marks drawn inside it.
 
 ### The Readiness Gate
 
-A list plate used beside a measurement: each row is a question title as a quiet strong link, a readiness stamp on the right, and the function name in 11px mono with the blocking reason in 12px muted beneath. Rows divide by hairlines; the head carries an `x of y ready` stamp; the foot carries a link and a margin note. Complete as a single object, so a viewer can answer "what can be taken?" without leaving the page.
+A list panel used beside a measurement: each row is a question title as a quiet strong link, a readiness stamp on the right, and the function name in 11px mono with the blocking reason in 12px muted beneath. Rows divide by hairlines; the head carries an `x of y ready` stamp; the foot carries a link and a margin note. Complete as a single object, so a viewer can answer "what can be taken?" without leaving the page. It recedes rather than competes: the gate is evidence beside the figure, so it takes the recessed head and foot and never the focal edge.
 
 ### The Validation Certificate
 
-On a question's config page, the validation plate prints its state in the head, its reason in 12px body, its issued timestamp and truncated pipeline and configuration hashes in a key/value list (11px mono keys over 12.5px values, hairline-divided), then per-test-case disclosure rows each with a pass/fail stamp. This is the evidence a score points back to, drawn as a certificate rather than a settings panel.
+On a question's config page, the validation plate prints its state in the head, its reason in 12px body, its issued timestamp and truncated pipeline and configuration hashes in a key/value list (11px mono keys over 12.5px values, hairline-divided), then per-test-case disclosure rows each with a pass/fail stamp. This is the evidence a score points back to, drawn as a certificate rather than a settings panel. It is the config page's one focal surface — hairline-strong edge, head band on paper — because it is the claim that settles the page, while the authoring form that owns more area stays an ordinary plate.
 
 ### The Not-Found Record
 
@@ -415,7 +468,7 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 
 **The Evidence-First Rule.** A figure never ships alone. Wherever a score is printed, its unit (`/ 100`), its sample size (`n = 58 attempts`) and its provenance (`seeded fixture scores computed by the live engine`) sit in the same plate — in the caption, the measurement cell's note, or the figure's reading block.
 
-**The No-Card Rule.** The container is a plate: flush to its grid column, hairline-bordered, square, with a head that names a figure and a body that holds the evidence. It is not a rounded, shadowed card, and never one of four equal cards in a row — the KPI grid is refused.
+**The No-Card Rule.** The container is a plate: flush to its grid column, hairline-bordered, square, with a head that names a figure and a body that holds the evidence. Its siblings are the same geometry a treatment apart — a panel that recedes for evidence, and the focal plate that carries the page's claim. It is not a rounded, shadowed card, and never one of four equal cards in a row — the KPI grid is refused.
 
 **The State Is a Stamp Rule.** State is a bordered stamp that prints its word — Ready, Not ready, Pass, Fail, Archived, Preview · not recorded — with a tinted ground and a 6px square mark for readiness. Colour never carries the state alone.
 
@@ -424,6 +477,9 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 ### Do:
 - **Do** print the unit, the sample size and the provenance in the same plate as every score (the Evidence-First Rule).
 - **Do** build each page around one dominant annotated plate and demote the rest to a measurement strip or an evidence column (the Figure-First Rule).
+- **Do** promote at most one surface per page to the focal treatment — hairline-strong edge, paper head band — and let everything that supports, records or gates it take the panel tone (the One Focal Surface Rule and the Receding Evidence Rule).
+- **Do** open each zone with one 11px mono label on a hairline rule, separate zones at 48px and the surfaces inside a zone at 24px, and keep the label a zone name rather than a kicker over the plate heading (the Labelled Zone Rule).
+- **Do** band every even table row with the zebra tint and hover rows to the panel tone, so a long register scans by row without vertical rules.
 - **Do** reference plates by number (`Fig. 01`, `Table 02`) and cite those numbers in the page's own copy when a filter or a reading applies to them.
 - **Do** open a long page with a numbered rail at `xl` — navigation only, no summary plates — and drop it entirely below `xl` (the Rail Is Navigation Rule).
 - **Do** keep every data surface square (0px) and reserve 2px for buttons, inputs, selects and textareas (the Square Data Surface Rule and the 2px Pressable Rule).
@@ -439,6 +495,9 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 ### Don't:
 - **Don't** build a KPI-card grid, a row of equal metric cards, or a hero-metric band at the top of a page. Numbers belong in a plate with their evidence, or in the measurement strip beneath one.
 - **Don't** put a shadow, a lift, a gradient or a rounded corner on a plate, table, stamp, chart bar, strip cell or the rail.
+- **Don't** give two surfaces on one page — or two in one zone — the focal treatment; a second focal plate makes the first ambiguous.
+- **Don't** dress evidence in the focal treatment or a figure in the panel tone: the readiness gate, the rails, the reference notes and the appendices recede.
+- **Don't** put a group head on a single plate, repeat a zone name as the heading beneath it, or leave a zone unlabelled.
 - **Don't** introduce a second blue, a second red, or a decorative accent. Green and ochre are band and gate state; blue, teal, umber and graphite are series encoding.
 - **Don't** use validated green as a chart series, a button or a highlight — the second series is teal (#1f6b76), and green only ever means a gate passed (the Green Means Passed Rule).
 - **Don't** let the rail summarise the page: no stamps, counts, badges or duplicate figures in it (the Rail Is Navigation Rule).
