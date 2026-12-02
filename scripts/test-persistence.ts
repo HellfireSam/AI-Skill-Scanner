@@ -75,9 +75,9 @@ async function main(): Promise<void> {
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
-  assert(summary.questions === 4, "the seed creates 4 Questions");
+  assert(summary.questions === 5, "the seed creates 5 Questions");
   assert(summary.attempts === 58, "the seed replays 58 offline Attempts");
-  assert(summary.validations === 2, "the seed stores 2 Validation records");
+  assert(summary.validations === 3, "the seed stores 3 Validation records");
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
     "the Multiple Choice Question is Ready from its answer key",
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
     .select()
     .from(validations)
     .where(eq(validations.organizationId, summary.organization.id));
-  assert(validationRows.length === 2, "the seed stores 2 Validation runs");
+  assert(validationRows.length === 3, "the seed stores 3 Validation runs");
   assert(
     validationRows.every(
       (row) => row.status === "passed" && row.harnessVersion !== null && row.modelId !== null,
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   const reseeded = await seedDemoData();
   assert(reseeded.attempts === 58, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
-  assert(questions.length === 4, "re-running the seed leaves 4 Questions");
+  assert(questions.length === 5, "re-running the seed leaves 5 Questions");
   assert((await listEmployees(summary.organization.id)).length === 66, "re-running the seed leaves 66 Employees");
 
   console.log("admin surfaces from Postgres");
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
     "lists are scoped to the caller's Organization",
   );
   assert(
-    (await listQuestions(summary.organization.id)).length === 4,
+    (await listQuestions(summary.organization.id)).length === 5,
     "another Organization's Question does not leak into the demo Organization's list",
   );
   assert(

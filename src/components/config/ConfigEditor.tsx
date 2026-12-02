@@ -3,9 +3,12 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
+import { applicableDimensions } from "@/lib/scoring";
 import {
   DIMENSION_LABELS,
+  EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
+  QUESTION_TYPE_LABELS,
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
@@ -56,11 +59,6 @@ interface Props {
   functions: { id: number; slug: string; name: string }[];
 }
 
-const APPLICABLE: Record<QuestionType, (keyof DimensionWeights)[]> = {
-  open_ended: ["output", "prompt", "token_efficiency", "time_spent", "execution_time"],
-  multiple_choice: ["output", "time_spent"],
-};
-
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
 const WEIGHT_TONES: Record<string, string> = {
@@ -104,7 +102,7 @@ export function ConfigEditor({ question, functions }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
-  const applicable = APPLICABLE[type];
+  const applicable = applicableDimensions(type);
   const weightSum = useMemo(
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
     [applicable, weights],
@@ -286,6 +284,7 @@ export function ConfigEditor({ question, functions }: Props) {
             >
               <option value="open_ended">Open-ended prompt</option>
               <option value="multiple_choice">Multiple choice</option>
+              {question.type === "conversation" ? <option value="conversation">Conversation</option> : null}
             </select>
           </div>
           <div>

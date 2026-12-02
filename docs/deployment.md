@@ -63,6 +63,13 @@ loudly instead of silently falling back to live network calls.
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
 | `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
+| `OBJECT_STORAGE` | `memory` (offline demo/tests) or `s3` (durable Artifact storage) | `memory` |
+| `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | S3-compatible object storage (required when `OBJECT_STORAGE=s3`) | — / — / `us-east-1` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Bucket credentials — **secret store only**, never sent to the browser | — |
+| `S3_FORCE_PATH_STYLE` | Path-style URLs (MinIO and most S3 clones) | `true` |
+| `MALWARE_SCANNER` | `deterministic` (offline demo/tests) or `clamav` (production) | `deterministic` |
+| `CLAMAV_HOST` / `CLAMAV_PORT` / `CLAMAV_TIMEOUT_MS` | clamd endpoint when `MALWARE_SCANNER=clamav` | — / `3310` / `10000` |
+| `ARTIFACT_URL_SECRET` | HMAC key for short-lived Artifact download URLs; falls back to `AUTH_SECRET` | `AUTH_SECRET` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Secrets come from the platform secret store**, never from the repo or the image.
@@ -88,6 +95,32 @@ leak into the log store through our own log calls.
 >
 > The pilot may not store real employee data until the retention policy exists
 > (ADR-0018); this deployment is internal-only.
+
+## Object storage and Artifacts
+
+Artifacts are stored through an `ObjectStorage` port (`src/lib/storage/`): the
+S3-compatible adapter signs SigV4 PUT/GET/DELETE with `fetch`, and an in-memory
+adapter keeps the offline demo and tests dependency-free. Bytes are
+content-addressed (`org/<organization>/artifacts/<sha256>`), so identical files
+share one object; metadata lives in Postgres.
+
+Uploads go **through the app server** as `multipart/form-data`
+(`POST /api/sessions/<id>/artifacts`). The engine checks the extension, the
+declared MIME type and the magic bytes, enforces the Harness Profile's
+`maxFileBytes` and `maxFilesPerSubmission`, and scans the bytes before it records
+anything. `MALWARE_SCANNER=clamav` streams the file to clamd over the INSTREAM
+protocol; an unreachable or unexpected scanner **rejects** the upload (an
+unscanned file is never recorded and can never be attached to a Submission).
+Rejected uploads return a machine-readable code (`ARTIFACT_TYPE_REJECTED`,
+`ARTIFACT_TOO_LARGE`, `ARTIFACT_LIMIT_REACHED`, `ARTIFACT_SCAN_BLOCKED`,
+`ARTIFACT_SCAN_FAILED`, `STORAGE_FAILED`).
+
+Downloads are **app-signed short-lived URLs** (`ARTIFACT_URL_SECRET`, default TTL
+300 s): the URL is an HMAC capability over the Artifact id, Organization and
+expiry. The app streams the object itself, so neither bucket credentials nor S3
+presigned URLs reach the browser. The compose stack defaults to `memory` storage
+and the deterministic scanner; a deployment sets `OBJECT_STORAGE=s3`,
+`MALWARE_SCANNER=clamav` and the related secrets.
 
 ## Judging worker
 

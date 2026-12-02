@@ -86,6 +86,10 @@ _Avoid_: chat, thread, conversation
 One examinee input together with everything the Agent Under Test produces in response to it, including tool calls. It is the unit of branching in a Conversation.
 _Avoid_: message, exchange, round
 
+**Active Path**:
+The root-to-active-leaf chain of Turns in a Conversation Session. It is the transcript that will be assessed; Turns displaced by a branch stay in the Event log but leave the Active Path.
+_Avoid_: branch, thread, current conversation
+
 **Submission**:
 The deliverable an examinee declares as their answer to a Conversation Session: text and optional attached files. A Session has at most one Submission, editable until the Session finishes.
 _Avoid_: answer, output

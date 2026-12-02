@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       timeLimitSeconds: parsed.value.timeLimitSeconds,
       nRuns: parsed.value.nRuns,
       dimensionWeights: parsed.value.dimensionWeights,
+      capabilities: parsed.value.capabilities,
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: parsed.value.options,
     });

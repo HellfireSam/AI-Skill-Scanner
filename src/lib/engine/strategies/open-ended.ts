@@ -17,7 +17,9 @@ import type { QuestionStrategy } from "./types";
 
 export const openEndedStrategy: QuestionStrategy = {
   type: "open_ended",
-  maxTurns: 1,
+  maxTurns() {
+    return 1;
+  },
   async start({ material }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");

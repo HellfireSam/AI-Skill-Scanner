@@ -27,6 +27,7 @@ import { slugify } from "./question-config";
 import type {
   DimensionWeights,
   McOption,
+  QuestionCapabilities,
   QuestionRecord,
   QuestionType,
   RubricField,
@@ -36,6 +37,7 @@ import type {
   ValidationRecord,
   ValidationStatus,
 } from "./types";
+import { DEFAULT_CAPABILITIES, normaliseCapabilities } from "./types";
 
 /** A Drizzle transaction from the app database, so helpers can run inside one. */
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -257,6 +259,20 @@ async function loadOptions(questionId: number): Promise<McOption[]> {
   }));
 }
 
+export function parseCapabilities(raw: string | null): QuestionCapabilities {
+  if (!raw) return normaliseCapabilities(DEFAULT_CAPABILITIES);
+  try {
+    return normaliseCapabilities(JSON.parse(raw) as unknown);
+  } catch {
+    return normaliseCapabilities(DEFAULT_CAPABILITIES);
+  }
+}
+
+/** The canonical JSON stored in `questions.capabilities` (deterministic key order). */
+export function encodeCapabilities(capabilities: QuestionCapabilities): string {
+  return JSON.stringify(normaliseCapabilities(capabilities));
+}
+
 async function questionRowToRecord(
   row: typeof questions.$inferSelect & { functionSlug: string; functionName: string },
 ): Promise<QuestionRecord> {
@@ -273,6 +289,7 @@ async function questionRowToRecord(
     timeLimitSeconds: row.timeLimitSeconds,
     nRuns: row.nRuns,
     dimensionWeights: JSON.parse(row.dimensionWeights) as DimensionWeights,
+    capabilities: parseCapabilities(row.capabilities),
     configHash: row.configHash,
     archived: row.archived,
     createdAt: row.createdAt,
@@ -296,6 +313,7 @@ function selectQuestionWithFunction() {
       timeLimitSeconds: questions.timeLimitSeconds,
       nRuns: questions.nRuns,
       dimensionWeights: questions.dimensionWeights,
+      capabilities: questions.capabilities,
       configHash: questions.configHash,
       archived: questions.archived,
       createdAt: questions.createdAt,
@@ -385,6 +403,7 @@ export function computeConfigHash(record: {
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
   fields: RubricField[];
   options: McOption[];
 }): string {
@@ -397,6 +416,11 @@ export function computeConfigHash(record: {
     timeLimitSeconds: record.timeLimitSeconds,
     nRuns: record.nRuns,
     dimensionWeights: record.dimensionWeights,
+    // Capabilities are admin-editable configuration: a change invalidates Ready.
+    capabilities: {
+      ...normaliseCapabilities(record.capabilities),
+      skills: [...normaliseCapabilities(record.capabilities).skills].sort(),
+    },
     fields: [...record.fields]
       .map((field) => ({
         key: field.key,
@@ -461,6 +485,7 @@ export interface QuestionWriteInput {
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
+  capabilities?: QuestionCapabilities;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
 }
@@ -491,6 +516,7 @@ export async function createQuestion(
         timeLimitSeconds: input.timeLimitSeconds,
         nRuns: input.nRuns,
         dimensionWeights: JSON.stringify(input.dimensionWeights),
+        capabilities: encodeCapabilities(input.capabilities ?? DEFAULT_CAPABILITIES),
         configHash: "",
         archived: false,
         createdAt: now,
@@ -531,6 +557,7 @@ export async function updateQuestion(
         timeLimitSeconds: patch.timeLimitSeconds ?? existing.timeLimitSeconds,
         nRuns: patch.nRuns ?? existing.nRuns,
         dimensionWeights: JSON.stringify(patch.dimensionWeights ?? existing.dimensionWeights),
+        capabilities: encodeCapabilities(patch.capabilities ?? existing.capabilities),
         archived: patch.archived ?? existing.archived,
         updatedAt: now,
       })

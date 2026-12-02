@@ -19,6 +19,37 @@ export interface ValidationFixture {
   results: ValidationCaseResult[];
 }
 
+/**
+ * A committed Conversation Golden Script replay fixture: the recorded-shape Agent
+ * Under Test replies for one Question's Golden Script. The offline demo replays
+ * these instead of calling the provider (the same convention as the Open-Ended
+ * attempt fixtures); a live conversation validation uses the provider through the
+ * queued validation worker.
+ */
+export interface ConversationReplayFixture {
+  questionKey: string;
+  label: string;
+  model: string;
+  provenance: string;
+  turns: string[];
+}
+
+export interface ConversationReplayBundle {
+  generatedAt: string;
+  replays: ConversationReplayFixture[];
+}
+
+export function conversationReplaysPath(): string {
+  return path.join(getFixturesDir(), "conversation-replays.json");
+}
+
+export function loadConversationReplays(): ConversationReplayFixture[] | null {
+  const file = conversationReplaysPath();
+  if (!fs.existsSync(file)) return null;
+  const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as ConversationReplayBundle;
+  return Array.isArray(parsed.replays) ? parsed.replays : [];
+}
+
 export interface FixtureBundle {
   generatedAt: string;
   model: string;

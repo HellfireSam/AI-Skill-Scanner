@@ -9,6 +9,12 @@ interface TurnBody {
   selectedOptionIds?: unknown;
   examineeInput?: unknown;
   timeSpentMs?: unknown;
+  /** Conversation branching: edit this Turn by appending a sibling under its parent. */
+  editTurnId?: unknown;
+  /** Conversation branching: regenerate this Turn with the same input. */
+  regenerateTurnId?: unknown;
+  /** Idempotency key; the `Idempotency-Key` header is accepted too. */
+  clientRequestId?: unknown;
 }
 
 /** Submits one Turn on an active Session the caller owns. */
@@ -33,12 +39,34 @@ export async function POST(
     : undefined;
   const examineeInput = typeof body.examineeInput === "string" ? body.examineeInput : null;
   const timeSpentMs = typeof body.timeSpentMs === "number" ? body.timeSpentMs : undefined;
+  if (body.editTurnId !== undefined && typeof body.editTurnId !== "number") {
+    return invalidInputResponse("editTurnId must be a Turn id.");
+  }
+  if (body.regenerateTurnId !== undefined && typeof body.regenerateTurnId !== "number") {
+    return invalidInputResponse("regenerateTurnId must be a Turn id.");
+  }
+  if (body.editTurnId !== undefined && body.regenerateTurnId !== undefined) {
+    return invalidInputResponse("Send either editTurnId or regenerateTurnId, not both.");
+  }
+  const headerRequestId = request.headers.get("idempotency-key");
+  const clientRequestId =
+    typeof body.clientRequestId === "string" && body.clientRequestId.trim() !== ""
+      ? body.clientRequestId.trim()
+      : headerRequestId && headerRequestId.trim() !== ""
+        ? headerRequestId.trim()
+        : null;
+  if (clientRequestId !== null && clientRequestId.length > 200) {
+    return invalidInputResponse("clientRequestId must be 200 characters or fewer.");
+  }
 
   try {
     const session = await submitTurn(guarded.identity.organizationId, access.access.id, {
       selectedOptionIds,
       examineeInput,
       timeSpentMs,
+      editTurnId: body.editTurnId as number | undefined,
+      regenerateTurnId: body.regenerateTurnId as number | undefined,
+      clientRequestId,
     });
     return NextResponse.json({ ok: true, session });
   } catch (error) {

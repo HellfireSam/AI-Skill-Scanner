@@ -1,0 +1,1052 @@
+/**
+ * Conversation type, branching engine and SSE session API (ticket #16).
+ *
+ * Proves, against real Postgres with a scripted clock and an injected Agent Under
+ * Test (no provider key, network, Python or sleeping):
+ *
+ * - the seeded Conversation Question is Ready from its developer material and
+ *   exposes orthogonal Capabilities (branching on, the other features off);
+ * - Turns form a tree with one active root-to-leaf chain; editing and
+ *   regenerating create retained siblings and move the active chain while the
+ *   displaced subtree stays in the Event log;
+ * - the engine enforces the Harness Profile Turn, session-token and output caps
+ *   and records user-visible guardrail verdicts;
+ * - Turn submission is idempotent per client request id;
+ * - the Submission is editable until finish and a Conversation Attempt is only
+ *   created with one; the finished Attempt is unscored and carries the frozen
+ *   evidence contract (active path, per-Turn tokens and latency, Submission,
+ *   guardrails, harness/config/model provenance);
+ * - Preview Sessions persist and never become Attempts;
+ * - the SSE endpoint streams Events with the Event sequence as the frame id and
+ *   the Event kind as the type, and resumes after a given sequence number;
+ * - G3: Conversation projections rebuild from the Event log to identical state.
+ *
+ * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
+ * name must end in `_test` (TEST_DATABASE_URL).
+ *
+ * Run with: npm run test:conversation
+ */
+
+import { closeDb, getDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import { functions } from "../src/lib/db/schema";
+import {
+  finishSession,
+  getSession,
+  getSessionEvents,
+  getSessionEventsAfter,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+  updateSubmission,
+  verifyEventChain,
+} from "../src/lib/engine";
+import type { ConversationAgentRunner } from "../src/lib/engine";
+import type { SessionEngineError } from "../src/lib/engine/types";
+import { SessionEngineError as EngineError } from "../src/lib/engine/types";
+import { POST as startSessionRoute } from "../src/app/api/sessions/route";
+import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
+import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
+import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
+import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
+import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { EMPTY_WEIGHTS } from "../src/lib/types";
+import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import {
+  listEmployees,
+  getQuestionByKey,
+  insertValidation,
+  updateQuestion,
+  getLatestValidation,
+} from "../src/lib/repository";
+import { checkReadiness } from "../src/lib/readiness";
+import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
+import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { resetTestDatabase } from "./test-helpers";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { renderHarnessSystemPrompt } from "../src/lib/harness";
+import { requestKey } from "../src/lib/provider";
+import type { FixtureBundle } from "../src/lib/provider";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+function makeClock(startIso: string) {
+  let current = new Date(startIso).getTime();
+  return {
+    clock: (): string => new Date(current).toISOString(),
+    advance(ms: number): void {
+      current += ms;
+    },
+  };
+}
+
+async function expectEngineError(
+  code: SessionEngineError["code"],
+  run: () => Promise<unknown>,
+  message: string,
+): Promise<SessionEngineError | null> {
+  try {
+    await run();
+    assert(false, message);
+    return null;
+  } catch (error) {
+    if (error instanceof EngineError && error.code === code) {
+      assert(true, message);
+      return error;
+    }
+    assert(false, `${message} (threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)})`);
+    return null;
+  }
+}
+
+const BASE = "http://127.0.0.1:3100";
+
+function jsonRequest(cookie: string | null, path: string, body: unknown, method = "POST"): Request {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (cookie) headers.cookie = cookie;
+  return new Request(`${BASE}${path}`, { method, headers, body: JSON.stringify(body) });
+}
+
+function getRequest(
+  cookie: string | null,
+  path: string,
+  signal?: AbortSignal,
+  extraHeaders: Record<string, string> = {},
+): Request {
+  const headers: Record<string, string> = { ...extraHeaders };
+  if (cookie) headers.cookie = cookie;
+  return new Request(`${BASE}${path}`, { method: "GET", headers, signal });
+}
+
+async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+interface SseFrame {
+  id: number | null;
+  event: string | null;
+  data: Record<string, unknown> | null;
+}
+
+function parseSseFrame(raw: string): SseFrame | null {
+  let id: number | null = null;
+  let event: string | null = null;
+  const dataLines: string[] = [];
+  for (const line of raw.split("\n")) {
+    if (line.startsWith(":")) continue;
+    if (line.startsWith("id:")) id = Number.parseInt(line.slice(3).trim(), 10);
+    else if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+  }
+  if (dataLines.length === 0) return null;
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+  } catch {
+    data = null;
+  }
+  return { id, event, data };
+}
+
+/** Reads an SSE response until `stop` returns true, a terminal close, or a timeout. */
+async function collectSse(
+  response: Response,
+  stop: (frames: SseFrame[]) => boolean,
+  abort?: AbortController,
+  timeoutMs = 10_000,
+): Promise<{ frames: SseFrame[]; closed: boolean }> {
+  if (!response.body) return { frames: [], closed: true };
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const frames: SseFrame[] = [];
+  let closed = false;
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) {
+        closed = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const raw = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const frame = parseSseFrame(raw);
+        if (frame) frames.push(frame);
+        boundary = buffer.indexOf("\n\n");
+      }
+      if (stop(frames)) break;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    // A real browser tab close aborts the request; the server polls until it sees
+    // that, so the test must simulate it to stop the tail before the pool closes.
+    abort?.abort();
+  }
+  return { frames, closed };
+}
+
+async function createExaminee(
+  organizationId: number,
+  createdByUserId: number,
+  functionId: number,
+  name: string,
+  email: string,
+): Promise<AuthIdentity> {
+  const account = await createEmployeeAccount(
+    { organizationId, createdByUserId, name, email, functionId },
+    BASE,
+    72,
+  );
+  const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
+  if (!exchanged.ok) throw new Error(`Could not exchange the invite: ${exchanged.code}`);
+  return exchanged.identity;
+}
+
+function fakeRunner(outputFor: (turnIndex: number) => string, tokens = { input: 100, output: 50, total: 150 }) {
+  const calls: { messages: { role: string; content: string }[]; turnIndex: number }[] = [];
+  const runner: ConversationAgentRunner = async (args) => {
+    calls.push({ messages: args.messages, turnIndex: args.turnIndex });
+    return {
+      agentOutput: outputFor(args.turnIndex),
+      tokens,
+      agentDurationMs: 240,
+      model: "deepseek-flash",
+    };
+  };
+  return { runner, calls };
+}
+
+/**
+ * The HTTP boundary uses the real engine defaults, so the offline test records a
+ * one-exchange provider fixture for the single Conversation model call and puts
+ * the provider adapter in fixture mode. No network or provider key is needed.
+ */
+function installConversationProviderFixture(args: {
+  material: NonNullable<ReturnType<typeof loadDeveloperMaterial>["material"]>;
+  questionStatement: string;
+  turns: { examineeInput: string; agentOutput: string }[];
+}): void {
+  const { material, questionStatement, turns } = args;
+  const systemPrompt = renderHarnessSystemPrompt(material.harness.systemPrompt ?? "", {
+    questionContext: questionStatement,
+    materials: material.manifest.testCases[0]?.input ?? "",
+  });
+  const exchanges = turns.map((turn) => {
+    const request = {
+      systemPrompt,
+      messages: [{ role: "user" as const, content: turn.examineeInput }],
+      model: material.harness.model.id,
+      temperature: material.harness.model.temperature,
+      topP: material.harness.model.topP,
+      maxTokens: Math.min(material.harness.model.maxTokens, material.harness.limits.maxTokensPerTurn),
+    };
+    return {
+      key: requestKey(request),
+      request,
+      events: [
+        { type: "token" as const, text: turn.agentOutput },
+        {
+          type: "done" as const,
+          output: turn.agentOutput,
+          usage: { input: 80, output: 40, total: 120 },
+          model: material.harness.model.id,
+          steps: 1,
+          finishReason: "stop",
+        },
+      ],
+    };
+  });
+  const bundle: FixtureBundle = { version: 1, exchanges };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-conversation-fixtures-"));
+  fs.writeFileSync(path.join(dir, "conversation.json"), JSON.stringify(bundle));
+  process.env.PFE_PROVIDER_MODE = "fixture";
+  process.env.PROVIDER_FIXTURES_DIR = dir;
+}
+
+async function main(): Promise<void> {
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Conversation engine test against database "${databaseName}"\n`);
+  await runMigrations();
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
+  const adminCookie = (await createSessionCookie(adminIdentity)).header;
+
+  const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
+  if (!question) throw new Error("The seeded Conversation Question is missing.");
+  const salesEmployees = (await listEmployees(organizationId)).filter(
+    (employee) => employee.functionSlug === "sales",
+  );
+  const salesFunctionId = salesEmployees[0]?.functionId ?? 0;
+
+  console.log("Developer material and Ready gate");
+  const material = loadDeveloperMaterial(question.key).material;
+  assert(material !== null, "the seeded Conversation Question has developer material");
+  assert(material?.harness.systemPrompt !== null, "the Harness Profile carries a system prompt");
+  assert(material?.goldenScript !== null, "the material carries a Golden Script");
+  assert((material?.goldenScript?.turns.length ?? 0) === 3, "the Golden Script declares three Turns");
+  const readiness = checkReadiness(question, await getLatestValidation(organizationId, question.id));
+
+  assert(readiness.status === "ready", `the seeded Conversation is Ready (${readiness.reason})`);
+  assert(question.capabilities.branching === true, "branching is enabled on the seeded Conversation");
+  assert(
+    question.capabilities.filesIn === false &&
+      question.capabilities.imagesIn === false &&
+      question.capabilities.filesOut === false &&
+      question.capabilities.skills.length === 0,
+    "the other capabilities exist but are off in the pilot",
+  );
+
+  console.log("Conversation lifecycle and active path");
+  const clock = makeClock("2026-02-02T09:00:00.000Z");
+  const employee = salesEmployees[0];
+  const { runner, calls } = fakeRunner((turnIndex) => `Agent reply ${turnIndex + 1} to the account brief request.`);
+  // Re-running a Conversation validation is the admin action that restores Ready
+  // after an admin-owned config change (the queued trigger/UI is #20).
+  const refreshConversationValidation = async (): Promise<void> => {
+    const current = await getQuestionByKey(organizationId, question.key);
+    if (!current) throw new Error("The seeded Conversation Question disappeared.");
+    const outcome = await evaluateConversationGoldenScript(current, material!, {
+      conversationRunner: runner,
+    });
+    await insertValidation(organizationId, {
+      questionId: current.id,
+      configHash: outcome.configHash,
+      materialHash: outcome.materialHash,
+      harnessVersion: outcome.harnessVersion,
+      modelId: outcome.modelId,
+      passed: outcome.passed,
+      results: outcome.results,
+      error: outcome.error ?? null,
+    });
+  };
+  const started = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: employee.id },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(started.status === "active", "a Conversation Session starts active");
+  assert(started.questionType === "conversation", "the Session reports the Conversation type");
+  assert(started.capabilities.branching === true, "the Session exposes the Question capabilities");
+  assert(started.harnessVersion === material?.harness.version, "the Harness Profile version is snapshotted");
+  assert(started.modelId === material?.harness.model.id, "the provider model id is snapshotted");
+  assert(started.maxTurns === material?.harness.limits.maxTurns, "the effective Turn cap comes from the Harness Profile");
+  assert(started.activePathTurnIds.length === 0 && started.activeTurnId === null, "a new Session has no active Turn");
+  assert(started.submission === null, "a new Conversation has no Submission");
+
+  clock.advance(20_000);
+  let state = await submitTurn(
+    organizationId,
+    started.id,
+    { examineeInput: "What are the top renewal risks for Northwind?", timeSpentMs: 20_000, clientRequestId: "turn-1" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(state.turns.length === 1, "the first Turn is recorded");
+  assert(state.activePathTurnIds.length === 1, "the first Turn is the active path");
+  assert(state.turns[0].parentTurnId === null, "the first Turn is a root");
+  assert(state.turns[0].agentOutput?.startsWith("Agent reply 1") === true, "the Agent Under Test reply is recorded");
+  equal(state.turns[0].tokens, { input: 100, output: 50, total: 150 }, "per-Turn token usage is recorded");
+  assert(state.turns[0].agentDurationMs === 240, "per-Turn latency is recorded");
+  equal(
+    calls[0].messages,
+    [{ role: "user", content: "What are the top renewal risks for Northwind?" }],
+    "the first model call sees only the new input",
+  );
+
+  const replay = await submitTurn(
+    organizationId,
+    started.id,
+    { examineeInput: "What are the top renewal risks for Northwind?", clientRequestId: "turn-1" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(replay.turns.length === 1, "a retried Turn with the same client request id creates no duplicate");
+  assert(replay.lastEventSeq === state.lastEventSeq, "the idempotent retry appends no Event");
+
+  clock.advance(20_000);
+  state = await submitTurn(
+    organizationId,
+    started.id,
+    { examineeInput: "Now turn the top risks into an executive summary.", clientRequestId: "turn-2" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(state.turns.length === 2, "the second Turn is recorded");
+  equal(
+    state.activePathTurnIds,
+    state.turns.map((turn) => turn.id),
+    "the two-Turn conversation is a single active chain",
+  );
+  equal(
+    calls[1].messages.map((message) => message.role),
+    ["user", "assistant", "user"],
+    "the second model call replays the active path as chat history",
+  );
+
+  console.log("Branching: edit and regenerate");
+  const firstTurnId = state.turns[0].id;
+  const secondTurnId = state.turns[1].id;
+  clock.advance(15_000);
+  const edited = await submitTurn(
+    organizationId,
+    started.id,
+    { editTurnId: firstTurnId, examineeInput: "What are the top renewal risks, with evidence?", clientRequestId: "edit-1" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(edited.turns.length === 3, "editing creates a new Turn (the displaced subtree is retained)");
+  const editedTurn = edited.turns.find((turn) => turn.id === edited.activeTurnId);
+  assert(editedTurn?.parentTurnId === null, "editing the first Turn creates a new root sibling");
+  equal(edited.activePathTurnIds, [editedTurn?.id ?? -1], "the active path moves to the edited Turn");
+  assert(edited.turns.some((turn) => turn.id === secondTurnId), "the displaced Turn stays in the Event log projection");
+  assert(!edited.activePathTurnIds.includes(secondTurnId), "the displaced Turn leaves the active transcript");
+  const editEvents = await getSessionEvents(organizationId, started.id);
+  assert(
+    editEvents.some((event) => event.kind === "branch_created" && event.payload.reason === "edit"),
+    "the edit is recorded as a branch_created Event",
+  );
+
+  clock.advance(15_000);
+  const regenerated = await submitTurn(
+    organizationId,
+    started.id,
+    { regenerateTurnId: editedTurn?.id ?? 0, clientRequestId: "regen-1" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  assert(regenerated.turns.length === 4, "regenerating creates another retained sibling");
+  assert(regenerated.activeTurnId !== edited.activeTurnId, "regeneration moves the active leaf");
+  equal(regenerated.activePathTurnIds, [regenerated.activeTurnId], "the regenerated Turn is the new active path");
+  assert(
+    (await getSessionEvents(organizationId, started.id)).some(
+      (event) => event.kind === "branch_created" && event.payload.reason === "regenerate",
+    ),
+    "the regenerate is recorded as a branch_created Event",
+  );
+  await expectEngineError(
+    "INVALID_INPUT",
+    () =>
+      submitTurn(
+        organizationId,
+        started.id,
+        { editTurnId: secondTurnId, examineeInput: "Branch from the displaced Turn", clientRequestId: "edit-displaced" },
+        { clock: clock.clock, conversationAgentRunner: runner },
+      ),
+    "editing a displaced Turn is rejected instead of returning a Turn that never becomes active",
+  );
+
+  const rebuilt = await getSessionProjectionSnapshot(organizationId, started.id);
+  const rebuiltAgain = await rebuildSessionProjections(organizationId, started.id);
+  assert(verifyEventChain(await getSessionEvents(organizationId, started.id)).ok, "the branched Event chain verifies");
+  equal(rebuiltAgain.turns.map((turn) => turn.id), rebuilt.turns.map((turn) => turn.id), "G3: the Turn tree rebuilds");
+  equal(rebuiltAgain.session.submission, rebuilt.session.submission, "G3: the Submission projection rebuilds");
+
+  console.log("Branching capability gate");
+  const patched = await updateQuestion(organizationId, question.key, {
+    capabilities: { ...question.capabilities, branching: false },
+  });
+  assert(patched.capabilities.branching === false, "the branching capability is admin-editable configuration");
+  await refreshConversationValidation();
+  // A Session snapshots its capabilities at start (like its rubric), so the gate
+  // is proven on a Session started while branching is off.
+  const noBranchEmployee = salesEmployees[7];
+  const noBranch = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: noBranchEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  await submitTurn(
+    organizationId,
+    noBranch.id,
+    { examineeInput: "A first turn", clientRequestId: "no-branch-1" },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  await expectEngineError(
+    "BRANCHING_DISABLED",
+    () =>
+      submitTurn(
+        organizationId,
+        noBranch.id,
+        { editTurnId: noBranch.activeTurnId ?? 0, examineeInput: "Try another path", clientRequestId: "edit-denied" },
+        { clock: clock.clock, conversationAgentRunner: runner },
+      ),
+    "editing is rejected when branching is off",
+  );
+  await updateQuestion(organizationId, question.key, { capabilities: { ...question.capabilities, branching: true } });
+  await refreshConversationValidation();
+
+  console.log("Concurrent Turn submission");
+  const concurrentEmployee = salesEmployees[8];
+  const concurrent = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: concurrentEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  const concurrentResults = await Promise.allSettled([
+    submitTurn(
+      organizationId,
+      concurrent.id,
+      { examineeInput: "Concurrent A", clientRequestId: "concurrent-a" },
+      { clock: clock.clock, conversationAgentRunner: runner },
+    ),
+    submitTurn(
+      organizationId,
+      concurrent.id,
+      { examineeInput: "Concurrent B", clientRequestId: "concurrent-b" },
+      { clock: clock.clock, conversationAgentRunner: runner },
+    ),
+  ]);
+  const fulfilled = concurrentResults.filter((result) => result.status === "fulfilled");
+  const rejected = concurrentResults.filter(
+    (result): result is PromiseRejectedResult => result.status === "rejected",
+  );
+  if (fulfilled.length !== 1 || rejected.length !== 1) {
+    console.error("CONCURRENCY", concurrentResults.map((result) => result.status === "rejected" ? `rejected:${(result.reason as { code?: string }).code}` : "fulfilled"));
+  }
+  assert(fulfilled.length === 1 && rejected.length === 1, "one of two overlapping Turn submissions wins");
+  assert(
+    rejected[0]?.reason instanceof EngineError && rejected[0].reason.code === "TURN_CONFLICT",
+    "the losing overlapping submission returns TURN_CONFLICT instead of silently branching",
+  );
+  assert((await getSession(organizationId, concurrent.id)).turns.length === 1, "the conflict leaves exactly one recorded Turn");
+
+  console.log("Capabilities authoring through the admin API");
+  const createdConversation = await createQuestionRoute(
+    jsonRequest(adminCookie, "/api/questions", {
+      title: "Authored Conversation capability probe",
+      functionId: salesFunctionId,
+      type: "conversation",
+      statement: "Work with the agent across several Turns to produce a brief.",
+      desiredAnswer: "",
+      timeLimitSeconds: 600,
+      nRuns: 1,
+      dimensionWeights: EMPTY_WEIGHTS,
+      capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+      fields: [],
+    }),
+  );
+  const createdBody = await body<{ ok: boolean; key: string }>(createdConversation);
+  assert(createdConversation.status === 200 && createdBody.ok, "an admin can author a Conversation Question with capabilities");
+  const authored = await getQuestionByKey(organizationId, createdBody.key);
+  assert(authored?.capabilities.branching === true, "the authored branching capability is stored and read back");
+
+  console.log("Submission and unscored Attempt");
+  await expectEngineError(
+    "SUBMISSION_REQUIRED",
+    () => finishSession(organizationId, started.id, { clock: clock.clock }),
+    "finishing without a Submission is rejected",
+  );
+  clock.advance(20_000);
+  let submitted = await updateSubmission(
+    organizationId,
+    started.id,
+    { text: "Draft brief: the renewal is at risk before 31 January." },
+    { clock: clock.clock },
+  );
+  assert(submitted.submission?.text.startsWith("Draft brief") === true, "the Submission is recorded");
+  clock.advance(20_000);
+  submitted = await updateSubmission(
+    organizationId,
+    started.id,
+    { text: "Final brief: renewal at risk; top risks and next steps attached." },
+    { clock: clock.clock },
+  );
+  assert(submitted.submission?.text.startsWith("Final brief") === true, "the Submission is editable until finish");
+  const submissionEvents = (await getSessionEvents(organizationId, started.id)).filter(
+    (event) => event.kind === "submission_updated",
+  );
+  equal(submissionEvents.length, 2, "every Submission revision is an Event");
+  clock.advance(10_000);
+  const finished = await finishSession(organizationId, started.id, { clock: clock.clock });
+  assert(finished.status === "finished", "the Conversation finishes");
+  assert(finished.attempt !== null, "a finished examinee Conversation creates an Attempt");
+  assert(finished.attempt?.status === "unscored", "the Conversation Attempt is unscored");
+  assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band");
+
+  const projection = await getSessionProjectionSnapshot(organizationId, started.id);
+  const evidence = JSON.parse(projection.attempt?.evidenceJson ?? "null") as {
+    activePathTurnIds: number[];
+    displacedTurnIds: number[];
+    turns: { turnId: number; tokens: { total: number }; latencyMs: number | null }[];
+    artifactIds: number[];
+    submission: { text: string } | null;
+    guardrailVerdicts: { rule: string }[];
+    harnessVersion: number;
+    configHash: string;
+    modelId: string;
+    startedAt: string;
+    endedAt: string;
+  } | null;
+  assert(evidence !== null, "the Attempt stores the frozen evidence contract");
+  equal(evidence?.activePathTurnIds, finished.activePathTurnIds, "evidence records the active path");
+  assert((evidence?.displacedTurnIds.length ?? 0) === finished.turns.length - finished.activePathTurnIds.length, "evidence records the displaced Turns");
+  assert(evidence?.turns.every((turn) => turn.tokens.total === 150 && turn.latencyMs === 240) === true, "evidence records per-Turn tokens and latency");
+  assert(evidence?.submission?.text.startsWith("Final brief") === true, "evidence records the stored Submission");
+  equal(evidence?.artifactIds, [], "evidence records the Session's Artifact ids (none in this Session)");
+  assert((evidence?.guardrailVerdicts.length ?? 0) > 0, "evidence records the guardrail verdicts");
+  assert(evidence?.harnessVersion === material?.harness.version, "evidence records the harness version");
+  assert((evidence?.configHash.length ?? 0) === 64, "evidence records the config hash");
+  assert(evidence?.modelId === material?.harness.model.id, "evidence records the provider model id");
+  assert(
+    typeof evidence?.startedAt === "string" && typeof evidence?.endedAt === "string",
+    "evidence records Session start and end timestamps",
+  );
+  equal(
+    (await getSessionEvents(organizationId, started.id)).map((event) => event.kind).slice(-1),
+    ["session_finished"],
+    "the finish is recorded as session_finished",
+  );
+
+  const finishedRebuild = await rebuildSessionProjections(organizationId, started.id);
+  equal(finishedRebuild.attempt?.evidenceJson, projection.attempt?.evidenceJson, "G3: the Attempt evidence rebuilds");
+  equal(finishedRebuild.session.submission?.text, "Final brief: renewal at risk; top risks and next steps attached.", "G3: the final Submission rebuilds");
+
+  console.log("Preview Sessions never become Attempts");
+  const previewMaterial = fakeRunner(() => "Preview reply.");
+  const preview = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "preview" },
+    { clock: clock.clock, conversationAgentRunner: previewMaterial.runner },
+  );
+  await submitTurn(
+    organizationId,
+    preview.id,
+    { examineeInput: "Preview the brief flow.", clientRequestId: "preview-1" },
+    { clock: clock.clock, conversationAgentRunner: previewMaterial.runner },
+  );
+  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: clock.clock });
+  const previewFinished = await finishSession(organizationId, preview.id, { clock: clock.clock });
+  assert(previewFinished.status === "finished", "the Preview Session finishes");
+  assert(previewFinished.origin === "preview", "the Preview origin is persisted");
+  assert(previewFinished.attempt === null, "a Preview Session never becomes an Attempt");
+  assert((await getSessionProjectionSnapshot(organizationId, preview.id)).attempt === null, "no Attempt row exists for the Preview");
+
+  console.log("Guardrail caps");
+  const capEmployee = salesEmployees[1];
+  const capRunner = fakeRunner((turnIndex) => `Cap reply ${turnIndex + 1}.`);
+  const capped = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: capEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: capRunner.runner },
+  );
+  const maxTurns = material?.harness.limits.maxTurns ?? 8;
+  for (let index = 0; index < maxTurns; index += 1) {
+    clock.advance(1_000);
+    await submitTurn(
+      organizationId,
+      capped.id,
+      { examineeInput: `Turn ${index + 1}`, clientRequestId: `cap-${index}` },
+      { clock: clock.clock, conversationAgentRunner: capRunner.runner },
+    );
+  }
+  const turnCapError = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        capped.id,
+        { examineeInput: "One too many", clientRequestId: "cap-over" },
+        { clock: clock.clock, conversationAgentRunner: capRunner.runner },
+      ),
+    "the Turn cap blocks the next Turn",
+  );
+  assert(turnCapError?.details.rule === "turn_cap", "the block verdict is the Turn cap");
+  const capEvents = await getSessionEvents(organizationId, capped.id);
+  assert(
+    capEvents.some(
+      (event) =>
+        event.kind === "guardrail_verdict" &&
+        event.payload.rule === "turn_cap" &&
+        event.payload.outcome === "block",
+    ),
+    "the Turn-cap block is recorded as a guardrail verdict",
+  );
+
+  const tokenEmployee = salesEmployees[2];
+  const tokenRunner = fakeRunner(
+    (turnIndex) => `Token reply ${turnIndex + 1}.`,
+    { input: 4_000, output: 1_000, total: 5_000 },
+  );
+  const tokenSession = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: tokenEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
+  );
+  for (let index = 0; index < 2; index += 1) {
+    clock.advance(1_000);
+    await submitTurn(
+      organizationId,
+      tokenSession.id,
+      { examineeInput: `Token turn ${index + 1}`, clientRequestId: `token-${index}` },
+      { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
+    );
+  }
+  const tokenWarned = (await getSessionEvents(organizationId, tokenSession.id)).some(
+    (event) =>
+      event.kind === "guardrail_verdict" &&
+      event.payload.rule === "session_token_cap" &&
+      event.payload.outcome === "warn",
+  );
+  assert(tokenWarned, "crossing 80% of the token budget records a warning verdict");
+  clock.advance(1_000);
+  await submitTurn(
+    organizationId,
+    tokenSession.id,
+    { examineeInput: "Token turn 3", clientRequestId: "token-2" },
+    { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
+  );
+  const tokenCapError = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        tokenSession.id,
+        { examineeInput: "Token turn 4", clientRequestId: "token-3" },
+        { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
+      ),
+    "the session-token cap blocks the next Turn with a reason",
+  );
+  assert(tokenCapError?.details.rule === "session_token_cap", "the block verdict is the token cap");
+
+  const outputEmployee = salesEmployees[3];
+  const outputRunner = fakeRunner(() => "x".repeat((material?.harness.limits.maxOutputChars ?? 6000) + 1));
+  const outputSession = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: outputEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: outputRunner.runner },
+  );
+  clock.advance(1_000);
+  const outputCapError = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        outputSession.id,
+        { examineeInput: "Give me everything.", clientRequestId: "output-1" },
+        { clock: clock.clock, conversationAgentRunner: outputRunner.runner },
+      ),
+    "an oversized agent reply is blocked by the output cap",
+  );
+  assert(outputCapError?.details.rule === "output_cap", "the block verdict is the output cap");
+  assert(
+    (await getSessionEvents(organizationId, outputSession.id)).some(
+      (event) =>
+        event.kind === "guardrail_verdict" &&
+        event.payload.rule === "output_cap" &&
+        event.payload.outcome === "block",
+    ),
+    "the output-cap block is recorded as a guardrail verdict",
+  );
+  assert((await getSession(organizationId, outputSession.id)).turns.length === 0, "the blocked reply never enters the transcript");
+
+  const turnTokenEmployee = salesEmployees[9];
+  const turnTokenRunner = fakeRunner(
+    () => "A short reply.",
+    { input: 50, output: (material?.harness.limits.maxTokensPerTurn ?? 1200) + 1, total: 5000 },
+  );
+  const turnTokenSession = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: turnTokenEmployee.id },
+    { clock: clock.clock, conversationAgentRunner: turnTokenRunner.runner },
+  );
+  clock.advance(1_000);
+  const turnTokenError = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        turnTokenSession.id,
+        { examineeInput: "Use more tokens than allowed.", clientRequestId: "turn-token-1" },
+        { clock: clock.clock, conversationAgentRunner: turnTokenRunner.runner },
+      ),
+    "a Turn over the per-Turn output-token cap is blocked",
+  );
+  assert(turnTokenError?.details.rule === "token_per_turn", "the block verdict is the per-Turn token cap");
+  assert(
+    (await getSessionEvents(organizationId, turnTokenSession.id)).some(
+      (event) =>
+        event.kind === "guardrail_verdict" &&
+        event.payload.rule === "token_per_turn" &&
+        event.payload.outcome === "block",
+    ),
+    "the per-Turn token block is recorded as a guardrail verdict",
+  );
+  assert((await getSession(organizationId, turnTokenSession.id)).turns.length === 0, "the over-budget Turn never enters the transcript");
+
+  console.log("Expiry semantics");
+  const expiryEmployee = salesEmployees[4];
+  const expiryClock = makeClock("2026-02-03T09:00:00.000Z");
+  const expiryRunner = fakeRunner(() => "Expiry reply.");
+  const expired = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: expiryEmployee.id },
+    { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
+  );
+  await submitTurn(
+    organizationId,
+    expired.id,
+    { examineeInput: "Start the brief.", clientRequestId: "expiry-1" },
+    { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
+  );
+  await updateSubmission(organizationId, expired.id, { text: "Expiry submission." }, { clock: expiryClock.clock });
+  expiryClock.advance(question.timeLimitSeconds * 1000 + 1);
+  const expiredState = await getSession(organizationId, expired.id, { clock: expiryClock.clock });
+  assert(expiredState.status === "expired", "a Conversation past its time limit expires");
+  assert(expiredState.attempt?.status === "unscored", "an expired Conversation with Turns and a Submission is an unscored Attempt");
+
+  const abandonedEmployee = salesEmployees[5];
+  const abandoned = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: abandonedEmployee.id },
+    { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
+  );
+  await submitTurn(
+    organizationId,
+    abandoned.id,
+    { examineeInput: "Only a turn, no submission.", clientRequestId: "abandoned-1" },
+    { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
+  );
+  expiryClock.advance(question.timeLimitSeconds * 1000 + 1);
+  const abandonedState = await getSession(organizationId, abandoned.id, { clock: expiryClock.clock });
+  assert(abandonedState.status === "abandoned", "an expired Conversation with no Submission is abandoned");
+  assert(abandonedState.attempt === null, "no Conversation Attempt exists without a declared Submission");
+
+  console.log("HTTP session API and SSE");
+  installConversationProviderFixture({
+    material: material!,
+    questionStatement: question.statement,
+    turns: [
+      { examineeInput: "HTTP turn one.", agentOutput: "HTTP reply 1." },
+      { examineeInput: "HTTP edited turn.", agentOutput: "HTTP edited reply." },
+    ],
+  });
+  const httpEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Conversation HTTP Examinee",
+    "conversation-http@northstar-demo.com",
+  );
+  const httpCookie = (await createSessionCookie(httpEmployee)).header;
+  const clockHttp = makeClock("2026-02-04T09:00:00.000Z");
+  const httpRunner = fakeRunner((turnIndex) => `HTTP reply ${turnIndex + 1}.`);
+
+  const startResponse = await startSessionRoute(
+    jsonRequest(httpCookie, "/api/sessions", { questionKey: question.key }),
+  );
+  const startBody = await body<{ ok: boolean; session: { id: number } }>(startResponse);
+  assert(startResponse.status === 201 && startBody.ok, "HTTP: an employee starts a Conversation Session");
+  const httpSessionId = startBody.session.id;
+
+  const unauthEvents = await eventsRoute(getRequest(null, `/api/sessions/${httpSessionId}/events`), {
+    params: Promise.resolve({ id: String(httpSessionId) }),
+  });
+  assert(unauthEvents.status === 401, "HTTP: the SSE endpoint rejects an unauthenticated request");
+
+  const turnResponse = await submitTurnRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/turns`, {
+      examineeInput: "HTTP turn one.",
+      clientRequestId: "http-turn-1",
+    }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const turnBody = await body<{ ok: boolean; session: { turns: { id: number }[]; lastEventSeq: number } }>(turnResponse);
+  if (!(turnResponse.status === 200 && turnBody.ok)) {
+    console.error(`    HTTP turn failed: ${turnResponse.status} ${JSON.stringify(turnBody)}`);
+  }
+  assert(turnResponse.status === 200 && turnBody.ok, "HTTP: a Turn submits through the session API");
+  assert(turnBody.session.turns.length === 1, "HTTP: the Turn is recorded");
+
+  const retryResponse = await submitTurnRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/turns`, {
+      examineeInput: "HTTP turn one.",
+      clientRequestId: "http-turn-1",
+    }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const retryBody = await body<{ session: { turns: unknown[]; lastEventSeq: number } }>(retryResponse);
+  assert(
+    retryBody.session.turns.length === 1 && retryBody.session.lastEventSeq === turnBody.session.lastEventSeq,
+    "HTTP: a retried Turn is idempotent per client request id",
+  );
+
+  const firstAbort = new AbortController();
+  const firstStream = await eventsRoute(
+    getRequest(httpCookie, `/api/sessions/${httpSessionId}/events?after=0`, firstAbort.signal),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  assert(firstStream.headers.get("content-type")?.startsWith("text/event-stream") === true, "HTTP: the events route returns SSE");
+  const firstRead = await collectSse(firstStream, (frames) => frames.some((frame) => frame.event === "usage"), firstAbort);
+  assert(firstRead.frames.length > 0, "HTTP: the SSE stream delivers Events");
+  const ids = firstRead.frames.map((frame) => frame.id ?? -1);
+  assert(
+    ids.every((id, index) => index === 0 || id > ids[index - 1]),
+    "HTTP: SSE frame ids are the strictly increasing Event sequence numbers",
+  );
+  equal(firstRead.frames[0].event, "session_started", "HTTP: the first SSE frame is session_started");
+  assert(
+    firstRead.frames.some((frame) => frame.event === "user_prompt") &&
+      firstRead.frames.some((frame) => frame.event === "model_response") &&
+      firstRead.frames.some((frame) => frame.event === "usage"),
+    "HTTP: SSE frames use the Event kind as the frame type",
+  );
+  const lastSeen = ids[ids.length - 1];
+
+  const branchResponse = await submitTurnRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/turns`, {
+      editTurnId: turnBody.session.turns[0]?.id ?? 0,
+      examineeInput: "HTTP edited turn.",
+      clientRequestId: "http-edit-1",
+    }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const branchBody = await body<{
+    ok: boolean;
+    session: { turns: { id: number; parentTurnId: number | null }[]; activePathTurnIds: number[] };
+  }>(branchResponse);
+  assert(branchResponse.status === 200 && branchBody.ok, "HTTP: editing an earlier Turn appends a branch");
+  assert(branchBody.session.turns.length === 2, "HTTP: the displaced Turn is retained");
+  const httpEditedTurn = branchBody.session.turns.find((turn) => turn.id === branchBody.session.activePathTurnIds[0]);
+  assert(httpEditedTurn?.parentTurnId === null, "HTTP: the edited Turn is a sibling root");
+  assert(branchBody.session.activePathTurnIds.length === 1, "HTTP: the active path moves to the edited Turn");
+  const regenerateResponse = await submitTurnRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/turns`, {
+      regenerateTurnId: httpEditedTurn?.id ?? 0,
+      clientRequestId: "http-regen-1",
+    }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const regenerateBody = await body<{ ok: boolean; session: { turns: unknown[]; activePathTurnIds: number[] } }>(
+    regenerateResponse,
+  );
+  assert(regenerateResponse.status === 200 && regenerateBody.ok, "HTTP: regenerating a Turn appends a retained sibling");
+  assert(regenerateBody.session.turns.length === 3, "HTTP: both branches are retained in the transcript");
+
+  const submissionResponse = await submissionRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "HTTP submission." }, "PUT"),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  assert(submissionResponse.status === 200, "HTTP: the Submission route records a revision");
+  const resumeAbort = new AbortController();
+  const resumeStream = await eventsRoute(
+    getRequest(httpCookie, `/api/sessions/${httpSessionId}/events?after=${lastSeen}`, resumeAbort.signal),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const resumed = await collectSse(
+    resumeStream,
+    (frames) => frames.some((frame) => frame.event === "submission_updated"),
+    resumeAbort,
+  );
+  assert(resumed.frames.length > 0, "HTTP: a resumed SSE stream delivers new Events");
+  equal(resumed.frames[0].id, lastSeen + 1, "HTTP: reconnect after a sequence number resumes exactly where it left off");
+  assert(
+    resumed.frames.every((frame) => (frame.id ?? 0) > lastSeen),
+    "HTTP: the resumed stream never repeats already-seen Events",
+  );
+  const headerStream = await eventsRoute(
+    getRequest(httpCookie, `/api/sessions/${httpSessionId}/events`, undefined, { "last-event-id": String(lastSeen) }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const headerRead = await collectSse(headerStream, (frames) => frames.some((frame) => frame.event === "submission_updated"));
+  equal(headerRead.frames[0].id, lastSeen + 1, "HTTP: Last-Event-ID resumes after the header's sequence number");
+
+  const finishResponse = await finishSessionRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/finish`, {}),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const finishBody = await body<{ ok: boolean; session: { status: string; attempt: { status: string } | null } }>(
+    finishResponse,
+  );
+  assert(finishResponse.status === 200 && finishBody.ok, "HTTP: the finish route closes the Conversation");
+  assert(finishBody.session.attempt?.status === "unscored", "HTTP: the finished Attempt is unscored");
+
+  const terminalAbort = new AbortController();
+  const terminalStream = await eventsRoute(
+    getRequest(httpCookie, `/api/sessions/${httpSessionId}/events?after=0`, terminalAbort.signal),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  // Read to the end rather than stopping at the terminal frame: a terminal
+  // Session must close the stream so a client knows no more Events are coming.
+  const terminalRead = await collectSse(terminalStream, () => false, terminalAbort);
+  assert(terminalRead.frames.some((frame) => frame.event === "session_finished"), "HTTP: the terminal Event is streamed");
+  assert(terminalRead.closed, "HTTP: the SSE stream closes once the Session is terminal");
+
+  console.log("HTTP authorization");
+  const otherFunction = salesEmployees[6];
+  assert(otherFunction.functionId === salesFunctionId, "the sales employees share a Function");
+  const crossRead = await eventsRoute(getRequest(adminCookie, `/api/sessions/${httpSessionId}/events`), {
+    params: Promise.resolve({ id: String(httpSessionId) }),
+  });
+  assert(crossRead.status === 200, "HTTP: an admin may read the Organization's Conversation events");
+
+  const finishedHttpState = await getSession(organizationId, httpSessionId);
+  assert(finishedHttpState.lastEventSeq > 0, "the Session read exposes the last Event sequence");
+  equal(
+    (await getSessionEventsAfter(organizationId, httpSessionId, finishedHttpState.lastEventSeq)).length,
+    0,
+    "events after the last sequence number are empty",
+  );
+  assert((await getSessionEvents(organizationId, started.id)).length > 0, "the completed Conversation keeps its Event log");
+
+  const foreignFunctionId = await createFunction(organizationId, "tenant-isolation");
+  const foreignEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    foreignFunctionId,
+    "Foreign Function Examinee",
+    "conversation-foreign@northstar-demo.com",
+  );
+  const foreignCookie = (await createSessionCookie(foreignEmployee)).header;
+  const foreignTurn = await submitTurnRoute(
+    jsonRequest(foreignCookie, `/api/sessions/${httpSessionId}/turns`, { examineeInput: "Not mine." }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  assert(foreignTurn.status === 403, "HTTP: a colleague cannot act on another employee's Conversation");
+
+  // Cancelled SSE readers stop their server-side poll loop within one poll
+  // interval; let them finish before the pool closes so no late query recreates it.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+async function createFunction(organizationId: number, slug: string): Promise<number> {
+  const [row] = await getDb()
+    .insert(functions)
+    .values({ organizationId, slug, name: slug, sortOrder: 9 })
+    .returning({ id: functions.id });
+  return row.id;
+}
+
+main()
+  .catch((error) => {
+    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

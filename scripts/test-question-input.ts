@@ -56,6 +56,7 @@ const mcRecord: QuestionRecord = {
   timeLimitSeconds: 180,
   nRuns: 1,
   dimensionWeights: mcWeights,
+  capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
   configHash: "hash",
   archived: false,
   createdAt: "2026-01-01T00:00:00.000Z",

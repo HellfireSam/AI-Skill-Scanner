@@ -2,7 +2,7 @@
 
 Developer-owned material is deliberately outside the admin interface. Admins author the Question (statement, materials, capabilities, time limit, rubric fields, Attempt Policy); developers supply everything that defines how the Agent Under Test is run and how an Attempt is judged. Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 and ADR-0013.
 
-**Status:** the contract is built. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. No route runs Python in-request.
+**Status:** the contract is built. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both Open-Ended questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. **Conversation material (#16)** adds `questions/sales-northwind-client-brief/` with a system-prompt harness, a Golden Script and `cases/` notes: the loader validates and hashes it, the Conversation strategy replays the active Turn path as chat history through the harness, and the seam for the queued Golden Script replay is in place for #20. No route runs Python in-request.
 
 ## Directory layout
 
@@ -28,7 +28,17 @@ questions/<question-key>/
   "templateVariables": ["date", "questionContext"],
   "model": { "id": "deepseek-flash", "temperature": 0.0, "maxTokens": 5000, "reasoningEffort": "low" },
   "skills": [],
-  "limits": { "maxTurns": 20, "maxTokensPerTurn": 4000, "maxSessionTokens": 60000, "maxFileBytes": 10485760, "maxSteps": 8 }
+  "limits": {
+    "maxTurns": 20,
+    "maxTokensPerTurn": 4000,
+    "maxSessionTokens": 60000,
+    "maxFileBytes": 10485760,
+    "maxSteps": 8,
+    "maxOutputChars": 16000,
+    "maxTurnInputChars": 8000,
+    "maxSubmissionChars": 20000,
+    "maxFilesPerSubmission": 3
+  }
 }
 ```
 
@@ -38,7 +48,7 @@ questions/<question-key>/
 | `systemPrompt` | Template for the Agent Under Test's system prompt. `null` for `open_ended`: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
 | `model` | The model and sampling recorded in every Session. The provider's exact model string is stored with the Session; a change under a frozen harness drops Ready until re-validated. |
 | `skills` | Whitelisted skills (Phase 5). |
-| `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. |
+| `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. `maxOutputChars` caps one Conversation reply (an oversized reply is discarded and the Turn is blocked with a recorded verdict); `maxTurnInputChars` caps one examinee Turn input; `maxSubmissionChars` caps the Submission; `maxFilesPerSubmission` caps Submission Artifacts. Optional fields default to 16000, 8000, 20000 and 3. |
 
 The admin cannot edit this file. The Config View shows it read-only and offers a replay action.
 
@@ -81,19 +91,20 @@ The Golden Answer is a **prompt** (what a strong examinee would write) for Open-
 {
   "version": 1,
   "turns": [
-    { "input": "Draft the risk register from the attached notes.", "attach": ["cases/brief-a.md"] },
-    { "input": "Turn the top three risks into an executive summary.", "expect": { "artifactKinds": ["document"] } }
+    { "label": "Open", "input": "What are the three highest-priority renewal risks, and why?" },
+    { "label": "Refine", "input": "Turn that into an executive summary for the account team." }
   ],
   "expectations": {
-    "submissionRequired": true,
+    "completeWithinLimits": true,
     "requiredToolCalls": [],
-    "maxTurns": 20,
-    "noGuardrailBlocks": true
+    "requiredArtifacts": [],
+    "submission": "The replay's declared Submission text, or null to finish without one.",
+    "noGuardrailBlock": true
   }
 }
 ```
 
-A replay drives the script through the engine like an examinee would, records every event and checks the declared expectations. There is no exact-output comparison: Conversations are non-deterministic. A conversation Question is Ready when the harness hash matches and the stored replay passes every expectation within limits.
+The loader validates the script (`version`, non-empty `turns[].input`, an `expectations` object) and folds it into the developer material hash. A replay drives the script through the engine like an examinee would and stores declared expectations, harness version, provider model string and outcome. Expectations are about completion and behaviour within limits — required tool calls/Artifacts, Submission acceptance, no guardrail block — **never exact model output**, because Conversations are non-deterministic. The replay runs as the same queued `validation.run` job as Open-Ended and gates Ready. The offline demo uses the committed `data/fixtures/conversation-replays.json` recorded-shape replay fixture (regenerate it against a live provider before the pilot release); without a replay fixture a Conversation Question stays Not Ready rather than inventing a pass.
 
 ## Judging Pipeline protocol (version 2, judge-only)
 

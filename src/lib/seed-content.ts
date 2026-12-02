@@ -1,5 +1,5 @@
 import { defaultPromptFields } from "./question-config";
-import type { DimensionWeights, FieldKind, QuestionType } from "./types";
+import { EMPTY_WEIGHTS, type DimensionWeights, type FieldKind, type QuestionCapabilities, type QuestionType } from "./types";
 
 export interface SeedFunction {
   slug: string;
@@ -40,6 +40,7 @@ export interface SeedQuestion {
   timeLimitSeconds: number;
   nRuns?: number;
   dimensionWeights?: DimensionWeights;
+  capabilities?: QuestionCapabilities;
   fields: SeedField[];
   options?: SeedOption[];
 }
@@ -358,6 +359,24 @@ DECISION: Move the cutover to the backup supplier | OWNER: Priya Raman | DEADLIN
 
 A strong prompt sets the role (operations analyst), the context (the thread arrives as the first user message), the task (capture every decision), the exact output format, and constraints (no invented statements, no commentary).`,
     fields: OPERATIONS_FIELDS,
+  },
+  {
+    key: "sales-northwind-client-brief",
+    functionSlug: "sales",
+    title: "Northwind renewal client brief",
+    type: "conversation",
+    timeLimitSeconds: 900,
+    statement: `You are working with an AI account-brief writer that has been given the Northwind Traders account notes. The agent is configured by the platform — you bring the judgement, not the system prompt.
+
+Over the next few messages, use the agent to turn the notes into a client-ready renewal brief. Explore what matters, push for specifics, and refine the output until it would be credible in front of the account team.
+
+When you are satisfied, write your final brief into the Submission panel and finish. The brief is the assessable deliverable; the conversation is the process.
+
+Branching is enabled: you can edit an earlier message or regenerate a reply to explore a different path. Only the active path is assessed.`,
+    desiredAnswer: `A strong submission is a concise, client-ready brief that: states the renewal risk and the 31 January deadline; names the most material risks (for example the unregistered procurement workflow, the executive-sponsor and champion departures, seat decline, open P1 SSO tickets, the pending pentest, the disputed invoice and the competitor pilot); separates confirmed facts from inference; and gives three concrete next steps with owners or dates. It should not invent facts the notes do not contain.`,
+    fields: [],
+    dimensionWeights: EMPTY_WEIGHTS,
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
   },
 ];
 

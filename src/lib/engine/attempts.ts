@@ -14,6 +14,7 @@ import type { SessionSnapshot, TurnSnapshot } from "./types";
 export function buildRubricSnapshot(
   question: QuestionRecord,
   session: Pick<SessionSnapshot, "materialHash" | "harnessVersion" | "modelId">,
+  extras: { maxTurns?: number } = {},
 ): string {
   return JSON.stringify({
     configHash: question.configHash,
@@ -24,6 +25,10 @@ export function buildRubricSnapshot(
     fields: question.fields,
     answerKey: question.options.filter((option) => option.isCorrect).map((option) => option.id),
     questionType: question.type,
+    // Question capabilities and the effective Turn cap are snapshotted so a later
+    // admin edit cannot change how this Session is read or enforced.
+    capabilities: question.capabilities,
+    maxTurns: extras.maxTurns ?? null,
   });
 }
 import { SessionEngineError } from "./types";
@@ -127,6 +132,43 @@ export function attemptInsertValues(args: {
     resultJson: JSON.stringify(result),
     rubricSnapshot: session.rubricSnapshot,
     ...scoringColumns(result),
+    createdAt: now,
+  };
+}
+
+/**
+ * The Attempt row for a finished Conversation: no score, no band, and the frozen
+ * evidence contract stored as JSON for the deferred assessment framework.
+ */
+export function unscoredAttemptInsertValues(args: {
+  question: QuestionRecord;
+  session: SessionSnapshot;
+  evidenceJson: string;
+  now: string;
+}): typeof attempts.$inferInsert {
+  const { question, session, evidenceJson, now } = args;
+  if (session.employeeId === null) {
+    throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
+  }
+  return {
+    organizationId: session.organizationId,
+    questionId: question.id,
+    employeeId: session.employeeId,
+    sessionId: session.id,
+    status: "unscored",
+    scoredAt: null,
+    promptText: null,
+    selectedOptions: null,
+    agentOutput: null,
+    resultJson: null,
+    evidenceJson,
+    rubricSnapshot: session.rubricSnapshot,
+    weightedTotal: null,
+    outputScore: null,
+    promptScore: null,
+    tokenScore: null,
+    timeScore: null,
+    executionScore: null,
     createdAt: now,
   };
 }

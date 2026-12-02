@@ -23,6 +23,8 @@ export function round(n: number, digits = 1): number {
 /** Which scoring dimensions apply to a question type. */
 export function applicableDimensions(type: QuestionType): Dimension[] {
   if (type === "multiple_choice") return ["output", "time_spent"];
+  // Conversation Questions are not scored in the pilot (awaiting assessment).
+  if (type === "conversation") return [];
   return ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
 }
 
@@ -196,6 +198,8 @@ export function validateWeights(
   weights: DimensionWeights,
 ): { ok: boolean; error?: string } {
   const dims = applicableDimensions(type);
+  // Conversation has no Scoring Dimensions in the pilot: weights are irrelevant.
+  if (dims.length === 0) return { ok: true };
   const total = dims.reduce((sum, dim) => sum + (weights[dim] ?? 0), 0);
   if (total <= 0) return { ok: false, error: "Applicable dimension weights must sum to more than zero." };
   if (Math.abs(total - 100) > 0.01) {

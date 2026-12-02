@@ -73,6 +73,22 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
             </div>
           </div>
         </div>
+      ) : question.type === "conversation" ? (
+        <div className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              title="The Conversation surface is on its way"
+              subtitle="The engine and SSE API are in place (#16); the chat surface and Submission panel land with #17 and #19."
+            />
+          </div>
+          <div className="plate-body">
+            <p className="max-w-[62ch] text-[13px] leading-relaxed text-graphite">
+              This Question is a Conversation: an examinee works with the Agent Under Test over several Turns, may
+              branch by editing or regenerating, and declares a Submission before finishing. The assessable path is the
+              root-to-active-leaf chain; displaced Turns are retained as evidence.
+            </p>
+          </div>
+        </div>
       ) : (
         <ExamineeRunner
           question={{

@@ -90,6 +90,7 @@ function buildQuestion(
     timeLimitSeconds,
     nRuns: 1,
     dimensionWeights: defaultWeights("multiple_choice"),
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
     configHash: "parity-multiple-choice",
     archived: false,
     createdAt: "2026-01-01T00:00:00.000Z",

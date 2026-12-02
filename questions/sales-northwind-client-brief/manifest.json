@@ -1,0 +1,19 @@
+{
+  "key": "sales-northwind-client-brief",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 12000,
+  "executionBudgetMs": 30000,
+  "agent": {
+    "name": "Account Brief Writer",
+    "description": "Works with the examinee across several Turns to turn CRM account notes into a client-ready renewal brief."
+  },
+  "testCases": [
+    {
+      "id": "northwind",
+      "label": "Northwind Traders — renewal account notes",
+      "inputFile": "cases/northwind-notes.md"
+    }
+  ],
+  "goldenScript": "golden-script.json"
+}

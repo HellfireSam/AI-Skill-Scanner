@@ -36,16 +36,19 @@ import {
   getLatestValidation,
   insertEmployee,
   insertFunction,
+  insertValidation,
   listEmployees,
   listQuestions,
 } from "./repository";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
-import { loadFixtures } from "./fixtures";
+import { loadConversationReplays, loadFixtures, type ConversationReplayFixture } from "./fixtures";
 import type { AttemptFixture, ValidationFixture } from "./fixtures";
 import { loadDeveloperMaterial } from "./developer-material";
 import { checkReadiness } from "./readiness";
 import { validateQuestionPipeline } from "./validation";
+import { evaluateConversationGoldenScript } from "./conversation-validation";
+import type { ConversationAgentRunner } from "./engine";
 import { createRecordedValidationSeams, recordedAgentRunner, recordedJudgeRun } from "./fixture-replay";
 import {
   applyJudgeOutcome,
@@ -67,7 +70,7 @@ import {
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
-import type { QuestionRecord, Readiness } from "./types";
+import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -209,17 +212,58 @@ async function seedValidations(args: {
   const { organizationId, questions, fixtures } = args;
   let count = 0;
   for (const seed of SEED_QUESTIONS) {
-    if (seed.type !== "open_ended") continue;
+    if (seed.type !== "open_ended" && seed.type !== "conversation") continue;
     const question = questions.get(seed.key);
     if (!question) continue;
     const { material } = loadDeveloperMaterial(seed.key);
     if (!material) continue; // No developer material: the Question is intentionally Not Ready.
+    if (seed.type === "conversation") {
+      // The offline demo replays the Golden Script through the committed recorded
+      // Conversation replay fixture; no network, key or token spend. If no fixture
+      // exists the Question stays Not Ready rather than inventing a pass.
+      const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
+      if (!replay) continue;
+      const outcome = await evaluateConversationGoldenScript(question, material, {
+        conversationRunner: createRecordedConversationRunner(material, replay),
+      });
+      await insertValidation(organizationId, {
+        questionId: question.id,
+        configHash: outcome.configHash,
+        materialHash: outcome.materialHash,
+        harnessVersion: outcome.harnessVersion,
+        modelId: outcome.modelId,
+        passed: outcome.passed,
+        results: outcome.results,
+        error: outcome.error ?? null,
+      });
+      count += 1;
+      continue;
+    }
     const fixture = fixtures.find((entry) => entry.questionKey === seed.key);
     if (!fixture) throw new Error(`No recorded Validation fixture for ${seed.key}.`);
     await validateQuestionPipeline(organizationId, question, createRecordedValidationSeams(material, fixture));
     count += 1;
   }
   return count;
+}
+
+/** The recorded-shape Agent Under Test for an offline Conversation replay. */
+function createRecordedConversationRunner(
+  material: DeveloperMaterial,
+  replay: ConversationReplayFixture,
+): ConversationAgentRunner {
+  return async ({ turnIndex }) => {
+    const agentOutput = replay.turns[turnIndex];
+    if (!agentOutput) {
+      throw new Error(`Conversation replay fixture for ${replay.questionKey} has no reply for Turn ${turnIndex + 1}.`);
+    }
+    return {
+      agentOutput,
+      tokens: { input: 40, output: 20, total: 60 },
+      agentDurationMs: 100,
+      model: replay.model || material.harness.model.id,
+    };
+  };
 }
 
 /** Multiple Choice demo Attempts: real Sessions, synchronous answer-key scoring. */
@@ -317,6 +361,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
       timeLimitSeconds: seed.timeLimitSeconds,
       nRuns: seed.nRuns ?? 1,
       dimensionWeights: seed.dimensionWeights ?? defaultWeights(seed.type),
+      capabilities: seed.capabilities,
       fields: seed.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: seed.options,
     });

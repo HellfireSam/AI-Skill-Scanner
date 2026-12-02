@@ -1,0 +1,16 @@
+{
+  "generatedAt": "2026-12-02T00:00:00.000Z",
+  "replays": [
+    {
+      "questionKey": "sales-northwind-client-brief",
+      "label": "Northwind renewal brief \u2014 offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+      "turns": [
+        "The three highest-priority risks are the unregistered procurement workflow against the 31 January renewal, the loss of the executive sponsor and champion, and the seat decline from 240 to 160. The first threatens the deadline directly; the second removes the relationship that protected the account; the third signals budget pressure. Secondary risks include the two ageing P1 SSO tickets, the unscheduled penetration test, the disputed invoice and the competitor pilot.",
+        "Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open. The pentest, the disputed invoice and a competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inference from timing and impact. Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage.",
+        "Next steps before 31 January: (1) register the contract in the procurement workflow \u2014 account owner, this week; (2) schedule the penetration-test summary with security \u2014 security lead, within two weeks; (3) rebuild executive coverage with the new sponsor and a data-engineering contact \u2014 account lead, before the next QBR; (4) resolve the disputed September invoice \u2014 finance, before renewal. The seat decline and the competitor pilot should be tracked in the renewal plan."
+      ]
+    }
+  ]
+}

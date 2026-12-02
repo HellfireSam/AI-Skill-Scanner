@@ -8,7 +8,7 @@
  * with `origin = 'preview'` and never become Attempts (ADR-0014).
  */
 
-import type { EvaluationResult, ProficiencyBand, QuestionType, TokenUsage } from "../types";
+import type { EvaluationResult, ProficiencyBand, QuestionCapabilities, QuestionType, TokenUsage } from "../types";
 import type { JudgeWorkerRequest } from "../judge/protocol";
 
 export type SessionOrigin = "examinee" | "preview";
@@ -19,7 +19,8 @@ export type SessionStatus = "active" | "finished" | "expired" | "abandoned";
 /** Asynchronous judging state for Open-Ended Prompt. */
 export type JudgeStatus = "pending" | "completed" | "failed";
 
-export type AttemptStatus = "scored" | "scoring" | "failed";
+/** `unscored`: a Conversation Attempt awaiting the deferred assessment framework. */
+export type AttemptStatus = "scored" | "scoring" | "failed" | "unscored";
 
 export type EventActor = "employee" | "admin" | "engine" | "system";
 
@@ -48,6 +49,13 @@ export type EventKind =
   | "session_finished"
   | "session_expired";
 
+/** The examinee's declared deliverable for a Conversation Session. */
+export interface SubmissionSnapshot {
+  text: string;
+  artifactIds: number[];
+  updatedAt: string;
+}
+
 export interface SessionSnapshot {
   id: number;
   organizationId: number;
@@ -65,10 +73,33 @@ export interface SessionSnapshot {
   rubricSnapshot: string;
   judgeStatus: JudgeStatus | null;
   judgeError: string | null;
+  /** Conversation Submission; null until the examinee declares one. */
+  submission: SubmissionSnapshot | null;
   timeLimitSeconds: number;
   startedAt: string;
   endedAt: string | null;
   lastEventSeq: number;
+  createdAt: string;
+}
+
+export type ArtifactKind = "submission" | "generated";
+export type ArtifactScanStatus = "clean" | "infected" | "error";
+
+/** A stored file's metadata; bytes live in object storage, content-addressed. */
+export interface ArtifactSnapshot {
+  id: number;
+  organizationId: number;
+  sessionId: number;
+  questionId: number;
+  employeeId: number | null;
+  kind: ArtifactKind;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  storageKey: string;
+  scanStatus: ArtifactScanStatus;
+  scanDetail: string | null;
   createdAt: string;
 }
 
@@ -102,6 +133,7 @@ export interface TurnSnapshot {
   modelId: string | null;
   judgeDurationMs: number | null;
   warningsJson: string | null;
+  clientRequestId: string | null;
   createdAt: string;
   completedAt: string | null;
 }
@@ -119,6 +151,8 @@ export interface AttemptSnapshot {
   selectedOptions: string | null;
   agentOutput: string | null;
   resultJson: string | null;
+  /** Frozen evidence contract for a Conversation Attempt; null for scored types. */
+  evidenceJson: string | null;
   error: string | null;
   rubricSnapshot: string;
   weightedTotal: number | null;
@@ -162,6 +196,15 @@ export interface SessionTurnState {
   completedAt: string | null;
 }
 
+export interface SessionArtifactState {
+  id: number;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  scanStatus: ArtifactScanStatus;
+  createdAt: string;
+}
+
 export interface SessionAttemptState {
   id: number;
   status: AttemptStatus;
@@ -169,6 +212,46 @@ export interface SessionAttemptState {
   band: ProficiencyBand | null;
   scoredAt: string | null;
   error: string | null;
+}
+
+/** One Turn's frozen evidence in a Conversation Attempt. */
+export interface ConversationTurnEvidence {
+  turnId: number;
+  parentTurnId: number | null;
+  seq: number;
+  examineeInput: string | null;
+  agentOutput: string | null;
+  tokens: TokenUsage | null;
+  latencyMs: number | null;
+  modelId: string | null;
+  /** Tool calls recorded for the Turn (empty in the pilot: tools are Phase 4/5). */
+  toolCalls: { id?: string; name: string }[];
+  /** Artifact ids attached to the Turn (empty in the pilot: files out are Phase 4). */
+  artifactIds: number[];
+}
+
+/**
+ * The frozen evidence contract for an unscored Conversation Attempt (architecture
+ * doc §5). Stored as JSON at finish so the deferred assessment framework needs no
+ * schema migration; every field is also present in the Event log itself.
+ */
+export interface ConversationEvidence {
+  variant: "conversation";
+  activePathTurnIds: number[];
+  /** Turns retained in the Event log but outside the active transcript. */
+  displacedTurnIds: number[];
+  turns: ConversationTurnEvidence[];
+  /** Session-level Artifact ids (Submission Artifacts in the pilot). */
+  artifactIds: number[];
+  submission: SubmissionSnapshot | null;
+  guardrailVerdicts: { seq: number; rule: string; outcome: string; reason: string }[];
+  tokens: TokenUsage;
+  harnessVersion: number | null;
+  configHash: string;
+  materialHash: string | null;
+  modelId: string | null;
+  startedAt: string;
+  endedAt: string;
 }
 
 export interface SessionState {
@@ -190,7 +273,18 @@ export interface SessionState {
   startedAt: string;
   endedAt: string | null;
   lastEventSeq: number;
+  /** Interaction rules snapshotted when the Session started (ADR-0020). */
+  capabilities: QuestionCapabilities;
   turns: SessionTurnState[];
+  /** Root-to-active-leaf Turn ids; displaced branches stay in `turns` but not here. */
+  activePathTurnIds: number[];
+  activeTurnId: number | null;
+  /** Effective Turn cap for this Session (Conversation: Harness Profile limit). */
+  maxTurns: number;
+  /** Conversation Submission, editable until finish. */
+  submission: SubmissionSnapshot | null;
+  /** Every Artifact stored with this Session (Submission Artifacts in the pilot). */
+  artifacts: SessionArtifactState[];
   /** The stored EvaluationResult for preview and finished Sessions, if any. */
   result: EvaluationResult | null;
   attempt: SessionAttemptState | null;
@@ -218,10 +312,32 @@ export interface StartSessionInput {
 export interface SubmitTurnInput {
   /** Multiple Choice Selection: the chosen option ids. */
   selectedOptionIds?: number[];
-  /** Open-Ended Prompt: the examinee's prompt (system role for parity). */
+  /** Open-Ended Prompt and Conversation: the examinee's input. */
   examineeInput?: string | null;
   /** Client-measured writing time, clamped to the Question's time limit. */
   timeSpentMs?: number;
+  /**
+   * Conversation branching only: the Turn whose parent receives the new sibling
+   * (edit). The engine resolves the Turn's parent and moves the active chain.
+   */
+  editTurnId?: number;
+  /** Conversation branching only: create a sibling of this Turn with the same input. */
+  regenerateTurnId?: number;
+  /** Idempotency key: a retry with the same id must not create a second Turn. */
+  clientRequestId?: string | null;
+}
+
+export interface UploadedArtifactInput {
+  filename: string;
+  /** The browser-declared MIME type; validated against the bytes and extension. */
+  declaredMimeType: string;
+  bytes: Uint8Array;
+}
+
+export interface UpdateSubmissionInput {
+  text?: string | null;
+  /** Artifact ids already recorded for this Session (#18 checks they are clean). */
+  artifactIds?: number[];
 }
 
 /** Injected clock so expiry and timestamps are testable without sleeping. */
@@ -242,6 +358,16 @@ export type SessionEngineErrorCode =
   | "SESSION_ACTIVE"
   | "UNSUPPORTED_QUESTION_TYPE"
   | "GUARDRAIL_BLOCKED"
+  | "SUBMISSION_REQUIRED"
+  | "BRANCHING_DISABLED"
+  | "TURN_CONFLICT"
+  | "ARTIFACT_TYPE_REJECTED"
+  | "ARTIFACT_TOO_LARGE"
+  | "ARTIFACT_LIMIT_REACHED"
+  | "ARTIFACT_SCAN_BLOCKED"
+  | "ARTIFACT_SCAN_FAILED"
+  | "ARTIFACT_NOT_FOUND"
+  | "STORAGE_FAILED"
   | "AGENT_FAILED"
   | "EVENT_LOG_CORRUPT";
 
@@ -256,6 +382,16 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   SESSION_ACTIVE: 409,
   UNSUPPORTED_QUESTION_TYPE: 422,
   GUARDRAIL_BLOCKED: 423,
+  SUBMISSION_REQUIRED: 422,
+  BRANCHING_DISABLED: 422,
+  TURN_CONFLICT: 409,
+  ARTIFACT_TYPE_REJECTED: 422,
+  ARTIFACT_TOO_LARGE: 413,
+  ARTIFACT_LIMIT_REACHED: 422,
+  ARTIFACT_SCAN_BLOCKED: 422,
+  ARTIFACT_SCAN_FAILED: 422,
+  ARTIFACT_NOT_FOUND: 404,
+  STORAGE_FAILED: 502,
   AGENT_FAILED: 502,
   EVENT_LOG_CORRUPT: 500,
 };
@@ -277,9 +413,11 @@ export class SessionEngineError extends Error {
 }
 
 /**
- * A strategy finalizes either synchronously (Multiple Choice: scored result) or
- * asynchronously (Open-Ended: create a `scoring` Attempt and enqueue the judge).
+ * A strategy finalizes synchronously (Multiple Choice: scored result),
+ * asynchronously (Open-Ended: create a `scoring` Attempt and enqueue the judge),
+ * or with no score at all (Conversation: an unscored evidence Attempt).
  */
 export type StrategyOutcome =
   | { kind: "scored"; result: EvaluationResult }
-  | { kind: "deferred"; request: JudgeWorkerRequest };
+  | { kind: "deferred"; request: JudgeWorkerRequest }
+  | { kind: "unscored" };

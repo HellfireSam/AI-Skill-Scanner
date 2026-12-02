@@ -37,6 +37,20 @@ x-app: &app
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
     LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
     LLM_API_KEY: ${LLM_API_KEY:-}
+    # Artifact storage and scanning. Defaults keep the offline demo dependency-free;
+    # production sets OBJECT_STORAGE=s3 plus the S3_* variables and MALWARE_SCANNER=clamav.
+    OBJECT_STORAGE: ${OBJECT_STORAGE:-memory}
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    S3_BUCKET: ${S3_BUCKET:-}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+    MALWARE_SCANNER: ${MALWARE_SCANNER:-deterministic}
+    CLAMAV_HOST: ${CLAMAV_HOST:-}
+    CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+    CLAMAV_TIMEOUT_MS: ${CLAMAV_TIMEOUT_MS:-10000}
+    ARTIFACT_URL_SECRET: ${ARTIFACT_URL_SECRET:-}
   depends_on:
     postgres:
       condition: service_healthy

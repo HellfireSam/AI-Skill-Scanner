@@ -2,6 +2,8 @@ node_modules/
 .next/
 out/
 storage/
+!src/lib/storage/
+!src/lib/storage/**
 .cache/
 *.tsbuildinfo
 next-env.d.ts

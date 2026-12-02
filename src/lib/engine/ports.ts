@@ -9,6 +9,8 @@
  */
 
 import type { AgentRunResult } from "../harness";
+import type { MalwareScanner } from "../scanner/types";
+import type { ObjectStorage } from "../storage/types";
 import type { JudgeJobData } from "../queue/judge";
 import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
 import type { Executor } from "./db";
@@ -26,6 +28,24 @@ export interface AgentRunnerArgs {
 
 export type AgentRunner = (args: AgentRunnerArgs) => Promise<AgentRunResult>;
 
+export interface ConversationAgentRunnerArgs {
+  question: QuestionRecord;
+  material: DeveloperMaterial;
+  /**
+   * The active-path history the model sees, ending with the examinee's new input:
+   * `user`/`assistant` pairs built from completed Turns.
+   */
+  messages: { role: "user" | "assistant"; content: string }[];
+  /** Zero-based Turn index within the Session (including displaced Turns). */
+  turnIndex: number;
+}
+
+/**
+ * The Conversation Agent Under Test: a stateful multi-Turn call rather than the
+ * single-prompt Open-Ended run. Injectable so tests need no provider key.
+ */
+export type ConversationAgentRunner = (args: ConversationAgentRunnerArgs) => Promise<AgentRunResult>;
+
 /** Enqueues a judge job inside the caller's transaction (same-transaction handoff). */
 export interface JudgeDispatcher {
   /**
@@ -41,6 +61,12 @@ export interface EngineOptions {
   clock?: Clock;
   /** Overrides the provider-backed Agent Under Test (tests, G2 replay). */
   agentRunner?: AgentRunner;
+  /** Overrides the provider-backed Conversation Agent Under Test (tests). */
+  conversationAgentRunner?: ConversationAgentRunner;
   /** Overrides the pg-boss judge enqueue (tests, G2 replay). */
   judgeDispatcher?: JudgeDispatcher;
+  /** Overrides the object storage adapter (tests, offline demo). */
+  objectStorage?: ObjectStorage;
+  /** Overrides the malware scanner (tests, offline demo). */
+  malwareScanner?: MalwareScanner;
 }

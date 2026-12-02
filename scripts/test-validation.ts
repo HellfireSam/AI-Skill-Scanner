@@ -59,6 +59,8 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { loadConversationReplays } from "../src/lib/fixtures";
+import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
 import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFingerprint, ValidationRecord } from "../src/lib/types";
@@ -226,11 +228,25 @@ async function main(): Promise<void> {
   const adminCookie = (await createSessionCookie(adminIdentity)).header;
 
   const salesQuestion = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
+  const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
   const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
-  if (!salesQuestion || !financeQuestion || !mcQuestion) throw new Error("The seeded Questions are missing.");
+  if (!salesQuestion || !financeQuestion || !mcQuestion || !conversationQuestion) {
+    throw new Error("The seeded Questions are missing.");
+  }
   const salesMaterial = loadDeveloperMaterial(salesQuestion.key).material;
   const financeMaterial = loadDeveloperMaterial(financeQuestion.key).material;
+  const conversationMaterial = loadDeveloperMaterial(conversationQuestion.key).material;
+  const conversationReplay = (loadConversationReplays() ?? []).find(
+    (replay) => replay.questionKey === conversationQuestion.key,
+  );
+  if (!conversationMaterial || !conversationReplay) throw new Error("The seeded Conversation replay is missing.");
+  const recordedConversationRunner: ConversationAgentRunner = async ({ turnIndex }) => ({
+    agentOutput: conversationReplay.turns[turnIndex] ?? "",
+    tokens: { input: 40, output: 20, total: 60 },
+    agentDurationMs: 100,
+    model: conversationReplay.model,
+  });
   if (!salesMaterial || !financeMaterial) throw new Error("The seeded developer material is missing.");
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");
 
@@ -391,7 +407,7 @@ async function main(): Promise<void> {
       questionKey: financeQuestion.key,
     });
     await registerValidationHandler(boss, logger, {
-      runOptions: { provider: scriptedProvider(), judgeRunner: perfectJudge },
+      runOptions: { provider: scriptedProvider(), judgeRunner: perfectJudge, conversationRunner: recordedConversationRunner },
     });
     const settled = await waitFor(async () => {
       const run = await getValidationById(organizationId, queuedRun.id);
@@ -445,6 +461,47 @@ async function main(): Promise<void> {
       (await getLatestValidation(organizationId, salesQuestion.id))?.status === "passed",
       "the settled run becomes the latest certificate",
     );
+
+    console.log("A queued Conversation run replays the Golden Script and turns the Question Ready");
+    await clearValidationsForQuestion(organizationId, conversationQuestion.id);
+    await expectNotReady(
+      checkReadiness(conversationQuestion, await getLatestValidation(organizationId, conversationQuestion.id)),
+      "without a certificate the Conversation is Not Ready",
+    );
+    const conversationTrigger = await postValidationRoute(requestWith("POST", adminCookie), {
+      params: Promise.resolve({ key: conversationQuestion.key }),
+    });
+    const conversationQueued = await body<{ ok: boolean; status: string; validation: ValidationRecord }>(
+      conversationTrigger,
+    );
+    assert(
+      conversationTrigger.status === 202 && conversationQueued.ok && conversationQueued.status === "queued",
+      "the Conversation Validation is queued, not run in the request",
+    );
+    const conversationSettled = await waitFor(async () => {
+      const run = await getValidationById(organizationId, conversationQueued.validation.id);
+      return run && (run.status === "passed" || run.status === "failed") ? run : null;
+    }, 60_000);
+    assert(conversationSettled?.status === "passed", "the worker replays the Golden Script and the run passes");
+    equal(
+      conversationSettled?.results.length,
+      conversationMaterial.goldenScript?.turns.length ?? -1,
+      "every Golden Script Turn is recorded as a replay case",
+    );
+    assert(
+      conversationSettled?.results.every((result) => Boolean(result.model)) === true,
+      "the replay records the provider model per Turn",
+    );
+    assert(
+      conversationSettled?.harnessVersion === conversationMaterial.harness.version &&
+        conversationSettled?.modelId === conversationMaterial.harness.model.id,
+      "the Conversation certificate stores the harness version and model string",
+    );
+    const conversationReady = checkReadiness(
+      conversationQuestion,
+      await getLatestValidation(organizationId, conversationQuestion.id),
+    );
+    assert(conversationReady.status === "ready", "the passed Golden Script replay makes the Conversation Ready");
 
     console.log("Route guards and clear errors");
     const mcTrigger = await postValidationRoute(requestWith("POST", adminCookie), {

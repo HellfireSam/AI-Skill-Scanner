@@ -1,4 +1,4 @@
-import { DIMENSION_LABELS, type ProficiencyBand, type QuestionType } from "@/lib/types";
+import { DIMENSION_LABELS, QUESTION_TYPE_LABELS, type ProficiencyBand, type QuestionType } from "@/lib/types";
 
 export function Stamp({
   tone = "neutral",
@@ -18,11 +18,11 @@ export function Stamp({
 
 export function TypeMark({ type, multiSelect }: { type: QuestionType; multiSelect?: boolean }) {
   const label =
-    type === "open_ended"
-      ? "Open-ended prompt"
-      : multiSelect
+    type === "multiple_choice"
+      ? multiSelect
         ? "MC · multi-select"
-        : "MC · single-select";
+        : "MC · single-select"
+      : QUESTION_TYPE_LABELS[type];
   return <span className="stamp stamp-neutral">{label}</span>;
 }
 

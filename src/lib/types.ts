@@ -1,4 +1,53 @@
-export type QuestionType = "open_ended" | "multiple_choice";
+export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
+
+/**
+ * Orthogonal per-Question interaction features (architecture doc §2).
+ *
+ * Type answers "what kind of interaction is this"; capabilities answer "what is
+ * enabled". In the pilot only `branching` is usable; the rest exist as
+ * enforcement seams so later phases can switch them on without domain changes.
+ */
+export interface QuestionCapabilities {
+  /** Files sent into the conversation as model input (Phase 4; off in the pilot). */
+  filesIn: boolean;
+  /** Images sent into the conversation as model input (Phase 4; off in the pilot). */
+  imagesIn: boolean;
+  /** Files produced by the Agent Under Test (Phase 4; off in the pilot). */
+  filesOut: boolean;
+  /** Developer-owned Skill packages the agent may invoke (Phase 5; empty in the pilot). */
+  skills: string[];
+  /** Edit and regenerate earlier Turns. The only capability usable in the pilot. */
+  branching: boolean;
+}
+
+export const DEFAULT_CAPABILITIES: QuestionCapabilities = {
+  filesIn: false,
+  imagesIn: false,
+  filesOut: false,
+  skills: [],
+  branching: false,
+};
+
+/** Coerces stored/partial capability JSON into the canonical shape. */
+export function normaliseCapabilities(raw: unknown): QuestionCapabilities {
+  const value = (raw && typeof raw === "object" ? raw : {}) as Partial<QuestionCapabilities>;
+  return {
+    filesIn: value.filesIn === true,
+    imagesIn: value.imagesIn === true,
+    filesOut: value.filesOut === true,
+    skills: Array.isArray(value.skills) ? value.skills.filter((skill) => typeof skill === "string") : [],
+    branching: value.branching === true,
+  };
+}
+
+/** No scoring dimensions apply to a Conversation, so its weights are all zero. */
+export const EMPTY_WEIGHTS: DimensionWeights = {
+  output: 0,
+  prompt: 0,
+  token_efficiency: 0,
+  time_spent: 0,
+  execution_time: 0,
+};
 
 export type Dimension =
   | "output"
@@ -6,6 +55,13 @@ export type Dimension =
   | "token_efficiency"
   | "time_spent"
   | "execution_time";
+
+/** Display names for the three Question Types (shared by admin surfaces). */
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  open_ended: "Open-ended prompt",
+  multiple_choice: "Multiple choice",
+  conversation: "Conversation",
+};
 
 export const DIMENSIONS: Dimension[] = [
   "output",
@@ -63,6 +119,9 @@ export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
     time_spent: 20,
     execution_time: 0,
   },
+  // Conversation Questions are not scored in the pilot (no Dimensions, no band);
+  // the deferred assessment framework will introduce its own vocabulary.
+  conversation: EMPTY_WEIGHTS,
 };
 
 export interface RubricField {
@@ -97,6 +156,7 @@ export interface QuestionRecord {
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
   configHash: string;
   archived: boolean;
   createdAt: string;
@@ -126,6 +186,36 @@ export interface QuestionManifest {
   goldenScript?: string;
 }
 
+/** One examinee input in a Conversation Golden Script replay. */
+export interface ConversationGoldenTurn {
+  input: string;
+  label?: string;
+}
+
+/**
+ * Declared expectations for a Conversation replay. They are about completion and
+ * behaviour within limits — never exact model output, which is non-deterministic.
+ */
+export interface ConversationGoldenExpectations {
+  /** The script runs to completion within the Harness Profile's Turn and token limits. */
+  completeWithinLimits: boolean;
+  /** Tool names the agent must invoke at least once (empty in the pilot: no tools). */
+  requiredToolCalls: string[];
+  /** Artifact kinds the agent must produce (empty in the pilot: no files out). */
+  requiredArtifacts: string[];
+  /** The Submission text the replay declares before finishing; null leaves it absent. */
+  submission: string | null;
+  /** No guardrail verdict may block the replay. */
+  noGuardrailBlock: boolean;
+}
+
+/** The Golden Script: a scripted Conversation replay with declared expectations. */
+export interface ConversationGoldenScript {
+  version: number;
+  turns: ConversationGoldenTurn[];
+  expectations: ConversationGoldenExpectations;
+}
+
 /** The Harness Profile: how the Agent Under Test is configured and limited. */
 export interface HarnessModel {
   id: string;
@@ -141,7 +231,27 @@ export interface HarnessLimits {
   maxSessionTokens: number;
   maxFileBytes: number;
   maxSteps: number;
+  /** Conversation only: maximum characters the Agent Under Test may return in one Turn. */
+  maxOutputChars: number;
+  /** Conversation only: maximum characters in one examinee Turn input. */
+  maxTurnInputChars: number;
+  /** Conversation only: maximum characters in a Submission. */
+  maxSubmissionChars: number;
+  /** Submission attachments: maximum number of files a Submission may carry. */
+  maxFilesPerSubmission: number;
 }
+
+/** Defaults used when a Harness Profile omits an optional limit. */
+export const HARNESS_LIMIT_DEFAULTS = {
+  maxTurns: 20,
+  maxSessionTokens: 100000,
+  maxFileBytes: 10 * 1024 * 1024,
+  maxSteps: 8,
+  maxOutputChars: 16000,
+  maxTurnInputChars: 8000,
+  maxSubmissionChars: 20000,
+  maxFilesPerSubmission: 3,
+} as const;
 
 export interface HarnessProfile {
   version: number;
@@ -163,6 +273,8 @@ export interface DeveloperMaterial {
   materialHash: string;
   dir: string;
   judgePath: string;
+  /** Conversation only: the developer-owned Golden Script replayed during Validation. */
+  goldenScript: ConversationGoldenScript | null;
 }
 
 export interface FieldJudgement {
@@ -275,6 +387,8 @@ export interface ValidationFingerprint {
 export interface SettledValidationResult extends ValidationFingerprint {
   passed: boolean;
   results: ValidationCaseResult[];
+  /** Set when the run failed before or outside per-case results. */
+  error?: string | null;
 }
 
 /** Shown while the worker owns a validation run. */

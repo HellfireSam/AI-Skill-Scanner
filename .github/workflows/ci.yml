@@ -113,6 +113,17 @@ jobs:
       - name: G2 engine fixture parity
         run: npm run test:engine-parity
 
+      # Conversation type, branching tree, guardrail caps, Submission,
+      # unscored evidence Attempts and the SSE API — offline (fixture provider).
+      - name: Conversation engine and SSE test
+        run: npm run test:conversation
+
+      # Attachment uploads: MIME/size/count validation, malware scanning,
+      # content-addressed storage, the S3 SigV4 adapter, signed download URLs and
+      # the Artifact projection rebuild — offline (memory storage, no network).
+      - name: Attachment storage test
+        run: npm run test:storage
+
       # Ready derivation and queued Validation: hashes, model drift, the worker
       # job, route guards and archive behaviour — offline.
       - name: Queued Ready/Validation test

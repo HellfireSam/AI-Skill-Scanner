@@ -4,12 +4,15 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DIMENSION_LABELS,
+  EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
+  QUESTION_TYPE_LABELS,
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
   type QuestionType,
 } from "@/lib/types";
+import { applicableDimensions } from "@/lib/scoring";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
@@ -35,11 +38,6 @@ interface DraftField {
   weight: number;
   dimension: FieldDimension;
 }
-
-const APPLICABLE: Record<QuestionType, (keyof DimensionWeights)[]> = {
-  open_ended: ["output", "prompt", "token_efficiency", "time_spent", "execution_time"],
-  multiple_choice: ["output", "time_spent"],
-};
 
 const WEIGHT_TONES: Record<string, string> = {
   output: "var(--measure)",
@@ -67,7 +65,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const applicable = APPLICABLE[type];
+  const applicable = applicableDimensions(type);
   const correctCount = options.filter((option) => option.isCorrect).length;
   const weightSum = useMemo(
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
@@ -146,7 +144,9 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
               title="Question design"
               subtitle="Admin-owned content. The statement and worked example are shown to the examinee; the pipeline consumes them too."
             />
-            <Stamp tone="neutral">{type === "open_ended" ? "Open-ended" : "Multiple choice"}</Stamp>
+            <Stamp tone="neutral">
+              {QUESTION_TYPE_LABELS[type]}
+            </Stamp>
           </div>
           <div className="plate-body grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">

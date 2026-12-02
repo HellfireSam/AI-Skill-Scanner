@@ -8,7 +8,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 |---|---|---|
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
-| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice and judged Open-Ended** (`test:engine`, `test:engine-parity`); Conversation projections join with #16 |
+| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15) |
@@ -98,6 +98,83 @@ judge is scripted and the queue is never started):
 - **Repeat Count cases (9):** every frozen aggregation case is replayed through
   the engine aggregation and matches the oracle byte-for-byte.
 
+## Conversation engine, branching and SSE
+
+```bash
+npm run test:conversation
+```
+
+A real-Postgres, scripted-clock suite with **no provider key, network, Python or sleeping** (the
+Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fixture):
+
+- **Type and readiness:** the seeded Conversation Question has a valid Harness Profile (with a
+  system prompt) and Golden Script, branches on, and the other Capabilities present but off; the
+  seeded Session snapshots the harness version, provider model id and effective Turn cap.
+- **Branching tree:** Turns record a parent link and one active root-to-leaf chain; editing an
+  earlier Turn and regenerating a Turn create retained siblings, move the active chain, keep the
+  displaced subtree in the Event log and record `branch_created`; the capability gate refuses
+  branching when it is off for the Session; the edit/regenerate HTTP path is covered too.
+- **Concurrency and capabilities:** two overlapping Turn submissions leave one winner and return
+  `409 TURN_CONFLICT` to the loser instead of silently branching; an admin authors a Conversation
+  through `POST /api/questions` with `capabilities.branching` and reads it back.
+- **Idempotency:** a retried Turn with the same client request id creates no duplicate Turn and
+  appends no Event.
+- **Caps:** the Harness Profile Turn cap, session-token cap (with an 80% warning), per-Turn
+  output-token cap and per-Turn output-character cap block with `423 GUARDRAIL_BLOCKED` and
+  recorded `guardrail_verdict` Events; an oversized or over-budget reply never enters the
+  transcript.
+- **Branching limits:** editing or regenerating a Turn that is no longer on the active path is
+  rejected with a clear error instead of appending a Turn that can never become active.
+- **Submission and evidence:** revisions are Events, the last revision at finish wins, a
+  Submission-less finish is refused, and the finished Attempt is `unscored` with no score or band
+  but a frozen evidence JSON (active path, displaced Turns, per-Turn tokens and latency,
+  Submission, guardrail verdicts, harness/config/model provenance, start/end timestamps).
+- **Expiry and previews:** an expired Conversation with Turns and a Submission is an unscored
+  Attempt; an expired one with no Submission is abandoned; a Preview Session persists and never
+  becomes an Attempt.
+- **SSE API:** `GET /api/sessions/<id>/events` returns `text/event-stream`, each frame's `id` is the
+  Event sequence and `event` name is the Event kind, both `?after=` and the `Last-Event-ID` header
+  resume exactly after a sequence number, no Event is replayed, and the stream closes once the
+  Session is terminal; the turn/submission/finish routes and the 401/403 boundary are covered end
+  to end.
+- **G3:** the Conversation projection (Turn tree, Submission, unscored Attempt evidence) rebuilds
+  from the Event log to identical state.
+
+## Artifact uploads, storage and signed links
+
+```bash
+npm run test:storage
+```
+
+A real-Postgres suite with **no provider key, public network or Python**
+(`OBJECT_STORAGE=memory`, `MALWARE_SCANNER=deterministic`, local stubs for S3 and
+clamd):
+
+- **Validation:** extension + declared MIME + magic bytes agree for PDF, DOCX,
+  XLSX, CSV, TXT, MD, JSON, PNG and JPEG; unsupported types, MIME/magic mismatches,
+  empty files, invalid JSON and oversize files are rejected with machine-readable
+  codes.
+- **Scanner port:** the deterministic scanner passes clean files, detects the EICAR
+  test signature and simulates an outage; the ClamAV INSTREAM client is proven
+  against a local clamd stub for OK, FOUND and unexpected replies (an unexpected
+  reply is an error, never a pass).
+- **Storage:** the S3-compatible adapter issues SigV4 PUT/GET/DELETE to a local
+  HTTP stub — authorization header and payload hash are checked, the object round
+  trips, a missing key reads as null, and credentials never appear in the URL.
+- **Engine path:** a clean upload is content-addressed, recorded in the Artifact
+  projection and as an `artifact_added` Event; identical bytes in the same Session
+  deduplicate, identical bytes in another Session share one storage object; an
+  infected or unscannable upload is blocked before any row or Event exists.
+- **HTTP boundary:** authenticated multipart upload (401 unauthenticated, 403 for a
+  colleague) returns Metadata plus a signed `downloadUrl`; the URL streams the
+  bytes and MIME type without a cookie, while a tampered or expired signature is
+  refused with 403; listing a Session's Artifacts returns fresh signed URLs.
+- **Submission and evidence:** a clean Artifact attaches to the Submission, unknown
+  ids and foreign Sessions are refused, and a file-only Submission satisfies the
+  Conversation finish rule; the Attempt evidence keeps the artifact ids.
+- **G3:** the Artifact projection rebuilds from the Event log with identical ids
+  and content hashes, and the chain still verifies.
+
 ## Session Engine and G3 projection rebuild
 
 ```bash
@@ -169,7 +246,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 4 Questions, 2 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, scored, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, scored, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -313,7 +390,7 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
-      → test:engine → test:engine-parity → test:queue → test:auth → test:judge
+      → test:engine → test:engine-parity → test:conversation → test:storage → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the

@@ -8,7 +8,7 @@ import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui
 
 interface Props {
   questionKey: string;
-  questionType: "open_ended" | "multiple_choice";
+  questionType: "open_ended" | "multiple_choice" | "conversation";
   structuralOk: boolean;
   structuralReason: string;
   status: "ready" | "not_ready";
@@ -131,7 +131,11 @@ export function ValidatePanel({
       <div className="plate-head">
         <SectionHeading
           title="Validation certificate"
-          subtitle="Ready is gated by a stored golden-answer validation for the current configuration, harness and model."
+          subtitle={
+            questionType === "conversation"
+              ? "Ready is gated by a stored Golden Script replay for the current configuration, harness and model."
+              : "Ready is gated by a stored golden-answer validation for the current configuration, harness and model."
+          }
         />
         <StatusStamp status={servedStatus} reason={servedReason} />
       </div>
@@ -150,9 +154,9 @@ export function ValidatePanel({
           <>
             <div className="note">
               <span className="note-title">What validation does</span>
-              Replays the developer-owned golden answer through the Harness Profile and Judging Pipeline on every test
-              case, requiring full marks on every rubric field. It runs as a background worker job and makes real model
-              calls.
+              {questionType === "conversation"
+                ? "Replays the developer-owned Golden Script through the Harness Profile, checking its declared expectations (completion within limits, required tool calls and Artifacts, an accepted Submission, no guardrail block). It runs as a background worker job and makes real model calls."
+                : "Replays the developer-owned golden answer through the Harness Profile and Judging Pipeline on every test case, requiring full marks on every rubric field. It runs as a background worker job and makes real model calls."}
             </div>
 
             {!structuralOk ? (

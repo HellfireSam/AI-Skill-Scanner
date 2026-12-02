@@ -16,6 +16,9 @@ import { getDb } from "./db/client";
 import { validations } from "./db/schema";
 import { computeConfigHash, insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
+import { evaluateConversationGoldenScript } from "./conversation-validation";
+import { defaultConversationAgentRunner } from "./engine/defaults";
+import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
 import { aggregateFields, fieldResultsFor } from "./scoring";
 import { allFieldsFullMarks } from "./scoring";
@@ -34,6 +37,8 @@ export class ValidationError extends Error {}
 export interface ValidationRunOptions {
   provider?: Provider;
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
+  /** Conversation only: the Agent Under Test seam used to replay the Golden Script. */
+  conversationRunner?: ConversationAgentRunner;
 }
 
 export type ValidationOutcome = SettledValidationResult;
@@ -52,6 +57,22 @@ export async function evaluateQuestionPipeline(
     throw new ValidationError(gate.reason);
   }
   const material = gate.material;
+  if (question.type === "conversation") {
+    // The Conversation ready check is a Golden Script replay, not a Golden Answer
+    // judge run: same queue/job/fingerprints, different pipeline (ADR-0011).
+    const outcome = await evaluateConversationGoldenScript(question, material, {
+      conversationRunner: options.conversationRunner ?? defaultConversationAgentRunner,
+    });
+    return {
+      passed: outcome.passed,
+      results: outcome.results,
+      configHash: outcome.configHash,
+      materialHash: outcome.materialHash,
+      harnessVersion: outcome.harnessVersion,
+      modelId: outcome.modelId,
+      error: outcome.error ?? null,
+    };
+  }
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
   const results: ValidationCaseResult[] = [];

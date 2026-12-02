@@ -7,11 +7,12 @@
  * and by the projection rebuild.
  */
 
-import { and, asc, eq, isNotNull, lt, sql } from "drizzle-orm";
-import { attempts, questions, sessions, turns } from "../db/schema";
-import type { AttemptRow, SessionRow, TurnRow } from "../db/schema";
+import { and, asc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
+import { artifacts, attempts, events, questions, sessions, turns } from "../db/schema";
+import type { ArtifactRow, AttemptRow, SessionRow, TurnRow } from "../db/schema";
 import type { QuestionType } from "../types";
-import type { SessionSnapshot } from "./types";
+import { submissionColumns } from "./submission";
+import type { ArtifactSnapshot, SessionEvent, SessionSnapshot } from "./types";
 import type { Executor } from "./db";
 
 export interface SessionRowWithQuestion {
@@ -130,6 +131,9 @@ export async function insertSessionProjection(
       rubricSnapshot: snapshot.rubricSnapshot,
       judgeStatus: snapshot.judgeStatus,
       judgeError: snapshot.judgeError,
+      ...(snapshot.submission
+        ? submissionColumns(snapshot.submission)
+        : { submissionText: null, submissionArtifactIds: "[]", submissionUpdatedAt: null }),
       timeLimitSeconds: snapshot.timeLimitSeconds,
       startedAt: snapshot.startedAt,
       endedAt: snapshot.endedAt,
@@ -156,6 +160,9 @@ export type SessionProjectionPatch = Partial<
     | "rubricSnapshot"
     | "judgeStatus"
     | "judgeError"
+    | "submissionText"
+    | "submissionArtifactIds"
+    | "submissionUpdatedAt"
     | "timeLimitSeconds"
     | "startedAt"
     | "endedAt"
@@ -177,6 +184,58 @@ export async function updateSessionProjection(
     .where(and(eq(sessions.organizationId, organizationId), eq(sessions.id, sessionId)));
 }
 
+export async function listArtifacts(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+): Promise<ArtifactRow[]> {
+  return executor
+    .select()
+    .from(artifacts)
+    .where(and(eq(artifacts.organizationId, organizationId), eq(artifacts.sessionId, sessionId)))
+    .orderBy(asc(artifacts.id));
+}
+
+export async function insertArtifact(
+  executor: Executor,
+  values: typeof artifacts.$inferInsert,
+): Promise<ArtifactRow> {
+  const [row] = await executor.insert(artifacts).values(values).returning();
+  return row;
+}
+
+export async function findArtifactById(
+  executor: Executor,
+  organizationId: number,
+  artifactId: number,
+): Promise<ArtifactRow | null> {
+  const rows = await executor
+    .select()
+    .from(artifacts)
+    .where(and(eq(artifacts.organizationId, organizationId), eq(artifacts.id, artifactId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export function artifactRowToSnapshot(row: ArtifactRow): ArtifactSnapshot {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    sessionId: row.sessionId,
+    questionId: row.questionId,
+    employeeId: row.employeeId,
+    kind: row.kind as ArtifactSnapshot["kind"],
+    filename: row.filename,
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    contentHash: row.contentHash,
+    storageKey: row.storageKey,
+    scanStatus: row.scanStatus as ArtifactSnapshot["scanStatus"],
+    scanDetail: row.scanDetail,
+    createdAt: new Date(row.createdAt).toISOString(),
+  };
+}
+
 export async function listTurns(executor: Executor, organizationId: number, sessionId: number): Promise<TurnRow[]> {
   return executor
     .select()
@@ -188,6 +247,59 @@ export async function listTurns(executor: Executor, organizationId: number, sess
 export async function insertTurn(executor: Executor, values: typeof turns.$inferInsert): Promise<TurnRow> {
   const [row] = await executor.insert(turns).values(values).returning();
   return row;
+}
+
+/** Idempotent Turn submission: the Turn already recorded for this client request id. */
+export async function findTurnByClientRequestId(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  clientRequestId: string,
+): Promise<TurnRow | null> {
+  const rows = await executor
+    .select()
+    .from(turns)
+    .where(
+      and(
+        eq(turns.organizationId, organizationId),
+        eq(turns.sessionId, sessionId),
+        eq(turns.clientRequestId, clientRequestId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Events after a sequence number, for the SSE tail and resume. */
+export async function listSessionEventsAfter(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  afterSeq: number,
+): Promise<SessionEvent[]> {
+  const rows = await executor
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        gt(events.seq, afterSeq),
+      ),
+    )
+    .orderBy(asc(events.seq));
+  return rows.map((row) => ({
+    id: row.id,
+    organizationId: row.organizationId,
+    sessionId: row.sessionId,
+    seq: row.seq,
+    kind: row.kind as SessionEvent["kind"],
+    actor: row.actor as SessionEvent["actor"],
+    payload: JSON.parse(row.payloadJson) as Record<string, unknown>,
+    prevHash: row.prevHash,
+    hash: row.hash,
+    createdAt: row.createdAt,
+  }));
 }
 
 /** Sessions whose judge result never landed (worker crash, hard timeout). */
@@ -311,6 +423,7 @@ export async function deleteSessionProjections(
     .delete(attempts)
     .where(and(eq(attempts.organizationId, organizationId), eq(attempts.sessionId, sessionId)));
   await executor.delete(turns).where(and(eq(turns.organizationId, organizationId), eq(turns.sessionId, sessionId)));
+  await executor.delete(artifacts).where(and(eq(artifacts.organizationId, organizationId), eq(artifacts.sessionId, sessionId)));
 }
 
 /**

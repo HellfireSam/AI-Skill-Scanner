@@ -298,7 +298,12 @@ async function main(): Promise<void> {
   );
 
   console.log("tampering and operational endpoints");
-  const tampered = admin.replace(/.$/, (character) => (character === "a" ? "b" : "a"));
+  // Flip a character in the middle of the token: the last base64url character of
+  // a JWT can carry only padding bits, so changing it is not guaranteed to
+  // change the decoded signature (a flaky tamper test).
+  const tamperAt = Math.floor(admin.length / 2);
+  const tampered =
+    admin.slice(0, tamperAt) + (admin[tamperAt] === "a" ? "b" : "a") + admin.slice(tamperAt + 1);
   const tamperedSession = await sessionRoute(new Request(`${BASE}/api/session`, { headers: { cookie: tampered } }));
   assert(tamperedSession.status === 401, "a tampered session cookie is rejected");
   const health = await healthRoute();

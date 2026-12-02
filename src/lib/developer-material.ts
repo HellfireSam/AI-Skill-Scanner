@@ -22,7 +22,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256 } from "./hash";
+import { HARNESS_LIMIT_DEFAULTS } from "./types";
 import type {
+  ConversationGoldenScript,
+  ConversationGoldenTurn,
   DeveloperMaterial,
   DeveloperTestCase,
   HarnessLimits,
@@ -86,8 +89,9 @@ function resolveTestCase(raw: unknown, index: number, dir: string): DeveloperTes
         ? readText(path.join(dir, String(tc.goldenAnswerFile)), `testCases[${index}].goldenAnswerFile`)
         : null;
   if (!input) throw new Error(`testCases[${index}] needs "input" or "inputFile".`);
-  if (!goldenAnswer) throw new Error(`testCases[${index}] needs "goldenAnswer" or "goldenAnswerFile".`);
-  return { id, label, input, goldenAnswer };
+  // Conversation Test Cases carry no Golden Answer (the Golden Script defines the
+  // replay); Open-Ended readiness rejects an empty Golden Answer explicitly.
+  return { id, label, input, goldenAnswer: goldenAnswer ?? "" };
 }
 
 function parseManifest(key: string, dir: string): QuestionManifest {
@@ -172,11 +176,15 @@ function parseHarness(dir: string): { harness: HarnessProfile; raw: string } {
     return value;
   };
   const limits: HarnessLimits = {
-    maxTurns: limit("maxTurns", 20),
+    maxTurns: limit("maxTurns", HARNESS_LIMIT_DEFAULTS.maxTurns),
     maxTokensPerTurn: limit("maxTokensPerTurn", model.maxTokens),
-    maxSessionTokens: limit("maxSessionTokens", 100000),
-    maxFileBytes: limit("maxFileBytes", 10 * 1024 * 1024),
-    maxSteps: limit("maxSteps", 8),
+    maxSessionTokens: limit("maxSessionTokens", HARNESS_LIMIT_DEFAULTS.maxSessionTokens),
+    maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
+    maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
+    maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),
+    maxTurnInputChars: limit("maxTurnInputChars", HARNESS_LIMIT_DEFAULTS.maxTurnInputChars),
+    maxSubmissionChars: limit("maxSubmissionChars", HARNESS_LIMIT_DEFAULTS.maxSubmissionChars),
+    maxFilesPerSubmission: limit("maxFilesPerSubmission", HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission),
   };
 
   if (parsed.systemPrompt !== null && parsed.systemPrompt !== undefined && typeof parsed.systemPrompt !== "string") {
@@ -239,20 +247,77 @@ function hashSharedHelpers(): string {
   return hash;
 }
 
+/** Parses and validates a Conversation Golden Script. */
+function parseGoldenScript(file: string): ConversationGoldenScript {
+  const raw = readText(file, "golden-script.json");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`golden-script.json is not valid JSON (${(error as Error).message}).`);
+  }
+  if (!parsed || typeof parsed !== "object") throw new Error("golden-script.json must be an object.");
+  const record = parsed as Record<string, unknown>;
+  if (typeof record.version !== "number") throw new Error('golden-script: "version" must be a number.');
+  if (!Array.isArray(record.turns) || record.turns.length === 0) {
+    throw new Error('golden-script: "turns" must be a non-empty array.');
+  }
+  const turns = record.turns.map((entry, index) => {
+    if (!entry || typeof entry !== "object") throw new Error(`golden-script.turns[${index}] must be an object.`);
+    const row = entry as Record<string, unknown>;
+    const input = stringField(row.input, `golden-script.turns[${index}].input`);
+    const turn: ConversationGoldenTurn = { input };
+    if (typeof row.label === "string" && row.label.trim() !== "") turn.label = row.label;
+    return turn;
+  });
+  const expectationsRaw = record.expectations;
+  if (!expectationsRaw || typeof expectationsRaw !== "object") {
+    throw new Error('golden-script: "expectations" must be an object.');
+  }
+  const exp = expectationsRaw as Record<string, unknown>;
+  const stringArray = (value: unknown, label: string): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+      throw new Error(`golden-script.expectations.${label} must be an array of strings.`);
+    }
+    return value as string[];
+  };
+  if (exp.submission !== undefined && exp.submission !== null && typeof exp.submission !== "string") {
+    throw new Error("golden-script.expectations.submission must be a string or null.");
+  }
+  return {
+    version: record.version,
+    turns,
+    expectations: {
+      completeWithinLimits: exp.completeWithinLimits !== false,
+      requiredToolCalls: stringArray(exp.requiredToolCalls, "requiredToolCalls"),
+      requiredArtifacts: stringArray(exp.requiredArtifacts, "requiredArtifacts"),
+      submission: typeof exp.submission === "string" ? exp.submission : null,
+      noGuardrailBlock: exp.noGuardrailBlock !== false,
+    },
+  };
+}
+
 function parseMaterial(key: string, dir: string): DeveloperMaterial {
   const manifest = parseManifest(key, dir);
   const { harness, raw: harnessRaw } = parseHarness(dir);
   const judgeFile = path.join(dir, "judge.py");
-  const goldenScriptFile = path.join(dir, "golden-script.json");
+  const goldenScriptFile = manifest.goldenScript
+    ? path.join(dir, manifest.goldenScript)
+    : path.join(dir, "golden-script.json");
   const hasJudge = fs.existsSync(judgeFile);
-  const hasGoldenScript = fs.existsSync(goldenScriptFile) || Boolean(manifest.goldenScript);
+  const hasGoldenScript = fs.existsSync(goldenScriptFile);
   if (!hasJudge && !hasGoldenScript) {
     throw new Error("missing judge.py (Open-Ended) or golden-script.json (Conversation).");
   }
+  if (manifest.goldenScript && !hasGoldenScript) {
+    throw new Error(`manifest "goldenScript" points at a missing file: ${manifest.goldenScript}`);
+  }
+  const goldenScript = hasGoldenScript ? parseGoldenScript(goldenScriptFile) : null;
   const judgedMaterial = [
     fs.readFileSync(path.join(dir, "manifest.json"), "utf8"),
     hasJudge ? fs.readFileSync(judgeFile, "utf8") : "",
-    hasGoldenScript && fs.existsSync(goldenScriptFile) ? fs.readFileSync(goldenScriptFile, "utf8") : "",
+    hasGoldenScript ? fs.readFileSync(goldenScriptFile, "utf8") : "",
     hashCases(dir),
     hashSharedHelpers(),
   ].join("\n---\n");
@@ -263,6 +328,7 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
     materialHash: sha256(judgedMaterial),
     dir,
     judgePath: hasJudge ? judgeFile : "",
+    goldenScript,
   };
 }
 

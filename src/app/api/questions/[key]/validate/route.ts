@@ -37,7 +37,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
   const { key } = await context.params;
   const question = await getQuestionByKey(organizationId, key);
   if (!question) return errorResponse("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type !== "open_ended") {
+  if (question.type !== "open_ended" && question.type !== "conversation") {
     return errorResponse(
       "VALIDATION_NOT_APPLICABLE",
       "Multiple Choice questions are scored by answer key and need no pipeline validation.",

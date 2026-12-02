@@ -19,6 +19,12 @@
  */
 
 import { getDb } from "../db/client";
+import crypto from "node:crypto";
+import { validateArtifactUpload } from "../artifact-validation";
+import { getMalwareScanner } from "../scanner";
+import type { MalwareScanner } from "../scanner/types";
+import { getObjectStorage } from "../storage";
+import type { ObjectStorage } from "../storage/types";
 import { loadDeveloperMaterial } from "../developer-material";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobData, JudgeJobMetadata } from "../queue/judge";
@@ -26,30 +32,36 @@ import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
 import { getLatestValidation, getEmployeeById, getQuestionByKey } from "../repository";
 import { checkReadiness } from "../readiness";
 import { bandOf, clamp } from "../scoring";
-import type {
-  AttemptRunResult,
-  DeveloperMaterial,
-  EvaluationResult,
-  QuestionRecord,
-  TokenUsage,
-} from "../types";
+import { DEFAULT_CAPABILITIES, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
   buildRubricSnapshot,
   decodeSelectedOptionIds,
   scoringAttemptInsertValues,
   scoringColumns,
+  unscoredAttemptInsertValues,
 } from "./attempts";
-import { defaultAgentRunner } from "./defaults";
+import {
+  activePathTurns,
+  buildConversationEvidence,
+  pathToTurn,
+  totalSessionTokens,
+} from "./conversation";
+import { defaultAgentRunner, defaultConversationAgentRunner } from "./defaults";
 import { decodeAgentRuns, decodeTokens, decodeWarnings } from "./turn-evidence";
 import { appendSessionEvents, listSessionEvents, verifyEventChain } from "./event-store";
 import {
-  defaultGuardrailChain,
   firstBlockingVerdict,
+  guardrailChainFor,
+  outputCapVerdict,
   runGuardrailChain,
+  sessionTokenWarning,
+  turnTokenCapVerdict,
   type GuardrailVerdict,
 } from "./guardrails";
+import { submissionColumns } from "./submission";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
+import type { Executor } from "./db";
 import type { EngineOptions } from "./ports";
 import {
   attemptRowToSnapshot,
@@ -64,9 +76,15 @@ import {
   findAttemptBySession,
   findSession,
   findSessionWithQuestion,
+  artifactRowToSnapshot,
+  findArtifactById,
+  findTurnByClientRequestId,
+  insertArtifact,
   insertAttempt,
   insertSession,
   insertTurn,
+  listArtifacts,
+  listSessionEventsAfter,
   listTurns,
   listStalePendingSessions,
   lockSessionRow,
@@ -81,7 +99,10 @@ import {
   type AgentRunEvidence,
   type AttemptSnapshot,
   type Clock,
+  type ConversationEvidence,
   type SessionAccess,
+  type ArtifactSnapshot,
+  type SessionArtifactState,
   type SessionAttemptState,
   type SessionEvent,
   type SessionSnapshot,
@@ -90,19 +111,23 @@ import {
   type SessionTurnState,
   type StartSessionInput,
   type StrategyOutcome,
+  type SubmissionSnapshot,
   type SubmitTurnInput,
   type TurnSnapshot,
+  type UploadedArtifactInput,
+  type UpdateSubmissionInput,
 } from "./types";
 
 export * from "./types";
 export { rebuildSessionProjections, getSessionProjectionSnapshot } from "./projections";
 export { verifyEventChain } from "./event-store";
 export { getStrategy } from "./strategies";
-export type { EngineOptions, AgentRunner, JudgeDispatcher } from "./ports";
+export type { EngineOptions, AgentRunner, ConversationAgentRunner, JudgeDispatcher } from "./ports";
 
 interface ResolvedOptions {
   clock: Clock;
   agentRunner: typeof defaultAgentRunner;
+  conversationRunner: typeof defaultConversationAgentRunner;
   judgeDispatcher: typeof defaultJudgeDispatcher;
 }
 
@@ -110,6 +135,7 @@ function resolveOptions(options: EngineOptions): ResolvedOptions {
   return {
     clock: options.clock ?? defaultClock,
     agentRunner: options.agentRunner ?? defaultAgentRunner,
+    conversationRunner: options.conversationAgentRunner ?? defaultConversationAgentRunner,
     judgeDispatcher: options.judgeDispatcher ?? defaultJudgeDispatcher,
   };
 }
@@ -135,15 +161,96 @@ function inactiveSessionError(session: { status: string } | null): SessionEngine
 }
 
 function materialFor(question: QuestionRecord): DeveloperMaterial | null {
-  if (question.type !== "open_ended") return null;
+  // Multiple Choice Selection has no agent and no developer material.
+  if (question.type === "multiple_choice") return null;
   const { material, error } = loadDeveloperMaterial(question.key);
   if (!material) {
     throw new SessionEngineError(
       "NOT_READY",
-      `Developer material unavailable for this Open-Ended Question: ${error ?? "not found"}.`,
+      `Developer material unavailable for this ${question.type === "conversation" ? "Conversation" : "Open-Ended"} Question: ${error ?? "not found"}.`,
     );
   }
   return material;
+}
+
+/**
+ * Per-Session interaction rules snapshotted at start (ADR-0020): the capabilities
+ * and effective Turn cap in force when the Session opened. Like the rubric
+ * snapshot, a later config change does not retroactively alter an in-flight Session.
+ */
+interface SessionInteractionRules {
+  capabilities: QuestionRecord["capabilities"];
+  maxTurns: number;
+}
+
+function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules {
+  // Fail closed: a Session with an unreadable snapshot gets no optional interaction
+  // features and a single Turn, rather than an unbounded cap from missing data.
+  const fallback: SessionInteractionRules = { capabilities: DEFAULT_CAPABILITIES, maxTurns: 1 };
+  if (!session.rubricSnapshot) return fallback;
+  try {
+    const parsed = JSON.parse(session.rubricSnapshot) as {
+      capabilities?: QuestionRecord["capabilities"];
+      maxTurns?: number | null;
+    };
+    return {
+      capabilities: parsed.capabilities ?? fallback.capabilities,
+      maxTurns: typeof parsed.maxTurns === "number" ? parsed.maxTurns : fallback.maxTurns,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function sha256Bytes(bytes: Uint8Array): string {
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Content-addressed object key: identical bytes share one object per tenant. */
+function artifactStorageKey(organizationId: number, contentHash: string): string {
+  return `org/${organizationId}/artifacts/${contentHash}`;
+}
+
+/** Conversation caps its Session on the Harness Profile; Open-Ended uses the manifest budget. */
+function tokenBudgetFor(question: QuestionRecord, material: DeveloperMaterial | null): number | null {
+  if (!material) return null;
+  if (question.type === "conversation") return material.harness.limits.maxSessionTokens;
+  return material.manifest.tokenBudget;
+}
+
+/** A Conversation Submission exists when the examinee has declared one, even if empty. */
+function submissionHasContent(submission: SubmissionSnapshot | null): boolean {
+  if (!submission) return false;
+  return submission.text.trim().length > 0 || submission.artifactIds.length > 0;
+}
+
+/** Records an abandoned Session: no Attempt, terminal Event, ended timestamp. */
+async function abandonSession(
+  tx: Executor,
+  organizationId: number,
+  sessionId: number,
+  now: string,
+  reason: string,
+): Promise<void> {
+  await updateSessionProjection(tx, organizationId, sessionId, {
+    status: "abandoned",
+    endedAt: now,
+    resultJson: null,
+    judgeStatus: null,
+    judgeError: null,
+  });
+  await appendSessionEvents(tx, {
+    organizationId,
+    sessionId,
+    actor: "system",
+    createdAt: now,
+    events: [
+      {
+        kind: "session_expired",
+        payload: { status: "abandoned", reason, endedAt: now, resultJson: null, attempt: null },
+      },
+    ],
+  });
 }
 
 /**
@@ -196,9 +303,10 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
   const db = getDb();
   const row = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const [turnRows, attemptRow] = await Promise.all([
+  const [turnRows, attemptRow, artifactRows] = await Promise.all([
     listTurns(db, organizationId, sessionId),
     findAttemptBySession(db, organizationId, sessionId),
+    listArtifacts(db, organizationId, sessionId),
   ]);
   const resultJson = row.session.resultJson ?? attemptRow?.resultJson ?? null;
   const result = resultJson ? (JSON.parse(resultJson) as EvaluationResult) : null;
@@ -212,6 +320,10 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         error: attemptRow.error,
       }
     : null;
+  const turnSnapshots = turnRows.map(turnRowToSnapshot);
+  const activePath = activePathTurns(turnSnapshots);
+  const sessionSnapshot = sessionRowToSnapshot(row.session);
+  const rules = interactionRulesFor(sessionSnapshot);
   return {
     id: row.session.id,
     organizationId: row.session.organizationId,
@@ -231,14 +343,15 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     startedAt: toIso(row.session.startedAt) as string,
     endedAt: toIso(row.session.endedAt),
     lastEventSeq: row.session.lastEventSeq,
-    turns: turnRows.map(
+    capabilities: rules.capabilities,
+    turns: turnSnapshots.map(
       (turn): SessionTurnState => ({
         id: turn.id,
         seq: turn.seq,
         parentTurnId: turn.parentTurnId,
         examineeInput: turn.examineeInput,
         selectedOptionIds: decodeSelectedOptionIds(turn.selectedOptions),
-        status: turn.status as SessionTurnState["status"],
+        status: turn.status,
         timeSpentMs: turn.timeSpentMs,
         agentOutput: turn.agentOutput,
         tokens: decodeTokens(turn.tokensJson),
@@ -246,10 +359,22 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         modelId: turn.modelId,
         judgeDurationMs: turn.judgeDurationMs,
         warnings: decodeWarnings(turn.warningsJson),
-        createdAt: toIso(turn.createdAt) as string,
-        completedAt: toIso(turn.completedAt),
+        createdAt: turn.createdAt,
+        completedAt: turn.completedAt,
       }),
     ),
+    activePathTurnIds: activePath.map((turn) => turn.id),
+    activeTurnId: activePath.at(-1)?.id ?? null,
+    maxTurns: rules.maxTurns,
+    submission: sessionSnapshot.submission,
+    artifacts: artifactRows.map((artifact) => ({
+      id: artifact.id,
+      filename: artifact.filename,
+      mimeType: artifact.mimeType,
+      sizeBytes: artifact.sizeBytes,
+      scanStatus: artifact.scanStatus as SessionArtifactState["scanStatus"],
+      createdAt: toIso(artifact.createdAt) as string,
+    })),
     result,
     attempt,
     scoring: attempt?.status === "scoring" || (attempt === null && row.session.judgeStatus === "pending"),
@@ -308,11 +433,15 @@ export async function startSession(
 
   const material = readiness.material;
   const start = await strategy.start({ question, material });
-  const rubricSnapshot = buildRubricSnapshot(question, {
-    materialHash: material?.materialHash ?? null,
-    harnessVersion: start.harnessVersion,
-    modelId: start.modelId,
-  });
+  const rubricSnapshot = buildRubricSnapshot(
+    question,
+    {
+      materialHash: material?.materialHash ?? null,
+      harnessVersion: start.harnessVersion,
+      modelId: start.modelId,
+    },
+    { maxTurns: strategy.maxTurns({ question, material }) },
+  );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");
   let createdId: number;
   try {
@@ -327,11 +456,14 @@ export async function startSession(
         configHash: question.configHash,
         materialHash: material?.materialHash ?? null,
         modelId: start.modelId,
-        tokenBudget: material?.manifest.tokenBudget ?? null,
+        tokenBudget: tokenBudgetFor(question, material),
         executionBudgetMs: material?.manifest.executionBudgetMs ?? null,
         rubricSnapshot,
         judgeStatus: null,
         judgeError: null,
+        submissionText: null,
+        submissionArtifactIds: "[]",
+        submissionUpdatedAt: null,
         timeLimitSeconds: question.timeLimitSeconds,
         startedAt: now,
         endedAt: null,
@@ -366,10 +498,10 @@ export async function startSession(
 export async function submitTurn(
   organizationId: number,
   sessionId: number,
-  input: SubmitTurnInput,
+  rawInput: SubmitTurnInput,
   options: EngineOptions = {},
 ): Promise<SessionState> {
-  const { clock, agentRunner } = resolveOptions(options);
+  const { clock, agentRunner, conversationRunner } = resolveOptions(options);
   const now = clock();
   await expireIfDue(organizationId, sessionId, options);
   const db = getDb();
@@ -380,16 +512,67 @@ export async function submitTurn(
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   const strategy = getStrategy(question.type);
   const material = materialFor(question);
-
   const session = sessionRowToSnapshot(sessionRow.session);
-  const preflightTurns = (await listTurns(db, organizationId, sessionId)).map(turnRowToSnapshot);
+  const rules = interactionRulesFor(session);
+  const maxTurns = rules.maxTurns;
+
+  const turns = (await listTurns(db, organizationId, sessionId)).map(turnRowToSnapshot);
+  const clientRequestId = rawInput.clientRequestId ?? null;
+
+  // Idempotent Turn submission: a retry with the same client request id returns
+  // the Session as it stands (the unique index is the concurrency safety net).
+  if (clientRequestId) {
+    const existing = await findTurnByClientRequestId(db, organizationId, sessionId, clientRequestId);
+    if (existing) return loadSessionState(organizationId, sessionId);
+  }
+
+  let input: SubmitTurnInput = { ...rawInput, clientRequestId };
+  let branch: { reason: "edit" | "regenerate"; displacedTurnId: number } | null = null;
+  let parentTurnId = activePathTurns(turns).at(-1)?.id ?? null;
+  if (input.regenerateTurnId !== undefined || input.editTurnId !== undefined) {
+    if (question.type !== "conversation") {
+      throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions can branch.");
+    }
+    if (!rules.capabilities.branching) {
+      throw new SessionEngineError(
+        "BRANCHING_DISABLED",
+        "This Question does not allow editing or regenerating Turns.",
+      );
+    }
+    if (input.regenerateTurnId !== undefined && input.editTurnId !== undefined) {
+      throw new SessionEngineError("INVALID_INPUT", "Send either editTurnId or regenerateTurnId, not both.");
+    }
+    const regenerate = input.regenerateTurnId !== undefined;
+    const targetId = regenerate ? (input.regenerateTurnId as number) : (input.editTurnId as number);
+    const target = turns.find((turn) => turn.id === targetId) ?? null;
+    if (!target) {
+      throw new SessionEngineError("INVALID_INPUT", "That Turn is not part of this Session.");
+    }
+    // Branching from a displaced Turn would append into an inactive subtree and
+    // never appear in the active transcript; the pilot has no branch navigation,
+    // so only the active path can be edited or regenerated.
+    if (!activePathTurns(turns).some((turn) => turn.id === target.id)) {
+      throw new SessionEngineError(
+        "INVALID_INPUT",
+        "That Turn is not on the active transcript; only the active path can be edited or regenerated.",
+        { turnId: target.id },
+      );
+    }
+    branch = { reason: regenerate ? "regenerate" : "edit", displacedTurnId: target.id };
+    parentTurnId = target.parentTurnId;
+    if (regenerate) input = { ...input, examineeInput: target.examineeInput };
+  }
+  // The Agent Under Test replays the history that the new Turn actually hangs
+  // under: the active chain for an append, the target's chain for an edit.
+  const history = pathToTurn(turns, parentTurnId);
+
   const timeSpentMs = clampTimeSpent(session.startedAt, now, session.timeLimitSeconds, input.timeSpentMs);
-  const preflightVerdicts = runGuardrailChain(defaultGuardrailChain, {
+  const preflightVerdicts = runGuardrailChain(guardrailChainFor(question), {
     question,
     session,
-    turns: preflightTurns,
+    turns,
     input,
-    maxTurns: strategy.maxTurns,
+    maxTurns,
   });
   const preflightBlocking = firstBlockingVerdict(preflightVerdicts);
   if (preflightBlocking) {
@@ -417,95 +600,170 @@ export async function submitTurn(
     question,
     material,
     session,
-    turns: preflightTurns,
+    turns,
+    activePath: history,
     input,
     now,
     timeSpentMs,
     agentRunner,
+    conversationRunner,
   });
   const runs = turnResult.runs ?? [];
 
+  // Post-call Conversation caps: an oversized reply or over-budget Turn is
+  // discarded and the block is recorded, so it can never enter the transcript.
+  let postCallBlock: GuardrailVerdict | null = null;
+  if (question.type === "conversation" && material && runs[0]) {
+    const outputVerdict = outputCapVerdict(material.harness.limits.maxOutputChars, runs[0].agentOutput);
+    const tokenVerdict = turnTokenCapVerdict(material.harness.limits.maxTokensPerTurn, runs[0].tokens);
+    const blockingVerdict = [outputVerdict, tokenVerdict].find((verdict) => verdict.outcome === "block") ?? null;
+    if (blockingVerdict) postCallBlock = blockingVerdict;
+  }
+
   const blocked: { verdict: GuardrailVerdict | null } = { verdict: null };
-  await db.transaction(async (tx) => {
-    // The lock and the re-read are the concurrency gate: another submit may have
-    // recorded the Turn while the agent was running.
-    await lockSessionRow(tx, organizationId, sessionId);
-    const current = await findSession(tx, organizationId, sessionId);
-    if (!current || current.status !== "active") throw inactiveSessionError(current);
-    const currentSession = sessionRowToSnapshot(current);
-    const turns = (await listTurns(tx, organizationId, sessionId)).map(turnRowToSnapshot);
-    const verdicts = runGuardrailChain(defaultGuardrailChain, {
-      question,
-      session: currentSession,
-      turns,
-      input,
-      maxTurns: strategy.maxTurns,
-    });
-    const verdictEvents = verdicts.map((verdict) => ({
-      kind: "guardrail_verdict" as const,
-      payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
-    }));
-    const blocking = firstBlockingVerdict(verdicts);
-    if (blocking) {
+  try {
+    await db.transaction(async (tx) => {
+      // The lock and the re-read are the concurrency gate: another submit may have
+      // recorded the Turn while the agent was running.
+      await lockSessionRow(tx, organizationId, sessionId);
+      const current = await findSession(tx, organizationId, sessionId);
+      if (!current || current.status !== "active") throw inactiveSessionError(current);
+      const currentSession = sessionRowToSnapshot(current);
+      const currentTurns = (await listTurns(tx, organizationId, sessionId)).map(turnRowToSnapshot);
+      if (clientRequestId) {
+        const existing = await findTurnByClientRequestId(tx, organizationId, sessionId, clientRequestId);
+        // Another concurrent request already recorded this Turn: return the
+        // Session as-is rather than appending a duplicate.
+        if (existing) return;
+      }
+      const verdicts = runGuardrailChain(guardrailChainFor(question), {
+        question,
+        session: currentSession,
+        turns: currentTurns,
+        input,
+        maxTurns,
+      });
+      if (postCallBlock) verdicts.push(postCallBlock);
+      const verdictEvents = verdicts.map((verdict) => ({
+        kind: "guardrail_verdict" as const,
+        payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
+      }));
+      // A branch request names its parent explicitly; an append must hang under the
+      // active leaf as it is *now*. If another request recorded a Turn while this
+      // one was generating, the model context is stale: reject instead of silently
+      // creating a branch, and let the client resend against the new leaf.
+      if (!branch) {
+        const currentActiveLeaf = activePathTurns(currentTurns).at(-1)?.id ?? null;
+        if (currentActiveLeaf !== parentTurnId) {
+          throw new SessionEngineError(
+            "TURN_CONFLICT",
+            "Another Turn was recorded while this one was being generated; send this Turn again.",
+          );
+        }
+      }
+      const blocking = firstBlockingVerdict(verdicts);
+      if (blocking) {
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(currentSession),
+          createdAt: now,
+          events: verdictEvents,
+        });
+        blocked.verdict = blocking;
+        return;
+      }
+
+      const firstRun = runs[0];
+      const turnRow = await insertTurn(tx, {
+        organizationId,
+        sessionId,
+        parentTurnId,
+        seq: currentTurns.length,
+        examineeInput: turnResult.examineeInput,
+        selectedOptions: turnResult.selectedOptionIds ? JSON.stringify(turnResult.selectedOptionIds) : null,
+        status: "complete",
+        timeSpentMs,
+        runsJson: runs.length > 0 ? JSON.stringify(runs) : null,
+        aggregatedJson: null,
+        agentOutput: firstRun?.agentOutput ?? null,
+        tokensJson: firstRun ? JSON.stringify(firstRun.tokens) : null,
+        agentDurationMs: firstRun?.agentDurationMs ?? null,
+        modelId: firstRun?.model ?? null,
+        judgeDurationMs: null,
+        warningsJson: null,
+        clientRequestId,
+        createdAt: now,
+        completedAt: now,
+      });
+      const turnSnapshot = turnRowToSnapshot(turnRow);
+      const branchEvents =
+        branch === null
+          ? []
+          : [
+              {
+                kind: "branch_created" as const,
+                payload: {
+                  turn: turnSnapshot,
+                  reason: branch.reason,
+                  displacedTurnId: branch.displacedTurnId,
+                  activePathTurnIds: activePathTurns([...currentTurns, turnSnapshot]).map((turn) => turn.id),
+                },
+              },
+            ];
+      const runEvents = runs.flatMap((run) => [
+        {
+          kind: "model_request" as const,
+          payload: {
+            run: run.run,
+            model: run.model,
+            promptSource: question.type === "conversation" ? "harness_system_prompt" : "examinee_prompt",
+            harnessVersion: currentSession.harnessVersion,
+          },
+        },
+        {
+          kind: "model_response" as const,
+          payload: { run: run.run, agentOutput: run.agentOutput, model: run.model },
+        },
+        {
+          kind: "usage" as const,
+          payload: { run: run.run, tokens: run.tokens, agentDurationMs: run.agentDurationMs },
+        },
+      ]);
+      // A Turn can push the Session across the 80% warning threshold; record it
+      // so the surface can show the budget message before the hard cap blocks.
+      const afterTurns = [...currentTurns, turnSnapshot];
+      const tokenBudget = currentSession.tokenBudget ?? 0;
+      const usedAfter = totalSessionTokens(afterTurns).total;
+      const tokenWarning = sessionTokenWarning(usedAfter, tokenBudget);
+      const budgetWarning = tokenWarning
+        ? [
+            {
+              kind: "guardrail_verdict" as const,
+              payload: { rule: tokenWarning.rule, outcome: tokenWarning.outcome, reason: tokenWarning.reason },
+            },
+          ]
+        : [];
       await appendSessionEvents(tx, {
         organizationId,
         sessionId,
         actor: sessionActor(currentSession),
         createdAt: now,
-        events: verdictEvents,
+        events: [
+          ...verdictEvents,
+          ...branchEvents,
+          { kind: "user_prompt", payload: { turn: turnSnapshot } },
+          ...runEvents,
+          ...budgetWarning,
+        ],
       });
-      blocked.verdict = blocking;
-      return;
-    }
-
-    const parentTurnId = turns.length > 0 ? turns[turns.length - 1].id : null;
-    const turnRow = await insertTurn(tx, {
-      organizationId,
-      sessionId,
-      parentTurnId,
-      seq: turns.length,
-      examineeInput: turnResult.examineeInput,
-      selectedOptions: turnResult.selectedOptionIds ? JSON.stringify(turnResult.selectedOptionIds) : null,
-      status: "complete",
-      timeSpentMs,
-      runsJson: runs.length > 0 ? JSON.stringify(runs) : null,
-      aggregatedJson: null,
-      agentOutput: runs[0]?.agentOutput ?? null,
-      tokensJson: null,
-      agentDurationMs: null,
-      modelId: null,
-      judgeDurationMs: null,
-      warningsJson: null,
-      createdAt: now,
-      completedAt: now,
     });
-    const runEvents = runs.flatMap((run) => [
-      {
-        kind: "model_request" as const,
-        payload: {
-          run: run.run,
-          model: run.model,
-          promptSource: "examinee_prompt",
-          harnessVersion: currentSession.harnessVersion,
-        },
-      },
-      {
-        kind: "model_response" as const,
-        payload: { run: run.run, agentOutput: run.agentOutput, model: run.model },
-      },
-      {
-        kind: "usage" as const,
-        payload: { run: run.run, tokens: run.tokens, agentDurationMs: run.agentDurationMs },
-      },
-    ]);
-    await appendSessionEvents(tx, {
-      organizationId,
-      sessionId,
-      actor: sessionActor(currentSession),
-      createdAt: now,
-      events: [...verdictEvents, { kind: "user_prompt", payload: { turn: turnRowToSnapshot(turnRow) } }, ...runEvents],
-    });
-  });
+  } catch (error) {
+    // Two concurrent retries with the same client request id: the loser returns
+    // the Session the winner recorded instead of surfacing a unique violation.
+    if (clientRequestId && uniqueViolation(error)) return loadSessionState(organizationId, sessionId);
+    throw error;
+  }
 
   if (blocked.verdict) {
     throw new SessionEngineError("GUARDRAIL_BLOCKED", blocked.verdict.reason, { rule: blocked.verdict.rule });
@@ -534,8 +792,9 @@ async function finalizeSession(
   const { judgeDispatcher } = resolveOptions(options);
   // Start the queue client before the transaction: the judge INSERT runs inside
   // the transaction, but queue startup must not hold the Session lock. Only an
-  // Open-Ended finish with a recorded Turn will enqueue judging.
-  if (material) {
+  // Open-Ended finish with a recorded Turn will enqueue judging; Conversation
+  // finishes are unscored and must never start the producer queue.
+  if (question.type === "open_ended") {
     const pendingTurns = await listTurns(db, organizationId, sessionId);
     if (pendingTurns.length > 0) await judgeDispatcher.warm?.();
   }
@@ -548,32 +807,93 @@ async function finalizeSession(
     const turns = (await listTurns(tx, organizationId, sessionId)).map(turnRowToSnapshot);
 
     if (turns.length === 0 && terminal === "expired") {
+      await abandonSession(tx, organizationId, sessionId, now, "time_limit");
+      return;
+    }
+
+    if (turns.length === 0) {
+      throw new SessionEngineError(
+        "INVALID_INPUT",
+        question.type === "conversation"
+          ? "Send at least one Turn before finishing."
+          : "Submit an answer before finishing.",
+      );
+    }
+
+    const activePath = activePathTurns(turns);
+    const outcome: StrategyOutcome = await strategy.finalize({
+      question,
+      material,
+      session,
+      turns,
+      activePath,
+      now,
+    });
+    const status: SessionStatus = terminal;
+
+    if (outcome.kind === "unscored") {
+      // Conversation: no score, no band, but the frozen evidence contract is
+      // stored on the Attempt for the deferred assessment framework.
+      if (!submissionHasContent(session.submission)) {
+        if (terminal === "expired") {
+          // Expiry with Turns but no declared answer: abandon the Session. A
+          // Conversation Attempt must never exist without a Submission.
+          await abandonSession(tx, organizationId, sessionId, now, "time_limit_no_submission");
+          return;
+        }
+        throw new SessionEngineError(
+          "SUBMISSION_REQUIRED",
+          "Write a Submission or attach at least one file before finishing.",
+        );
+      }
+      const events = await listSessionEvents(tx, organizationId, sessionId);
+      const artifacts = (await listArtifacts(tx, organizationId, sessionId)).map(artifactRowToSnapshot);
+      const evidence = buildConversationEvidence({
+        session,
+        turns,
+        activePath,
+        artifacts,
+        events,
+        endedAt: now,
+      });
+      const evidenceJson = JSON.stringify(evidence);
+      let attemptSnapshot: AttemptSnapshot | null = null;
+      if (session.origin === "examinee" && session.employeeId !== null) {
+        const attemptRow = await insertAttempt(
+          tx,
+          unscoredAttemptInsertValues({ question, session, evidenceJson, now }),
+        );
+        attemptSnapshot = attemptRowToSnapshot(attemptRow);
+      }
       await updateSessionProjection(tx, organizationId, sessionId, {
-        status: "abandoned",
+        status,
         endedAt: now,
         resultJson: null,
+        judgeStatus: null,
+        judgeError: null,
       });
       await appendSessionEvents(tx, {
         organizationId,
         sessionId,
-        actor: "system",
+        actor: sessionActor(session),
         createdAt: now,
         events: [
           {
-            kind: "session_expired",
-            payload: { status: "abandoned", reason: "time_limit", endedAt: now, resultJson: null, attempt: null },
+            kind: terminal === "finished" ? "session_finished" : "session_expired",
+            payload: {
+              status,
+              endedAt: now,
+              resultJson: null,
+              attempt: attemptSnapshot,
+              evidence,
+              judgeStatus: null,
+              ...(terminal === "expired" ? { reason: "time_limit" } : {}),
+            },
           },
         ],
       });
       return;
     }
-
-    if (turns.length === 0) {
-      throw new SessionEngineError("INVALID_INPUT", "Submit an answer before finishing.");
-    }
-
-    const outcome: StrategyOutcome = await strategy.finalize({ question, material, session, turns, now });
-    const status: SessionStatus = terminal;
 
     if (outcome.kind === "deferred") {
       // Open-Ended Prompt: the Attempt starts in `scoring`, the judge job is
@@ -750,6 +1070,243 @@ export async function getSession(
 ): Promise<SessionState> {
   await expireIfDue(organizationId, sessionId, options);
   return loadSessionState(organizationId, sessionId);
+}
+
+/**
+ * Uploads, scans, content-addresses and records one Artifact on an active
+ * Conversation Session. The artifact_added Event and the projection are written
+ * in one transaction; the object is stored before the row so a recorded Artifact
+ * always has bytes. An infected or unscannable file is rejected before either
+ * write, and identical bytes in the same Session are deduplicated.
+ */
+export async function recordArtifact(
+  organizationId: number,
+  sessionId: number,
+  input: UploadedArtifactInput,
+  options: EngineOptions = {},
+): Promise<ArtifactSnapshot> {
+  const { clock } = resolveOptions(options);
+  const now = clock();
+  await expireIfDue(organizationId, sessionId, options);
+  const db = getDb();
+  const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
+  if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  if (sessionRow.session.status !== "active") throw inactiveSessionError(sessionRow.session);
+  const question = await getQuestionByKey(organizationId, sessionRow.questionKey);
+  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  if (question.type !== "conversation") {
+    throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions accept Submission Artifacts.");
+  }
+  const material = materialFor(question);
+  const maxBytes = material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
+  const maxFiles = material?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission;
+
+  const validation = validateArtifactUpload({
+    filename: input.filename,
+    declaredMimeType: input.declaredMimeType,
+    bytes: input.bytes,
+    maxBytes,
+  });
+  if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
+
+  const scanner = options.malwareScanner ?? getMalwareScanner();
+  let scan;
+  try {
+    scan = await scanner.scan({
+      filename: validation.filename,
+      mimeType: validation.mimeType,
+      bytes: input.bytes,
+    });
+  } catch (error) {
+    throw new SessionEngineError(
+      "ARTIFACT_SCAN_FAILED",
+      `"${validation.filename}" could not be scanned; try again.`,
+      { error: (error as Error).message },
+    );
+  }
+  if (scan.status === "infected") {
+    throw new SessionEngineError(
+      "ARTIFACT_SCAN_BLOCKED",
+      `"${validation.filename}" was blocked by the malware scanner.`,
+    );
+  }
+  if (scan.status === "error") {
+    throw new SessionEngineError(
+      "ARTIFACT_SCAN_FAILED",
+      `"${validation.filename}" could not be scanned; try again.`,
+      scan.detail ? { error: scan.detail } : {},
+    );
+  }
+
+  const bytes = Uint8Array.from(input.bytes);
+  const contentHash = sha256Bytes(bytes);
+  const storageKey = artifactStorageKey(organizationId, contentHash);
+  const storage = options.objectStorage ?? getObjectStorage();
+  try {
+    await storage.putObject(storageKey, bytes, validation.mimeType);
+  } catch (error) {
+    throw new SessionEngineError("STORAGE_FAILED", "The Artifact could not be stored; try again.", {
+      error: (error as Error).message,
+    });
+  }
+
+  let recorded: ArtifactSnapshot | null = null;
+  await db.transaction(async (tx) => {
+    await lockSessionRow(tx, organizationId, sessionId);
+    const current = await findSession(tx, organizationId, sessionId);
+    if (!current || current.status !== "active") throw inactiveSessionError(current);
+    const existing = await listArtifacts(tx, organizationId, sessionId);
+    const duplicate = existing.find((artifact) => artifact.contentHash === contentHash);
+    if (duplicate) {
+      recorded = artifactRowToSnapshot(duplicate);
+      return;
+    }
+    if (existing.length >= maxFiles) {
+      throw new SessionEngineError(
+        "ARTIFACT_LIMIT_REACHED",
+        `A Submission can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`,
+        { limit: maxFiles },
+      );
+    }
+    const row = await insertArtifact(tx, {
+      organizationId,
+      sessionId,
+      questionId: question.id,
+      employeeId: current.employeeId,
+      kind: "submission",
+      filename: validation.filename,
+      mimeType: validation.mimeType,
+      sizeBytes: bytes.length,
+      contentHash,
+      storageKey,
+      scanStatus: "clean",
+      scanDetail: scan.detail,
+      createdAt: now,
+    });
+    const snapshot = artifactRowToSnapshot(row);
+    await appendSessionEvents(tx, {
+      organizationId,
+      sessionId,
+      actor: sessionActor(sessionRowToSnapshot(current)),
+      createdAt: now,
+      events: [{ kind: "artifact_added", payload: { artifact: snapshot } }],
+    });
+    recorded = snapshot;
+  });
+
+  if (!recorded) throw new SessionEngineError("STORAGE_FAILED", "The Artifact could not be recorded.");
+  return recorded;
+}
+
+/** Every Artifact recorded on a Session, newest last. */
+export async function listSessionArtifacts(
+  organizationId: number,
+  sessionId: number,
+): Promise<ArtifactSnapshot[]> {
+  const db = getDb();
+  const session = await findSession(db, organizationId, sessionId);
+  if (!session) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  return (await listArtifacts(db, organizationId, sessionId)).map(artifactRowToSnapshot);
+}
+
+/** One Artifact, scoped to its Organization (used by the signed download route). */
+export async function getSessionArtifact(
+  organizationId: number,
+  artifactId: number,
+): Promise<ArtifactSnapshot> {
+  const row = await findArtifactById(getDb(), organizationId, artifactId);
+  if (!row) throw new SessionEngineError("ARTIFACT_NOT_FOUND", "Artifact not found.");
+  return artifactRowToSnapshot(row);
+}
+
+/**
+ * Records or revises a Conversation Submission. Every revision is an Event; the
+ * last revision before finish is the stored Submission. Files are Artifact
+ * Artifact ids (validated by the upload pipeline; the pilot has text-only
+ * submissions until #18 lands the upload path).
+ */
+export async function updateSubmission(
+  organizationId: number,
+  sessionId: number,
+  input: UpdateSubmissionInput,
+  options: EngineOptions = {},
+): Promise<SessionState> {
+  const { clock } = resolveOptions(options);
+  const now = clock();
+  await expireIfDue(organizationId, sessionId, options);
+  const db = getDb();
+  const row = await findSessionWithQuestion(db, organizationId, sessionId);
+  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  if (row.session.status !== "active") throw inactiveSessionError(row.session);
+  const question = await getQuestionByKey(organizationId, row.questionKey);
+  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  if (question.type !== "conversation") {
+    throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions have a Submission.");
+  }
+  const material = materialFor(question);
+  const session = sessionRowToSnapshot(row.session);
+  const maxSubmissionChars = material?.harness.limits.maxSubmissionChars ?? HARNESS_LIMIT_DEFAULTS.maxSubmissionChars;
+  const text = (input.text ?? session.submission?.text ?? "").trim();
+  if (text.length > maxSubmissionChars) {
+    throw new SessionEngineError(
+      "INVALID_INPUT",
+      `Keep the Submission under ${maxSubmissionChars.toLocaleString()} characters.`,
+    );
+  }
+  const artifactIds = [...new Set(input.artifactIds ?? session.submission?.artifactIds ?? [])];
+  if (artifactIds.some((artifactId) => !Number.isInteger(artifactId) || artifactId <= 0)) {
+    throw new SessionEngineError("INVALID_INPUT", "Submission artifact ids must be positive integers.");
+  }
+  const maxFiles = material?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission;
+  if (artifactIds.length > maxFiles) {
+    throw new SessionEngineError(
+      "INVALID_INPUT",
+      `A Submission can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`,
+    );
+  }
+  if (artifactIds.length > 0) {
+    const sessionArtifacts = await listArtifacts(db, organizationId, sessionId);
+    const available = new Set(
+      sessionArtifacts.filter((artifact) => artifact.scanStatus === "clean").map((artifact) => artifact.id),
+    );
+    const missing = artifactIds.filter((artifactId) => !available.has(artifactId));
+    if (missing.length > 0) {
+      throw new SessionEngineError(
+        "INVALID_INPUT",
+        "One or more Artifacts are not available for this Submission.",
+        { artifactIds: missing },
+      );
+    }
+  }
+
+  await db.transaction(async (tx) => {
+    await lockSessionRow(tx, organizationId, sessionId);
+    const current = await findSession(tx, organizationId, sessionId);
+    if (!current || current.status !== "active") throw inactiveSessionError(current);
+    const submission: SubmissionSnapshot = { text, artifactIds, updatedAt: now };
+    await updateSessionProjection(tx, organizationId, sessionId, submissionColumns(submission));
+    await appendSessionEvents(tx, {
+      organizationId,
+      sessionId,
+      actor: sessionActor(session),
+      createdAt: now,
+      events: [{ kind: "submission_updated", payload: { submission } }],
+    });
+  });
+
+  return loadSessionState(organizationId, sessionId);
+}
+
+/** Events after a sequence number, for the SSE tail and reconnect (`after`). */
+export async function getSessionEventsAfter(
+  organizationId: number,
+  sessionId: number,
+  afterSeq: number,
+): Promise<SessionEvent[]> {
+  const row = await findSession(getDb(), organizationId, sessionId);
+  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  const safeAfter = Number.isInteger(afterSeq) && afterSeq > 0 ? afterSeq : 0;
+  return listSessionEventsAfter(getDb(), organizationId, sessionId, safeAfter);
 }
 
 interface JudgeTarget {

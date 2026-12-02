@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0021, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -16,7 +16,12 @@
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
-| Conversation type, object storage, Submission, Employee View | **Not built yet** — see the plan |
+| Conversation type: branching Turn tree, active path, caps, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
+| Per-Question Capabilities: typed, stored, hashed, snapshotted, admin-editable through the question API; branching gated | **Built** — #16; Config View capability controls with Conversation authoring (#20) |
+| Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; offline seed uses a committed replay fixture | **Built** — #16 |
+| SSE session Event stream with sequence ids and resumable reconnect; idempotent Turn submission | **Built** — ticket #16 |
+| Object storage port, upload pipeline with malware scanning, content-addressed Artifacts, signed download URLs | **Built** — ticket #18 (ADR-0021) |
+| Conversation chat surface, Submission panel, Ready replay, Evidence Plate, Employee View | **Not built yet** — Phase 3 tickets #17–#26 |
 
 ## 1. What the architecture is
 
@@ -75,12 +80,12 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 
 1. **Start**: creates a Session (origin, status `active`, harness version, config hash, model id). Opening a Session does not consume an Attempt.
 2. **Turns**: each user input creates a Turn (`parentTurnId` = the active leaf); the engine runs the agent loop, streams events, and records usage, latency, tool calls and artifacts.
-3. **Branching** (Conversation, when `branching` is on): editing an earlier Turn or regenerating a Turn creates a new sibling Turn under its parent and moves the `activeChild` chain; the displaced subtree is retained but inactive. No branch-navigation UI in the MVP; the tree is kept in the event log.
-4. **Submission**: Conversation only. One Submission per Session, text plus optional files, editable until finish; every revision is an event; the last one at finish wins.
+3. **Branching** (Conversation, when `branching` is on): editing an earlier Turn or regenerating a Turn creates a new sibling Turn under its parent and moves the active chain; the displaced subtree is retained but inactive. The active path is derived from the Turn tree: the newest root wins (editing the first Turn creates a new root) and at every level the newest child wins, so the chain needs no extra pointer column and rebuilds from the log. An append must hang under the active leaf as it is at insert time; if another request recorded a Turn while the model was generating, the engine returns `409 TURN_CONFLICT` rather than silently branching. No branch-navigation UI in the MVP.
+4. **Submission**: Conversation only. One Submission per Session, text plus optional files, editable until finish; every revision is an event; the last one at finish wins. The engine rejects finishing a Conversation with no text and no attached file, so no Conversation Attempt exists without a declared answer; an expiry with Turns but no Submission is abandoned.
 5. **Finish**: explicit finish (Submission required for Conversation: text or at least one file) or automatic on the time limit (`expired`).
    - Finished examinee Session with at least one real Turn → **Attempt**. Expired with zero Turns → `abandoned`, no Attempt.
    - Finished preview Session → persisted, flagged, never an Attempt.
-6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt and stops.
+6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot and stops.
 7. **Abandoned**: a Session left active past its window becomes `abandoned`; no Attempt; does not consume an attempt under the Attempt Policy.
 
 ## 5. Event log
@@ -89,7 +94,7 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 - Written in the same transaction as its projections; projections are rebuildable from zero and have a rebuild test.
 - No session mutation may bypass the event store.
 - Event kinds: `session_started`, `user_prompt`, `artifact_added`, `skill_invoked`, `model_request`, `model_response`, `tool_call`, `tool_result`, `artifact_created`, `usage`, `guardrail_verdict`, `branch_created`, `submission_updated`, `judging_started`, `judging_completed`, `session_finished`, `session_expired`.
-- **Consumers**: the UI (projections), the guardrail chain (usage and verdicts), Ready validation (replay), and the deferred assessment framework, which reads **only** the event log.
+- **Consumers**: the UI (projections), the guardrail chain (usage and verdicts), Ready validation (replay), the SSE session API (the log tailed in sequence order with `Event seq` as the frame id and `Event kind` as the frame type, resumable via `?after=`/`Last-Event-ID`), and the deferred assessment framework, which reads **only** the event log.
 - Evidence contract for an unscored Conversation Attempt (frozen now so assessment can be built later without migration): every `user_prompt` with full text; per-Turn active path ids; per-Turn token usage and latency; tool calls and Artifacts; guardrail verdicts; the Submission; harness version, config hash and model id; Session start/end timestamps.
 
 ## 6. Question strategies
@@ -141,10 +146,10 @@ Rules: every examinee on the same question version runs the identical harness; t
 
 One provider-specific component, a thin adapter over the OpenAI-compatible chat-completions API implemented directly on `fetch` (ADR-0019). It:
 
-1. maps a provider-neutral request (system prompt, turn path, attachments, tools, settings) to the provider format;
+1. maps a provider-neutral request (system prompt, turn path, Artifacts, tools, settings) to the provider format;
 2. normalises streaming into one event stream (token, tool-call start/end, done, error);
 3. maps responses and usage back into internal types;
-4. maps attachments (text and image parts) into the provider format; native text extraction for models without file input is Phase 4 work;
+4. maps Artifacts (text and image parts) into the provider format; native text extraction for models without file input is Phase 4 work;
 5. runs the tool loop with a maximum step count;
 6. applies retries, timeouts and rate-limit handling, logging each failure.
 
@@ -168,11 +173,11 @@ Attempt Policy produces the **Final Score** for dashboard aggregation: the per-q
 
 ## 11. Submission
 
-Conversation only. One per Session, text plus optional attachments, editable until finish, revisions recorded as events. This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission attachments are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
+Conversation only. One per Session, text plus optional Artifacts, editable until finish, revisions recorded as events. This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission Artifacts are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
 
 ## 12. Files and artifacts
 
-- **Upload (MVP):** object storage, MIME and size validation, malware scan, owner and content hash, short-lived signed download links. Extraction (PDF/DOCX/XLSX/CSV → text/tables) and image handling are Phase 4.
+- **Upload (built, #18):** object storage through a port (in-memory offline, S3-compatible with SigV4 in deployment), multipart upload through the app server, MIME/extension/magic-byte and size validation, malware scanning through a scanner port (deterministic offline, ClamAV in production; scan-before-record, fail closed), content-addressed objects keyed by SHA-256 with per-Session Artifact metadata and an `artifact_added` Event, and short-lived app-signed download URLs (no storage credentials in the browser). Accepted kinds are PDF, DOCX, XLSX, CSV, TXT, MD, JSON, PNG and JPEG. Extraction (PDF/DOCX/XLSX/CSV → text/tables) and image handling are Phase 4.
 - **Files in:** pilot is text-in; documents are extracted and images passed natively (hybrid strategy, recorded in the harness) from Phase 4 onward; `filesIn`/`imagesIn` gate availability.
 - **Files out:** Phase 4 produces documents through deterministic builders in a locked-down worker. There is **no arbitrary code execution** and no sandbox in the pilot (ADR-0016); a workspace-style agentic type is out of scope.
 

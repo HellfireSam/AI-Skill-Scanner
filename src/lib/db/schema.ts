@@ -161,13 +161,15 @@ export const questions = pgTable(
     timeLimitSeconds: integer("time_limit_seconds").notNull().default(600),
     nRuns: integer("n_runs").notNull().default(1),
     dimensionWeights: text("dimension_weights").notNull(),
+    /** JSON QuestionCapabilities: optional interaction features enabled per Question. */
+    capabilities: text("capabilities").notNull().default("{}"),
     configHash: text("config_hash").notNull().default(""),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
-    check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice')`),
+    check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice', 'conversation')`),
     check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
     index("idx_questions_function").on(table.functionId),
@@ -290,6 +292,14 @@ export const sessions = pgTable(
     /** Asynchronous judging state for Open-Ended Prompt; null for synchronous types. */
     judgeStatus: text("judge_status"),
     judgeError: text("judge_error"),
+    /**
+     * Conversation Submission projection: the examinee's declared deliverable.
+     * At most one per Session, editable until finish; every revision is an Event.
+     * `submissionArtifactIds` is a JSON array of Artifact ids.
+     */
+    submissionText: text("submission_text"),
+    submissionArtifactIds: text("submission_artifact_ids").notNull().default("[]"),
+    submissionUpdatedAt: timestamp("submission_updated_at", { withTimezone: true, mode: "string" }),
     timeLimitSeconds: integer("time_limit_seconds").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
@@ -340,12 +350,22 @@ export const turns = pgTable(
     modelId: text("model_id"),
     judgeDurationMs: integer("judge_duration_ms"),
     warningsJson: text("warnings_json"),
+    /**
+     * Client request id for idempotent Turn submission: a retried request with the
+     * same id must not create a second Turn. Null for Turns recorded before this
+     * landed and for engine-internal writes.
+     */
+    clientRequestId: text("client_request_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
   },
   (table) => [
     check("turns_status_check", sql`${table.status} in ('pending', 'complete', 'failed')`),
     uniqueIndex("turns_session_seq_unique").on(table.sessionId, table.seq),
+    // Retried Turn submissions are idempotent per client request id.
+    uniqueIndex("turns_session_request_unique")
+      .on(table.sessionId, table.clientRequestId)
+      .where(sql`${table.clientRequestId} is not null`),
     index("idx_turns_session").on(table.sessionId),
     index("idx_turns_organization").on(table.organizationId),
   ],
@@ -401,6 +421,12 @@ export const attempts = pgTable(
     agentOutput: text("agent_output"),
     /** Null while an Open-Ended Attempt is still in `scoring`. */
     resultJson: text("result_json"),
+    /**
+     * Frozen evidence contract for a Conversation Attempt (unscored in the pilot):
+     * active path, per-Turn usage/latency, tool calls, Artifacts, guardrail
+     * verdicts, Submission, harness/config/model provenance. Null for scored types.
+     */
+    evidenceJson: text("evidence_json"),
     error: text("error"),
     rubricSnapshot: text("rubric_snapshot").notNull(),
     /** Null while an Open-Ended Attempt is still in `scoring`. */
@@ -413,10 +439,53 @@ export const attempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
-    check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed')`),
+    check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed', 'unscored')`),
     index("idx_attempts_question").on(table.questionId),
     index("idx_attempts_employee").on(table.employeeId),
     index("idx_attempts_organization").on(table.organizationId),
+  ],
+);
+
+/**
+ * Artifacts: every file stored with a Session (uploaded Submission attachments in
+ * the pilot), content-addressed by SHA-256 and recorded with an `artifact_added`
+ * Event. The object bytes live in object storage; only metadata is in Postgres.
+ * `scan_status` is set by the malware scanner before an Artifact is recorded, and
+ * only `clean` Artifacts may be attached to a Submission.
+ */
+export const artifacts = pgTable(
+  "artifacts",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    sessionId: integer("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id),
+    /** Null for an admin Preview upload. */
+    employeeId: integer("employee_id").references(() => employees.id),
+    /** `submission`: an examinee-attached deliverable; other kinds are later phases. */
+    kind: text("kind").notNull().default("submission"),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    contentHash: text("content_hash").notNull(),
+    storageKey: text("storage_key").notNull(),
+    scanStatus: text("scan_status").notNull(),
+    scanDetail: text("scan_detail"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("artifacts_kind_check", sql`${table.kind} in ('submission', 'generated')`),
+    check("artifacts_scan_status_check", sql`${table.scanStatus} in ('clean', 'infected', 'error')`),
+    check("artifacts_size_check", sql`${table.sizeBytes} > 0`),
+    uniqueIndex("artifacts_session_content_unique").on(table.sessionId, table.contentHash),
+    index("idx_artifacts_session").on(table.sessionId),
+    index("idx_artifacts_organization").on(table.organizationId),
   ],
 );
 
@@ -434,3 +503,4 @@ export type EventRow = typeof events.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type MembershipRow = typeof memberships.$inferSelect;
 export type InviteRow = typeof invites.$inferSelect;
+export type ArtifactRow = typeof artifacts.$inferSelect;

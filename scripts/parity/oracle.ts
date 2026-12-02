@@ -168,6 +168,7 @@ export function seedQuestionRecord(seed: SeedQuestion): QuestionRecord {
     statement: seed.statement,
     desiredAnswer: seed.desiredAnswer,
     timeLimitSeconds: seed.timeLimitSeconds,
+    capabilities: seed.capabilities ?? { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
     nRuns: seed.nRuns ?? 1,
     dimensionWeights: seed.dimensionWeights ?? defaultWeights(seed.type),
     configHash: "",

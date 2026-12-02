@@ -18,13 +18,17 @@ import {
   deleteSessionRow,
   findAttemptBySession,
   findSession,
+  artifactRowToSnapshot,
+  insertArtifact,
   insertAttempt,
   insertSessionProjection,
   insertTurn,
+  listArtifacts,
   listTurns,
 } from "./repository";
+import { submissionFromColumns } from "./submission";
 import { SessionEngineError, type SessionEvent, type SessionSnapshot, type TurnSnapshot } from "./types";
-import type { AttemptSnapshot } from "./types";
+import type { ArtifactSnapshot, AttemptSnapshot } from "./types";
 
 /** Postgres returns timestamptz text in its own format; the engine exposes ISO. */
 export function toIso(value: string | null): string | null {
@@ -35,6 +39,7 @@ export function toIso(value: string | null): string | null {
 export interface ProjectionState {
   session: SessionSnapshot;
   turns: TurnSnapshot[];
+  artifacts: ArtifactSnapshot[];
   attempt: AttemptSnapshot | null;
   resultJson: string | null;
 }
@@ -56,6 +61,7 @@ export function sessionRowToSnapshot(row: SessionRow): SessionSnapshot {
     rubricSnapshot: row.rubricSnapshot ?? "",
     judgeStatus: row.judgeStatus as SessionSnapshot["judgeStatus"],
     judgeError: row.judgeError,
+    submission: submissionFromColumns(row),
     timeLimitSeconds: row.timeLimitSeconds,
     startedAt: toIso(row.startedAt) as string,
     endedAt: toIso(row.endedAt),
@@ -83,6 +89,7 @@ export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
     modelId: row.modelId,
     judgeDurationMs: row.judgeDurationMs,
     warningsJson: row.warningsJson,
+    clientRequestId: row.clientRequestId,
     createdAt: toIso(row.createdAt) as string,
     completedAt: toIso(row.completedAt),
   };
@@ -104,6 +111,7 @@ export function attemptRowToSnapshot(row: AttemptRow): AttemptSnapshot {
     selectedOptions: row.selectedOptions,
     agentOutput: row.agentOutput,
     resultJson: row.resultJson,
+    evidenceJson: row.evidenceJson,
     error: row.error,
     rubricSnapshot: row.rubricSnapshot,
     weightedTotal: row.weightedTotal,
@@ -125,6 +133,7 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
   let session: SessionSnapshot | null = null;
   let resultJson: string | null = null;
   const turns: TurnSnapshot[] = [];
+  const artifacts: ArtifactSnapshot[] = [];
   let attempt: AttemptSnapshot | null = null;
 
   for (const event of events) {
@@ -177,7 +186,34 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         }
         break;
       }
+      case "submission_updated": {
+        if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "submission_updated precedes session_started.");
+        const submission = event.payload.submission as SessionSnapshot["submission"] | undefined;
+        if (submission === undefined) {
+          throw new SessionEngineError("EVENT_LOG_CORRUPT", "submission_updated has no Submission snapshot.");
+        }
+        const submissionSession: SessionSnapshot = session;
+        session = { ...submissionSession, submission };
+        break;
+      }
+      case "artifact_added": {
+        const artifact = event.payload.artifact as ArtifactSnapshot | undefined;
+        if (!artifact) throw new SessionEngineError("EVENT_LOG_CORRUPT", "artifact_added has no Artifact snapshot.");
+        artifacts.push({ ...artifact });
+        break;
+      }
       case "judging_started":
+      case "branch_created":
+      case "artifact_created":
+      case "skill_invoked":
+      case "model_request":
+      case "model_response":
+      case "tool_call":
+      case "tool_result":
+      case "usage":
+      case "guardrail_verdict":
+        // Turn/Event projections carried by `user_prompt` or deliberately not
+        // projected yet: the Event log is the authoritative record.
         break;
       default:
         break;
@@ -186,7 +222,7 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
   }
 
   if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "The Event log has no session_started event.");
-  return { session, turns, attempt, resultJson };
+  return { session, turns, artifacts, attempt, resultJson };
 }
 
 /**
@@ -217,6 +253,7 @@ export async function rebuildSessionProjections(
     await deleteSessionRow(tx, organizationId, sessionId);
     await insertSessionProjection(tx, state.session, state.resultJson);
     if (state.attempt) await insertAttempt(tx, { ...state.attempt });
+    for (const artifact of state.artifacts) await insertArtifact(tx, { ...artifact });
     for (const turn of state.turns) await insertTurn(tx, { ...turn });
   });
 
@@ -226,6 +263,7 @@ export async function rebuildSessionProjections(
 export interface SessionProjectionSnapshot {
   session: SessionSnapshot & { resultJson: string | null };
   turns: TurnSnapshot[];
+  artifacts: ArtifactSnapshot[];
   attempt: AttemptSnapshot | null;
 }
 
@@ -237,13 +275,15 @@ export async function getSessionProjectionSnapshot(
   const db = getDb();
   const session = await findSession(db, organizationId, sessionId);
   if (!session) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const [turnRows, attemptRow] = await Promise.all([
+  const [turnRows, attemptRow, artifactRows] = await Promise.all([
     listTurns(db, organizationId, sessionId),
     findAttemptBySession(db, organizationId, sessionId),
+    listArtifacts(db, organizationId, sessionId),
   ]);
   return {
     session: { ...sessionRowToSnapshot(session), resultJson: session.resultJson },
     turns: turnRows.map(turnRowToSnapshot),
+    artifacts: artifactRows.map(artifactRowToSnapshot),
     attempt: attemptRow ? attemptRowToSnapshot(attemptRow) : null,
   };
 }

@@ -34,8 +34,13 @@ export interface RunAgentArgs {
   harness: HarnessProfile;
   /** The examinee's prompt. Open-Ended only: becomes the system message. */
   examineePrompt: string;
-  /** Material the agent receives as its first user message. */
+  /** Material the agent receives as its first user message (Open-Ended) or the next user message (Conversation). */
   testCaseInput: string;
+  /**
+   * Conversation only: the active-path history that precedes `testCaseInput`,
+   * as `user`/`assistant` messages.
+   */
+  history?: { role: "user" | "assistant"; content: string }[];
   /** Template values for a Conversation harness system prompt. */
   templateVariables?: Record<string, string>;
   /** Injectable for contract tests; defaults to the configured adapter. */
@@ -72,7 +77,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
   const started = Date.now();
   const events = provider.stream({
     systemPrompt,
-    messages: [{ role: "user", content: args.testCaseInput }],
+    messages: [...(args.history ?? []), { role: "user", content: args.testCaseInput }],
     model: harness.model.id,
     temperature: harness.model.temperature,
     topP: harness.model.topP,

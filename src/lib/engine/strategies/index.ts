@@ -2,6 +2,7 @@
 
 import type { QuestionType } from "../../types";
 import { SessionEngineError } from "../types";
+import { conversationStrategy } from "./conversation";
 import { multipleChoiceStrategy } from "./multiple-choice";
 import { openEndedStrategy } from "./open-ended";
 import type { QuestionStrategy } from "./types";
@@ -9,6 +10,7 @@ import type { QuestionStrategy } from "./types";
 const STRATEGIES: Partial<Record<QuestionType, QuestionStrategy>> = {
   multiple_choice: multipleChoiceStrategy,
   open_ended: openEndedStrategy,
+  conversation: conversationStrategy,
 };
 
 export function getStrategy(type: QuestionType): QuestionStrategy {

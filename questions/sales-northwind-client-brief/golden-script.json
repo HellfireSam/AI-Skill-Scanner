@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "label": "Open — identify the material risks",
+      "input": "I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?"
+    },
+    {
+      "label": "Refine — executive summary",
+      "input": "Turn that into a short executive summary for the account team, separating confirmed facts from inference."
+    },
+    {
+      "label": "Next steps",
+      "input": "Now suggest three concrete next steps the account team should take before 31 January, each with an owner or a date."
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "submission": "Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow. Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot. next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead).",
+    "noGuardrailBlock": true
+  }
+}

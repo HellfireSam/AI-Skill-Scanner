@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\n{{materials}}\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+  "templateVariables": ["materials"],
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0.2,
+    "maxTokens": 1200,
+    "reasoningEffort": "low"
+  },
+  "skills": [],
+  "limits": {
+    "maxTurns": 8,
+    "maxTokensPerTurn": 1200,
+    "maxSessionTokens": 12000,
+    "maxFileBytes": 5242880,
+    "maxSteps": 6,
+    "maxOutputChars": 6000,
+    "maxFilesPerSubmission": 3
+  }
+}

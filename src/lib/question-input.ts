@@ -1,4 +1,14 @@
-import { DEFAULT_WEIGHTS, type DimensionWeights, type FieldDimension, type FieldKind, type QuestionType, type RubricField } from "./types";
+import {
+  DEFAULT_CAPABILITIES,
+  DEFAULT_WEIGHTS,
+  normaliseCapabilities,
+  type DimensionWeights,
+  type FieldDimension,
+  type FieldKind,
+  type QuestionCapabilities,
+  type QuestionType,
+  type RubricField,
+} from "./types";
 import { validateWeights } from "./scoring";
 import { slugify } from "./question-config";
 
@@ -27,6 +37,7 @@ export interface ParsedQuestion {
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
   fields: ParsedField[];
   options?: ParsedOption[];
   archived?: boolean;
@@ -54,7 +65,8 @@ function isFieldDimension(value: unknown): value is FieldDimension {
 }
 
 function parseFields(raw: unknown, type: QuestionType): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
-  if (type === "multiple_choice") return { ok: true, value: [] };
+  // Conversation has no scoring rubric in the pilot; Multiple Choice has none by design.
+  if (type === "multiple_choice" || type === "conversation") return { ok: true, value: [] };
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) return { ok: false, error: "fields must be an array." };
   const usedKeys = new Set<string>();
@@ -126,11 +138,11 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
 
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
-  if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice") {
-    return { ok: false, error: "type must be open_ended or multiple_choice." };
+  if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
+    return { ok: false, error: "type must be open_ended, multiple_choice or conversation." };
   }
   const type = typeRaw;
 
@@ -175,6 +187,15 @@ export function parseQuestionBody(
     options = optionResult.value;
   }
 
+  // Capabilities are orthogonal admin-owned configuration. Browser-supplied JSON
+  // is normalised to the canonical shape; omitted values keep the current rule.
+  const capabilities: QuestionCapabilities =
+    body.capabilities !== undefined
+      ? normaliseCapabilities(body.capabilities)
+      : existing
+        ? normaliseCapabilities(existing.capabilities)
+        : normaliseCapabilities(DEFAULT_CAPABILITIES);
+
   const archived = typeof body.archived === "boolean" ? body.archived : existing?.archived ?? false;
 
   return {
@@ -188,6 +209,7 @@ export function parseQuestionBody(
       timeLimitSeconds,
       nRuns,
       dimensionWeights: weights,
+      capabilities,
       fields: fieldsResult.value,
       options,
       archived,

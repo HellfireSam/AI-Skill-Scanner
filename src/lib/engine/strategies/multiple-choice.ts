@@ -7,7 +7,9 @@ import type { QuestionStrategy } from "./types";
 
 export const multipleChoiceStrategy: QuestionStrategy = {
   type: "multiple_choice",
-  maxTurns: 1,
+  maxTurns() {
+    return 1;
+  },
   async start() {
     // Multiple Choice has no Agent Under Test and no Harness Profile.
     return { harnessVersion: null, modelId: null };

@@ -15,8 +15,9 @@ export type MaterialGate =
 
 /**
  * Structural readiness: does valid developer material exist for this Question
- * Key, is its Judging Pipeline present, and can it score every configured
- * output field? Does not consider validation state.
+ * Key, is its Judging Pipeline (Open-Ended) or Golden Script (Conversation)
+ * present, and can the material cover the configured output fields? Does not
+ * consider validation state.
  */
 export function materialGate(question: QuestionRecord): MaterialGate {
   if (question.type === "multiple_choice") {
@@ -32,6 +33,32 @@ export function materialGate(question: QuestionRecord): MaterialGate {
       reason: `No developer material found — a developer must implement questions/${question.key}/.`,
       material: null,
     };
+  }
+  if (question.type === "conversation") {
+    if (!material.harness.systemPrompt) {
+      return {
+        ok: false,
+        reason: "Harness Profile has no system prompt — Conversation needs a developer-owned agent configuration.",
+        material,
+      };
+    }
+    if (!material.goldenScript) {
+      return {
+        ok: false,
+        reason: `No Golden Script — questions/${question.key}/golden-script.json is missing.`,
+        material,
+      };
+    }
+    const supported = new Set(["questionContext", "materials"]);
+    const unknown = material.harness.templateVariables.filter((name) => !supported.has(name));
+    if (unknown.length > 0) {
+      return {
+        ok: false,
+        reason: `Harness Profile template variables unsupported for Conversation: ${unknown.join(", ")}.`,
+        material,
+      };
+    }
+    return { ok: true, reason: "Conversation developer material gate passed.", material };
   }
   if (!material.judgePath) {
     return {
@@ -51,6 +78,16 @@ export function materialGate(question: QuestionRecord): MaterialGate {
     return {
       ok: false,
       reason: `Field mismatch — the Judging Pipeline cannot score ${missing.map((label) => `"${label}"`).join(", ")}.`,
+      material,
+    };
+  }
+  const missingGolden = material.manifest.testCases.filter((testCase) => testCase.goldenAnswer.trim() === "");
+  if (missingGolden.length > 0) {
+    return {
+      ok: false,
+      reason: `Missing Golden Answer for Test Case${missingGolden.length === 1 ? "" : "s"} ${missingGolden
+        .map((testCase) => `"${testCase.label}"`)
+        .join(", ")}.`,
       material,
     };
   }
@@ -175,7 +212,9 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       status: "not_ready",
       reason: validation.error
         ? `Validation failed — ${validation.error}`
-        : "Validation failed — the Golden Answer did not score full marks on every Test Case.",
+        : question.type === "conversation"
+          ? "Validation failed — the Golden Script replay did not meet its declared expectations."
+          : "Validation failed — the Golden Answer did not score full marks on every Test Case.",
       material,
       validation,
     };
