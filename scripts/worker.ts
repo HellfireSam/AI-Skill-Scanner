@@ -63,14 +63,8 @@ async function main(): Promise<void> {
 
   await boss.start();
   await registerDemoHandler(boss, logger.child({ queue: DEMO_JOB }));
-  try {
-    await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }));
-    logger.info("judge worker registered", { queue: JUDGE_JOB });
-  } catch (error) {
-    // A missing Python interpreter must not take down the whole worker: the
-    // queue still retries and dead-letters, and the weakness is reported here.
-    logger.error("judge worker unavailable", { error });
-  }
+  await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }));
+  logger.info("judge worker registered", { queue: JUDGE_JOB });
   healthy = true;
   logger.info("worker ready", { jobs: [DEMO_JOB, JUDGE_JOB], healthPort });
 

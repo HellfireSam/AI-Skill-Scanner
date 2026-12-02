@@ -109,7 +109,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation: null,
     };
   }
-  if (validation.pipelineHash !== material?.materialHash) {
+  if (validation.materialHash !== material?.materialHash) {
     return {
       status: "not_ready",
       reason: "Needs revalidation — the developer material changed since the last validation.",

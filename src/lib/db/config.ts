@@ -36,46 +36,88 @@ const httpUrl = (label: string) =>
  */
 export const DEV_AUTH_SECRET = "pfe-development-only-auth-secret-do-not-use-in-production";
 
+export const DEFAULT_AUTH_URL = "http://127.0.0.1:3100";
+
+/**
+ * Auth.js settings shared by boot validation and `src/lib/auth/runtime.ts`.
+ *
+ * This sub-schema is parsed in two places on purpose: `loadServerConfig` validates
+ * it at boot (and requires the secret in production), while the auth runtime reads
+ * it without needing a database URL, because Next.js may import the Auth.js
+ * configuration during `next build`, which runs without runtime secrets.
+ */
+const authEnvShape = {
+  AUTH_SECRET: z.string().trim().min(32, "AUTH_SECRET must be at least 32 characters.").optional(),
+  AUTH_URL: httpUrl("AUTH_URL").optional(),
+  APP_BASE_URL: httpUrl("APP_BASE_URL").optional(),
+  INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+  SESSION_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+};
+
+const authSettingsSchema = z.object(authEnvShape);
+
 const serverConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: postgresUrl,
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
-  AUTH_SECRET: z.string().trim().min(32, "AUTH_SECRET must be at least 32 characters.").optional(),
-  AUTH_URL: httpUrl("AUTH_URL").optional(),
-  APP_BASE_URL: httpUrl("APP_BASE_URL").optional(),
-  INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
-  SESSION_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+  ...authEnvShape,
   JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
   JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
-  JUDGE_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(1),
 });
 
-export interface ServerConfig {
+type ParsedAuthEnv = z.infer<typeof authSettingsSchema>;
+
+export interface AuthSettings {
+  /** Auth.js signing/encryption secret; a development fallback outside production. */
+  secret: string;
+  /** Base URL the app is served from (drives secure cookies). */
+  url: string;
+  /** Absolute base URL for links handed to a human, e.g. invite links. */
+  appBaseUrl: string;
+  secureCookies: boolean;
+  sessionMaxAgeSeconds: number;
+  inviteTtlHours: number;
+}
+
+function authSettingsFrom(data: ParsedAuthEnv): AuthSettings {
+  const url = data.AUTH_URL ?? DEFAULT_AUTH_URL;
+  return {
+    secret: data.AUTH_SECRET ?? DEV_AUTH_SECRET,
+    url,
+    appBaseUrl: data.APP_BASE_URL ?? url,
+    secureCookies: url.startsWith("https://"),
+    sessionMaxAgeSeconds: data.SESSION_MAX_AGE_HOURS * 60 * 60,
+    inviteTtlHours: data.INVITE_TTL_HOURS,
+  };
+}
+
+/**
+ * Parses the Auth.js environment without a database URL or runtime secrets.
+ * Invalid values still fail loudly (they would make cookies or invite links
+ * unusable); the production-secret requirement is enforced by boot validation.
+ */
+export function resolveAuthSettings(env: NodeJS.ProcessEnv = process.env): AuthSettings {
+  const parsed = authSettingsSchema.safeParse(env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "config"}: ${issue.message}`);
+    throw new ConfigError(`Invalid auth configuration:\n- ${issues.join("\n- ")}`, issues);
+  }
+  return authSettingsFrom(parsed.data);
+}
+
+export interface ServerConfig extends AuthSettings {
   nodeEnv: "development" | "test" | "production";
   databaseUrl: string;
   databasePoolMax: number;
   logLevel: "debug" | "info" | "warn" | "error";
   workerHealthPort: number;
-  /** Auth.js signing/encryption secret; a development fallback outside production. */
-  authSecret: string;
-  /** Base URL the app is served from; drives secure cookies and invite links. */
-  authUrl: string;
-  /** Absolute URL used to build invite links (defaults to `authUrl`). */
-  appBaseUrl: string;
-  /** True when cookies must carry the `__Secure-` prefix (https deployments). */
-  secureCookies: boolean;
-  inviteTtlHours: number;
-  sessionMaxAgeSeconds: number;
   judgeRetryLimit: number;
   judgeRetryDelaySeconds: number;
   judgeTimeoutSeconds: number;
-  judgeConcurrency: number;
 }
-
-export const DEFAULT_AUTH_URL = "http://127.0.0.1:3100";
 
 export function loadServerConfig(): ServerConfig {
   loadEnv();
@@ -90,24 +132,32 @@ export function loadServerConfig(): ServerConfig {
     const message = 'AUTH_SECRET must be set in production (generate one with `openssl rand -base64 32`).';
     throw new ConfigError(`Invalid server configuration:\n- ${message}`, [message]);
   }
-  const authUrl = parsed.data.AUTH_URL ?? DEFAULT_AUTH_URL;
-  const authSecret = parsed.data.AUTH_SECRET ?? DEV_AUTH_SECRET;
+  if (nodeEnv === "production" && !parsed.data.AUTH_URL) {
+    const message = "AUTH_URL must be set in production so session cookies and invite links are correct.";
+    throw new ConfigError(`Invalid server configuration:\n- ${message}`, [message]);
+  }
+  const auth = authSettingsFrom(parsed.data);
+  // Session cookies are `Secure` on an https AUTH_URL. A production deployment
+  // outside localhost must not serve an insecure login cookie; loopback is
+  // allowed for the local compose demo (browsers treat it as trustworthy).
+  if (nodeEnv === "production" && !auth.secureCookies) {
+    const hostname = new URL(auth.url).hostname;
+    const loopback = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+    if (!loopback) {
+      const message = "AUTH_URL must be https in production (outside localhost) so session cookies are Secure.";
+      throw new ConfigError(`Invalid server configuration:\n- ${message}`, [message]);
+    }
+  }
   return {
+    ...auth,
     nodeEnv,
     databaseUrl: parsed.data.DATABASE_URL,
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,
     logLevel: parsed.data.LOG_LEVEL,
     workerHealthPort: parsed.data.WORKER_HEALTH_PORT,
-    authSecret,
-    authUrl,
-    appBaseUrl: parsed.data.APP_BASE_URL ?? authUrl,
-    secureCookies: authUrl.startsWith("https://"),
-    inviteTtlHours: parsed.data.INVITE_TTL_HOURS,
-    sessionMaxAgeSeconds: parsed.data.SESSION_MAX_AGE_HOURS * 60 * 60,
     judgeRetryLimit: parsed.data.JUDGE_RETRY_LIMIT,
     judgeRetryDelaySeconds: parsed.data.JUDGE_RETRY_DELAY_SECONDS,
     judgeTimeoutSeconds: parsed.data.JUDGE_TIMEOUT_SECONDS,
-    judgeConcurrency: parsed.data.JUDGE_CONCURRENCY,
   };
 }
 

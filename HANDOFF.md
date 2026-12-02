@@ -156,7 +156,7 @@ Question 1--1 Attempt Policy
 10. **Conversation Attempts are unscored in the pilot**; no Dimension Scores, Weighted Total or Proficiency Band for them (ADR-0011).
 11. **At most one Submission per Session**, editable until finish; for a Conversation, finishing requires text or at least one attached file.
 12. **One active Session per employee per Question**; a finished Session is an Attempt until `maxAttempts` is reached; abandoned Sessions do not consume attempts.
-13. **Python never runs in a request path.** Judging is queued; Ready validation uses the same judge worker (ADR-0012).
+13. **Python never runs in a request path (target).** In the engine path judging is queued, and Ready validation uses the same judge worker (ADR-0012). The legacy `POST /api/evaluate` and legacy validation route still call the judge client synchronously until the Phase 2 cutover deletes them.
 14. **Existing scores must not change** while `multiple_choice` and `open_ended` are ported — proven by the fixture-parity gate.
 15. **The offline fixture replay path is preserved** so demos and tests need no provider key and spend no tokens.
 16. **No arbitrary code execution in the pilot** (ADR-0016).
@@ -252,7 +252,7 @@ Agent execution moved to TypeScript (`src/lib/harness.ts` via the provider adapt
 
 **Provider (landed):** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, plus the offline `PFE_PROVIDER_MODE=fixture` and `PROVIDER_FIXTURES_DIR` for recorded-response replay. Judge worker settings: `LLM_REASONING_EFFORT`, `LLM_MAX_CALLS`, `LLM_TIMEOUT_MS`, `LLM_CACHE`/cache dir (judge response cache) and `PYTHON_BIN`.
 
-**Judging queue (landed):** `JUDGE_RETRY_LIMIT` (3), `JUDGE_RETRY_DELAY_SECONDS` (2), `JUDGE_TIMEOUT_SECONDS` (120) and `JUDGE_CONCURRENCY` (1).
+**Judging queue (landed):** `JUDGE_RETRY_LIMIT` (3), `JUDGE_RETRY_DELAY_SECONDS` (2) and `JUDGE_TIMEOUT_SECONDS` (120).
 
 **Auth (landed):** `AUTH_SECRET` (required when `NODE_ENV=production`), `AUTH_URL`, `APP_BASE_URL`, `INVITE_TTL_HOURS` (72), `SESSION_MAX_AGE_HOURS` (12), and the demo-seed `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Login is invite-based with no outbound email; `HttpOnly`/`SameSite=Lax` cookies are always set and `Secure` follows an https `AUTH_URL`.
 
@@ -359,7 +359,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 - **Tenancy is enforced in the repository, not the route.** Every repository function takes an `organizationId`; requests derive it from the Auth.js session (`src/lib/auth/session.ts` / `server.ts`), never from the caller. `src/lib/tenancy.ts` is CLI/seed-only. Do not add route-level unscoped queries, and do not import the demo resolver into a route handler.
 - **The seed is scoped, not global.** It deletes and rebuilds only the demo Organization's rows; another Organization's data survives a re-seed.
 - **Queue jobs must be idempotent and dead-lettered, not silently dropped.** The worker owns pg-boss consumption; the judge queue (`judge.run`, `stately` policy per Session/Turn singleton key) dead-letters poison jobs with the whole protocol v2 payload, and `npm run judge:replay -- --job <id>` re-runs them.
-- **The provider adapter is the engine/worker boundary.** The legacy `POST /api/evaluate` and validation paths still run the agent in-request until the Phase 2 cutover; after it, requests start Sessions and judging is queued. Fixture mode must keep the demo and tests free and offline.
+- **The provider adapter is the engine/worker boundary.** The legacy `POST /api/evaluate` and validation paths still run the agent (and call the judge worker) in-request until the Phase 2 cutover; after it, requests start Sessions and judging is queued. Fixture mode must keep the demo and tests free and offline.
 - **The provider adapter is deliberately hand-written on `fetch` (ADR-0019), not the AI SDK core.** Do not add a second provider stack beside `src/lib/provider/`; extend the existing adapter and its contract tests instead.
 - **The web container runs `scripts/web.ts`, not `next start` directly.** It owns the structured lifecycle logs and the graceful shutdown/pool drain; `npm start` remains only for simple single-process deployments and the boot smoke test.
 

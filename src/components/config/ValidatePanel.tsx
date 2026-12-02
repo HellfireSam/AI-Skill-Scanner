@@ -134,7 +134,7 @@ export function ValidatePanel({
             </div>
             <div className="kv-row">
               <span className="kv-key">Pipeline</span>
-              <span className="kv-val font-mono text-[12px]">{validation.pipelineHash.slice(0, 16)}…</span>
+              <span className="kv-val font-mono text-[12px]">{validation.materialHash.slice(0, 16)}…</span>
             </div>
             <div className="kv-row">
               <span className="kv-key">Configuration</span>

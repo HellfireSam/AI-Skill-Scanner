@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Explicit Repeat Count (N=2..3) aggregation cases. Inputs are recorded pipeline run payloads in the legacy shape consumed by pipelines/_shared/runs.py. The expected aggregated outputs are frozen in data/parity/oracle.json; this file holds only inputs, so the new engine can replay them and compare against the oracle.",
+  "description": "Explicit Repeat Count (N=2..3) aggregation cases. Inputs are recorded run payloads in the legacy shape; the frozen policy lives at scripts/parity/legacy-runs-policy.py. The expected aggregated outputs are frozen in data/parity/oracle.json; this file holds only inputs, so the new engine can replay them and compare against the oracle.",
   "cases": [
     {
       "id": "median-odd-consensus",

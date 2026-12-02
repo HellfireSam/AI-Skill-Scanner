@@ -2,7 +2,7 @@
 
 Developer-owned material is deliberately outside the admin interface. Admins author the Question (statement, materials, capabilities, time limit, rubric fields, Attempt Policy); developers supply everything that defines how the Agent Under Test is run and how an Attempt is judged. Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 and ADR-0013.
 
-**Status:** the contract is built. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and runs behind the pg-boss `judge.run` queue. Both questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline.
+**Status:** the contract is built. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The engine's Turn path (ticket #12) and queued Validation (#14) are the producers; until they land, the legacy admin evaluate/validation path calls the judge client synchronously (admin-only, deleted at the Phase 2 cutover).
 
 ## Directory layout
 
@@ -143,7 +143,7 @@ The worker is `workers/judge/main.py`; the queue handler is `src/lib/queue/judge
 
 - One `judged` entry per requested agent output, carrying the run index, judged values and evidence, per-run judge tokens and judge duration. The client validates coverage; a missing requested field is surfaced as a warning, never silently folded into the score.
 - Report failures as `{"protocolVersion":2,"ok":false,"error":"…"}` and exit 0. The queue marks the job failed and retries with backoff; the Attempt stays in `scoring` until a score or a terminal failure is recorded.
-- The worker is invoked by the queue, not by an HTTP request. The job has a hard timeout (`JUDGE_TIMEOUT_SECONDS`, default 120) enforced by pg-boss, and the client kills the subprocess at the same bound. Repeat Count retries are idempotent per Session/Turn through the queue's `stately` singleton key.
+- In the engine path the worker is invoked by the queue, never by an HTTP request. The job has a hard timeout (`JUDGE_TIMEOUT_SECONDS`, default 120) enforced by pg-boss, and the client kills the subprocess at the same bound. Jobs are idempotent per Session/Turn through the queue's `stately` singleton key (the run index is part of the key when a producer splits Repeat Count runs).
 - A poison job is copied to `judge.run.dlq` with the complete payload; `npm run judge:replay -- --job <id>` re-enqueues it, and `--now` re-runs it in-process from the recorded evidence.
 - Judging Pipelines must remain **standard-library-only** Python 3.
 

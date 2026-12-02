@@ -587,7 +587,7 @@ export async function getLatestValidation(
     id: row.id,
     questionId: row.questionId,
     configHash: row.configHash,
-    pipelineHash: row.pipelineHash,
+    materialHash: row.pipelineHash,
     passed: row.passed,
     results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
     createdAt: row.createdAt,
@@ -599,7 +599,7 @@ export async function insertValidation(
   input: {
     questionId: number;
     configHash: string;
-    pipelineHash: string;
+    materialHash: string;
     passed: boolean;
     results: ValidationCaseResult[];
     createdAt?: string;
@@ -618,7 +618,7 @@ export async function insertValidation(
       organizationId,
       questionId: input.questionId,
       configHash: input.configHash,
-      pipelineHash: input.pipelineHash,
+      pipelineHash: input.materialHash,
       passed: input.passed,
       resultsJson: JSON.stringify(input.results),
       createdAt,
@@ -628,7 +628,7 @@ export async function insertValidation(
     id: row.id,
     questionId: input.questionId,
     configHash: input.configHash,
-    pipelineHash: input.pipelineHash,
+    materialHash: input.materialHash,
     passed: input.passed,
     results: input.results,
     createdAt,

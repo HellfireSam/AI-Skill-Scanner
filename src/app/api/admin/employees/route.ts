@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AuthIdentityError, createEmployeeAccount } from "@/lib/auth/identity";
+import { AUTH_IDENTITY_ERROR_STATUS, AuthIdentityError, createEmployeeAccount } from "@/lib/auth/identity";
 import { loadAuthRuntimeConfig } from "@/lib/auth/runtime";
 import { requireAdmin } from "@/lib/auth/session";
 
@@ -11,17 +11,6 @@ interface CreateEmployeeBody {
   email?: unknown;
   functionId?: unknown;
 }
-
-const ERROR_STATUS: Record<AuthIdentityError["code"], number> = {
-  EMPLOYEE_NOT_FOUND: 404,
-  FUNCTION_NOT_FOUND: 404,
-  EMAIL_TAKEN: 409,
-  ACCOUNT_EXISTS: 409,
-  INVALID_INVITE: 400,
-  EXPIRED_INVITE: 410,
-  USED_INVITE: 410,
-  WEAK_PASSWORD: 422,
-};
 
 /**
  * Admin-only: create an Employee account (or invite a seeded Employee) and hand
@@ -68,7 +57,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (error instanceof AuthIdentityError) {
       return NextResponse.json(
         { ok: false, code: error.code, error: error.message },
-        { status: ERROR_STATUS[error.code] ?? 400 },
+        { status: AUTH_IDENTITY_ERROR_STATUS[error.code] },
       );
     }
     throw error;

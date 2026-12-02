@@ -7,7 +7,7 @@
  * prompt. The shapes are the contract in docs/pipeline-contract.md.
  */
 
-import type { FieldKind, FieldJudgement, RubricField, TokenUsage } from "../types";
+import type { FieldKind, FieldJudgement, TokenUsage } from "../types";
 
 export const JUDGE_PROTOCOL_VERSION = 2;
 
@@ -75,17 +75,6 @@ export class JudgeProtocolValidationError extends Error {
   }
 }
 
-export function fieldSpecs(fields: RubricField[], dimension: "output" | "prompt"): JudgeFieldSpec[] {
-  return fields
-    .filter((field) => field.dimension === dimension)
-    .map((field) => ({
-      key: field.key,
-      label: field.label,
-      description: field.description,
-      kind: field.kind,
-      target: field.target,
-    }));
-}
 
 /**
  * Validates that the worker returned one judged entry per requested output and
@@ -114,7 +103,7 @@ export function validateJudgeResponse(
     );
   }
   const seenRuns = new Set<number>();
-  const warnings = [...(response.warnings ?? [])];
+  const warnings = [...new Set(response.warnings ?? [])];
   for (const entry of response.judged) {
     if (!request.agentOutputs.some((output) => output.run === entry.run)) {
       throw new JudgeProtocolValidationError(`The judge returned an unknown run index ${entry.run}.`);
@@ -123,14 +112,17 @@ export function validateJudgeResponse(
       throw new JudgeProtocolValidationError(`The judge returned run ${entry.run} more than once.`);
     }
     seenRuns.add(entry.run);
+    const addWarning = (message: string): void => {
+      if (!warnings.includes(message)) warnings.push(message);
+    };
     for (const field of request.outputFields) {
       if (!(field.key in (entry.outputValues ?? {}))) {
-        warnings.push(`run ${entry.run}: judge did not return output field ${field.key}`);
+        addWarning(`run ${entry.run}: judge did not return output field ${field.key}`);
       }
     }
     for (const field of request.promptFields) {
       if (!(field.key in (entry.promptValues ?? {}))) {
-        warnings.push(`run ${entry.run}: judge did not return prompt field ${field.key}`);
+        addWarning(`run ${entry.run}: judge did not return prompt field ${field.key}`);
       }
     }
   }

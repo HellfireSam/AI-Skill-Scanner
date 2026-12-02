@@ -72,7 +72,7 @@ export async function validateQuestionPipeline(
   return insertValidation(organizationId, {
     questionId: question.id,
     configHash,
-    pipelineHash: material.materialHash,
+    materialHash: material.materialHash,
     passed,
     results,
   });

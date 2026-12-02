@@ -173,7 +173,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
     await insertValidation(organization.id, {
       questionId: question.id,
       configHash: question.configHash,
-      pipelineHash: material.materialHash,
+      materialHash: material.materialHash,
       passed: fixture.passed,
       results: fixture.results,
       createdAt: new Date(now - 2 * DAY_MS).toISOString(),
@@ -251,7 +251,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
         result,
         rubricSnapshot: {
           configHash: question.configHash,
-          pipelineHash: material.materialHash,
+          materialHash: material.materialHash,
           dimensionWeights: question.dimensionWeights,
           fields: question.fields,
         },

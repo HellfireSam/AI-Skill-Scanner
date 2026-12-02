@@ -235,9 +235,9 @@ def judge_request(request: dict) -> dict:
 
     prompt = str(request.get("prompt") or "")
     llm_config = dict(request.get("llm") or {})
-    base_calls = int(llm_config.get("maxCalls") or 4)
-    # Every output needs its own judge calls; scale the safety budget accordingly.
-    llm_config["maxCalls"] = max(base_calls, 4) * len(outputs)
+    # The engine already scales `maxCalls` by the number of outputs; honour it and
+    # only apply a floor so a direct caller cannot starve the worker.
+    llm_config["maxCalls"] = max(int(llm_config.get("maxCalls") or 4), 4)
     client = LlmClient(llm_config)
 
     judged: list[dict] = []

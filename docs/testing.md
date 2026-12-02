@@ -127,9 +127,11 @@ Two parts, no public network and no provider key:
   bridging Open-Ended path (TypeScript agent execution + Python judging + Repeat
   Count aggregation) against the same stub.
 - **Judging queue against `_test` Postgres.** Proves the queue configuration
-  (retries, backoff, hard timeout, dead-letter), idempotent enqueue per
-  Session/Turn, retry-to-success, dead-letter visibility with the payload intact,
-  and in-process replay of a dead-lettered job from its recorded evidence.
+  (retries, backoff, hard timeout, dead-letter), a job consumed end to end by the
+  **real Python worker**, idempotent enqueue per Session/Turn, retry-to-success,
+  dead-letter visibility with the payload intact, and in-process replay of a
+  dead-lettered job from its recorded evidence. Retry, poison and concurrency
+  semantics use a scripted runner; the provider/judge path uses the real worker.
 
 `npm run judge:replay -- --job <id>` re-enqueues a specific job; `--file <path>`
 runs a saved payload. See [deployment.md](./deployment.md#judging-worker).
@@ -194,32 +196,3 @@ whole stack up with `docker compose up -d --build`, waits for the web and worker
 endpoints, and tears it down.
 
 No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
-
-## Legacy integration test
-
-```bash
-npm run test:judge      # judge-only protocol v2 against the real Python worker (local stub) + the judging queue against _test Postgres
-```
-
-This is the live legacy validation path that Phase 2 replaces with offline fixture replay. It is not part of G1 or G2 and must not be required in CI.
-
-## Reproducing CI locally
-
-```bash
-docker compose -f infra/compose.yml up -d postgres
-npm run typecheck
-npm run lint
-npm run test:scoring
-npm run test:questions
-npm run test:parity
-npm run test:config
-npm run test:provider
-npm run build
-npm run db:migrate
-npm run test:boot
-npm run test:db
-npm run test:persistence
-npm run test:queue
-npm run test:auth
-npm run test:judge
-```

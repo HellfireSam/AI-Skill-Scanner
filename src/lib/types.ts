@@ -260,7 +260,8 @@ export interface ValidationRecord {
   id: number;
   questionId: number;
   configHash: string;
-  pipelineHash: string;
+  /** Hash of the developer material the Validation covered. */
+  materialHash: string;
   passed: boolean;
   results: ValidationCaseResult[];
   createdAt: string;

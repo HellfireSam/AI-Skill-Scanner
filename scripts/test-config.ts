@@ -146,9 +146,9 @@ withEnv(
   },
   () => {
     const config = loadServerConfig();
-    assert(config.authSecret.length >= 32, "development falls back to a long local signing secret");
-    assert(config.authUrl === "http://127.0.0.1:3100", "defaults AUTH_URL to the local app URL");
-    assert(config.appBaseUrl === config.authUrl, "defaults APP_BASE_URL to AUTH_URL");
+    assert(config.secret.length >= 32, "development falls back to a long local signing secret");
+    assert(config.url === "http://127.0.0.1:3100", "defaults AUTH_URL to the local app URL");
+    assert(config.appBaseUrl === config.url, "defaults APP_BASE_URL to AUTH_URL");
     assert(config.secureCookies === false, "http AUTH_URL does not mark cookies secure");
     assert(config.inviteTtlHours === 72, "defaults INVITE_TTL_HOURS to 72");
     assert(config.sessionMaxAgeSeconds === 12 * 60 * 60, "defaults the session to 12 hours");
@@ -165,6 +165,61 @@ withEnv(
     const error = configError(loadServerConfig);
     assert(error !== null, "production refuses to boot without AUTH_SECRET");
     assert(error?.issues.some((issue) => issue.includes("AUTH_SECRET")) ?? false, "the issue names AUTH_SECRET");
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: "a-production-length-auth-secret-0123456789",
+    AUTH_URL: undefined,
+  },
+  () => {
+    const error = configError(loadServerConfig);
+    assert(error !== null, "production refuses to boot without an explicit AUTH_URL");
+    assert(error?.issues.some((issue) => issue.includes("AUTH_URL")) ?? false, "the issue names AUTH_URL");
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: "a-production-length-auth-secret-0123456789",
+    AUTH_URL: "http://pilot.example.com",
+  },
+  () => {
+    assert(
+      configError(loadServerConfig) !== null,
+      "production refuses an insecure non-loopback AUTH_URL (Secure cookies would be impossible)",
+    );
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: "a-production-length-auth-secret-0123456789",
+    AUTH_URL: "http://127.0.0.1:3100",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.secureCookies === false, "loopback http AUTH_URL is allowed for the local demo");
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: "a-production-length-auth-secret-0123456789",
+    AUTH_URL: "https://pilot.example.com",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.secureCookies === true, "production https AUTH_URL marks cookies Secure");
   },
 );
 
@@ -201,14 +256,12 @@ withEnv(
     JUDGE_RETRY_LIMIT: undefined,
     JUDGE_RETRY_DELAY_SECONDS: undefined,
     JUDGE_TIMEOUT_SECONDS: undefined,
-    JUDGE_CONCURRENCY: undefined,
   },
   () => {
     const config = loadServerConfig();
     assert(config.judgeRetryLimit === 3, "defaults the judge retry limit to 3");
     assert(config.judgeRetryDelaySeconds === 2, "defaults the judge retry delay to 2s");
     assert(config.judgeTimeoutSeconds === 120, "defaults the judge hard timeout to 120s");
-    assert(config.judgeConcurrency === 1, "defaults judge concurrency to 1");
   },
 );
 withEnv(
@@ -217,14 +270,12 @@ withEnv(
     JUDGE_RETRY_LIMIT: "5",
     JUDGE_RETRY_DELAY_SECONDS: "3",
     JUDGE_TIMEOUT_SECONDS: "45",
-    JUDGE_CONCURRENCY: "2",
   },
   () => {
     const config = loadServerConfig();
     assert(config.judgeRetryLimit === 5, "reads JUDGE_RETRY_LIMIT");
     assert(config.judgeRetryDelaySeconds === 3, "reads JUDGE_RETRY_DELAY_SECONDS");
     assert(config.judgeTimeoutSeconds === 45, "reads JUDGE_TIMEOUT_SECONDS");
-    assert(config.judgeConcurrency === 2, "reads JUDGE_CONCURRENCY");
   },
 );
 withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", JUDGE_TIMEOUT_SECONDS: "1" }, () => {

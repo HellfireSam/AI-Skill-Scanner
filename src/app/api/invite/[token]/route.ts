@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { exchangeInvite } from "@/lib/auth/identity";
+import { AUTH_IDENTITY_ERROR_STATUS, exchangeInvite } from "@/lib/auth/identity";
 import { PasswordPolicyError } from "@/lib/auth/passwords";
 
 export const dynamic = "force-dynamic";
-
-const EXCHANGE_STATUS = { INVALID_INVITE: 404, EXPIRED_INVITE: 410, USED_INVITE: 410 } as const;
 
 /**
  * Public: redeem a one-time invite for a password. This is the only unauthenticated
@@ -32,7 +30,7 @@ export async function POST(
     if (!result.ok) {
       return NextResponse.json(
         { ok: false, code: result.code, error: "That invite can no longer be redeemed." },
-        { status: EXCHANGE_STATUS[result.code] },
+        { status: AUTH_IDENTITY_ERROR_STATUS[result.code] },
       );
     }
     return NextResponse.json({ ok: true });

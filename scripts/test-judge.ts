@@ -37,7 +37,8 @@ import {
 import { createLogger } from "../src/lib/logging";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { runOpenEndedTurn } from "../src/lib/open-ended-runner";
-import type { Provider, ProviderEvent } from "../src/lib/provider";
+import { renderHarnessSystemPrompt, runHarnessAgent } from "../src/lib/harness";
+import type { Provider, ProviderEvent, ProviderRequest } from "../src/lib/provider";
 import type { QuestionRecord, RubricField } from "../src/lib/types";
 import { resolveTestDatabaseUrl } from "./test-helpers";
 
@@ -281,6 +282,36 @@ async function partA(): Promise<void> {
     } finally {
       fs.rmSync(slowScript, { force: true });
     }
+    stub.setContent(
+      JSON.stringify({
+        fields: {
+          risks_identified: { value: 10, evidence: "stub" },
+          prompt_context: { value: true, evidence: "stub" },
+        },
+      }),
+    );
+    const partial = await runJudgeWorker(
+      judgeRequest(stub.baseUrl, {
+        outputFields: [
+          ...judgeRequest(stub.baseUrl).outputFields,
+          {
+            key: "unsupported_claims",
+            label: "Unsupported claims",
+            description: "Claims without support.",
+            kind: "count_at_most",
+            target: 0,
+            weight: 1,
+          },
+        ],
+      }),
+    );
+    const gapWarnings = partial.warnings.filter((warning) => warning.includes("unsupported_claims"));
+    assert(gapWarnings.length === 2, "a missing requested field is warned about once per judged run");
+    assert(
+      gapWarnings.filter((warning) => warning.includes("run 0")).length === 1,
+      "each run's missing-field warning is reported exactly once (no duplicate from the client)",
+    );
+
     console.log("bridging path: TS agent execution + Python judging + Repeat Count aggregation");
     stub.setContent(null);
     const { material } = loadDeveloperMaterial("sales-northwind-risk-register");
@@ -334,10 +365,47 @@ async function partA(): Promise<void> {
       assert(run.response.tokens?.total === 30, "Repeat Count sums the agent tokens across runs");
       assert((run.response.judgeDurationMs ?? 0) > 0, "the bridging result records judge duration");
       assert(run.response.agentOutput === "Run zero output" || run.response.agentOutput === "Run one output", "the aggregated output comes from a judged run");
+
+      console.log("harness system-prompt template");
+      assert(
+        renderHarnessSystemPrompt("You are {{role}} for {{company}}.", { role: "a risk analyst" }) ===
+          "You are a risk analyst for {{company}}.",
+        "harness templates substitute known placeholders and leave unknown ones intact",
+      );
+      const captured: ProviderRequest[] = [];
+      const templated = await runHarnessAgent({
+        harness: { ...material.harness, systemPrompt: "You are {{questionContext}}." },
+        examineePrompt: "this must not become the system prompt",
+        testCaseInput: "notes",
+        templateVariables: { questionContext: "a customer-success risk analyst" },
+        provider: capturingProvider(captured, "agent output"),
+      });
+      assert(
+        captured[0]?.systemPrompt === "You are a customer-success risk analyst.",
+        "a non-null Harness Profile system prompt is rendered and used for the agent",
+      );
+      assert(templated.agentOutput === "agent output", "the templated harness run returns the agent output");
     }
   } finally {
     await stub.close();
   }
+}
+
+function capturingProvider(sink: ProviderRequest[], output: string): Provider {
+  return {
+    async *stream(request: ProviderRequest): AsyncIterable<ProviderEvent> {
+      sink.push(request);
+      yield { type: "token", text: output };
+      yield {
+        type: "done",
+        output,
+        usage: { input: 1, output: 1, total: 2 },
+        model: "stub-model",
+        steps: 1,
+        finishReason: "stop",
+      };
+    },
+  };
 }
 
 function scriptedProvider(outputs: string[]): Provider {
@@ -378,9 +446,9 @@ function fakeResponse(request: JudgeWorkerRequest): JudgeWorkerResponse {
   };
 }
 
-function jobData(source: string, mode: string, sessionId = 1, turnId = 1): JudgeJobData {
+function jobData(source: string, mode: string, sessionId = 1, turnId = 1, baseUrl = "http://127.0.0.1:1"): JudgeJobData {
   const data: JudgeJobData = {
-    request: judgeRequest("http://127.0.0.1:1"),
+    request: judgeRequest(baseUrl),
     metadata: {
       questionKey: "sales-northwind-risk-register",
       sessionId,
@@ -401,6 +469,7 @@ async function partB(): Promise<void> {
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");
 
   const logger = createLogger({ component: "judge-queue-test" }, { level: "warn", write: () => undefined });
+  const stub = await startStubServer();
   const boss = createQueueClient({ applicationName: "pfe-judge-queue-test" });
   boss.on("error", (error: unknown) => {
     console.error("pg-boss error", error);
@@ -435,10 +504,21 @@ async function partB(): Promise<void> {
     assert(duplicate === null, "an identical queued Session/Turn job is deduplicated");
     if (first) await boss.cancel(JUDGE_JOB, first);
 
-    await registerJudgeHandler(boss, logger, { runner });
+    console.log("consume and complete with the real Python worker");
+    await registerJudgeHandler(boss, logger);
+    const realId = await sendJudgeJob(boss, jobData("real-python", "success", 1, 1, stub.baseUrl));
+    const realCompleted = await waitFor(
+      async () => {
+        const stored = realId ? await findJudgeJob(boss, realId) : null;
+        return stored?.state === "completed" ? stored : null;
+      },
+      30_000,
+    );
+    assert(realCompleted !== null, "the judge queue runs the real Python worker end to end");
 
-    console.log("consume and complete");
-    const successId = await sendJudgeJob(boss, jobData("success", "success", 1, 1));
+    await boss.offWork(JUDGE_JOB);
+    await registerJudgeHandler(boss, logger, { runner });
+    const successId = await sendJudgeJob(boss, jobData("success", "success", 1, 2));
     const completed = await waitFor(
       async () => {
         const stored = successId ? await findJudgeJob(boss, successId) : null;
@@ -446,7 +526,7 @@ async function partB(): Promise<void> {
       },
       20_000,
     );
-    assert(completed !== null, "the worker consumes and completes a judge job");
+    assert(completed !== null, "the worker consumes and completes a scripted judge job");
 
     console.log("retry with backoff until success");
     const retryId = await sendJudgeJob(boss, jobData("retry", "retry", 2, 1));
@@ -495,6 +575,7 @@ async function partB(): Promise<void> {
     assert(replaySource !== null && replaySource.state !== "completed", "replaying does not mutate the original evidence");
   } finally {
     await boss.stop({ graceful: false });
+    await stub.close();
   }
 }
 

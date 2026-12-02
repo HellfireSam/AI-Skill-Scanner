@@ -11,7 +11,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "../db/client";
 import {
   employees,
@@ -22,12 +22,7 @@ import {
   users,
 } from "../db/schema";
 import { sha256 } from "../hash";
-import {
-  assertPasswordPolicy,
-  hashPassword,
-  PasswordPolicyError,
-  verifyPassword,
-} from "./passwords";
+import { assertPasswordPolicy, hashPassword, verifyPassword } from "./passwords";
 
 export type Role = "admin" | "employee";
 
@@ -45,18 +40,34 @@ export interface AuthIdentity {
   functionName: string | null;
 }
 
-export class AuthIdentityError extends Error {
-  readonly code:
-    | "EMAIL_TAKEN"
-    | "EMPLOYEE_NOT_FOUND"
-    | "ACCOUNT_EXISTS"
-    | "FUNCTION_NOT_FOUND"
-    | "INVALID_INVITE"
-    | "EXPIRED_INVITE"
-    | "USED_INVITE"
-    | "WEAK_PASSWORD";
+export type AuthIdentityErrorCode =
+  | "INVALID_INPUT"
+  | "EMAIL_TAKEN"
+  | "EMPLOYEE_NOT_FOUND"
+  | "ACCOUNT_EXISTS"
+  | "FUNCTION_NOT_FOUND"
+  | "INVALID_INVITE"
+  | "EXPIRED_INVITE"
+  | "USED_INVITE"
+  | "WEAK_PASSWORD";
 
-  constructor(code: AuthIdentityError["code"], message: string) {
+/** HTTP status for each identity/invite failure, shared by the API routes. */
+export const AUTH_IDENTITY_ERROR_STATUS: Record<AuthIdentityErrorCode, number> = {
+  INVALID_INPUT: 422,
+  EMAIL_TAKEN: 409,
+  EMPLOYEE_NOT_FOUND: 404,
+  ACCOUNT_EXISTS: 409,
+  FUNCTION_NOT_FOUND: 404,
+  INVALID_INVITE: 404,
+  EXPIRED_INVITE: 410,
+  USED_INVITE: 410,
+  WEAK_PASSWORD: 422,
+};
+
+export class AuthIdentityError extends Error {
+  readonly code: AuthIdentityErrorCode;
+
+  constructor(code: AuthIdentityErrorCode, message: string) {
     super(message);
     this.name = "AuthIdentityError";
     this.code = code;
@@ -194,7 +205,7 @@ function generateInviteToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export function hashInviteToken(token: string): string {
+function hashInviteToken(token: string): string {
   return sha256(token);
 }
 
@@ -251,10 +262,10 @@ export async function createEmployeeAccount(
   } else {
     const name = typeof input.name === "string" ? input.name.trim() : "";
     const email = typeof input.email === "string" ? normaliseEmail(input.email) : "";
-    if (!name) throw new AuthIdentityError("EMPLOYEE_NOT_FOUND", "name is required.");
-    if (!email || !email.includes("@")) throw new AuthIdentityError("EMPLOYEE_NOT_FOUND", "A valid email is required.");
+    if (!name) throw new AuthIdentityError("INVALID_INPUT", "name is required.");
+    if (!email || !email.includes("@")) throw new AuthIdentityError("INVALID_INPUT", "A valid email is required.");
     if (typeof input.functionId !== "number") {
-      throw new AuthIdentityError("FUNCTION_NOT_FOUND", "functionId is required.");
+      throw new AuthIdentityError("INVALID_INPUT", "functionId is required.");
     }
     const functionRows = await db
       .select()
@@ -333,12 +344,7 @@ export type ExchangeInviteResult =
 
 /** Redeems a one-time invite for a password. The credential is single-use. */
 export async function exchangeInvite(token: string, password: string): Promise<ExchangeInviteResult> {
-  try {
-    assertPasswordPolicy(password);
-  } catch (error) {
-    if (error instanceof PasswordPolicyError) throw error;
-    throw error;
-  }
+  assertPasswordPolicy(password);
   if (typeof token !== "string" || token.trim().length === 0) return { ok: false, code: "INVALID_INVITE" };
   const db = getDb();
   const rows = await db
@@ -353,20 +359,24 @@ export async function exchangeInvite(token: string, password: string): Promise<E
 
   const passwordHash = await hashPassword(password);
   const usedAt = new Date().toISOString();
-  await db.transaction(async (tx) => {
+  // Claim the invite with a conditional update so two concurrent redemptions
+  // cannot both succeed: only the request that flips `used_at` from null wins.
+  const claimed = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(invites)
+      .set({ usedAt })
+      .where(and(eq(invites.id, invite.id), isNull(invites.usedAt)))
+      .returning({ id: invites.id });
+    if (rows.length === 0) return false;
     await tx.update(users).set({ passwordHash }).where(eq(users.id, invite.userId));
-    await tx.update(invites).set({ usedAt }).where(eq(invites.id, invite.id));
+    return true;
   });
+  if (!claimed) return { ok: false, code: "USED_INVITE" };
   const identity = await resolveIdentity(invite.userId, invite.organizationId);
   if (!identity) return { ok: false, code: "INVALID_INVITE" };
   return { ok: true, identity };
 }
 
-/** True when the Employee already has a login membership (for admin lists). */
-export async function employeeHasAccount(employeeId: number): Promise<boolean> {
-  const rows = await getDb().select().from(memberships).where(eq(memberships.employeeId, employeeId)).limit(1);
-  return rows.length > 0;
-}
 
 export interface EmployeeAccountStatus {
   employeeId: number;

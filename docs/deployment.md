@@ -63,7 +63,6 @@ loudly instead of silently falling back to live network calls.
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
 | `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
-| `JUDGE_CONCURRENCY` | Judge queue consumer concurrency | `1` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Secrets come from the platform secret store**, never from the repo or the image.

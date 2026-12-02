@@ -26,13 +26,14 @@ import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations } from "../src/lib/db/schema";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
-import { PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
+import { DELETE as deleteQuestionRoute, PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
 import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/route";
 import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
 import { POST as evaluateRoute } from "../src/app/api/evaluate/route";
+import { POST as validateRoute } from "../src/app/api/questions/[key]/validate/route";
 import { GET as healthRoute } from "../src/app/api/health/route";
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
-import { createSessionCookie } from "../src/lib/auth/session";
+import { createSessionCookie, getSessionFromRequest } from "../src/lib/auth/session";
 import { sessionCookieName } from "../src/lib/db/config";
 import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
 import { createQuestion } from "../src/lib/repository";
@@ -102,6 +103,22 @@ async function main(): Promise<void> {
     sessionCookieName(true) === "__Secure-authjs.session-token",
     "https deployments use the `__Secure-` session cookie name",
   );
+  const previousAuthUrl = process.env.AUTH_URL;
+  try {
+    process.env.AUTH_URL = "https://pilot.example.com";
+    const secureCookie = await createSessionCookie(adminIdentity as AuthIdentity);
+    assert(
+      secureCookie.name === "__Secure-authjs.session-token",
+      "with an https AUTH_URL the app mints the `__Secure-` session cookie (Secure flag)",
+    );
+    const resolved = await getSessionFromRequest(
+      new Request(`${BASE}/api/session`, { headers: { cookie: secureCookie.header } }),
+    );
+    assert(resolved?.role === "admin", "the secure cookie name is used for both minting and verification");
+  } finally {
+    if (previousAuthUrl === undefined) delete process.env.AUTH_URL;
+    else process.env.AUTH_URL = previousAuthUrl;
+  }
 
   console.log("unauthenticated requests are 401");
   const anonymousSession = await sessionRoute(new Request(`${BASE}/api/session`));
@@ -112,13 +129,21 @@ async function main(): Promise<void> {
   assert((await evaluateRoute(jsonRequest(null, { questionKey: "x" }))).status === 401, "the legacy evaluate route is 401 unauth");
   const anonymousEmployee = await createEmployeeRoute(jsonRequest(null, { name: "X", email: "x@y.z", functionId: 1 }));
   assert(anonymousEmployee.status === 401, "creating an employee without a cookie is 401");
+  const anonymousDelete = await deleteQuestionRoute(new Request(`${BASE}/api/questions/x`, { method: "DELETE" }), {
+    params: Promise.resolve({ key: "x" }),
+  });
+  assert(anonymousDelete.status === 401, "deleting a question without a cookie is 401");
+  const anonymousValidate = await validateRoute(new Request(`${BASE}/api/questions/x/validate`, { method: "POST" }), {
+    params: Promise.resolve({ key: "x" }),
+  });
+  assert(anonymousValidate.status === 401, "triggering validation without a cookie is 401");
 
   console.log("admin creates an employee invite and the employee exchanges it");
   const createEmployee = await createEmployeeRoute(
     jsonRequest(admin, {
       name: "Test Employee",
       email: "test.employee@northstar-demo.com",
-      functionId: summary.readiness.length > 0 ? await salesFunctionId(organizationId) : 0,
+      functionId: await salesFunctionId(organizationId),
     }),
   );
   const created = await body<{ ok: boolean; invite: { url: string; email: string; employeeId: number } }>(createEmployee);
@@ -141,6 +166,30 @@ async function main(): Promise<void> {
   });
   assert(reused.status === 410, "the invite cannot be redeemed twice");
   assert((await body(reused)).code === "USED_INVITE", "the reuse error carries a machine-readable code");
+
+  // A concurrent redemption of the same invite must not create two successes.
+  const raced = await createEmployeeRoute(
+    jsonRequest(admin, {
+      name: "Raced Employee",
+      email: "raced.employee@northstar-demo.com",
+      functionId: await salesFunctionId(organizationId),
+    }),
+  );
+  const racedInvite = await body<{ invite: { url: string } }>(raced);
+  const racedToken = new URL(racedInvite.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  const [firstExchange, secondExchange] = await Promise.all([
+    exchangeInviteRoute(jsonRequest(null, { password: "raced-password-1" }), {
+      params: Promise.resolve({ token: racedToken }),
+    }),
+    exchangeInviteRoute(jsonRequest(null, { password: "raced-password-2" }), {
+      params: Promise.resolve({ token: racedToken }),
+    }),
+  ]);
+  const racedStatuses = [firstExchange.status, secondExchange.status].sort((a, b) => a - b);
+  assert(
+    racedStatuses[0] === 200 && racedStatuses[1] === 410,
+    "concurrent invite redemptions are atomic: exactly one succeeds and the other is 410",
+  );
   const weak = await createEmployeeRoute(
     jsonRequest(admin, {
       name: "Weak Password",
@@ -179,6 +228,22 @@ async function main(): Promise<void> {
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
   assert(employeePatch.status === 403, "an employee cannot edit a question");
+  const employeeDelete = await deleteQuestionRoute(
+    new Request(`${BASE}/api/questions/sales-northwind-risk-register`, {
+      method: "DELETE",
+      headers: { cookie: employee },
+    }),
+    { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
+  );
+  assert(employeeDelete.status === 403, "an employee cannot delete a question");
+  const employeeValidate = await validateRoute(
+    new Request(`${BASE}/api/questions/sales-northwind-risk-register/validate`, {
+      method: "POST",
+      headers: { cookie: employee },
+    }),
+    { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
+  );
+  assert(employeeValidate.status === 403, "an employee cannot trigger validation");
   const employeeCreateEmployee = await createEmployeeRoute(
     jsonRequest(employee, { name: "X", email: "x@y.z", functionId: 1 }),
   );
@@ -225,6 +290,14 @@ async function main(): Promise<void> {
     jsonRequest(admin, questionBody(otherFunctionId, "Cross tenant write")),
   );
   assert(crossTenantCreate.status === 400, "an admin cannot create a question in another Organization's Function");
+  const missingFunctionCreate = await createQuestionRoute(
+    jsonRequest(admin, questionBody(999_999, "Missing function write")),
+  );
+  assert(
+    crossTenantCreate.status === missingFunctionCreate.status &&
+      JSON.stringify(await body(crossTenantCreate)) === JSON.stringify(await body(missingFunctionCreate)),
+    "a cross-tenant Function is indistinguishable from a missing Function (no existence leak)",
+  );
 
   console.log("tampering and operational endpoints");
   const tampered = admin.replace(/.$/, (character) => (character === "a" ? "b" : "a"));

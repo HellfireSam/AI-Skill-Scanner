@@ -8,7 +8,7 @@
  * Turns and queued judging; the protocol and aggregation semantics are the same.
  */
 
-import { buildJudgeRequest, runJudge, type JudgeAgentOutput, type JudgeRun } from "./judge";
+import { buildJudgeRequest, runJudgeWorker, type JudgeAgentOutput } from "./judge";
 import type { JudgeLlmConfig, RunJudgeWorkerOptions } from "./judge";
 import { aggregateRuns, type RunAggregate } from "./repeat-count";
 import { runHarnessAgent } from "./harness";
@@ -68,7 +68,7 @@ export async function runOpenEndedTurn(args: RunOpenEndedTurnArgs): Promise<Open
     });
   }
 
-  const judgeRun: JudgeRun = await runJudge(
+  const judgeRun = await runJudgeWorker(
     buildJudgeRequest({
       questionKey: args.question.key,
       prompt: args.prompt,

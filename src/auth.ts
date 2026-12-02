@@ -73,7 +73,3 @@ export function getAuth(): AuthInstance {
   return instance;
 }
 
-/** Route handlers mounted at `/api/auth/[...nextauth]`. */
-export async function authHandlers(): Promise<AuthInstance["handlers"]> {
-  return getAuth().handlers;
-}

@@ -32,7 +32,7 @@ export interface JudgeJobMetadata {
   sessionId?: number | string;
   turnId?: number | string;
   attemptId?: number | string;
-  /** Which of the Repeat Count runs this job belongs to (0-based). */
+  /** Which Repeat Count run this job belongs to; omit when one job covers all runs. */
   run?: number;
   /** Human-readable provenance, e.g. "validation:meridian-q3". */
   source?: string;
@@ -46,7 +46,9 @@ export interface JudgeJobData {
 /** Stable idempotency key: one judging job per Session/Turn (per run if split). */
 export function judgeJobKey(metadata: JudgeJobMetadata): string {
   if (metadata.sessionId !== undefined && metadata.turnId !== undefined) {
-    return `session:${metadata.sessionId}:turn:${metadata.turnId}`;
+    // One job per Turn covers all Repeat Count runs; if a producer splits runs
+    // into separate jobs, the run index keeps them distinct.
+    return `session:${metadata.sessionId}:turn:${metadata.turnId}:run:${metadata.run ?? 0}`;
   }
   if (metadata.attemptId !== undefined) return `attempt:${metadata.attemptId}`;
   if (metadata.source) return `source:${metadata.source}`;
@@ -61,7 +63,6 @@ export interface JudgeQueueOptions {
   retryLimit?: number;
   retryDelaySeconds?: number;
   expireInSeconds?: number;
-  concurrency?: number;
 }
 
 /** Creates the judge queue with bounded retries, backoff, timeout and dead letter. */

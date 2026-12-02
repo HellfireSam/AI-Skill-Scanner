@@ -15,11 +15,11 @@ import {
   type JudgeWorkerRequest,
   type JudgeWorkerResponse,
 } from "./protocol";
-import { runJudgeWorker, type JudgeWorkerRun, type RunJudgeWorkerOptions } from "./worker";
+import type { RunJudgeWorkerOptions } from "./worker";
 
-export type { JudgeAgentOutput, JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerResponse, RunJudgeWorkerOptions };
+export type { JudgeAgentOutput, JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerResponse };
 export { JudgeWorkerError, judgeWorkerScript, resolvePython, runJudgeWorker } from "./worker";
-export type { JudgeWorkerRun } from "./worker";
+export type { JudgeWorkerRun, RunJudgeWorkerOptions } from "./worker";
 export { JUDGE_PROTOCOL_VERSION, validateJudgeResponse } from "./protocol";
 
 export interface BuildJudgeRequestArgs {
@@ -82,24 +82,4 @@ export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerReque
       })),
     llm: llmConfig(args.llm, args.agentOutputs.length),
   };
-}
-
-export interface JudgeRun {
-  response: JudgeWorkerResponse;
-  warnings: string[];
-  wallMs: number;
-}
-
-/** Judges the request through the Python worker. Throws `JudgeWorkerError` on failure. */
-export async function runJudge(
-  request: JudgeWorkerRequest,
-  options: RunJudgeWorkerOptions = {},
-): Promise<JudgeRun> {
-  const run: JudgeWorkerRun = await runJudgeWorker(request, options);
-  return { response: run.response, warnings: run.warnings, wallMs: run.wallMs };
-}
-
-/** Adds worker warnings to a response; shared by the bridging path. */
-export function judgeWarnings(run: JudgeRun): string[] {
-  return run.warnings;
 }
