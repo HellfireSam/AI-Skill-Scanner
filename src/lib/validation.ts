@@ -21,7 +21,12 @@ import { aggregateFields, fieldResultsFor } from "./scoring";
 import { allFieldsFullMarks } from "./evaluation";
 import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
-import type { QuestionRecord, ValidationCaseResult, ValidationRecord } from "./types";
+import type {
+  QuestionRecord,
+  SettledValidationResult,
+  ValidationCaseResult,
+  ValidationRecord,
+} from "./types";
 
 export class ValidationError extends Error {}
 
@@ -31,21 +36,7 @@ export interface ValidationRunOptions {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
 }
 
-export interface ValidationOutcome {
-  passed: boolean;
-  results: ValidationCaseResult[];
-  /** Hash of the admin-editable configuration this run replayed. */
-  configHash: string;
-  /** Hash of the developer material (manifest, judge.py, cases, shared helpers). */
-  materialHash: string;
-  /** Harness Profile version the run covered. */
-  harnessVersion: number;
-  /**
-   * The model string the run requested from the provider. Recorded so a later
-   * harness/model change drops Ready until the Question is revalidated.
-   */
-  modelId: string;
-}
+export type ValidationOutcome = SettledValidationResult;
 
 /**
  * Replays every Test Case's Golden Answer through the harness and the judge. This

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ValidationRecord } from "@/lib/types";
+import { VALIDATION_IN_PROGRESS_REASON, isValidationInFlight, type ValidationRecord } from "@/lib/types";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
@@ -17,13 +17,6 @@ interface Props {
   initialValidation: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
-}
-
-type RunState = "idle" | "queued" | "running" | "passed" | "failed";
-
-function runStateOf(run: ValidationRecord | null): RunState {
-  if (!run) return "idle";
-  return run.status;
 }
 
 function elapsedLabel(createdAt: string, nowMs: number): string {
@@ -60,8 +53,7 @@ export function ValidatePanel({
     setServedStatus(status);
   }, [reason, status]);
 
-  const running = run?.status === "queued" || run?.status === "running";
-  const runState = runStateOf(run);
+  const running = isValidationInFlight(run?.status);
   const runId = run?.id;
   const runStatus = run?.status;
 
@@ -109,13 +101,6 @@ export function ValidatePanel({
     };
   }, [questionKey, router, running, runId, runStatus]);
 
-  // The run row returned by POST is queued; show a queued reason until the poll
-  // replaces it with the server's readiness state.
-  function setServiced(): void {
-    setServedStatus("not_ready");
-    setServedReason("Validation is queued — the worker will replay the Golden Answer.");
-  }
-
   const start = async () => {
     setBusy(true);
     setError(null);
@@ -123,7 +108,6 @@ export function ValidatePanel({
       const result = await triggerValidation(questionKey);
       if (result.kind === "queued") {
         setRun(result.validation);
-        setServiced();
       } else if (result.kind === "in-flight") {
         // A run already exists; the poll effect picks it up after a refresh.
         router.refresh();
@@ -137,15 +121,10 @@ export function ValidatePanel({
     }
   };
 
-  const stateStamp =
-    runState === "queued" || runState === "running"
-      ? `Validation ${runState}`
-      : runState === "passed"
-        ? "Validation passed"
-        : runState === "failed"
-          ? "Validation failed"
-          : null;
-  const stateTone = runState === "passed" ? "ready" : runState === "failed" ? "danger" : "pending";
+  const stateStamp = runStatus
+    ? `Validation ${runStatus}`
+    : null;
+  const stateTone = runStatus === "passed" ? "ready" : runStatus === "failed" ? "danger" : "pending";
 
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
@@ -159,6 +138,7 @@ export function ValidatePanel({
 
       <div className="plate-body space-y-3">
         <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
+        {running ? <p className="text-[12px] leading-relaxed text-measure">{VALIDATION_IN_PROGRESS_REASON}</p> : null}
 
         {questionType === "multiple_choice" ? (
           <div className="note">

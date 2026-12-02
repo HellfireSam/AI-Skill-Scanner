@@ -23,7 +23,12 @@ import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
 import { JUDGE_JOB, registerJudgeHandler } from "../src/lib/queue/judge";
-import { VALIDATION_JOB, registerValidationHandler } from "../src/lib/queue/validation";
+import {
+  VALIDATION_EXPIRE_SECONDS,
+  VALIDATION_JOB,
+  registerValidationHandler,
+} from "../src/lib/queue/validation";
+import { failStaleValidations } from "../src/lib/repository";
 
 let logger = createLogger({ component: "worker" });
 let healthy = false;
@@ -102,6 +107,20 @@ async function main(): Promise<void> {
   }, 60_000);
   sweep.unref();
 
+  // A validation job hard-killed at its expiry can leave its run row `running`
+  // with no result (and no Session projection to sweep). Fail it after twice the
+  // job timeout so the Question shows a failure and can be revalidated.
+  const validationStaleAfterMs = VALIDATION_EXPIRE_SECONDS * 2_000;
+  const validationSweep = setInterval(() => {
+    const cutoff = new Date(Date.now() - validationStaleAfterMs).toISOString();
+    void failStaleValidations(cutoff)
+      .then((failedCount) => {
+        if (failedCount > 0) logger.warn("stale validation runs failed", { failedCount, validationStaleAfterMs });
+      })
+      .catch((error: unknown) => logger.error("stale validation sweep failed", { error }));
+  }, 60_000);
+  validationSweep.unref();
+
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {
     if (stopping) return;
@@ -114,6 +133,7 @@ async function main(): Promise<void> {
     }, 20_000);
     try {
       clearInterval(sweep);
+      clearInterval(validationSweep);
       health.close();
       await boss.stop({ close: true, graceful: true, timeout: 15_000 });
       await closeDb();

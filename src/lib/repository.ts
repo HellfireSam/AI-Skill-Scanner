@@ -30,8 +30,11 @@ import type {
   QuestionRecord,
   QuestionType,
   RubricField,
+  SettledValidationResult,
   ValidationCaseResult,
+  ValidationFingerprint,
   ValidationRecord,
+  ValidationStatus,
 } from "./types";
 
 /** A Drizzle transaction from the app database, so helpers can run inside one. */
@@ -633,6 +636,14 @@ export async function countAttempts(organizationId: number, questionId: number):
   return Number(row?.value ?? 0);
 }
 
+const IN_FLIGHT_VALIDATION_STATUSES: ValidationStatus[] = ["queued", "running"];
+const SETTLED_VALIDATION_STATUSES: ValidationStatus[] = ["passed", "failed"];
+
+/** Common scope for a single validation row; every read/write is tenant-filtered. */
+function validationScope(organizationId: number, validationId: number) {
+  return and(eq(validations.organizationId, organizationId), eq(validations.id, validationId));
+}
+
 function validationRowToRecord(row: ValidationRow): ValidationRecord {
   return {
     id: row.id,
@@ -657,7 +668,7 @@ async function findValidation(
   settledOnly: boolean,
 ): Promise<ValidationRecord | null> {
   const filters = [eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)];
-  if (settledOnly) filters.push(inArray(validations.status, ["passed", "failed"]));
+  if (settledOnly) filters.push(inArray(validations.status, SETTLED_VALIDATION_STATUSES));
   const rows = await getDb()
     .select()
     .from(validations)
@@ -692,8 +703,12 @@ export async function getValidationById(
   return rows[0] ? validationRowToRecord(rows[0]) : null;
 }
 
-async function assertQuestionInOrganization(organizationId: number, questionId: number): Promise<void> {
-  const [question] = await getDb()
+async function assertQuestionInOrganization(
+  organizationId: number,
+  questionId: number,
+  executor: Executor = getDb(),
+): Promise<void> {
+  const [question] = await executor
     .select({ id: questions.id })
     .from(questions)
     .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)))
@@ -701,14 +716,8 @@ async function assertQuestionInOrganization(organizationId: number, questionId: 
   if (!question) throw new Error("Question not found in this Organization.");
 }
 
-export interface ValidationWriteInput {
+export interface ValidationWriteInput extends SettledValidationResult {
   questionId: number;
-  configHash: string;
-  materialHash: string;
-  harnessVersion?: number | null;
-  modelId?: string | null;
-  passed: boolean;
-  results: ValidationCaseResult[];
   createdAt?: string;
   completedAt?: string | null;
   error?: string | null;
@@ -741,22 +750,17 @@ export async function insertValidation(
   return validationRowToRecord(row);
 }
 
-export interface QueuedValidationInput {
-  questionId: number;
-  configHash: string;
-  materialHash: string;
-  harnessVersion: number | null;
-  modelId: string | null;
-}
+export type QueuedValidationInput = ValidationFingerprint & { questionId: number };
 
-/** Inserts the `queued` run row before the worker job is dispatched. */
+/** Inserts the `queued` run row; accepts a transaction so the job can be enqueued atomically. */
 export async function insertQueuedValidation(
   organizationId: number,
   input: QueuedValidationInput,
+  executor: Executor = getDb(),
 ): Promise<ValidationRecord> {
-  await assertQuestionInOrganization(organizationId, input.questionId);
+  await assertQuestionInOrganization(organizationId, input.questionId, executor);
   const createdAt = new Date().toISOString();
-  const [row] = await getDb()
+  const [row] = await executor
     .insert(validations)
     .values({
       organizationId,
@@ -785,13 +789,7 @@ export async function markValidationRunning(organizationId: number, validationId
   const rows = await getDb()
     .update(validations)
     .set({ status: "running" })
-    .where(
-      and(
-        eq(validations.organizationId, organizationId),
-        eq(validations.id, validationId),
-        inArray(validations.status, ["queued", "running"]),
-      ),
-    )
+    .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
     .returning({ id: validations.id });
   return rows.length > 0;
 }
@@ -800,14 +798,7 @@ export async function markValidationRunning(organizationId: number, validationId
 export async function settleValidation(
   organizationId: number,
   validationId: number,
-  input: {
-    passed: boolean;
-    results: ValidationCaseResult[];
-    configHash: string;
-    materialHash: string;
-    harnessVersion: number | null;
-    modelId: string | null;
-  },
+  input: SettledValidationResult,
 ): Promise<ValidationRecord | null> {
   const completedAt = new Date().toISOString();
   const rows = await getDb()
@@ -823,13 +814,7 @@ export async function settleValidation(
       error: null,
       completedAt,
     })
-    .where(
-      and(
-        eq(validations.organizationId, organizationId),
-        eq(validations.id, validationId),
-        inArray(validations.status, ["queued", "running"]),
-      ),
-    )
+    .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
     .returning();
   return rows[0] ? validationRowToRecord(rows[0]) : null;
 }
@@ -844,15 +829,33 @@ export async function failValidation(
   const rows = await getDb()
     .update(validations)
     .set({ status: "failed", passed: false, error, completedAt })
-    .where(
-      and(
-        eq(validations.organizationId, organizationId),
-        eq(validations.id, validationId),
-        inArray(validations.status, ["queued", "running"]),
-      ),
-    )
+    .where(and(validationScope(organizationId, validationId), inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES)))
     .returning();
   return rows[0] ? validationRowToRecord(rows[0]) : null;
+}
+
+/**
+ * Fails validation runs whose worker job was lost, expired or hard-killed past
+ * the queue timeout. Without this a `running` row would block new runs forever
+ * (there is no Session/Attempt projection to sweep like judging has).
+ */
+export async function failStaleValidations(olderThanIso: string): Promise<number> {
+  const rows = await getDb()
+    .update(validations)
+    .set({
+      status: "failed",
+      passed: false,
+      error: "Validation timed out before the worker recorded a result.",
+      completedAt: new Date().toISOString(),
+    })
+    .where(
+      and(
+        inArray(validations.status, IN_FLIGHT_VALIDATION_STATUSES),
+        sql`${validations.createdAt} < ${olderThanIso}`,
+      ),
+    )
+    .returning({ id: validations.id });
+  return rows.length;
 }
 
 export async function insertAttempt(

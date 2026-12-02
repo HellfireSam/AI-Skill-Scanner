@@ -1,12 +1,17 @@
 import { loadDeveloperMaterial } from "./developer-material";
 import { validateWeights } from "./scoring";
-import type { DeveloperMaterial, QuestionRecord, Readiness, ValidationRecord } from "./types";
+import {
+  isValidationInFlight,
+  VALIDATION_IN_PROGRESS_REASON,
+  type DeveloperMaterial,
+  type QuestionRecord,
+  type Readiness,
+  type ValidationRecord,
+} from "./types";
 
-export interface MaterialGate {
-  ok: boolean;
-  reason: string;
-  material: DeveloperMaterial | null;
-}
+export type MaterialGate =
+  | { ok: true; reason: string; material: DeveloperMaterial }
+  | { ok: false; reason: string; material: DeveloperMaterial | null };
 
 /**
  * Structural readiness: does valid developer material exist for this Question
@@ -101,14 +106,6 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return { status: "not_ready", reason: gate.reason, material: gate.material, validation };
   }
   const material = gate.material;
-  if (!material) {
-    return {
-      status: "not_ready",
-      reason: "No developer material found — a developer must implement the Harness Profile and Judging Pipeline.",
-      material: null,
-      validation,
-    };
-  }
   if (!validation) {
     return {
       status: "not_ready",
@@ -117,10 +114,10 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation: null,
     };
   }
-  if (validation.status === "queued" || validation.status === "running") {
+  if (isValidationInFlight(validation.status)) {
     return {
       status: "not_ready",
-      reason: "Validation is in progress — the worker is replaying the Golden Answer. Ready returns when it settles.",
+      reason: VALIDATION_IN_PROGRESS_REASON,
       material,
       validation,
     };
@@ -133,10 +130,26 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation,
     };
   }
+  if (validation.harnessVersion === null) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — this certificate has no Harness Profile version recorded.",
+      material,
+      validation,
+    };
+  }
   if (validation.harnessVersion !== material.harness.version) {
     return {
       status: "not_ready",
       reason: "Needs revalidation — the Harness Profile version changed since the last validation.",
+      material,
+      validation,
+    };
+  }
+  if (validation.modelId === null) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — this certificate has no provider model string recorded.",
       material,
       validation,
     };

@@ -111,6 +111,7 @@ async function main(): Promise<void> {
           fields,
           promptFields: promptFieldResults,
           tokens: response.tokens ?? null,
+          model: response.model ?? null,
           error: null,
         });
         console.log(
@@ -125,6 +126,7 @@ async function main(): Promise<void> {
           fields: [],
           promptFields: [],
           tokens: null,
+          model: null,
           error: (error as Error).message,
         });
         console.log(`  validation ${caseItem.id}: ERROR — ${(error as Error).message}`);

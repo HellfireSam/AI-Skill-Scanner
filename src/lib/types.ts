@@ -253,23 +253,45 @@ export interface ValidationCaseResult {
   fields: FieldResult[];
   promptFields: FieldResult[];
   tokens: TokenUsage | null;
-  /** Exact model string the provider reported for this case, when known. */
-  model?: string | null;
+  /** Exact model string the provider reported for this case (null when it failed before a call). */
+  model: string | null;
   error: string | null;
 }
 
 export type ValidationStatus = "queued" | "running" | "passed" | "failed";
 
-export interface ValidationRecord {
-  id: number;
-  questionId: number;
+/** The four inputs a Validation covers; Ready drops when any of them changes. */
+export interface ValidationFingerprint {
   configHash: string;
   /** Hash of the developer material the Validation covered. */
   materialHash: string;
   /** Harness Profile version the Validation covered (ADR-0013). */
   harnessVersion: number | null;
-  /** Model string the Validation requested/observed; Ready drops when it changes. */
+  /** Model string the Validation ran with; Ready drops when it changes. */
   modelId: string | null;
+}
+
+/** A settled Validation outcome: the shared shape written to the run row. */
+export interface SettledValidationResult extends ValidationFingerprint {
+  passed: boolean;
+  results: ValidationCaseResult[];
+}
+
+/** Shown while the worker owns a validation run. */
+export const VALIDATION_IN_PROGRESS_REASON =
+  "Validation is in progress — the worker is replaying the Golden Answer through the harness and Judging Pipeline.";
+
+export function isValidationInFlight(status: ValidationStatus | null | undefined): boolean {
+  return status === "queued" || status === "running";
+}
+
+export function isValidationSettled(status: ValidationStatus | null | undefined): boolean {
+  return status === "passed" || status === "failed";
+}
+
+export interface ValidationRecord extends ValidationFingerprint {
+  id: number;
+  questionId: number;
   /** Lifecycle of one validation run; only `passed`/`failed` settle Ready. */
   status: ValidationStatus;
   passed: boolean;

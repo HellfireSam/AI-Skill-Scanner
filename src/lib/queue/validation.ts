@@ -15,8 +15,10 @@
  */
 
 import type { PgBoss, SendOptions } from "pg-boss";
+import type { Executor } from "../engine/db";
 import { createLogger, type Logger } from "../logging";
 import { failValidation, getQuestionById, markValidationRunning, settleValidation } from "../repository";
+import { databaseForTransaction } from "./judge";
 import { evaluateQuestionPipeline, type ValidationOutcome, type ValidationRunOptions } from "../validation";
 
 const logger = createLogger({ component: "web", queue: "validation" });
@@ -40,7 +42,7 @@ export interface ValidationQueueOptions {
 const DEFAULT_RETRY_LIMIT = 1;
 const DEFAULT_RETRY_DELAY_SECONDS = 5;
 /** Validation makes several real model calls; the worker's hard timeout is minutes, not seconds. */
-const DEFAULT_EXPIRE_SECONDS = 900;
+export const VALIDATION_EXPIRE_SECONDS = 900;
 
 /** Stable idempotency key: at most one queued/running run per Question. */
 export function validationJobKey(data: Pick<ValidationJobData, "questionId">): string {
@@ -61,7 +63,7 @@ export async function ensureValidationQueue(boss: PgBoss, options: ValidationQue
       retryLimit: options.retryLimit ?? DEFAULT_RETRY_LIMIT,
       retryDelay: options.retryDelaySeconds ?? DEFAULT_RETRY_DELAY_SECONDS,
       retryBackoff: true,
-      expireInSeconds: options.expireInSeconds ?? DEFAULT_EXPIRE_SECONDS,
+      expireInSeconds: options.expireInSeconds ?? VALIDATION_EXPIRE_SECONDS,
       deadLetter: VALIDATION_DEAD_LETTER_QUEUE,
     });
   }
@@ -82,6 +84,32 @@ export async function sendValidationJob(
   if (options.retryDelaySeconds !== undefined) sendOptions.retryDelay = options.retryDelaySeconds;
   if (options.expireInSeconds !== undefined) sendOptions.expireInSeconds = options.expireInSeconds;
   return boss.send(VALIDATION_JOB, data, sendOptions);
+}
+
+/**
+ * Publishes the job inside the caller's transaction through the pg-boss `db`
+ * option, so the `queued` run row and the job commit or roll back together
+ * (the same invariant judging uses for `session_finished`). The queue must exist
+ * first; `getQueueClient()` ensures that before the transaction opens.
+ */
+export async function sendValidationJobInTransaction(
+  boss: PgBoss,
+  tx: Executor,
+  data: ValidationJobData,
+  options: ValidationQueueOptions = {},
+): Promise<string | null> {
+  await ensureValidationQueue(boss, options);
+  return boss.send(
+    VALIDATION_JOB,
+    data,
+    {
+      singletonKey: validationJobKey(data),
+      db: databaseForTransaction(tx),
+      ...(options.retryLimit !== undefined ? { retryLimit: options.retryLimit } : {}),
+      ...(options.retryDelaySeconds !== undefined ? { retryDelay: options.retryDelaySeconds } : {}),
+      ...(options.expireInSeconds !== undefined ? { expireInSeconds: options.expireInSeconds } : {}),
+    },
+  );
 }
 
 export type ValidationRunner = (data: ValidationJobData) => Promise<ValidationOutcome>;
@@ -127,14 +155,7 @@ export async function registerValidationHandler(
   const onOutcome =
     options.onOutcome ??
     (async (data: ValidationJobData, outcome: ValidationOutcome) => {
-      await settleValidation(data.organizationId, data.validationId, {
-        passed: outcome.passed,
-        results: outcome.results,
-        configHash: outcome.configHash,
-        materialHash: outcome.materialHash,
-        harnessVersion: outcome.harnessVersion,
-        modelId: outcome.modelId,
-      });
+      await settleValidation(data.organizationId, data.validationId, outcome);
     });
   const onTerminalFailure =
     options.onTerminalFailure ??

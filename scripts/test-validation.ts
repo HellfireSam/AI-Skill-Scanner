@@ -51,6 +51,7 @@ import {
   createQuestion,
   getLatestValidation,
   getLatestValidationRun,
+  failStaleValidations,
   getQuestionByKey,
   getValidationById,
   insertQueuedValidation,
@@ -60,7 +61,7 @@ import {
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { defaultWeights } from "../src/lib/question-config";
 import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
-import type { ValidationRecord } from "../src/lib/types";
+import type { ValidationFingerprint, ValidationRecord } from "../src/lib/types";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -191,7 +192,25 @@ function failingJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
   });
 }
 
-async function main(): Promise<void> {  console.log("Queued Validation test");
+/** The four inputs every queued run snapshots; keeps the test's literals short. */
+function fingerprintOf(
+  question: NonNullable<Awaited<ReturnType<typeof getQuestionByKey>>>,
+  material: { materialHash: string; harness: { version: number; model: { id: string } } },
+): ValidationFingerprint {
+  return {
+    configHash: question.configHash,
+    materialHash: material.materialHash,
+    harnessVersion: material.harness.version,
+    modelId: material.harness.model.id,
+  };
+}
+
+function queueRun(organizationId: number, questionId: number, fingerprint: ValidationFingerprint) {
+  return insertQueuedValidation(organizationId, { questionId, ...fingerprint });
+}
+
+async function main(): Promise<void> {
+  console.log("Queued Validation test");
   const { databaseName } = await resetTestDatabase();
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
@@ -254,6 +273,12 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
   assert(/provider exploded/.test(failedCert.reason), "a failed Validation surfaces its error");
   const inProgress = checkReadiness(salesQuestion, { ...(seeded as ValidationRecord), status: "queued" });
   await expectNotReady(inProgress, "an in-flight Validation is not treated as a certificate");
+  const legacyHarness = checkReadiness(salesQuestion, { ...(seeded as ValidationRecord), harnessVersion: null });
+  await expectNotReady(legacyHarness, "a certificate without a recorded Harness Profile version is not Ready");
+  assert(/no Harness Profile version/.test(legacyHarness.reason), "the legacy-certificate reason is honest");
+  const legacyModel = checkReadiness(salesQuestion, { ...(seeded as ValidationRecord), modelId: null });
+  await expectNotReady(legacyModel, "a certificate without a recorded model string is not Ready");
+  assert(/no provider model string/.test(legacyModel.reason), "the missing-model reason is honest");
 
   const mcReady = checkReadiness(mcQuestion, null);
   assert(mcReady.status === "ready", "a complete Multiple Choice answer key is Ready without Validation");
@@ -297,6 +322,14 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
 
   const logger = createLogger({ component: "validation-test" }, { level: "error" });
 
+  console.log("A run whose worker job is lost is reconciled by the stale sweep");
+  const staleRun = await queueRun(organizationId, financeQuestion.id, fingerprintOf(financeQuestion, financeMaterial));
+  const staleSwept = await failStaleValidations(new Date(Date.now() + 60_000).toISOString());
+  assert(staleSwept >= 1, "the sweep finds an in-flight run past its timeout");
+  const staleRecord = await getValidationById(organizationId, staleRun.id);
+  assert(staleRecord?.status === "failed", "the stale run is recorded failed");
+  assert(/timed out/.test(staleRecord?.error ?? ""), "the stale failure explains that the run timed out");
+
   console.log("A terminally failing run is recorded failed, not left queued");
   await clearValidationsForQuestion(organizationId, financeQuestion.id);
   const failureBoss = createQueueClient({ applicationName: "pfe-validation-failure-test" });
@@ -311,14 +344,11 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
         throw new Error("judging pipeline exploded");
       },
     });
-    const material = financeMaterial;
-    const failureRun = await insertQueuedValidation(organizationId, {
-      questionId: financeQuestion.id,
-      configHash: financeQuestion.configHash,
-      materialHash: material.materialHash,
-      harnessVersion: material.harness.version,
-      modelId: material.harness.model.id,
-    });
+    const failureRun = await queueRun(
+      organizationId,
+      financeQuestion.id,
+      fingerprintOf(financeQuestion, financeMaterial),
+    );
     await sendValidationJob(failureBoss, {
       validationId: failureRun.id,
       organizationId,
@@ -349,13 +379,11 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
     assert(queue?.retryLimit === 1, "the validation queue retries a failed job once");
 
     const material = financeMaterial;
-    const queuedRun = await insertQueuedValidation(organizationId, {
-      questionId: financeQuestion.id,
-      configHash: financeQuestion.configHash,
-      materialHash: material.materialHash,
-      harnessVersion: material.harness.version,
-      modelId: material.harness.model.id,
-    });
+    const queuedRun = await queueRun(
+      organizationId,
+      financeQuestion.id,
+      fingerprintOf(financeQuestion, financeMaterial),
+    );
     await sendValidationJob(boss, {
       validationId: queuedRun.id,
       organizationId,
@@ -403,7 +431,10 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
       readiness: { status: string; reason: string };
     }>(statusRead);
     assert(statusRead.status === 200 && statusBody.run.status === "queued", "the Config View can read the in-flight run");
-    assert(/in progress/i.test(statusBody.readiness.reason), "the poll reports the in-flight reason");
+    assert(
+      statusBody.readiness.reason === "Not validated — run validation in the Config View.",
+      "the poll keeps the exact readiness reason (the run state is reported separately)",
+    );
 
     const routeSettled = await waitFor(async () => {
       const run = await getLatestValidationRun(organizationId, salesQuestion.id);
@@ -451,21 +482,8 @@ async function main(): Promise<void> {  console.log("Queued Validation test");
       judgeRunner: failingJudge,
     });
     assert(failingOutcome.passed === false, "a below-full-marks replay fails validation");
-    const failingRun = await insertQueuedValidation(organizationId, {
-      questionId: salesQuestion.id,
-      configHash: salesQuestion.configHash,
-      materialHash: failingOutcome.materialHash,
-      harnessVersion: failingOutcome.harnessVersion,
-      modelId: failingOutcome.modelId,
-    });
-    await settleValidation(organizationId, failingRun.id, {
-      passed: failingOutcome.passed,
-      results: failingOutcome.results,
-      configHash: failingOutcome.configHash,
-      materialHash: failingOutcome.materialHash,
-      harnessVersion: failingOutcome.harnessVersion,
-      modelId: failingOutcome.modelId,
-    });
+    const failingRun = await queueRun(organizationId, salesQuestion.id, failingOutcome);
+    await settleValidation(organizationId, failingRun.id, failingOutcome);
     const failedSettled = await getValidationById(organizationId, failingRun.id);
     assert(failedSettled?.status === "failed" && failedSettled.passed === false, "the failing replay settles as failed");
     await expectNotReady(

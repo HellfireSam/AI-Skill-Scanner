@@ -245,7 +245,12 @@ harness and judge are injected with recorded evidence):
   hash and material hash. A passing run turns the Question Ready and a failing run
   leaves it Not Ready.
 - **Terminal failure:** a run that throws after its retries is recorded `failed`
-  with its error instead of leaving the Question stuck in `queued`.
+  with its error instead of leaving the Question stuck in `queued`; the stale
+  sweep likewise fails a run whose job was lost or hard-killed past its timeout.
+- **Exact reasons:** a certificate with no recorded Harness Profile version or
+  model string (for example from before queued validation landed) is Not Ready
+  with an honest revalidation reason, and the status poll reports the real
+  readiness reason separately from the in-flight run state.
 
 ## Provider adapter contract
 

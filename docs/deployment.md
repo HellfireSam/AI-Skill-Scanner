@@ -131,12 +131,17 @@ the Harness Profile and the judge worker, and settles the row `passed`/`failed`
 with per-case results plus the config hash, material hash, Harness Profile version
 and model string. Ready derives from the latest settled passing row.
 
+- **Transactional dispatch:** the `queued` run row and its job are written in one
+  transaction through the pg-boss `db` option, so a crash cannot leave a row
+  without a consumer.
 - **Retries and timeout:** one retry with exponential backoff, a 15-minute job
   timeout, one in-flight run per Question via a `stately` singleton key and a
   partial unique index.
 - **Dead letters:** a poison run is copied to `validation.run.dlq`; the stored run
   is recorded `failed` with its error on the terminal attempt so the Question shows
-  the reason instead of staying `queued`.
+  the reason instead of staying `queued`. The worker also fails runs stuck
+  `queued`/`running` past twice the job timeout, covering a job that was
+  hard-killed or lost before the handler could record anything.
 - **Operations:** re-run Validation from the Config View after any configuration,
   Harness Profile, developer-material or model change, and whenever the provider
   reports a different model string.
