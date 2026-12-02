@@ -8,15 +8,17 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
   employees,
+  events,
   functions,
   mcOptions,
   questions,
   rubricFields,
+  sessions,
   validations,
 } from "./db/schema";
 import { sha256, stableStringify } from "./hash";
@@ -134,22 +136,38 @@ export async function insertFunction(
   return row.id;
 }
 
+function employeeSelection() {
+  return {
+    id: employees.id,
+    name: employees.name,
+    email: employees.email,
+    functionId: employees.functionId,
+    seniority: employees.seniority,
+    functionSlug: functions.slug,
+    functionName: functions.name,
+  };
+}
+
 export async function listEmployees(organizationId: number): Promise<EmployeeRecord[]> {
-  const rows = await getDb()
-    .select({
-      id: employees.id,
-      name: employees.name,
-      email: employees.email,
-      functionId: employees.functionId,
-      seniority: employees.seniority,
-      functionSlug: functions.slug,
-      functionName: functions.name,
-    })
+  return getDb()
+    .select(employeeSelection())
     .from(employees)
     .innerJoin(functions, eq(functions.id, employees.functionId))
     .where(eq(employees.organizationId, organizationId))
     .orderBy(asc(functions.sortOrder), asc(employees.name));
-  return rows;
+}
+
+export async function getEmployeeById(
+  organizationId: number,
+  id: number,
+): Promise<EmployeeRecord | null> {
+  const rows = await getDb()
+    .select(employeeSelection())
+    .from(employees)
+    .innerJoin(functions, eq(functions.id, employees.functionId))
+    .where(and(eq(employees.organizationId, organizationId), eq(employees.id, id)))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 export async function insertEmployee(
@@ -523,6 +541,28 @@ export async function updateQuestion(
   return { ...updated, configHash: hash };
 }
 
+export async function countSessionsForQuestion(organizationId: number, questionId: number): Promise<number> {
+  const [row] = await getDb()
+    .select({ value: count() })
+    .from(sessions)
+    .where(and(eq(sessions.organizationId, organizationId), eq(sessions.questionId, questionId)));
+  return Number(row?.value ?? 0);
+}
+
+async function sessionIdsForQuestion(organizationId: number, questionId: number): Promise<number[]> {
+  const rows = await getDb()
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.organizationId, organizationId), eq(sessions.questionId, questionId)));
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Deletes a Question only when it has no recorded evidence. Attempts and Sessions
+ * (including Preview Sessions) are evidence: they force the admin to archive
+ * instead of silently destroying the Event log. `deleteQuestionForce` is the
+ * explicit, documented destruction path.
+ */
 export async function deleteQuestion(
   organizationId: number,
   key: string,
@@ -531,7 +571,14 @@ export async function deleteQuestion(
   if (!question) return { deleted: false, reason: "Question not found." };
   const attemptCount = await countAttempts(organizationId, question.id);
   if (attemptCount > 0) {
-    return { deleted: false, reason: "Question has recorded attempts and can only be archived." };
+    return { deleted: false, reason: "Question has recorded Attempts and can only be archived." };
+  }
+  const sessionCount = await countSessionsForQuestion(organizationId, question.id);
+  if (sessionCount > 0) {
+    return {
+      deleted: false,
+      reason: `Question has ${sessionCount} recorded Session${sessionCount === 1 ? "" : "s"} and can only be archived.`,
+    };
   }
   await getDb()
     .delete(questions)
@@ -542,24 +589,33 @@ export async function deleteQuestion(
 export async function deleteQuestionForce(
   organizationId: number,
   key: string,
-): Promise<{ deleted: boolean; deletedAttempts: number; reason?: string }> {
+): Promise<{ deleted: boolean; deletedAttempts: number; deletedSessions: number; reason?: string }> {
   const question = await getQuestionByKey(organizationId, key);
-  if (!question) return { deleted: false, deletedAttempts: 0, reason: "Question not found." };
+  if (!question) return { deleted: false, deletedAttempts: 0, deletedSessions: 0, reason: "Question not found." };
   const attemptCount = await countAttempts(organizationId, question.id);
+  const sessionIds = await sessionIdsForQuestion(organizationId, question.id);
   const db = getDb();
   try {
     await db.transaction(async (tx) => {
       await tx
         .delete(attempts)
         .where(and(eq(attempts.organizationId, organizationId), eq(attempts.questionId, question.id)));
+      // The Event log is deliberately not FK-linked to Sessions, so a forced
+      // deletion must remove it explicitly; this is the only destructive path.
+      if (sessionIds.length > 0) {
+        await tx.delete(events).where(and(eq(events.organizationId, organizationId), inArray(events.sessionId, sessionIds)));
+      }
+      await tx
+        .delete(sessions)
+        .where(and(eq(sessions.organizationId, organizationId), eq(sessions.questionId, question.id)));
       await tx
         .delete(questions)
         .where(and(eq(questions.organizationId, organizationId), eq(questions.id, question.id)));
     });
   } catch (error) {
-    return { deleted: false, deletedAttempts: 0, reason: (error as Error).message };
+    return { deleted: false, deletedAttempts: 0, deletedSessions: 0, reason: (error as Error).message };
   }
-  return { deleted: true, deletedAttempts: attemptCount };
+  return { deleted: true, deletedAttempts: attemptCount, deletedSessions: sessionIds.length };
 }
 
 export async function countAttempts(organizationId: number, questionId: number): Promise<number> {

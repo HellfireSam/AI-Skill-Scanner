@@ -7,13 +7,14 @@
 | Area | Status |
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
-| Legacy evaluation path (`POST /api/evaluate`, TypeScript agent + Python judge worker, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
+| Legacy evaluation path (`POST /api/evaluate`, TypeScript agent + Python judge worker, preview-only examinee view) | **Current behaviour for Open-Ended Prompt only**; replaced in Phase 2 (#12–#15) |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
 | Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
-| Session Engine, object storage, conversation type, Submission, Employee View | **Not built yet** — see the plan |
+| Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
+| Open-Ended Prompt on the engine with async judging, Conversation type, object storage, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 
@@ -82,7 +83,7 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 
 ## 5. Event log
 
-- Append-only, per Session, with monotonic `seq`, timestamp, actor, kind, payload and `prevHash`/`hash` for tamper evidence.
+- Append-only, per Session, with monotonic `seq`, timestamp, actor, kind, payload and `prevHash`/`hash` for tamper evidence. In the schema the Event log deliberately has no foreign key to the `sessions` projection row: the log is the root, so projections (the Session row, its Turns and its Attempt) can be dropped and rebuilt from zero.
 - Written in the same transaction as its projections; projections are rebuildable from zero and have a rebuild test.
 - No session mutation may bypass the event store.
 - Event kinds: `session_started`, `user_prompt`, `artifact_added`, `skill_invoked`, `model_request`, `model_response`, `tool_call`, `tool_result`, `artifact_created`, `usage`, `guardrail_verdict`, `branch_created`, `submission_updated`, `judging_started`, `judging_completed`, `session_finished`, `session_expired`.
@@ -93,11 +94,19 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 
 ```ts
 interface QuestionStrategy {
-  start(question, attemptContext): Promise<Session>;
-  handleUserTurn(session, input): AsyncIterable<SessionEvent>;
-  finalize(session): Promise<AttemptResult>;
+  readonly type: QuestionType;
+  readonly maxTurns: number;
+  start(question): Promise<{ harnessVersion: number | null; modelId: string | null }>;
+  handleUserTurn(context): Promise<{ examineeInput: string | null; selectedOptionIds: number[] | null }>;
+  finalize(context): Promise<EvaluationResult>;
 }
 ```
+
+The engine owns Event appends and projection writes; a strategy validates and
+produces Turn content or a final score, so it never needs a database handle. The
+streaming form (`AsyncIterable<SessionEvent>`) arrives with the Conversation turn
+loop in Phase 3, where model tokens stream to SSE; the engine still owns the
+`model_request`/`model_response`/`usage` Event writes.
 
 | Type | Behaviour |
 |---|---|

@@ -1,6 +1,7 @@
 /**
- * Generates the G2 parity oracle and cross-checks the Repeat Count section
- * against the legacy Python policy.
+ * Generates the G2 parity snapshots (the Open-Ended end-to-end oracle and the
+ * frozen Multiple Choice answer-key cases) and cross-checks the Repeat Count
+ * section against the legacy Python policy.
  *
  * Generation is a deliberate, occasional act. It needs Python 3 to prove the
  * frozen Repeat Count expected values really come from the frozen legacy policy
@@ -14,8 +15,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { aggregateRuns, RepeatCountAggregationError, type LegacyRun } from "./legacy-runs";
+import { buildMultipleChoiceCases, serializeMultipleChoiceCases } from "./multiple-choice";
 import { buildOracle, readRepeatCountCases, serializeOracle } from "./oracle";
-import { ORACLE_RELATIVE_PATH, repoPath } from "./paths";
+import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, ORACLE_RELATIVE_PATH, repoPath } from "./paths";
 
 function pythonCrossCheck(): void {
   const runsPath = path.join(process.cwd(), "scripts", "parity", "legacy-runs-policy.py");
@@ -82,7 +84,14 @@ function main(): void {
       `${oracle.coverage.scoringEdgeCases} warning cases, ` +
       `${oracle.coverage.repeatCountCases} Repeat Count cases.`,
   );
-  console.log("Commit the snapshot; the offline check (npm run test:parity) must pass unchanged.");
+
+  const multipleChoice = buildMultipleChoiceCases();
+  const multipleChoiceTarget = repoPath(MULTIPLE_CHOICE_CASES_RELATIVE_PATH);
+  fs.mkdirSync(path.dirname(multipleChoiceTarget), { recursive: true });
+  fs.writeFileSync(multipleChoiceTarget, serializeMultipleChoiceCases(multipleChoice), "utf8");
+  console.log(`Wrote ${MULTIPLE_CHOICE_CASES_RELATIVE_PATH}: ${multipleChoice.cases.length} Multiple Choice cases.`);
+
+  console.log("Commit the snapshots; the offline check (npm run test:parity) must pass unchanged.");
 }
 
 try {

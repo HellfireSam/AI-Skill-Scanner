@@ -54,6 +54,8 @@ async function main(): Promise<void> {
 
   const { buildOracle, serializeOracle } = await import("./oracle");
   const { aggregateRuns, RepeatCountAggregationError } = await import("./legacy-runs");
+  const { buildMultipleChoiceCases, serializeMultipleChoiceCases } = await import("./multiple-choice");
+  const { MULTIPLE_CHOICE_CASES_RELATIVE_PATH } = await import("./paths");
 
   const rebuilt = serializeOracle(buildOracle());
   if (rebuilt !== committed) {
@@ -101,6 +103,23 @@ async function main(): Promise<void> {
       `${oracle.coverage.validationFixtures} validation fixtures, ${oracle.coverage.scoringEdgeCases} warning cases, ` +
       `${oracle.coverage.repeatCountCases} Repeat Count cases).`,
   );
+
+  const multipleChoicePath = repoPath(MULTIPLE_CHOICE_CASES_RELATIVE_PATH);
+  if (!fs.existsSync(multipleChoicePath)) {
+    throw new Error(`Missing ${MULTIPLE_CHOICE_CASES_RELATIVE_PATH}; run npm run parity:generate.`);
+  }
+  const committedMultipleChoice = fs.readFileSync(multipleChoicePath, "utf8");
+  const rebuiltMultipleChoice = serializeMultipleChoiceCases(buildMultipleChoiceCases());
+  if (rebuiltMultipleChoice !== committedMultipleChoice) {
+    console.error("✗ Multiple Choice parity cases are stale: the legacy scorer no longer reproduces the snapshot.");
+    const rebuild = rebuiltMultipleChoice.split("\n");
+    const committedLines = committedMultipleChoice.split("\n");
+    const index = committedLines.findIndex((line, lineIndex) => line !== rebuild[lineIndex]);
+    if (index >= 0) console.error(firstDifference(committedMultipleChoice, rebuiltMultipleChoice));
+    throw new Error("Regenerate deliberately with npm run parity:generate and review the diff.");
+  }
+  const mcCases = JSON.parse(committedMultipleChoice) as { cases: unknown[] };
+  console.log(`✓ Multiple Choice parity cases reproduced byte-for-byte (${mcCases.cases.length} answer-key cases).`);
   console.log("✓ Offline guarantees hold: no database, no network, no provider key, no Python.");
 }
 

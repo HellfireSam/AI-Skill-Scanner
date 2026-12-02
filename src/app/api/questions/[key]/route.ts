@@ -69,7 +69,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ key:
       if (!result.deleted) {
         return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
       }
-      return NextResponse.json({ ok: true, deletedAttempts: result.deletedAttempts });
+      return NextResponse.json({ ok: true, deletedAttempts: result.deletedAttempts, deletedSessions: result.deletedSessions });
     }
     const result = await deleteQuestion(organizationId, key);
     if (!result.deleted) {

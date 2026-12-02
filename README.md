@@ -2,7 +2,7 @@
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work, with governed validation gates over developer-owned material.
 
-**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place, and every route is protected by **self-hosted Auth.js login with Organization tenancy and roles**. The remaining legacy behaviour is the single-turn evaluation path — one `POST /api/evaluate` and a preview-only examinee view — which the Session Engine replaces in Phases 2–3; its model calls now run through the TypeScript provider adapter and only judging runs in the Python worker, through the pg-boss judging queue. Conversation Questions, Submission and the Employee View are designed and specified but not built.
+**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place, and every route is protected by **self-hosted Auth.js login with Organization tenancy and roles**. The **Session Engine spine is built**: Sessions, Turns, an append-only hash-chained Event log with rebuildable projections, guardrail verdicts, lifecycle rules and authenticated session endpoints, with Multiple Choice Selection running end-to-end on it (ticket #9). Open-Ended Prompt still uses the legacy `POST /api/evaluate` path until it is ported onto the engine with asynchronous judging (#12), and preview for Open-Ended remains a legacy call until then; its model calls now run through the TypeScript provider adapter and only judging runs in the Python worker, through the pg-boss judging queue. Conversation Questions, Submission and the Employee View are designed and specified but not built.
 
 ## Status
 
@@ -17,7 +17,8 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Developer material contract, judge-only worker and judging queue | **Built** — `questions/<key>/` material, protocol v2 Python worker, pg-boss judging queue with retries/dead-letter/replay |
 | Auth.js login, roles and route-level tenancy enforcement | **Built** — invite-based credentials, admin/employee roles, session-derived Organization scope |
 | Object storage port | Designed — rest of Phase 1 |
-| Session Engine + parity for existing types + async judging | Designed — Phase 2 |
+| Session Engine spine: Sessions, Turns, hash-chained Event log, projections + rebuild, lifecycle, guardrails, Multiple Choice end-to-end | **Built** — Phase 2 (#9) |
+| Open-Ended Prompt on the engine, async judging + Repeat Count parity, Ready/Validation through the queue | Designed — rest of Phase 2 (#12–#14) |
 | Conversation + Submission + Employee View + Ready gate | Designed — Phase 3 (pilot cut) |
 | Files/tools, skills, guardrail expansion, retention | Designed — Phases 4–5 |
 | Conversation assessment framework | Deferred — Phase 6 |
@@ -67,7 +68,7 @@ Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShel
 - `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
 - `npm run seed` is required before the first `npm run dev`; it is scoped to the demo Organization and repeatable. Never commit `.env.local`.
 - Demo path: Dashboard (58 seeded Attempts across Sales, Finance, IT; Operations empty) → Question Log → Sales/Finance Config View and Examinee View (live agent + judge in the legacy path, five dimensions, evidence) → IT multiple choice → Operations Not Ready → authoring flows.
-- Legacy Preview Runs in the Examinee View are evaluated but not recorded; they become persisted, flagged Preview Sessions with the Session Engine (Phase 2/3).
+- Multiple Choice Preview Runs in the Examinee View are persisted, flagged **Preview Sessions** (`origin = preview`) through the Session Engine: stored as evidence, never Attempts, never in analytics. Open-Ended Prompt preview still uses the legacy evaluate call until #12 ports it.
 
 ## How scoring works (unchanged for existing types)
 
@@ -112,7 +113,7 @@ pg-boss queue -> Node worker -> Python judge worker (developer-owned Judging Pip
 Postgres (Drizzle)   Object storage (Artifacts)
 ```
 
-Current layout: `src/app` (admin/examinee routes), `src/lib` (repository, scoring, readiness, developer-material loader, judging client, analytics, seed), `src/lib/provider` (provider adapter + offline fixtures), `src/lib/queue` (pg-boss jobs, including the judging queue), `src/lib/db` (Postgres schema, client, migrations runner, boot config), `drizzle/` (versioned migrations), `infra/` (Dockerfile, compose stack), `questions/<key>/` (developer-owned manifest, Harness Profile, judge-only pipeline and cases), `workers/judge/` (Python 3 judge worker, protocol version 2), `data/fixtures/fixtures.json`, `data/parity/` (G2 oracle), `scripts/` (seed, worker, fixture generation, replay, tests), `.github/workflows/` (CI).
+Current layout: `src/app` (admin/examinee routes and the `/api/sessions` endpoints), `src/lib` (repository, scoring, readiness, developer-material loader, judging client, analytics, seed), `src/lib/engine` (Session Engine facade, event store, projections + rebuild, strategies, guardrails, session repository), `src/lib/provider` (provider adapter + offline fixtures), `src/lib/queue` (pg-boss jobs, including the judging queue), `src/lib/db` (Postgres schema, client, migrations runner, boot config), `drizzle/` (versioned migrations), `infra/` (Dockerfile, compose stack), `questions/<key>/` (developer-owned manifest, Harness Profile, judge-only pipeline and cases), `workers/judge/` (Python 3 judge worker, protocol version 2), `data/fixtures/fixtures.json`, `data/parity/` (G2 oracle), `scripts/` (seed, worker, fixture generation, replay, tests), `.github/workflows/` (CI).
 
 ## Runtime configuration
 
@@ -183,20 +184,21 @@ npm run test:provider      # provider adapter contract tests against a local Ope
 npm run test:boot          # production server boot + /api/health (needs a build and Postgres)
 npm run test:db            # Postgres migrations, schema behaviour and health endpoint (needs a Postgres _test database)
 npm run test:persistence   # offline demo seed, Organization scoping, admin reads (needs Postgres)
+npm run test:engine        # Session Engine lifecycle, Event log hash chain, G3 rebuild, Multiple Choice parity, session HTTP seam (needs Postgres)
 npm run test:queue         # pg-boss enqueue/consume/retry/dead-letter + structured logs (needs Postgres)
 npm run test:auth          # Auth.js login, invite exchange, roles and cross-tenant isolation at the HTTP seam (needs Postgres)
 npm run test:judge         # judge-only protocol v2 (real Python worker, local stub) + judging queue, retries, dead letter and replay
 npm run judge:replay -- --job <id>  # re-run a specific judging job from its recorded payload
 ```
 
-The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases (missing judgement and pipeline-warning ordering) and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
+The G2 evidence is committed at `data/parity/oracle.json` (12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases — missing judgement and pipeline-warning ordering — and 9 explicit Repeat Count aggregation cases) and `data/parity/multiple-choice-cases.json` (10 frozen Multiple Choice answer-key cases); both are captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites, the queue integration test and the auth/tenancy HTTP seam against a Postgres service container — with no provider key. A second job builds the container image, brings the compose stack up, waits for the web and worker health checks and tears it down. The remaining gates are **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites, the **Session Engine suite (G3 projection rebuild, lifecycle, Multiple Choice parity and the session HTTP seam)**, the queue integration test and the auth/tenancy HTTP seam against a Postgres service container — with no provider key. A second job builds the container image, brings the compose stack up, waits for the web and worker health checks and tears it down. The remaining gates are **fixture parity through the new engine** (with #12/#14), CSRF/rate-limit isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 
-- The Employee View, Conversation Question, Submission and Session Engine are designed but not built; the plan defines the phases and gates. Persistence, the demo seed, the container/queue skeleton, the provider adapter and Auth.js login/tenancy are built.
-- The legacy single-turn evaluation path is still present and admin-only until the Phase 2 cutover deletes it. CSRF/rate-limit hardening for the session endpoints arrives with the Phase 3 G4 ticket, and object storage is not built yet.
+- The Employee View, Conversation Question and Submission are designed but not built; the plan defines the phases and gates. Persistence, the demo seed, the container/queue skeleton, the provider adapter, Auth.js login/tenancy and the Session Engine spine (Multiple Choice end-to-end) are built; Open-Ended Prompt moves onto the engine in #12.
+- The legacy single-turn evaluation path is still present for Open-Ended Prompt and admin-only until the Phase 2 cutover deletes it. CSRF/rate-limit hardening for the session endpoints arrives with the Phase 3 G4 ticket, and object storage is not built yet.
 - Conversation Questions are unscored until the assessment framework exists; whether assessment scores the active path or the whole tree is deliberately open.
 - Same model generates and judges for Open-Ended Prompt today.
 - Retention and deletion policy is deliberately deferred for the internal pilot, and must be written before any external customer's employee data is stored ([ADR-0018](docs/adr/0018-pilot-retention-deferred.md)).

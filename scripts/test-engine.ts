@@ -1,0 +1,826 @@
+/**
+ * Session Engine integration test (ticket #9).
+ *
+ * Proves, against real Postgres and with a scripted clock:
+ *
+ * - a Session can be started, read, answered and finished through the engine and
+ *   through the authenticated Organization-scoped Session endpoints;
+ * - the Event log is append-only and hash-chained, and the `sessions`/`turns`/
+ *   `attempts` projections rebuild from it to an identical state (G3);
+ * - Multiple Choice Selection scores synchronously and deterministically from the
+ *   answer key, matching the legacy scoring path including negative marking;
+ * - lifecycle rules: explicit finish, time-limit expiry (abandoned with zero
+ *   Turns, Attempt with Turns), one active examinee Session per employee and
+ *   Question, and preview Sessions that never become Attempts or analytics;
+ * - the legacy `/api/evaluate` type switch is gone: Multiple Choice is refused
+ *   there and runs through `/api/sessions`.
+ *
+ * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
+ * name must end in `_test` (TEST_DATABASE_URL). No provider key, network,
+ * Python or wall-clock sleep is needed.
+ *
+ * Run with: npm run test:engine
+ */
+
+import { readFileSync } from "node:fs";
+import { and, eq } from "drizzle-orm";
+import { buildDashboard } from "../src/lib/analytics";
+import { closeDb, getDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import { events, functions, organizations, sessions } from "../src/lib/db/schema";
+import {
+  finishSession,
+  getSession,
+  getSessionEvents,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+  verifyEventChain,
+} from "../src/lib/engine";
+import { deleteSessionRow } from "../src/lib/engine/repository";
+import { SessionEngineError } from "../src/lib/engine/types";
+import { POST as startSessionRoute } from "../src/app/api/sessions/route";
+import { GET as readSessionRoute } from "../src/app/api/sessions/[id]/route";
+import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
+import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
+import { POST as evaluateRoute } from "../src/app/api/evaluate/route";
+import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import { scoreMultipleChoice } from "../src/lib/evaluation";
+import { defaultWeights } from "../src/lib/question-config";
+import {
+  countAttempts,
+  createQuestion,
+  deleteQuestion,
+  deleteQuestionForce,
+  getLatestValidation,
+  getQuestionByKey,
+  listEmployees,
+} from "../src/lib/repository";
+import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, repoPath } from "./parity/paths";
+import type { MultipleChoiceCaseFile } from "./parity/multiple-choice";
+import { resetTestDatabase } from "./test-helpers";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+function makeClock(startIso: string) {
+  let current = new Date(startIso).getTime();
+  return {
+    clock: (): string => new Date(current).toISOString(),
+    advance(ms: number): void {
+      current += ms;
+    },
+    now(): string {
+      return new Date(current).toISOString();
+    },
+  };
+}
+
+async function expectEngineError(
+  code: SessionEngineError["code"],
+  run: () => Promise<unknown>,
+  message: string,
+): Promise<SessionEngineError | null> {
+  try {
+    await run();
+    assert(false, message);
+    return null;
+  } catch (error) {
+    if (error instanceof SessionEngineError && error.code === code) {
+      assert(true, message);
+      return error;
+    }
+    assert(false, `${message} (threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)})`);
+    return null;
+  }
+}
+
+const BASE = "http://127.0.0.1:3100";
+
+function jsonRequest(cookie: string | null, body: unknown): Request {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (cookie) headers.cookie = cookie;
+  return new Request(`${BASE}/api/sessions`, { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+async function main(): Promise<void> {
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Session Engine test against database "${databaseName}"\n`);
+  await runMigrations();
+  const db = getDb();
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
+  const adminCookie = (await createSessionCookie(adminIdentity)).header;
+  const itQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
+  if (!itQuestion) throw new Error("The seeded Multiple Choice Question is missing.");
+  const correctIds = itQuestion.options.filter((option) => option.isCorrect).map((option) => option.id);
+  const wrongId = itQuestion.options.find((option) => !option.isCorrect)?.id ?? -1;
+  const itEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "it");
+  const itEmployee = itEmployees[0];
+  const itFunctionId = itEmployee.functionId;
+
+  console.log("Multiple Choice Session lifecycle (examinee)");
+  const attemptsBeforeFirstEngineAttempt = await countAttempts(organizationId, itQuestion.id);
+  const clock = makeClock("2026-01-05T09:00:00.000Z");
+  const started = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { clock: clock.clock },
+  );
+  assert(started.status === "active", "a Session starts active");
+  assert(started.origin === "examinee", "the Session origin is examinee");
+  assert(started.employeeId === itEmployee.id, "the examinee Session is linked to the Employee");
+  assert(started.harnessVersion === null && started.modelId === null, "Multiple Choice has no Harness Profile or model");
+  assert(started.configHash === itQuestion.configHash, "the Question config hash is snapshotted on the Session");
+  assert(started.turns.length === 0, "a new Session has no Turns");
+  assert(started.lastEventSeq === 1, "starting a Session appends exactly one Event");
+
+  const startEvents = await getSessionEvents(organizationId, started.id);
+  equal(
+    startEvents.map((event) => event.kind),
+    ["session_started"],
+    "the Event log records session_started",
+  );
+  assert(verifyEventChain(startEvents).ok, "the single-event chain verifies");
+  await expectEngineError(
+    "SESSION_ACTIVE",
+    () =>
+      startSession(
+        organizationId,
+        { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+        { clock: clock.clock },
+      ),
+    "a second active examinee Session on the same Question is rejected",
+  );
+
+  clock.advance(54_000);
+  const afterTurn = await submitTurn(
+    organizationId,
+    started.id,
+    { selectedOptionIds: correctIds, timeSpentMs: 54_000 },
+    { clock: clock.clock },
+  );
+  assert(afterTurn.turns.length === 1, "submitting a Turn persists one Turn");
+  equal(afterTurn.turns[0].selectedOptionIds, correctIds, "the Turn stores the selected option ids");
+  assert(afterTurn.turns[0].timeSpentMs === 54_000, "the Turn stores the clamped writing time");
+  assert(afterTurn.lastEventSeq === 4, "the Turn appends two guardrail verdicts and the user prompt Event");
+  const turnEvents = await getSessionEvents(organizationId, started.id);
+  equal(
+    turnEvents.map((event) => event.kind),
+    ["session_started", "guardrail_verdict", "guardrail_verdict", "user_prompt"],
+    "the Event log records the guardrail verdicts then the user prompt",
+  );
+  assert(verifyEventChain(turnEvents).ok, "the Turn hash chain verifies");
+
+  const blocked = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () => submitTurn(organizationId, started.id, { selectedOptionIds: [wrongId] }, { clock: clock.clock }),
+    "a second Turn on a Multiple Choice Session is blocked by the guardrail chain",
+  );
+  assert(blocked?.status === 423, "a guardrail block is a 423-style failure");
+  const afterBlocked = await getSession(organizationId, started.id, { clock: clock.clock });
+  assert(afterBlocked.turns.length === 1, "a blocked Turn is not persisted");
+  const blockedEvents = await getSessionEvents(organizationId, started.id);
+  const blockVerdict = blockedEvents
+    .filter((event) => event.kind === "guardrail_verdict")
+    .map((event) => event.payload.outcome);
+  assert(blockVerdict.includes("block"), "the blocked verdict is recorded as an Event");
+
+  clock.advance(5_000);
+  const finished = await finishSession(organizationId, started.id, { clock: clock.clock });
+  assert(finished.status === "finished", "finishing the Session sets status finished");
+  assert(finished.endedAt === clock.now(), "the injected clock stamps the end time");
+  assert(finished.attempt !== null, "a finished examinee Session creates an Attempt");
+  assert(finished.attempt?.status === "scored", "Multiple Choice is scored synchronously");
+  assert(finished.attempt?.weightedTotal !== null, "the stored Attempt carries a Weighted Total");
+  const expected = scoreMultipleChoice(itQuestion, correctIds, 54_000);
+  equal(finished.result?.weightedTotal, expected.weightedTotal, "the engine score matches the legacy scoring path");
+  equal(finished.result?.band, expected.band, "the Proficiency Band matches the legacy scoring path");
+  equal(
+    finished.result?.dimensions.map((dimension) => [dimension.dimension, dimension.score]),
+    expected.dimensions.map((dimension) => [dimension.dimension, dimension.score]),
+    "every Dimension Score matches the legacy scoring path",
+  );
+  assert(finished.result?.mc?.correct === true, "the answer-key correctness is recorded");
+  equal(finished.result?.preview, false, "a real examinee Attempt is not flagged as a preview");
+  assert(finished.attempt?.band === expected.band, "the Attempt summary exposes the band");
+  const finishEvents = await getSessionEvents(organizationId, started.id);
+  equal(
+    finishEvents.map((event) => event.kind),
+    ["session_started", "guardrail_verdict", "guardrail_verdict", "user_prompt", "guardrail_verdict", "guardrail_verdict", "session_finished"],
+    "the Event log ends with session_finished",
+  );
+  assert(verifyEventChain(finishEvents).ok, "the finished Session hash chain verifies");
+  assert(
+    (await countAttempts(organizationId, itQuestion.id)) === attemptsBeforeFirstEngineAttempt + 1,
+    "exactly one Attempt was added by finishing the Session",
+  );
+  await expectEngineError(
+    "SESSION_FINISHED",
+    () => finishSession(organizationId, started.id, { clock: clock.clock }),
+    "finishing a finished Session is rejected",
+  );
+  await expectEngineError(
+    "SESSION_FINISHED",
+    () => submitTurn(organizationId, started.id, { selectedOptionIds: correctIds }, { clock: clock.clock }),
+    "submitting a Turn to a finished Session is rejected",
+  );
+
+  console.log("Multiple Choice parity against the frozen cases");
+  const mcCaseFile = JSON.parse(
+    readFileSync(repoPath(MULTIPLE_CHOICE_CASES_RELATIVE_PATH), "utf8"),
+  ) as MultipleChoiceCaseFile;
+  assert(mcCaseFile.cases.length === 10, "the committed Multiple Choice parity bundle has 10 cases");
+  for (const [index, mcCase] of mcCaseFile.cases.entries()) {
+    const parityQuestion = await createQuestion(organizationId, {
+      key: `mc-parity-${mcCase.id}`,
+      functionId: itFunctionId,
+      title: mcCase.question.title,
+      type: "multiple_choice",
+      statement: mcCase.question.statement,
+      desiredAnswer: "",
+      timeLimitSeconds: mcCase.question.timeLimitSeconds,
+      nRuns: 1,
+      dimensionWeights: mcCase.question.dimensionWeights,
+      fields: [],
+      options: mcCase.question.options,
+    });
+    const selectedIds = parityQuestion.options
+      .filter((option) => mcCase.selectedOptionLabels.includes(option.label))
+      .map((option) => option.id);
+    const parityClock = makeClock(`2026-01-06T${String(index + 1).padStart(2, "0")}:00:00.000Z`);
+    const session = await startSession(
+      organizationId,
+      { questionKey: parityQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+      { clock: parityClock.clock },
+    );
+    await submitTurn(
+      organizationId,
+      session.id,
+      { selectedOptionIds: selectedIds, timeSpentMs: mcCase.timeSpentMs },
+      { clock: parityClock.clock },
+    );
+    const result = await finishSession(organizationId, session.id, { clock: parityClock.clock });
+    equal(
+      result.result?.dimensions.map((dimension) => ({
+        dimension: dimension.dimension,
+        label: dimension.label,
+        score: dimension.score,
+        weight: dimension.weight,
+        applicable: dimension.applicable,
+        basis: dimension.basis,
+      })),
+      mcCase.expected.dimensions,
+      `MC parity case "${mcCase.id}" (${mcCase.covers}) matches the frozen Dimensions`,
+    );
+    equal(result.result?.weightedTotal, mcCase.expected.weightedTotal, `MC parity case "${mcCase.id}" matches the frozen Weighted Total`);
+    equal(result.result?.band, mcCase.expected.band, `MC parity case "${mcCase.id}" matches the frozen band`);
+    equal(result.result?.mc?.correct, mcCase.expected.correct, `MC parity case "${mcCase.id}" matches the frozen correctness`);
+    equal(
+      result.result?.mc?.selectedOptionIds.map(
+        (id) => parityQuestion.options.find((option) => option.id === id)?.label ?? "",
+      ),
+      mcCase.expected.selectedOptionLabels,
+      `MC parity case "${mcCase.id}" records the frozen selection`,
+    );
+  }
+
+  console.log("Preview Sessions are persisted but never Attempts");
+  const attemptsBeforePreview = await countAttempts(organizationId, itQuestion.id);
+  const dashboardBeforePreview = await buildDashboard(organizationId, null);
+  const previewClock = makeClock("2026-01-07T10:00:00.000Z");
+  const preview = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "preview" },
+    { clock: previewClock.clock },
+  );
+  assert(preview.origin === "preview" && preview.employeeId === null, "a Preview Session is not linked to an Employee");
+  await submitTurn(
+    organizationId,
+    preview.id,
+    { selectedOptionIds: correctIds, timeSpentMs: 30_000 },
+    { clock: previewClock.clock },
+  );
+  const previewFinished = await finishSession(organizationId, preview.id, { clock: previewClock.clock });
+  assert(previewFinished.status === "finished", "a Preview Session finishes like a real Session");
+  assert(previewFinished.attempt === null, "a Preview Session never creates an Attempt");
+  assert(previewFinished.result?.preview === true, "the Preview outcome is flagged as a preview");
+  assert(
+    (await countAttempts(organizationId, itQuestion.id)) === attemptsBeforePreview,
+    "the Preview Session leaves the Attempt count unchanged",
+  );
+  const dashboardAfterPreview = await buildDashboard(organizationId, null);
+  assert(
+    dashboardAfterPreview.kpis.attempts === dashboardBeforePreview.kpis.attempts,
+    "a Preview Session never appears in analytics",
+  );
+  assert(
+    (await getSession(organizationId, preview.id)).status === "finished",
+    "the Preview Session is persisted and readable",
+  );
+
+  console.log("Time-limit expiry and abandonment");
+  const expiryClock = makeClock("2026-01-08T09:00:00.000Z");
+  const idle = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { clock: expiryClock.clock },
+  );
+  expiryClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
+  const abandoned = await getSession(organizationId, idle.id, { clock: expiryClock.clock });
+  assert(abandoned.status === "abandoned", "expiry with zero Turns abandons the Session");
+  assert(abandoned.attempt === null, "an abandoned Session creates no Attempt");
+  equal(
+    (await getSessionEvents(organizationId, idle.id)).map((event) => event.kind),
+    ["session_started", "session_expired"],
+    "abandonment is recorded as session_expired",
+  );
+
+  const turnClock = makeClock("2026-01-09T09:00:00.000Z");
+  const withTurn = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { clock: turnClock.clock },
+  );
+  await submitTurn(organizationId, withTurn.id, { selectedOptionIds: correctIds, timeSpentMs: 20_000 }, { clock: turnClock.clock });
+  turnClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
+  const expired = await getSession(organizationId, withTurn.id, { clock: turnClock.clock });
+  assert(expired.status === "expired", "expiry with Turns marks the Session expired");
+  assert(expired.attempt !== null, "expiry with Turns still produces an Attempt");
+  assert(expired.result !== null, "the expired Attempt carries its stored result");
+
+  const restartClock = makeClock("2026-01-10T12:00:00.000Z");
+  const stale = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { clock: restartClock.clock },
+  );
+  restartClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
+  const fresh = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployee.id },
+    { clock: restartClock.clock },
+  );
+  assert(fresh.status === "active", "an expired Session does not block a fresh start (no stale SESSION_ACTIVE)");
+  assert(
+    (await getSession(organizationId, stale.id, { clock: restartClock.clock })).status === "abandoned",
+    "starting again abandons the zero-turn Session that timed out",
+  );
+
+  const deadlineClock = makeClock("2026-01-10T15:00:00.000Z");
+  const deadlineEmployee = itEmployees[1];
+  const atDeadline = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: deadlineEmployee.id },
+    { clock: deadlineClock.clock },
+  );
+  await submitTurn(
+    organizationId,
+    atDeadline.id,
+    { selectedOptionIds: correctIds, timeSpentMs: 15_000 },
+    { clock: deadlineClock.clock },
+  );
+  deadlineClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
+  const deadlineOutcome = await finishSession(organizationId, atDeadline.id, { clock: deadlineClock.clock });
+  assert(deadlineOutcome.status === "expired", "clicking Finish at the deadline returns the expired outcome, not an error");
+  assert(deadlineOutcome.attempt !== null, "the deadline finish still records the Attempt");
+
+  const zeroFinishClock = makeClock("2026-01-10T09:00:00.000Z");
+  const zeroTurn = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "examinee", employeeId: itEmployees[2].id },
+    { clock: zeroFinishClock.clock },
+  );
+  await expectEngineError(
+    "INVALID_INPUT",
+    () => finishSession(organizationId, zeroTurn.id, { clock: zeroFinishClock.clock }),
+    "explicit finish with zero Turns is rejected",
+  );
+  // A rejected finish leaves the Session active; let it expire so later rebuild
+  // cases can replay an active-status projection without violating the one-active
+  // Session index.
+  zeroFinishClock.advance(itQuestion.timeLimitSeconds * 1000 + 1);
+  assert(
+    (await getSession(organizationId, zeroTurn.id, { clock: zeroFinishClock.clock })).status === "abandoned",
+    "the zero-Turn Session is abandoned on expiry after the rejected finish",
+  );
+
+  console.log("Readiness, Function scope and tenancy");
+  const functions = {
+    it: itFunctionId,
+  };
+  const notReady = await createQuestion(organizationId, {
+    key: "engine-not-ready-probe",
+    functionId: functions.it,
+    title: "Engine not-ready probe",
+    type: "multiple_choice",
+    statement: "A question with no answer key.",
+    desiredAnswer: "",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("multiple_choice"),
+    fields: [],
+    options: [
+      { label: "A", text: "No", isCorrect: false },
+      { label: "B", text: "Not this one either", isCorrect: false },
+    ],
+  });
+  assert(
+    (await getLatestValidation(organizationId, notReady.id)) === null,
+    "the not-ready probe has no stored Validation and no answer key",
+  );
+  await expectEngineError(
+    "NOT_READY",
+    () => startSession(organizationId, { questionKey: notReady.key, origin: "preview" }),
+    "starting a not-ready Question is rejected with the reason",
+  );
+  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  await expectEngineError(
+    "FORBIDDEN",
+    () =>
+      startSession(organizationId, {
+        questionKey: itQuestion.key,
+        origin: "examinee",
+        employeeId: salesEmployees[0].id,
+      }),
+    "an Employee cannot start a Question outside their Function",
+  );
+  const [otherOrganization] = await getDb()
+    .insert(organizations)
+    .values({ slug: "session-engine-other", name: "Other Organization", createdAt: new Date().toISOString() })
+    .returning();
+  assert(otherOrganization.id !== organizationId, "a second Organization exists for the tenancy check");
+  await expectEngineError(
+    "SESSION_NOT_FOUND",
+    () => getSession(otherOrganization.id, preview.id),
+    "a Session id from another Organization is not found",
+  );
+  const openEnded = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
+  if (!openEnded) throw new Error("The seeded Open-Ended Question is missing.");
+  await expectEngineError(
+    "UNSUPPORTED_QUESTION_TYPE",
+    () => startSession(organizationId, { questionKey: openEnded.key, origin: "preview" }),
+    "Open-Ended Prompt is reported as not yet on the engine (ticket #12)",
+  );
+
+  console.log("Question deletion never silently destroys evidence");
+  const deleteProbe = await createQuestion(organizationId, {
+    key: "engine-delete-probe",
+    functionId: functions.it,
+    title: "Engine delete probe",
+    type: "multiple_choice",
+    statement: "A Question used to prove evidence-preserving deletion.",
+    desiredAnswer: "",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("multiple_choice"),
+    fields: [],
+    options: [
+      { label: "A", text: "Yes", isCorrect: true },
+      { label: "B", text: "No", isCorrect: false },
+    ],
+  });
+  const deletePreview = await startSession(organizationId, {
+    questionKey: deleteProbe.key,
+    origin: "preview",
+  });
+  const normalDelete = await deleteQuestion(organizationId, deleteProbe.key);
+  assert(!normalDelete.deleted && /Session/.test(normalDelete.reason ?? ""), "a Question with a Preview Session can only be archived");
+  const forced = await deleteQuestionForce(organizationId, deleteProbe.key);
+  assert(forced.deleted && forced.deletedSessions === 1, "force deletion removes the Session projection");
+  assert(
+    (await db.select().from(events).where(eq(events.sessionId, deletePreview.id))).length === 0,
+    "force deletion is the explicit path that also removes the Session's Events",
+  );
+  assert((await getQuestionByKey(organizationId, deleteProbe.key)) === null, "the force-deleted Question is gone");
+
+  console.log("Event log is append-only and tamper-evident");
+  const finishedEvents = await getSessionEvents(organizationId, started.id);
+  assert(verifyEventChain(finishedEvents).ok, "the recorded chain verifies");
+  const tampered = finishedEvents.map((event) => ({ ...event, payload: { ...event.payload } }));
+  tampered[1].payload.reason = "edited after the fact";
+  assert(!verifyEventChain(tampered).ok, "editing a recorded Event payload breaks the hash chain");
+  const reordered = finishedEvents.map((event) => ({ ...event }));
+  [reordered[1], reordered[2]] = [reordered[2], reordered[1]];
+  assert(!verifyEventChain(reordered).ok, "reordering Events breaks the sequence check");
+
+  console.log("G3: projections rebuild from the Event log");
+  const dropProjections = async (sessionId: number): Promise<void> => {
+    // Drop the Session row itself: the Event log has no foreign key to it, so
+    // the log survives and the whole projection rebuilds from zero.
+    await deleteSessionRow(getDb(), organizationId, sessionId);
+  };
+  const rebuildCases: { label: string; sessionId: number }[] = [
+    { label: "finished examinee Session", sessionId: started.id },
+    { label: "finished Preview Session", sessionId: preview.id },
+    { label: "expired Session with an Attempt", sessionId: withTurn.id },
+    { label: "abandoned zero-Turn Session", sessionId: idle.id },
+  ];
+  for (const rebuildCase of rebuildCases) {
+    const before = await getSessionProjectionSnapshot(organizationId, rebuildCase.sessionId);
+    await dropProjections(rebuildCase.sessionId);
+    let projectionGone = false;
+    try {
+      await getSessionProjectionSnapshot(organizationId, rebuildCase.sessionId);
+    } catch {
+      projectionGone = true;
+    }
+    assert(projectionGone, `the ${rebuildCase.label} projection row is dropped before rebuild`);
+    await rebuildSessionProjections(organizationId, rebuildCase.sessionId);
+    const rebuilt = await getSessionProjectionSnapshot(organizationId, rebuildCase.sessionId);
+    equal(rebuilt, before, `the ${rebuildCase.label} rebuilds byte-identically from its Event log`);
+  }
+  const readAfterRebuild = await getSession(organizationId, started.id);
+  assert(readAfterRebuild.attempt?.id === finished.attempt?.id, "the rebuilt read model exposes the same Attempt");
+  assert(readAfterRebuild.turns.length === 1, "the rebuilt read model exposes the same Turns");
+  assert(
+    (await getSessionEvents(organizationId, started.id)).length === finishedEvents.length,
+    "a rebuild does not append or remove Events",
+  );
+  const corruptSession = await startSession(
+    organizationId,
+    { questionKey: itQuestion.key, origin: "preview" },
+    { clock: makeClock("2026-01-11T09:00:00.000Z").clock },
+  );
+  const firstEvent = (
+    await db
+      .select()
+      .from(events)
+      .where(and(eq(events.organizationId, organizationId), eq(events.sessionId, corruptSession.id)))
+      .limit(1)
+  )[0];
+  await db.update(events).set({ payloadJson: "{}" }).where(eq(events.id, firstEvent.id));
+  await expectEngineError(
+    "EVENT_LOG_CORRUPT",
+    () => rebuildSessionProjections(organizationId, corruptSession.id),
+    "a tampered Event log refuses to rebuild",
+  );
+
+  console.log("HTTP boundary: authenticated, Organization-scoped Session endpoints");
+  const anonymousStart = await startSessionRoute(jsonRequest(null, { questionKey: itQuestion.key }));
+  assert(anonymousStart.status === 401, "POST /api/sessions without a session cookie is 401");
+  assert((await body(anonymousStart)).code === "UNAUTHENTICATED", "the 401 carries UNAUTHENTICATED");
+  const anonymousRead = await readSessionRoute(new Request(`${BASE}/api/sessions/${started.id}`), {
+    params: Promise.resolve({ id: String(started.id) }),
+  });
+  assert(anonymousRead.status === 401, "GET a Session without a cookie is 401");
+
+  const httpPreview = await startSessionRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, origin: "preview" }));
+  const httpPreviewBody = await body<{ ok: boolean; session: { id: number; origin: string } }>(httpPreview);
+  assert(httpPreview.status === 201 && httpPreviewBody.ok, "an admin starts a Preview Session through the API");
+  assert(httpPreviewBody.session.origin === "preview", "the API Session is a Preview");
+  const httpRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${httpPreviewBody.session.id}`, { headers: { cookie: adminCookie } }),
+    { params: Promise.resolve({ id: String(httpPreviewBody.session.id) }) },
+  );
+  assert(httpRead.status === 200, "the admin reads the Preview Session through the API");
+  const httpTurn = await submitTurnRoute(
+    jsonRequest(adminCookie, { selectedOptionIds: correctIds, timeSpentMs: 30_000 }),
+    { params: Promise.resolve({ id: String(httpPreviewBody.session.id) }) },
+  );
+  assert(httpTurn.status === 200, "the admin submits the answer through the API");
+  const httpFinish = await finishSessionRoute(
+    new Request(`${BASE}/api/sessions/${httpPreviewBody.session.id}/finish`, {
+      method: "POST",
+      headers: { cookie: adminCookie },
+    }),
+    { params: Promise.resolve({ id: String(httpPreviewBody.session.id) }) },
+  );
+  const httpFinishBody = await body<{ ok: boolean; session: { attempt: unknown; result: { weightedTotal: number } } }>(
+    httpFinish,
+  );
+  assert(httpFinish.status === 200 && httpFinishBody.ok, "the admin finishes the Preview Session through the API");
+  assert(httpFinishBody.session.attempt === null, "the HTTP Preview Session has no Attempt");
+  assert(typeof httpFinishBody.session.result.weightedTotal === "number", "the HTTP result carries the score");
+  const adminAsExaminee = await startSessionRoute(
+    jsonRequest(adminCookie, { questionKey: itQuestion.key, origin: "examinee" }),
+  );
+  assert(adminAsExaminee.status === 403, "an admin cannot start an examinee Session");
+  const callerEmployeeId = await startSessionRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, employeeId: 1 }));
+  assert(callerEmployeeId.status === 422, "a caller-supplied employeeId is rejected");
+
+  const legacyMc = await evaluateRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, selectedOptionIds: correctIds }));
+  assert(legacyMc.status === 409, "the legacy /api/evaluate path refuses Multiple Choice");
+  assert((await body(legacyMc)).code === "USE_SESSION_ENDPOINT", "the legacy path points at the Session endpoints");
+
+  console.log("HTTP boundary: employee Sessions and role/ownership rules");
+  const employeeIdentity = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    itFunctionId,
+    "Engine Employee",
+    "engine.employee@northstar-demo.com",
+  );
+  const employeeCookie = (await createSessionCookie(employeeIdentity)).header;
+  const employeeStart = await startSessionRoute(jsonRequest(employeeCookie, { questionKey: itQuestion.key }));
+  const employeeStartBody = await body<{ ok: boolean; session: { id: number; origin: string; employeeId: number } }>(
+    employeeStart,
+  );
+  assert(employeeStart.status === 201 && employeeStartBody.ok, "an employee starts an examinee Session through the API");
+  assert(employeeStartBody.session.origin === "examinee", "the employee Session origin is examinee");
+  assert(
+    employeeStartBody.session.employeeId === employeeIdentity.employeeId,
+    "the employee Session is bound to the signed-in Employee",
+  );
+  const duplicateStart = await startSessionRoute(jsonRequest(employeeCookie, { questionKey: itQuestion.key }));
+  const duplicateBody = await body<{ code: string; sessionId: number }>(duplicateStart);
+  assert(duplicateStart.status === 409 && duplicateBody.code === "SESSION_ACTIVE", "a second active Session is a 409 conflict");
+  assert(duplicateBody.sessionId === employeeStartBody.session.id, "the conflict names the active Session to resume");
+
+  const employeeTurn = await submitTurnRoute(
+    jsonRequest(employeeCookie, { selectedOptionIds: correctIds, timeSpentMs: 45_000 }),
+    { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
+  );
+  assert(employeeTurn.status === 200, "the employee submits their Turn through the API");
+  const employeeFinish = await finishSessionRoute(
+    new Request(`${BASE}/api/sessions/${employeeStartBody.session.id}/finish`, {
+      method: "POST",
+      headers: { cookie: employeeCookie },
+    }),
+    { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
+  );
+  const employeeFinishBody = await body<{ ok: boolean; session: { attempt: { id: number } | null; result: unknown } }>(
+    employeeFinish,
+  );
+  assert(employeeFinish.status === 200 && employeeFinishBody.ok, "the employee finishes their Session through the API");
+  assert(employeeFinishBody.session.attempt !== null, "the employee Session produces an Attempt");
+  assert(employeeFinishBody.session.result !== null, "the employee result is stored");
+
+  const otherEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    itFunctionId,
+    "Other Employee",
+    "other.engine.employee@northstar-demo.com",
+  );
+  const otherCookie = (await createSessionCookie(otherEmployee)).header;
+  const foreignRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${employeeStartBody.session.id}`, { headers: { cookie: otherCookie } }),
+    { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
+  );
+  assert(foreignRead.status === 403, "another employee cannot read a colleague's Session");
+  const adminRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${employeeStartBody.session.id}`, { headers: { cookie: adminCookie } }),
+    { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
+  );
+  assert(adminRead.status === 200, "an admin can read an Organization Session as evidence");
+  const foreignTurn = await submitTurnRoute(
+    jsonRequest(otherCookie, { selectedOptionIds: correctIds }),
+    { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
+  );
+  assert(foreignTurn.status === 403, "another employee cannot act on a colleague's Session");
+  const employeePreview = await startSessionRoute(jsonRequest(employeeCookie, { questionKey: itQuestion.key, origin: "preview" }));
+  assert(employeePreview.status === 403, "an employee cannot start a Preview Session");
+
+  const notReadyStart = await startSessionRoute(jsonRequest(adminCookie, { questionKey: notReady.key }));
+  const notReadyBody = await body<{ code: string; error: string }>(notReadyStart);
+  assert(notReadyStart.status === 409 && notReadyBody.code === "NOT_READY", "the API refuses a not-ready Question with 409");
+  assert(notReadyBody.error.length > 0, "the not-ready refusal carries the reason");
+  const invalidStart = await startSessionRoute(jsonRequest(adminCookie, {}));
+  assert(invalidStart.status === 422, "starting without a questionKey is 422");
+  const missingSession = await readSessionRoute(new Request(`${BASE}/api/sessions/999999`, { headers: { cookie: adminCookie } }), {
+    params: Promise.resolve({ id: "999999" }),
+  });
+  assert(missingSession.status === 404, "an unknown Session id is 404");
+  const invalidTurn = await startSessionRoute(jsonRequest(adminCookie, { questionKey: itQuestion.key, origin: "preview" }));
+  const invalidTurnBody = await body<{ session: { id: number } }>(invalidTurn);
+  const badTurn = await submitTurnRoute(
+    jsonRequest(adminCookie, { selectedOptionIds: [999_999] }),
+    { params: Promise.resolve({ id: String(invalidTurnBody.session.id) }) },
+  );
+  assert(badTurn.status === 422, "an option that is not part of the Question is 422");
+
+  const duePreviewId = invalidTurnBody.session.id;
+  const backdated = new Date(Date.now() - (itQuestion.timeLimitSeconds * 1000 + 5_000)).toISOString();
+  await db.update(sessions).set({ startedAt: backdated }).where(eq(sessions.id, duePreviewId));
+  const unauthorisedDueRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${duePreviewId}`, { headers: { cookie: otherCookie } }),
+    { params: Promise.resolve({ id: String(duePreviewId) }) },
+  );
+  assert(unauthorisedDueRead.status === 403, "an unauthorised reader is refused a due Session");
+  const untouched = (
+    await db
+      .select({ status: sessions.status })
+      .from(sessions)
+      .where(and(eq(sessions.organizationId, organizationId), eq(sessions.id, duePreviewId)))
+      .limit(1)
+  )[0];
+  assert(untouched?.status === "active", "an unauthorised read does not expire another caller's Session");
+  const ownerDueRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${duePreviewId}`, { headers: { cookie: adminCookie } }),
+    { params: Promise.resolve({ id: String(duePreviewId) }) },
+  );
+  const ownerDueBody = await body<{ session: { status: string } }>(ownerDueRead);
+  assert(ownerDueRead.status === 200 && ownerDueBody.session.status === "abandoned", "the owner's read expires the due Session");
+
+
+  const otherTenantQuestion = await createQuestion(otherOrganization.id, {
+    key: "engine-other-tenant-question",
+    functionId: await createOtherTenantFunction(otherOrganization.id),
+    title: "Other tenant probe",
+    type: "multiple_choice",
+    statement: "Other tenant question.",
+    desiredAnswer: "",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("multiple_choice"),
+    fields: [],
+    options: [
+      { label: "A", text: "Yes", isCorrect: true },
+      { label: "B", text: "No", isCorrect: false },
+    ],
+  });
+  const crossTenantStart = await startSessionRoute(jsonRequest(adminCookie, { questionKey: otherTenantQuestion.key }));
+  assert(crossTenantStart.status === 404, "another tenant's Question is 404 through the API");
+  const otherTenantPreview = await startSession(otherOrganization.id, {
+    questionKey: otherTenantQuestion.key,
+    origin: "preview",
+  });
+  const crossTenantRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${otherTenantPreview.id}`, { headers: { cookie: adminCookie } }),
+    { params: Promise.resolve({ id: String(otherTenantPreview.id) }) },
+  );
+  assert(crossTenantRead.status === 404, "another tenant's Session id is 404 through the API");
+  assert(
+    (await db.select().from(sessions).where(eq(sessions.organizationId, otherOrganization.id))).length === 1,
+    "the other Organization owns exactly its own Session",
+  );
+
+  console.log("database invariants");
+  const oneActive = await db
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.organizationId, organizationId),
+        eq(sessions.origin, "examinee"),
+        eq(sessions.status, "active"),
+        eq(sessions.employeeId, itEmployee.id),
+        eq(sessions.questionId, itQuestion.id),
+      ),
+    );
+  assert(oneActive.length <= 1, "the database never holds two active examinee Sessions for one employee/Question");
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+async function createExaminee(
+  organizationId: number,
+  createdByUserId: number,
+  functionId: number,
+  name: string,
+  email: string,
+): Promise<AuthIdentity> {
+  const account = await createEmployeeAccount(
+    { organizationId, createdByUserId, name, email, functionId },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
+  if (!exchanged.ok) throw new Error(`Could not exchange the invite: ${exchanged.code}`);
+  return exchanged.identity;
+}
+
+async function createOtherTenantFunction(organizationId: number): Promise<number> {
+  const [row] = await getDb()
+    .insert(functions)
+    .values({ organizationId, slug: "sales", name: "Sales", sortOrder: 1 })
+    .returning({ id: functions.id });
+  return row.id;
+}
+
+main()
+  .catch((error) => {
+    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

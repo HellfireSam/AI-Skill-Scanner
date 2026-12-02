@@ -98,11 +98,11 @@ export function EvaluationResultView({ result }: { result: EvaluationResult }) {
           <SectionHeading
             figure="Result"
             title="Measurement certificate"
-            subtitle="One attempt, scored across its applicable dimensions. This is a preview run and is not recorded."
+            subtitle="One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt."
           />
           <div className="flex flex-wrap items-center gap-2">
             <BandStamp band={result.band} />
-            {result.preview ? <Stamp tone="measure">Preview · not recorded</Stamp> : null}
+            {result.preview ? <Stamp tone="measure">Preview Session · not an Attempt</Stamp> : null}
           </div>
         </div>
         <div className="plate-body">

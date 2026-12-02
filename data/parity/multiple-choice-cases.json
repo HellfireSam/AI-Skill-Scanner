@@ -1,0 +1,729 @@
+{
+  "version": 1,
+  "description": "Frozen Multiple Choice Selection scoring cases captured from the legacy scoreMultipleChoice path, replayed by the Session Engine in test:engine.",
+  "cases": [
+    {
+      "id": "single-correct",
+      "covers": "single-select correct answer",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 180,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "First option",
+            "isCorrect": false
+          },
+          {
+            "label": "B",
+            "text": "Second option",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Third option",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Fourth option",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "B"
+      ],
+      "timeSpentMs": 54000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 100,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Selected the correct option."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "54s spent of a 3m 00s limit"
+          }
+        ],
+        "weightedTotal": 100,
+        "band": "Advanced",
+        "correct": true,
+        "correctOptionLabels": [
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "single-wrong",
+      "covers": "single-select wrong answer",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 180,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "First option",
+            "isCorrect": false
+          },
+          {
+            "label": "B",
+            "text": "Second option",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Third option",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Fourth option",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "C"
+      ],
+      "timeSpentMs": 96000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 0,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Selected the wrong option."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 93.3,
+            "weight": 20,
+            "applicable": true,
+            "basis": "1m 36s spent of a 3m 00s limit"
+          }
+        ],
+        "weightedTotal": 18.7,
+        "band": "Developing",
+        "correct": false,
+        "correctOptionLabels": [
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "C"
+        ]
+      }
+    },
+    {
+      "id": "single-extra",
+      "covers": "single-select with an extra selection scores 0",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 180,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "First option",
+            "isCorrect": false
+          },
+          {
+            "label": "B",
+            "text": "Second option",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Third option",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Fourth option",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "B",
+        "C"
+      ],
+      "timeSpentMs": 40000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 0,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Selected the wrong option."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "40s spent of a 3m 00s limit"
+          }
+        ],
+        "weightedTotal": 20,
+        "band": "Developing",
+        "correct": false,
+        "correctOptionLabels": [
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "B",
+          "C"
+        ]
+      }
+    },
+    {
+      "id": "multi-all",
+      "covers": "multi-select all correct",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 120,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "Correct one",
+            "isCorrect": true
+          },
+          {
+            "label": "B",
+            "text": "Correct two",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Wrong one",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Wrong two",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "A",
+        "B"
+      ],
+      "timeSpentMs": 30000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 100,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Answer key: 2/2 correct selected, 0 incorrect selected (negative marking)."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "30s spent of a 2m 00s limit"
+          }
+        ],
+        "weightedTotal": 100,
+        "band": "Advanced",
+        "correct": true,
+        "correctOptionLabels": [
+          "A",
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "multi-partial",
+      "covers": "multi-select partial credit",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 120,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "Correct one",
+            "isCorrect": true
+          },
+          {
+            "label": "B",
+            "text": "Correct two",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Wrong one",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Wrong two",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "A"
+      ],
+      "timeSpentMs": 60000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 50,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Answer key: 1/2 correct selected, 0 incorrect selected (negative marking)."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "1m 00s spent of a 2m 00s limit"
+          }
+        ],
+        "weightedTotal": 60,
+        "band": "Proficient",
+        "correct": false,
+        "correctOptionLabels": [
+          "A",
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "A"
+        ]
+      }
+    },
+    {
+      "id": "multi-negative",
+      "covers": "multi-select negative marking cancels a correct pick",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 120,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "Correct one",
+            "isCorrect": true
+          },
+          {
+            "label": "B",
+            "text": "Correct two",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Wrong one",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Wrong two",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "A",
+        "C"
+      ],
+      "timeSpentMs": 90000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 0,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Answer key: 1/2 correct selected, 1 incorrect selected (negative marking)."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 50,
+            "weight": 20,
+            "applicable": true,
+            "basis": "1m 30s spent of a 2m 00s limit"
+          }
+        ],
+        "weightedTotal": 10,
+        "band": "Developing",
+        "correct": false,
+        "correctOptionLabels": [
+          "A",
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "A",
+          "C"
+        ]
+      }
+    },
+    {
+      "id": "multi-everything",
+      "covers": "selecting every option is penalised to zero",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 120,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "Correct one",
+            "isCorrect": true
+          },
+          {
+            "label": "B",
+            "text": "Correct two",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Wrong one",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Wrong two",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "timeSpentMs": 45000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 0,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Answer key: 2/2 correct selected, 2 incorrect selected (negative marking)."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "45s spent of a 2m 00s limit"
+          }
+        ],
+        "weightedTotal": 20,
+        "band": "Developing",
+        "correct": false,
+        "correctOptionLabels": [
+          "A",
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      }
+    },
+    {
+      "id": "empty-selection",
+      "covers": "an empty selection (timer auto-submit) scores zero",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 120,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "Correct one",
+            "isCorrect": true
+          },
+          {
+            "label": "B",
+            "text": "Correct two",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Wrong one",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Wrong two",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [],
+      "timeSpentMs": 120000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 0,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Answer key: 0/2 correct selected, 0 incorrect selected (negative marking)."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 0,
+            "weight": 20,
+            "applicable": true,
+            "basis": "2m 00s spent of a 2m 00s limit"
+          }
+        ],
+        "weightedTotal": 0,
+        "band": "Developing",
+        "correct": false,
+        "correctOptionLabels": [
+          "A",
+          "B"
+        ],
+        "selectedOptionLabels": []
+      }
+    },
+    {
+      "id": "time-half",
+      "covers": "half the time limit earns full Time Spent marks",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 180,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "First option",
+            "isCorrect": false
+          },
+          {
+            "label": "B",
+            "text": "Second option",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Third option",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Fourth option",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "B"
+      ],
+      "timeSpentMs": 90000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 100,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Selected the correct option."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 100,
+            "weight": 20,
+            "applicable": true,
+            "basis": "1m 30s spent of a 3m 00s limit"
+          }
+        ],
+        "weightedTotal": 100,
+        "band": "Advanced",
+        "correct": true,
+        "correctOptionLabels": [
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "B"
+        ]
+      }
+    },
+    {
+      "id": "time-limit",
+      "covers": "using the whole time limit scores zero Time Spent",
+      "question": {
+        "title": "Multiple Choice parity case",
+        "statement": "Choose the correct answer.",
+        "timeLimitSeconds": 180,
+        "dimensionWeights": {
+          "output": 80,
+          "prompt": 0,
+          "token_efficiency": 0,
+          "time_spent": 20,
+          "execution_time": 0
+        },
+        "options": [
+          {
+            "label": "A",
+            "text": "First option",
+            "isCorrect": false
+          },
+          {
+            "label": "B",
+            "text": "Second option",
+            "isCorrect": true
+          },
+          {
+            "label": "C",
+            "text": "Third option",
+            "isCorrect": false
+          },
+          {
+            "label": "D",
+            "text": "Fourth option",
+            "isCorrect": false
+          }
+        ]
+      },
+      "selectedOptionLabels": [
+        "B"
+      ],
+      "timeSpentMs": 180000,
+      "expected": {
+        "dimensions": [
+          {
+            "dimension": "output",
+            "label": "Output Scoring",
+            "score": 100,
+            "weight": 80,
+            "applicable": true,
+            "basis": "Selected the correct option."
+          },
+          {
+            "dimension": "time_spent",
+            "label": "Time Spent",
+            "score": 0,
+            "weight": 20,
+            "applicable": true,
+            "basis": "3m 00s spent of a 3m 00s limit"
+          }
+        ],
+        "weightedTotal": 80,
+        "band": "Advanced",
+        "correct": true,
+        "correctOptionLabels": [
+          "B"
+        ],
+        "selectedOptionLabels": [
+          "B"
+        ]
+      }
+    }
+  ]
+}

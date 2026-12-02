@@ -236,6 +236,109 @@ export const validations = pgTable(
   ],
 );
 
+/**
+ * Session Engine projections and the authoritative Event log (ADR-0008).
+ *
+ * A Session is one run at a Question; a Turn is one examinee input (the tree is
+ * joined by `parent_turn_id`); an Attempt is the scored outcome that a finished
+ * examinee Session produces. Events are append-only, per-Session monotonic and
+ * hash-chained; the relational rows here are projections written in the same
+ * transaction and rebuildable from the log. Preview Sessions are real Sessions
+ * with `origin = 'preview'` and never become Attempts (ADR-0014).
+ */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id),
+    /** Null for a Preview Session: the admin is not taking an Attempt. */
+    employeeId: integer("employee_id").references(() => employees.id),
+    origin: text("origin").notNull(),
+    status: text("status").notNull().default("active"),
+    harnessVersion: integer("harness_version"),
+    configHash: text("config_hash").notNull().default(""),
+    modelId: text("model_id"),
+    timeLimitSeconds: integer("time_limit_seconds").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true, mode: "string" }),
+    /** Final outcome snapshot (an EvaluationResult) for preview and finished Sessions. */
+    resultJson: text("result_json"),
+    lastEventSeq: integer("last_event_seq").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("sessions_origin_check", sql`${table.origin} in ('examinee', 'preview')`),
+    check("sessions_status_check", sql`${table.status} in ('active', 'finished', 'expired', 'abandoned')`),
+    // Exactly one active examinee Session per employee per Question.
+    uniqueIndex("sessions_one_active_examinee")
+      .on(table.organizationId, table.employeeId, table.questionId)
+      .where(sql`${table.origin} = 'examinee' and ${table.status} = 'active'`),
+    index("idx_sessions_organization").on(table.organizationId),
+    index("idx_sessions_question").on(table.questionId),
+    index("idx_sessions_employee").on(table.employeeId),
+  ],
+);
+
+export const turns = pgTable(
+  "turns",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    sessionId: integer("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    /** Tree link; the active path is the root-to-active-leaf chain. */
+    parentTurnId: integer("parent_turn_id"),
+    seq: integer("seq").notNull(),
+    examineeInput: text("examinee_input"),
+    /** JSON array of selected Multiple Choice option ids. */
+    selectedOptions: text("selected_options"),
+    status: text("status").notNull().default("complete"),
+    timeSpentMs: integer("time_spent_ms"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    check("turns_status_check", sql`${table.status} in ('pending', 'complete', 'failed')`),
+    uniqueIndex("turns_session_seq_unique").on(table.sessionId, table.seq),
+    index("idx_turns_session").on(table.sessionId),
+    index("idx_turns_organization").on(table.organizationId),
+  ],
+);
+
+export const events = pgTable(
+  "events",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    // Deliberately no foreign key: the Event log is the source of truth and must
+    // outlive the Session projection so a rebuild can recreate it from zero.
+    sessionId: integer("session_id").notNull(),
+    seq: integer("seq").notNull(),
+    kind: text("kind").notNull(),
+    actor: text("actor").notNull(),
+    payloadJson: text("payload_json").notNull(),
+    prevHash: text("prev_hash").notNull(),
+    hash: text("hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("events_actor_check", sql`${table.actor} in ('employee', 'admin', 'engine', 'system')`),
+    uniqueIndex("events_session_seq_unique").on(table.sessionId, table.seq),
+    index("idx_events_session").on(table.sessionId),
+    index("idx_events_organization").on(table.organizationId),
+  ],
+);
+
 export const attempts = pgTable(
   "attempts",
   {
@@ -249,6 +352,12 @@ export const attempts = pgTable(
     employeeId: integer("employee_id")
       .notNull()
       .references(() => employees.id),
+    /** The Session that produced this Attempt; null for seeded demo Attempts. */
+    sessionId: integer("session_id")
+      .unique()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("scored"),
+    scoredAt: timestamp("scored_at", { withTimezone: true, mode: "string" }),
     promptText: text("prompt_text"),
     selectedOptions: text("selected_options"),
     agentOutput: text("agent_output"),
@@ -263,6 +372,7 @@ export const attempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
+    check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed')`),
     index("idx_attempts_question").on(table.questionId),
     index("idx_attempts_employee").on(table.employeeId),
     index("idx_attempts_organization").on(table.organizationId),
@@ -277,6 +387,9 @@ export type McOptionRow = typeof mcOptions.$inferSelect;
 export type RubricFieldRow = typeof rubricFields.$inferSelect;
 export type ValidationRow = typeof validations.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
+export type SessionRow = typeof sessions.$inferSelect;
+export type TurnRow = typeof turns.$inferSelect;
+export type EventRow = typeof events.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type MembershipRow = typeof memberships.$inferSelect;
 export type InviteRow = typeof invites.$inferSelect;

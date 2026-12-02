@@ -147,7 +147,7 @@ export default async function EmployeePage() {
       <footer className="footer">
         <div className="footer-inner">
           <span>Employee view · scoped, not built</span>
-          <span>Preview runs are not recorded</span>
+          <span>Preview Sessions are stored but never become Attempts</span>
         </div>
       </footer>
     </div>

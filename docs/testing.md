@@ -7,11 +7,11 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | Gate | What it proves | Status |
 |---|---|---|
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
-| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands in Phase 2 |
-| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | Phase 2 |
+| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands with #12 |
+| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice** (`test:engine`); Open-Ended and Conversation projections join with #12/#16 |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
-| **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover |
+| **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover (#15) |
 
 ## G1 — unit baseline
 
@@ -26,7 +26,7 @@ These are pure-function tests. They do not catch a moved end-to-end behaviour; G
 
 The legacy scoring path (`src/lib/scoring.ts` and `src/lib/evaluation.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the engine is built and the legacy path is deleted, the engine must reproduce this snapshot byte-for-byte.
 
-- **Snapshot:** `data/parity/oracle.json`
+- **Snapshots:** `data/parity/oracle.json` (Open-Ended end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, Proficiency Band, field values and order, prompt-field values, tokens, agent duration and warnings.
 - **Validation covered:** both committed Validation fixtures — pass/fail plus per-case fields, prompt fields, warnings, tokens and error.
 - **Warning cases covered:** 2 explicit cases built from a committed Attempt fixture — a missing output judgement (field scores null, warning recorded, output aggregate renormalises over the surviving fields) and pipeline warnings plus a missing prompt judgement (warning text and order frozen). The fixture responses themselves all return every judgement, so without these the oracle would never exercise non-empty warnings.
@@ -40,7 +40,7 @@ npm run test:parity
 
 The check regenerates the oracle and asserts byte equality with the committed snapshot. The Attempt and Validation sections are rebuilt from the legacy TypeScript scoring path; the Repeat Count section is rebuilt from `src/lib/repeat-count.ts`, whose parity cases are proven equal to the frozen Python policy at `scripts/parity/legacy-runs-policy.py` when the oracle is generated (the offline check itself stays Python-free).
 
-It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, clears the provider key and empties `PATH` before dynamically importing the scorer. The oracle builder never opens a database connection.
+It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, clears the provider key and empties `PATH` before dynamically importing the scorer. The oracle builder never opens a database connection. The Multiple Choice case builder applies the same guarantees, and `test:engine` replays its frozen cases through the Session Engine.
 
 ### Regenerating the oracle
 
@@ -64,6 +64,43 @@ If the fixture bundle changes (for example after re-running `npm run fixtures:ge
 - **Do not change `src/lib/repeat-count.ts` without re-running the generator**, because it must always mirror the frozen Python policy at `scripts/parity/legacy-runs-policy.py`.
 - **Parity is byte equality, not a tolerance window.** Scores, bands and validation outcomes must match exactly.
 - **The oracle is the safety net, not the unit tests.** `test:scoring` and `test:questions` cover pure functions; only G2 covers the end-to-end scoring path.
+
+## Session Engine and G3 projection rebuild
+
+```bash
+npm run test:engine
+```
+
+A real-Postgres, scripted-clock suite (no provider key, network, Python or sleeping)
+that drives the engine facade and the authenticated HTTP boundary:
+
+- **Lifecycle:** start/read/turn/finish for Multiple Choice Selection; explicit finish;
+  time-limit expiry through the injected clock (a zero-Turn Session is abandoned with no
+  Attempt, an expiry with Turns becomes an Attempt, and clicking Finish at the deadline
+  returns the expired outcome rather than an error); a timed-out Session does not block a
+  fresh start; one active examinee Session per employee per Question (also enforced by a
+  partial unique index); Preview Sessions are persisted and never become Attempts or
+  appear in analytics; an unauthorised read never lazily expires someone else's Session;
+  deleting a Question with recorded Sessions is refused unless forced.
+- **Event log:** per-Session monotonic `seq`, prev-hash linking and content hashes; an
+  edited payload or reordered event breaks verification; finishing events carry the
+  serialised Attempt snapshot so projections replay byte-identically.
+- **G3:** for a finished examinee Session, a finished Preview Session, an expired Session
+  with an Attempt and an abandoned zero-Turn Session, the whole projection is dropped —
+  the Session row itself, its Turns and its Attempt — and rebuilt from the verified Event
+  log to an identical state. The Event log has no foreign key to the Session projection,
+  so the rebuild works from zero; a tampered log refuses to rebuild, and a rebuild never
+  appends or removes an Event.
+- **Scoring parity:** Multiple Choice results through the engine replay the frozen
+  `data/parity/multiple-choice-cases.json` bundle (10 cases) byte-for-byte: single-select
+  correct/wrong/extra selection, multi-select all/partial/negative/all-options, empty
+  selection, and the Time Spent endpoints. The offline `test:parity` check also
+  reproduces that bundle from the legacy scorer.
+- **HTTP boundary:** `/api/sessions`, `/api/sessions/[id]`, `/api/sessions/[id]/turns`
+  and `/api/sessions/[id]/finish` return `401` unauthenticated, bind examinee Sessions to
+  the signed-in Employee, reject a second active Session with `409 SESSION_ACTIVE`, return
+  `403` for a colleague's Session and `404` for another tenant's Question or Session, and
+  the legacy `POST /api/evaluate` refuses Multiple Choice with `USE_SESSION_ENDPOINT`.
 
 ## Postgres persistence foundation
 

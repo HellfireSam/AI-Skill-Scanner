@@ -12,7 +12,6 @@ const logger = createLogger({ component: "web", route: "evaluate" });
 interface EvaluateBody {
   questionKey?: unknown;
   prompt?: unknown;
-  selectedOptionIds?: unknown;
   timeSpentMs?: unknown;
 }
 
@@ -29,17 +28,18 @@ export async function POST(request: Request) {
     if (!question) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
 
     const prompt = typeof body.prompt === "string" ? body.prompt : null;
-    const selectedOptionIds = Array.isArray(body.selectedOptionIds)
-      ? body.selectedOptionIds.filter((value): value is number => typeof value === "number")
-      : null;
     const timeSpentMs = typeof body.timeSpentMs === "number" ? body.timeSpentMs : 0;
 
-    const result = await evaluateQuestion(organizationId, { question, prompt, selectedOptionIds, timeSpentMs });
+    const result = await evaluateQuestion(organizationId, { question, prompt, timeSpentMs });
     return NextResponse.json({ ok: true, result });
   } catch (error) {
     if (error instanceof EvaluationError) {
       const status =
-        error.code === "NOT_READY" ? 409 : error.code === "INVALID_INPUT" ? 422 : 502;
+        error.code === "NOT_READY" || error.code === "USE_SESSION_ENDPOINT"
+          ? 409
+          : error.code === "INVALID_INPUT"
+            ? 422
+            : 502;
       return NextResponse.json({ ok: false, error: error.message, code: error.code }, { status });
     }
     logger.error("evaluation failed", { error });

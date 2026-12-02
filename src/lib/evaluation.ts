@@ -24,7 +24,7 @@ import type {
 } from "./types";
 
 export class EvaluationError extends Error {
-  readonly code: "NOT_READY" | "INVALID_INPUT" | "PIPELINE_FAILED";
+  readonly code: "NOT_READY" | "INVALID_INPUT" | "PIPELINE_FAILED" | "USE_SESSION_ENDPOINT";
   constructor(message: string, code: EvaluationError["code"]) {
     super(message);
     this.name = "EvaluationError";
@@ -35,7 +35,6 @@ export class EvaluationError extends Error {
 export interface EvaluateInput {
   question: QuestionRecord;
   prompt?: string | null;
-  selectedOptionIds?: number[] | null;
   timeSpentMs: number;
 }
 
@@ -56,8 +55,14 @@ export async function evaluateQuestion(
   }
   const timeSpentMs = clampTime(question, input.timeSpentMs);
 
-  if (question.type === "multiple_choice") {
-    return scoreMultipleChoice(question, input.selectedOptionIds ?? [], timeSpentMs);
+  // The legacy evaluate path is Open-Ended Prompt only. Multiple Choice Selection
+  // runs through the Session Engine (`POST /api/sessions`), where the strategy
+  // registry performs the synchronous answer-key scoring.
+  if (question.type !== "open_ended") {
+    throw new EvaluationError(
+      "Multiple Choice Selection Questions run through the Session endpoints.",
+      "USE_SESSION_ENDPOINT",
+    );
   }
 
   const prompt = (input.prompt ?? "").trim();

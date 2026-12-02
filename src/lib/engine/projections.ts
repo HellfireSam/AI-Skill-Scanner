@@ -1,0 +1,208 @@
+/**
+ * Session projections: the mutable read model derived from the Event log.
+ *
+ * `sessions`, `turns` and `attempts` are written in the same transaction as the
+ * events that justify them. `rebuildSessionProjections` drops those rows and
+ * replays the validated hash chain to an identical state (G3). The Event log is
+ * never touched by a rebuild.
+ *
+ * Finishing events carry serialised `resultJson` strings rather than objects so
+ * a replayed projection is byte-identical to the original write.
+ */
+
+import { getDb } from "../db/client";
+import type { AttemptRow, SessionRow, TurnRow } from "../db/schema";
+import { listSessionEvents, verifyEventChain } from "./event-store";
+import {
+  deleteSessionProjections,
+  deleteSessionRow,
+  findAttemptBySession,
+  findSession,
+  insertAttempt,
+  insertSessionProjection,
+  insertTurn,
+  listTurns,
+} from "./repository";
+import { SessionEngineError, type SessionEvent, type SessionSnapshot, type TurnSnapshot } from "./types";
+import type { AttemptSnapshot } from "./types";
+
+/** Postgres returns timestamptz text in its own format; the engine exposes ISO. */
+export function toIso(value: string | null): string | null {
+  if (value === null) return null;
+  return new Date(value).toISOString();
+}
+
+export interface ProjectionState {
+  session: SessionSnapshot;
+  turns: TurnSnapshot[];
+  attempt: AttemptSnapshot | null;
+  resultJson: string | null;
+}
+
+export function sessionRowToSnapshot(row: SessionRow): SessionSnapshot {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    questionId: row.questionId,
+    employeeId: row.employeeId,
+    origin: row.origin as SessionSnapshot["origin"],
+    status: row.status as SessionSnapshot["status"],
+    harnessVersion: row.harnessVersion,
+    configHash: row.configHash,
+    modelId: row.modelId,
+    timeLimitSeconds: row.timeLimitSeconds,
+    startedAt: toIso(row.startedAt) as string,
+    endedAt: toIso(row.endedAt),
+    lastEventSeq: row.lastEventSeq,
+    createdAt: toIso(row.createdAt) as string,
+  };
+}
+
+export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    sessionId: row.sessionId,
+    parentTurnId: row.parentTurnId,
+    seq: row.seq,
+    examineeInput: row.examineeInput,
+    selectedOptions: row.selectedOptions,
+    status: row.status as TurnSnapshot["status"],
+    timeSpentMs: row.timeSpentMs,
+    createdAt: toIso(row.createdAt) as string,
+    completedAt: toIso(row.completedAt),
+  };
+}
+
+export function attemptRowToSnapshot(row: AttemptRow): AttemptSnapshot {
+  if (row.sessionId === null) {
+    throw new SessionEngineError("EVENT_LOG_CORRUPT", "An engine Attempt must reference its Session.");
+  }
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    questionId: row.questionId,
+    employeeId: row.employeeId,
+    sessionId: row.sessionId,
+    status: row.status as AttemptSnapshot["status"],
+    scoredAt: toIso(row.scoredAt),
+    promptText: row.promptText,
+    selectedOptions: row.selectedOptions,
+    agentOutput: row.agentOutput,
+    resultJson: row.resultJson,
+    rubricSnapshot: row.rubricSnapshot,
+    weightedTotal: row.weightedTotal,
+    outputScore: row.outputScore,
+    promptScore: row.promptScore,
+    tokenScore: row.tokenScore,
+    timeScore: row.timeScore,
+    executionScore: row.executionScore,
+    createdAt: toIso(row.createdAt) as string,
+  };
+}
+
+/**
+ * Deterministic replay of the Event log into projection state. Unknown event
+ * kinds are tolerated (the contract is append-only and forward-compatible); a
+ * missing `session_started` or a broken chain is corruption.
+ */
+export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
+  let session: SessionSnapshot | null = null;
+  let resultJson: string | null = null;
+  const turns: TurnSnapshot[] = [];
+  let attempt: AttemptSnapshot | null = null;
+
+  for (const event of events) {
+    switch (event.kind) {
+      case "session_started": {
+        const snapshot = event.payload.session as SessionSnapshot | undefined;
+        if (!snapshot) throw new SessionEngineError("EVENT_LOG_CORRUPT", "session_started has no Session snapshot.");
+        session = { ...snapshot };
+        break;
+      }
+      case "user_prompt": {
+        const turn = event.payload.turn as TurnSnapshot | undefined;
+        if (!turn) throw new SessionEngineError("EVENT_LOG_CORRUPT", "user_prompt has no Turn snapshot.");
+        turns.push({ ...turn });
+        break;
+      }
+      case "session_finished":
+      case "session_expired": {
+        if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "a finishing event precedes session_started.");
+        const status = event.payload.status as SessionSnapshot["status"] | undefined;
+        const endedAt = (event.payload.endedAt as string | null | undefined) ?? event.createdAt;
+        if (!status) throw new SessionEngineError("EVENT_LOG_CORRUPT", `${event.kind} has no terminal status.`);
+        const current: SessionSnapshot = session;
+        session = { ...current, status, endedAt };
+        resultJson = (event.payload.resultJson as string | null | undefined) ?? null;
+        attempt = (event.payload.attempt as AttemptSnapshot | null | undefined) ?? null;
+        break;
+      }
+      default:
+        break;
+    }
+    if (session) session.lastEventSeq = event.seq;
+  }
+
+  if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "The Event log has no session_started event.");
+  return { session, turns, attempt, resultJson };
+}
+
+/**
+ * Drops **every** Session projection row — Attempt, Turns and the Session itself —
+ * and replays them from the authoritative Event log. The log is the root: it has
+ * no foreign key to the Session row, so this works from zero and never mutates or
+ * re-appends an Event. Exposed for operations and the G3 rebuild test.
+ */
+export async function rebuildSessionProjections(
+  organizationId: number,
+  sessionId: number,
+): Promise<ProjectionState> {
+  const db = getDb();
+  const events = await listSessionEvents(db, organizationId, sessionId);
+  if (events.length === 0) {
+    const session = await findSession(db, organizationId, sessionId);
+    if (!session) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+    throw new SessionEngineError("EVENT_LOG_CORRUPT", "The Session has no Event log to rebuild from.");
+  }
+  const verification = verifyEventChain(events);
+  if (!verification.ok) {
+    throw new SessionEngineError("EVENT_LOG_CORRUPT", `The Event log failed verification: ${verification.reason}.`);
+  }
+  const state = reduceSessionEvents(events);
+
+  await db.transaction(async (tx) => {
+    await deleteSessionProjections(tx, organizationId, sessionId);
+    await deleteSessionRow(tx, organizationId, sessionId);
+    await insertSessionProjection(tx, state.session, state.resultJson);
+    if (state.attempt) await insertAttempt(tx, { ...state.attempt });
+    for (const turn of state.turns) await insertTurn(tx, { ...turn });
+  });
+
+  return state;
+}
+
+export interface SessionProjectionSnapshot {
+  session: SessionSnapshot & { resultJson: string | null };
+  turns: TurnSnapshot[];
+  attempt: AttemptSnapshot | null;
+}
+
+/** Canonical projection snapshot used by the G3 rebuild test and operations. */
+export async function getSessionProjectionSnapshot(
+  organizationId: number,
+  sessionId: number,
+): Promise<SessionProjectionSnapshot> {
+  const db = getDb();
+  const session = await findSession(db, organizationId, sessionId);
+  if (!session) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  const [turnRows, attemptRow] = await Promise.all([
+    listTurns(db, organizationId, sessionId),
+    findAttemptBySession(db, organizationId, sessionId),
+  ]);
+  return {
+    session: { ...sessionRowToSnapshot(session), resultJson: session.resultJson },
+    turns: turnRows.map(turnRowToSnapshot),
+    attempt: attemptRow ? attemptRowToSnapshot(attemptRow) : null,
+  };
+}

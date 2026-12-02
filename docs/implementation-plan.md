@@ -11,7 +11,7 @@ A real employee can log in, take a Conversation Question end-to-end — multi-tu
 | Gate | What it proves |
 |---|---|
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. |
-| **G2 — fixture parity** | An offline replay of `data/fixtures/fixtures.json` (12 attempt fixtures, 2 validation fixtures) through the new engine produces byte-identical Dimension Scores, Weighted Totals, bands and validation outcomes versus the legacy code. No network, no key, no Python. This is the real safety net: the 39/16 tests cover pure functions, not the end-to-end pipeline. |
+| **G2 — fixture parity** | An offline replay of `data/fixtures/fixtures.json` (12 attempt fixtures, 2 validation fixtures) through the new engine produces byte-identical Dimension Scores, Weighted Totals, bands and validation outcomes versus the legacy code, and the 10 frozen Multiple Choice answer-key cases replay byte-identically. No network, no key, no Python. This is the real safety net: the 39/16 tests cover pure functions, not the end-to-end pipeline. |
 | **G3 — rebuildability** | Every projection can be dropped and rebuilt from the event log to an identical state. |
 | **G4 — isolation** | API tests prove Organization scoping, role checks, CSRF and rate limiting on every session route. |
 | **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
@@ -47,7 +47,7 @@ CI (GitHub Actions) runs the currently-built gates on every pull request: typech
 ### Phase 2 — Engine core and parity (existing types)
 
 **Work:** event store and projections with rebuild tests; Session/Turn/Attempt lifecycle; strategy registry with `multiple_choice` and `open_ended`; async judge worker with protocol version 2; Repeat Count executed by the engine plus worker with the legacy aggregation; session endpoints replacing the single evaluate call; Preview Sessions persisted and flagged; delete `POST /api/evaluate` and the Python interactive runner.
-**Landed so far:** the developer material contract (`questions/<key>/` with manifest, Harness Profile, judge-only `judge.py` and cases), agent execution moved to TypeScript, the judge-only Python worker (protocol version 2), the pg-boss `judge.run` queue with retries/backoff/hard timeout/dead-letter and a replay tool, and the Repeat Count policy moved into the engine (`src/lib/repeat-count.ts`). Remaining: Sessions/Turns/events and wiring judging through them.
+**Landed so far:** the developer material contract (`questions/<key>/` with manifest, Harness Profile, judge-only `judge.py` and cases), agent execution moved to TypeScript, the judge-only Python worker (protocol version 2), the pg-boss `judge.run` queue with retries/backoff/hard timeout/dead-letter and a replay tool, the Repeat Count policy moved into the engine (`src/lib/repeat-count.ts`), and the **Session Engine spine** — Sessions, Turns, a hash-chained append-only Event log, projections written in the same transaction and rebuilt from the log (G3), Attempt creation, guardrail verdicts, a strategy registry with Multiple Choice end-to-end, authenticated Organization-scoped session endpoints, Preview Sessions and the lifecycle rules (#9). Remaining: Open-Ended Prompt on the engine with async judging (#12), Repeat Count execution (#13), queued Ready/Validation (#14) and the cutover (#15).
 **Exit:** G1, G2, G3 and G6 green; Open-Ended results arrive asynchronously with a `scoring` state; Multiple Choice is synchronous and deterministic; previews persist but never become Attempts; the demo opens offline from committed fixtures with no token spend.
 
 ### Phase 3 — Conversation MVP (pilot cut)
@@ -109,7 +109,8 @@ Tree-wide versus active-path assessment (Phase 6); separating the judge model fr
 | Provider adapter + offline fixture mode | Yes | Yes (streaming, tool loop, retries, fixture replay; contract-tested) |
 | Auth.js login, roles and route-level tenancy | Yes | Yes (invite credentials, session-derived Organization, HTTP-seam suite) |
 | Object storage adapter | Yes | No (rest of Phase 1; upload consumer is Phase 3) |
-| Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
+| Session Engine spine + Multiple Choice end-to-end (Events, projections + G3, guardrails, session endpoints) | Yes | Yes (#9) |
+| Open-Ended on the engine, async judging + Repeat Count parity, queued Ready/Validation | Yes | No (rest of Phase 2) |
 | Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |
 | Files, extraction, document output | Yes | No (Phase 4) |
 | Skills, guardrail expansion, retention/deletion | Yes | No (Phase 5) |

@@ -11,6 +11,7 @@ import path from "node:path";
 
 export const ORACLE_RELATIVE_PATH = "data/parity/oracle.json";
 export const CASES_RELATIVE_PATH = "data/parity/repeat-count-cases.json";
+export const MULTIPLE_CHOICE_CASES_RELATIVE_PATH = "data/parity/multiple-choice-cases.json";
 
 export function repoPath(relativePath: string): string {
   return path.join(process.cwd(), relativePath);

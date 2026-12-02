@@ -23,6 +23,32 @@ interface Props {
 
 type Phase = "writing" | "running" | "result" | "error";
 
+/** The subset of the engine Session read model this preview surface consumes. */
+interface SessionOutcomePayload {
+  result: EvaluationResult | null;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Record<string, unknown>;
+  if (!response.ok || data.ok !== true) {
+    throw new Error(typeof data.error === "string" ? data.error : "The request failed.");
+  }
+  return data as T;
+}
+
+const MC_STAGES = [
+  {
+    at: 0,
+    label: "Scoring your selection",
+    detail: "Answer-key scoring is deterministic and synchronous — no agent or judge is involved.",
+  },
+];
+
 const STAGES = [
   {
     at: 0,
@@ -73,24 +99,39 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
       submittedRef.current = true;
       setPhase("running");
       setRunSeconds(0);
-      const timeSpentMs = Math.min(Date.now() - startedAt.current, question.timeLimitSeconds * 1000);
+      const measuredTimeSpentMs = auto
+        ? question.timeLimitSeconds * 1000
+        : Math.min(Date.now() - startedAt.current, question.timeLimitSeconds * 1000);
       try {
-        const response = await fetch("/api/evaluate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        if (isMc) {
+          // Multiple Choice runs through the Session Engine: a persisted Preview
+          // Session (origin = preview) is started, answered, and finished.
+          const started = await postJson<{ session: { id: number } }>("/api/sessions", {
             questionKey: question.key,
-            prompt: isMc ? null : prompt,
-            selectedOptionIds: isMc ? selected : null,
-            timeSpentMs: auto ? question.timeLimitSeconds * 1000 : timeSpentMs,
-          }),
-        });
-        const data = (await response.json()) as { ok: boolean; result?: EvaluationResult; error?: string };
-        if (!response.ok || !data.ok || !data.result) {
-          setError(data.error ?? "Evaluation failed.");
-          setPhase("error");
+          });
+          await postJson<unknown>(`/api/sessions/${started.session.id}/turns`, {
+            selectedOptionIds: selected,
+            timeSpentMs: measuredTimeSpentMs,
+          });
+          const finished = await postJson<{ session: SessionOutcomePayload }>(
+            `/api/sessions/${started.session.id}/finish`,
+            {},
+          );
+          const scored = finished.session.result;
+          if (!scored) {
+            setError("The Session finished without a stored result.");
+            setPhase("error");
+            return;
+          }
+          setResult(scored);
+          setPhase("result");
           return;
         }
+        const data = await postJson<{ result: EvaluationResult }>("/api/evaluate", {
+          questionKey: question.key,
+          prompt,
+          timeSpentMs: measuredTimeSpentMs,
+        });
         setResult(data.result);
         setPhase("result");
       } catch (caught) {
@@ -122,13 +163,14 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
     return () => clearInterval(interval);
   }, [phase]);
 
+  const stages = isMc ? MC_STAGES : STAGES;
   const activeStage = useMemo(() => {
     let index = 0;
-    STAGES.forEach((stage, stageIndex) => {
+    stages.forEach((stage, stageIndex) => {
       if (runSeconds >= stage.at) index = stageIndex;
     });
     return index;
-  }, [runSeconds]);
+  }, [runSeconds, stages]);
 
   const toggleOption = (id: number) => {
     if (phase !== "writing") return;
@@ -294,7 +336,7 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
                   <div className="measure-sweep h-full bg-measure" />
                 </div>
                 <div className="space-y-2">
-                  {STAGES.map((stage, index) => {
+                  {stages.map((stage, index) => {
                     const done = index < activeStage;
                     const active = index === activeStage;
                     return (
@@ -359,7 +401,7 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
           {phase === "result" ? (
             <div className="plate-foot">
               <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
-                Preview run — nothing was recorded
+                Preview Session stored — never an Attempt
               </span>
               <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
                 New attempt

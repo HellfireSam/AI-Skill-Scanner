@@ -15,11 +15,13 @@ import { getDb } from "./db/client";
 import {
   attempts,
   employees,
+  events,
   functions,
   invites,
   memberships,
   organizations,
   questions,
+  sessions,
   users,
   validations,
 } from "./db/schema";
@@ -100,6 +102,10 @@ async function ensureDemoOrganization(): Promise<ActiveOrganization> {
 async function resetDemoData(organizationId: number): Promise<void> {
   const db = getDb();
   await db.delete(attempts).where(eq(attempts.organizationId, organizationId));
+  // The Event log is the root and has no foreign key to Sessions, so delete it
+  // explicitly; deleting Sessions cascades to Turns.
+  await db.delete(events).where(eq(events.organizationId, organizationId));
+  await db.delete(sessions).where(eq(sessions.organizationId, organizationId));
   await db.delete(validations).where(eq(validations.organizationId, organizationId));
   // Deleting questions cascades to rubric fields and Multiple Choice options.
   await db.delete(questions).where(eq(questions.organizationId, organizationId));

@@ -24,6 +24,7 @@
     "test:config": "tsx scripts/test-config.ts",
     "test:db": "tsx scripts/test-db.ts",
     "test:persistence": "tsx scripts/test-persistence.ts",
+    "test:engine": "tsx scripts/test-engine.ts",
     "test:queue": "tsx scripts/test-queue.ts",
     "test:provider": "tsx scripts/test-provider.ts",
     "test:boot": "tsx scripts/test-boot.ts",

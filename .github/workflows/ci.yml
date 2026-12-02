@@ -98,6 +98,11 @@ jobs:
       - name: Persistence port test
         run: npm run test:persistence
 
+      # G3: Session Engine lifecycle, Event log hash chain, projection rebuild and
+      # Multiple Choice parity through the authenticated Session endpoints.
+      - name: Session Engine test
+        run: npm run test:engine
+
       # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
       - name: Queue integration test
         run: npm run test:queue
