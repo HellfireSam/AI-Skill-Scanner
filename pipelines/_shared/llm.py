@@ -13,9 +13,15 @@ import hashlib
 import json
 import os
 import socket
+import sys
 import time
 import urllib.error
 import urllib.request
+
+# The protocol is UTF-8 JSON. Windows consoles default to cp1252, so force UTF-8.
+for _stream in (sys.stdin, sys.stdout):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
 
 
 class LlmError(Exception):

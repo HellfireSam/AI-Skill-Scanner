@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import { getLlmConfig } from "./env";
 import type { FieldDimension, PipelineManifestEntry, PipelineResponse, RubricField } from "./types";
@@ -35,6 +35,32 @@ function fieldPayload(fields: RubricField[], dimension: FieldDimension) {
       kind: field.kind,
       target: field.target,
     }));
+}
+
+let cachedPython: string | null = null;
+
+function pythonCandidates(): string[] {
+  const explicit = process.env.PYTHON_BIN?.trim();
+  if (explicit) return [explicit];
+  // Windows installs expose `python` (from python.org / Store) or the `py` launcher.
+  if (process.platform === "win32") return ["python", "py", "python3"];
+  return ["python3", "python"];
+}
+
+/** Resolve a working Python 3 interpreter, caching the result per process. */
+export function resolvePython(): string {
+  if (cachedPython) return cachedPython;
+  for (const candidate of pythonCandidates()) {
+    const probe = spawnSync(candidate, ["--version"], { stdio: "ignore", windowsHide: true });
+    if (!probe.error && probe.status === 0) {
+      cachedPython = candidate;
+      return candidate;
+    }
+  }
+  throw new PipelineError(
+    "Python 3 was not found on PATH.",
+    "Install Python 3.11+ and make sure `python` is available, or set PYTHON_BIN to the full interpreter path (e.g. C:\\Python312\\python.exe).",
+  );
 }
 
 export async function runPipeline(args: PipelineRunArgs): Promise<PipelineRunResult> {
@@ -92,10 +118,25 @@ function spawnAndCollect(
   cwd: string,
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.PYTHON_BIN ?? "python3", [script], {
+    let python: string;
+    try {
+      python = resolvePython();
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    const child = spawn(python, [script], {
       cwd,
-      env: { ...process.env, PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1" },
+      // PYTHONUTF8 / PYTHONIOENCODING keep the JSON protocol UTF-8-safe on Windows consoles.
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1",
+        PYTHONDONTWRITEBYTECODE: "1",
+        PYTHONUTF8: "1",
+        PYTHONIOENCODING: "utf-8",
+      },
       stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
     });
     let stdout = "";
     let stderr = "";
@@ -116,7 +157,7 @@ function spawnAndCollect(
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      reject(new PipelineError(`Could not start pipeline: ${error.message}`, "Is python3 installed?"));
+      reject(new PipelineError(`Could not start pipeline: ${error.message}`, "Is Python 3 installed and on PATH? You can set PYTHON_BIN to override."));
     });
     child.on("close", (code) => {
       if (settled) return;

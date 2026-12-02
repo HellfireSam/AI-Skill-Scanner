@@ -147,6 +147,9 @@ prompt_values = judge_prompt(client, request["prompt"], prompt_fields)
 
 ## Troubleshooting
 
+- `Python 3 was not found on PATH` (Windows) — install Python 3.11+ from python.org with "Add python.exe to PATH", or
+  set `PYTHON_BIN` to the interpreter path before restarting the server. The runner probes `python`, then `py`, then
+  `python3` on Windows and passes `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` to keep the JSON protocol UTF-8-safe.
 - `No pipeline found` — directory missing or named differently from the question key.
 - `Field mismatch` — an admin-declared output field is absent from `supportedFields`.
 - `Needs revalidation` — config/pipeline/shared-harness hash changed after the last validation; re-run validation.

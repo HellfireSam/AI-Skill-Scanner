@@ -13,8 +13,14 @@ placeholder page documents its intended scope.
 
 ## Quick start
 
-Prerequisites: **Node 24+** (uses the built-in `node:sqlite`), **Python 3.11+**, and an OpenAI-compatible model
-endpoint (DeepSeek by default).
+Prerequisites:
+
+- **Node.js 24+** — required because persistence uses Node's built-in `node:sqlite` module.
+- **Python 3.11+** — required for live evaluations and pipeline validation (the per-question pipelines are Python).
+  The database seeding step does not need Python.
+- An OpenAI-compatible model endpoint (DeepSeek by default).
+
+### macOS / Linux
 
 ```bash
 npm install
@@ -23,7 +29,29 @@ npm run seed                 # builds storage/pfe.db from committed fixtures —
 npm run dev                  # http://127.0.0.1:3100
 ```
 
-`npm run seed` is required before the first `npm run dev`. The database lives at `storage/pfe.db` and is gitignored.
+### Windows (PowerShell)
+
+```powershell
+node --version               # must be v24 or newer
+python --version             # must be 3.11 or newer; install from python.org with "Add python.exe to PATH"
+
+npm install
+Copy-Item .env.example .env.local   # then edit .env.local and put your API key in LLM_API_KEY
+npm run seed                        # builds storage\pfe.db from committed fixtures — offline and free
+npm run dev                         # http://127.0.0.1:3100
+```
+
+Notes for Windows:
+
+- Pipelines are launched with `python`, falling back to the `py` launcher and then `python3`. If none is found, set
+  `PYTHON_BIN` to the full interpreter path for that PowerShell session, e.g.
+  `$env:PYTHON_BIN = "C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe"`, then restart `npm run dev`.
+  The server also sets `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` so the JSON protocol is safe on Windows consoles.
+- Paths containing spaces are fine; clone wherever you like.
+- Use a PowerShell window with normal user permissions; port 3100 must be free.
+
+`npm run seed` is required before the first `npm run dev`. The database lives at `storage/pfe.db` (Windows:
+`storage\pfe.db`) and is gitignored.
 
 ### Demo path
 

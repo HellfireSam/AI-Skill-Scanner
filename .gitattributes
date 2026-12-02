@@ -1,0 +1,11 @@
+# Keep line endings consistent across Windows and Unix checkouts.
+# Python is invoked as `python pipeline.py`, and UTF-8 source/data files are safest with LF.
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
