@@ -29,6 +29,11 @@ x-app: &app
     DATABASE_URL: postgres://pfe:pfe@postgres:5432/pfe_dev
     DATABASE_POOL_MAX: "10"
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Self-hosted Auth.js sessions. AUTH_SECRET is mandatory in production mode;
+    # pass it from the host or platform secret store. AUTH_URL drives secure cookies.
+    AUTH_SECRET: ${AUTH_SECRET:-}
+    AUTH_URL: ${AUTH_URL:-http://127.0.0.1:3100}
+    APP_BASE_URL: ${APP_BASE_URL:-http://127.0.0.1:3100}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
     LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
     LLM_API_KEY: ${LLM_API_KEY:-}

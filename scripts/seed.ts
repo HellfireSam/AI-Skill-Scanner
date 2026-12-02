@@ -25,6 +25,8 @@ async function main(): Promise<void> {
   console.log(`Seeded ${summary.questions} questions.`);
   console.log(`Seeded ${summary.validations} validation records.`);
   console.log(`Seeded ${summary.attempts} attempts.`);
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "northstar-admin";
+  console.log(`Seeded admin login: ${summary.adminEmail} / ${adminPassword} (demo only — change it for any real use).`);
 
   console.log("\nQuestion readiness:");
   for (const entry of summary.readiness) {

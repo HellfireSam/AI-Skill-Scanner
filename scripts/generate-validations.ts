@@ -8,7 +8,7 @@
 
 import { loadFixtures, saveFixtures } from "../src/lib/fixtures";
 import { listQuestions } from "../src/lib/repository";
-import { getActiveOrganizationId } from "../src/lib/tenancy";
+import { getDemoOrganizationId } from "../src/lib/tenancy";
 import { closeDb } from "../src/lib/db/client";
 import { validateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFixture } from "../src/lib/fixtures";
@@ -16,7 +16,7 @@ import type { ValidationFixture } from "../src/lib/fixtures";
 async function main(): Promise<void> {
   const bundle = loadFixtures();
   if (!bundle) throw new Error("No fixture bundle found. Run `npm run fixtures:generate` first.");
-  const organizationId = await getActiveOrganizationId();
+  const organizationId = await getDemoOrganizationId();
   const validations: ValidationFixture[] = [];
   for (const question of (await listQuestions(organizationId)).filter((entry) => entry.type === "open_ended")) {
     try {

@@ -1,14 +1,14 @@
 /**
- * Active Organization resolution.
+ * Demo Organization metadata and CLI-only Organization resolution.
  *
- * Tenancy is enforced in the repository layer: every read and write takes an
- * `organizationId`. This module is the single place that decides which
- * Organization the current request belongs to.
+ * Tenancy in request paths comes from the authenticated session: every route
+ * and page resolves its Organization through `src/lib/auth/` (the membership
+ * row) and passes that id into the repository layer, which filters on it
+ * (ADR-0010). This module is deliberately **not** used by requests.
  *
- * The pilot has exactly one seeded Organization, so today the resolver reads the
- * oldest Organization row. Ticket #7 replaces the body of `getActiveOrganization`
- * with the authenticated Auth.js session's Organization; the repository API and
- * every caller stay unchanged.
+ * The helpers here are for offline tooling that has no session: the demo seed,
+ * fixture generators and the doctor script. They always resolve the single
+ * seeded demo Organization.
  */
 
 import { asc } from "drizzle-orm";
@@ -24,7 +24,8 @@ export interface ActiveOrganization {
   name: string;
 }
 
-export async function getActiveOrganization(): Promise<ActiveOrganization> {
+/** CLI/seed-only: the oldest seeded Organization. Requests use the session. */
+export async function getDemoOrganization(): Promise<ActiveOrganization> {
   const rows = await getDb()
     .select({ id: organizations.id, slug: organizations.slug, name: organizations.name })
     .from(organizations)
@@ -37,6 +38,7 @@ export async function getActiveOrganization(): Promise<ActiveOrganization> {
   return row;
 }
 
-export async function getActiveOrganizationId(): Promise<number> {
-  return (await getActiveOrganization()).id;
+/** CLI/seed-only organization id; see `getDemoOrganization`. */
+export async function getDemoOrganizationId(): Promise<number> {
+  return (await getDemoOrganization()).id;
 }

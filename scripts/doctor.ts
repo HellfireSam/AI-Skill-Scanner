@@ -18,7 +18,7 @@ import { getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
 import { resolvePython } from "../src/lib/pipeline-runner";
 import { scanPipelines } from "../src/lib/registry";
 import { counts } from "../src/lib/repository";
-import { getActiveOrganization } from "../src/lib/tenancy";
+import { getDemoOrganization } from "../src/lib/tenancy";
 
 interface Check {
   ok: boolean;
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
 
   if (postgresConfigured) {
     try {
-      const organization = await getActiveOrganization();
+      const organization = await getDemoOrganization();
       const dataset = await counts(organization.id);
       const seeded = dataset.functions > 0 && dataset.questions > 0 && dataset.attempts > 0;
       add({

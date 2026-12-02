@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { getQuestionByKey } from "@/lib/repository";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdmin } from "@/lib/auth/session";
 import { validateQuestionPipeline, ValidationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
-export async function POST(_request: Request, context: { params: Promise<{ key: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
+  const guarded = await requireAdmin(request);
+  if (!guarded.ok) return guarded.response;
+  const organizationId = guarded.identity.organizationId;
   try {
     const { key } = await context.params;
-    const organizationId = await getActiveOrganizationId();
     const question = await getQuestionByKey(organizationId, key);
     if (!question) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
     if (question.type !== "open_ended") {

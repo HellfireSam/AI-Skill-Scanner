@@ -8,14 +8,16 @@ import {
   updateQuestion,
 } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdmin } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request, context: { params: Promise<{ key: string }> }) {
+  const guarded = await requireAdmin(request);
+  if (!guarded.ok) return guarded.response;
+  const organizationId = guarded.identity.organizationId;
   try {
     const { key } = await context.params;
-    const organizationId = await getActiveOrganizationId();
     const existing = await getQuestionByKey(organizationId, key);
     if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
     const body = (await request.json()) as Record<string, unknown>;
@@ -44,9 +46,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ key: string }> }) {
+  const guarded = await requireAdmin(request);
+  if (!guarded.ok) return guarded.response;
+  const organizationId = guarded.identity.organizationId;
   try {
     const { key } = await context.params;
-    const organizationId = await getActiveOrganizationId();
     const existing = await getQuestionByKey(organizationId, key);
     if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
     const force = new URL(request.url).searchParams.get("force") === "1";

@@ -9,7 +9,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands in Phase 2 |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | Phase 2 |
-| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 (repository-level Organization scoping is built and tested) |
+| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
 | **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover |
 
@@ -98,6 +98,7 @@ It asserts that `next start` becomes healthy (`GET /api/health` returns 200 with
 
 ```bash
 npm run test:queue
+npm run test:auth
 ```
 
 The queue integration test runs the real pg-boss client against the `_test` Postgres database (it drops only the `pgboss` schema) and proves:
@@ -116,6 +117,30 @@ npm run test:provider
 ```
 
 Offline contract tests for `src/lib/provider/` drive the streaming adapter against a **local** OpenAI-compatible stub server on `127.0.0.1` (never the public network) and cover: SSE token streaming and usage mapping, the tool loop with a maximum step count, retries on 429/5xx with observable logs, timeouts, terminal HTTP failures, and fixture-mode record/replay determinism (including a `fixture_missing` error for an unmatched request).
+
+## Auth and tenancy seam
+
+```bash
+npm run test:auth
+```
+
+Resets a `_test` database, applies migrations, seeds the demo dataset and invokes the
+real route handlers in-process with a **real signed Auth.js session cookie**:
+
+- seeded admin credentials authenticate, and a wrong password or unknown email does not;
+- an admin creates an employee and receives a one-time invite link; the employee
+  cannot log in before exchanging it, the exchange sets the password, and the invite
+  is then single-use (reuse returns `410 USED_INVITE`);
+- every protected route returns `401 UNAUTHENTICATED` without a cookie, including the
+  legacy evaluate route and the admin employee-invite route;
+- an employee session returns `403 FORBIDDEN` on admin routes (create/edit question,
+  create employee);
+- the Organization always comes from the session: another tenant's Question is `404`
+  for the demo admin, and an admin cannot write into another tenant's Function;
+- a tampered cookie is rejected, and the operational health probe stays public.
+
+The suite needs Postgres but no provider key, network or Python. CSRF and rate
+limiting join this seam with the Phase 3 G4 ticket.
 
 ## Containers
 
@@ -137,6 +162,7 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence → test:queue
+      → test:auth
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
@@ -170,4 +196,5 @@ npm run test:boot
 npm run test:db
 npm run test:persistence
 npm run test:queue
+npm run test:auth
 ```

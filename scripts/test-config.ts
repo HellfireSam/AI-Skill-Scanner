@@ -134,3 +134,62 @@ withEnv({}, () => {
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
+
+console.log("Auth.js runtime configuration");
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "development",
+    AUTH_SECRET: undefined,
+    AUTH_URL: undefined,
+    APP_BASE_URL: undefined,
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.authSecret.length >= 32, "development falls back to a long local signing secret");
+    assert(config.authUrl === "http://127.0.0.1:3100", "defaults AUTH_URL to the local app URL");
+    assert(config.appBaseUrl === config.authUrl, "defaults APP_BASE_URL to AUTH_URL");
+    assert(config.secureCookies === false, "http AUTH_URL does not mark cookies secure");
+    assert(config.inviteTtlHours === 72, "defaults INVITE_TTL_HOURS to 72");
+    assert(config.sessionMaxAgeSeconds === 12 * 60 * 60, "defaults the session to 12 hours");
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: undefined,
+  },
+  () => {
+    const error = configError(loadServerConfig);
+    assert(error !== null, "production refuses to boot without AUTH_SECRET");
+    assert(error?.issues.some((issue) => issue.includes("AUTH_SECRET")) ?? false, "the issue names AUTH_SECRET");
+  },
+);
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    NODE_ENV: "production",
+    AUTH_SECRET: "a-production-length-auth-secret-0123456789",
+    AUTH_URL: "https://pilot.example.com",
+    APP_BASE_URL: "https://pilot.example.com/app",
+    INVITE_TTL_HOURS: "24",
+    SESSION_MAX_AGE_HOURS: "8",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.secureCookies === true, "https AUTH_URL marks cookies secure");
+    assert(config.appBaseUrl === "https://pilot.example.com/app", "reads APP_BASE_URL for invite links");
+    assert(config.inviteTtlHours === 24, "reads INVITE_TTL_HOURS");
+    assert(config.sessionMaxAgeSeconds === 8 * 60 * 60, "reads SESSION_MAX_AGE_HOURS");
+  },
+);
+
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", AUTH_SECRET: "too-short" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects an AUTH_SECRET shorter than 32 characters");
+});
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", AUTH_URL: "not-a-url" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects a malformed AUTH_URL");
+});

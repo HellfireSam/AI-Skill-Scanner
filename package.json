@@ -28,11 +28,13 @@
     "test:provider": "tsx scripts/test-provider.ts",
     "test:boot": "tsx scripts/test-boot.ts",
     "test:pipelines": "tsx scripts/test-pipelines.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:auth": "tsx scripts/test-auth.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",
+    "next-auth": "^5.0.0-beta.32",
     "pg": "^8.23.1",
     "pg-boss": "^12.40.1",
     "react": "19.3.1",

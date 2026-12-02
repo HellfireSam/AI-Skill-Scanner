@@ -12,7 +12,17 @@
 
 import { eq } from "drizzle-orm";
 import { getDb } from "./db/client";
-import { attempts, employees, functions, organizations, questions, validations } from "./db/schema";
+import {
+  attempts,
+  employees,
+  functions,
+  invites,
+  memberships,
+  organizations,
+  questions,
+  users,
+  validations,
+} from "./db/schema";
 import {
   createQuestion,
   getLatestValidation,
@@ -23,6 +33,8 @@ import {
   listEmployees,
   listQuestions,
 } from "./repository";
+import { ensureAdminIdentity } from "./auth/identity";
+import { loadEnv } from "./env";
 import { loadFixtures } from "./fixtures";
 import { loadPipeline } from "./registry";
 import { checkReadiness } from "./readiness";
@@ -44,6 +56,9 @@ import type { EvaluationResult, QuestionRecord, Readiness } from "./types";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
+export const DEFAULT_SEED_ADMIN_EMAIL = "admin@northstar-demo.com";
+export const DEFAULT_SEED_ADMIN_PASSWORD = "northstar-admin";
+
 export interface SeedSummary {
   organization: ActiveOrganization;
   functions: number;
@@ -51,6 +66,7 @@ export interface SeedSummary {
   questions: number;
   attempts: number;
   validations: number;
+  adminEmail: string;
   readiness: { key: string; functionName: string; state: Readiness }[];
 }
 
@@ -87,6 +103,19 @@ async function resetDemoData(organizationId: number): Promise<void> {
   await db.delete(validations).where(eq(validations.organizationId, organizationId));
   // Deleting questions cascades to rubric fields and Multiple Choice options.
   await db.delete(questions).where(eq(questions.organizationId, organizationId));
+  // Remove demo logins before the Employees they point at (membership.employeeId
+  // is ON DELETE SET NULL, so deleting employees first would leave orphans).
+  const memberRows = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(eq(memberships.organizationId, organizationId));
+  await db.delete(invites).where(eq(invites.organizationId, organizationId));
+  await db.delete(memberships).where(eq(memberships.organizationId, organizationId));
+  const demoUserIds = new Set(memberRows.map((row) => row.userId));
+  for (const userId of demoUserIds) {
+    const remaining = await db.select().from(memberships).where(eq(memberships.userId, userId)).limit(1);
+    if (remaining.length === 0) await db.delete(users).where(eq(users.id, userId));
+  }
   await db.delete(employees).where(eq(employees.organizationId, organizationId));
   await db.delete(functions).where(eq(functions.organizationId, organizationId));
 }
@@ -94,6 +123,10 @@ async function resetDemoData(organizationId: number): Promise<void> {
 export async function seedDemoData(): Promise<SeedSummary> {
   const organization = await ensureDemoOrganization();
   await resetDemoData(organization.id);
+  loadEnv();
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? DEFAULT_SEED_ADMIN_EMAIL).trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? DEFAULT_SEED_ADMIN_PASSWORD;
+  await ensureAdminIdentity({ organizationId: organization.id, email: adminEmail, name: "Demo Admin", password: adminPassword });
 
   const functionIds = new Map<string, number>();
   for (const fn of SEED_FUNCTIONS) {
@@ -251,6 +284,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
     questions: created.size,
     attempts: attemptTotal,
     validations: validationCount,
+    adminEmail,
     readiness,
   };
 }

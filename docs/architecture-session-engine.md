@@ -9,10 +9,11 @@
 | Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
 | Legacy evaluation path (`POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
-| Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; active Organization resolved in `src/lib/tenancy.ts` until Auth.js lands |
+| Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
 | Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
-| Session Engine, Auth.js login and route tenancy, object storage, conversation type, Submission, Employee View | **Not built yet** — see the plan |
+| Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
+| Session Engine, object storage, conversation type, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 

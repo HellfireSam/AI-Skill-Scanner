@@ -55,9 +55,20 @@ loudly instead of silently falling back to live network calls.
 | `PROVIDER_FIXTURES_DIR` | Recorded provider bundle directory in fixture mode | `data/provider-fixtures` |
 | `LLM_BASE_URL` / `LLM_MODEL` | OpenAI-compatible provider | DeepSeek `deepseek-flash` |
 | `LLM_API_KEY` | Provider key — **secret store only** | — |
+| `AUTH_SECRET` | Auth.js session signing/encryption key — **secret store only**; required when `NODE_ENV=production` | dev-only fallback outside production |
+| `AUTH_URL` | Public base URL of the app; https switches session cookies to `__Secure-` | `http://127.0.0.1:3100` |
+| `APP_BASE_URL` | Absolute base URL used in invite links | `AUTH_URL` |
+| `INVITE_TTL_HOURS` | One-time invite lifetime | `72` |
+| `SESSION_MAX_AGE_HOURS` | JWT session lifetime | `12` |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Secrets come from the platform secret store**, never from the repo or the image.
+`AUTH_SECRET` (generate with `openssl rand -base64 32`) signs and encrypts session
+cookies; web and worker must receive the same value, and rotating it signs every
+user out. Set `AUTH_URL` to the deployed https origin so Auth.js marks the session
+cookie `Secure` (`HttpOnly` and `SameSite=Lax` are always set). The login surface is
+`/login`; invite links are `/invite/<token>` and are single-use.
 `infra/Dockerfile` bakes no credentials; compose reads `LLM_API_KEY` from the host
 environment (or the deployment platform's secret injection). Logs are structured
 JSON with credential-shaped fields redacted (`src/lib/logging.ts`), so a key cannot

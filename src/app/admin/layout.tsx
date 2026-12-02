@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { NavLinks } from "@/components/NavLinks";
+import { getAuth } from "@/auth";
+import { requireAdminIdentity } from "@/lib/auth/server";
 
 function BrandMark() {
   return (
@@ -18,7 +20,14 @@ function BrandMark() {
   );
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+async function signOutAction(): Promise<void> {
+  "use server";
+  await getAuth().signOut({ redirectTo: "/login" });
+}
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  // Role check at the layout boundary: an employee never renders an admin page.
+  const identity = await requireAdminIdentity();
   return (
     <div className="shell">
       <header className="topbar">
@@ -30,8 +39,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </Link>
           <NavLinks />
           <div className="topbar-meta">
-            <span className="topbar-note">Synthetic demo data</span>
-            <span className="stamp stamp-neutral">Admin</span>
+            <span className="topbar-note">{identity.organizationName}</span>
+            <span className="stamp stamp-neutral">Admin · {identity.name}</span>
+            <form action={signOutAction}>
+              <button type="submit" className="btn btn-ghost btn-sm">
+                Sign out
+              </button>
+            </form>
           </div>
         </div>
       </header>

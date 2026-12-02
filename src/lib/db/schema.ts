@@ -78,6 +78,71 @@ export const employees = pgTable(
   ],
 );
 
+/**
+ * Identity records for self-hosted Auth.js (ADR-0010).
+ *
+ * `users` are global login identities; the Organization and role live on the
+ * `memberships` row, so one identity could serve more than one tenant later.
+ * Passwords are scrypt hashes (`src/lib/auth/passwords.ts`); an employee invited
+ * by an admin starts with `password_hash = null` until they exchange the invite.
+ * `invites` stores only a hash of the one-time credential.
+ */
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+});
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    employeeId: integer("employee_id")
+      .unique()
+      .references(() => employees.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("memberships_role_check", sql`${table.role} in ('admin', 'employee')`),
+    uniqueIndex("memberships_org_user_unique").on(table.organizationId, table.userId),
+    index("idx_memberships_organization").on(table.organizationId),
+    index("idx_memberships_user").on(table.userId),
+  ],
+);
+
+export const invites = pgTable(
+  "invites",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdByUserId: integer("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    index("idx_invites_user").on(table.userId),
+    index("idx_invites_organization").on(table.organizationId),
+  ],
+);
+
 export const questions = pgTable(
   "questions",
   {
@@ -212,3 +277,6 @@ export type McOptionRow = typeof mcOptions.$inferSelect;
 export type RubricFieldRow = typeof rubricFields.$inferSelect;
 export type ValidationRow = typeof validations.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
+export type UserRow = typeof users.$inferSelect;
+export type MembershipRow = typeof memberships.$inferSelect;
+export type InviteRow = typeof invites.$inferSelect;

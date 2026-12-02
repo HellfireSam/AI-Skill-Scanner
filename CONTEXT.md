@@ -18,6 +18,14 @@ _Avoid_: department, team, category
 A person belonging to a Function who is assessed by taking Questions.
 _Avoid_: candidate, user, learner
 
+**Admin**:
+A member of an Organization who authors and monitors Questions; an admin never takes an assessment as an Employee.
+_Avoid_: superuser, owner, tenant admin
+
+**Invite**:
+A one-time, expiring credential an Admin creates for an Employee account. The platform sends no email; the Admin passes the link on out of band and the Employee exchanges it for a password.
+_Avoid_: invitation email, signup, magic link
+
 ### Questions
 
 **Question**:

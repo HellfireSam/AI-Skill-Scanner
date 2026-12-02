@@ -2,7 +2,7 @@
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work, with governed validation gates over developer-owned material.
 
-**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, and the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place. The remaining legacy behaviour is the single-turn evaluation path — one `POST /api/evaluate`, a Python agent+judge subprocess and a preview-only examinee view — which the Session Engine replaces in Phases 2–3. Conversation Questions, Submission, the Employee View and Auth.js login are designed and specified but not built.
+**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place, and every route is protected by **self-hosted Auth.js login with Organization tenancy and roles**. The remaining legacy behaviour is the single-turn evaluation path — one `POST /api/evaluate`, a Python agent+judge subprocess and a preview-only examinee view — which the Session Engine replaces in Phases 2–3. Conversation Questions, Submission and the Employee View are designed and specified but not built.
 
 ## Status
 
@@ -14,7 +14,8 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Persistence port + demo seed + Organization scoping | **Built** — repository, seed and tenancy seam on Postgres; SQLite removed |
 | Containerised web + worker, pg-boss queue, structured logs | **Built** — image, compose stack, health checks and queue integration test |
 | Provider adapter with offline fixture mode | **Built** — streaming, tool loop, retries/timeouts, recorded-response replay |
-| Auth.js login and route-level tenancy enforcement | Designed — next (Phase 1) |
+| Auth.js login, roles and route-level tenancy enforcement | **Built** — invite-based credentials, admin/employee roles, session-derived Organization scope |
+| Object storage port | Designed — rest of Phase 1 |
 | Session Engine + parity for existing types + async judging | Designed — Phase 2 |
 | Conversation + Submission + Employee View + Ready gate | Designed — Phase 3 (pilot cut) |
 | Files/tools, skills, guardrail expansion, retention | Designed — Phases 4–5 |
@@ -121,13 +122,19 @@ TEST_DATABASE_URL=postgres://pfe:pfe@127.0.0.1:5432/pfe_test
 DATABASE_POOL_MAX=10
 LOG_LEVEL=info                 # structured JSON log threshold (web and worker)
 WORKER_HEALTH_PORT=3101        # worker /health probe
+AUTH_SECRET=...                # openssl rand -base64 32; required when NODE_ENV=production
+AUTH_URL=http://127.0.0.1:3100 # public base URL; https here switches session cookies to __Secure-
+APP_BASE_URL=...               # optional absolute base URL for invite links (defaults to AUTH_URL)
+INVITE_TTL_HOURS=72            # one-time invite lifetime
+SESSION_MAX_AGE_HOURS=12       # JWT session lifetime
 ```
 
 - `src/lib/db/schema.ts` is the Drizzle source of truth; `drizzle/` holds the versioned SQL migrations. Every root record carries an `organization_id`, and the repository requires an Organization scope on every query. Change the schema, run `npm run db:generate`, review and commit the SQL, then apply it with `npm run db:migrate`.
 - Deploy step: `npm run db:migrate` before starting the web or worker process. Migrations are versioned and repeatable; the deploy command is safe to re-run.
 - Local Postgres only: `docker compose -f infra/compose.yml up -d postgres` starts Postgres 16 with both `pfe_dev` and `pfe_test`; the full stack adds `migrate`, `web` and `worker`. CI uses a Postgres service container instead.
 - `GET /api/health` is the web readiness probe (`200` when configuration is valid and Postgres is reachable, `503` when down); the worker exposes `GET /health` on `WORKER_HEALTH_PORT`.
-- Active Organization resolution lives in `src/lib/tenancy.ts`. Until Auth.js lands, the pilot resolves the single seeded demo Organization; the repository API already takes the Organization id, so ticket #7 only changes where it comes from.
+- Requests never choose their Organization: `src/lib/auth/session.ts` verifies the Auth.js session cookie, resolves the caller's `memberships` row and hands that Organization id to the repository layer, which filters on it (ADR-0010). `src/lib/tenancy.ts` is CLI/seed-only (it resolves the seeded demo Organization for offline tooling).
+- Login is invite-based and self-hosted; there is no outbound email. The offline seed creates a demo admin (`SEED_ADMIN_EMAIL`, default `admin@northstar-demo.com`, `SEED_ADMIN_PASSWORD`, default `northstar-admin` — demo only). The admin creates employee accounts from **Admin → Employees** and passes the one-time invite link on out of band; the employee sets a password at `/invite/<token>` and signs in at `/login`. `AUTH_SECRET` must be set before production boot, HTTPS `AUTH_URL` marks session cookies `Secure` (Auth.js always sets `HttpOnly` and `SameSite=Lax`), and the health probes stay public for orchestrators.
 
 ## Model configuration and fixture mode
 
@@ -176,17 +183,18 @@ npm run test:boot          # production server boot + /api/health (needs a build
 npm run test:db            # Postgres migrations, schema behaviour and health endpoint (needs a Postgres _test database)
 npm run test:persistence   # offline demo seed, Organization scoping, admin reads (needs Postgres)
 npm run test:queue         # pg-boss enqueue/consume/retry/dead-letter + structured logs (needs Postgres)
+npm run test:auth          # Auth.js login, invite exchange, roles and cross-tenant isolation at the HTTP seam (needs Postgres)
 npm run test:pipelines     # legacy golden-answer validation runner (needs cache or a key; writes validations)
 ```
 
 The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases (missing judgement and pipeline-warning ordering) and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites and the queue integration test against a Postgres service container — with no provider key. A second job builds the container image, brings the compose stack up, waits for the web and worker health checks and tears it down. The remaining gates are **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites, the queue integration test and the auth/tenancy HTTP seam against a Postgres service container — with no provider key. A second job builds the container image, brings the compose stack up, waits for the web and worker health checks and tears it down. The remaining gates are **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 
-- The Employee View, Conversation Question, Submission, Session Engine and Auth.js login are designed but not built; the plan defines the phases and gates. Persistence, the demo seed, the container/queue skeleton and the provider adapter are built.
-- Route-level authentication and tenancy enforcement are not built yet: the admin surfaces are open and resolve the single seeded demo Organization. Auth.js and role checks are the next Phase 1 ticket (#7).
+- The Employee View, Conversation Question, Submission and Session Engine are designed but not built; the plan defines the phases and gates. Persistence, the demo seed, the container/queue skeleton, the provider adapter and Auth.js login/tenancy are built.
+- The legacy single-turn evaluation path is still present and admin-only until the Phase 2 cutover deletes it. CSRF/rate-limit hardening for the session endpoints arrives with the Phase 3 G4 ticket, and object storage is not built yet.
 - Conversation Questions are unscored until the assessment framework exists; whether assessment scores the active path or the whole tree is deliberately open.
 - Same model generates and judges for Open-Ended Prompt today.
 - Retention and deletion policy is deliberately deferred for the internal pilot, and must be written before any external customer's employee data is stored ([ADR-0018](docs/adr/0018-pilot-retention-deferred.md)).

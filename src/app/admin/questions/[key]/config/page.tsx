@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts, getLatestValidation, getQuestionByKey, listFunctions } from "@/lib/repository";
 import { checkReadiness, pipelineGate } from "@/lib/readiness";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdminIdentity } from "@/lib/auth/server";
 import { loadPipeline } from "@/lib/registry";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
@@ -24,7 +24,7 @@ const SECTION_LINKS = [
 
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const organizationId = await getActiveOrganizationId();
+  const { organizationId } = await requireAdminIdentity();
   const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 

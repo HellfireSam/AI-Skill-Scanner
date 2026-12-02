@@ -4,7 +4,8 @@
  * Every read and write takes an `organizationId` and filters on it, so a route
  * handler cannot accidentally read another tenant's data by forgetting a filter:
  * the tenancy condition lives in the data access layer (ADR-0010). The active
- * Organization is resolved once per request by `src/lib/tenancy.ts`.
+ * Organization is resolved once per request from the authenticated Auth.js
+ * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";

@@ -14,7 +14,7 @@ import { runPipeline } from "../src/lib/pipeline-runner";
 import { fieldResultsFor } from "../src/lib/scoring";
 import { allFieldsFullMarks } from "../src/lib/evaluation";
 import { listQuestions } from "../src/lib/repository";
-import { getActiveOrganizationId } from "../src/lib/tenancy";
+import { getDemoOrganizationId } from "../src/lib/tenancy";
 import { closeDb } from "../src/lib/db/client";
 import { PROMPT_VARIANTS } from "../src/lib/seed-content";
 import type { ValidationCaseResult } from "../src/lib/types";
@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   if (!config.apiKey) {
     throw new Error("LLM_API_KEY is required to generate fixtures. Add it to .env.local.");
   }
-  const organizationId = await getActiveOrganizationId();
+  const organizationId = await getDemoOrganizationId();
   const questions = (await listQuestions(organizationId)).filter(
     (question) => question.type === "open_ended" && !question.archived,
   );

@@ -37,6 +37,9 @@ jobs:
     env:
       DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_test
       TEST_DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_test
+      # Auth.js needs a real secret whenever NODE_ENV=production (build/boot/deploy).
+      AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
+      AUTH_URL: http://127.0.0.1:3100
 
     steps:
       - name: Check out
@@ -99,12 +102,19 @@ jobs:
       - name: Queue integration test
         run: npm run test:queue
 
+      # Auth and tenancy at the HTTP seam: 401/403, invites and cross-tenant 404s.
+      - name: Auth and tenancy seam test
+        run: npm run test:auth
+
   containers:
     # The pilot ships one image as two container processes (web and worker). This
     # job is the build guard: it proves the Dockerfile and compose file stay valid.
     name: Container image build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
+      AUTH_URL: http://127.0.0.1:3100
     steps:
       - name: Check out
         uses: actions/checkout@v4

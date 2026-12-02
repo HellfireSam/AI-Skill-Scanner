@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getFunctionBySlug, getLatestValidation, listFunctions, listQuestionSummaries, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdminIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 
@@ -14,7 +14,7 @@ export default async function QuestionLogPage({
 }) {
   const params = await searchParams;
   const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
-  const organizationId = await getActiveOrganizationId();
+  const { organizationId } = await requireAdminIdentity();
   const functions = await listFunctions(organizationId);
   const selected = rawFilter ? await getFunctionBySlug(organizationId, rawFilter) : null;
   const filter = selected?.slug ?? null;

@@ -1,7 +1,14 @@
 import Link from "next/link";
+import { getAuth } from "@/auth";
+import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { PageHeader, SectionHeading, Stamp } from "@/components/ui";
 
-export const metadata = { title: "Employee view · coming soon" };
+export const metadata = { title: "Employee home" };
+
+async function signOutAction(): Promise<void> {
+  "use server";
+  await getAuth().signOut({ redirectTo: "/login" });
+}
 
 const FEATURES = [
   {
@@ -35,7 +42,8 @@ function BrandMark() {
   );
 }
 
-export default function EmployeePage() {
+export default async function EmployeePage() {
+  const identity = await requireEmployeeIdentity();
   return (
     <div className="shell">
       <header className="topbar">
@@ -46,22 +54,26 @@ export default function EmployeePage() {
             <span className="wordmark-sub">Employee</span>
           </Link>
           <div className="topbar-meta">
-            <span className="topbar-note">Not in this build</span>
-            <Link href="/admin/dashboard" className="btn btn-secondary btn-sm">
-              Back to admin
-            </Link>
+            <span className="topbar-note">
+              {identity.functionName ?? "No Function"} · {identity.name}
+            </span>
+            <form action={signOutAction}>
+              <button type="submit" className="btn btn-ghost btn-sm">
+                Sign out
+              </button>
+            </form>
           </div>
         </div>
       </header>
 
       <main className="wrap">
         <PageHeader
-          title="The employee experience is next"
-          subtitle="This MVP focuses on the Admin View: the measurement dashboard, the question log, question configuration and a fully working Examinee View that admins can preview."
+          title={`Welcome, ${identity.name}`}
+          subtitle="You are signed in with the account your admin invited. The employee assessment workspace — Ready Questions for your Function, taking and resuming Sessions, and your own Attempt history — is the next phase of this build."
           meta={
             <>
-              <Stamp tone="pending">Planned · not in this MVP</Stamp>
-              <Stamp tone="neutral">Employee view</Stamp>
+              <Stamp tone="pending">Workspace next phase</Stamp>
+              <Stamp tone="neutral">{identity.organizationName}</Stamp>
             </>
           }
         />

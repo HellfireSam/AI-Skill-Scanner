@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdminIdentity } from "@/lib/auth/server";
 import { loadPipeline } from "@/lib/registry";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ExamineePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const organizationId = await getActiveOrganizationId();
+  const { organizationId } = await requireAdminIdentity();
   const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 

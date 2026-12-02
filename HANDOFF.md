@@ -6,7 +6,7 @@ A single document for the engineer taking this repository over: what the platfor
 
 ## 1. Snapshot and how to read this
 
-**Design status:** settled. **Code status:** the admin path runs on **Postgres with Organization-scoped persistence** — the repository, analytics, validation and demo seed no longer touch SQLite, and the SQLite client is deleted. The deployment skeleton is in place: one image run as `web` and `worker`, a pg-boss queue with retries/backoff/dead-letter, structured redacted logs and health checks. The **provider adapter** (streaming, tool loop, retries/timeouts, offline fixture replay) is built and contract-tested. The remaining legacy behaviour is the single-turn evaluation path — `POST /api/evaluate` with a Python agent+judge subprocess and a preview-only examinee view — which the Session Engine replaces in Phase 2. Auth.js login, route-level tenancy, object storage, Conversation Questions, Submission and the Employee View are specified but not built. The **G2 parity oracle** is captured and checked offline by `npm run test:parity` (see [docs/testing.md](docs/testing.md)). The migration sequence and gates are in [docs/implementation-plan.md](docs/implementation-plan.md).
+**Design status:** settled. **Code status:** the admin path runs on **Postgres with Organization-scoped persistence** — the repository, analytics, validation and demo seed no longer touch SQLite, and the SQLite client is deleted. The deployment skeleton is in place: one image run as `web` and `worker`, a pg-boss queue with retries/backoff/dead-letter, structured redacted logs and health checks. The **provider adapter** (streaming, tool loop, retries/timeouts, offline fixture replay) is built and contract-tested. **Auth.js login** is built too: self-hosted invite-based credentials, admin/employee roles, Organization scope derived from the session on every request, and an admin employee-invite surface. The remaining legacy behaviour is the single-turn evaluation path — `POST /api/evaluate` with a Python agent+judge subprocess and a preview-only examinee view — which the Session Engine replaces in Phase 2. Object storage, Conversation Questions, Submission and the Employee View are specified but not built. The **G2 parity oracle** is captured and checked offline by `npm run test:parity` (see [docs/testing.md](docs/testing.md)). The migration sequence and gates are in [docs/implementation-plan.md](docs/implementation-plan.md).
 
 | Fact | Value |
 |---|---|
@@ -31,7 +31,7 @@ A single document for the engineer taking this repository over: what the platfor
 - **Before building any phase:** section 14 and the plan's gates.
 - **Before writing developer material:** section 11 and [docs/pipeline-contract.md](docs/pipeline-contract.md).
 
-> **Security note.** `.env.local` exists locally and may contain a live-looking `LLM_API_KEY`. It is gitignored, but treat the key as exposed and rotate it before the pilot. The legacy app has **no authentication on any route or API** — it is a local demo, not a multi-user deployment. The target design adds Auth.js, Organization tenancy, CSRF protection and rate limiting (ADR-0010).
+> **Security note.** `.env.local` exists locally and may contain a live-looking `LLM_API_KEY`. It is gitignored, but treat the key as exposed and rotate it before the pilot. Authentication, roles and Organization tenancy are built (ADR-0010); CSRF protection and rate limiting on the session endpoints remain a Phase 3 ticket, so the pilot is still not internet-hardened. `.env.local` also holds the local `AUTH_SECRET`; production must inject one from the platform secret store.
 
 **Contents:** 1 Snapshot · 2 Product · 3 Architecture · 4 Repository map · 5 Domain model and invariants · 6 Data model · 7 Session lifecycle · 8 Event log · 9 Scoring · 10 Readiness and validation · 11 Developer material · 12 Configuration · 13 Security, tenancy and retention · 14 Runbook and operations · 15 Tests and quality gates · 16 Migration · 17 Known limitations and deliberate deferrals · 18 Sharp edges · 19 Next steps · 20 Reference index
 
@@ -96,7 +96,8 @@ An admin Preview Run is a real Session with `origin = preview`: persisted, flagg
 
 ```
 src/app/                     Next.js App Router (admin dashboard, question log/authoring, examinee preview, /api/evaluate, /api/health)
-src/lib/                     types, Organization-scoped Postgres repository, analytics, scoring, readiness, pipeline runner, validation, seed, tenancy, logging
+src/lib/                     types, Organization-scoped Postgres repository, analytics, scoring, readiness, pipeline runner, validation, seed, logging
+src/lib/auth/                Auth.js session resolution, guards, scrypt passwords, identities, one-time invites
 src/lib/db/                  Drizzle schema, Postgres client, migration runner, typed boot config
 src/lib/provider/            Provider adapter: OpenAI-compatible streaming, tool loop, retries/timeouts, offline fixture mode
 src/lib/queue/               pg-boss client, queue names and the demo job/handler
@@ -167,7 +168,7 @@ Question 1--1 Attempt Policy
 
 Target tables (grouped). The existing domain, Organization scoping and tenancy roots have landed in `src/lib/db/schema.ts` as `drizzle/0000_init.sql` + `drizzle/0001_*`; the rest arrive with their tickets:
 
-- **Tenancy and identity:** `organizations`, `functions`, `employees` have landed (every root row carries `organization_id`; `functions.slug` and `employees.email` are unique per Organization). `users` (Auth.js) and `memberships` (role: admin/employee) arrive with ticket #7.
+- **Tenancy and identity:** landed as `drizzle/0002_auth_identity.sql`: `organizations`, `functions`, `employees` (every root row carries `organization_id`; `functions.slug` and `employees.email` are unique per Organization), `users` (login identity, scrypt password hash nullable until invite exchange), `memberships` (Organization, role admin/employee, optional `employee_id`) and `invites` (hashed single-use token, expiry, used_at).
 - **Questions:** `questions` (key, title, statement, materials, type, time_limit, archived, config_hash, harness_version, model_id), `question_capabilities`, `mc_options`, `rubric_fields`, `attempt_policies` (`max_attempts`, `aggregation`).
 - **Developer material metadata:** `validations` (question_id, config_hash, material_hash, harness_version, model_id, passed, results_json, created_at — append-only history).
 - **Sessions:** `sessions` (question, employee, origin, status, timestamps, config/harness/model hashes, active_path_turn_ids, aggregated evidence summary), `turns` (session, parent_turn_id, examinee_input, status, timings), `submissions` (session, text, updated_at), `artifacts` (session, turn, submission, kind, mime, size, sha256, storage_key, created_by).
@@ -250,14 +251,16 @@ Legacy `pipelines/<key>/pipeline.py` is decomposed in migration: agent execution
 
 **Provider (landed):** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, plus the offline `PFE_PROVIDER_MODE=fixture` and `PROVIDER_FIXTURES_DIR` for recorded-response replay. Legacy-only live-path settings: `LLM_CACHE`, `LLM_REASONING_EFFORT`, `LLM_MAX_CALLS`, `LLM_TIMEOUT_MS`, `PYTHON_BIN`.
 
-**Target additions:** object-storage credentials and bucket, `AUTH_SECRET`, `APP_BASE_URL`, queue concurrency, upload limits. Secrets live in the platform secret store, never in the repo. `.env.example` is updated per phase.
+**Auth (landed):** `AUTH_SECRET` (required when `NODE_ENV=production`), `AUTH_URL`, `APP_BASE_URL`, `INVITE_TTL_HOURS` (72), `SESSION_MAX_AGE_HOURS` (12), and the demo-seed `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Login is invite-based with no outbound email; `HttpOnly`/`SameSite=Lax` cookies are always set and `Secure` follows an https `AUTH_URL`.
+
+**Target additions:** object-storage credentials and bucket, queue concurrency, upload limits. Secrets live in the platform secret store, never in the repo. `.env.example` is updated per phase.
 
 ---
 
 ## 13. Security, tenancy and retention
 
-- **Auth:** self-hosted Auth.js, invite-based accounts, roles admin/employee, Organization-scoped everything (ADR-0010). No SSO at pilot; OIDC/SAML adapter is the documented path.
-- **Transport and API:** CSRF protection, rate limiting, authentication and tenancy checks on every session route; SSE endpoints authorise the Session owner.
+- **Auth:** self-hosted Auth.js, invite-based accounts (admin-created one-time link, no email provider), roles admin/employee, Organization-scoped everything (ADR-0010). Every page and API route is authenticated except `/login`, `/invite/<token>`, Auth.js's own endpoints and the operational health probes; role checks happen at the route/layout boundary. Session cookies are encrypted JWTs; the server re-resolves the membership row per request so a revoked role takes effect immediately. No SSO at pilot; OIDC/SAML adapter is the documented path.
+- **Transport and API:** CSRF protection, rate limiting, authentication and tenancy checks on every session route; SSE endpoints authorise the Session owner. Authentication and tenancy checks are built; CSRF and rate limiting are Phase 3.
 - **Files:** MIME and size validation, malware scan before use, object storage encryption at rest, short-lived signed URLs.
 - **Keys:** rotate the exposed legacy `LLM_API_KEY` before pilot; no secrets in logs.
 - **Retention:** the internal pilot retains all data indefinitely (ADR-0018). A documented policy plus per-Organization and per-employee deletion and object lifecycle rules are a Phase 5 exit condition, required before any external customer's employee data is stored.
@@ -271,7 +274,7 @@ Legacy `pipelines/<key>/pipeline.py` is decomposed in migration: agent execution
 ```bash
 npm install
 docker compose -f infra/compose.yml up -d postgres   # Postgres 16: pfe_dev + pfe_test
-cp .env.example .env.local                           # DATABASE_URL (and LLM_API_KEY only for live agent calls)
+cp .env.example .env.local                           # DATABASE_URL, AUTH_SECRET, AUTH_URL (LLM_API_KEY only for live agent calls)
 npm run db:migrate                                   # versioned Drizzle migrations (repeatable deploy step)
 npm run seed                                         # rebuilds the Postgres demo dataset from committed fixtures — offline and free
 npm run dev                                          # http://127.0.0.1:3100
@@ -288,6 +291,9 @@ Windows: PowerShell `Copy-Item .env.example .env.local`; cmd `copy .env.example 
 docker compose -f infra/compose.yml up -d --build   # postgres + migrate (one-shot) + web + worker
 curl http://127.0.0.1:3100/api/health                # web readiness
 curl http://127.0.0.1:3101/health                    # worker readiness
+# Sign in at http://127.0.0.1:3100/login with the seeded demo admin
+# (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD, default admin@northstar-demo.com / northstar-admin).
+# Admin → Employees creates employee accounts and shows the one-time invite link.
 ```
 
 See [docs/deployment.md](docs/deployment.md) for secrets, migrations, health checks, worker scaling and graceful shutdown.
@@ -304,9 +310,10 @@ Operational procedures as they are built: rebuild projections from the event log
 - **Persistence port:** `npm run test:persistence` proves the demo seed rebuilds 4 Functions, 66 Employees, 4 Questions, 2 Validations and 58 Attempts offline from committed fixtures, that re-running it does not duplicate data, that dashboard/Question-log/readiness reads resolve from Postgres, that another Organization's data is invisible and unwritable, and that no `node:sqlite` import remains.
 - **Queue and logging:** `npm run test:queue` runs the real pg-boss client against `_test` Postgres and proves enqueue → consume → complete, retry with backoff → success, retry exhaustion → dead letter with the payload visible, and that structured log lines are JSON with credential-shaped fields redacted. The worker process exposes `GET /health` and shuts down gracefully on `SIGTERM`.
 - **Provider contract:** `npm run test:provider` drives the adapter against a local OpenAI-compatible stub and covers streaming/usage, tool loop and step cap, 429/5xx retry, timeout, terminal failure and fixture record/replay.
+- **Auth and tenancy seam:** `npm run test:auth` invokes the real route handlers in-process with a real signed Auth.js cookie and proves seeded-admin login, invite creation/exchange (single-use, weak-password rejection), `401` on every protected route, `403` for employee role denials, session-derived Organization scope with cross-tenant `404`s, tampered-cookie rejection and the public health probe.
 - CI runs all of the above against a Postgres service container, alongside `npm run typecheck`, `npm run lint`, the production build and `G1`/`G2`, plus a container image build job.
 - **G3 projection rebuild:** drop the projections, rebuild from events, identical state.
-- **G4 isolation:** API tests for Organization scope, roles, CSRF, rate limits.
+- **G4 isolation:** authentication, roles and Organization scope are proven by `test:auth`; CSRF and rate limiting join the same seam with the Phase 3 G4 ticket.
 - **G5 e2e:** employee login → Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready.
 - **G6 no legacy path:** `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol deleted; typecheck, lint and build green.
 
@@ -316,7 +323,7 @@ CI runs G1/G2/G3/G6 on every PR from Phase 2; G4/G5 join at Phase 3. The legacy 
 
 ## 16. Migration
 
-Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 foundations (in progress: Postgres runtime, persistence port with Organization scoping, demo seed, containerised web + worker, pg-boss queue, structured logging, health checks, provider adapter and CI baseline landed; Auth.js login and route-level tenancy remain), 2 engine core and parity (existing types; the G2 oracle is already frozen), 3 Conversation MVP (pilot cut: Employee View, Submission, Ready gate, guardrails), 4 files and tools, 5 skills and hardening, 6 Conversation assessment (later). Cutover is a strangler release per phase: build beside, pass gates, swap and delete the legacy path in the same release. No production data exists; the demo database is re-seeded from committed fixtures, so there is no data migration. See [docs/implementation-plan.md](docs/implementation-plan.md).
+Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 foundations (in progress: Postgres runtime, persistence port with Organization scoping, demo seed, containerised web + worker, pg-boss queue, structured logging, health checks, provider adapter, CI baseline and Auth.js login/tenancy/roles landed; object storage remains), 2 engine core and parity (existing types; the G2 oracle is already frozen), 3 Conversation MVP (pilot cut: Employee View, Submission, Ready gate, guardrails), 4 files and tools, 5 skills and hardening, 6 Conversation assessment (later). Cutover is a strangler release per phase: build beside, pass gates, swap and delete the legacy path in the same release. No production data exists; the demo database is re-seeded from committed fixtures, so there is no data migration. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ---
 
@@ -329,7 +336,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 - **No skills, no LLM-based injection screening, no gateway** at pilot.
 - **No SSO, no per-customer deployment, no data residency, no Test/cohort entity.**
 - **No branch-navigation UI**; the tree is preserved but only the active path is shown.
-- **No authentication on any route or API yet.** The admin surfaces are open and resolve the single seeded demo Organization; Auth.js login and role enforcement are the next Phase 1 ticket (#7). The repository already takes the Organization id, so route tenancy is the remaining wiring.
+- **CSRF and rate limiting are not built yet.** Authentication, roles and Organization tenancy are built; the Phase 3 G4 ticket adds CSRF/rate-limit hardening on the session endpoints. The legacy evaluate path remains admin-only until it is deleted.
 - **The legacy evaluation path remains runnable** until Phase 2 cutover; its docs are in git history, not in this working tree.
 
 ---
@@ -346,7 +353,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 - **Queue jobs must be idempotent** keyed by Session/Turn and retried with backoff; a duplicate judge result must not double-write a score.
 - **The offline demo depends on committed fixtures**, not on a mock fallback (the legacy ADR claimed a fallback that never existed). The provider's fixture mode is the recorded-replay seam for the engine; the demo seed replays committed pipeline responses.
 - **Windows Python handling** belongs only to the legacy subprocess runner; the judge worker runs in a container, so `PYTHON_BIN` probing disappears with the interactive path.
-- **Tenancy is enforced in the repository, not the route.** Every repository function takes an `organizationId`; the active Organization comes from `src/lib/tenancy.ts` today and from the Auth.js session after #7. Do not add route-level unscoped queries.
+- **Tenancy is enforced in the repository, not the route.** Every repository function takes an `organizationId`; requests derive it from the Auth.js session (`src/lib/auth/session.ts` / `server.ts`), never from the caller. `src/lib/tenancy.ts` is CLI/seed-only. Do not add route-level unscoped queries, and do not import the demo resolver into a route handler.
 - **The seed is scoped, not global.** It deletes and rebuilds only the demo Organization's rows; another Organization's data survives a re-seed.
 - **Queue jobs must be idempotent and dead-lettered, not silently dropped.** The worker owns pg-boss consumption; a poison job lands in `demo.echo.dlq`-style dead letter queues for replay. The judging tickets add their own queue names on the same schema.
 - **The provider adapter must never be called from a request path once the engine lands.** It is the engine/worker boundary, and fixture mode must keep the demo and tests free and offline.
@@ -357,7 +364,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 
 ## 19. Next steps
 
-1. Finish Phase 1: Auth.js login, Organization tenancy and role enforcement (ticket #7), then the object-storage port (its upload consumer belongs to Phase 3). The Postgres runtime, persistence port + seed, container/queue skeleton and provider adapter are done.
+1. Finish Phase 1: the object-storage port (its upload consumer belongs to Phase 3). The Postgres runtime, persistence port + seed, container/queue skeleton, provider adapter and Auth.js login/tenancy/roles are done.
 2. Build the fixture-parity harness before porting any scoring — it is the gate everything else depends on.
 3. Start the Conversation UI visual spec against DESIGN.md at the beginning of Phase 3, not after the engine work.
 4. Rotate the exposed model key.
@@ -373,7 +380,8 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 | Phases, gates, status | [docs/implementation-plan.md](docs/implementation-plan.md) |
 | Tests and gates | [docs/testing.md](docs/testing.md), `scripts/parity/`, `data/parity/oracle.json` |
 | Postgres schema and migrations | `src/lib/db/schema.ts`, `drizzle/`, `src/lib/db/config.ts`, `src/lib/db/client.ts` |
-| Organization-scoped repository and tenancy seam | `src/lib/repository.ts`, `src/lib/tenancy.ts` |
+| Organization-scoped repository and session-derived tenancy | `src/lib/repository.ts`, `src/lib/auth/`, `src/lib/tenancy.ts` (CLI/seed only) |
+| Auth.js login, invites and roles | `src/auth.ts`, `src/lib/auth/`, `src/app/login/page.tsx`, `src/app/invite/`, `src/app/api/admin/employees/`, `scripts/test-auth.ts` |
 | Demo seed (Postgres, offline) | `src/lib/seed.ts`, `src/lib/seed-content.ts`, `scripts/seed.ts` |
 | Provider adapter and fixture mode | `src/lib/provider/`, `scripts/test-provider.ts` |
 | Queue, worker, logging | `src/lib/queue/`, `src/lib/logging.ts`, `scripts/worker.ts`, `scripts/test-queue.ts` |

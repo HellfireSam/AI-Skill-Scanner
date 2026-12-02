@@ -7,13 +7,13 @@
  */
 
 import { getLatestValidation, listQuestions } from "../src/lib/repository";
-import { getActiveOrganizationId } from "../src/lib/tenancy";
+import { getDemoOrganizationId } from "../src/lib/tenancy";
 import { closeDb } from "../src/lib/db/client";
 import { checkReadiness } from "../src/lib/readiness";
 import { validateQuestionPipeline } from "../src/lib/validation";
 
 async function main(): Promise<void> {
-  const organizationId = await getActiveOrganizationId();
+  const organizationId = await getDemoOrganizationId();
   const questions = (await listQuestions(organizationId)).filter((question) => question.type === "open_ended");
   if (questions.length === 0) {
     throw new Error("No questions found. Run `npm run seed` first.");

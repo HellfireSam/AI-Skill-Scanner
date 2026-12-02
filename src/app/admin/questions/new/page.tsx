@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listFunctions } from "@/lib/repository";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdminIdentity } from "@/lib/auth/server";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { NewQuestionForm } from "@/components/config/NewQuestionForm";
 import { PageHeader } from "@/components/ui";
@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 export default async function NewQuestionPage() {
-  const organizationId = await getActiveOrganizationId();
+  const { organizationId } = await requireAdminIdentity();
   const functions = await listFunctions(organizationId);
   return (
     <div>

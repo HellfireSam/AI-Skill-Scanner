@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdmin } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const guarded = await requireAdmin(request);
+  if (!guarded.ok) return guarded.response;
+  const organizationId = guarded.identity.organizationId;
   try {
-    const organizationId = await getActiveOrganizationId();
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body);
     if (!parsed.ok) {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getQuestionByKey } from "@/lib/repository";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdmin } from "@/lib/auth/session";
 import { EvaluationError, evaluateQuestion } from "@/lib/evaluation";
 import { createLogger } from "@/lib/logging";
 
@@ -17,12 +17,14 @@ interface EvaluateBody {
 }
 
 export async function POST(request: Request) {
+  const guarded = await requireAdmin(request);
+  if (!guarded.ok) return guarded.response;
   try {
     const body = (await request.json()) as EvaluateBody;
     if (typeof body.questionKey !== "string") {
       return NextResponse.json({ ok: false, error: "questionKey is required." }, { status: 400 });
     }
-    const organizationId = await getActiveOrganizationId();
+    const organizationId = guarded.identity.organizationId;
     const question = await getQuestionByKey(organizationId, body.questionKey);
     if (!question) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
 

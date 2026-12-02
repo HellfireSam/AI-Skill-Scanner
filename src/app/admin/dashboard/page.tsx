@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FUNCTION_COLORS, buildDashboard } from "@/lib/analytics";
-import { getActiveOrganizationId } from "@/lib/tenancy";
+import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, listFunctions, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { bandOf } from "@/lib/scoring";
@@ -42,7 +42,7 @@ export default async function DashboardPage({
 }) {
   const params = await searchParams;
   const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
-  const organizationId = await getActiveOrganizationId();
+  const { organizationId } = await requireAdminIdentity();
   const allFunctions = await listFunctions(organizationId);
   const filter = rawFilter && allFunctions.some((fn) => fn.slug === rawFilter) ? rawFilter : null;
   const data = await buildDashboard(organizationId, filter);

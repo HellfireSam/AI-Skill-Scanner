@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/questions", label: "Question log" },
-  { href: "/employee", label: "Employee View" },
+  { href: "/admin/employees", label: "Employees" },
 ];
 
 export function NavLinks() {
@@ -23,7 +23,6 @@ export function NavLinks() {
             className={["nav-link", active ? "nav-link-active" : ""].join(" ")}
           >
             {link.label}
-            {link.href === "/employee" ? <span className="nav-soon">Soon</span> : null}
           </Link>
         );
       })}
