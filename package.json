@@ -18,8 +18,10 @@
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:questions": "tsx scripts/test-question-input.ts",
     "test:parity": "tsx scripts/parity/check.ts",
+    "parity:generate": "tsx scripts/parity/generate.ts",
     "test:config": "tsx scripts/test-config.ts",
     "test:db": "tsx scripts/test-db.ts",
+    "test:boot": "tsx scripts/test-boot.ts",
     "test:pipelines": "tsx scripts/test-pipelines.ts",
     "typecheck": "tsc --noEmit"
   },

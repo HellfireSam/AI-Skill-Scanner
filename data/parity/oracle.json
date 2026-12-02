@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "G2 parity oracle: legacy Dimension Scores, Weighted Totals, Proficiency Bands, field values and order, warnings, validation outcomes and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
+  "description": "G2 parity oracle: legacy Dimension Scores, Weighted Totals, Proficiency Bands, field values and order, warnings, validation outcomes, explicit missing-judgement/report-warning cases and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
   "sources": {
     "fixtures": "data/fixtures/fixtures.json",
     "repeatCountCases": "data/parity/repeat-count-cases.json",
@@ -13,6 +13,7 @@
   "coverage": {
     "attemptFixtures": 12,
     "validationFixtures": 2,
+    "scoringEdgeCases": 2,
     "repeatCountCases": 9
   },
   "attempts": [
@@ -2383,6 +2384,312 @@
             "total": 3594
           },
           "error": null
+        }
+      ]
+    }
+  ],
+  "scoringEdges": [
+    {
+      "id": "missing-output-judgement",
+      "description": "A judge omits one output rubric field: the field scores null, a warning is recorded, and the output aggregate renormalises over the surviving fields.",
+      "warnings": [
+        "No judgement returned for rubric field \"Risks identified\"."
+      ],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 50,
+          "weight": 35,
+          "applicable": true,
+          "basis": "3 fields · weights sum to 6"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 75,
+          "weight": 25,
+          "applicable": true,
+          "basis": "4 fields · weights sum to 4"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,237 of 2,500 token budget (89% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "3m 15s spent of a 10m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 9.8s against a 25s budget"
+        }
+      ],
+      "weightedTotal": 76.3,
+      "band": "Proficient",
+      "fieldResults": [
+        {
+          "key": "risks_identified",
+          "label": "Risks identified",
+          "description": "Count the distinct risks in the agent output that are evidenced in the account notes. A risk is a specific business threat described in the notes; do not count duplicates or general observations.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 10,
+          "weight": 2,
+          "value": null,
+          "evidence": "No evidence returned.",
+          "score": null
+        },
+        {
+          "key": "unsupported_claims",
+          "label": "Unsupported claims",
+          "description": "Count risk lines that assert something the notes do not support: invented facts, invented context, or severity claims with no stated impact in the notes.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 0,
+          "evidence": "not present",
+          "score": 100
+        },
+        {
+          "key": "evidence_gaps",
+          "label": "Missing evidence quotes",
+          "description": "Count risk lines whose EVIDENCE value is not a verbatim quote copied from the account notes (paraphrased, altered, or absent).",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 2,
+          "evidence": "attributed the drop to the ‘reorganisation, not the tool’",
+          "score": 50
+        },
+        {
+          "key": "malformed_lines",
+          "label": "Malformed lines",
+          "description": "Count lines that do not follow the exact RISK | SEVERITY | EVIDENCE format, including severities other than High, Medium or Low, missing pipes, or stray commentary lines.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 10,
+          "evidence": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote:",
+          "score": 0
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "the account notes supplied in the user message",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "Extract the risks from the account notes",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": false,
+          "evidence": "not present",
+          "score": 0
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "Return them as a plain list",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "id": "response-warnings-and-missing-prompt-judgement",
+      "description": "The pipeline reports warnings and omits one prompt rubric field: response warnings come first, then the missing-judgement warning, in field order.",
+      "warnings": [
+        "Judge returned a malformed evidence quote.",
+        "Second deterministic warning.",
+        "No judgement returned for rubric field \"Role\"."
+      ],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 62.5,
+          "weight": 35,
+          "applicable": true,
+          "basis": "4 fields · weights sum to 8"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "3 fields · weights sum to 3"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,237 of 2,500 token budget (89% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "3m 15s spent of a 10m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 9.8s against a 25s budget"
+        }
+      ],
+      "weightedTotal": 86.9,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "risks_identified",
+          "label": "Risks identified",
+          "description": "Count the distinct risks in the agent output that are evidenced in the account notes. A risk is a specific business threat described in the notes; do not count duplicates or general observations.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 10,
+          "weight": 2,
+          "value": 10,
+          "evidence": "Renewal blocked by procurement registration not yet completed",
+          "score": 100
+        },
+        {
+          "key": "unsupported_claims",
+          "label": "Unsupported claims",
+          "description": "Count risk lines that assert something the notes do not support: invented facts, invented context, or severity claims with no stated impact in the notes.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 0,
+          "evidence": "not present",
+          "score": 100
+        },
+        {
+          "key": "evidence_gaps",
+          "label": "Missing evidence quotes",
+          "description": "Count risk lines whose EVIDENCE value is not a verbatim quote copied from the account notes (paraphrased, altered, or absent).",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 2,
+          "evidence": "attributed the drop to the ‘reorganisation, not the tool’",
+          "score": 50
+        },
+        {
+          "key": "malformed_lines",
+          "label": "Malformed lines",
+          "description": "Count lines that do not follow the exact RISK | SEVERITY | EVIDENCE format, including severities other than High, Medium or Low, missing pipes, or stray commentary lines.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 2,
+          "value": 10,
+          "evidence": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote:",
+          "score": 0
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "the account notes supplied in the user message",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "Extract the risks from the account notes",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": null,
+          "evidence": "No evidence returned.",
+          "score": null
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "Return them as a plain list",
+          "score": 100
         }
       ]
     }

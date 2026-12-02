@@ -14,14 +14,15 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { aggregateRuns, RepeatCountAggregationError, type LegacyRun } from "./legacy-runs";
-import { buildOracle, ORACLE_RELATIVE_PATH, readRepeatCountCases, repoPath, serializeOracle } from "./oracle";
+import { buildOracle, readRepeatCountCases, serializeOracle } from "./oracle";
+import { ORACLE_RELATIVE_PATH, repoPath } from "./paths";
 
 function pythonCrossCheck(): void {
   const runsPath = path.join(process.cwd(), "pipelines", "_shared", "runs.py");
   if (!fs.existsSync(runsPath)) {
     throw new Error(`Missing legacy Repeat Count policy at pipelines/_shared/runs.py.`);
   }
-  const cases = readRepeatCountCases();
+  const caseFile = readRepeatCountCases();
   const script = `
 import importlib.util, json, sys
 
@@ -36,7 +37,7 @@ for case in cases:
 json.dump(result, sys.stdout)
 `;
   const python = spawnSync("python3", ["-c", script], {
-    input: JSON.stringify(cases.cases),
+    input: JSON.stringify(caseFile.cases),
     encoding: "utf8",
     maxBuffer: 10 * 1024 * 1024,
   });
@@ -50,7 +51,7 @@ json.dump(result, sys.stdout)
   }
 
   const expected = JSON.parse(python.stdout) as Record<string, LegacyRun>;
-  for (const item of cases.cases) {
+  for (const item of caseFile.cases) {
     const legacy = JSON.stringify(expected[item.id]);
     const mirrored = JSON.stringify(aggregateRuns(item.runs));
     if (legacy !== mirrored) {
@@ -62,7 +63,7 @@ json.dump(result, sys.stdout)
       );
     }
   }
-  console.log(`✓ Repeat Count mirror matches pipelines/_shared/runs.py across ${cases.cases.length} cases.`);
+  console.log(`✓ Repeat Count mirror matches pipelines/_shared/runs.py across ${caseFile.cases.length} cases.`);
 }
 
 function main(): void {
@@ -78,6 +79,7 @@ function main(): void {
   console.log(
     `Wrote ${ORACLE_RELATIVE_PATH}: ${oracle.coverage.attemptFixtures} attempt fixtures, ` +
       `${oracle.coverage.validationFixtures} validation fixtures, ` +
+      `${oracle.coverage.scoringEdgeCases} warning cases, ` +
       `${oracle.coverage.repeatCountCases} Repeat Count cases.`,
   );
   console.log("Commit the snapshot; the offline check (npm run test:parity) must pass unchanged.");

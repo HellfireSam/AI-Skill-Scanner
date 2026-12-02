@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ORACLE_RELATIVE_PATH, repoPath } from "./oracle";
+import { ORACLE_RELATIVE_PATH, repoPath } from "./paths";
 
 function firstDifference(expected: string, actual: string): string {
   const expectedLines = expected.split("\n");
@@ -83,14 +83,29 @@ async function main(): Promise<void> {
   }
 
   const oracle = JSON.parse(committed) as {
-    coverage: { attemptFixtures: number; validationFixtures: number; repeatCountCases: number };
-    attempts: { fields?: unknown }[];
+    coverage: {
+      attemptFixtures: number;
+      validationFixtures: number;
+      scoringEdgeCases: number;
+      repeatCountCases: number;
+    };
+    attempts: unknown[];
     validations: unknown[];
+    scoringEdges: { id: string; warnings: string[] }[];
     repeatCount: { cases: unknown[] };
   };
+  if (oracle.scoringEdges.length !== oracle.coverage.scoringEdgeCases) {
+    throw new Error("The scoring-edge coverage count does not match the committed cases.");
+  }
+  for (const edge of oracle.scoringEdges) {
+    if (edge.warnings.length === 0) {
+      throw new Error(`Scoring edge case "${edge.id}" does not freeze a non-empty warning list.`);
+    }
+  }
   console.log(
     `✓ G2 parity oracle reproduced byte-for-byte (${oracle.coverage.attemptFixtures} attempt fixtures, ` +
-      `${oracle.coverage.validationFixtures} validation fixtures, ${oracle.coverage.repeatCountCases} Repeat Count cases).`,
+      `${oracle.coverage.validationFixtures} validation fixtures, ${oracle.coverage.scoringEdgeCases} warning cases, ` +
+      `${oracle.coverage.repeatCountCases} Repeat Count cases).`,
   );
   console.log("✓ Offline guarantees hold: no database, no network, no provider key, no Python.");
 }

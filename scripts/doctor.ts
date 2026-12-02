@@ -11,6 +11,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { checkDatabase, closeDb } from "../src/lib/db/client";
+import { ConfigError, loadServerConfig } from "../src/lib/db/config";
 import { getDbPath, getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
 import { resolvePython } from "../src/lib/pipeline-runner";
 import { scanPipelines } from "../src/lib/registry";
@@ -67,6 +69,37 @@ async function main(): Promise<void> {
     label: "Model API key",
     detail: llm.apiKey.trim().length > 0 ? `configured (${llm.model} @ ${llm.baseUrl})` : "LLM_API_KEY is empty",
   });
+
+  let postgresConfigured = false;
+  let postgresConfigDetail = "";
+  try {
+    const config = loadServerConfig();
+    postgresConfigured = true;
+    postgresConfigDetail = `DATABASE_URL configured (pool size ${config.databasePoolMax})`;
+  } catch (error) {
+    postgresConfigDetail =
+      error instanceof ConfigError
+        ? `${error.message.replace(/\n/g, " ")} — copy .env.example to .env.local and set DATABASE_URL`
+        : (error as Error).message;
+  }
+  add({
+    ok: postgresConfigured,
+    blocking: true,
+    label: "Postgres configuration",
+    detail: postgresConfigDetail,
+  });
+
+  if (postgresConfigured) {
+    const postgres = await checkDatabase();
+    add({
+      ok: postgres.ok,
+      blocking: true,
+      label: "Postgres connection",
+      detail: postgres.ok
+        ? `database reachable (${postgres.latencyMs}ms)`
+        : "database unreachable — start it with `docker compose -f infra/compose.yml up -d`, then `npm run db:migrate`",
+    });
+  }
 
   const fixturesFile = path.join(getFixturesDir(), "fixtures.json");
   add({
@@ -127,7 +160,11 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

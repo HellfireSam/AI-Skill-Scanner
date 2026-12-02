@@ -13,6 +13,13 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     if (process.env.NEXT_PHASE === "phase-production-build") return;
     const { loadServerConfig } = await import("./lib/db/config");
-    loadServerConfig();
+    try {
+      loadServerConfig();
+    } catch (error) {
+      // Next logs a thrown instrumentation error but keeps serving; a
+      // misconfigured server must not start at all.
+      console.error(error instanceof Error ? error.message : error);
+      process.exit(1);
+    }
   }
 }

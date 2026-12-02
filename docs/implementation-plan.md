@@ -102,8 +102,8 @@ Tree-wide versus active-path assessment (Phase 6); separating the judge model fr
 |---|---|---|
 | Documentation set, ADRs, this plan | Yes | Yes |
 | G2 parity oracle (legacy scoring snapshot) | Yes | Yes (captured + offline check; engine replay is Phase 2) |
-| Postgres runtime foundation (schema, migrations, boot config, health, CI) | Yes | Yes (Phase 1 baseline; persistence port, tenancy, queue and storage pending) |
-| Postgres, tenancy, auth, queue, object storage | Yes | No (Phase 1) |
+| Postgres runtime foundation (schema, migrations, boot config, health, CI) | Yes | Yes (Phase 1 baseline) |
+| Persistence port, tenancy, auth, queue, object storage | Yes | No (rest of Phase 1) |
 | Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
 | Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |
 | Files, extraction, document output | Yes | No (Phase 4) |

@@ -3,8 +3,14 @@
  *
  * This first migration set mirrors the legacy SQLite data model so the phase-1
  * persistence port can move the repository and seed onto Postgres without a
- * behaviour change. Sessions, Events, tenancy and scoring extensions arrive with
- * their own migrations in later tickets; do not add them here.
+ * behaviour change. Legacy names and shapes are kept deliberately for that port:
+ * `pipeline_hash` maps to the Judging Pipeline material hash, and the JSON
+ * payload columns stay `text` to preserve the legacy representation exactly.
+ * A few check constraints go beyond the legacy SQLite schema to encode domain
+ * invariants the old code enforced only in application logic (`n_runs` 1–5,
+ * positive time limit).
+ * Sessions, Events, tenancy and scoring extensions arrive with their own
+ * migrations in later tickets; do not add them here.
  *
  * Migration files are generated into `drizzle/` and are append-only: never edit a
  * migration that has shipped. `npm run db:generate` creates a new one from this

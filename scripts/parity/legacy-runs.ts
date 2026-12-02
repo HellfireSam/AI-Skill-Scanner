@@ -14,8 +14,9 @@
  * - the output comes from the run with the fewest disagreements (first on ties);
  * - a single run is returned unchanged.
  *
- * The policy moves into the engine in a later ticket; this module must not be
- * used for production scoring.
+ * Ownership of the policy after the port is specified by ADR-0012, ADR-0015 and
+ * the Repeat Count implementation ticket; this module only freezes the legacy
+ * behaviour for the G2 oracle and must not be used for production scoring.
  */
 
 export interface LegacyJudgement {

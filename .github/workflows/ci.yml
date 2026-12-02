@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   quality:
+    # The gates run on GitHub's runner with Postgres as a service container.
+    # Application containers (web/worker) are introduced by ticket #8.
     name: Typecheck, lint, build and gates
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -77,6 +79,10 @@ jobs:
       # Deploy step: versioned migrations apply to Postgres.
       - name: Apply migrations
         run: npm run db:migrate
+
+      # Boot check: instrumentation validates config against real Postgres.
+      - name: Boot smoke test
+        run: npm run test:boot
 
       # Persistence foundation: migrations, schema behaviour and health endpoint.
       - name: Postgres integration test

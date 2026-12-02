@@ -49,7 +49,7 @@ curl http://127.0.0.1:3100/api/health        # {"status":"ok","database":"up",..
 
 The server validates its typed configuration at boot and refuses to start without a Postgres `DATABASE_URL`; `GET /api/health` round-trips Postgres and returns 503 when it is unreachable. The legacy data path still uses `storage/pfe.db` until the persistence port lands.
 
-Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, database, fixtures, Python and pipeline manifests. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
+Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, Postgres configuration and connectivity, fixtures, the seeded demo database, Python and pipeline manifests. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
 
 - `npm run seed` is required before the first `npm run dev`; the SQLite database is gitignored. Never commit `.env.local`.
 - `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
@@ -150,13 +150,14 @@ npm run test:scoring    # 39 deterministic scoring-engine tests (G1)
 npm run test:questions  # 16 question-input tests (G1)
 npm run test:parity     # G2 oracle: legacy scoring snapshot reproduced byte-for-byte, offline
 npm run test:config     # typed boot configuration, no database required
+npm run test:boot       # production server boot + /api/health (needs a build and Postgres)
 npm run test:db         # Postgres migrations, schema behaviour and health endpoint (needs a Postgres _test database)
 npm run test:pipelines  # legacy golden-answer validation runner (needs cache or a key; writes validations)
 ```
 
-The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
+The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases (missing judgement and pipeline-warning ordering) and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config tests, the production build, `db:migrate` and the Postgres integration test against a Postgres service container — with no provider key. The migration adds the remaining gates that matter: **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config tests, the production build, `db:migrate`, a production boot/health smoke test and the Postgres integration test against a Postgres service container — with no provider key. The migration adds the remaining gates that matter: **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 

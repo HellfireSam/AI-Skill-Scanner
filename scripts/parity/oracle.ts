@@ -16,7 +16,6 @@
  */
 
 import fs from "node:fs";
-import path from "node:path";
 import { allFieldsFullMarks, scoreOpenEnded } from "../../src/lib/evaluation";
 import { loadFixtures } from "../../src/lib/fixtures";
 import { defaultWeights } from "../../src/lib/question-config";
@@ -27,6 +26,7 @@ import type {
   DimensionScore,
   FieldJudgement,
   FieldResult,
+  PipelineResponse,
   ProficiencyBand,
   QuestionRecord,
   QuestionType,
@@ -34,12 +34,11 @@ import type {
   TokenUsage,
 } from "../../src/lib/types";
 import { aggregateRuns, type LegacyRun } from "./legacy-runs";
+import { CASES_RELATIVE_PATH, repoPath } from "./paths";
 
-export const ORACLE_RELATIVE_PATH = "data/parity/oracle.json";
-export const CASES_RELATIVE_PATH = "data/parity/repeat-count-cases.json";
-
-export const EXPECTED_ATTEMPT_FIXTURES = 12;
-export const EXPECTED_VALIDATION_FIXTURES = 2;
+const EXPECTED_ATTEMPT_FIXTURES = 12;
+const EXPECTED_VALIDATION_FIXTURES = 2;
+const EXPECTED_SCORING_EDGE_CASES = 2;
 
 export interface RepeatCountCase {
   id: string;
@@ -87,6 +86,17 @@ export interface ValidationOracle {
   cases: ValidationCaseOracle[];
 }
 
+export interface ScoringEdgeOracle {
+  id: string;
+  description: string;
+  warnings: string[];
+  dimensions: DimensionScore[];
+  weightedTotal: number | null;
+  band: ProficiencyBand | null;
+  fieldResults: FieldResult[];
+  promptFieldResults: FieldResult[];
+}
+
 export interface ParityOracle {
   version: number;
   description: string;
@@ -98,18 +108,16 @@ export interface ParityOracle {
   coverage: {
     attemptFixtures: number;
     validationFixtures: number;
+    scoringEdgeCases: number;
     repeatCountCases: number;
   };
   attempts: AttemptOracle[];
   validations: ValidationOracle[];
+  scoringEdges: ScoringEdgeOracle[];
   repeatCount: {
     source: string;
     cases: { id: string; covers: string; expected: LegacyRun }[];
   };
-}
-
-export function repoPath(relativePath: string): string {
-  return path.join(process.cwd(), relativePath);
 }
 
 function compareText(a: string, b: string): number {
@@ -307,9 +315,72 @@ export function buildRepeatCountOracle(cases: RepeatCountCase[]): ParityOracle["
   };
 }
 
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Two deterministic edge cases built from a committed Attempt fixture. The
+ * fixture bundle's own responses all return every judgement, so without these
+ * the oracle would record `warnings: []` everywhere and never exercise the
+ * warning text or order that the legacy path produces when a judgement is
+ * missing or the pipeline reports warnings.
+ */
+export function buildScoringEdgeOracle(): ScoringEdgeOracle[] {
+  const fixtures = loadFixtureBundle();
+  const base = fixtures.attempts.find(
+    (fixture) => fixture.questionKey === "sales-northwind-risk-register" && fixture.variantId === "sales-decent",
+  );
+  if (!base) throw new Error("The scoring edge cases need the sales-decent Attempt fixture.");
+  const seed = seedQuestion(base.questionKey);
+  const question = seedQuestionRecord(seed);
+  const entry = manifestFor(seed.key);
+
+  const build = (id: string, description: string, mutate: (response: PipelineResponse) => void): ScoringEdgeOracle => {
+    const response = cloneJson(base.response);
+    mutate(response);
+    const result = scoreOpenEnded({
+      question,
+      entry,
+      prompt: base.prompt,
+      response,
+      timeSpentMs: base.baseTimeSpentMs,
+    });
+    return {
+      id,
+      description,
+      warnings: result.warnings,
+      dimensions: result.dimensions,
+      weightedTotal: result.weightedTotal,
+      band: result.band,
+      fieldResults: result.fieldResults,
+      promptFieldResults: result.promptFieldResults,
+    };
+  };
+
+  return [
+    build(
+      "missing-output-judgement",
+      "A judge omits one output rubric field: the field scores null, a warning is recorded, and the output aggregate renormalises over the surviving fields.",
+      (response) => {
+        if (response.outputValues) delete response.outputValues.risks_identified;
+      },
+    ),
+    build(
+      "response-warnings-and-missing-prompt-judgement",
+      "The pipeline reports warnings and omits one prompt rubric field: response warnings come first, then the missing-judgement warning, in field order.",
+      (response) => {
+        response.warnings = ["Judge returned a malformed evidence quote.", "Second deterministic warning."];
+        if (response.promptValues) delete response.promptValues.prompt_role;
+      },
+    ),
+  ];
+}
+
 export function buildOracle(): ParityOracle {
   const attempts = buildAttemptOracle();
   const validations = buildValidationOracle();
+  const scoringEdges = buildScoringEdgeOracle();
   const caseFile = readRepeatCountCases();
   const repeatCount = buildRepeatCountOracle(caseFile.cases);
 
@@ -325,11 +396,14 @@ export function buildOracle(): ParityOracle {
         "Update the oracle deliberately if the committed fixture set changed.",
     );
   }
+  if (scoringEdges.length !== EXPECTED_SCORING_EDGE_CASES || scoringEdges.some((edge) => edge.warnings.length === 0)) {
+    throw new Error("The scoring edge cases must exercise non-empty warnings for every case.");
+  }
 
   return {
     version: 1,
     description:
-      "G2 parity oracle: legacy Dimension Scores, Weighted Totals, Proficiency Bands, field values and order, warnings, validation outcomes and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
+      "G2 parity oracle: legacy Dimension Scores, Weighted Totals, Proficiency Bands, field values and order, warnings, validation outcomes, explicit missing-judgement/report-warning cases and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
     sources: {
       fixtures: "data/fixtures/fixtures.json",
       repeatCountCases: CASES_RELATIVE_PATH,
@@ -338,10 +412,12 @@ export function buildOracle(): ParityOracle {
     coverage: {
       attemptFixtures: attempts.length,
       validationFixtures: validations.length,
+      scoringEdgeCases: scoringEdges.length,
       repeatCountCases: repeatCount.cases.length,
     },
     attempts,
     validations,
+    scoringEdges,
     repeatCount,
   };
 }

@@ -29,6 +29,7 @@ The legacy scoring path (`src/lib/scoring.ts` and `src/lib/evaluation.ts`) and t
 - **Snapshot:** `data/parity/oracle.json`
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, Proficiency Band, field values and order, prompt-field values, tokens, agent duration and warnings.
 - **Validation covered:** both committed Validation fixtures — pass/fail plus per-case fields, prompt fields, warnings, tokens and error.
+- **Warning cases covered:** 2 explicit cases built from a committed Attempt fixture — a missing output judgement (field scores null, warning recorded, output aggregate renormalises over the surviving fields) and pipeline warnings plus a missing prompt judgement (warning text and order frozen). The fixture responses themselves all return every judgement, so without these the oracle would never exercise non-empty warnings.
 - **Repeat Count covered:** 9 explicit cases in `data/parity/repeat-count-cases.json` that freeze the policy semantics: odd/even median, Python's round-half-to-even for both counts and mean duration, boolean majority (a tie resolves true), first-matching evidence, summed tokens, best-run output selection, field union across runs, single-run passthrough, and missing token/duration defaults.
 
 Run the offline faithfulness check:
@@ -37,7 +38,9 @@ Run the offline faithfulness check:
 npm run test:parity
 ```
 
-The check regenerates the oracle from the current legacy scoring path and asserts byte equality with the committed snapshot. It runs with **no network, no provider key, no database and no Python**: it blocks `fetch`, points `PFE_DB` at a scratch path it then asserts was never created, and empties `PATH` before importing the scorer.
+The check regenerates the oracle and asserts byte equality with the committed snapshot. The Attempt and Validation sections are rebuilt from the legacy TypeScript scoring path; the Repeat Count section is rebuilt from the frozen TypeScript mirror of `pipelines/_shared/runs.py` (the generator proves that mirror equal to the real Python policy, because the offline check must be Python-free).
+
+It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, points `PFE_DB` at a scratch path it later asserts was never created, and empties `PATH` before dynamically importing the scorer.
 
 ### Regenerating the oracle
 
@@ -78,7 +81,16 @@ npm run test:db        # migrations, schema types/checks/cascades, health endpoi
 docker compose -f infra/compose.yml up -d
 ```
 
-It proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up. The service structure itself is verified by `npm run build` (the health route is in the route table) and by starting `npm run dev` with Postgres running.
+It proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
+
+The **boot smoke test** exercises the real production server end to end:
+
+```bash
+npm run build        # required first
+npm run test:boot    # boots `next start` against Postgres
+```
+
+It asserts that `next start` becomes healthy (`GET /api/health` returns 200 with `database: "up"`) and that an empty `DATABASE_URL` aborts boot with a configuration error instead of starting. This is the automated proof for "boots against Postgres with validated boot configuration"; `test:db` alone cannot execute the instrumentation hook.
 
 ## CI
 
@@ -86,7 +98,7 @@ CI (`.github/workflows/ci.yml`) runs against a Postgres 16 service container:
 
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
-      → build → db:migrate → test:db
+      → build → db:migrate → test:boot → test:db
 ```
 
 No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
@@ -111,5 +123,6 @@ npm run test:parity
 npm run test:config
 npm run build
 npm run db:migrate
+npm run test:boot
 npm run test:db
 ```
