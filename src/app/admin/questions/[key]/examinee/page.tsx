@@ -4,7 +4,7 @@ import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { loadPipeline } from "@/lib/registry";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
-import { PageHeader, StatusBadge, TypeBadge } from "@/components/ui";
+import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -21,42 +21,54 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
 
   return (
     <div>
-      <div className="mb-4 text-xs">
-        <Link href={`/admin/questions/${question.key}/config`} className="text-ink-400 transition hover:text-ink-800">
-          ← Config View
-        </Link>
-        <span className="mx-2 text-ink-300">/</span>
-        <span className="text-ink-500">Examinee View</span>
-      </div>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/admin/questions">Question log</Link>
+        <span>/</span>
+        <Link href={`/admin/questions/${question.key}/config`}>{question.functionName}</Link>
+        <span>/</span>
+        <span>Examinee view</span>
+      </nav>
 
       <PageHeader
-        eyebrow="Examinee View — preview run"
         title={question.title}
         subtitle={
           question.type === "open_ended"
-            ? "This is the real assessment experience: countdown timer, single submission, live agent and judge pipeline, and full scoring evidence. Nothing you do here is recorded."
-            : "This is the real assessment experience: countdown timer, a single submission, and deterministic answer-key scoring. Nothing you do here is recorded."
+            ? "This is the real assessment experience: a countdown, a single submission, a live agent and judge, and full scoring evidence. Nothing you do here is recorded."
+            : "This is the real assessment experience: a countdown, a single submission, and deterministic answer-key scoring. Nothing you do here is recorded."
+        }
+        meta={
+          <>
+            <TypeMark type={question.type} multiSelect={correctCount > 1} />
+            <StatusStamp status={readiness.status} reason={readiness.reason} />
+            <Stamp tone="measure">Preview · not recorded</Stamp>
+          </>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={question.type} multiSelect={correctCount > 1} />
-            <StatusBadge status={readiness.status} reason={readiness.reason} />
-            <span className="badge bg-accent-100 text-accent-600">Preview · not recorded</span>
-          </div>
+          <Link href={`/admin/questions/${question.key}/config`} className="btn btn-secondary">
+            Back to config
+          </Link>
         }
       />
 
       {readiness.status !== "ready" ? (
-        <div className="card-pad">
-          <h2 className="section-title">This question is not available to examinees yet</h2>
-          <p className="mt-2 text-sm text-ink-600">{readiness.reason}</p>
-          <div className="mt-4 flex gap-2">
-            <Link href={`/admin/questions/${question.key}/config`} className="btn-primary">
-              Open Config View
-            </Link>
-            <Link href="/admin/questions" className="btn-secondary">
-              Back to question log
-            </Link>
+        <div className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              title="This question is not available to examinees yet"
+              subtitle="A question must pass its readiness gate before it can be taken."
+            />
+            <StatusStamp status="not_ready" reason={readiness.reason} />
+          </div>
+          <div className="plate-body">
+            <p className="text-[13px] leading-relaxed text-graphite">{readiness.reason}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href={`/admin/questions/${question.key}/config`} className="btn btn-primary">
+                Open config view
+              </Link>
+              <Link href="/admin/questions" className="btn btn-secondary">
+                Back to question log
+              </Link>
+            </div>
           </div>
         </div>
       ) : (

@@ -1,181 +1,248 @@
 import type { EvaluationResult, FieldResult } from "@/lib/types";
 import { formatDuration } from "@/lib/scoring";
-import { BandChip, formatScore } from "@/components/ui";
+import { BandStamp, SectionHeading, Stamp, formatScore } from "@/components/ui";
 
-function ScoreBar({ score }: { score: number | null }) {
-  if (score === null) return <div className="mt-2 h-1.5 w-full rounded-full bg-ink-100" />;
-  const color = score >= 80 ? "#12b886" : score >= 60 ? "#4f6dff" : score >= 40 ? "#f2a900" : "#e5484d";
-  return (
-    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink-100">
-      <div className="h-full rounded-full" style={{ width: `${Math.max(score, 2)}%`, backgroundColor: color }} />
-    </div>
-  );
+function scoreColor(score: number | null): string {
+  if (score === null) return "var(--rule-strong)";
+  if (score >= 80) return "var(--ready)";
+  if (score >= 60) return "var(--measure)";
+  return "var(--pending)";
 }
 
-function FieldTable({ fields, title }: { fields: FieldResult[]; title: string }) {
+function FieldTable({ fields, title, figure }: { fields: FieldResult[]; title: string; figure: string }) {
   if (fields.length === 0) return null;
   return (
-    <div className="card overflow-hidden">
-      <div className="px-5 pt-4">
-        <h3 className="section-title">{title}</h3>
-        <p className="section-sub">Judged value against the configured target, with the judge&apos;s evidence.</p>
+    <section className="plate">
+      <div className="plate-head">
+        <SectionHeading
+          figure={figure}
+          title={title}
+          subtitle="Judged value against the configured target, with the judge's recorded evidence."
+        />
       </div>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full border-collapse">
+      <div className="table-wrap hidden md:block">
+        <table className="data-table min-w-[720px]">
           <thead>
-            <tr className="border-y border-ink-100 bg-ink-50/60">
-              <th className="table-th">Rubric field</th>
-              <th className="table-th">Target</th>
-              <th className="table-th">Judged value</th>
-              <th className="table-th">Score</th>
-              <th className="table-th">Judge evidence</th>
+            <tr>
+              <th className="w-[190px]">Rubric field</th>
+              <th className="w-[100px]">Target</th>
+              <th className="w-[110px]">Judged</th>
+              <th className="w-[80px] text-right">Score</th>
+              <th>Judge evidence</th>
             </tr>
           </thead>
           <tbody>
             {fields.map((field) => (
-              <tr key={field.key} className="border-b border-ink-100 last:border-0">
-                <td className="table-td">
-                  <div className="font-medium text-ink-900">{field.label}</div>
-                  <div className="mt-1 text-[11px] leading-snug text-ink-400">{field.description}</div>
+              <tr key={field.key}>
+                <td>
+                  <div className="font-medium text-ink">{field.label}</div>
+                  <div className="mt-1 max-w-[34ch] text-[12px] leading-snug text-muted">{field.description}</div>
                 </td>
-                <td className="table-td">
+                <td className="font-mono text-[12px] text-muted">
                   {field.kind === "boolean" ? (field.target ? "Required" : "Not required") : field.target}
                 </td>
-                <td className="table-td font-mono text-xs">
+                <td className="num font-mono text-[12px]">
                   {field.value === null ? "—" : typeof field.value === "boolean" ? String(field.value) : field.value}
                 </td>
-                <td className="table-td">
-                  <span
-                    className={
-                      field.score === 100
-                        ? "font-semibold text-mint-500"
-                        : field.score === 0
-                          ? "font-semibold text-rose-500"
-                          : "font-semibold text-amber-500"
-                    }
-                  >
+                <td className="text-right">
+                  <span className="num font-semibold" style={{ color: scoreColor(field.score) }}>
                     {formatScore(field.score)}
                   </span>
                 </td>
-                <td className="table-td max-w-[340px] text-[11.5px] leading-relaxed text-ink-500">
-                  {field.evidence}
-                </td>
+                <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{field.evidence}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </div>
+      <div className="divide-y divide-rule md:hidden">
+        {fields.map((field) => (
+          <div key={field.key} className="px-4 py-3 sm:px-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium text-ink">{field.label}</div>
+                <div className="mt-0.5 text-[12px] leading-snug text-muted">{field.description}</div>
+              </div>
+              <span className="shrink-0 text-[18px] font-semibold tabular-nums" style={{ color: scoreColor(field.score) }}>
+                {formatScore(field.score)}
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Target</span>
+                <div className="num text-[12px] text-graphite">
+                  {field.kind === "boolean" ? (field.target ? "Required" : "Not required") : field.target}
+                </div>
+              </div>
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Judged</span>
+                <div className="num font-mono text-[12px] text-graphite">
+                  {field.value === null ? "—" : typeof field.value === "boolean" ? String(field.value) : field.value}
+                </div>
+              </div>
+            </div>
+            <div className="mt-2 border-t border-rule pt-2 text-[12px] leading-relaxed text-muted">{field.evidence}</div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 export function EvaluationResultView({ result }: { result: EvaluationResult }) {
   const dimensions = result.dimensions.filter((dimension) => dimension.applicable || dimension.score !== null);
   return (
-    <div className="space-y-4">
-      <div className="card-pad">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div className="flex items-center gap-5">
-            <div className="flex h-24 w-24 flex-col items-center justify-center rounded-2xl border border-ink-100 bg-ink-50">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">Total</div>
-              <div className="text-3xl font-black tracking-tight text-ink-950">{formatScore(result.weightedTotal)}</div>
-              <div className="text-[10px] text-ink-400">/ 100</div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <BandChip band={result.band} />
-                <span className="text-xs text-ink-400">weighted total</span>
-              </div>
-              <div className="mt-2 text-sm font-semibold text-ink-900">{result.questionTitle}</div>
-              <div className="mt-1 text-xs text-ink-400">
-                {result.model ? `model ${result.model} · ` : ""}
-                prompt written in {formatDuration(result.timeSpentMs)}
-                {result.agentDurationMs !== null ? ` · agent ran ${formatDuration(result.agentDurationMs)}` : ""}
-                {result.tokens ? ` · ${result.tokens.total.toLocaleString()} agent tokens` : ""}
-              </div>
-              {result.preview ? (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-2.5 py-1 text-[10.5px] font-semibold text-accent-600">
-                  Preview run — not recorded as an attempt
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {dimensions.map((dimension) => (
-              <div key={dimension.dimension} className="min-w-[150px] rounded-xl border border-ink-100 p-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-ink-500">{dimension.label}</span>
-                  <span className="text-lg font-bold text-ink-950">{formatScore(dimension.score)}</span>
-                </div>
-                <ScoreBar score={dimension.score} />
-                <div className="mt-1.5 text-[10px] text-ink-400">
-                  weight {dimension.weight}% · {dimension.basis}
-                </div>
-              </div>
-            ))}
+    <div className="space-y-6">
+      <section className="plate" id="result">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Result"
+            title="Measurement certificate"
+            subtitle="One attempt, scored across its applicable dimensions. This is a preview run and is not recorded."
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <BandStamp band={result.band} />
+            {result.preview ? <Stamp tone="measure">Preview · not recorded</Stamp> : null}
           </div>
         </div>
-      </div>
+        <div className="plate-body">
+          <div className="flex flex-wrap items-end gap-x-10 gap-y-6">
+            <div>
+              <div className="measure-label">Weighted total</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-[56px] font-medium leading-none tracking-[-0.035em] text-ink tabular-nums">
+                  {formatScore(result.weightedTotal)}
+                </span>
+                <span className="font-mono text-[12px] text-faint">/ 100</span>
+              </div>
+              <div className="mt-2 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                {result.band} · weighted average
+              </div>
+            </div>
+            <div className="min-w-[240px] flex-1">
+              <div className="kv">
+                <div className="kv-row">
+                  <span className="kv-key">Question</span>
+                  <span className="kv-val">{result.questionTitle}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Model</span>
+                  <span className="kv-val font-mono text-[12px]">{result.model ?? "—"}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Prompt written</span>
+                  <span className="kv-val num">{formatDuration(result.timeSpentMs)}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Agent run</span>
+                  <span className="kv-val num">
+                    {result.agentDurationMs !== null ? formatDuration(result.agentDurationMs) : "—"}
+                  </span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Agent tokens</span>
+                  <span className="kv-val num">{result.tokens ? result.tokens.total.toLocaleString() : "—"}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="plate">
+        <div className="plate-head">
+          <SectionHeading
+            figure="Table 01"
+            title="Dimension scores"
+            subtitle="Each dimension is normalised to 0–100, then weighted into the total."
+          />
+        </div>
+        <div className={dimensions.length > 2 ? "measure-strip-5 !border-t-0" : "measure-strip-2 !border-t-0"}>
+          {dimensions.map((dimension) => (
+            <div key={dimension.dimension} className="measure-cell">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="measure-label">{dimension.label}</span>
+                <span className="num text-[22px] font-medium leading-none">{formatScore(dimension.score)}</span>
+              </div>
+              <div className="relative mt-3 h-[6px] border border-rule bg-paper">
+                <div
+                  className="absolute inset-y-0 left-0"
+                  style={{
+                    width: `${Math.max(dimension.score ?? 0, 1)}%`,
+                    backgroundColor: scoreColor(dimension.score),
+                  }}
+                />
+              </div>
+              <div className="mt-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.06em] text-faint">
+                weight {dimension.weight}% · {dimension.basis}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {result.mc ? (
-        <div className="card overflow-hidden">
-          <div className="px-5 pt-4">
-            <h3 className="section-title">Answer key</h3>
-            <p className="section-sub">Correctness is scored deterministically against the key; the judge is not involved.</p>
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Table 02"
+              title="Answer key"
+              subtitle="Correctness is scored deterministically against the key; no judge is involved."
+            />
+            <Stamp tone="neutral">
+              {result.mc.selectedOptionIds.length} selected ·{" "}
+              {result.mc.options.filter((option) => option.isCorrect).length} correct
+            </Stamp>
           </div>
-          <div className="space-y-2 p-5">
+          <div className="divide-y divide-rule">
             {result.mc.options.map((option) => {
               const selected = result.mc?.selectedOptionIds.includes(option.id);
               const correct = option.isCorrect;
               return (
-                <div
-                  key={option.id}
-                  className={`rounded-xl border p-3.5 text-sm ${
-                    correct
-                      ? "border-mint-500/40 bg-mint-100/40"
-                      : selected
-                        ? "border-rose-500/40 bg-rose-100/40"
-                        : "border-ink-100"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        correct ? "bg-mint-500 text-white" : selected ? "bg-rose-500 text-white" : "bg-ink-100 text-ink-500"
-                      }`}
-                    >
-                      {option.label}
-                    </span>
-                    <div className="flex-1 text-[13px] leading-relaxed text-ink-800">{option.text}</div>
-                    <div className="shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">
-                      {correct ? "correct" : selected ? "selected" : ""}
-                    </div>
-                  </div>
+                <div key={option.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                      correct
+                        ? "border-ready bg-ready text-white"
+                        : selected
+                          ? "border-signal bg-signal text-white"
+                          : "border-rule-strong text-muted"
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                  <span className="flex-1 text-[13px] leading-relaxed text-graphite">{option.text}</span>
+                  <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                    {correct ? "Correct" : selected ? "Selected" : ""}
+                  </span>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
       ) : null}
 
-      <FieldTable fields={result.fieldResults} title="Output scoring rubric" />
-      <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric (elements present in your prompt)" />
+      <FieldTable fields={result.fieldResults} title="Output scoring rubric" figure="Table 03" />
+      <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric" figure="Table 04" />
 
       {result.agentOutput ? (
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4">
-            <div>
-              <h3 className="section-title">Agent output</h3>
-              <p className="section-sub">What the Agent Under Test produced from your prompt, before any scoring.</p>
-            </div>
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Appendix"
+              title="Agent output"
+              subtitle="What the Agent Under Test produced from your prompt, before any scoring."
+            />
           </div>
-          <pre className="mono-block m-5 max-h-[420px] scroll-thin">{result.agentOutput}</pre>
-        </div>
+          <div className="plate-body">
+            <pre className="mono-block max-h-[420px] scroll-thin">{result.agentOutput}</pre>
+          </div>
+        </section>
       ) : null}
 
       {result.warnings.length > 0 ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-100/50 p-4 text-xs text-ink-700">
-          <div className="mb-1 font-semibold">Warnings</div>
+        <div className="note note-warn">
+          <span className="note-title">Warnings</span>
           <ul className="list-inside list-disc space-y-1">
             {result.warnings.map((warning) => (
               <li key={warning}>{warning}</li>

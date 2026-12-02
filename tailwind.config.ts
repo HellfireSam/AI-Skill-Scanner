@@ -1,56 +1,69 @@
 import type { Config } from "tailwindcss";
 
+/**
+ * Token values are mirrored in `src/app/globals.css` (`:root`), where they are
+ * exposed as CSS variables for SVG, inline styles and browser surfaces.
+ * Keep the two definitions in step.
+ */
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: {
-          950: "#0b1220",
-          900: "#111a2e",
-          800: "#1a2440",
-          700: "#263356",
-          500: "#51628c",
-          400: "#7385b0",
-          300: "#9aa9cc",
-          200: "#c3cde4",
-          100: "#e3e8f3",
-          50: "#f4f6fb",
+        paper: "#f2f4f1",
+        plate: "#fbfcfa",
+        sunk: "#e9ece8",
+        ink: "#15191a",
+        graphite: "#333b39",
+        muted: "#59635f",
+        faint: "#646e69",
+        rule: "#c9d0cb",
+        "rule-strong": "#98a29c",
+        measure: {
+          DEFAULT: "#1f4e79",
+          deep: "#143a5c",
+          tint: "#e4edf2",
         },
-        accent: {
-          500: "#4f6dff",
-          600: "#3d57e8",
-          400: "#7b90ff",
-          100: "#e6eaff",
+        signal: {
+          DEFAULT: "#b33a28",
+          tint: "#f6e7e2",
         },
-        mint: { 500: "#12b886", 100: "#dcf7ee" },
-        amber: { 500: "#f2a900", 100: "#fdf0cf" },
-        rose: { 500: "#e5484d", 100: "#fbe4e5" },
-        violet: { 500: "#7c5cff", 100: "#ede8ff" },
+        ready: {
+          DEFAULT: "#2e6b4a",
+          tint: "#e4ede6",
+        },
+        pending: {
+          DEFAULT: "#6e5010",
+          tint: "#f4ecd8",
+        },
+        series: {
+          1: "#1f4e79",
+          2: "#1f6b76",
+          3: "#7a4e2d",
+          4: "#59635f",
+        },
       },
       fontFamily: {
         sans: [
+          "Schibsted Grotesk",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
           "Segoe UI",
-          "Roboto",
           "Helvetica Neue",
           "Arial",
           "sans-serif",
         ],
-        mono: [
-          "ui-monospace",
-          "SFMono-Regular",
-          "Menlo",
-          "Consolas",
-          "Liberation Mono",
-          "monospace",
-        ],
+        mono: ["Fragment Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.08)",
-        pop: "0 12px 32px rgba(16,24,40,0.14)",
+        pop: "0 10px 24px rgba(21, 25, 26, 0.14), 0 1px 2px rgba(21, 25, 26, 0.08)",
+      },
+      borderRadius: {
+        DEFAULT: "2px",
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(0.16, 1, 0.3, 1)",
       },
     },
   },
