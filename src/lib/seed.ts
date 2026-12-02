@@ -53,7 +53,6 @@ import {
   finishSession,
   startSession,
   submitTurn,
-  type AgentRunner,
   type JudgeDispatcher,
 } from "./engine";
 import type { JudgeJobData } from "./queue/judge";
@@ -148,6 +147,11 @@ function seedClock(startMs: number) {
   };
 }
 
+/** The type-specific examinee answer the seed submits for a demo Attempt. */
+type SeedAttemptTurn =
+  | { kind: "multiple_choice"; selectedOptionIds: number[] }
+  | { kind: "open_ended"; examineeInput: string; fixture: AttemptFixture };
+
 /**
  * Produces one demo Attempt through the real engine lifecycle.
  *
@@ -161,12 +165,9 @@ async function seedAttemptThroughEngine(args: {
   employeeId: number;
   finishedAt: number;
   timeSpentMs: number;
-  examineeInput?: string;
-  selectedOptionIds?: number[];
-  agentRunner?: AgentRunner;
-  fixture?: AttemptFixture;
+  turn: SeedAttemptTurn;
 }): Promise<void> {
-  const { organizationId, question, employeeId, finishedAt, timeSpentMs } = args;
+  const { organizationId, question, employeeId, finishedAt, timeSpentMs, turn } = args;
   const startedAt = finishedAt - timeSpentMs - 1_000;
   const clock = seedClock(startedAt);
   const captured: JudgeJobData[] = [];
@@ -177,7 +178,7 @@ async function seedAttemptThroughEngine(args: {
   };
   const options = {
     clock: clock.clock,
-    agentRunner: args.agentRunner,
+    agentRunner: turn.kind === "open_ended" ? recordedAgentRunner(turn.fixture) : undefined,
     judgeDispatcher: dispatcher,
   };
   const session = await startSession(organizationId, { questionKey: question.key, origin: "examinee", employeeId }, options);
@@ -185,21 +186,18 @@ async function seedAttemptThroughEngine(args: {
   await submitTurn(
     organizationId,
     session.id,
-    {
-      examineeInput: args.examineeInput,
-      selectedOptionIds: args.selectedOptionIds,
-      timeSpentMs,
-    },
+    turn.kind === "multiple_choice"
+      ? { selectedOptionIds: turn.selectedOptionIds, timeSpentMs }
+      : { examineeInput: turn.examineeInput, timeSpentMs },
     options,
   );
   clock.advance(1_000);
   await finishSession(organizationId, session.id, options);
-  if (question.type !== "open_ended") return;
-  if (!args.fixture) throw new Error(`No recorded fixture for Open-Ended Question ${question.key}.`);
+  if (turn.kind === "multiple_choice") return;
   const job = captured[0];
   if (!job) throw new Error(`Finishing ${question.key} did not dispatch a judge job.`);
   await beginJudging(job.metadata, options);
-  await applyJudgeOutcome(job.metadata, recordedJudgeRun(args.fixture, job.request.agentOutputs), options);
+  await applyJudgeOutcome(job.metadata, recordedJudgeRun(turn.fixture, job.request.agentOutputs), options);
 }
 
 /** Replays every committed Validation through the validation pipeline. */
@@ -248,7 +246,7 @@ async function seedMultipleChoiceAttempts(args: {
       employeeId: employee.id,
       finishedAt,
       timeSpentMs,
-      selectedOptionIds: selected,
+      turn: { kind: "multiple_choice", selectedOptionIds: selected },
     });
     count += 1;
   }
@@ -278,9 +276,7 @@ async function seedOpenEndedAttempts(args: {
       employeeId: employee.id,
       finishedAt,
       timeSpentMs,
-      examineeInput: fixture.prompt,
-      agentRunner: recordedAgentRunner(fixture),
-      fixture,
+      turn: { kind: "open_ended", examineeInput: fixture.prompt, fixture },
     });
     count += 1;
   }

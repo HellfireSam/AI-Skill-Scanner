@@ -44,6 +44,7 @@ import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { defaultWeights } from "../src/lib/question-config";
 import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
+import { scanLegacy } from "./guard-legacy";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -57,18 +58,6 @@ function assert(condition: boolean, message: string): void {
     failed += 1;
     console.error(`  ✗ ${message}`);
   }
-}
-
-function sourceFiles(dir: string, files: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      sourceFiles(full, files);
-    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
-      files.push(full);
-    }
-  }
-  return files;
 }
 
 function testFields(): RubricField[] {
@@ -260,17 +249,14 @@ async function main(): Promise<void> {
   assert(deleted.deleted, "a Question without Attempts can be deleted");
   assert((await getQuestionByKey(summary.organization.id, created.key)) === null, "the deleted Question is gone");
 
-  console.log("no SQLite runtime remains");
+  console.log("no legacy runtime remains");
   assert(!fs.existsSync(path.join(process.cwd(), "src", "lib", "db.ts")), "the legacy SQLite module is deleted");
-  // The G6 guard *mentions* the forbidden import in order to detect it; runtime
-  // code must never reference it.
-  const sqliteImports = sourceFiles(path.join(process.cwd(), "src"))
-    .concat(sourceFiles(path.join(process.cwd(), "scripts")))
-    .concat(sourceFiles(path.join(process.cwd(), "workers")))
-    .filter((file) => !file.endsWith("test-persistence.ts"))
-    .filter((file) => !file.endsWith("guard-legacy.ts") && !file.endsWith("test-legacy-guard.ts"))
-    .filter((file) => fs.readFileSync(file, "utf8").includes("node:sqlite"));
-  assert(sqliteImports.length === 0, `no source file imports node:sqlite (${sqliteImports.join(", ") || "none"})`);
+  // Reuse the G6 guard instead of duplicating its scan rules here.
+  const sqliteViolations = scanLegacy(process.cwd()).filter((violation) => violation.label === "SQLite persistence");
+  assert(
+    sqliteViolations.length === 0,
+    `no runtime source references node:sqlite (${sqliteViolations.map((violation) => violation.file).join(", ") || "none"})`,
+  );
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

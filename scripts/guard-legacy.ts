@@ -2,11 +2,12 @@
  * G6 — no legacy path (Phase 2 build guard).
  *
  * The strangler cutover deletes the legacy surface, and this guard makes it
- * impossible to reintroduce it silently: `npm run build` runs it through
- * `prebuild`, and CI runs it as the G6 gate. It scans the **runtime** source
- * (`src/` and `workers/`) for the removed route, interactive Python runner,
- * stdin/stdout protocol version 1, SQLite persistence and local-disk artifacts.
- * Docs and ADRs may mention the legacy path; runtime code may not contain it.
+ * impossible to reintroduce it silently: `npm run build` (via `prebuild`),
+ * `npm run typecheck`/`lint` (via their pre-hooks), and CI's G6 gate all run it.
+ * It scans the **runtime** source (`src/` and `workers/`) for the removed route,
+ * interactive Python runner, stdin/stdout protocol version 1, SQLite persistence
+ * and local-disk artifact storage. Docs and ADRs may mention the legacy path;
+ * runtime code may not contain it.
  *
  * Usage: npm run guard:legacy
  */
@@ -65,16 +66,21 @@ const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
     detail: "The judge worker speaks protocol version 2 only.",
   },
   {
-    pattern: /["'`]\.\.?\/[^"'`]*\/evaluation["'`]|["'`]@\/lib\/evaluation["'`]/,
+    pattern: /(?:from|require\s*\(|import\s*\()\s*["'`][^"'`]*\/evaluation["'`]/,
     label: "legacy evaluation module import",
     detail: "Production scoring lives under src/lib/scoring.ts and src/lib/engine/.",
+  },
+  {
+    pattern: /\blocal-disk\b|\bAPP_STORAGE_DIR\b|\bstorage\/artifacts\b/i,
+    label: "local-disk artifact storage",
+    detail: "Artifacts belong behind the ObjectStorage port, not local disk.",
   },
 ];
 
 /** Deleted files/directories that must never reappear in the runtime tree. */
 const FORBIDDEN_PATHS = [
   { relative: "src/app/api/evaluate", label: "legacy evaluate route directory" },
-  { relative: "src/lib/pipeline-runner.ts", label: "Python interactive runner" },
+  { relative: "src/lib/pipeline-runner.ts", label: "Python interactive runner module" },
   { relative: "src/lib/evaluation.ts", label: "legacy evaluation module" },
   { relative: "pipelines", label: "legacy question pipeline directories" },
 ];
@@ -125,7 +131,7 @@ export function scanLegacy(root: string): LegacyViolation[] {
 function main(): void {
   const violations = scanLegacy(process.cwd());
   if (violations.length === 0) {
-    console.log("✓ G6 legacy guard: no legacy route, interactive runner, SQLite or protocol-v1 call in src/ or workers/.");
+    console.log("✓ G6 legacy guard: no legacy route, interactive runner, SQLite, local-disk artifact storage or protocol-v1 call in src/ or workers/.");
     return;
   }
   console.error("✗ G6 legacy guard failed — the deleted legacy path was reintroduced:");

@@ -20,6 +20,13 @@ import type { Provider, ProviderEvent } from "./provider";
 import type { DeveloperMaterial, FieldJudgement, FieldResult, ValidationCaseResult } from "./types";
 import type { ValidationRunOptions } from "./validation";
 
+/** Splits a recorded total across `runs` runs, giving the remainder to the first runs. */
+function distribute(total: number, runs: number, index: number): number {
+  const base = Math.floor(total / runs);
+  const remainder = total - base * runs;
+  return base + (index < remainder ? 1 : 0);
+}
+
 /**
  * The recorded fixture is a Repeat Count aggregate, so per-run evidence has to be
  * synthesised. The split is deliberately non-degenerate — no single run equals
@@ -31,11 +38,6 @@ export function recordedAgentRunner(fixture: AttemptFixture): AgentRunner {
     const aggregate = fixture.response;
     const runs = Math.max(1, question.nRuns);
     const tokens = aggregate.tokens ?? { input: 0, output: 0, total: 0 };
-    const split = (value: number): number => {
-      const base = Math.floor(value / runs);
-      const remainder = value - base * runs;
-      return base + (run < remainder ? 1 : 0);
-    };
     const duration = aggregate.agentDurationMs ?? 1;
     // Symmetric offsets sum to zero, so the mean is the recorded duration while
     // no individual run equals it (except a genuine one-run Question).
@@ -43,7 +45,11 @@ export function recordedAgentRunner(fixture: AttemptFixture): AgentRunner {
     const offset = run === 0 ? (runs - 1) * delta : -delta;
     return {
       agentOutput: aggregate.agentOutput ?? "",
-      tokens: { input: split(tokens.input), output: split(tokens.output), total: split(tokens.total) },
+      tokens: {
+        input: distribute(tokens.input, runs, run),
+        output: distribute(tokens.output, runs, run),
+        total: distribute(tokens.total, runs, run),
+      },
       agentDurationMs: Math.max(1, duration + offset),
       model: aggregate.model ?? "deepseek-flash",
     };
@@ -51,22 +57,20 @@ export function recordedAgentRunner(fixture: AttemptFixture): AgentRunner {
 }
 
 /** Wraps the recorded judgements as the judge run the engine applies at finish. */
-export function recordedJudgeRun(fixture: AttemptFixture, agentOutputs: { run: number }[]): JudgeWorkerRun {
+export function recordedJudgeRun(fixture: AttemptFixture, judgedOutputs: readonly { run: number }[]): JudgeWorkerRun {
   const warnings = fixture.response.warnings ?? [];
   const judgeDurationMs = fixture.response.judgeDurationMs ?? 0;
-  const runs = Math.max(1, agentOutputs.length);
-  const base = Math.floor(judgeDurationMs / runs);
-  const remainder = judgeDurationMs - base * runs;
+  const runs = Math.max(1, judgedOutputs.length);
   return {
     response: {
       protocolVersion: 2,
       ok: true,
-      judged: agentOutputs.map((output, index) => ({
+      judged: judgedOutputs.map((output, index) => ({
         run: output.run,
         outputValues: fixture.response.outputValues ?? {},
         promptValues: fixture.response.promptValues ?? {},
         judgeTokens: { input: 0, output: 0, total: 0 },
-        judgeDurationMs: base + (index < remainder ? 1 : 0),
+        judgeDurationMs: distribute(judgeDurationMs, runs, index),
       })),
       warnings,
     },

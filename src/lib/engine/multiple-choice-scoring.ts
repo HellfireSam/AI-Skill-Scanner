@@ -10,6 +10,9 @@
 import { bandOf, clamp, dimensionEntry, round, timeSpentScore, weightedTotalFrom } from "../scoring";
 import type { DimensionScore, EvaluationResult, McOption, QuestionRecord } from "../types";
 
+/** The engine owns Session origin and attempt timestamps, so the scorer does not set them. */
+export type ScoredMultipleChoice = Omit<EvaluationResult, "preview" | "evaluatedAt">;
+
 export function mcCorrectnessScore(options: McOption[], selectedOptionIds: number[]): { score: number; basis: string } {
   const correct = new Set(options.filter((option) => option.isCorrect).map((option) => option.id));
   const selected = new Set(selectedOptionIds.filter((id) => options.some((option) => option.id === id)));
@@ -42,7 +45,7 @@ export function scoreMultipleChoice(
   question: QuestionRecord,
   selectedOptionIds: number[],
   timeSpentMs: number,
-): EvaluationResult {
+): ScoredMultipleChoice {
   const options = question.options;
   const correctOptionIds = options.filter((option) => option.isCorrect).map((option) => option.id);
   const correctness = mcCorrectnessScore(options, selectedOptionIds);
@@ -76,7 +79,5 @@ export function scoreMultipleChoice(
       correct: correctness.score === 100,
     },
     warnings: [],
-    preview: true,
-    evaluatedAt: new Date().toISOString(),
   };
 }

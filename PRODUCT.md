@@ -54,9 +54,9 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 
 ## Evidence on Hand
 
-- Legacy seeded fixtures and demo database: 4 Functions, 4 Questions, 58 Attempts, two working Open-Ended Judging material sets and one Multiple Choice question; committed screenshots under `docs/screenshots/`.
-- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0018.
-- The Session Engine, Conversation Question, Employee View and tenancy are designed but **not built**; the repository still contains the legacy MVP. See the plan's status table.
+- Seeded fixtures and demo database (produced through the engine): 4 Functions, 4 Questions, 58 Attempts, two working Open-Ended Judging material sets and one Multiple Choice question; committed screenshots under `docs/screenshots/`.
+- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0019.
+- Phase 2 is built: the Session Engine, Postgres persistence, Auth.js tenancy, queued Ready/Validation, the container/queue skeleton and the offline engine-produced demo are live, and the legacy path is deleted with a G6 build guard. Conversation, Submission, uploads and the Employee View are specified but **not built** (Phase 3). See the plan's status table.
 
 ## Product Principles
 

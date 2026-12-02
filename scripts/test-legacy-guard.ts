@@ -40,20 +40,45 @@ function main(): void {
 
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-legacy-guard-"));
   try {
+    // One fixture per forbidden path and per codified pattern, so the self-test
+    // proves the guard catches every documented reintroduction rather than a
+    // representative subset.
     writeFile(fixtureRoot, "src/app/api/evaluate/route.ts", "export async function POST() {}\n");
-    writeFile(fixtureRoot, "src/lib/probe.ts", 'const route = "/api/evaluate";\nconst question = evaluateQuestion({});\n');
+    writeFile(fixtureRoot, "src/lib/pipeline-runner.ts", "export {};\n");
+    writeFile(fixtureRoot, "src/lib/evaluation.ts", "export {};\n");
+    writeFile(fixtureRoot, "pipelines/legacy/pipeline.py", "print('legacy')\n");
     writeFile(fixtureRoot, "src/lib/db.ts", 'import { DatabaseSync } from "node:sqlite";\n');
-    writeFile(fixtureRoot, "workers/judge/main.py", 'PROTOCOL_VERSION = 1\n');
+    writeFile(
+      fixtureRoot,
+      "src/lib/probe.ts",
+      'import { x } from "./evaluation";\n' +
+        'const route = "/api/evaluate";\n' +
+        "const question = evaluateQuestion({});\n" +
+        'const runner = "pipeline-runner";\n' +
+        'const artifacts = "local-disk";\n',
+    );
+    writeFile(fixtureRoot, "workers/judge/main.py", "PROTOCOL_VERSION = 1\n");
     writeFile(fixtureRoot, "workers/judge/call.ts", "const request = { protocolVersion: 1 };\n");
 
     const violations = scanLegacy(fixtureRoot);
     const labels = new Set(violations.map((violation) => violation.label));
-    assert(labels.has("legacy evaluate route directory"), "the guard catches a reintroduced /api/evaluate route");
-    assert(labels.has("legacy evaluate route"), "the guard catches a legacy route string");
-    assert(labels.has("legacy evaluateQuestion call"), "the guard catches evaluateQuestion");
-    assert(labels.has("SQLite persistence"), "the guard catches a node:sqlite import");
-    assert(labels.has("judge protocol v1 constant"), "the guard catches a protocol-v1 Python constant");
-    assert(labels.has("judge protocol v1 call"), "the guard catches a protocol-v1 request");
+    const expectedLabels = [
+      ["legacy evaluate route directory", "the guard catches a reintroduced /api/evaluate route directory"],
+      ["Python interactive runner module", "the guard catches a reintroduced interactive runner module"],
+      ["legacy evaluation module", "the guard catches a reintroduced legacy evaluation module file"],
+      ["legacy question pipeline directories", "the guard catches reintroduced pipelines/ directories"],
+      ["legacy evaluate route", "the guard catches a legacy route string"],
+      ["legacy evaluateQuestion call", "the guard catches evaluateQuestion"],
+      ["legacy evaluation module import", "the guard catches a sibling ./evaluation import"],
+      ["Python interactive runner", "the guard catches a pipeline-runner reference"],
+      ["local-disk artifact storage", "the guard catches local-disk artifact storage"],
+      ["SQLite persistence", "the guard catches a node:sqlite import"],
+      ["judge protocol v1 constant", "the guard catches a protocol-v1 Python constant"],
+      ["judge protocol v1 call", "the guard catches a protocol-v1 request"],
+    ];
+    for (const [label, message] of expectedLabels) {
+      assert(labels.has(label), message);
+    }
   } finally {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
   }

@@ -42,11 +42,8 @@ import {
   verifyEventChain,
 } from "../src/lib/engine";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine";
-import {
-  aggregateOpenEndedJudgements,
-  allFieldsFullMarks,
-  scoreOpenEndedAttempt,
-} from "../src/lib/engine/open-ended-scoring";
+import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
+import { allFieldsFullMarks } from "../src/lib/scoring";
 import type { JudgeJobData } from "../src/lib/queue/judge";
 import { recordedAgentRunner, recordedJudgeRun } from "../src/lib/fixture-replay";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";

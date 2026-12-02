@@ -149,7 +149,7 @@ npm run test:legacy    # guard self-test
 npm run guard:legacy   # the guard itself (also runs via `prebuild` on every build)
 ```
 
-The Phase 2 cutover deleted the legacy `/api/evaluate` route, the Python interactive runner, the stdin/stdout protocol v1, SQLite persistence and the local-disk artifact path. `scripts/guard-legacy.ts` scans the runtime tree (`src/`, `workers/`) and the deleted paths, and fails the production build (through `prebuild`) and CI if any of them reappears: a legacy route string or directory, `evaluateQuestion`, `node:sqlite`, the interactive runner, a protocol-v1 call/constant or the legacy evaluation module. `test:legacy` proves the guard passes on the cut-over tree *and* that it catches each reintroduction in a temporary fixture tree. Docs and ADRs may still describe the deleted path; runtime code may not contain it.
+The Phase 2 cutover deleted the legacy `/api/evaluate` route, the Python interactive runner, the stdin/stdout protocol v1, SQLite persistence and the local-disk artifact path. `scripts/guard-legacy.ts` scans the runtime tree (`src/`, `workers/`) and the deleted paths, and fails `npm run build`/`typecheck`/`lint` (through their pre-hooks) and CI if any of them reappears: a legacy route string or directory, `evaluateQuestion`, `node:sqlite`, the interactive runner, a protocol-v1 call/constant or the legacy evaluation module. `test:legacy` proves the guard passes on the cut-over tree *and* that it catches each reintroduction in a temporary fixture tree. Docs and ADRs may still describe the deleted path; runtime code may not contain it.
 
 ## Postgres persistence foundation
 

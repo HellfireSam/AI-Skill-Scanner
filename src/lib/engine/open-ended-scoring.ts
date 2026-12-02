@@ -139,4 +139,3 @@ export function aggregateOpenEndedJudgements(args: {
   };
 }
 
-export { allFieldsFullMarks } from "../scoring";
