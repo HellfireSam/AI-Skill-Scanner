@@ -17,13 +17,13 @@ A real employee can log in, take a Conversation Question end-to-end — multi-tu
 | **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
 | **G6 — no legacy path** | `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol are deleted; typecheck, lint and production build are green. |
 
-CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests and the Postgres persistence tests. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
+CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests, the Postgres persistence suites, the queue integration test, the provider contract tests and a container image build. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
 
 ## Workstreams
 
 - **A. Foundations** — infrastructure, database, auth, tenancy, queue, object storage, CI.
 - **B. Engine core** — Session/Turn/Event, strategies, async judging, scoring parity.
-- **C. Conversation** — provider adapter streaming, harness, chat UI, branching, Submission, session endpoints.
+- **C. Conversation** — harness, chat UI, branching, Submission, session endpoints (the provider adapter streaming layer is built).
 - **D. Evidence and analytics** — unscored Attempts, evidence views, Attempt Policy and Final Score.
 - **E. Ready gate and authoring** — Golden Script, replay validation, Config View for Conversation, Preview Sessions.
 - **F. Employee experience** — login, Function-scoped question list, taking attempts, own history.
@@ -41,12 +41,12 @@ CI (GitHub Actions) runs the currently-built gates on every pull request: typech
 ### Phase 1 — Foundations
 
 **Work:** managed Postgres + Drizzle schema and migration pipeline; Auth.js with Organization tenancy and roles; containerised web + worker deployment skeleton; object storage adapter; pg-boss; structured logging and health checks; secret management and rotation of the exposed `LLM_API_KEY`; CI with G1 and G6; docker-compose for local Postgres + storage. The G2 parity oracle is captured from the legacy scoring path before any scoring moves (prefactor, done).
-**Landed so far:** Postgres runtime foundation — Drizzle schema for the existing domain, versioned migrations, typed boot configuration, health endpoint, local compose stack and the CI baseline (typecheck, lint, build, G1, G2 oracle, boot-config and persistence tests).
-**Exit:** the app boots against Postgres, authenticates an Organization-scoped admin, CI is green, no feature works through the legacy SQLite path anymore, and the seed script can rebuild demo data into Postgres from committed fixtures.
+**Landed so far:** Postgres runtime foundation — Drizzle schema for the existing domain, versioned migrations, typed boot configuration, health endpoint, local compose stack and the CI baseline (typecheck, lint, build, G1, G2 oracle, boot-config and persistence tests). Persistence port — the repository, analytics, validation and demo seed now run on Postgres with Organization-scoped query access (SQLite and local-disk database assumptions removed); `test:persistence` proves the offline seed and cross-tenant isolation. Containerised web + worker — one image run as two processes, a pg-boss queue with retries/backoff/dead-letter and `test:queue`, structured JSON logging with secret redaction, health checks, graceful shutdown and a compose stack with a one-shot migration service. Provider adapter — streaming, tool loop, retries/timeouts and offline fixture replay, contract-tested against a local stub.
+**Exit:** the app boots against Postgres, authenticates an Organization-scoped admin, CI is green, no feature works through the legacy SQLite path anymore, and the seed script can rebuild demo data into Postgres from committed fixtures. _(Boot, persistence, seed, containers, queue and the provider adapter are done; Auth.js login and route-level tenancy enforcement remain.)_
 
 ### Phase 2 — Engine core and parity (existing types)
 
-**Work:** event store and projections with rebuild tests; Session/Turn/Attempt lifecycle; strategy registry with `multiple_choice` and `open_ended`; provider adapter over the AI SDK core; async judge worker with protocol version 2; Repeat Count executed by the engine plus worker with the legacy aggregation; session endpoints replacing the single evaluate call; Preview Sessions persisted and flagged; delete `POST /api/evaluate` and the Python interactive runner.
+**Work:** event store and projections with rebuild tests; Session/Turn/Attempt lifecycle; strategy registry with `multiple_choice` and `open_ended`; async judge worker with protocol version 2; Repeat Count executed by the engine plus worker with the legacy aggregation; session endpoints replacing the single evaluate call; Preview Sessions persisted and flagged; delete `POST /api/evaluate` and the Python interactive runner.
 **Exit:** G1, G2, G3 and G6 green; Open-Ended results arrive asynchronously with a `scoring` state; Multiple Choice is synchronous and deterministic; previews persist but never become Attempts; the demo opens offline from committed fixtures with no token spend.
 
 ### Phase 3 — Conversation MVP (pilot cut)
@@ -103,7 +103,10 @@ Tree-wide versus active-path assessment (Phase 6); separating the judge model fr
 | Documentation set, ADRs, this plan | Yes | Yes |
 | G2 parity oracle (legacy scoring snapshot) | Yes | Yes (captured + offline check; engine replay is Phase 2) |
 | Postgres runtime foundation (schema, migrations, boot config, health, CI) | Yes | Yes (Phase 1 baseline) |
-| Persistence port, tenancy, auth, queue, object storage | Yes | No (rest of Phase 1) |
+| Persistence port + demo seed + Organization scoping | Yes | Yes (repository, seed, tenancy seam; SQLite deleted) |
+| Containerised web + worker, pg-boss queue, structured logging, health | Yes | Yes |
+| Provider adapter + offline fixture mode | Yes | Yes (streaming, tool loop, retries, fixture replay; contract-tested) |
+| Auth.js login, route-level tenancy, object storage | Yes | No (rest of Phase 1) |
 | Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
 | Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |
 | Files, extraction, document output | Yes | No (Phase 4) |

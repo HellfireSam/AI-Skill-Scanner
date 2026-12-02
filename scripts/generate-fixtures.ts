@@ -14,6 +14,8 @@ import { runPipeline } from "../src/lib/pipeline-runner";
 import { fieldResultsFor } from "../src/lib/scoring";
 import { allFieldsFullMarks } from "../src/lib/evaluation";
 import { listQuestions } from "../src/lib/repository";
+import { getActiveOrganizationId } from "../src/lib/tenancy";
+import { closeDb } from "../src/lib/db/client";
 import { PROMPT_VARIANTS } from "../src/lib/seed-content";
 import type { ValidationCaseResult } from "../src/lib/types";
 
@@ -36,7 +38,10 @@ async function main(): Promise<void> {
   if (!config.apiKey) {
     throw new Error("LLM_API_KEY is required to generate fixtures. Add it to .env.local.");
   }
-  const questions = listQuestions().filter((question) => question.type === "open_ended" && !question.archived);
+  const organizationId = await getActiveOrganizationId();
+  const questions = (await listQuestions(organizationId)).filter(
+    (question) => question.type === "open_ended" && !question.archived,
+  );
   const attempts: AttemptFixture[] = [];
   const validations: ValidationFixture[] = [];
 
@@ -137,7 +142,11 @@ async function main(): Promise<void> {
   console.log("Run `npm run seed` to rebuild the demo database from these fixtures.");
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

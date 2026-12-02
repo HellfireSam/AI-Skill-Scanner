@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FUNCTION_COLORS, buildDashboard } from "@/lib/analytics";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 import { getLatestValidation, listFunctions, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { bandOf } from "@/lib/scoring";
@@ -41,20 +42,23 @@ export default async function DashboardPage({
 }) {
   const params = await searchParams;
   const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
-  const allFunctions = listFunctions();
+  const organizationId = await getActiveOrganizationId();
+  const allFunctions = await listFunctions(organizationId);
   const filter = rawFilter && allFunctions.some((fn) => fn.slug === rawFilter) ? rawFilter : null;
-  const data = buildDashboard(filter);
+  const data = await buildDashboard(organizationId, filter);
   const colors: Record<string, string> = {};
   allFunctions.forEach((fn, index) => {
     colors[fn.slug] = FUNCTION_COLORS[index % FUNCTION_COLORS.length];
   });
 
-  const questions = listQuestions();
+  const questions = await listQuestions(organizationId);
   const activeQuestions = questions.filter((question) => !question.archived);
-  const readiness = activeQuestions.map((question) => ({
-    question,
-    state: checkReadiness(question, getLatestValidation(question.id)),
-  }));
+  const readiness = await Promise.all(
+    activeQuestions.map(async (question) => ({
+      question,
+      state: checkReadiness(question, await getLatestValidation(organizationId, question.id)),
+    })),
+  );
   const readyCount = readiness.filter((entry) => entry.state.status === "ready").length;
   const averageBand = bandOf(data.kpis.avgTotal);
   const inScope = data.functions.length;

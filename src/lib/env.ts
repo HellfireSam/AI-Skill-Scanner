@@ -55,11 +55,6 @@ export function getLlmConfig(): LlmConfig {
   };
 }
 
-export function getDbPath(): string {
-  loadEnv();
-  return process.env.PFE_DB ?? path.join(process.cwd(), "storage", "pfe.db");
-}
-
 export function getRootDir(): string {
   return process.cwd();
 }

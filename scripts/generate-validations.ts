@@ -8,16 +8,19 @@
 
 import { loadFixtures, saveFixtures } from "../src/lib/fixtures";
 import { listQuestions } from "../src/lib/repository";
+import { getActiveOrganizationId } from "../src/lib/tenancy";
+import { closeDb } from "../src/lib/db/client";
 import { validateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFixture } from "../src/lib/fixtures";
 
 async function main(): Promise<void> {
   const bundle = loadFixtures();
   if (!bundle) throw new Error("No fixture bundle found. Run `npm run fixtures:generate` first.");
+  const organizationId = await getActiveOrganizationId();
   const validations: ValidationFixture[] = [];
-  for (const question of listQuestions().filter((entry) => entry.type === "open_ended")) {
+  for (const question of (await listQuestions(organizationId)).filter((entry) => entry.type === "open_ended")) {
     try {
-      const validation = await validateQuestionPipeline(question);
+      const validation = await validateQuestionPipeline(organizationId, question);
       validations.push({ questionKey: question.key, passed: validation.passed, results: validation.results });
       console.log(`${validation.passed ? "PASS" : "FAIL"} ${question.key}`);
       for (const result of validation.results) {
@@ -31,7 +34,11 @@ async function main(): Promise<void> {
   console.log(`Refreshed ${validations.length} validation fixture(s).`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

@@ -1,16 +1,19 @@
 /**
- * Postgres schema for the runtime persistence foundation (Drizzle).
+ * Postgres schema for the runtime persistence (Drizzle).
  *
- * This first migration set mirrors the legacy SQLite data model so the phase-1
- * persistence port can move the repository and seed onto Postgres without a
- * behaviour change. Legacy names and shapes are kept deliberately for that port:
- * `pipeline_hash` maps to the Judging Pipeline material hash, and the JSON
- * payload columns stay `text` to preserve the legacy representation exactly.
- * A few check constraints go beyond the legacy SQLite schema to encode domain
- * invariants the old code enforced only in application logic (`n_runs` 1–5,
- * positive time limit).
- * Sessions, Events, tenancy and scoring extensions arrive with their own
- * migrations in later tickets; do not add them here.
+ * The persistence port kept the legacy names and shapes deliberately so the move
+ * from SQLite changed no behaviour: `pipeline_hash` maps to the Judging Pipeline
+ * material hash, and the JSON payload columns stay `text` to preserve the legacy
+ * representation exactly. A few check constraints go beyond the legacy schema to
+ * encode domain invariants the old code enforced only in application logic
+ * (`n_runs` 1–5, positive time limit).
+ *
+ * Tenancy is part of the data model: every root record carries an
+ * `organization_id`, and `functions`/`employees` are unique per Organization
+ * rather than globally. `Question.key` stays globally unique because it is the
+ * link to the developer-owned material for that key (see CONTEXT.md).
+ * Sessions, Events and scoring extensions arrive with their own migrations in
+ * later tickets; do not add them here.
  *
  * Migration files are generated into `drizzle/` and are append-only: never edit a
  * migration that has shipped. `npm run db:generate` creates a new one from this
@@ -31,27 +34,57 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-export const functions = pgTable("functions", {
+export const organizations = pgTable("organizations", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
-  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
 });
 
-export const employees = pgTable("employees", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  functionId: integer("function_id")
-    .notNull()
-    .references(() => functions.id),
-  seniority: text("seniority").notNull().default("Mid"),
-});
+export const functions = pgTable(
+  "functions",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("functions_org_slug_unique").on(table.organizationId, table.slug),
+    index("idx_functions_organization").on(table.organizationId),
+  ],
+);
+
+export const employees = pgTable(
+  "employees",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    functionId: integer("function_id")
+      .notNull()
+      .references(() => functions.id),
+    seniority: text("seniority").notNull().default("Mid"),
+  },
+  (table) => [
+    uniqueIndex("employees_org_email_unique").on(table.organizationId, table.email),
+    index("idx_employees_organization").on(table.organizationId),
+  ],
+);
 
 export const questions = pgTable(
   "questions",
   {
     id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     key: text("key").notNull().unique(),
     functionId: integer("function_id")
       .notNull()
@@ -73,6 +106,7 @@ export const questions = pgTable(
     check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
     index("idx_questions_function").on(table.functionId),
+    index("idx_questions_organization").on(table.organizationId),
   ],
 );
 
@@ -119,6 +153,9 @@ export const validations = pgTable(
   "validations",
   {
     id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id, { onDelete: "cascade" }),
@@ -128,13 +165,19 @@ export const validations = pgTable(
     resultsJson: text("results_json").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
-  (table) => [index("idx_validations_question").on(table.questionId)],
+  (table) => [
+    index("idx_validations_question").on(table.questionId),
+    index("idx_validations_organization").on(table.organizationId),
+  ],
 );
 
 export const attempts = pgTable(
   "attempts",
   {
     id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id),
@@ -157,9 +200,11 @@ export const attempts = pgTable(
   (table) => [
     index("idx_attempts_question").on(table.questionId),
     index("idx_attempts_employee").on(table.employeeId),
+    index("idx_attempts_organization").on(table.organizationId),
   ],
 );
 
+export type OrganizationRow = typeof organizations.$inferSelect;
 export type FunctionRow = typeof functions.$inferSelect;
 export type EmployeeRow = typeof employees.$inferSelect;
 export type QuestionRow = typeof questions.$inferSelect;

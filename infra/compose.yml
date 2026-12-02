@@ -1,13 +1,40 @@
-# Local development stack for the Postgres persistence foundation.
+# Pilot stack: Postgres + migrations + web + worker.
 #
-#   docker compose -f infra/compose.yml up -d
-#   npm run db:migrate
+#   docker compose -f infra/compose.yml up -d --build
 #
-# The init script creates the `pfe_test` database used by `npm run test:db`
-# alongside the default `pfe_dev` database. Credentials here are local-only;
-# deployed environments read DATABASE_URL from the platform secret store.
+# The `migrate` one-shot service applies the versioned Drizzle migrations before
+# web and worker start, so no manual deploy step is needed locally. A dev server
+# can still run on the host against just Postgres:
+#
+#   docker compose -f infra/compose.yml up -d postgres
+#
+# Secrets are never baked into the image: `LLM_API_KEY` is read from the host
+# environment (or the platform secret store in deployment), and `.env.local` is
+# optional local configuration. The working-tree `LLM_API_KEY` is considered
+# exposed and must be rotated before the pilot (see docs/deployment.md).
 
 name: prompting-fluency-evaluation
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile
+  image: prompting-fluency-evaluation:local
+  restart: unless-stopped
+  env_file:
+    - path: ../.env.local
+      required: false
+  environment:
+    # Container-to-container Postgres; overrides any host 127.0.0.1 value.
+    DATABASE_URL: postgres://pfe:pfe@postgres:5432/pfe_dev
+    DATABASE_POOL_MAX: "10"
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+    LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+  depends_on:
+    postgres:
+      condition: service_healthy
 
 services:
   postgres:
@@ -29,6 +56,43 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  migrate:
+    <<: *app
+    command: ["npm", "run", "db:migrate"]
+    restart: "no"
+
+  web:
+    <<: *app
+    command: ["npm", "start"]
+    ports:
+      - "3100:3100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    <<: *app
+    command: ["./node_modules/.bin/tsx", "scripts/worker.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3101/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
 volumes:
   postgres-data:

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { listFunctions } from "@/lib/repository";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { NewQuestionForm } from "@/components/config/NewQuestionForm";
 import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-export default function NewQuestionPage() {
-  const functions = listFunctions();
+export default async function NewQuestionPage() {
+  const organizationId = await getActiveOrganizationId();
+  const functions = await listFunctions(organizationId);
   return (
     <div>
       <nav className="breadcrumb" aria-label="Breadcrumb">

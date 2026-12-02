@@ -18,10 +18,9 @@
 import { eq, sql } from "drizzle-orm";
 import { GET } from "../src/app/api/health/route";
 import { checkDatabase, closeDb, getDb, getPool } from "../src/lib/db/client";
-import { databaseNameFromUrl } from "../src/lib/db/config";
 import { runMigrations } from "../src/lib/db/migrate";
 import * as schema from "../src/lib/db/schema";
-import { loadEnv } from "../src/lib/env";
+import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -36,21 +35,6 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
-function testDatabaseUrl(): string {
-  loadEnv();
-  const explicit = process.env.TEST_DATABASE_URL?.trim();
-  if (explicit) return explicit;
-  const base = process.env.DATABASE_URL?.trim();
-  if (!base) throw new Error("TEST_DATABASE_URL or DATABASE_URL must be set to run test:db.");
-  const url = new URL(base);
-  const name = url.pathname.replace(/^\//, "");
-  // pfe_dev -> pfe_test (the compose init script creates it); anything else gets
-  // a _test suffix. The script still refuses to run unless the result ends in _test.
-  const testName = name.endsWith("_test") ? name : name.endsWith("_dev") ? `${name.slice(0, -4)}_test` : `${name}_test`;
-  url.pathname = `/${testName}`;
-  return url.toString();
-}
-
 async function tableNames(): Promise<string[]> {
   const result = await getPool().query<{ table_name: string }>(
     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
@@ -59,27 +43,25 @@ async function tableNames(): Promise<string[]> {
 }
 
 async function main(): Promise<void> {
-  const databaseUrl = testDatabaseUrl();
-  const databaseName = databaseNameFromUrl(databaseUrl);
-  if (!databaseName.endsWith("_test")) {
-    throw new Error(
-      `Refusing to reset "${databaseName}": the test database name must end in "_test" (set TEST_DATABASE_URL).`,
-    );
-  }
-  process.env.DATABASE_URL = databaseUrl;
-  console.log(`Postgres integration test against database "${databaseName}"\n`);
-
   console.log("schema reset and migrations");
-  // Drop the migration bookkeeping schema too, otherwise the migrator thinks the
-  // migration already ran and leaves the fresh public schema empty.
-  await getPool().query("DROP SCHEMA IF EXISTS public CASCADE");
-  await getPool().query("DROP SCHEMA IF EXISTS drizzle CASCADE");
-  await getPool().query("CREATE SCHEMA public");
+  const { databaseUrl, databaseName } = await resetTestDatabase();
+  console.log(`Postgres integration test against database "${databaseName}"\n`);
+  // The helper drops the migration bookkeeping schema too, otherwise the migrator
+  // would think the migration already ran and leave the fresh public schema empty.
   assert((await tableNames()).length === 0, "starts from an empty schema");
 
   await runMigrations();
   const migrated = await tableNames();
-  const expectedTables = ["attempts", "employees", "functions", "mc_options", "questions", "rubric_fields", "validations"];
+  const expectedTables = [
+    "attempts",
+    "employees",
+    "functions",
+    "mc_options",
+    "organizations",
+    "questions",
+    "rubric_fields",
+    "validations",
+  ];
   assert(
     expectedTables.every((table) => migrated.includes(table)),
     `migrations create the domain tables (${migrated.join(", ")})`,
@@ -91,17 +73,28 @@ async function main(): Promise<void> {
   console.log("domain rows and Postgres types");
   const db = getDb();
   const iso = new Date("2026-12-01T10:00:00.000Z").toISOString();
+  const [organization] = await db
+    .insert(schema.organizations)
+    .values({ slug: "test-org", name: "Test Organization", createdAt: iso })
+    .returning();
   const [fn] = await db
     .insert(schema.functions)
-    .values({ slug: "sales", name: "Sales", sortOrder: 1 })
+    .values({ organizationId: organization.id, slug: "sales", name: "Sales", sortOrder: 1 })
     .returning();
   const [employee] = await db
     .insert(schema.employees)
-    .values({ name: "Ada Lovelace", email: "ada@example.test", functionId: fn.id, seniority: "Senior" })
+    .values({
+      organizationId: organization.id,
+      name: "Ada Lovelace",
+      email: "ada@example.test",
+      functionId: fn.id,
+      seniority: "Senior",
+    })
     .returning();
   const [question] = await db
     .insert(schema.questions)
     .values({
+      organizationId: organization.id,
       key: "test-question",
       functionId: fn.id,
       title: "Test question",
@@ -144,6 +137,7 @@ async function main(): Promise<void> {
     sortOrder: 0,
   });
   await db.insert(schema.validations).values({
+    organizationId: organization.id,
     questionId: question.id,
     configHash: "abc123",
     pipelineHash: "def456",
@@ -154,6 +148,7 @@ async function main(): Promise<void> {
   const [attempt] = await db
     .insert(schema.attempts)
     .values({
+      organizationId: organization.id,
       questionId: question.id,
       employeeId: employee.id,
       promptText: "A prompt",
@@ -172,8 +167,8 @@ async function main(): Promise<void> {
   let rejectedInvalidType = false;
   try {
     await db.execute(
-      sql`insert into questions (key, function_id, title, type, dimension_weights, created_at, updated_at)
-          values ('bad-question', ${fn.id}, 'Bad', 'essay', '{}', now(), now())`,
+      sql`insert into questions (organization_id, key, function_id, title, type, dimension_weights, created_at, updated_at)
+          values (${organization.id}, 'bad-question', ${fn.id}, 'Bad', 'essay', '{}', now(), now())`,
     );
   } catch {
     rejectedInvalidType = true;
@@ -183,6 +178,7 @@ async function main(): Promise<void> {
   const [cascadeQuestion] = await db
     .insert(schema.questions)
     .values({
+      organizationId: organization.id,
       key: "cascade-question",
       functionId: fn.id,
       title: "Cascade",
@@ -200,6 +196,7 @@ async function main(): Promise<void> {
     dimension: "output",
   });
   await db.insert(schema.validations).values({
+    organizationId: organization.id,
     questionId: cascadeQuestion.id,
     configHash: "x",
     pipelineHash: "y",

@@ -9,7 +9,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands in Phase 2 |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | Phase 2 |
-| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 |
+| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 (repository-level Organization scoping is built and tested) |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
 | **G6 — no legacy path** | Legacy routes and protocol v1 are deleted; typecheck, lint and build stay green. | Phase 2 cutover |
 
@@ -40,7 +40,7 @@ npm run test:parity
 
 The check regenerates the oracle and asserts byte equality with the committed snapshot. The Attempt and Validation sections are rebuilt from the legacy TypeScript scoring path; the Repeat Count section is rebuilt from the frozen TypeScript mirror of `pipelines/_shared/runs.py` (the generator proves that mirror equal to the real Python policy, because the offline check must be Python-free).
 
-It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, points `PFE_DB` at a scratch path it later asserts was never created, and empties `PATH` before dynamically importing the scorer.
+It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, clears the provider key and empties `PATH` before dynamically importing the scorer. The oracle builder never opens a database connection.
 
 ### Regenerating the oracle
 
@@ -67,21 +67,23 @@ If the fixture bundle changes (for example after re-running `npm run fixtures:ge
 
 ## Postgres persistence foundation
 
-The phase-1 runtime foundation has its own suites; neither needs a provider key.
+The persistence suites need Postgres but no provider key and no public network. Start Postgres first:
 
 ```bash
-npm run db:migrate     # apply the versioned migrations (repeatable deploy step)
-npm run test:config    # typed boot configuration; no database needed
-npm run test:db        # migrations, schema types/checks/cascades, health endpoint; needs Postgres
+docker compose -f infra/compose.yml up -d postgres
 ```
-
-`test:db` resets the target database with `DROP SCHEMA public CASCADE`, so it refuses to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended). Start Postgres first:
 
 ```bash
-docker compose -f infra/compose.yml up -d
+npm run db:migrate        # apply the versioned migrations (repeatable deploy step)
+npm run test:config       # typed boot configuration; no database needed
+npm run test:db           # migrations, schema types/checks/cascades, health endpoint; needs Postgres
+npm run test:persistence  # offline demo seed, Organization scoping, admin reads; needs Postgres
 ```
 
-It proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
+`test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
+
+- **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 4 Questions, 2 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -92,14 +94,52 @@ npm run test:boot    # boots `next start` against Postgres
 
 It asserts that `next start` becomes healthy (`GET /api/health` returns 200 with `database: "up"`) and that an empty `DATABASE_URL` aborts boot with a configuration error instead of starting. This is the automated proof for "boots against Postgres with validated boot configuration"; `test:db` alone cannot execute the instrumentation hook.
 
+## Queue, worker and logging
+
+```bash
+npm run test:queue
+```
+
+The queue integration test runs the real pg-boss client against the `_test` Postgres database (it drops only the `pgboss` schema) and proves:
+
+- a job is enqueued, consumed and completed, and consumption appears in structured logs;
+- a flaky job is retried with backoff and then succeeds;
+- a poison job is retried exactly three times (initial plus two retries), marked failed and copied to the dead letter queue, where its payload is still visible;
+- log records are JSON objects with `time`/`level`, and credential-shaped fields (including nested ones) are redacted.
+
+The worker process itself is started with `npm run worker`; it exposes `GET /health` on `WORKER_HEALTH_PORT`, logs one JSON object per line, and shuts down gracefully on `SIGTERM`/`SIGINT`.
+
+## Provider adapter contract
+
+```bash
+npm run test:provider
+```
+
+Offline contract tests for `src/lib/provider/` drive the streaming adapter against a **local** OpenAI-compatible stub server on `127.0.0.1` (never the public network) and cover: SSE token streaming and usage mapping, the tool loop with a maximum step count, retries on 429/5xx with observable logs, timeouts, terminal HTTP failures, and fixture-mode record/replay determinism (including a `fixture_missing` error for an unmatched request).
+
+## Containers
+
+A second CI job builds the pilot image and validates the compose file:
+
+```bash
+docker compose -f infra/compose.yml config > /dev/null
+docker build -f infra/Dockerfile -t prompting-fluency-evaluation .
+```
+
+See [deployment.md](./deployment.md) for the stack, health checks and secrets.
+
 ## CI
 
-CI (`.github/workflows/ci.yml`) runs against a Postgres 16 service container:
+CI (`.github/workflows/ci.yml`) runs two jobs.
+
+**Quality** — against a Postgres 16 service container:
 
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
-      → build → db:migrate → test:boot → test:db
+      → test:provider → build → db:migrate → test:boot → test:db → test:persistence → test:queue
 ```
+
+**Container image build** — validates the compose stack and builds `infra/Dockerfile`.
 
 No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
 
@@ -114,15 +154,18 @@ This is the live legacy validation path that Phase 2 replaces with offline fixtu
 ## Reproducing CI locally
 
 ```bash
-docker compose -f infra/compose.yml up -d
+docker compose -f infra/compose.yml up -d postgres
 npm run typecheck
 npm run lint
 npm run test:scoring
 npm run test:questions
 npm run test:parity
 npm run test:config
+npm run test:provider
 npm run build
 npm run db:migrate
 npm run test:boot
 npm run test:db
+npm run test:persistence
+npm run test:queue
 ```

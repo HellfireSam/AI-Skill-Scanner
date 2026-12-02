@@ -52,6 +52,28 @@ withEnv({ DATABASE_URL: "postgres://pfe:secret@127.0.0.1:5432/pfe_dev", NODE_ENV
   assert(config.databaseUrl === "postgres://pfe:secret@127.0.0.1:5432/pfe_dev", "accepts a postgres:// URL");
   assert(config.nodeEnv === "test", "reads NODE_ENV");
   assert(config.databasePoolMax === 5, "parses DATABASE_POOL_MAX");
+  assert(config.logLevel === "info", "defaults LOG_LEVEL to info");
+  assert(config.workerHealthPort === 3101, "defaults WORKER_HEALTH_PORT to 3101");
+});
+
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    LOG_LEVEL: "debug",
+    WORKER_HEALTH_PORT: "4100",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.logLevel === "debug", "reads LOG_LEVEL");
+    assert(config.workerHealthPort === 4100, "reads WORKER_HEALTH_PORT");
+  },
+);
+
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", LOG_LEVEL: "verbose" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects an unknown LOG_LEVEL");
+});
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", WORKER_HEALTH_PORT: "70000" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects WORKER_HEALTH_PORT outside the TCP range");
 });
 
 withEnv({ DATABASE_URL: "postgresql://pfe:pfe@localhost:5432/pfe", NODE_ENV: undefined, DATABASE_POOL_MAX: undefined }, () => {

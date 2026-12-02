@@ -3,9 +3,9 @@
  *
  * Regenerates the oracle from the current legacy scoring path and asserts it is
  * byte-for-byte identical to the committed snapshot. Runs with no network, no
- * provider key, no database and no Python; the script actively blocks the
- * network, points the database path at a scratch file it then asserts is absent,
- * and empties PATH before importing the scorer so nothing can shell out.
+ * provider key, no database and no Python: the script blocks the network, clears
+ * the provider key and empties PATH before importing the scorer, and the oracle
+ * builder never opens a database connection.
  *
  * Usage: npm run test:parity
  */
@@ -35,9 +35,6 @@ function firstDifference(expected: string, actual: string): string {
 }
 
 async function main(): Promise<void> {
-  const scratchDb = path.join(os.tmpdir(), `pfe-parity-check-${process.pid}.db`);
-  fs.rmSync(scratchDb, { force: true });
-  process.env.PFE_DB = scratchDb;
   delete process.env.LLM_API_KEY;
 
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-parity-empty-path-"));
@@ -77,9 +74,6 @@ async function main(): Promise<void> {
   }
   if (!emptyRunRejected) {
     throw new Error("Repeat Count aggregation must reject an empty run list.");
-  }
-  if (fs.existsSync(scratchDb)) {
-    throw new Error("The parity check opened the SQLite database; it must be database-free.");
   }
 
   const oracle = JSON.parse(committed) as {

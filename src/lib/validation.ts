@@ -1,4 +1,6 @@
-import { getDb } from "./db";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "./db/client";
+import { validations } from "./db/schema";
 import { insertValidation, refreshConfigHash } from "./repository";
 import { runPipeline } from "./pipeline-runner";
 import { pipelineGate } from "./readiness";
@@ -8,7 +10,10 @@ import type { QuestionRecord, ValidationCaseResult, ValidationRecord } from "./t
 
 export class ValidationError extends Error {}
 
-export async function validateQuestionPipeline(question: QuestionRecord): Promise<ValidationRecord> {
+export async function validateQuestionPipeline(
+  organizationId: number,
+  question: QuestionRecord,
+): Promise<ValidationRecord> {
   const gate = pipelineGate(question);
   if (!gate.ok || !gate.entry) {
     throw new ValidationError(gate.reason);
@@ -58,8 +63,8 @@ export async function validateQuestionPipeline(question: QuestionRecord): Promis
     }
   }
   const passed = results.every((result) => result.passed);
-  const configHash = refreshConfigHash(question.id);
-  return insertValidation({
+  const configHash = await refreshConfigHash(organizationId, question.id);
+  return insertValidation(organizationId, {
     questionId: question.id,
     configHash,
     pipelineHash: entry.hash,
@@ -68,6 +73,8 @@ export async function validateQuestionPipeline(question: QuestionRecord): Promis
   });
 }
 
-export function clearValidationsForQuestion(questionId: number): void {
-  getDb().prepare("DELETE FROM validations WHERE question_id = ?").run(questionId);
+export async function clearValidationsForQuestion(organizationId: number, questionId: number): Promise<void> {
+  await getDb()
+    .delete(validations)
+    .where(and(eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)));
 }

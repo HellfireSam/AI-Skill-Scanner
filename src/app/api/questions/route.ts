@@ -1,20 +1,22 @@
 import { NextResponse } from "next/server";
 import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    const organizationId = await getActiveOrganizationId();
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body);
     if (!parsed.ok) {
       return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
     }
-    if (!getFunctionById(parsed.value.functionId)) {
+    if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
       return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
     }
-    const question = createQuestion({
+    const question = await createQuestion(organizationId, {
       functionId: parsed.value.functionId,
       title: parsed.value.title,
       type: parsed.value.type,

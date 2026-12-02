@@ -13,9 +13,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { checkDatabase, closeDb } from "../src/lib/db/client";
 import { ConfigError, loadServerConfig } from "../src/lib/db/config";
-import { getDbPath, getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
+import { getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
 import { resolvePython } from "../src/lib/pipeline-runner";
 import { scanPipelines } from "../src/lib/registry";
+import { counts } from "../src/lib/repository";
+import { getActiveOrganization } from "../src/lib/tenancy";
 
 interface Check {
   ok: boolean;
@@ -49,7 +51,7 @@ async function main(): Promise<void> {
     ok: nodeMajor >= 24,
     blocking: true,
     label: "Node.js version",
-    detail: `v${process.versions.node}${nodeMajor >= 24 ? "" : " — Node 24+ is required for node:sqlite"}`,
+    detail: `v${process.versions.node}${nodeMajor >= 24 ? "" : " — Node 24+ is required"}`,
   });
 
   const envFile = [".env.local", ".env"]
@@ -101,20 +103,35 @@ async function main(): Promise<void> {
     });
   }
 
+  if (postgresConfigured) {
+    try {
+      const organization = await getActiveOrganization();
+      const dataset = await counts(organization.id);
+      const seeded = dataset.functions > 0 && dataset.questions > 0 && dataset.attempts > 0;
+      add({
+        ok: seeded,
+        blocking: true,
+        label: "Seeded demo dataset",
+        detail: seeded
+          ? `"${organization.name}": ${dataset.functions} functions, ${dataset.questions} questions, ${dataset.attempts} attempts`
+          : "empty — run `npm run seed` to rebuild the demo dataset in Postgres",
+      });
+    } catch (error) {
+      add({
+        ok: false,
+        blocking: true,
+        label: "Seeded demo dataset",
+        detail: `${(error as Error).message} — run \`npm run db:migrate\` then \`npm run seed\``,
+      });
+    }
+  }
+
   const fixturesFile = path.join(getFixturesDir(), "fixtures.json");
   add({
     ok: fs.existsSync(fixturesFile),
     blocking: true,
     label: "Committed fixtures",
     detail: fs.existsSync(fixturesFile) ? "data/fixtures/fixtures.json present" : "fixtures missing from the checkout",
-  });
-
-  const dbFile = getDbPath();
-  add({
-    ok: fs.existsSync(dbFile),
-    blocking: true,
-    label: "Seeded database",
-    detail: fs.existsSync(dbFile) ? dbFile : "missing — run `npm run seed`",
   });
 
   let pythonDetail = "";

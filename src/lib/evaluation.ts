@@ -44,9 +44,12 @@ function clampTime(question: QuestionRecord, timeSpentMs: number): number {
   return Math.round(clamp(Number.isFinite(timeSpentMs) ? timeSpentMs : 0, 0, max));
 }
 
-export async function evaluateQuestion(input: EvaluateInput): Promise<EvaluationResult> {
+export async function evaluateQuestion(
+  organizationId: number,
+  input: EvaluateInput,
+): Promise<EvaluationResult> {
   const { question } = input;
-  const validation = getLatestValidation(question.id);
+  const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   if (readiness.status !== "ready") {
     throw new EvaluationError(readiness.reason, "NOT_READY");

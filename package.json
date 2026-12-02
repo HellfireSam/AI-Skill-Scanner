@@ -7,6 +7,7 @@
     "dev": "next dev -p 3100",
     "build": "next build",
     "start": "next start -p 3100",
+    "worker": "tsx scripts/worker.ts",
     "seed": "tsx scripts/seed.ts",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
     "fixtures:validations": "tsx scripts/generate-validations.ts",
@@ -21,6 +22,9 @@
     "parity:generate": "tsx scripts/parity/generate.ts",
     "test:config": "tsx scripts/test-config.ts",
     "test:db": "tsx scripts/test-db.ts",
+    "test:persistence": "tsx scripts/test-persistence.ts",
+    "test:queue": "tsx scripts/test-queue.ts",
+    "test:provider": "tsx scripts/test-provider.ts",
     "test:boot": "tsx scripts/test-boot.ts",
     "test:pipelines": "tsx scripts/test-pipelines.ts",
     "typecheck": "tsc --noEmit"
@@ -29,6 +33,7 @@
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",
     "pg": "^8.23.1",
+    "pg-boss": "^12.40.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"

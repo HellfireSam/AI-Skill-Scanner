@@ -15,10 +15,9 @@ concurrency:
 jobs:
   quality:
     # The gates run on GitHub's runner with Postgres as a service container.
-    # Application containers (web/worker) are introduced by ticket #8.
     name: Typecheck, lint, build and gates
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     services:
       postgres:
@@ -72,6 +71,10 @@ jobs:
       - name: Boot configuration tests
         run: npm run test:config
 
+      # Provider adapter contract tests: local stub only, no network or key.
+      - name: Provider contract tests
+        run: npm run test:provider
+
       # The production build must not need a live database.
       - name: Production build
         run: npm run build
@@ -87,3 +90,27 @@ jobs:
       # Persistence foundation: migrations, schema behaviour and health endpoint.
       - name: Postgres integration test
         run: npm run test:db
+
+      # Persistence port: offline demo seed, Organization scoping and admin reads.
+      - name: Persistence port test
+        run: npm run test:persistence
+
+      # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
+      - name: Queue integration test
+        run: npm run test:queue
+
+  containers:
+    # The pilot ships one image as two container processes (web and worker). This
+    # job is the build guard: it proves the Dockerfile and compose file stay valid.
+    name: Container image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Validate the compose stack
+        run: docker compose -f infra/compose.yml config > /dev/null
+
+      - name: Build the web/worker image
+        run: docker build -f infra/Dockerfile -t prompting-fluency-evaluation:ci .

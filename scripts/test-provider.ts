@@ -1,0 +1,740 @@
+/**
+ * Provider adapter contract test (offline).
+ *
+ * Starts a local OpenAI-compatible stub on an ephemeral 127.0.0.1 port and
+ * proves the contract the session engine depends on:
+ * - streaming is normalised into ordered token/tool/done events with usage;
+ * - 429s are retried with backoff and logged; timeouts and 5xx exhaust retries;
+ * - the tool loop appends tool messages and stops at the step cap;
+ * - fixture mode records a live run and replays the identical event sequence;
+ * - fixture bundles load from disk and drive PFE_PROVIDER_MODE=fixture.
+ *
+ * Never touches the public network. Run with: npx tsx scripts/test-provider.ts
+ */
+
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import type { LogFields } from "../src/lib/logging";
+import { createLogger } from "../src/lib/logging";
+import {
+  ProviderConfigError,
+  createFixtureProvider,
+  createOpenAiCompatibleProvider,
+  createProviderFromConfig,
+  loadFixtureBundle,
+  recordProvider,
+  requestKey,
+} from "../src/lib/provider";
+import type {
+  OpenAiCompatibleOptions,
+  Provider,
+  ProviderEvent,
+  ProviderRequest,
+} from "../src/lib/provider";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Narrows an event list to one variant without repeating type predicates everywhere. */
+function ofType<T extends ProviderEvent["type"]>(
+  events: ProviderEvent[],
+  type: T,
+): Array<Extract<ProviderEvent, { type: T }>> {
+  return events.filter((event): event is Extract<ProviderEvent, { type: T }> => event.type === type);
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+async function collect(provider: Provider, request: ProviderRequest): Promise<ProviderEvent[]> {
+  const events: ProviderEvent[] = [];
+  for await (const event of provider.stream(request)) events.push(event);
+  return events;
+}
+
+function chunk(delta: Record<string, unknown>, finishReason: string | null = null): Record<string, unknown> {
+  return { model: "stub-model", choices: [{ index: 0, delta, finish_reason: finishReason }] };
+}
+
+function usageChunk(input: number, output: number): Record<string, unknown> {
+  return {
+    model: "stub-model",
+    choices: [],
+    usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output },
+  };
+}
+
+function writeSse(response: http.ServerResponse, chunks: Record<string, unknown>[]): void {
+  response.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+    connection: "keep-alive",
+  });
+  for (const entry of chunks) response.write(`data: ${JSON.stringify(entry)}\n\n`);
+  response.write("data: [DONE]\n\n");
+  response.end();
+}
+
+interface StubRequest {
+  path: string;
+  headers: http.IncomingHttpHeaders;
+  body: Record<string, unknown>;
+}
+
+type StubHandler = (request: StubRequest, response: http.ServerResponse) => void | Promise<void>;
+
+interface StubServer {
+  baseUrl: string;
+  requests: StubRequest[];
+  setHandler(handler: StubHandler): void;
+  reset(): void;
+  close(): Promise<void>;
+}
+
+async function startStubServer(): Promise<StubServer> {
+  const requests: StubRequest[] = [];
+  let handler: StubHandler = (_request, response) => {
+    response.writeHead(500, { "content-type": "text/plain" });
+    response.end("no stub handler installed");
+  };
+
+  const server = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (entry: string | Buffer) => {
+      raw += typeof entry === "string" ? entry : entry.toString("utf8");
+    });
+    request.on("end", () => {
+      let body: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (isRecord(parsed)) body = parsed;
+      } catch {
+        // leave the body empty; the test asserts on it where it matters
+      }
+      const recorded: StubRequest = {
+        path: request.url ?? "",
+        headers: request.headers,
+        body,
+      };
+      requests.push(recorded);
+      void (async () => {
+        try {
+          await handler(recorded, response);
+        } catch (error) {
+          if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
+          if (!response.writableEnded) {
+            response.end(error instanceof Error ? error.message : String(error));
+          }
+        }
+      })();
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("Stub server did not bind an ephemeral TCP port.");
+  }
+
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    requests,
+    setHandler(next) {
+      handler = next;
+    },
+    reset() {
+      requests.length = 0;
+    },
+    close() {
+      return new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    },
+  };
+}
+
+function providerAt(stub: StubServer, overrides: Partial<OpenAiCompatibleOptions> = {}): Provider {
+  return createOpenAiCompatibleProvider({
+    baseUrl: stub.baseUrl,
+    apiKey: "test-key",
+    model: "test-model",
+    retryDelayMs: 1,
+    sleep: async () => undefined,
+    ...overrides,
+  });
+}
+
+function makeRequest(overrides: Partial<ProviderRequest> = {}): ProviderRequest {
+  return {
+    systemPrompt: "You are the provider contract harness.",
+    messages: [{ role: "user", content: "Hello" }],
+    ...overrides,
+  };
+}
+
+function withEnv<T>(vars: Record<string, string | undefined>, run: () => T): T {
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(vars)) {
+    previous.set(key, process.env[key]);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+async function testStreaming(stub: StubServer): Promise<void> {
+  console.log("streaming");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write(": keep-alive\n\n");
+    response.write(`data: ${JSON.stringify(chunk({ role: "assistant", content: "Hello" }))}\n\n`);
+    response.write(`data: ${JSON.stringify(chunk({ content: " world" }))}\n\n`);
+    response.write(`data: ${JSON.stringify(chunk({}, "stop"))}\n\n`);
+    response.write(`data: ${JSON.stringify(usageChunk(11, 7))}\n\n`);
+    response.write("data: [DONE]\n\n");
+    response.end();
+  });
+
+  const events = await collect(providerAt(stub), makeRequest());
+  const tokens = ofType(events, "token");
+  const done = ofType(events, "done")[0];
+
+  assert(
+    tokens.length === 2 && tokens[0].text === "Hello" && tokens[1].text === " world",
+    "token deltas are relayed in order",
+  );
+  assert(ofType(events, "done").length === 1, "exactly one done event is emitted");
+  assert(!events.some((event) => event.type === "error"), "no error event on a successful stream");
+  assert(
+    done !== undefined && done.usage.input === 11 && done.usage.output === 7 && done.usage.total === 18,
+    "usage maps to the internal { input, output, total } shape",
+  );
+  assert(done !== undefined && done.model === "stub-model", "done records the provider's reported model");
+  assert(done !== undefined && done.steps === 1, "a no-tools request completes in one step");
+  assert(done !== undefined && done.finishReason === "stop", "the finish reason is preserved");
+  assert(done !== undefined && done.output === "Hello world", "done.output joins the streamed text");
+
+  const sent = stub.requests[0];
+  const messages = asArray(sent?.body.messages);
+  const firstMessage = messages[0];
+  assert(sent !== undefined && sent.path === "/chat/completions", "the adapter posts to /chat/completions");
+  assert(sent !== undefined && sent.body.stream === true, "the request asks for a stream");
+  assert(
+    sent !== undefined &&
+      isRecord(sent.body.stream_options) &&
+      sent.body.stream_options.include_usage === true,
+    "stream_options asks for usage on the final chunk",
+  );
+  assert(sent !== undefined && sent.headers.authorization === "Bearer test-key", "the bearer key is sent");
+  assert(
+    isRecord(firstMessage) && firstMessage.role === "system" && firstMessage.content === makeRequest().systemPrompt,
+    "the system prompt is prepended to the messages",
+  );
+}
+
+async function testRateLimitRetry(stub: StubServer): Promise<void> {
+  console.log("rate limit retry");
+  stub.reset();
+  const retryDelays: number[] = [];
+  let calls = 0;
+  stub.setHandler((_request, response) => {
+    calls += 1;
+    if (calls === 1) {
+      response.writeHead(429, { "content-type": "application/json", "retry-after": "2" });
+      response.end(JSON.stringify({ error: { message: "slow down" } }));
+      return;
+    }
+    writeSse(response, [chunk({ content: "after retry" }, "stop"), usageChunk(3, 2)]);
+  });
+
+  const logs: LogFields[] = [];
+  const logger = createLogger(
+    { component: "provider-contract-test" },
+    {
+      level: "debug",
+      write: (record) => {
+        logs.push(record);
+      },
+    },
+  );
+
+  const events = await collect(
+    providerAt(stub, {
+      logger,
+      sleep: async (ms: number) => {
+        retryDelays.push(ms);
+      },
+    }),
+    makeRequest(),
+  );
+  assert(ofType(events, "done").length === 1, "the request completes after a 429");
+  assert(stub.requests.length === 2, "the rate-limited request is retried exactly once");
+  assert(
+    logs.some(
+      (line) =>
+        line.level === "warn" && typeof line.msg === "string" && line.msg.includes("retry"),
+    ),
+    "the retry is observable in the structured log",
+  );
+  assert(
+    logs.some((line) => line.code === "rate_limited"),
+    "the log records the rate-limit code",
+  );
+  assert(
+    retryDelays.length === 1 && retryDelays[0] >= 2_000,
+    "a numeric Retry-After seconds header is honoured as the retry delay floor",
+  );
+}
+
+async function testTimeout(stub: StubServer): Promise<void> {
+  console.log("timeout");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    const timer = setTimeout(() => {
+      if (response.writableEnded) return;
+      writeSse(response, [chunk({ content: "too late" }, "stop")]);
+    }, 600);
+    response.on("close", () => clearTimeout(timer));
+  });
+
+  const events = await collect(providerAt(stub, { timeoutMs: 100, maxRetries: 0 }), makeRequest());
+  const errors = ofType(events, "error");
+  assert(
+    errors.length === 1 && errors[0].code === "timeout",
+    "a request that exceeds timeoutMs fails with code timeout",
+  );
+  assert(errors[0] !== undefined && errors[0].retryable === true, "the timeout is marked retryable");
+  assert(!events.some((event) => event.type === "done"), "a timed-out request emits no done event");
+  assert(stub.requests.length === 1, "maxRetries: 0 does not retry the timeout");
+
+  stub.reset();
+  const retryEvents = await collect(
+    providerAt(stub, { timeoutMs: 100, maxRetries: 1 }),
+    makeRequest(),
+  );
+  const retryErrors = ofType(retryEvents, "error");
+  assert(
+    retryErrors.length === 1 && retryErrors[0].code === "timeout",
+    "an exhausted timeout still ends with one timeout error",
+  );
+  assert(stub.requests.length === 2, "a timeout uses the normal retry path once");
+}
+
+async function testHttpFailure(stub: StubServer): Promise<void> {
+  console.log("http failure");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    response.writeHead(500, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: { message: "boom" } }));
+  });
+
+  const logs: LogFields[] = [];
+  const logger = createLogger(
+    { component: "provider-contract-test" },
+    {
+      level: "debug",
+      write: (record) => {
+        logs.push(record);
+      },
+    },
+  );
+
+  const events = await collect(providerAt(stub, { maxRetries: 2, logger }), makeRequest());
+  const errors = ofType(events, "error");
+  assert(errors.length === 1, "a persistent 5xx yields exactly one terminal error");
+  assert(errors[0] !== undefined && errors[0].code === "http_error", "a 5xx maps to http_error");
+  assert(errors[0] !== undefined && errors[0].retryable === true, "the exhausted 5xx error is retryable");
+  assert(stub.requests.length === 3, "the request is attempted maxRetries + 1 times");
+  assert(
+    logs.filter((line) => line.msg === "provider request retry").length === 2,
+    "each retry is logged",
+  );
+  assert(!events.some((event) => event.type === "done"), "a failed request emits no done event");
+}
+
+async function testNetworkFailure(stub: StubServer): Promise<void> {
+  console.log("network failure");
+  let attempts = 0;
+  const provider = providerAt(stub, {
+    maxRetries: 1,
+    fetchImpl: async () => {
+      attempts += 1;
+      throw new TypeError("socket hang up");
+    },
+  });
+  const events = await collect(provider, makeRequest());
+  const errors = ofType(events, "error");
+  assert(errors.length === 1 && errors[0].code === "network", "a fetch rejection maps to network");
+  assert(errors[0] !== undefined && errors[0].retryable === true, "the network error is retryable");
+  assert(attempts === 2, "a network error is retried before giving up");
+}
+
+async function testInvalidResponse(stub: StubServer): Promise<void> {
+  console.log("invalid response");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end("this is not json");
+  });
+  const events = await collect(providerAt(stub, { maxRetries: 0 }), makeRequest());
+  const errors = ofType(events, "error");
+  assert(
+    errors.length === 1 && errors[0].code === "invalid_response",
+    "malformed JSON yields invalid_response",
+  );
+  assert(errors[0] !== undefined && errors[0].retryable === false, "invalid responses are not retried");
+}
+
+async function testToolLoop(stub: StubServer): Promise<void> {
+  console.log("tool loop");
+  stub.reset();
+  const executorCalls: Array<{ id: string; name: string; arguments: string }> = [];
+
+  stub.setHandler((_request, response) => {
+    if (stub.requests.length === 1) {
+      writeSse(response, [
+        chunk({
+          role: "assistant",
+          content: "Let me look that up.",
+          tool_calls: [
+            {
+              index: 0,
+              id: "call_1",
+              type: "function",
+              function: { name: "lookup", arguments: '{"q":' },
+            },
+          ],
+        }),
+        chunk({ tool_calls: [{ index: 0, function: { arguments: '"cats"}' } }] }),
+        chunk({}, "tool_calls"),
+        usageChunk(5, 2),
+      ]);
+      return;
+    }
+    writeSse(response, [chunk({ content: "The answer is 42." }, "stop"), usageChunk(3, 2)]);
+  });
+
+  const executeTool = async (call: {
+    id: string;
+    name: string;
+    arguments: string;
+  }): Promise<string> => {
+    executorCalls.push(call);
+    const parsed: unknown = JSON.parse(call.arguments);
+    assert(isRecord(parsed) && parsed.q === "cats", "the executor receives parsed arguments");
+    return '{"answer":42}';
+  };
+
+  const tools = [
+    {
+      name: "lookup",
+      description: "Look up a fact",
+      parameters: { type: "object", properties: { q: { type: "string" } } },
+    },
+  ];
+  const events = await collect(
+    providerAt(stub, { executeTool }),
+    makeRequest({ tools, maxSteps: 4 }),
+  );
+
+  const starts = ofType(events, "tool_call_start");
+  const ends = ofType(events, "tool_call_end");
+  const results = ofType(events, "tool_result");
+  const done = ofType(events, "done")[0];
+
+  assert(
+    starts.length === 1 && starts[0].id === "call_1" && starts[0].name === "lookup",
+    "a streamed tool call starts once with its id and name",
+  );
+  assert(
+    ends.length === 1 && ends[0].arguments === '{"q":"cats"}',
+    "tool-call arguments are accumulated across deltas before tool_call_end",
+  );
+  assert(
+    results.length === 1 && results[0].ok === true && results[0].result === '{"answer":42}',
+    "the executor result becomes an ok tool_result event",
+  );
+  assert(
+    executorCalls.length === 1 && executorCalls[0].name === "lookup" && executorCalls[0].id === "call_1",
+    "the executor is called sequentially with the parsed call",
+  );
+  assert(done !== undefined && done.steps === 2, "the tool loop runs a second model step");
+  assert(
+    done !== undefined && done.usage.input === 8 && done.usage.output === 4 && done.usage.total === 12,
+    "usage is accumulated across tool-loop steps",
+  );
+
+  const order = events.map((event) => event.type);
+  const startIndex = order.indexOf("tool_call_start");
+  const endIndex = order.indexOf("tool_call_end");
+  const resultIndex = order.indexOf("tool_result");
+  const tokenIndex = order.lastIndexOf("token");
+  const doneIndex = order.indexOf("done");
+  assert(
+    startIndex < endIndex && endIndex < resultIndex && resultIndex < tokenIndex && tokenIndex < doneIndex,
+    "tool events are ordered start -> end -> result -> final text -> done",
+  );
+
+  const secondMessages = asArray(stub.requests[1]?.body.messages);
+  assert(
+    secondMessages.some(
+      (message) => isRecord(message) && message.role === "tool" && message.tool_call_id === "call_1",
+    ),
+    "the second request contains the tool-role message for the call",
+  );
+  assert(
+    secondMessages.some(
+      (message) => isRecord(message) && message.role === "assistant" && Array.isArray(message.tool_calls),
+    ),
+    "the assistant tool-call message is appended to the conversation",
+  );
+
+  const toolBody = asArray(stub.requests[0]?.body.tools);
+  const mappedTool = toolBody[0];
+  const mappedFunction =
+    isRecord(mappedTool) && isRecord(mappedTool.function) ? mappedTool.function : null;
+  assert(
+    isRecord(mappedTool) &&
+      mappedTool.type === "function" &&
+      mappedFunction !== null &&
+      mappedFunction.name === "lookup" &&
+      isRecord(mappedFunction.parameters),
+    "tools are mapped to the OpenAI function shape",
+  );
+}
+
+async function testStepLimit(stub: StubServer): Promise<void> {
+  console.log("tool step limit");
+  stub.reset();
+  let executorCalls = 0;
+  const executeTool = async (): Promise<string> => {
+    executorCalls += 1;
+    return "ok";
+  };
+
+  stub.setHandler((_request, response) => {
+    writeSse(response, [
+      chunk(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "call_x",
+              type: "function",
+              function: { name: "loop", arguments: "{}" },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+      usageChunk(1, 1),
+    ]);
+  });
+
+  const tools = [{ name: "loop", description: "Loop forever", parameters: { type: "object" } }];
+  const events = await collect(
+    providerAt(stub, { executeTool }),
+    makeRequest({ tools, maxSteps: 2 }),
+  );
+  const errors = ofType(events, "error");
+  assert(
+    errors.length === 1 && errors[0].code === "step_limit",
+    "the tool loop stops with step_limit",
+  );
+  assert(errors[0] !== undefined && errors[0].retryable === false, "step_limit is not retryable");
+  assert(stub.requests.length === 2, "the model is called exactly maxSteps times");
+  assert(!events.some((event) => event.type === "done"), "the step limit yields no done event");
+  assert(executorCalls === 1, "the final allowed step is not executed once the cap is reached");
+
+  const before = stub.requests.length;
+  const cappedEvents = await collect(
+    providerAt(stub, { executeTool }),
+    makeRequest({ tools, maxSteps: 99 }),
+  );
+  assert(
+    ofType(cappedEvents, "error")[0]?.code === "step_limit",
+    "a request beyond the hard cap still stops deterministically",
+  );
+  assert(stub.requests.length - before === 16, "maxSteps is clamped to the hard cap of 16");
+}
+
+async function testFixtureMode(stub: StubServer): Promise<void> {
+  console.log("fixture record and replay");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    writeSse(response, [chunk({ content: "recorded answer" }, "stop"), usageChunk(2, 1)]);
+  });
+
+  const request = makeRequest({
+    messages: [{ role: "user", content: "Record this exchange" }],
+  });
+  const recorder = recordProvider(providerAt(stub));
+  const liveEvents = await collect(recorder.provider, request);
+  const bundle = recorder.bundle();
+
+  assert(
+    bundle.version === 1 && bundle.exchanges.length === 1,
+    "the recorder captures one exchange",
+  );
+  assert(bundle.exchanges[0].key === requestKey(request), "the exchange is keyed by requestKey");
+
+  const replay = createFixtureProvider(bundle);
+  const replayEvents = await collect(replay, request);
+  assert(
+    JSON.stringify(replayEvents) === JSON.stringify(liveEvents),
+    "replay yields the identical event sequence",
+  );
+  assert(
+    requestKey(structuredClone(request)) === requestKey(request),
+    "the request key is stable for the same request",
+  );
+  const reordered: ProviderRequest = {
+    messages: request.messages,
+    systemPrompt: request.systemPrompt,
+  };
+  assert(
+    requestKey(reordered) === requestKey(request),
+    "the request key ignores property order and absent optional settings",
+  );
+
+  const missingRequest = makeRequest({
+    messages: [{ role: "user", content: "A different exchange" }],
+  });
+  const missingEvents = await collect(replay, missingRequest);
+  const missingError = ofType(missingEvents, "error")[0];
+  assert(
+    missingEvents.length === 1 && missingError?.code === "fixture_missing",
+    "an unknown request yields one fixture_missing error",
+  );
+  assert(
+    missingError !== undefined && missingError.message.includes(requestKey(missingRequest)),
+    "the fixture_missing message names the request key",
+  );
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-provider-fixtures-"));
+  try {
+    fs.writeFileSync(path.join(dir, "b.json"), JSON.stringify(bundle));
+    fs.writeFileSync(path.join(dir, "a.json"), JSON.stringify(bundle));
+    const loaded = loadFixtureBundle(dir);
+    assert(
+      loaded.version === 1 && loaded.exchanges.length === 2,
+      "loadFixtureBundle merges sorted *.json bundles",
+    );
+    const loadedEvents = await collect(createFixtureProvider(loaded), request);
+    assert(
+      JSON.stringify(loadedEvents) === JSON.stringify(liveEvents),
+      "a loaded bundle replays the recorded events",
+    );
+
+    let missingDirError: unknown = null;
+    try {
+      loadFixtureBundle(path.join(dir, "does-not-exist"));
+    } catch (error) {
+      missingDirError = error;
+    }
+    assert(
+      missingDirError instanceof Error && missingDirError.message.includes("could not be read"),
+      "a missing fixture directory throws a clear error",
+    );
+
+    const fromConfig = withEnv(
+      { PFE_PROVIDER_MODE: "fixture", PROVIDER_FIXTURES_DIR: dir },
+      () => createProviderFromConfig(),
+    );
+    const configuredEvents = await collect(fromConfig, request);
+    assert(
+      JSON.stringify(configuredEvents) === JSON.stringify(liveEvents),
+      "PFE_PROVIDER_MODE=fixture selects the replay provider",
+    );
+
+    let configError: unknown = null;
+    try {
+      withEnv({ PFE_PROVIDER_MODE: "fixture", PROVIDER_FIXTURES_DIR: path.join(dir, "nope") }, () =>
+        createProviderFromConfig(),
+      );
+    } catch (error) {
+      configError = error;
+    }
+    assert(
+      configError instanceof ProviderConfigError,
+      "fixture mode without a usable bundle raises ProviderConfigError",
+    );
+
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-empty-fixtures-"));
+    try {
+      let emptyError: unknown = null;
+      try {
+        withEnv({ PFE_PROVIDER_MODE: "fixture", PROVIDER_FIXTURES_DIR: emptyDir }, () =>
+          createProviderFromConfig(),
+        );
+      } catch (error) {
+        emptyError = error;
+      }
+      assert(
+        emptyError instanceof ProviderConfigError,
+        "fixture mode rejects an empty fixture directory",
+      );
+    } finally {
+      fs.rmSync(emptyDir, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function main(): Promise<void> {
+  console.log("provider adapter contract test (local stub, no network)\n");
+  const stub = await startStubServer();
+  try {
+    await testStreaming(stub);
+    await testRateLimitRetry(stub);
+    await testTimeout(stub);
+    await testHttpFailure(stub);
+    await testNetworkFailure(stub);
+    await testInvalidResponse(stub);
+    await testToolLoop(stub);
+    await testStepLimit(stub);
+    await testFixtureMode(stub);
+  } finally {
+    await stub.close();
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch((error: unknown) => {
+  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+  process.exit(1);
+});

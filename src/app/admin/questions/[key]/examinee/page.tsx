@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 import { loadPipeline } from "@/lib/registry";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -10,10 +11,11 @@ export const dynamic = "force-dynamic";
 
 export default async function ExamineePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const question = getQuestionByKey(key);
+  const organizationId = await getActiveOrganizationId();
+  const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 
-  const validation = getLatestValidation(question.id);
+  const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   const { entry } = loadPipeline(question.key);
   const materials = entry?.manifest.testCases[0]?.input ?? null;

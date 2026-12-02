@@ -26,12 +26,16 @@ const serverConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: postgresUrl,
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
 });
 
 export interface ServerConfig {
   nodeEnv: "development" | "test" | "production";
   databaseUrl: string;
   databasePoolMax: number;
+  logLevel: "debug" | "info" | "warn" | "error";
+  workerHealthPort: number;
 }
 
 export function loadServerConfig(): ServerConfig {
@@ -45,6 +49,8 @@ export function loadServerConfig(): ServerConfig {
     nodeEnv: parsed.data.NODE_ENV,
     databaseUrl: parsed.data.DATABASE_URL,
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,
+    logLevel: parsed.data.LOG_LEVEL,
+    workerHealthPort: parsed.data.WORKER_HEALTH_PORT,
   };
 }
 

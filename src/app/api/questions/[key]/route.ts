@@ -8,21 +8,23 @@ import {
   updateQuestion,
 } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(request: Request, context: { params: Promise<{ key: string }> }) {
   try {
     const { key } = await context.params;
-    const existing = getQuestionByKey(key);
+    const organizationId = await getActiveOrganizationId();
+    const existing = await getQuestionByKey(organizationId, key);
     if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body, existing);
     if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
-    if (!getFunctionById(parsed.value.functionId)) {
+    if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
       return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
     }
-    const updated = updateQuestion(key, {
+    const updated = await updateQuestion(organizationId, key, {
       functionId: parsed.value.functionId,
       title: parsed.value.title,
       type: parsed.value.type,
@@ -44,10 +46,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
 export async function DELETE(request: Request, context: { params: Promise<{ key: string }> }) {
   try {
     const { key } = await context.params;
-    const existing = getQuestionByKey(key);
+    const organizationId = await getActiveOrganizationId();
+    const existing = await getQuestionByKey(organizationId, key);
     if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
     const force = new URL(request.url).searchParams.get("force") === "1";
-    const attempts = countAttempts(existing.id);
+    const attempts = await countAttempts(organizationId, existing.id);
     if (attempts > 0 && !force) {
       return NextResponse.json(
         {
@@ -58,13 +61,13 @@ export async function DELETE(request: Request, context: { params: Promise<{ key:
       );
     }
     if (force) {
-      const result = deleteQuestionForce(key);
+      const result = await deleteQuestionForce(organizationId, key);
       if (!result.deleted) {
         return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
       }
       return NextResponse.json({ ok: true, deletedAttempts: result.deletedAttempts });
     }
-    const result = deleteQuestion(key);
+    const result = await deleteQuestion(organizationId, key);
     if (!result.deleted) {
       return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
     }

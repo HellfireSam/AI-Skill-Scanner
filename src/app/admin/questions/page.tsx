@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFunctionBySlug, getLatestValidation, listFunctions, listQuestionSummaries, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 import { bandOf } from "@/lib/scoring";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 
@@ -13,15 +14,23 @@ export default async function QuestionLogPage({
 }) {
   const params = await searchParams;
   const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
-  const functions = listFunctions();
-  const selected = rawFilter ? getFunctionBySlug(rawFilter) : null;
+  const organizationId = await getActiveOrganizationId();
+  const functions = await listFunctions(organizationId);
+  const selected = rawFilter ? await getFunctionBySlug(organizationId, rawFilter) : null;
   const filter = selected?.slug ?? null;
 
-  const questions = listQuestions();
+  const questions = await listQuestions(organizationId);
   const readinessByKey = new Map(
-    questions.map((question) => [question.key, checkReadiness(question, getLatestValidation(question.id))]),
+    await Promise.all(
+      questions.map(async (question) => [
+        question.key,
+        checkReadiness(question, await getLatestValidation(organizationId, question.id)),
+      ] as const),
+    ),
   );
-  const summaries = listQuestionSummaries().filter((summary) => (filter ? summary.functionSlug === filter : true));
+  const summaries = (await listQuestionSummaries(organizationId)).filter((summary) =>
+    filter ? summary.functionSlug === filter : true,
+  );
   const activeQuestions = questions.filter((question) => !question.archived);
   const readyCount = activeQuestions.filter(
     (question) => readinessByKey.get(question.key)?.status === "ready",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts, getLatestValidation, getQuestionByKey, listFunctions } from "@/lib/repository";
 import { checkReadiness, pipelineGate } from "@/lib/readiness";
+import { getActiveOrganizationId } from "@/lib/tenancy";
 import { loadPipeline } from "@/lib/registry";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
@@ -23,14 +24,15 @@ const SECTION_LINKS = [
 
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const question = getQuestionByKey(key);
+  const organizationId = await getActiveOrganizationId();
+  const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 
-  const validation = getLatestValidation(question.id);
+  const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   const gate = pipelineGate(question);
-  const functions = listFunctions();
-  const attempts = countAttempts(question.id);
+  const functions = await listFunctions(organizationId);
+  const attempts = await countAttempts(organizationId, question.id);
   const correctCount = question.options.filter((option) => option.isCorrect).length;
   const { entry, error: pipelineError } = loadPipeline(question.key);
   const links = SECTION_LINKS.filter((link) => {

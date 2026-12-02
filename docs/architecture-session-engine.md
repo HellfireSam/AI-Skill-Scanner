@@ -1,15 +1,18 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The repository still contains the legacy single-turn MVP; the migration is specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The repository still contains the legacy single-turn evaluation path; the migration is specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
 | Area | Status |
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0018, implementation plan) | **Settled** |
-| Legacy MVP (SQLite, `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current code**, being replaced |
+| Legacy evaluation path (`POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
-| Session Engine, auth/tenancy, queue, conversation type, Submission, Employee View | **Not built yet** — see the plan |
+| Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; active Organization resolved in `src/lib/tenancy.ts` until Auth.js lands |
+| Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
+| Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
+| Session Engine, Auth.js login and route tenancy, object storage, conversation type, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 

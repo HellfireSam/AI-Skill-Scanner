@@ -1,0 +1,19 @@
+# Keep the image build reproducible and credential-free.
+# `COPY . .` runs in the builder stage: never let a local secret into a layer.
+node_modules/
+.next/
+out/
+storage/
+.cache/
+.git/
+.gitignore
+.dsh/
+.impeccable/
+docs/screenshots/
+*.tsbuildinfo
+.env
+.env.local
+.env*.local
+.DS_Store
+__pycache__/
+*.pyc

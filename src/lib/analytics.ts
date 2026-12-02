@@ -54,14 +54,19 @@ const DIMENSION_COLUMN: Record<Dimension, string> = {
   execution_time: "executionScore",
 };
 
-export function buildDashboard(filterSlug: string | null): DashboardData {
-  const allFunctions = listFunctions();
-  const employees = listEmployees();
-  const allFacts = listAttemptFacts();
+export async function buildDashboard(
+  organizationId: number,
+  filterSlug: string | null,
+): Promise<DashboardData> {
+  const [allFunctions, employees, allFacts] = await Promise.all([
+    listFunctions(organizationId),
+    listEmployees(organizationId),
+    listAttemptFacts(organizationId),
+  ]);
   const functions = filterSlug ? allFunctions.filter((fn) => fn.slug === filterSlug) : allFunctions;
   const visibleSlugs = new Set(functions.map((fn) => fn.slug));
   const facts = allFacts.filter((fact) => visibleSlugs.has(fact.functionSlug));
-  const employeesInScope = employees.filter((employee) => visibleSlugs.has(employee.function_slug));
+  const employeesInScope = employees.filter((employee) => visibleSlugs.has(employee.functionSlug));
 
   const summaries: FunctionSummary[] = functions.map((fn) => {
     const fnFacts = facts.filter((fact) => fact.functionSlug === fn.slug);
@@ -78,7 +83,7 @@ export function buildDashboard(filterSlug: string | null): DashboardData {
       slug: fn.slug,
       name: fn.name,
       attempts: fnFacts.length,
-      employees: employees.filter((employee) => employee.function_slug === fn.slug).length,
+      employees: employees.filter((employee) => employee.functionSlug === fn.slug).length,
       assessed,
       avgTotal: avg === null ? null : Math.round(avg * 10) / 10,
       bands,

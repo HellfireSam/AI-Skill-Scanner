@@ -1,4 +1,24 @@
-import { getDb } from "./db";
+/**
+ * Organization-scoped Postgres repository.
+ *
+ * Every read and write takes an `organizationId` and filters on it, so a route
+ * handler cannot accidentally read another tenant's data by forgetting a filter:
+ * the tenancy condition lives in the data access layer (ADR-0010). The active
+ * Organization is resolved once per request by `src/lib/tenancy.ts`.
+ */
+
+import { and, asc, avg, count, desc, eq, sql } from "drizzle-orm";
+import { getDb, type AppDatabase } from "./db/client";
+import {
+  attempts,
+  employees,
+  functions,
+  mcOptions,
+  organizations,
+  questions,
+  rubricFields,
+  validations,
+} from "./db/schema";
 import { sha256, stableStringify } from "./hash";
 import { slugify } from "./question-config";
 import type {
@@ -11,62 +31,26 @@ import type {
   ValidationRecord,
 } from "./types";
 
-interface FunctionRow {
+/** A Drizzle transaction from the app database, so helpers can run inside one. */
+type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Executor = AppDatabase | Transaction;
+
+export interface FunctionRecord {
   id: number;
+  organizationId: number;
   slug: string;
   name: string;
-  sort_order: number;
+  sortOrder: number;
 }
 
-interface QuestionRow {
+export interface EmployeeRecord {
   id: number;
-  key: string;
-  function_id: number;
-  title: string;
-  type: QuestionType;
-  statement: string;
-  desired_answer: string;
-  time_limit_seconds: number;
-  n_runs: number;
-  dimension_weights: string;
-  config_hash: string;
-  archived: number;
-  created_at: string;
-  updated_at: string;
-  function_slug: string;
-  function_name: string;
-}
-
-interface FieldRow {
-  id: number;
-  question_id: number;
-  key: string;
-  label: string;
-  description: string;
-  kind: RubricField["kind"];
-  target: number;
-  weight: number;
-  dimension: RubricField["dimension"];
-  sort_order: number;
-}
-
-interface OptionRow {
-  id: number;
-  question_id: number;
-  label: string;
-  text: string;
-  is_correct: number;
-  sort_order: number;
-}
-
-interface ValidationRow {
-  id: number;
-  question_id: number;
-  config_hash: string;
-  pipeline_hash: string;
-  passed: number;
-  results_json: string;
-  created_at: string;
+  name: string;
+  email: string;
+  functionId: number;
+  seniority: string;
+  functionSlug: string;
+  functionName: string;
 }
 
 export interface QuestionSummaryRow {
@@ -100,166 +84,288 @@ export interface AttemptFact {
   createdAt: string;
 }
 
-export function listFunctions(): FunctionRow[] {
-  return getDb()
-    .prepare("SELECT * FROM functions ORDER BY sort_order, id")
-    .all() as unknown as FunctionRow[];
+export async function listOrganizations(): Promise<{ id: number; slug: string; name: string }[]> {
+  const rows = await getDb()
+    .select({ id: organizations.id, slug: organizations.slug, name: organizations.name })
+    .from(organizations)
+    .orderBy(asc(organizations.id));
+  return rows;
 }
 
-export function getFunctionById(id: number): FunctionRow | null {
-  return (getDb().prepare("SELECT * FROM functions WHERE id = ?").get(id) as unknown as FunctionRow) ?? null;
+export async function listFunctions(organizationId: number): Promise<FunctionRecord[]> {
+  const rows = await getDb()
+    .select()
+    .from(functions)
+    .where(eq(functions.organizationId, organizationId))
+    .orderBy(asc(functions.sortOrder), asc(functions.id));
+  return rows.map((row) => ({
+    id: row.id,
+    organizationId: row.organizationId,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+  }));
 }
 
-export function getFunctionBySlug(slug: string): FunctionRow | null {
-  return (
-    (getDb().prepare("SELECT * FROM functions WHERE slug = ?").get(slug) as unknown as FunctionRow) ?? null
+export async function getFunctionById(organizationId: number, id: number): Promise<FunctionRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(functions)
+    .where(and(eq(functions.organizationId, organizationId), eq(functions.id, id)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+  };
+}
+
+export async function getFunctionBySlug(organizationId: number, slug: string): Promise<FunctionRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(functions)
+    .where(and(eq(functions.organizationId, organizationId), eq(functions.slug, slug)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+  };
+}
+
+export async function insertFunction(
+  organizationId: number,
+  slug: string,
+  name: string,
+  sortOrder: number,
+): Promise<number> {
+  const [row] = await getDb()
+    .insert(functions)
+    .values({ organizationId, slug, name, sortOrder })
+    .returning({ id: functions.id });
+  return row.id;
+}
+
+export async function listEmployees(organizationId: number): Promise<EmployeeRecord[]> {
+  const rows = await getDb()
+    .select({
+      id: employees.id,
+      name: employees.name,
+      email: employees.email,
+      functionId: employees.functionId,
+      seniority: employees.seniority,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+    })
+    .from(employees)
+    .innerJoin(functions, eq(functions.id, employees.functionId))
+    .where(eq(employees.organizationId, organizationId))
+    .orderBy(asc(functions.sortOrder), asc(employees.name));
+  return rows;
+}
+
+export async function insertEmployee(
+  organizationId: number,
+  name: string,
+  email: string,
+  functionId: number,
+  seniority: string,
+): Promise<number> {
+  const scopedFunction = await getFunctionById(organizationId, functionId);
+  if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  const [row] = await getDb()
+    .insert(employees)
+    .values({ organizationId, name, email, functionId, seniority })
+    .returning({ id: employees.id });
+  return row.id;
+}
+
+async function insertFields(executor: Executor, questionId: number, fields: RubricField[]): Promise<void> {
+  if (fields.length === 0) return;
+  await executor.insert(rubricFields).values(
+    fields.map((field, index) => ({
+      questionId,
+      key: field.key,
+      label: field.label,
+      description: field.description,
+      kind: field.kind,
+      target: field.target,
+      weight: field.weight,
+      dimension: field.dimension,
+      sortOrder: index,
+    })),
   );
 }
 
-export function insertFunction(slug: string, name: string, sortOrder: number): number {
-  const result = getDb()
-    .prepare("INSERT INTO functions (slug, name, sort_order) VALUES (?, ?, ?)")
-    .run(slug, name, sortOrder);
-  return Number(result.lastInsertRowid);
+async function insertOptions(
+  executor: Executor,
+  questionId: number,
+  options: { label: string; text: string; isCorrect: boolean }[],
+): Promise<void> {
+  if (options.length === 0) return;
+  await executor.insert(mcOptions).values(
+    options.map((option, index) => ({
+      questionId,
+      label: option.label,
+      text: option.text,
+      isCorrect: option.isCorrect,
+      sortOrder: index,
+    })),
+  );
 }
 
-export function listEmployees() {
-  return getDb()
-    .prepare(
-      "SELECT e.id, e.name, e.email, e.function_id, e.seniority, f.slug function_slug, f.name function_name FROM employees e JOIN functions f ON f.id = e.function_id ORDER BY f.sort_order, e.name",
-    )
-    .all() as unknown as {
-    id: number;
-    name: string;
-    email: string;
-    function_id: number;
-    seniority: string;
-    function_slug: string;
-    function_name: string;
-  }[];
-}
-
-export function insertEmployee(name: string, email: string, functionId: number, seniority: string): number {
-  const result = getDb()
-    .prepare("INSERT INTO employees (name, email, function_id, seniority) VALUES (?, ?, ?, ?)")
-    .run(name, email, functionId, seniority);
-  return Number(result.lastInsertRowid);
-}
-
-export function getFields(questionId: number): RubricField[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM rubric_fields WHERE question_id = ? ORDER BY sort_order, id")
-    .all(questionId) as unknown as FieldRow[];
+async function loadFields(questionId: number): Promise<RubricField[]> {
+  const rows = await getDb()
+    .select()
+    .from(rubricFields)
+    .where(eq(rubricFields.questionId, questionId))
+    .orderBy(asc(rubricFields.sortOrder), asc(rubricFields.id));
   return rows.map((row) => ({
     key: row.key,
     label: row.label,
     description: row.description,
-    kind: row.kind,
+    kind: row.kind as RubricField["kind"],
     target: row.target,
     weight: row.weight,
-    dimension: row.dimension,
-    sortOrder: row.sort_order,
+    dimension: row.dimension as RubricField["dimension"],
+    sortOrder: row.sortOrder,
   }));
 }
 
-export function getOptions(questionId: number): McOption[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM mc_options WHERE question_id = ? ORDER BY sort_order, id")
-    .all(questionId) as unknown as OptionRow[];
+async function loadOptions(questionId: number): Promise<McOption[]> {
+  const rows = await getDb()
+    .select()
+    .from(mcOptions)
+    .where(eq(mcOptions.questionId, questionId))
+    .orderBy(asc(mcOptions.sortOrder), asc(mcOptions.id));
   return rows.map((row) => ({
     id: row.id,
     label: row.label,
     text: row.text,
-    isCorrect: row.is_correct === 1,
-    sortOrder: row.sort_order,
+    isCorrect: row.isCorrect,
+    sortOrder: row.sortOrder,
   }));
 }
 
-function questionRowToRecord(row: QuestionRow): QuestionRecord {
+async function questionRowToRecord(
+  row: typeof questions.$inferSelect & { functionSlug: string; functionName: string },
+): Promise<QuestionRecord> {
   return {
     id: row.id,
     key: row.key,
-    functionId: row.function_id,
-    functionSlug: row.function_slug,
-    functionName: row.function_name,
+    functionId: row.functionId,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
     title: row.title,
-    type: row.type,
+    type: row.type as QuestionType,
     statement: row.statement,
-    desiredAnswer: row.desired_answer,
-    timeLimitSeconds: row.time_limit_seconds,
-    nRuns: row.n_runs,
-    dimensionWeights: JSON.parse(row.dimension_weights) as DimensionWeights,
-    configHash: row.config_hash,
-    archived: row.archived === 1,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    fields: getFields(row.id),
-    options: getOptions(row.id),
+    desiredAnswer: row.desiredAnswer,
+    timeLimitSeconds: row.timeLimitSeconds,
+    nRuns: row.nRuns,
+    dimensionWeights: JSON.parse(row.dimensionWeights) as DimensionWeights,
+    configHash: row.configHash,
+    archived: row.archived,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    fields: await loadFields(row.id),
+    options: await loadOptions(row.id),
   };
 }
 
-export function getQuestionByKey(key: string): QuestionRecord | null {
-  const row = getDb()
-    .prepare(
-      `SELECT q.*, f.slug AS function_slug, f.name AS function_name
-       FROM questions q JOIN functions f ON f.id = q.function_id
-       WHERE q.key = ?`,
-    )
-    .get(key) as unknown as QuestionRow | undefined;
+function selectQuestionWithFunction() {
+  return getDb()
+    .select({
+      id: questions.id,
+      organizationId: questions.organizationId,
+      key: questions.key,
+      functionId: questions.functionId,
+      title: questions.title,
+      type: questions.type,
+      statement: questions.statement,
+      desiredAnswer: questions.desiredAnswer,
+      timeLimitSeconds: questions.timeLimitSeconds,
+      nRuns: questions.nRuns,
+      dimensionWeights: questions.dimensionWeights,
+      configHash: questions.configHash,
+      archived: questions.archived,
+      createdAt: questions.createdAt,
+      updatedAt: questions.updatedAt,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+    })
+    .from(questions)
+    .innerJoin(functions, eq(functions.id, questions.functionId));
+}
+
+export async function getQuestionByKey(organizationId: number, key: string): Promise<QuestionRecord | null> {
+  const rows = await selectQuestionWithFunction()
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.key, key)))
+    .limit(1);
+  const row = rows[0];
   return row ? questionRowToRecord(row) : null;
 }
 
-export function listQuestions(): QuestionRecord[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT q.*, f.slug AS function_slug, f.name AS function_name
-       FROM questions q JOIN functions f ON f.id = q.function_id
-       ORDER BY f.sort_order, q.created_at`,
-    )
-    .all() as unknown as QuestionRow[];
-  return rows.map(questionRowToRecord);
+export async function listQuestions(organizationId: number): Promise<QuestionRecord[]> {
+  const rows = await selectQuestionWithFunction()
+    .where(eq(questions.organizationId, organizationId))
+    .orderBy(asc(functions.sortOrder), asc(questions.createdAt));
+  return Promise.all(rows.map(questionRowToRecord));
 }
 
-export function listQuestionSummaries(): QuestionSummaryRow[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT q.id, q.key, q.title, q.type, q.function_id, f.slug AS function_slug, f.name AS function_name,
-              q.time_limit_seconds, q.archived,
-              COUNT(a.id) AS attempts, AVG(a.weighted_total) AS avg_total,
-              (SELECT COUNT(*) FROM mc_options o WHERE o.question_id = q.id AND o.is_correct = 1) AS correct_count
-       FROM questions q
-       JOIN functions f ON f.id = q.function_id
-       LEFT JOIN attempts a ON a.question_id = q.id
-       GROUP BY q.id
-       ORDER BY f.sort_order, q.created_at`,
-    )
-    .all() as unknown as {
+export async function listQuestionSummaries(organizationId: number): Promise<QuestionSummaryRow[]> {
+  const result = await getDb().execute<{
     id: number;
     key: string;
     title: string;
     type: QuestionType;
-    function_id: number;
-    function_slug: string;
-    function_name: string;
-    time_limit_seconds: number;
-    archived: number;
+    functionId: number;
+    functionSlug: string;
+    functionName: string;
+    timeLimitSeconds: number;
+    archived: boolean;
     attempts: number;
-    avg_total: number | null;
-    correct_count: number;
-  }[];
-  return rows.map((row) => ({
+    avgTotal: number | null;
+    correctCount: number;
+  }>(sql`
+    SELECT q.id,
+           q.key,
+           q.title,
+           q.type,
+           q.function_id AS "functionId",
+           f.slug AS "functionSlug",
+           f.name AS "functionName",
+           q.time_limit_seconds AS "timeLimitSeconds",
+           q.archived,
+           COUNT(a.id)::int AS attempts,
+           AVG(a.weighted_total) AS "avgTotal",
+           (SELECT COUNT(*)::int FROM mc_options o WHERE o.question_id = q.id AND o.is_correct) AS "correctCount"
+    FROM questions q
+    JOIN functions f ON f.id = q.function_id
+    LEFT JOIN attempts a ON a.question_id = q.id
+    WHERE q.organization_id = ${organizationId}
+    GROUP BY q.id, f.id, f.sort_order, q.created_at
+    ORDER BY f.sort_order, q.created_at`);
+  return result.rows.map((row) => ({
     id: row.id,
     key: row.key,
     title: row.title,
     type: row.type,
-    functionId: row.function_id,
-    functionSlug: row.function_slug,
-    functionName: row.function_name,
-    timeLimitSeconds: row.time_limit_seconds,
-    archived: row.archived === 1,
-    attempts: row.attempts,
-    avgTotal: row.avg_total,
-    correctCount: Number(row.correct_count ?? 0),
+    functionId: row.functionId,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
+    timeLimitSeconds: row.timeLimitSeconds,
+    archived: row.archived,
+    attempts: Number(row.attempts ?? 0),
+    avgTotal: row.avgTotal === null ? null : Number(row.avgTotal),
+    correctCount: Number(row.correctCount ?? 0),
   }));
 }
 
@@ -302,26 +408,36 @@ export function computeConfigHash(record: {
   return sha256(stableStringify(payload));
 }
 
-export function refreshConfigHash(questionId: number): string {
-  const row = getDb()
-    .prepare(
-      `SELECT q.*, f.slug AS function_slug, f.name AS function_name
-       FROM questions q JOIN functions f ON f.id = q.function_id WHERE q.id = ?`,
-    )
-    .get(questionId) as unknown as QuestionRow;
-  const record = questionRowToRecord(row);
-  const hash = computeConfigHash(record);
-  getDb().prepare("UPDATE questions SET config_hash = ? WHERE id = ?").run(hash, questionId);
+export async function refreshConfigHash(organizationId: number, questionId: number): Promise<string> {
+  const question = await loadScopedQuestion(organizationId, questionId);
+  if (!question) throw new Error("Question not found in this Organization.");
+  const hash = computeConfigHash(question);
+  await getDb()
+    .update(questions)
+    .set({ configHash: hash })
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)));
   return hash;
 }
 
-export function generateUniqueKey(title: string): string {
+async function loadScopedQuestion(organizationId: number, questionId: number): Promise<QuestionRecord | null> {
+  const rows = await selectQuestionWithFunction()
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)))
+    .limit(1);
+  const row = rows[0];
+  return row ? questionRowToRecord(row) : null;
+}
+
+/** Question keys are globally unique (they link to developer-owned material). */
+async function questionKeyExists(key: string): Promise<boolean> {
+  const rows = await getDb().select({ id: questions.id }).from(questions).where(eq(questions.key, key)).limit(1);
+  return rows.length > 0;
+}
+
+export async function generateUniqueKey(title: string): Promise<string> {
   const base = slugify(title);
   let candidate = base;
   let n = 2;
-  const exists = (key: string) =>
-    getDb().prepare("SELECT 1 FROM questions WHERE key = ?").get(key) !== undefined;
-  while (exists(candidate)) {
+  while (await questionKeyExists(candidate)) {
     candidate = `${base}-${n}`;
     n += 1;
   }
@@ -342,183 +458,194 @@ export interface QuestionWriteInput {
   options?: { label: string; text: string; isCorrect: boolean }[];
 }
 
-export function createQuestion(input: QuestionWriteInput): QuestionRecord {
+export async function createQuestion(
+  organizationId: number,
+  input: QuestionWriteInput,
+): Promise<QuestionRecord> {
+  const scopedFunction = await getFunctionById(organizationId, input.functionId);
+  if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  const key = input.key && input.key.trim() ? input.key.trim() : await generateUniqueKey(input.title);
+  if (await questionKeyExists(key)) {
+    throw new Error(`Question key "${key}" already exists.`);
+  }
   const now = new Date().toISOString();
-  const key = input.key && input.key.trim() ? input.key.trim() : generateUniqueKey(input.title);
-  const existing = getDb().prepare("SELECT 1 FROM questions WHERE key = ?").get(key);
-  if (existing) throw new Error(`Question key "${key}" already exists.`);
-  const result = getDb()
-    .prepare(
-      `INSERT INTO questions
-        (key, function_id, title, type, statement, desired_answer, time_limit_seconds, n_runs, dimension_weights, config_hash, archived, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, ?)`,
-    )
-    .run(
-      key,
-      input.functionId,
-      input.title,
-      input.type,
-      input.statement,
-      input.desiredAnswer,
-      input.timeLimitSeconds,
-      input.nRuns,
-      JSON.stringify(input.dimensionWeights),
-      now,
-      now,
-    );
-  const questionId = Number(result.lastInsertRowid);
-  writeFields(questionId, input.fields);
-  writeOptions(questionId, input.options ?? []);
-  refreshConfigHash(questionId);
-  const created = getQuestionByKey(key);
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(questions)
+      .values({
+        organizationId,
+        key,
+        functionId: input.functionId,
+        title: input.title,
+        type: input.type,
+        statement: input.statement,
+        desiredAnswer: input.desiredAnswer,
+        timeLimitSeconds: input.timeLimitSeconds,
+        nRuns: input.nRuns,
+        dimensionWeights: JSON.stringify(input.dimensionWeights),
+        configHash: "",
+        archived: false,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: questions.id });
+    await insertFields(tx, row.id, input.fields);
+    await insertOptions(tx, row.id, input.options ?? []);
+  });
+  const created = await getQuestionByKey(organizationId, key);
   if (!created) throw new Error("Failed to create question");
-  return created;
+  const hash = await refreshConfigHash(organizationId, created.id);
+  return { ...created, configHash: hash };
 }
 
-function writeFields(questionId: number, fields: RubricField[]): void {
-  getDb().prepare("DELETE FROM rubric_fields WHERE question_id = ?").run(questionId);
-  const stmt = getDb().prepare(
-    `INSERT INTO rubric_fields (question_id, key, label, description, kind, target, weight, dimension, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  fields.forEach((field, index) => {
-    stmt.run(
-      questionId,
-      field.key,
-      field.label,
-      field.description,
-      field.kind,
-      field.target,
-      field.weight,
-      field.dimension,
-      index,
-    );
-  });
-}
-
-function writeOptions(
-  questionId: number,
-  options: { label: string; text: string; isCorrect: boolean }[],
-): void {
-  getDb().prepare("DELETE FROM mc_options WHERE question_id = ?").run(questionId);
-  const stmt = getDb().prepare(
-    "INSERT INTO mc_options (question_id, label, text, is_correct, sort_order) VALUES (?, ?, ?, ?, ?)",
-  );
-  options.forEach((option, index) => {
-    stmt.run(questionId, option.label, option.text, option.isCorrect ? 1 : 0, index);
-  });
-}
-
-export function updateQuestion(
+export async function updateQuestion(
+  organizationId: number,
   key: string,
   patch: Partial<QuestionWriteInput> & { archived?: boolean },
-): QuestionRecord {
-  const existing = getQuestionByKey(key);
+): Promise<QuestionRecord> {
+  const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new Error(`Question ${key} not found`);
+  if (patch.functionId !== undefined) {
+    const scopedFunction = await getFunctionById(organizationId, patch.functionId);
+    if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  }
   const now = new Date().toISOString();
-  getDb()
-    .prepare(
-      `UPDATE questions SET
-        function_id = ?, title = ?, type = ?, statement = ?, desired_answer = ?,
-        time_limit_seconds = ?, n_runs = ?, dimension_weights = ?, archived = ?, updated_at = ?
-       WHERE id = ?`,
-    )
-    .run(
-      patch.functionId ?? existing.functionId,
-      patch.title ?? existing.title,
-      patch.type ?? existing.type,
-      patch.statement ?? existing.statement,
-      patch.desiredAnswer ?? existing.desiredAnswer,
-      patch.timeLimitSeconds ?? existing.timeLimitSeconds,
-      patch.nRuns ?? existing.nRuns,
-      JSON.stringify(patch.dimensionWeights ?? existing.dimensionWeights),
-      (patch.archived ?? existing.archived) ? 1 : 0,
-      now,
-      existing.id,
-    );
-  if (patch.fields) writeFields(existing.id, patch.fields);
-  if (patch.options) writeOptions(existing.id, patch.options);
-  refreshConfigHash(existing.id);
-  const updated = getQuestionByKey(key);
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(questions)
+      .set({
+        functionId: patch.functionId ?? existing.functionId,
+        title: patch.title ?? existing.title,
+        type: patch.type ?? existing.type,
+        statement: patch.statement ?? existing.statement,
+        desiredAnswer: patch.desiredAnswer ?? existing.desiredAnswer,
+        timeLimitSeconds: patch.timeLimitSeconds ?? existing.timeLimitSeconds,
+        nRuns: patch.nRuns ?? existing.nRuns,
+        dimensionWeights: JSON.stringify(patch.dimensionWeights ?? existing.dimensionWeights),
+        archived: patch.archived ?? existing.archived,
+        updatedAt: now,
+      })
+      .where(and(eq(questions.organizationId, organizationId), eq(questions.id, existing.id)));
+    if (patch.fields) {
+      await tx.delete(rubricFields).where(eq(rubricFields.questionId, existing.id));
+      await insertFields(tx, existing.id, patch.fields);
+    }
+    if (patch.options) {
+      await tx.delete(mcOptions).where(eq(mcOptions.questionId, existing.id));
+      await insertOptions(tx, existing.id, patch.options);
+    }
+  });
+  const hash = await refreshConfigHash(organizationId, existing.id);
+  const updated = await getQuestionByKey(organizationId, key);
   if (!updated) throw new Error("Failed to update question");
-  return updated;
+  return { ...updated, configHash: hash };
 }
 
-export function deleteQuestion(key: string): { deleted: boolean; reason?: string } {
-  const question = getQuestionByKey(key);
+export async function deleteQuestion(
+  organizationId: number,
+  key: string,
+): Promise<{ deleted: boolean; reason?: string }> {
+  const question = await getQuestionByKey(organizationId, key);
   if (!question) return { deleted: false, reason: "Question not found." };
-  const attempts = countAttempts(question.id);
+  const attempts = await countAttempts(organizationId, question.id);
   if (attempts > 0) {
     return { deleted: false, reason: "Question has recorded attempts and can only be archived." };
   }
-  getDb().prepare("DELETE FROM questions WHERE id = ?").run(question.id);
+  await getDb()
+    .delete(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, question.id)));
   return { deleted: true };
 }
 
-export function deleteQuestionForce(key: string): { deleted: boolean; deletedAttempts: number; reason?: string } {
-  const question = getQuestionByKey(key);
+export async function deleteQuestionForce(
+  organizationId: number,
+  key: string,
+): Promise<{ deleted: boolean; deletedAttempts: number; reason?: string }> {
+  const question = await getQuestionByKey(organizationId, key);
   if (!question) return { deleted: false, deletedAttempts: 0, reason: "Question not found." };
-  const attempts = countAttempts(question.id);
+  const attemptCount = await countAttempts(organizationId, question.id);
   const db = getDb();
-  db.exec("BEGIN");
   try {
-    db.prepare("DELETE FROM attempts WHERE question_id = ?").run(question.id);
-    db.prepare("DELETE FROM questions WHERE id = ?").run(question.id);
-    db.exec("COMMIT");
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(attempts)
+        .where(and(eq(attempts.organizationId, organizationId), eq(attempts.questionId, question.id)));
+      await tx
+        .delete(questions)
+        .where(and(eq(questions.organizationId, organizationId), eq(questions.id, question.id)));
+    });
   } catch (error) {
-    db.exec("ROLLBACK");
     return { deleted: false, deletedAttempts: 0, reason: (error as Error).message };
   }
-  return { deleted: true, deletedAttempts: attempts };
+  return { deleted: true, deletedAttempts: attemptCount };
 }
 
-export function countAttempts(questionId: number): number {
-  const row = getDb()
-    .prepare("SELECT COUNT(*) AS c FROM attempts WHERE question_id = ?")
-    .get(questionId) as unknown as { c: number };
-  return Number(row.c);
+export async function countAttempts(organizationId: number, questionId: number): Promise<number> {
+  const [row] = await getDb()
+    .select({ value: count() })
+    .from(attempts)
+    .innerJoin(questions, eq(questions.id, attempts.questionId))
+    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId), eq(attempts.questionId, questionId)));
+  return Number(row?.value ?? 0);
 }
 
-export function getLatestValidation(questionId: number): ValidationRecord | null {
-  const row = getDb()
-    .prepare("SELECT * FROM validations WHERE question_id = ? ORDER BY id DESC LIMIT 1")
-    .get(questionId) as unknown as ValidationRow | undefined;
+export async function getLatestValidation(
+  organizationId: number,
+  questionId: number,
+): Promise<ValidationRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(validations)
+    .where(and(eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)))
+    .orderBy(desc(validations.id))
+    .limit(1);
+  const row = rows[0];
   if (!row) return null;
   return {
     id: row.id,
-    questionId: row.question_id,
-    configHash: row.config_hash,
-    pipelineHash: row.pipeline_hash,
-    passed: row.passed === 1,
-    results: JSON.parse(row.results_json) as ValidationCaseResult[],
-    createdAt: row.created_at,
+    questionId: row.questionId,
+    configHash: row.configHash,
+    pipelineHash: row.pipelineHash,
+    passed: row.passed,
+    results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
+    createdAt: row.createdAt,
   };
 }
 
-export function insertValidation(input: {
-  questionId: number;
-  configHash: string;
-  pipelineHash: string;
-  passed: boolean;
-  results: ValidationCaseResult[];
-  createdAt?: string;
-}): ValidationRecord {
+export async function insertValidation(
+  organizationId: number,
+  input: {
+    questionId: number;
+    configHash: string;
+    pipelineHash: string;
+    passed: boolean;
+    results: ValidationCaseResult[];
+    createdAt?: string;
+  },
+): Promise<ValidationRecord> {
+  const [question] = await getDb()
+    .select({ id: questions.id })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, input.questionId)))
+    .limit(1);
+  if (!question) throw new Error("Question not found in this Organization.");
   const createdAt = input.createdAt ?? new Date().toISOString();
-  const result = getDb()
-    .prepare(
-      `INSERT INTO validations (question_id, config_hash, pipeline_hash, passed, results_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      input.questionId,
-      input.configHash,
-      input.pipelineHash,
-      input.passed ? 1 : 0,
-      JSON.stringify(input.results),
+  const [row] = await getDb()
+    .insert(validations)
+    .values({
+      organizationId,
+      questionId: input.questionId,
+      configHash: input.configHash,
+      pipelineHash: input.pipelineHash,
+      passed: input.passed,
+      resultsJson: JSON.stringify(input.results),
       createdAt,
-    );
+    })
+    .returning({ id: validations.id });
   return {
-    id: Number(result.lastInsertRowid),
+    id: row.id,
     questionId: input.questionId,
     configHash: input.configHash,
     pipelineHash: input.pipelineHash,
@@ -528,106 +655,144 @@ export function insertValidation(input: {
   };
 }
 
-export function insertAttempt(input: {
-  questionId: number;
-  employeeId: number;
-  promptText: string | null;
-  selectedOptions: number[] | null;
-  agentOutput: string | null;
-  result: unknown;
-  rubricSnapshot: unknown;
-  weightedTotal: number;
-  outputScore: number | null;
-  promptScore: number | null;
-  tokenScore: number | null;
-  timeScore: number | null;
-  executionScore: number | null;
-  createdAt?: string;
-}): number {
+export async function insertAttempt(
+  organizationId: number,
+  input: {
+    questionId: number;
+    employeeId: number;
+    promptText: string | null;
+    selectedOptions: number[] | null;
+    agentOutput: string | null;
+    result: unknown;
+    rubricSnapshot: unknown;
+    weightedTotal: number;
+    outputScore: number | null;
+    promptScore: number | null;
+    tokenScore: number | null;
+    timeScore: number | null;
+    executionScore: number | null;
+    createdAt?: string;
+  },
+): Promise<number> {
+  const [question] = await getDb()
+    .select({ id: questions.id })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, input.questionId)))
+    .limit(1);
+  if (!question) throw new Error("Question not found in this Organization.");
+  const [employee] = await getDb()
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.organizationId, organizationId), eq(employees.id, input.employeeId)))
+    .limit(1);
+  if (!employee) throw new Error("Employee not found in this Organization.");
   const createdAt = input.createdAt ?? new Date().toISOString();
-  const result = getDb()
-    .prepare(
-      `INSERT INTO attempts
-        (question_id, employee_id, prompt_text, selected_options, agent_output, result_json, rubric_snapshot,
-         weighted_total, output_score, prompt_score, token_score, time_score, execution_score, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      input.questionId,
-      input.employeeId,
-      input.promptText,
-      input.selectedOptions ? JSON.stringify(input.selectedOptions) : null,
-      input.agentOutput,
-      JSON.stringify(input.result),
-      JSON.stringify(input.rubricSnapshot),
-      input.weightedTotal,
-      input.outputScore,
-      input.promptScore,
-      input.tokenScore,
-      input.timeScore,
-      input.executionScore,
+  const [row] = await getDb()
+    .insert(attempts)
+    .values({
+      organizationId,
+      questionId: input.questionId,
+      employeeId: input.employeeId,
+      promptText: input.promptText,
+      selectedOptions: input.selectedOptions ? JSON.stringify(input.selectedOptions) : null,
+      agentOutput: input.agentOutput,
+      resultJson: JSON.stringify(input.result),
+      rubricSnapshot: JSON.stringify(input.rubricSnapshot),
+      weightedTotal: input.weightedTotal,
+      outputScore: input.outputScore,
+      promptScore: input.promptScore,
+      tokenScore: input.tokenScore,
+      timeScore: input.timeScore,
+      executionScore: input.executionScore,
       createdAt,
-    );
-  return Number(result.lastInsertRowid);
+    })
+    .returning({ id: attempts.id });
+  return row.id;
 }
 
-export function listAttemptFacts(): AttemptFact[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT f.slug AS function_slug, f.name AS function_name, a.employee_id, q.key AS question_key,
-              q.title AS question_title, q.type, a.weighted_total, a.output_score, a.prompt_score,
-              a.token_score, a.time_score, a.execution_score, a.created_at
-       FROM attempts a
-       JOIN questions q ON q.id = a.question_id
-       JOIN functions f ON f.id = q.function_id
-       ORDER BY a.created_at`,
-    )
-    .all() as unknown as {
-    function_slug: string;
-    function_name: string;
-    employee_id: number;
-    question_key: string;
-    question_title: string;
-    type: QuestionType;
-    weighted_total: number;
-    output_score: number | null;
-    prompt_score: number | null;
-    token_score: number | null;
-    time_score: number | null;
-    execution_score: number | null;
-    created_at: string;
-  }[];
+export async function listAttemptFacts(organizationId: number): Promise<AttemptFact[]> {
+  const rows = await getDb()
+    .select({
+      functionSlug: functions.slug,
+      functionName: functions.name,
+      employeeId: attempts.employeeId,
+      questionKey: questions.key,
+      questionTitle: questions.title,
+      type: questions.type,
+      weightedTotal: attempts.weightedTotal,
+      outputScore: attempts.outputScore,
+      promptScore: attempts.promptScore,
+      tokenScore: attempts.tokenScore,
+      timeScore: attempts.timeScore,
+      executionScore: attempts.executionScore,
+      createdAt: attempts.createdAt,
+    })
+    .from(attempts)
+    .innerJoin(questions, eq(questions.id, attempts.questionId))
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
+    .orderBy(asc(attempts.createdAt));
   return rows.map((row) => ({
-    functionSlug: row.function_slug,
-    functionName: row.function_name,
-    employeeId: row.employee_id,
-    questionKey: row.question_key,
-    questionTitle: row.question_title,
-    type: row.type,
-    weightedTotal: row.weighted_total,
-    outputScore: row.output_score,
-    promptScore: row.prompt_score,
-    tokenScore: row.token_score,
-    timeScore: row.time_score,
-    executionScore: row.execution_score,
-    createdAt: row.created_at,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
+    employeeId: row.employeeId,
+    questionKey: row.questionKey,
+    questionTitle: row.questionTitle,
+    type: row.type as QuestionType,
+    weightedTotal: row.weightedTotal,
+    outputScore: row.outputScore,
+    promptScore: row.promptScore,
+    tokenScore: row.tokenScore,
+    timeScore: row.timeScore,
+    executionScore: row.executionScore,
+    createdAt: row.createdAt,
   }));
 }
 
-export function getAttemptById(id: number): unknown | null {
-  const row = getDb().prepare("SELECT result_json FROM attempts WHERE id = ?").get(id) as unknown as
-    | { result_json: string }
-    | undefined;
-  return row ? JSON.parse(row.result_json) : null;
+export async function getAttemptById(organizationId: number, id: number): Promise<unknown | null> {
+  const rows = await getDb()
+    .select({ resultJson: attempts.resultJson })
+    .from(attempts)
+    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.id, id)))
+    .limit(1);
+  const row = rows[0];
+  return row ? JSON.parse(row.resultJson) : null;
 }
 
-export function counts(): { functions: number; employees: number; questions: number; attempts: number } {
-  const query = (table: string) =>
-    Number((getDb().prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as unknown as { c: number }).c);
+export async function averageWeightedTotal(organizationId: number): Promise<number | null> {
+  const [row] = await getDb()
+    .select({ value: avg(attempts.weightedTotal) })
+    .from(attempts)
+    .where(eq(attempts.organizationId, organizationId));
+  const value = row?.value;
+  return value === null || value === undefined ? null : Number(value);
+}
+
+export async function counts(
+  organizationId: number,
+): Promise<{ functions: number; employees: number; questions: number; attempts: number }> {
+  const [functionCount, employeeCount, questionCount, attemptCount] = await Promise.all([
+    getDb()
+      .select({ value: count() })
+      .from(functions)
+      .where(eq(functions.organizationId, organizationId)),
+    getDb()
+      .select({ value: count() })
+      .from(employees)
+      .where(eq(employees.organizationId, organizationId)),
+    getDb()
+      .select({ value: count() })
+      .from(questions)
+      .where(eq(questions.organizationId, organizationId)),
+    getDb()
+      .select({ value: count() })
+      .from(attempts)
+      .where(eq(attempts.organizationId, organizationId)),
+  ]);
   return {
-    functions: query("functions"),
-    employees: query("employees"),
-    questions: query("questions"),
-    attempts: query("attempts"),
+    functions: Number(functionCount[0]?.value ?? 0),
+    employees: Number(employeeCount[0]?.value ?? 0),
+    questions: Number(questionCount[0]?.value ?? 0),
+    attempts: Number(attemptCount[0]?.value ?? 0),
   };
 }
