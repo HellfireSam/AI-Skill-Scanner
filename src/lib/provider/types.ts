@@ -12,6 +12,8 @@ export type ProviderRole = "system" | "user" | "assistant" | "tool";
 
 export type ProviderContentPart =
   | { type: "text"; text: string }
+  // Images map to the provider format now as the Phase 4 files-in seam; the
+  // `imagesIn` capability stays off for the pilot.
   | { type: "image_url"; imageUrl: string };
 
 export interface ProviderMessage {

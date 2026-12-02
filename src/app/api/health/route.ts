@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { checkDatabase } from "@/lib/db/client";
 import { ConfigError, loadServerConfig } from "@/lib/db/config";
+import { createLogger } from "@/lib/logging";
 
 export const dynamic = "force-dynamic";
+
+const logger = createLogger({ component: "web", route: "health" });
 
 /**
  * Readiness endpoint for the web container. It validates boot configuration and
@@ -14,7 +17,7 @@ export async function GET(): Promise<NextResponse> {
     loadServerConfig();
   } catch (error) {
     if (error instanceof ConfigError) {
-      console.error(`Health check: ${error.message}`);
+      logger.error("health check rejected invalid configuration", { error });
       return NextResponse.json(
         { status: "error", database: "unknown", message: "Server configuration is invalid." },
         { status: 500 },
@@ -25,7 +28,7 @@ export async function GET(): Promise<NextResponse> {
 
   const database = await checkDatabase();
   if (!database.ok) {
-    console.error(`Health check: database unreachable (${database.error ?? "unknown error"}).`);
+    logger.error("health check found the database unreachable", { error: database.error });
     return NextResponse.json(
       { status: "degraded", database: "down", message: "Database is unreachable." },
       { status: 503 },

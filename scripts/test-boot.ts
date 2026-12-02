@@ -38,6 +38,24 @@ interface ServerProcess {
   output: () => string;
 }
 
+function startWebWrapper(port: number, env: NodeJS.ProcessEnv): ServerProcess {
+  // The pilot's web container runs `scripts/web.ts` (structured logs + graceful
+  // shutdown) through the repo's own tsx, mirroring the compose command.
+  const tsxCli = path.join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
+  const child = spawn(process.execPath, [tsxCli, "scripts/web.ts"], {
+    env: { ...env, PORT: String(port) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  child.stderr?.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  return { child, output: () => output };
+}
+
 function startServer(port: number, env: NodeJS.ProcessEnv): ServerProcess {
   // Run the local Next CLI with the current Node binary: no npx wrapper process,
   // so SIGTERM reaches the server and the child's exit code is meaningful.
@@ -112,6 +130,7 @@ async function main(): Promise<boolean> {
   const basePort = 3200 + (process.pid % 500);
   const goodPort = basePort;
   const badPort = basePort + 1;
+  const wrapperPort = basePort + 2;
 
   console.log("healthy boot");
   const good = startServer(goodPort, process.env);
@@ -122,6 +141,20 @@ async function main(): Promise<boolean> {
     assert(body.status === "ok" && body.database === "up", "the health body reports status ok and database up");
   } finally {
     await stopServer(good);
+  }
+
+  console.log("web wrapper: structured logs and graceful shutdown");
+  const wrapper = startWebWrapper(wrapperPort, process.env);
+  try {
+    const response = await pollHealth(wrapperPort, wrapper, 90_000);
+    assert(response.status === 200, "the web wrapper serves /api/health");
+    wrapper.child.kill("SIGTERM");
+    const exitCode = await waitForExit(wrapper.child, 20_000);
+    assert(exitCode === 0, "the web wrapper exits 0 on SIGTERM");
+    assert(/web stopped/.test(wrapper.output()), "the web wrapper logs a structured shutdown line");
+    assert(/"level":"info"/.test(wrapper.output()), "web lifecycle logs are structured JSON");
+  } finally {
+    await stopServer(wrapper);
   }
 
   console.log("invalid configuration aborts boot");

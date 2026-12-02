@@ -17,7 +17,7 @@ A real employee can log in, take a Conversation Question end-to-end — multi-tu
 | **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
 | **G6 — no legacy path** | `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol are deleted; typecheck, lint and production build are green. |
 
-CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests, the Postgres persistence suites, the queue integration test, the provider contract tests and a container image build. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
+CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests, the Postgres persistence suites, the queue integration test, the provider contract tests, and a job that builds the container image and boots the compose stack to its health checks. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
 
 ## Workstreams
 
@@ -35,7 +35,7 @@ CI (GitHub Actions) runs the currently-built gates on every pull request: typech
 
 ### Phase 0 — Design lockdown (this change)
 
-**Deliverables:** this plan, the architecture doc, ADRs 0008–0018, updated `CONTEXT.md`, and a rewritten documentation set with a status table and no stale statements. Legacy documentation is preserved in git history.
+**Deliverables:** this plan, the architecture doc, ADRs 0008–0019, updated `CONTEXT.md`, and a rewritten documentation set with a status table and no stale statements. Legacy documentation is preserved in git history.
 **Exit:** the decisions above are approved; no code changed.
 
 ### Phase 1 — Foundations

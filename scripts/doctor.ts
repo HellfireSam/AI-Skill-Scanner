@@ -8,6 +8,7 @@
  * It never prints the API key and never creates or modifies the database.
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -25,6 +26,9 @@ interface Check {
   label: string;
   detail: string;
 }
+
+/** Fingerprint of the legacy key that shipped in the pre-migration working tree. */
+const EXPOSED_LEGACY_KEY_SHA256 = "25661b7d8d1676ea05056a431f4e0ebef9e2d761558862996f0a7f701bb4d58f";
 
 const checks: Check[] = [];
 
@@ -65,12 +69,28 @@ async function main(): Promise<void> {
   });
 
   const llm = getLlmConfig();
+  const apiKey = llm.apiKey.trim();
   add({
-    ok: llm.apiKey.trim().length > 0,
-    blocking: true,
+    ok: apiKey.length > 0,
+    blocking: false,
     label: "Model API key",
-    detail: llm.apiKey.trim().length > 0 ? `configured (${llm.model} @ ${llm.baseUrl})` : "LLM_API_KEY is empty",
+    detail:
+      apiKey.length > 0
+        ? `configured (${llm.model} @ ${llm.baseUrl})`
+        : "not configured — live agent calls are unavailable, but the offline demo, seed and tests need no key",
   });
+  if (apiKey.length > 0) {
+    const fingerprint = crypto.createHash("sha256").update(apiKey).digest("hex");
+    const usesExposedKey = fingerprint === EXPOSED_LEGACY_KEY_SHA256;
+    add({
+      ok: !usesExposedKey,
+      blocking: true,
+      label: "Provider key rotation",
+      detail: usesExposedKey
+        ? "the known-exposed legacy LLM_API_KEY is still configured — rotate it in the provider console and use the new key from the secret store"
+        : "the known-exposed legacy key is not in use",
+    });
+  }
 
   let postgresConfigured = false;
   let postgresConfigDetail = "";

@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0018, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
 | Legacy evaluation path (`POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; active Organization resolved in `src/lib/tenancy.ts` until Auth.js lands |
@@ -27,7 +27,7 @@ Session Engine (TypeScript domain layer)
   - QuestionStrategy per type: start / handleUserTurn / finalize
   - Guardrail chain: pre-call, post-call
   - Event store (append) + projections (same transaction)
-  - Provider Adapter -> OpenAI-compatible endpoint (AI SDK core)
+  - Provider Adapter -> OpenAI-compatible endpoint (thin fetch adapter, ADR-0019)
       |
 pg-boss job queue --> Node workers (upload scan/extraction) --> Python judge worker
       |
@@ -119,12 +119,12 @@ Rules: every examinee on the same question version runs the identical harness; t
 
 ## 8. Provider adapter
 
-One provider-specific component, built on the Vercel AI SDK core behind a thin wrapper of our own. It:
+One provider-specific component, a thin adapter over the OpenAI-compatible chat-completions API implemented directly on `fetch` (ADR-0019). It:
 
 1. maps a provider-neutral request (system prompt, turn path, attachments, tools, settings) to the provider format;
 2. normalises streaming into one event stream (token, tool-call start/end, done, error);
 3. maps responses and usage back into internal types;
-4. handles capability gaps (text extraction for models without native file input);
+4. maps attachments (text and image parts) into the provider format; native text extraction for models without file input is Phase 4 work;
 5. runs the tool loop with a maximum step count;
 6. applies retries, timeouts and rate-limit handling, logging each failure.
 

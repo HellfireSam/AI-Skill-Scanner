@@ -1,8 +1,9 @@
 # Deployment and operations (pilot)
 
-The pilot runs as **one image, two long-lived processes** — `web` (Next.js) and
-`worker` (pg-boss jobs) — against Postgres. It is deliberately not serverless:
-SSE and background judging need processes that stay up.
+The pilot runs as **one image, two long-lived processes** — `web` (Next.js, via
+`scripts/web.ts`) and `worker` (pg-boss jobs, via `scripts/worker.ts`) — against
+Postgres. It is deliberately not serverless: SSE and background judging need
+processes that stay up.
 
 ```
 postgres 16  ←  migrate (one-shot, versioned Drizzle migrations)
@@ -38,9 +39,11 @@ npm run worker    # second terminal, worker + queue health on 3101
 
 ## Configuration and secrets
 
-All configuration is validated at boot (`src/lib/db/config.ts`); a missing or
-malformed `DATABASE_URL` aborts the process with a readable error and never echoes
-the password.
+Server configuration is validated at boot (`src/lib/db/config.ts`): a missing or
+malformed `DATABASE_URL`, an unknown `LOG_LEVEL` or an invalid `WORKER_HEALTH_PORT`
+aborts the process with a readable error and never echoes a secret. Provider mode
+is validated when the provider is created, so a mistyped `PFE_PROVIDER_MODE` fails
+loudly instead of silently falling back to live network calls.
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -48,6 +51,8 @@ the password.
 | `DATABASE_POOL_MAX` | App connection pool size | `10` |
 | `LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` |
 | `WORKER_HEALTH_PORT` | Worker health probe port | `3101` |
+| `PFE_PROVIDER_MODE` | `live` (default) or `fixture`; a mistyped value fails loudly | `live` |
+| `PROVIDER_FIXTURES_DIR` | Recorded provider bundle directory in fixture mode | `data/provider-fixtures` |
 | `LLM_BASE_URL` / `LLM_MODEL` | OpenAI-compatible provider | DeepSeek `deepseek-flash` |
 | `LLM_API_KEY` | Provider key — **secret store only** | — |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
@@ -59,9 +64,16 @@ JSON with credential-shaped fields redacted (`src/lib/logging.ts`), so a key can
 leak into the log store through our own log calls.
 
 > **Rotate the exposed key.** The legacy `LLM_API_KEY` in the pre-migration working
-> tree is considered exposed ([HANDOFF.md](../HANDOFF.md)). Rotate it in the
-> provider console, then set the replacement only in the platform secret store. The
-> pilot may not store real employee data until the retention policy exists
+> tree is considered exposed ([HANDOFF.md](../HANDOFF.md)). The exposed value has
+> been removed from this working tree, and `npm run doctor` fails if the known
+> exposed key fingerprint is still configured. To rotate:
+>
+> 1. Revoke/rotate the key in the provider console.
+> 2. Store the new key in the platform secret store and inject it as
+>    `LLM_API_KEY`; never commit it or bake it into the image.
+> 3. Restart web and worker and confirm `npm run doctor` passes.
+>
+> The pilot may not store real employee data until the retention policy exists
 > (ADR-0018); this deployment is internal-only.
 
 ## Migrations
@@ -92,8 +104,10 @@ Never edit a migration that has shipped; add a new one.
 
 On `SIGTERM`/`SIGINT` the worker stops accepting jobs, waits for the in-flight batch
 (`boss.stop({ graceful: true })`), closes the queue pool and the app pool, and exits
-`0`. A 20-second hard deadline protects a rollout from a hung job. The web process
-uses Next.js's normal shutdown.
+`0`. The web process (`scripts/web.ts`) stops accepting connections, drains
+in-flight requests, closes the Postgres pool and exits `0`. Both have a 20-second
+hard deadline so a rollout cannot hang on one process. `npm run web` and
+`npm run worker` run the same wrappers on the host.
 
 ## Queue operations
 
@@ -115,5 +129,7 @@ database (or pre-create the `pgboss` schema) in a locked-down deployment.
 ## CI
 
 `.github/workflows/ci.yml` runs typecheck, lint, the G1/G2 gates, the production
-build, the Postgres persistence suites, the queue integration test and a container
-image build guard. Nothing needs a provider key or the public network.
+build, the Postgres persistence suites, the queue integration test and the
+provider contract tests, then a second job that builds the image, boots this
+compose stack, waits for the web (`/api/health`) and worker (`/health`) probes and
+tears it down. Nothing needs a provider key or the public network.

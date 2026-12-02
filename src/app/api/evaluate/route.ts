@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { getQuestionByKey } from "@/lib/repository";
 import { getActiveOrganizationId } from "@/lib/tenancy";
 import { EvaluationError, evaluateQuestion } from "@/lib/evaluation";
+import { createLogger } from "@/lib/logging";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
+
+const logger = createLogger({ component: "web", route: "evaluate" });
 
 interface EvaluateBody {
   questionKey?: unknown;
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
         error.code === "NOT_READY" ? 409 : error.code === "INVALID_INPUT" ? 422 : 502;
       return NextResponse.json({ ok: false, error: error.message, code: error.code }, { status });
     }
+    logger.error("evaluation failed", { error });
     return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
   }
 }

@@ -22,11 +22,13 @@ import { loadServerConfig } from "../src/lib/db/config";
 import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 
-const logger = createLogger({ component: "worker" });
+let logger = createLogger({ component: "worker" });
 let healthy = false;
 
 async function main(): Promise<void> {
   const config = loadServerConfig();
+  // The validated boot config is the single source of truth for the log level.
+  logger = createLogger({ component: "worker" }, { level: config.logLevel });
   const healthPort = config.workerHealthPort;
   logger.info("worker starting", {
     nodeEnv: config.nodeEnv,

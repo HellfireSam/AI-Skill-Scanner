@@ -7,14 +7,13 @@
  * Organization is resolved once per request by `src/lib/tenancy.ts`.
  */
 
-import { and, asc, avg, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
   employees,
   functions,
   mcOptions,
-  organizations,
   questions,
   rubricFields,
   validations,
@@ -84,12 +83,14 @@ export interface AttemptFact {
   createdAt: string;
 }
 
-export async function listOrganizations(): Promise<{ id: number; slug: string; name: string }[]> {
-  const rows = await getDb()
-    .select({ id: organizations.id, slug: organizations.slug, name: organizations.name })
-    .from(organizations)
-    .orderBy(asc(organizations.id));
-  return rows;
+function mapFunctionRow(row: typeof functions.$inferSelect): FunctionRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+  };
 }
 
 export async function listFunctions(organizationId: number): Promise<FunctionRecord[]> {
@@ -98,13 +99,7 @@ export async function listFunctions(organizationId: number): Promise<FunctionRec
     .from(functions)
     .where(eq(functions.organizationId, organizationId))
     .orderBy(asc(functions.sortOrder), asc(functions.id));
-  return rows.map((row) => ({
-    id: row.id,
-    organizationId: row.organizationId,
-    slug: row.slug,
-    name: row.name,
-    sortOrder: row.sortOrder,
-  }));
+  return rows.map(mapFunctionRow);
 }
 
 export async function getFunctionById(organizationId: number, id: number): Promise<FunctionRecord | null> {
@@ -113,15 +108,7 @@ export async function getFunctionById(organizationId: number, id: number): Promi
     .from(functions)
     .where(and(eq(functions.organizationId, organizationId), eq(functions.id, id)))
     .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    slug: row.slug,
-    name: row.name,
-    sortOrder: row.sortOrder,
-  };
+  return rows[0] ? mapFunctionRow(rows[0]) : null;
 }
 
 export async function getFunctionBySlug(organizationId: number, slug: string): Promise<FunctionRecord | null> {
@@ -130,15 +117,7 @@ export async function getFunctionBySlug(organizationId: number, slug: string): P
     .from(functions)
     .where(and(eq(functions.organizationId, organizationId), eq(functions.slug, slug)))
     .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    slug: row.slug,
-    name: row.name,
-    sortOrder: row.sortOrder,
-  };
+  return rows[0] ? mapFunctionRow(rows[0]) : null;
 }
 
 export async function insertFunction(
@@ -549,8 +528,8 @@ export async function deleteQuestion(
 ): Promise<{ deleted: boolean; reason?: string }> {
   const question = await getQuestionByKey(organizationId, key);
   if (!question) return { deleted: false, reason: "Question not found." };
-  const attempts = await countAttempts(organizationId, question.id);
-  if (attempts > 0) {
+  const attemptCount = await countAttempts(organizationId, question.id);
+  if (attemptCount > 0) {
     return { deleted: false, reason: "Question has recorded attempts and can only be archived." };
   }
   await getDb()
@@ -749,50 +728,25 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
   }));
 }
 
-export async function getAttemptById(organizationId: number, id: number): Promise<unknown | null> {
-  const rows = await getDb()
-    .select({ resultJson: attempts.resultJson })
-    .from(attempts)
-    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.id, id)))
-    .limit(1);
-  const row = rows[0];
-  return row ? JSON.parse(row.resultJson) : null;
-}
-
-export async function averageWeightedTotal(organizationId: number): Promise<number | null> {
-  const [row] = await getDb()
-    .select({ value: avg(attempts.weightedTotal) })
-    .from(attempts)
-    .where(eq(attempts.organizationId, organizationId));
-  const value = row?.value;
-  return value === null || value === undefined ? null : Number(value);
-}
-
 export async function counts(
   organizationId: number,
 ): Promise<{ functions: number; employees: number; questions: number; attempts: number }> {
-  const [functionCount, employeeCount, questionCount, attemptCount] = await Promise.all([
-    getDb()
-      .select({ value: count() })
-      .from(functions)
-      .where(eq(functions.organizationId, organizationId)),
-    getDb()
-      .select({ value: count() })
-      .from(employees)
-      .where(eq(employees.organizationId, organizationId)),
-    getDb()
-      .select({ value: count() })
-      .from(questions)
-      .where(eq(questions.organizationId, organizationId)),
-    getDb()
-      .select({ value: count() })
-      .from(attempts)
-      .where(eq(attempts.organizationId, organizationId)),
-  ]);
+  const result = await getDb().execute<{
+    functions: number;
+    employees: number;
+    questions: number;
+    attempts: number;
+  }>(sql`
+    SELECT
+      (SELECT COUNT(*)::int FROM functions WHERE organization_id = ${organizationId}) AS functions,
+      (SELECT COUNT(*)::int FROM employees WHERE organization_id = ${organizationId}) AS employees,
+      (SELECT COUNT(*)::int FROM questions WHERE organization_id = ${organizationId}) AS questions,
+      (SELECT COUNT(*)::int FROM attempts WHERE organization_id = ${organizationId}) AS attempts`);
+  const row = result.rows[0];
   return {
-    functions: Number(functionCount[0]?.value ?? 0),
-    employees: Number(employeeCount[0]?.value ?? 0),
-    questions: Number(questionCount[0]?.value ?? 0),
-    attempts: Number(attemptCount[0]?.value ?? 0),
+    functions: Number(row?.functions ?? 0),
+    employees: Number(row?.employees ?? 0),
+    questions: Number(row?.questions ?? 0),
+    attempts: Number(row?.attempts ?? 0),
   };
 }

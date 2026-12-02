@@ -12,7 +12,10 @@
  * console.
  */
 
-export type LogLevel = "debug" | "info" | "warn" | "error";
+/** Single source of truth for the supported log levels (also used by boot config). */
+export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
+
+export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export type LogFields = Record<string, unknown>;
 
@@ -65,8 +68,7 @@ function defaultWrite(record: LogFields, level: LogLevel): void {
 
 export function logLevelFromEnv(): LogLevel {
   const raw = (process.env.LOG_LEVEL ?? "").trim().toLowerCase();
-  if (raw === "debug" || raw === "info" || raw === "warn" || raw === "error") return raw;
-  return "info";
+  return (LOG_LEVELS as readonly string[]).includes(raw) ? (raw as LogLevel) : "info";
 }
 
 export function createLogger(bindings: LogFields = {}, options: LoggerOptions = {}): Logger {

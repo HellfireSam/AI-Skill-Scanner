@@ -14,7 +14,7 @@ A single document for the engineer taking this repository over: what the platfor
 | Design of record | [docs/architecture-session-engine.md](docs/architecture-session-engine.md) |
 | Plan | [docs/implementation-plan.md](docs/implementation-plan.md) with phases, gates and a status table |
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |
-| Decisions | [docs/adr/](docs/adr/) — 0001–0007 legacy, 0008–0018 current |
+| Decisions | [docs/adr/](docs/adr/) — 0001–0007 legacy, 0008–0019 current |
 | Product truth | [PRODUCT.md](PRODUCT.md) |
 | Visual system | [DESIGN.md](DESIGN.md) |
 | Developer material contract | [docs/pipeline-contract.md](docs/pipeline-contract.md) |
@@ -26,7 +26,7 @@ A single document for the engineer taking this repository over: what the platfor
 **Reading paths**
 
 - **10 minutes:** sections 1–6, then the plan's status table.
-- **Half a day:** this document, the architecture doc, ADRs 0008–0018 in order, and the plan.
+- **Half a day:** this document, the architecture doc, ADRs 0008–0019 in order, and the plan.
 - **Before touching scoring:** sections 9–10 and `src/lib/scoring.ts`; then run `npm run test:scoring`.
 - **Before building any phase:** section 14 and the plan's gates.
 - **Before writing developer material:** section 11 and [docs/pipeline-contract.md](docs/pipeline-contract.md).
@@ -61,7 +61,7 @@ Session Engine (TypeScript domain layer)
   - Guardrail chain: pre-call, post-call
   - Event store (append) + projections (same transaction)
       |
-Provider Adapter -> OpenAI-compatible endpoint (AI SDK core)
+Provider Adapter -> OpenAI-compatible endpoint (thin fetch-based adapter, ADR-0019)
       |
 pg-boss queue -> Node workers -> Python judge worker
       |
@@ -78,7 +78,7 @@ One lifecycle for all types. A **Session** is the durable container for a run; i
 
 - **Event store** — append-only, per-Session sequence, hash-chained; authoritative for replay and assessment; projections written in the same transaction and rebuildable (ADR-0008).
 - **Harness Profile** — developer-owned, per Question Key, versioned and hashed into the question config hash; system prompt template, model and sampling, allowed skills, limits; the provider's exact model string is recorded per Session (ADR-0013).
-- **Provider Adapter** — the only provider-aware component; AI SDK core behind our own thin wrapper; normalised event stream; tool loop with step limit; retries/timeouts are events.
+- **Provider Adapter** — the only provider-aware component; a thin OpenAI-compatible adapter on `fetch` (ADR-0019); normalised event stream; tool loop with step limit; retries/timeouts are events; fixture mode replays recorded responses offline.
 - **Judging worker** — Python, queued via pg-boss; protocol version 2 is judge-only (no agent execution); the engine owns Repeat Count aggregation (ADR-0012, ADR-0015).
 - **Guardrail chain** — per-call policies with `allow | warn | throttle | block` verdicts logged as events; pilot scope is caps and rate limits.
 - **Attempt Policy** — admin-editable `maxAttempts` and `attemptAggregation`, producing the derived Final Score (ADR-0017).
@@ -115,7 +115,7 @@ docs/                        architecture, plan, pipeline contract, testing, dep
 ```
 src/app/                     routes: admin views, employee views, session endpoints (SSE), uploads
 src/lib/engine/              Session, Turn, Event store, guardrail chain, strategies
-src/lib/provider/            Provider Adapter over the AI SDK core
+src/lib/provider/            Provider Adapter over the OpenAI-compatible API (ADR-0019)
 src/lib/db/                  Drizzle schema + migrations
 src/lib/queue/               pg-boss jobs and handlers
 src/lib/storage/             object storage adapter
@@ -350,6 +350,8 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 - **The seed is scoped, not global.** It deletes and rebuilds only the demo Organization's rows; another Organization's data survives a re-seed.
 - **Queue jobs must be idempotent and dead-lettered, not silently dropped.** The worker owns pg-boss consumption; a poison job lands in `demo.echo.dlq`-style dead letter queues for replay. The judging tickets add their own queue names on the same schema.
 - **The provider adapter must never be called from a request path once the engine lands.** It is the engine/worker boundary, and fixture mode must keep the demo and tests free and offline.
+- **The provider adapter is deliberately hand-written on `fetch` (ADR-0019), not the AI SDK core.** Do not add a second provider stack beside `src/lib/provider/`; extend the existing adapter and its contract tests instead.
+- **The web container runs `scripts/web.ts`, not `next start` directly.** It owns the structured lifecycle logs and the graceful shutdown/pool drain; `npm start` remains only for simple single-process deployments and the boot smoke test.
 
 ---
 
@@ -380,7 +382,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |
 | Product truth | [PRODUCT.md](PRODUCT.md) |
 | Visual system | [DESIGN.md](DESIGN.md) |
-| Decisions 0008–0018 | [docs/adr/](docs/adr/) |
+| Decisions 0008–0019 | [docs/adr/](docs/adr/), including ADR-0019 (fetch-based provider adapter) |
 | Developer material | [docs/pipeline-contract.md](docs/pipeline-contract.md) |
 | Scoring engine (legacy code, being moved) | `src/lib/scoring.ts` |
 | Fixture set and seed replay | `data/fixtures/fixtures.json`, `scripts/seed.ts`, `src/lib/fixtures.ts` |

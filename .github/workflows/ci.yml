@@ -114,3 +114,28 @@ jobs:
 
       - name: Build the web/worker image
         run: docker build -f infra/Dockerfile -t prompting-fluency-evaluation:ci .
+
+      # One documented command must bring the whole stack up healthily.
+      - name: Start the compose stack
+        run: docker compose -f infra/compose.yml up -d --build
+
+      - name: Wait for web and worker health
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3100/api/health > /dev/null \
+              && curl -fsS http://127.0.0.1:3101/health > /dev/null; then
+              echo "web and worker are healthy"
+              curl -fsS http://127.0.0.1:3100/api/health
+              curl -fsS http://127.0.0.1:3101/health
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "stack did not become healthy in time"
+          docker compose -f infra/compose.yml ps
+          docker compose -f infra/compose.yml logs --tail=100
+          exit 1
+
+      - name: Stop the compose stack
+        if: always()
+        run: docker compose -f infra/compose.yml down -v

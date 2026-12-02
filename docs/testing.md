@@ -139,7 +139,9 @@ npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence → test:queue
 ```
 
-**Container image build** — validates the compose stack and builds `infra/Dockerfile`.
+**Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
+whole stack up with `docker compose up -d --build`, waits for the web and worker health
+endpoints, and tears it down.
 
 No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
 

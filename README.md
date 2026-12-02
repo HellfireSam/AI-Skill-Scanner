@@ -31,7 +31,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
 - **Visual design system:** [DESIGN.md](DESIGN.md)
 - **Engineering hand-off:** [HANDOFF.md](HANDOFF.md)
-- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0018 define the current design.)
+- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0019 define the current design.)
 - Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
 
 ## Running locally
@@ -141,14 +141,16 @@ LLM_REASONING_EFFORT=low
 
 The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Responses are cached by content hash in `.cache/llm/`. The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation).
 
-`src/lib/provider/` is the single provider-aware component: it normalises streaming into token / tool-call / done / error events, maps usage, runs the tool loop with a step cap, retries 429/5xx/timeouts with backoff, and supports **fixture mode** that replays recorded responses so demos and tests need no key and spend no tokens:
+`src/lib/provider/` is the single provider-aware component: it normalises streaming into token / tool-call / done / error events, maps usage, runs the tool loop with a step cap, retries 429/5xx/timeouts with backoff (honouring numeric `Retry-After`), and supports **fixture mode** that replays recorded responses so the contract tests — and the engine once it consumes the adapter — need no key and spend no tokens:
 
 ```bash
 PFE_PROVIDER_MODE=fixture
 PROVIDER_FIXTURES_DIR=data/provider-fixtures
 ```
 
-**The legacy `LLM_API_KEY` in this working tree is considered exposed and must be rotated before the pilot.** Secrets come from the platform secret store in deployment; see [docs/deployment.md](docs/deployment.md).
+A mistyped `PFE_PROVIDER_MODE` is rejected rather than silently going live, and fixture mode fails loudly when the bundle is missing or empty. Recorded bundles are produced with `recordProvider` and committed with the engine tickets that call the adapter (nothing calls it yet, so a fresh checkout has no `data/provider-fixtures` directory). The offline demo itself is already key-free: it replays the committed pipeline fixtures through the legacy path.
+
+**The legacy `LLM_API_KEY` is considered exposed and must be rotated before the pilot.** The exposed value has been removed from this working tree, `npm run doctor` fails if that known key fingerprint is configured, and secrets come from the platform secret store in deployment; see [docs/deployment.md](docs/deployment.md).
 
 ## Regenerating fixtures
 
@@ -179,7 +181,7 @@ npm run test:pipelines     # legacy golden-answer validation runner (needs cache
 
 The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases (missing judgement and pipeline-warning ordering) and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites and the queue integration test against a Postgres service container — with no provider key. A second job builds the container image and validates the compose stack. The remaining gates are **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config and provider contract tests, the production build, `db:migrate`, a production boot/health smoke test, the Postgres persistence suites and the queue integration test against a Postgres service container — with no provider key. A second job builds the container image, brings the compose stack up, waits for the web and worker health checks and tears it down. The remaining gates are **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 

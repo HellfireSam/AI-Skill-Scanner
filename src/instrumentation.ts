@@ -13,12 +13,15 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     if (process.env.NEXT_PHASE === "phase-production-build") return;
     const { loadServerConfig } = await import("./lib/db/config");
+    const { createLogger } = await import("./lib/logging");
+    const logger = createLogger({ component: "boot" });
     try {
       loadServerConfig();
+      logger.info("server configuration validated");
     } catch (error) {
       // Next logs a thrown instrumentation error but keeps serving; a
       // misconfigured server must not start at all.
-      console.error(error instanceof Error ? error.message : error);
+      logger.error("server configuration is invalid", { error });
       process.exit(1);
     }
   }

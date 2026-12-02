@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { loadEnv } from "../env";
+import { LOG_LEVELS } from "../logging";
 
 export class ConfigError extends Error {
   readonly issues: string[];
@@ -26,7 +27,7 @@ const serverConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: postgresUrl,
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
 });
 

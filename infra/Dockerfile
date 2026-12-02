@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # One image, two processes: the same build serves as the `web` (Next.js) and
-# `worker` (pg-boss) container. The worker command is supplied by compose
+# `worker` (pg-boss) container. Both commands are supplied by compose
 # (`./node_modules/.bin/tsx scripts/worker.ts`), so TypeScript tooling stays in
 # the image — a deliberate pilot trade-off over a second compile step.
 #
@@ -48,4 +48,4 @@ COPY --from=builder /app/pipelines ./pipelines
 USER nextjs
 EXPOSE 3100 3101
 
-CMD ["npm", "start"]
+CMD ["./node_modules/.bin/tsx", "scripts/web.ts"]

@@ -708,6 +708,17 @@ async function testFixtureMode(stub: StubServer): Promise<void> {
     } finally {
       fs.rmSync(emptyDir, { recursive: true, force: true });
     }
+
+    let modeError: unknown = null;
+    try {
+      withEnv({ PFE_PROVIDER_MODE: "fixtures" }, () => createProviderFromConfig());
+    } catch (error) {
+      modeError = error;
+    }
+    assert(
+      modeError instanceof ProviderConfigError,
+      "a mistyped PFE_PROVIDER_MODE is rejected instead of silently going live",
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

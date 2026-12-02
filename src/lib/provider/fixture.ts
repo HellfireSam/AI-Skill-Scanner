@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { sha256, stableStringify } from "../hash";
+import { errorMessage, isRecord } from "./shared";
 import type { Provider, ProviderEvent, ProviderRequest } from "./types";
 
 export interface RecordedExchange {
@@ -21,14 +22,6 @@ export interface RecordedExchange {
 export interface FixtureBundle {
   version: 1;
   exchanges: RecordedExchange[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**

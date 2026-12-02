@@ -12,6 +12,7 @@
  */
 
 import type { Logger } from "../logging";
+import { errorMessage, isRecord } from "./shared";
 import type {
   Provider,
   ProviderContentPart,
@@ -82,7 +83,7 @@ interface StepResult {
   finishReason: string | null;
 }
 
-interface AttemptFailure {
+interface ProviderFailure {
   code: ProviderErrorCode;
   message: string;
   retryable: boolean;
@@ -90,12 +91,12 @@ interface AttemptFailure {
   retryAfter?: string | null;
 }
 
-class AttemptError extends Error {
-  readonly failure: AttemptFailure;
+class ProviderFailureError extends Error {
+  readonly failure: ProviderFailure;
 
-  constructor(failure: AttemptFailure) {
+  constructor(failure: ProviderFailure) {
     super(failure.message);
-    this.name = "AttemptError";
+    this.name = "ProviderFailureError";
     this.failure = failure;
   }
 }
@@ -121,20 +122,12 @@ interface OpenAiTool {
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
-function invalidResponse(message: string): AttemptError {
-  return new AttemptError({ code: "invalid_response", message, retryable: false });
+function invalidResponse(message: string): ProviderFailureError {
+  return new ProviderFailureError({ code: "invalid_response", message, retryable: false });
 }
 
 function createStepState(): StepState {
@@ -457,7 +450,7 @@ function stepLimitError(maxSteps: number): ProviderEvent {
   };
 }
 
-function httpFailure(status: number, detail: string, retryAfter: string | null): AttemptFailure {
+function httpFailure(status: number, detail: string, retryAfter: string | null): ProviderFailure {
   const trimmed = detail.trim();
   const suffix = trimmed.length > 0 ? `: ${trimmed.slice(0, 300)}` : "";
   if (status === 429) {
@@ -478,34 +471,26 @@ function httpFailure(status: number, detail: string, retryAfter: string | null):
   };
 }
 
-function classifyFetchError(error: unknown, aborted: boolean, timeoutMs: number): AttemptFailure {
+function classifyTransportError(
+  error: unknown,
+  aborted: boolean,
+  timeoutMs: number,
+  phase: "request" | "stream",
+): ProviderFailure {
   if (aborted || isAbortError(error)) {
     return {
       code: "timeout",
-      message: `Provider request timed out after ${timeoutMs}ms.`,
+      message: `Provider ${phase} timed out after ${timeoutMs}ms.`,
       retryable: true,
     };
   }
-  if (error instanceof AttemptError) return error.failure;
+  if (error instanceof ProviderFailureError) return error.failure;
   return {
     code: "network",
-    message: `Provider request failed before a response: ${errorMessage(error)}`,
-    retryable: true,
-  };
-}
-
-function classifyStreamError(error: unknown, aborted: boolean, timeoutMs: number): AttemptFailure {
-  if (aborted) {
-    return {
-      code: "timeout",
-      message: `Provider stream timed out after ${timeoutMs}ms.`,
-      retryable: true,
-    };
-  }
-  if (error instanceof AttemptError) return error.failure;
-  return {
-    code: "network",
-    message: `Provider stream failed: ${errorMessage(error)}`,
+    message:
+      phase === "request"
+        ? `Provider request failed before a response: ${errorMessage(error)}`
+        : `Provider stream failed: ${errorMessage(error)}`,
     retryable: true,
   };
 }
@@ -552,14 +537,14 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
       steps += 1;
 
       let state: StepState | null = null;
-      let terminal: AttemptFailure | null = null;
-      let attemptsUsed = 0;
+      let terminal: ProviderFailure | null = null;
+      let triesUsed = 0;
 
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-        attemptsUsed = attempt + 1;
+        triesUsed = attempt + 1;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
-        let failure: AttemptFailure | null = null;
+        let failure: ProviderFailure | null = null;
         let relayed = false;
         let response: Response | null = null;
 
@@ -575,7 +560,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
               signal: controller.signal,
             });
           } catch (error) {
-            failure = classifyFetchError(error, controller.signal.aborted, timeoutMs);
+            failure = classifyTransportError(error, controller.signal.aborted, timeoutMs, "request");
           }
 
           if (response !== null && !response.ok) {
@@ -590,7 +575,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
               }
               state = candidate;
             } catch (error) {
-              failure = classifyStreamError(error, controller.signal.aborted, timeoutMs);
+              failure = classifyTransportError(error, controller.signal.aborted, timeoutMs, "stream");
             }
           }
         } finally {
@@ -627,7 +612,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
               : 0;
           const delayMs = Math.max(retryDelayMs * 2 ** attempt, retryAfterMs);
           logger?.warn("provider request retry", {
-            attempt: attemptsUsed,
+            attempt: triesUsed,
             maxRetries,
             delayMs,
             code: failure.code,
@@ -643,7 +628,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
       }
 
       if (state === null) {
-        const failure: AttemptFailure =
+        const failure: ProviderFailure =
           terminal ?? {
             code: "network",
             message: "Provider request failed.",
@@ -652,7 +637,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
         logger?.error("provider request failed", {
           code: failure.code,
           retryable: failure.retryable,
-          attempts: attemptsUsed,
+          attempts: triesUsed,
           status: failure.status,
         });
         yield {

@@ -14,6 +14,7 @@ import type { Logger } from "../logging";
 import { createFixtureProvider, loadFixtureBundle } from "./fixture";
 import type { FixtureBundle } from "./fixture";
 import { createOpenAiCompatibleProvider } from "./openai-compatible";
+import { errorMessage } from "./shared";
 import type { Provider, ToolExecutor } from "./types";
 
 export * from "./types";
@@ -39,10 +40,6 @@ export interface CreateProviderOptions {
   fixturesDir?: string;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function defaultFixturesDir(): string {
   return path.join(process.cwd(), "data", "provider-fixtures");
 }
@@ -58,7 +55,14 @@ function defaultFixturesDir(): string {
  */
 export function createProviderFromConfig(options: CreateProviderOptions = {}): Provider {
   loadEnv();
-  const mode = (process.env.PFE_PROVIDER_MODE ?? "").trim().toLowerCase();
+  const rawMode = (process.env.PFE_PROVIDER_MODE ?? "").trim().toLowerCase();
+  if (rawMode !== "" && rawMode !== "live" && rawMode !== "fixture") {
+    throw new ProviderConfigError(
+      `PFE_PROVIDER_MODE must be "live" or "fixture" (got "${process.env.PFE_PROVIDER_MODE ?? ""}"). ` +
+        "Refusing to fall back to live network calls from a mistyped mode.",
+    );
+  }
+  const mode = rawMode === "" ? "live" : rawMode;
 
   if (mode === "fixture") {
     const dir =
