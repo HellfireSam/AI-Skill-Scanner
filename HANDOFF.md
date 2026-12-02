@@ -6,7 +6,7 @@ A single document for the engineer taking this repository over: what the platfor
 
 ## 1. Snapshot and how to read this
 
-**Design status:** settled. **Code status:** the repository still contains the legacy single-turn MVP (SQLite, `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view). The Session Engine, Conversation Questions, Submission, Employee View, Postgres and tenancy are specified but not built. The migration sequence and gates are in [docs/implementation-plan.md](docs/implementation-plan.md).
+**Design status:** settled. **Code status:** the repository still contains the legacy single-turn MVP (SQLite, `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view). The Session Engine, Conversation Questions, Submission, Employee View, Postgres and tenancy are specified but not built. The migration sequence and gates are in [docs/implementation-plan.md](docs/implementation-plan.md). The **G2 parity oracle** has already been captured from the legacy scoring path and is checked offline by `npm run test:parity` (see [docs/testing.md](docs/testing.md)).
 
 | Fact | Value |
 |---|---|
@@ -281,7 +281,7 @@ Operational procedures as they are built: rebuild projections from the event log
 ## 15. Tests and quality gates
 
 - **G1 unit baseline:** `npm run test:scoring` (39), `npm run test:questions` (16) — unchanged by the port.
-- **G2 fixture parity:** offline replay of `data/fixtures/fixtures.json` (12 attempt fixtures, 2 validation fixtures) through the new engine produces byte-identical Dimension Scores, Weighted Totals, bands and validation outcomes versus the legacy engine.
+- **G2 fixture parity:** the legacy oracle is **frozen** at `data/parity/oracle.json` — 12 attempt fixtures (Dimension Scores, Weighted Totals, bands, field values and order, warnings), 2 validation fixtures (pass/fail plus per-case outcomes) and 9 explicit Repeat Count cases (median/majority/mean semantics, including Python's round-half-to-even). `npm run test:parity` reproduces it byte-for-byte with no network, key, database or Python; regenerate deliberately with `npm run parity:generate`. The new engine must replay `data/fixtures/fixtures.json` and match this oracle once built. See [docs/testing.md](docs/testing.md).
 - **G3 projection rebuild:** drop the projections, rebuild from events, identical state.
 - **G4 isolation:** API tests for Organization scope, roles, CSRF, rate limits.
 - **G5 e2e:** employee login → Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready.
@@ -341,6 +341,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 |---|---|
 | Design of record | [docs/architecture-session-engine.md](docs/architecture-session-engine.md) |
 | Phases, gates, status | [docs/implementation-plan.md](docs/implementation-plan.md) |
+| Tests and gates | [docs/testing.md](docs/testing.md), `scripts/parity/`, `data/parity/oracle.json` |
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |
 | Product truth | [PRODUCT.md](PRODUCT.md) |
 | Visual system | [DESIGN.md](DESIGN.md) |

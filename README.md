@@ -10,6 +10,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 |---|---|
 | Design of record, ADRs, implementation plan | **Settled** — see the docs below |
 | Legacy MVP (single-turn, SQLite, local demo) | **Current code**, being replaced |
+| G2 parity oracle (legacy scoring snapshot) | **Captured** — `data/parity/oracle.json`, checked offline |
 | Postgres + tenancy + auth + queue + storage | Designed — Phase 1 |
 | Session Engine + parity for existing types + async judging | Designed — Phase 2 |
 | Conversation + Submission + Employee View + Ready gate | Designed — Phase 3 (pilot cut) |
@@ -20,6 +21,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 
 - **Design of record:** [docs/architecture-session-engine.md](docs/architecture-session-engine.md)
 - **Migration plan and gates:** [docs/implementation-plan.md](docs/implementation-plan.md)
+- **Testing and gates:** [docs/testing.md](docs/testing.md)
 - **Developer material contract (harness, judging, golden material):** [docs/pipeline-contract.md](docs/pipeline-contract.md)
 - **Vocabulary:** [CONTEXT.md](CONTEXT.md)
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
@@ -117,13 +119,16 @@ npm run fixtures:validations  # after weight/budget-only edits (cached, fast)
 ## Tests
 
 ```bash
-npm run test:scoring    # 39 deterministic scoring-engine tests
-npm run test:questions  # 16 question-input tests
+npm run test:scoring    # 39 deterministic scoring-engine tests (G1)
+npm run test:questions  # 16 question-input tests (G1)
+npm run test:parity     # G2 oracle: legacy scoring snapshot reproduced byte-for-byte, offline
 npm run test:pipelines  # legacy golden-answer validation runner (needs cache or a key; writes validations)
 npm run typecheck
 ```
 
-The migration adds the gates that matter: **fixture parity** (offline replay of `data/fixtures/fixtures.json` producing byte-identical scores to the legacy engine), projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
+
+The migration adds the remaining gates that matter: **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 

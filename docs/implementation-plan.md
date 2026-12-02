@@ -40,7 +40,7 @@ CI (GitHub Actions) runs G1, G2, G3, G6 on every pull request from Phase 2 onwar
 
 ### Phase 1 — Foundations
 
-**Work:** managed Postgres + Drizzle schema and migration pipeline; Auth.js with Organization tenancy and roles; containerised web + worker deployment skeleton; object storage adapter; pg-boss; structured logging and health checks; secret management and rotation of the exposed `LLM_API_KEY`; CI with G1 and G6; docker-compose for local Postgres + storage.
+**Work:** managed Postgres + Drizzle schema and migration pipeline; Auth.js with Organization tenancy and roles; containerised web + worker deployment skeleton; object storage adapter; pg-boss; structured logging and health checks; secret management and rotation of the exposed `LLM_API_KEY`; CI with G1 and G6; docker-compose for local Postgres + storage. The G2 parity oracle is captured from the legacy scoring path before any scoring moves (prefactor, done).
 **Exit:** the app boots against Postgres, authenticates an Organization-scoped admin, CI is green, no feature works through the legacy SQLite path anymore, and the seed script can rebuild demo data into Postgres from committed fixtures.
 
 ### Phase 2 — Engine core and parity (existing types)
@@ -100,6 +100,7 @@ Tree-wide versus active-path assessment (Phase 6); separating the judge model fr
 | Area | Designed | Built |
 |---|---|---|
 | Documentation set, ADRs, this plan | Yes | Yes |
+| G2 parity oracle (legacy scoring snapshot) | Yes | Yes (captured + offline check; engine replay is Phase 2) |
 | Postgres, tenancy, auth, queue, object storage | Yes | No (Phase 1) |
 | Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
 | Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |

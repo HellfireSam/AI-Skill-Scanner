@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "fixtures:validations": "tsx scripts/generate-validations.ts",
     "doctor": "tsx scripts/doctor.ts",
-    "test:questions": "tsx scripts/test-question-input.ts"
+    "test:questions": "tsx scripts/test-question-input.ts",
+    "parity:generate": "tsx scripts/parity/generate.ts",
+    "test:parity": "tsx scripts/parity/check.ts"
   },
   "dependencies": {
     "next": "15.5.29",
