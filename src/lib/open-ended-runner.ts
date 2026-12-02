@@ -3,14 +3,14 @@
  * worker request for the recorded outputs, then the frozen Repeat Count
  * aggregation.
  *
- * Only the legacy synchronous validation route still uses this seam; the live
- * Open-Ended path runs through the Session Engine (`src/lib/engine/`), which
- * executes the agent runs itself and queues judging. Queued Validation (#14)
- * replaces the remaining caller and this module is deleted at the cutover.
+ * Queued Validation uses this seam: it replays every Golden Answer through the
+ * harness and judge without creating a Session. The live examinee path runs
+ * through the Session Engine (`src/lib/engine/`), which executes the agent runs
+ * itself and queues judging.
  */
 
 import { buildJudgeRequest, runJudgeWorker, type JudgeAgentOutput } from "./judge";
-import type { JudgeLlmConfig, RunJudgeWorkerOptions } from "./judge";
+import type { JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerRun, RunJudgeWorkerOptions } from "./judge";
 import { aggregateRuns, clampRepeatCount, type RunAggregate } from "./repeat-count";
 import { runHarnessAgent } from "./harness";
 import type { Provider } from "./provider";
@@ -35,6 +35,8 @@ export interface RunOpenEndedTurnArgs {
   /** Injectable for contract tests. */
   provider?: Provider;
   judgeOptions?: RunJudgeWorkerOptions;
+  /** Injectable judge runner for offline validation tests. */
+  judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Provider configuration override for the judge (tests, fixtures). */
   judgeLlm?: Partial<JudgeLlmConfig>;
 }
@@ -65,18 +67,18 @@ export async function runOpenEndedTurn(args: RunOpenEndedTurnArgs): Promise<Open
     });
   }
 
-  const judgeRun = await runJudgeWorker(
-    buildJudgeRequest({
-      questionKey: args.question.key,
-      prompt: args.prompt,
-      testCase: { id: args.testCase.id, label: args.testCase.label, input: args.testCase.input },
-      agentOutputs: agentRuns,
-      outputFields: args.outputFields,
-      promptFields: args.promptFields,
-      llm: args.judgeLlm,
-    }),
-    args.judgeOptions,
-  );
+  const judgeRequest = buildJudgeRequest({
+    questionKey: args.question.key,
+    prompt: args.prompt,
+    testCase: { id: args.testCase.id, label: args.testCase.label, input: args.testCase.input },
+    agentOutputs: agentRuns,
+    outputFields: args.outputFields,
+    promptFields: args.promptFields,
+    llm: args.judgeLlm,
+  });
+  const judgeRun = args.judgeRunner
+    ? await args.judgeRunner(judgeRequest)
+    : await runJudgeWorker(judgeRequest, args.judgeOptions);
 
   const entries = judgeRun.response.judged ?? [];
   const aggregateInputs: RunAggregate[] = agentRuns.map((agent) => {

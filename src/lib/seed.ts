@@ -176,13 +176,17 @@ export async function seedDemoData(): Promise<SeedSummary> {
     const fixture = fixtures.validations.find((entry) => entry.questionKey === seed.key);
     const { material } = loadDeveloperMaterial(seed.key);
     if (!fixture || !material) continue;
+    const issuedAt = new Date(now - 2 * DAY_MS).toISOString();
     await insertValidation(organization.id, {
       questionId: question.id,
       configHash: question.configHash,
       materialHash: material.materialHash,
+      harnessVersion: material.harness.version,
+      modelId: material.harness.model.id,
       passed: fixture.passed,
       results: fixture.results,
-      createdAt: new Date(now - 2 * DAY_MS).toISOString(),
+      createdAt: issuedAt,
+      completedAt: issuedAt,
     });
     validationCount += 1;
   }

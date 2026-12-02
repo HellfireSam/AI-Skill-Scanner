@@ -108,6 +108,11 @@ jobs:
       - name: G2 engine fixture parity
         run: npm run test:engine-parity
 
+      # Ready derivation and queued Validation: hashes, model drift, the worker
+      # job, route guards and archive behaviour — offline.
+      - name: Queued Ready/Validation test
+        run: npm run test:validation
+
       # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
       - name: Queue integration test
         run: npm run test:queue

@@ -23,6 +23,7 @@ import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
 import { JUDGE_JOB, registerJudgeHandler } from "../src/lib/queue/judge";
+import { VALIDATION_JOB, registerValidationHandler } from "../src/lib/queue/validation";
 
 let logger = createLogger({ component: "worker" });
 let healthy = false;
@@ -82,8 +83,12 @@ async function main(): Promise<void> {
     },
   });
   logger.info("judge worker registered", { queue: JUDGE_JOB });
+  // Queued Validation replays the Golden Answer through the same harness and
+  // judge worker as live scoring; the run row is settled passed/failed.
+  await registerValidationHandler(boss, logger.child({ queue: VALIDATION_JOB }));
+  logger.info("validation worker registered", { queue: VALIDATION_JOB });
   healthy = true;
-  logger.info("worker ready", { jobs: [DEMO_JOB, JUDGE_JOB], healthPort });
+  logger.info("worker ready", { jobs: [DEMO_JOB, JUDGE_JOB, VALIDATION_JOB], healthPort });
 
   // A hard-killed or lost judge job never reaches the handler's catch. Sweep
   // Sessions stuck in `scoring` so they get a recorded terminal failure.

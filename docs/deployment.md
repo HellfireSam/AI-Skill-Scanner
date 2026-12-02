@@ -121,6 +121,26 @@ Attempt (pg-boss `db` option), so a judge job is never orphaned from its Session
 - **No provider key is needed for the queue tests**; `npm run test:judge` uses a
   local OpenAI-compatible stub and `_test` Postgres.
 
+## Queued validation
+
+The same `worker` process consumes the `validation.run` queue. An admin triggers
+Validation from a Question's Config View; the web process inserts a `queued`
+`validations` row and publishes the job, so no request runs the provider or
+Python. The worker marks the row `running`, replays every Golden Answer through
+the Harness Profile and the judge worker, and settles the row `passed`/`failed`
+with per-case results plus the config hash, material hash, Harness Profile version
+and model string. Ready derives from the latest settled passing row.
+
+- **Retries and timeout:** one retry with exponential backoff, a 15-minute job
+  timeout, one in-flight run per Question via a `stately` singleton key and a
+  partial unique index.
+- **Dead letters:** a poison run is copied to `validation.run.dlq`; the stored run
+  is recorded `failed` with its error on the terminal attempt so the Question shows
+  the reason instead of staying `queued`.
+- **Operations:** re-run Validation from the Config View after any configuration,
+  Harness Profile, developer-material or model change, and whenever the provider
+  reports a different model string.
+
 ## Migrations
 
 Migrations are versioned SQL in `drizzle/` and applied by `npm run db:migrate`:

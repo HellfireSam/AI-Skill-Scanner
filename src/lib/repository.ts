@@ -20,6 +20,7 @@ import {
   rubricFields,
   sessions,
   validations,
+  type ValidationRow,
 } from "./db/schema";
 import { sha256, stableStringify } from "./hash";
 import { slugify } from "./question-config";
@@ -309,6 +310,11 @@ export async function getQuestionByKey(organizationId: number, key: string): Pro
     .limit(1);
   const row = rows[0];
   return row ? questionRowToRecord(row) : null;
+}
+
+/** Scoped by Organization, like every repository read (ADR-0010). */
+export async function getQuestionById(organizationId: number, questionId: number): Promise<QuestionRecord | null> {
+  return loadScopedQuestion(organizationId, questionId);
 }
 
 export async function listQuestions(organizationId: number): Promise<QuestionRecord[]> {
@@ -627,46 +633,93 @@ export async function countAttempts(organizationId: number, questionId: number):
   return Number(row?.value ?? 0);
 }
 
-export async function getLatestValidation(
-  organizationId: number,
-  questionId: number,
-): Promise<ValidationRecord | null> {
-  const rows = await getDb()
-    .select()
-    .from(validations)
-    .where(and(eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)))
-    .orderBy(desc(validations.id))
-    .limit(1);
-  const row = rows[0];
-  if (!row) return null;
+function validationRowToRecord(row: ValidationRow): ValidationRecord {
   return {
     id: row.id,
     questionId: row.questionId,
     configHash: row.configHash,
     materialHash: row.pipelineHash,
+    harnessVersion: row.harnessVersion,
+    modelId: row.modelId,
+    status: row.status as ValidationRecord["status"],
     passed: row.passed,
     results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
+    error: row.error,
     createdAt: row.createdAt,
+    completedAt: row.completedAt,
   };
 }
 
-export async function insertValidation(
+/** One row per validation run; the newest id is the most recent run. */
+async function findValidation(
   organizationId: number,
-  input: {
-    questionId: number;
-    configHash: string;
-    materialHash: string;
-    passed: boolean;
-    results: ValidationCaseResult[];
-    createdAt?: string;
-  },
-): Promise<ValidationRecord> {
+  questionId: number,
+  settledOnly: boolean,
+): Promise<ValidationRecord | null> {
+  const filters = [eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)];
+  if (settledOnly) filters.push(inArray(validations.status, ["passed", "failed"]));
+  const rows = await getDb()
+    .select()
+    .from(validations)
+    .where(and(...filters))
+    .orderBy(desc(validations.id))
+    .limit(1);
+  return rows[0] ? validationRowToRecord(rows[0]) : null;
+}
+
+/**
+ * The latest **settled** (passed/failed) Validation. Ready derives only from
+ * settled runs; a queued or running run never masks the certificate it replaces.
+ */
+export function getLatestValidation(organizationId: number, questionId: number): Promise<ValidationRecord | null> {
+  return findValidation(organizationId, questionId, true);
+}
+
+/** The latest run of any status, used by the Config View to show queued/running. */
+export function getLatestValidationRun(organizationId: number, questionId: number): Promise<ValidationRecord | null> {
+  return findValidation(organizationId, questionId, false);
+}
+
+export async function getValidationById(
+  organizationId: number,
+  validationId: number,
+): Promise<ValidationRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(validations)
+    .where(and(eq(validations.organizationId, organizationId), eq(validations.id, validationId)))
+    .limit(1);
+  return rows[0] ? validationRowToRecord(rows[0]) : null;
+}
+
+async function assertQuestionInOrganization(organizationId: number, questionId: number): Promise<void> {
   const [question] = await getDb()
     .select({ id: questions.id })
     .from(questions)
-    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, input.questionId)))
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)))
     .limit(1);
   if (!question) throw new Error("Question not found in this Organization.");
+}
+
+export interface ValidationWriteInput {
+  questionId: number;
+  configHash: string;
+  materialHash: string;
+  harnessVersion?: number | null;
+  modelId?: string | null;
+  passed: boolean;
+  results: ValidationCaseResult[];
+  createdAt?: string;
+  completedAt?: string | null;
+  error?: string | null;
+}
+
+/** Appends a settled Validation certificate (seed and offline generators). */
+export async function insertValidation(
+  organizationId: number,
+  input: ValidationWriteInput,
+): Promise<ValidationRecord> {
+  await assertQuestionInOrganization(organizationId, input.questionId);
   const createdAt = input.createdAt ?? new Date().toISOString();
   const [row] = await getDb()
     .insert(validations)
@@ -675,20 +728,131 @@ export async function insertValidation(
       questionId: input.questionId,
       configHash: input.configHash,
       pipelineHash: input.materialHash,
+      harnessVersion: input.harnessVersion ?? null,
+      modelId: input.modelId ?? null,
+      status: input.passed ? "passed" : "failed",
       passed: input.passed,
       resultsJson: JSON.stringify(input.results),
+      error: input.error ?? null,
       createdAt,
+      completedAt: input.completedAt ?? createdAt,
     })
+    .returning();
+  return validationRowToRecord(row);
+}
+
+export interface QueuedValidationInput {
+  questionId: number;
+  configHash: string;
+  materialHash: string;
+  harnessVersion: number | null;
+  modelId: string | null;
+}
+
+/** Inserts the `queued` run row before the worker job is dispatched. */
+export async function insertQueuedValidation(
+  organizationId: number,
+  input: QueuedValidationInput,
+): Promise<ValidationRecord> {
+  await assertQuestionInOrganization(organizationId, input.questionId);
+  const createdAt = new Date().toISOString();
+  const [row] = await getDb()
+    .insert(validations)
+    .values({
+      organizationId,
+      questionId: input.questionId,
+      configHash: input.configHash,
+      pipelineHash: input.materialHash,
+      harnessVersion: input.harnessVersion,
+      modelId: input.modelId,
+      status: "queued",
+      passed: false,
+      resultsJson: "[]",
+      error: null,
+      createdAt,
+      completedAt: null,
+    })
+    .returning();
+  return validationRowToRecord(row);
+}
+
+/**
+ * Claims a run for execution and marks it `running`. A retried job may claim a
+ * row left `running` by an expired attempt; an already settled row is not
+ * claimed again, so a late duplicate job is a no-op.
+ */
+export async function markValidationRunning(organizationId: number, validationId: number): Promise<boolean> {
+  const rows = await getDb()
+    .update(validations)
+    .set({ status: "running" })
+    .where(
+      and(
+        eq(validations.organizationId, organizationId),
+        eq(validations.id, validationId),
+        inArray(validations.status, ["queued", "running"]),
+      ),
+    )
     .returning({ id: validations.id });
-  return {
-    id: row.id,
-    questionId: input.questionId,
-    configHash: input.configHash,
-    materialHash: input.materialHash,
-    passed: input.passed,
-    results: input.results,
-    createdAt,
-  };
+  return rows.length > 0;
+}
+
+/** Applies a completed validation run (idempotent: only a queued/running row settles). */
+export async function settleValidation(
+  organizationId: number,
+  validationId: number,
+  input: {
+    passed: boolean;
+    results: ValidationCaseResult[];
+    configHash: string;
+    materialHash: string;
+    harnessVersion: number | null;
+    modelId: string | null;
+  },
+): Promise<ValidationRecord | null> {
+  const completedAt = new Date().toISOString();
+  const rows = await getDb()
+    .update(validations)
+    .set({
+      status: input.passed ? "passed" : "failed",
+      passed: input.passed,
+      resultsJson: JSON.stringify(input.results),
+      configHash: input.configHash,
+      pipelineHash: input.materialHash,
+      harnessVersion: input.harnessVersion,
+      modelId: input.modelId,
+      error: null,
+      completedAt,
+    })
+    .where(
+      and(
+        eq(validations.organizationId, organizationId),
+        eq(validations.id, validationId),
+        inArray(validations.status, ["queued", "running"]),
+      ),
+    )
+    .returning();
+  return rows[0] ? validationRowToRecord(rows[0]) : null;
+}
+
+/** Records a terminal failure for a queued/running run (queue retries exhausted). */
+export async function failValidation(
+  organizationId: number,
+  validationId: number,
+  error: string,
+): Promise<ValidationRecord | null> {
+  const completedAt = new Date().toISOString();
+  const rows = await getDb()
+    .update(validations)
+    .set({ status: "failed", passed: false, error, completedAt })
+    .where(
+      and(
+        eq(validations.organizationId, organizationId),
+        eq(validations.id, validationId),
+        inArray(validations.status, ["queued", "running"]),
+      ),
+    )
+    .returning();
+  return rows[0] ? validationRowToRecord(rows[0]) : null;
 }
 
 export async function insertAttempt(

@@ -12,6 +12,7 @@ import type { PgBoss } from "pg-boss";
 import { createLogger } from "../logging";
 import { createQueueClient } from "./index";
 import { ensureJudgeQueue } from "./judge";
+import { ensureValidationQueue } from "./validation";
 
 const globalForQueue = globalThis as unknown as { __pfeQueueClient?: Promise<PgBoss> };
 
@@ -25,6 +26,7 @@ export function getQueueClient(): Promise<PgBoss> {
       boss.on("error", (error: unknown) => logger.error("queue error", { error }));
       await boss.start();
       await ensureJudgeQueue(boss);
+      await ensureValidationQueue(boss);
       return boss;
     })().catch((error: unknown) => {
       globalForQueue.__pfeQueueClient = undefined;

@@ -226,11 +226,29 @@ export const validations = pgTable(
       .references(() => questions.id, { onDelete: "cascade" }),
     configHash: text("config_hash").notNull(),
     pipelineHash: text("pipeline_hash").notNull(),
+    /** Harness Profile version and the model string the run requested (ADR-0013). */
+    harnessVersion: integer("harness_version"),
+    modelId: text("model_id"),
+    /**
+     * One row per validation run: `queued` when the admin triggers it,
+     * `running` while the worker executes it, then `passed` or `failed`.
+     * Rows written before queued validation landed default to `passed`.
+     */
+    status: text("status").notNull().default("passed"),
     passed: boolean("passed").notNull(),
     resultsJson: text("results_json").notNull(),
+    /** Set when a queued run terminally fails before producing case results. */
+    error: text("error"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
   },
   (table) => [
+    check("validations_status_check", sql`${table.status} in ('queued', 'running', 'passed', 'failed')`),
+    // At most one in-flight Validation per Question; the queue singleton also
+    // prevents duplicates, and this is the relational safety net.
+    uniqueIndex("validations_one_in_flight")
+      .on(table.questionId)
+      .where(sql`${table.status} in ('queued', 'running')`),
     index("idx_validations_question").on(table.questionId),
     index("idx_validations_organization").on(table.organizationId),
   ],

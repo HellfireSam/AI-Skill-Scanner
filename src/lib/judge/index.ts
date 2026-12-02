@@ -1,6 +1,6 @@
 /**
- * Judging helpers used by the Session Engine's asynchronous path and the queue
- * handler, plus the legacy synchronous validation route until #14 moves it.
+ * Judging helpers used by the Session Engine's asynchronous path, the queue
+ * handler and the queued Validation job.
  *
  * Queued requests never carry the provider credential (see
  * `sanitizeJudgeRequest`/`hydrateJudgeRequest`); the worker rehydrates it from

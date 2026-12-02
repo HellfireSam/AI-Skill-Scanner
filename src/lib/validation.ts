@@ -1,32 +1,61 @@
 /**
- * Golden-answer validation logic kept for the queued Validation job (#14).
+ * Golden-answer validation: the domain side of the queued Validation job (#14).
  *
- * No request calls this module: ticket #12 removed the synchronous validation
- * route so Python never runs in-request. #14 turns this into a pg-boss producer
- * plus worker application, exactly like live judging.
+ * No request runs this module directly: the Config View enqueues a `validation.run`
+ * job, the worker (or an in-process test) executes it, and the engine applies the
+ * outcome to the stored run row. Validation replays every Test Case's Golden
+ * Answer through the Agent Under Test (from the Harness Profile) and the Judging
+ * Pipeline (protocol v2), requiring full marks on every field, and records the
+ * config hash, material hash, Harness Profile version and model string it
+ * covered. Any later change to one of those makes the certificate stale, so a
+ * Ready Question returns to Not Ready with a reason (see readiness.ts).
  */
 
 import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { validations } from "./db/schema";
-import { insertValidation, refreshConfigHash } from "./repository";
+import { computeConfigHash, insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
 import { materialGate } from "./readiness";
 import { aggregateFields, fieldResultsFor } from "./scoring";
 import { allFieldsFullMarks } from "./evaluation";
+import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
+import type { Provider } from "./provider";
 import type { QuestionRecord, ValidationCaseResult, ValidationRecord } from "./types";
 
 export class ValidationError extends Error {}
 
+/** Injectable seams so the queued job and its tests run without network or Python. */
+export interface ValidationRunOptions {
+  provider?: Provider;
+  judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
+}
+
+export interface ValidationOutcome {
+  passed: boolean;
+  results: ValidationCaseResult[];
+  /** Hash of the admin-editable configuration this run replayed. */
+  configHash: string;
+  /** Hash of the developer material (manifest, judge.py, cases, shared helpers). */
+  materialHash: string;
+  /** Harness Profile version the run covered. */
+  harnessVersion: number;
+  /**
+   * The model string the run requested from the provider. Recorded so a later
+   * harness/model change drops Ready until the Question is revalidated.
+   */
+  modelId: string;
+}
+
 /**
- * Runs every Test Case's Golden Answer through the Agent Under Test (from the
- * Harness Profile) and the Judging Pipeline (protocol v2 worker), requiring full
- * marks on every field. Stores the outcome with both hashes.
+ * Replays every Test Case's Golden Answer through the harness and the judge. This
+ * function does not touch the database; it returns the outcome for the caller to
+ * settle onto the queued run row.
  */
-export async function validateQuestionPipeline(
-  organizationId: number,
+export async function evaluateQuestionPipeline(
   question: QuestionRecord,
-): Promise<ValidationRecord> {
+  options: ValidationRunOptions = {},
+): Promise<ValidationOutcome> {
   const gate = materialGate(question);
   if (!gate.ok || !gate.material) {
     throw new ValidationError(gate.reason);
@@ -44,6 +73,8 @@ export async function validateQuestionPipeline(
         testCase,
         outputFields,
         promptFields,
+        provider: options.provider,
+        judgeRunner: options.judgeRunner,
       });
       const warnings: string[] = [...(response.warnings ?? [])];
       const fields = fieldResultsFor(outputFields, response.outputValues, warnings);
@@ -60,6 +91,7 @@ export async function validateQuestionPipeline(
         fields,
         promptFields: promptFieldResults,
         tokens: response.tokens ?? null,
+        model: response.model ?? null,
         error: null,
       });
     } catch (error) {
@@ -71,18 +103,43 @@ export async function validateQuestionPipeline(
         fields: [],
         promptFields: [],
         tokens: null,
+        model: null,
         error: (error as Error).message,
       });
     }
   }
   const passed = results.every((result) => result.passed);
-  const configHash = await refreshConfigHash(organizationId, question.id);
-  return insertValidation(organizationId, {
-    questionId: question.id,
-    configHash,
-    materialHash: material.materialHash,
+  return {
     passed,
     results,
+    configHash: computeConfigHash(question),
+    materialHash: material.materialHash,
+    harnessVersion: material.harness.version,
+    modelId: material.harness.model.id,
+  };
+}
+
+/**
+ * Runs validation and appends the settled certificate. Used by the seeded demo
+ * data and the fixture-refresh script; the Config View goes through the queue.
+ */
+export async function validateQuestionPipeline(
+  organizationId: number,
+  question: QuestionRecord,
+  options: ValidationRunOptions = {},
+): Promise<ValidationRecord> {
+  const outcome = await evaluateQuestionPipeline(question, options);
+  const now = new Date().toISOString();
+  return insertValidation(organizationId, {
+    questionId: question.id,
+    configHash: outcome.configHash,
+    materialHash: outcome.materialHash,
+    harnessVersion: outcome.harnessVersion,
+    modelId: outcome.modelId,
+    passed: outcome.passed,
+    results: outcome.results,
+    createdAt: now,
+    completedAt: now,
   });
 }
 

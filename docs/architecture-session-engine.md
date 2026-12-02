@@ -7,7 +7,7 @@
 | Area | Status |
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
-| Validation route (no longer runs Python in-request) | **Disabled until queued Validation lands in #14** |
+| Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
@@ -15,7 +15,7 @@
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
-| Conversation type, object storage, Submission, Employee View, queued Ready/Validation | **Not built yet** — see the plan |
+| Conversation type, object storage, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 
@@ -155,7 +155,7 @@ Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`)
 - The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math (`applyJudgeOutcome`) and appends `judging_started`/`judging_completed` Events. The queue payload never stores the provider credential; the worker rehydrates it from its own environment.
 - Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
 - Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it). Repeat Count is Open-Ended only.
-- Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation moves onto the same worker/queue with #14.
+- Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation runs on the same worker/queue model (#14): the admin trigger publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records the config hash, material hash, Harness Profile version and model string that Ready compares against.
 
 ## 10. Scoring boundary
 

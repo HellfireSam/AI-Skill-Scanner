@@ -189,11 +189,11 @@ _Avoid_: grading, review
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Golden Answer or Golden Script against every Test Case and records the result. Validation gates Ready and is invalidated when the Question's configuration, Harness Profile or Judging Pipeline changes.
+The end-to-end check that replays a Question's Golden Answer or Golden Script against every Test Case and records the result. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It is invalidated when the Question's configuration, Harness Profile, provider model string or developer material changes.
 _Avoid_: test, check
 
 **Ready**:
-The status of a Question whose developer-owned material is present, covers its current Rubric Fields, and whose stored Validation passes for the current configuration and Harness Profile. Only Ready Questions can be taken.
+The status of a Question whose developer-owned material is present, covers its current Rubric Fields, and whose settled Validation passes for the current configuration, provider model string and Harness Profile. Only Ready Questions can be taken.
 _Avoid_: active, complete
 
 ### Surfaces

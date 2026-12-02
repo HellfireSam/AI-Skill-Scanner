@@ -253,8 +253,12 @@ export interface ValidationCaseResult {
   fields: FieldResult[];
   promptFields: FieldResult[];
   tokens: TokenUsage | null;
+  /** Exact model string the provider reported for this case, when known. */
+  model?: string | null;
   error: string | null;
 }
+
+export type ValidationStatus = "queued" | "running" | "passed" | "failed";
 
 export interface ValidationRecord {
   id: number;
@@ -262,9 +266,18 @@ export interface ValidationRecord {
   configHash: string;
   /** Hash of the developer material the Validation covered. */
   materialHash: string;
+  /** Harness Profile version the Validation covered (ADR-0013). */
+  harnessVersion: number | null;
+  /** Model string the Validation requested/observed; Ready drops when it changes. */
+  modelId: string | null;
+  /** Lifecycle of one validation run; only `passed`/`failed` settle Ready. */
+  status: ValidationStatus;
   passed: boolean;
   results: ValidationCaseResult[];
+  /** Set when a queued run terminally fails before producing case results. */
+  error: string | null;
   createdAt: string;
+  completedAt: string | null;
 }
 
 export interface Readiness {

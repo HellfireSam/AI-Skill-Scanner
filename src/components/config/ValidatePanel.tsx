@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { ValidationRecord } from "@/lib/types";
+import { triggerValidation } from "@/lib/validation-trigger";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
 interface Props {
@@ -11,7 +13,23 @@ interface Props {
   structuralReason: string;
   status: "ready" | "not_ready";
   reason: string;
+  /** Latest settled certificate (Ready derives from this one). */
   initialValidation: ValidationRecord | null;
+  /** Latest run of any status, so a queued run survives a page refresh. */
+  initialRun: ValidationRecord | null;
+}
+
+type RunState = "idle" | "queued" | "running" | "passed" | "failed";
+
+function runStateOf(run: ValidationRecord | null): RunState {
+  if (!run) return "idle";
+  return run.status;
+}
+
+function elapsedLabel(createdAt: string, nowMs: number): string {
+  const seconds = Math.max(0, Math.round((nowMs - new Date(createdAt).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
 export function ValidatePanel({
@@ -22,21 +40,125 @@ export function ValidatePanel({
   status,
   reason,
   initialValidation,
+  initialRun,
 }: Props) {
-  const [validation] = useState<ValidationRecord | null>(initialValidation);
+  const router = useRouter();
+  const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
+  const [run, setRun] = useState<ValidationRecord | null>(initialRun);
+  const [servedReason, setServedReason] = useState(reason);
+  const [servedStatus, setServedStatus] = useState(status);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Server props are the source of truth after a refresh; keep local state in sync.
+  useEffect(() => setValidation(initialValidation), [initialValidation]);
+  useEffect(() => setRun(initialRun), [initialRun]);
+  useEffect(() => {
+    setServedReason(reason);
+    setServedStatus(status);
+  }, [reason, status]);
+
+  const running = run?.status === "queued" || run?.status === "running";
+  const runState = runStateOf(run);
+  const runId = run?.id;
+  const runStatus = run?.status;
+
+  // Poll while the worker owns the run: queued -> running -> passed/failed.
+  useEffect(() => {
+    if (!runId || !running) return;
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/questions/${encodeURIComponent(questionKey)}/validate`, {
+          headers: { accept: "application/json" },
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          run?: ValidationRecord | null;
+          validation?: ValidationRecord | null;
+          readiness?: { status: "ready" | "not_ready"; reason: string };
+        };
+        if (cancelled) return;
+        if (data.ok) {
+          if (data.run) setRun(data.run);
+          if (data.validation) setValidation(data.validation);
+          if (data.readiness) {
+            setServedStatus(data.readiness.status);
+            setServedReason(data.readiness.reason);
+          }
+          const settled = data.run ? data.run.status === "passed" || data.run.status === "failed" : true;
+          if (settled) {
+            router.refresh();
+            return;
+          }
+        }
+      } catch {
+        // Keep polling through a transient network failure.
+      }
+      if (!cancelled) pollTimer.current = setTimeout(poll, 2_000);
+    };
+    pollTimer.current = setTimeout(poll, 1_000);
+    const ticker = setInterval(() => setNow(Date.now()), 1_000);
+    return () => {
+      cancelled = true;
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+      clearInterval(ticker);
+    };
+  }, [questionKey, router, running, runId, runStatus]);
+
+  // The run row returned by POST is queued; show a queued reason until the poll
+  // replaces it with the server's readiness state.
+  function setServiced(): void {
+    setServedStatus("not_ready");
+    setServedReason("Validation is queued — the worker will replay the Golden Answer.");
+  }
+
+  const start = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await triggerValidation(questionKey);
+      if (result.kind === "queued") {
+        setRun(result.validation);
+        setServiced();
+      } else if (result.kind === "in-flight") {
+        // A run already exists; the poll effect picks it up after a refresh.
+        router.refresh();
+      } else {
+        setError(result.message);
+      }
+    } catch (caught) {
+      setError((caught as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stateStamp =
+    runState === "queued" || runState === "running"
+      ? `Validation ${runState}`
+      : runState === "passed"
+        ? "Validation passed"
+        : runState === "failed"
+          ? "Validation failed"
+          : null;
+  const stateTone = runState === "passed" ? "ready" : runState === "failed" ? "danger" : "pending";
 
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
       <div className="plate-head">
         <SectionHeading
           title="Validation certificate"
-          subtitle="Ready is gated by a stored golden-answer validation for the current configuration."
+          subtitle="Ready is gated by a stored golden-answer validation for the current configuration, harness and model."
         />
-        <StatusStamp status={status} reason={reason} />
+        <StatusStamp status={servedStatus} reason={servedReason} />
       </div>
 
       <div className="plate-body space-y-3">
-        <p className="text-[12px] leading-relaxed text-graphite">{reason}</p>
+        <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
 
         {questionType === "multiple_choice" ? (
           <div className="note">
@@ -48,8 +170,9 @@ export function ValidatePanel({
           <>
             <div className="note">
               <span className="note-title">What validation does</span>
-              Runs the developer-owned golden answer through the pipeline on every test case and requires full marks on
-              every rubric field. It makes real model calls (usually 60–120 seconds) and is cached on repeat runs.
+              Replays the developer-owned golden answer through the Harness Profile and Judging Pipeline on every test
+              case, requiring full marks on every rubric field. It runs as a background worker job and makes real model
+              calls.
             </div>
 
             {!structuralOk ? (
@@ -58,12 +181,50 @@ export function ValidatePanel({
                 {structuralReason}
               </div>
             ) : (
-              <div className="note">
-                <span className="note-title">Queued validation</span>
-                Validation runs as a queued worker job in the next release (#14); it no longer runs Python inside a
-                request. The stored certificate below still gates Ready.
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy || running} onClick={() => void start()}>
+                  {running ? "Validation running…" : validation ? "Replay validation" : "Run validation"}
+                </button>
+                {running && run ? (
+                  <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-pending">
+                    {run.status} · {elapsedLabel(run.createdAt, now)}
+                  </span>
+                ) : null}
+                {stateStamp ? <Stamp tone={stateTone}>{stateStamp}</Stamp> : null}
               </div>
             )}
+
+            {error ? (
+              <div className="note note-danger">
+                <span className="note-title">Validation was not queued</span>
+                {error}
+              </div>
+            ) : null}
+
+            {run && (running || run.status === "failed") ? (
+              <div className="kv">
+                <div className="kv-row">
+                  <span className="kv-key">Run</span>
+                  <span className="kv-val font-mono text-[12px]">
+                    #{run.id} · {run.status}
+                  </span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Harness</span>
+                  <span className="kv-val font-mono text-[12px]">v{run.harnessVersion ?? "—"}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Model</span>
+                  <span className="kv-val font-mono text-[12px]">{run.modelId ?? "—"}</span>
+                </div>
+                {run.error ? (
+                  <div className="kv-row">
+                    <span className="kv-key">Reason</span>
+                    <span className="kv-val text-signal">{run.error}</span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </>
         )}
       </div>
@@ -79,7 +240,7 @@ export function ValidatePanel({
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
             <div className="kv-row">
               <span className="kv-key">Issued</span>
-              <span className="kv-val">{new Date(validation.createdAt).toLocaleString()}</span>
+              <span className="kv-val">{new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}</span>
             </div>
             <div className="kv-row">
               <span className="kv-key">Pipeline</span>
@@ -88,6 +249,14 @@ export function ValidatePanel({
             <div className="kv-row">
               <span className="kv-key">Configuration</span>
               <span className="kv-val font-mono text-[12px]">{validation.configHash.slice(0, 16)}…</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Harness</span>
+              <span className="kv-val font-mono text-[12px]">v{validation.harnessVersion ?? "—"}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Model</span>
+              <span className="kv-val font-mono text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
           </div>
           <div className="space-y-2 px-4 pb-4 sm:px-5">
@@ -99,6 +268,9 @@ export function ValidatePanel({
                 </summary>
                 <div className="space-y-1.5 border-t border-rule px-3 py-2.5">
                   {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
+                  {result.model ? (
+                    <p className="font-mono text-[11px] text-faint">model: {result.model}</p>
+                  ) : null}
                   {[...result.fields, ...result.promptFields].map((field) => (
                     <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
                       <span className="text-muted">{field.label}</span>

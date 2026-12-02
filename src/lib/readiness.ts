@@ -101,6 +101,14 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return { status: "not_ready", reason: gate.reason, material: gate.material, validation };
   }
   const material = gate.material;
+  if (!material) {
+    return {
+      status: "not_ready",
+      reason: "No developer material found — a developer must implement the Harness Profile and Judging Pipeline.",
+      material: null,
+      validation,
+    };
+  }
   if (!validation) {
     return {
       status: "not_ready",
@@ -109,10 +117,34 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation: null,
     };
   }
-  if (validation.materialHash !== material?.materialHash) {
+  if (validation.status === "queued" || validation.status === "running") {
+    return {
+      status: "not_ready",
+      reason: "Validation is in progress — the worker is replaying the Golden Answer. Ready returns when it settles.",
+      material,
+      validation,
+    };
+  }
+  if (validation.materialHash !== material.materialHash) {
     return {
       status: "not_ready",
       reason: "Needs revalidation — the developer material changed since the last validation.",
+      material,
+      validation,
+    };
+  }
+  if (validation.harnessVersion !== material.harness.version) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — the Harness Profile version changed since the last validation.",
+      material,
+      validation,
+    };
+  }
+  if (validation.modelId !== material.harness.model.id) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — the provider model string changed since the last validation.",
       material,
       validation,
     };
@@ -128,15 +160,17 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
   if (!validation.passed) {
     return {
       status: "not_ready",
-      reason: "Validation failed — the Golden Answer did not score full marks on every Test Case.",
+      reason: validation.error
+        ? `Validation failed — ${validation.error}`
+        : "Validation failed — the Golden Answer did not score full marks on every Test Case.",
       material,
       validation,
     };
   }
-  const validatedAt = new Date(validation.createdAt);
+  const completedAt = new Date(validation.completedAt ?? validation.createdAt);
   return {
     status: "ready",
-    reason: `Ready — last validated ${validatedAt.toLocaleString("en-GB", {
+    reason: `Ready — last validated ${completedAt.toLocaleString("en-GB", {
       day: "2-digit",
       month: "short",
       hour: "2-digit",

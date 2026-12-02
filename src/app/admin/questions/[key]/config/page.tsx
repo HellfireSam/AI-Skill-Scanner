@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { countAttempts, getLatestValidation, getQuestionByKey, listFunctions } from "@/lib/repository";
+import {
+  countAttempts,
+  getLatestValidation,
+  getLatestValidationRun,
+  getQuestionByKey,
+  listFunctions,
+} from "@/lib/repository";
 import { checkReadiness, materialGate } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { loadDeveloperMaterial } from "@/lib/developer-material";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
+import { HarnessProfilePanel } from "@/components/config/HarnessProfilePanel";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 
@@ -17,6 +24,7 @@ const SECTION_LINKS = [
   { href: "#rubric", label: "Rubric fields" },
   { href: "#answer-options", label: "Answer options" },
   { href: "#validation", label: "Validation certificate" },
+  { href: "#harness", label: "Harness Profile" },
   { href: "#pipeline", label: "Developer material" },
   { href: "#test-cases", label: "Test cases" },
   { href: "#lifecycle", label: "Lifecycle" },
@@ -28,7 +36,10 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 
-  const validation = await getLatestValidation(organizationId, question.id);
+  const [validation, latestRun] = await Promise.all([
+    getLatestValidation(organizationId, question.id),
+    getLatestValidationRun(organizationId, question.id),
+  ]);
   const readiness = checkReadiness(question, validation);
   const gate = materialGate(question);
   const functions = await listFunctions(organizationId);
@@ -38,6 +49,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const links = SECTION_LINKS.filter((link) => {
     if (link.href === "#rubric") return question.type === "open_ended";
     if (link.href === "#answer-options") return question.type === "multiple_choice";
+    if (link.href === "#harness" || link.href === "#pipeline") {
+      return question.type === "open_ended" && Boolean(material);
+    }
     if (link.href === "#test-cases") return question.type === "open_ended" && Boolean(material);
     return true;
   });
@@ -134,6 +148,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             status={readiness.status}
             reason={readiness.reason}
             initialValidation={validation}
+            initialRun={latestRun}
           />
 
           <div className="group-head mt-2">
@@ -141,6 +156,16 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             <span className="group-rule" />
             <span className="group-note">read-only implementation</span>
           </div>
+
+          {material ? (
+            <HarnessProfilePanel
+              questionKey={question.key}
+              harness={material.harness}
+              harnessHash={material.harnessHash}
+              replayable={gate.ok && !question.archived}
+              replayReason={question.archived ? "Archived questions are not validated." : gate.reason}
+            />
+          ) : null}
 
           {material ? (
             <section className="panel scroll-mt-20" id="pipeline">

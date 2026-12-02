@@ -91,7 +91,7 @@ judge is scripted and the queue is never started):
   the Session and no Attempt is created.
 - **Both Validation fixtures:** recorded per-case judgements are scored through
   the engine's field-scoring path and match the oracle's cases and pass/fail
-  outcome (the queued validation job in #14 reuses the same field scoring).
+  outcome (the queued validation job reuses the same field scoring — see below).
 - **Warning-order edge cases (2):** the missing-judgement and pipeline-warning
   cases are passed through the engine scoring copy and match the oracle warnings,
   dimensions and field results.
@@ -216,6 +216,36 @@ Two parts, no public network and no provider key:
 
 `npm run judge:replay -- --job <id>` re-enqueues a specific job; `--file <path>`
 runs a saved payload. See [deployment.md](./deployment.md#judging-worker).
+
+## Queued Ready and Validation
+
+```bash
+npm run test:validation
+```
+
+A real-Postgres, real-pg-boss suite with **no provider key, network or Python** (the
+harness and judge are injected with recorded evidence):
+
+- **Ready derivation:** the seed ships settled certificates and the seeded
+  Open-Ended Questions are Ready; no Validation, a failed certificate, a
+  queued/running run, or a config/material/Harness-Profile/model-string change each
+  leaves the Question Not Ready **with a reason**; Multiple Choice is Ready from a
+  complete answer key and Not Ready when the key is incomplete.
+- **Archiving:** an archived Question is Not Ready, starting it returns
+  `409 NOT_READY` with the archive reason, and restoring it preserves recorded
+  Attempts, Sessions, Events and Validations.
+- **Queued trigger:** the admin route returns `202` with a `queued` run, a second
+  trigger while it is queued returns `409 VALIDATION_IN_FLIGHT`, the GET status
+  reports the in-flight reason, and archived / Multiple-Choice / missing-material
+  Questions return clear machine-readable errors.
+- **Worker application:** the real `validation.run` queue consumer marks the row
+  `running`, replays every Golden Answer through the injected harness + judge
+  seams, and settles the row `passed` (or `failed` on below-full-marks) with
+  per-case field results, provider model string, Harness Profile version, config
+  hash and material hash. A passing run turns the Question Ready and a failing run
+  leaves it Not Ready.
+- **Terminal failure:** a run that throws after its retries is recorded `failed`
+  with its error instead of leaving the Question stuck in `queued`.
 
 ## Provider adapter contract
 
