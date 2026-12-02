@@ -4,7 +4,6 @@ import { DatabaseSync } from "node:sqlite";
 import { getDbPath } from "./env";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __pfeDb: DatabaseSync | undefined;
 }
 

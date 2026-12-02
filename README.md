@@ -2,7 +2,7 @@
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work, with governed validation gates over developer-owned material.
 
-**Design settled; migration in progress.** The repository still contains the legacy single-turn MVP (SQLite, one `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view). The Session Engine, Conversation Questions, Submission, Employee View, Postgres and tenancy are designed and specified but not yet built.
+**Design settled; migration in progress.** The repository still contains the legacy single-turn MVP data path (SQLite, one `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view). The Session Engine, Conversation Questions, Submission, Employee View, tenancy and auth are designed and specified but not built. The **Postgres runtime foundation** has landed — Drizzle schema, versioned migrations, typed boot configuration, a health endpoint, a local compose stack and CI — while the legacy repository itself still reads and writes SQLite until the persistence port ticket.
 
 ## Status
 
@@ -11,7 +11,8 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Design of record, ADRs, implementation plan | **Settled** — see the docs below |
 | Legacy MVP (single-turn, SQLite, local demo) | **Current code**, being replaced |
 | G2 parity oracle (legacy scoring snapshot) | **Captured** — `data/parity/oracle.json`, checked offline |
-| Postgres + tenancy + auth + queue + storage | Designed — Phase 1 |
+| Postgres runtime foundation (schema, migrations, config, health, CI) | **Built** — Phase 1 baseline |
+| Tenancy, auth, queue, object storage | Designed — rest of Phase 1 |
 | Session Engine + parity for existing types + async judging | Designed — Phase 2 |
 | Conversation + Submission + Employee View + Ready gate | Designed — Phase 3 (pilot cut) |
 | Files/tools, skills, guardrail expansion, retention | Designed — Phases 4–5 |
@@ -34,18 +35,24 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 
 This is the demo of the pre-migration MVP. It is useful for seeing the product surface and for producing the fixture-based parity evidence the migration needs; it is not the target architecture.
 
-Prerequisites: **Node.js 24+** (`node:sqlite`), **Python 3.11+** (legacy live evaluations and validation), and an OpenAI-compatible endpoint (DeepSeek by default).
+Prerequisites: **Node.js 24+** (`node:sqlite`), **Python 3.11+** (legacy live evaluations and validation), **Docker** (local Postgres), and an OpenAI-compatible endpoint (DeepSeek by default) only if you want live agent calls.
 
 ```bash
 npm install
-cp .env.example .env.local   # put your key in LLM_API_KEY
-npm run seed                 # builds storage/pfe.db from committed fixtures — offline and free
-npm run dev                  # http://127.0.0.1:3100
+docker compose -f infra/compose.yml up -d    # Postgres 16 on :5432 (pfe_dev + pfe_test)
+cp .env.example .env.local                   # set DATABASE_URL; put your key in LLM_API_KEY for live runs
+npm run db:migrate                           # apply versioned Drizzle migrations (deploy step)
+npm run seed                                 # builds the legacy SQLite demo DB from committed fixtures — offline and free
+npm run dev                                  # http://127.0.0.1:3100
+curl http://127.0.0.1:3100/api/health        # {"status":"ok","database":"up",...}
 ```
+
+The server validates its typed configuration at boot and refuses to start without a Postgres `DATABASE_URL`; `GET /api/health` round-trips Postgres and returns 503 when it is unreachable. The legacy data path still uses `storage/pfe.db` until the persistence port lands.
 
 Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, database, fixtures, Python and pipeline manifests. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
 
-- `npm run seed` is required before the first `npm run dev`; the database is gitignored. Never commit `.env.local`.
+- `npm run seed` is required before the first `npm run dev`; the SQLite database is gitignored. Never commit `.env.local`.
+- `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
 - Demo path: Dashboard (58 seeded Attempts across Sales, Finance, IT; Operations empty) → Question Log → Sales/Finance Config View and Examinee View (real agent + judge, five dimensions, evidence) → IT multiple choice → Operations Not Ready → authoring flows.
 - Preview Runs in the legacy Examinee View are evaluated but not recorded.
 
@@ -92,7 +99,25 @@ pg-boss queue -> Node workers -> Python judge worker (developer-owned Judging Pi
 Postgres (Drizzle)   Object storage (Artifacts)
 ```
 
-Legacy layout for the current code: `src/app` (admin/examinee routes), `src/lib` (schema, repository, scoring, readiness, pipeline runner), `pipelines/` (legacy Python agent+judge pipelines), `data/fixtures/fixtures.json`, `scripts/` (seed, fixture generation, tests). The target layout is described in [docs/architecture-session-engine.md](docs/architecture-session-engine.md); migration decomposes the legacy pipelines into harness, judge and golden material.
+Legacy layout for the current code: `src/app` (admin/examinee routes), `src/lib` (schema, repository, scoring, readiness, pipeline runner), `src/lib/db` (Postgres schema, client, migrations runner, boot config), `drizzle/` (versioned migrations), `infra/` (local compose stack), `pipelines/` (legacy Python agent+judge pipelines), `data/fixtures/fixtures.json`, `data/parity/` (G2 oracle), `scripts/` (seed, fixture generation, tests), `.github/workflows/` (CI). The target layout is described in [docs/architecture-session-engine.md](docs/architecture-session-engine.md); migration decomposes the legacy pipelines into harness, judge and golden material.
+
+## Runtime configuration
+
+Postgres runtime foundation (required in development and deployed environments):
+
+```bash
+DATABASE_URL=postgres://pfe:pfe@127.0.0.1:5432/pfe_dev
+# Integration tests reset this database; its name must end in _test:
+TEST_DATABASE_URL=postgres://pfe:pfe@127.0.0.1:5432/pfe_test
+DATABASE_POOL_MAX=10
+```
+
+- `src/lib/db/schema.ts` is the Drizzle source of truth; `drizzle/` holds the versioned SQL migrations. Change the schema, run `npm run db:generate`, review and commit the SQL, then apply it with `npm run db:migrate`.
+- Deploy step: `npm run db:migrate` before starting the web process. Migrations are versioned and repeatable; the deploy command is safe to re-run.
+- Local stack: `docker compose -f infra/compose.yml up -d` starts Postgres 16 with both `pfe_dev` and `pfe_test`. CI uses a Postgres service container instead.
+- `GET /api/health` is the readiness probe: `200` when configuration is valid and Postgres is reachable, `503` when the database is down.
+- The legacy SQLite data path (`src/lib/db.ts`, `storage/pfe.db`) remains until the persistence port ticket; no admin behaviour changes yet. The Postgres singleton is deliberately named separately from the SQLite one so the two can coexist during the migration.
+
 
 ## Model configuration (legacy and pilot)
 
@@ -119,20 +144,23 @@ npm run fixtures:validations  # after weight/budget-only edits (cached, fast)
 ## Tests
 
 ```bash
+npm run typecheck       # TypeScript, no database required
+npm run lint            # ESLint (next/core-web-vitals)
 npm run test:scoring    # 39 deterministic scoring-engine tests (G1)
 npm run test:questions  # 16 question-input tests (G1)
 npm run test:parity     # G2 oracle: legacy scoring snapshot reproduced byte-for-byte, offline
+npm run test:config     # typed boot configuration, no database required
+npm run test:db         # Postgres migrations, schema behaviour and health endpoint (needs a Postgres _test database)
 npm run test:pipelines  # legacy golden-answer validation runner (needs cache or a key; writes validations)
-npm run typecheck
 ```
 
 The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).
 
-The migration adds the remaining gates that matter: **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, the G1 baseline, the G2 oracle, boot-config tests, the production build, `db:migrate` and the Postgres integration test against a Postgres service container — with no provider key. The migration adds the remaining gates that matter: **fixture parity through the new engine**, projection rebuild, API/tenancy isolation and end-to-end tests. See [docs/implementation-plan.md](docs/implementation-plan.md).
 
 ## Known limitations and deliberate deferrals
 
-- The Employee View, Conversation Question, Submission, multi-tenancy and Session Engine are designed but not built; the plan defines the phases and gates.
+- The Employee View, Conversation Question, Submission, Session Engine, tenancy and auth are designed but not built; the plan defines the phases and gates. The Postgres foundation, migrations and CI baseline are built, but the repository still reads and writes SQLite until the persistence port.
 - Conversation Questions are unscored until the assessment framework exists; whether assessment scores the active path or the whole tree is deliberately open.
 - Same model generates and judges for Open-Ended Prompt today.
 - Retention and deletion policy is deliberately deferred for the internal pilot, and must be written before any external customer's employee data is stored ([ADR-0018](docs/adr/0018-pilot-retention-deferred.md)).

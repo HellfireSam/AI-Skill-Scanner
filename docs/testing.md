@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built |
+| **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte once the engine exists. | Oracle frozen; engine replay lands in Phase 2 |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | Phase 2 |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 |
@@ -62,6 +62,35 @@ If the fixture bundle changes (for example after re-running `npm run fixtures:ge
 - **Parity is byte equality, not a tolerance window.** Scores, bands and validation outcomes must match exactly.
 - **The oracle is the safety net, not the unit tests.** `test:scoring` and `test:questions` cover pure functions; only G2 covers the end-to-end scoring path.
 
+## Postgres persistence foundation
+
+The phase-1 runtime foundation has its own suites; neither needs a provider key.
+
+```bash
+npm run db:migrate     # apply the versioned migrations (repeatable deploy step)
+npm run test:config    # typed boot configuration; no database needed
+npm run test:db        # migrations, schema types/checks/cascades, health endpoint; needs Postgres
+```
+
+`test:db` resets the target database with `DROP SCHEMA public CASCADE`, so it refuses to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended). Start Postgres first:
+
+```bash
+docker compose -f infra/compose.yml up -d
+```
+
+It proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up. The service structure itself is verified by `npm run build` (the health route is in the route table) and by starting `npm run dev` with Postgres running.
+
+## CI
+
+CI (`.github/workflows/ci.yml`) runs against a Postgres 16 service container:
+
+```
+npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
+      → build → db:migrate → test:db
+```
+
+No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
+
 ## Legacy integration test
 
 ```bash
@@ -73,8 +102,14 @@ This is the live legacy validation path that Phase 2 replaces with offline fixtu
 ## Reproducing CI locally
 
 ```bash
+docker compose -f infra/compose.yml up -d
 npm run typecheck
+npm run lint
 npm run test:scoring
 npm run test:questions
 npm run test:parity
+npm run test:config
+npm run build
+npm run db:migrate
+npm run test:db
 ```

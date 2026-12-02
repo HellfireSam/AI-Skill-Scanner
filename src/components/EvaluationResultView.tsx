@@ -225,7 +225,7 @@ export function EvaluationResultView({ result }: { result: EvaluationResult }) {
       <div className="group-head mt-2">
         <span className="group-label">Rubric evidence</span>
         <span className="group-rule" />
-        <span className="group-note">the judge's record behind each score</span>
+        <span className="group-note">the judge&apos;s record behind each score</span>
       </div>
       <div className="space-y-6">
         <FieldTable fields={result.fieldResults} title="Output scoring rubric" figure="Table 03" />

@@ -1,0 +1,163 @@
+/**
+ * Postgres schema for the runtime persistence foundation (Drizzle).
+ *
+ * This first migration set mirrors the legacy SQLite data model so the phase-1
+ * persistence port can move the repository and seed onto Postgres without a
+ * behaviour change. Sessions, Events, tenancy and scoring extensions arrive with
+ * their own migrations in later tickets; do not add them here.
+ *
+ * Migration files are generated into `drizzle/` and are append-only: never edit a
+ * migration that has shipped. `npm run db:generate` creates a new one from this
+ * file, and `npm run db:migrate` applies them as a deploy step.
+ */
+
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  doublePrecision,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+export const functions = pgTable("functions", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const employees = pgTable("employees", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  functionId: integer("function_id")
+    .notNull()
+    .references(() => functions.id),
+  seniority: text("seniority").notNull().default("Mid"),
+});
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: serial("id").primaryKey(),
+    key: text("key").notNull().unique(),
+    functionId: integer("function_id")
+      .notNull()
+      .references(() => functions.id),
+    title: text("title").notNull(),
+    type: text("type").notNull(),
+    statement: text("statement").notNull().default(""),
+    desiredAnswer: text("desired_answer").notNull().default(""),
+    timeLimitSeconds: integer("time_limit_seconds").notNull().default(600),
+    nRuns: integer("n_runs").notNull().default(1),
+    dimensionWeights: text("dimension_weights").notNull(),
+    configHash: text("config_hash").notNull().default(""),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice')`),
+    check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
+    check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
+    index("idx_questions_function").on(table.functionId),
+  ],
+);
+
+export const mcOptions = pgTable(
+  "mc_options",
+  {
+    id: serial("id").primaryKey(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    text: text("text").notNull(),
+    isCorrect: boolean("is_correct").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [index("idx_mc_options_question").on(table.questionId)],
+);
+
+export const rubricFields = pgTable(
+  "rubric_fields",
+  {
+    id: serial("id").primaryKey(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    description: text("description").notNull().default(""),
+    kind: text("kind").notNull(),
+    target: doublePrecision("target").notNull().default(0),
+    weight: doublePrecision("weight").notNull().default(1),
+    dimension: text("dimension").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean')`),
+    check("rubric_fields_dimension_check", sql`${table.dimension} in ('output', 'prompt')`),
+    uniqueIndex("rubric_fields_question_key_unique").on(table.questionId, table.key),
+    index("idx_rubric_fields_question").on(table.questionId),
+  ],
+);
+
+export const validations = pgTable(
+  "validations",
+  {
+    id: serial("id").primaryKey(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    configHash: text("config_hash").notNull(),
+    pipelineHash: text("pipeline_hash").notNull(),
+    passed: boolean("passed").notNull(),
+    resultsJson: text("results_json").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [index("idx_validations_question").on(table.questionId)],
+);
+
+export const attempts = pgTable(
+  "attempts",
+  {
+    id: serial("id").primaryKey(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    promptText: text("prompt_text"),
+    selectedOptions: text("selected_options"),
+    agentOutput: text("agent_output"),
+    resultJson: text("result_json").notNull(),
+    rubricSnapshot: text("rubric_snapshot").notNull(),
+    weightedTotal: doublePrecision("weighted_total").notNull(),
+    outputScore: doublePrecision("output_score"),
+    promptScore: doublePrecision("prompt_score"),
+    tokenScore: doublePrecision("token_score"),
+    timeScore: doublePrecision("time_score"),
+    executionScore: doublePrecision("execution_score"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    index("idx_attempts_question").on(table.questionId),
+    index("idx_attempts_employee").on(table.employeeId),
+  ],
+);
+
+export type FunctionRow = typeof functions.$inferSelect;
+export type EmployeeRow = typeof employees.$inferSelect;
+export type QuestionRow = typeof questions.$inferSelect;
+export type McOptionRow = typeof mcOptions.$inferSelect;
+export type RubricFieldRow = typeof rubricFields.$inferSelect;
+export type ValidationRow = typeof validations.$inferSelect;
+export type AttemptRow = typeof attempts.$inferSelect;

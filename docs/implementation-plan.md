@@ -17,7 +17,7 @@ A real employee can log in, take a Conversation Question end-to-end — multi-tu
 | **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
 | **G6 — no legacy path** | `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol are deleted; typecheck, lint and production build are green. |
 
-CI (GitHub Actions) runs G1, G2, G3, G6 on every pull request from Phase 2 onward; G4 and G5 join at Phase 3. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
+CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests and the Postgres persistence tests. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
 
 ## Workstreams
 
@@ -41,6 +41,7 @@ CI (GitHub Actions) runs G1, G2, G3, G6 on every pull request from Phase 2 onwar
 ### Phase 1 — Foundations
 
 **Work:** managed Postgres + Drizzle schema and migration pipeline; Auth.js with Organization tenancy and roles; containerised web + worker deployment skeleton; object storage adapter; pg-boss; structured logging and health checks; secret management and rotation of the exposed `LLM_API_KEY`; CI with G1 and G6; docker-compose for local Postgres + storage. The G2 parity oracle is captured from the legacy scoring path before any scoring moves (prefactor, done).
+**Landed so far:** Postgres runtime foundation — Drizzle schema for the existing domain, versioned migrations, typed boot configuration, health endpoint, local compose stack and the CI baseline (typecheck, lint, build, G1, G2 oracle, boot-config and persistence tests).
 **Exit:** the app boots against Postgres, authenticates an Organization-scoped admin, CI is green, no feature works through the legacy SQLite path anymore, and the seed script can rebuild demo data into Postgres from committed fixtures.
 
 ### Phase 2 — Engine core and parity (existing types)
@@ -101,6 +102,7 @@ Tree-wide versus active-path assessment (Phase 6); separating the judge model fr
 |---|---|---|
 | Documentation set, ADRs, this plan | Yes | Yes |
 | G2 parity oracle (legacy scoring snapshot) | Yes | Yes (captured + offline check; engine replay is Phase 2) |
+| Postgres runtime foundation (schema, migrations, boot config, health, CI) | Yes | Yes (Phase 1 baseline; persistence port, tenancy, queue and storage pending) |
 | Postgres, tenancy, auth, queue, object storage | Yes | No (Phase 1) |
 | Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
 | Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |

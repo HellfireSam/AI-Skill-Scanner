@@ -1,0 +1,34 @@
+# Local development stack for the Postgres persistence foundation.
+#
+#   docker compose -f infra/compose.yml up -d
+#   npm run db:migrate
+#
+# The init script creates the `pfe_test` database used by `npm run test:db`
+# alongside the default `pfe_dev` database. Credentials here are local-only;
+# deployed environments read DATABASE_URL from the platform secret store.
+
+name: prompting-fluency-evaluation
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pfe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pfe
+      POSTGRES_PASSWORD: pfe
+      POSTGRES_DB: pfe_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pfe -d pfe_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres-data:

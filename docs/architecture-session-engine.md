@@ -8,7 +8,8 @@
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0018, implementation plan) | **Settled** |
 | Legacy MVP (SQLite, `POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current code**, being replaced |
-| Session Engine, Postgres, auth/tenancy, queue, conversation type, Submission, Employee View | **Not built yet** — see the plan |
+| Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
+| Session Engine, auth/tenancy, queue, conversation type, Submission, Employee View | **Not built yet** — see the plan |
 
 ## 1. What the architecture is
 
