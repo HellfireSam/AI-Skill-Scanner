@@ -29,7 +29,11 @@ npm run seed                 # builds storage/pfe.db from committed fixtures —
 npm run dev                  # http://127.0.0.1:3100
 ```
 
-### Windows (PowerShell)
+### Windows
+
+Open **PowerShell** (recommended) or **cmd.exe** inside the cloned folder.
+
+PowerShell:
 
 ```powershell
 node --version               # must be v24 or newer
@@ -37,21 +41,33 @@ python --version             # must be 3.11 or newer; install from python.org wi
 
 npm install
 Copy-Item .env.example .env.local   # then edit .env.local and put your API key in LLM_API_KEY
+notepad .env.local
 npm run seed                        # builds storage\pfe.db from committed fixtures — offline and free
 npm run dev                         # http://127.0.0.1:3100
 ```
 
+cmd.exe equivalents for the two file commands (`npm ...` is identical in both shells):
+
+```bat
+copy .env.example .env.local
+notepad .env.local
+```
+
+> `Copy-Item` is a PowerShell cmdlet and does not exist in cmd.exe — that is the most common first-run error.
+> In Notepad, fill in the `LLM_API_KEY=` line, save, and close.
+
 Notes for Windows:
 
 - Pipelines are launched with `python`, falling back to the `py` launcher and then `python3`. If none is found, set
-  `PYTHON_BIN` to the full interpreter path for that PowerShell session, e.g.
-  `$env:PYTHON_BIN = "C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe"`, then restart `npm run dev`.
+  `PYTHON_BIN` to the full interpreter path, then restart `npm run dev`:
+  - PowerShell: `$env:PYTHON_BIN = "C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe"`
+  - cmd.exe: `set PYTHON_BIN=C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe`
   The server also sets `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` so the JSON protocol is safe on Windows consoles.
 - Paths containing spaces are fine; clone wherever you like.
-- Use a PowerShell window with normal user permissions; port 3100 must be free.
+- Use a normal user shell; port 3100 must be free.
 
 `npm run seed` is required before the first `npm run dev`. The database lives at `storage/pfe.db` (Windows:
-`storage\pfe.db`) and is gitignored.
+`storage\pfe.db`) and is gitignored. Never commit `.env.local` — it holds your API key and is already gitignored.
 
 ### Demo path
 
