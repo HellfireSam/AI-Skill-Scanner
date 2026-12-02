@@ -1,0 +1,108 @@
+# Implementation plan: legacy MVP → Session Engine
+
+**Status:** agreed plan. Design of record: [architecture-session-engine.md](./architecture-session-engine.md). Decisions: [docs/adr/](./adr/). Vocabulary: [CONTEXT.md](../CONTEXT.md). This plan is the migration reference; the repository still contains the legacy MVP.
+
+## Definition of done
+
+A real employee can log in, take a Conversation Question end-to-end — multi-turn, branching, a text-plus-files Submission — and receive a stored, unscored Attempt with complete evidence, while Multiple Choice Selection and Open-Ended Prompt questions keep working on the same engine with **identical scores to today**. Only Ready questions can be taken, guardrail caps are enforced, and no request path runs Python.
+
+## Non-negotiable gates
+
+| Gate | What it proves |
+|---|---|
+| **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. |
+| **G2 — fixture parity** | An offline replay of `data/fixtures/fixtures.json` (12 attempt fixtures, 2 validation fixtures) through the new engine produces byte-identical Dimension Scores, Weighted Totals, bands and validation outcomes versus the legacy code. No network, no key, no Python. This is the real safety net: the 39/16 tests cover pure functions, not the end-to-end pipeline. |
+| **G3 — rebuildability** | Every projection can be dropped and rebuilt from the event log to an identical state. |
+| **G4 — isolation** | API tests prove Organization scoping, role checks, CSRF and rate limiting on every session route. |
+| **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
+| **G6 — no legacy path** | `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol are deleted; typecheck, lint and production build are green. |
+
+CI (GitHub Actions) runs G1, G2, G3, G6 on every pull request from Phase 2 onward; G4 and G5 join at Phase 3. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
+
+## Workstreams
+
+- **A. Foundations** — infrastructure, database, auth, tenancy, queue, object storage, CI.
+- **B. Engine core** — Session/Turn/Event, strategies, async judging, scoring parity.
+- **C. Conversation** — provider adapter streaming, harness, chat UI, branching, Submission, session endpoints.
+- **D. Evidence and analytics** — unscored Attempts, evidence views, Attempt Policy and Final Score.
+- **E. Ready gate and authoring** — Golden Script, replay validation, Config View for Conversation, Preview Sessions.
+- **F. Employee experience** — login, Function-scoped question list, taking attempts, own history.
+- **G. Files and tools** — upload extraction, images, document generation (Phase 4).
+- **H. Hardening** — skills, guardrail expansion, retention policy and deletion, SSO if needed (Phase 5).
+- **I. Conversation UI design** — interaction model now, full Evidence Plate visual spec at the start of Phase 3.
+
+## Phases
+
+### Phase 0 — Design lockdown (this change)
+
+**Deliverables:** this plan, the architecture doc, ADRs 0008–0018, updated `CONTEXT.md`, and a rewritten documentation set with a status table and no stale statements. Legacy documentation is preserved in git history.
+**Exit:** the decisions above are approved; no code changed.
+
+### Phase 1 — Foundations
+
+**Work:** managed Postgres + Drizzle schema and migration pipeline; Auth.js with Organization tenancy and roles; containerised web + worker deployment skeleton; object storage adapter; pg-boss; structured logging and health checks; secret management and rotation of the exposed `LLM_API_KEY`; CI with G1 and G6; docker-compose for local Postgres + storage.
+**Exit:** the app boots against Postgres, authenticates an Organization-scoped admin, CI is green, no feature works through the legacy SQLite path anymore, and the seed script can rebuild demo data into Postgres from committed fixtures.
+
+### Phase 2 — Engine core and parity (existing types)
+
+**Work:** event store and projections with rebuild tests; Session/Turn/Attempt lifecycle; strategy registry with `multiple_choice` and `open_ended`; provider adapter over the AI SDK core; async judge worker with protocol version 2; Repeat Count executed by the engine plus worker with the legacy aggregation; session endpoints replacing the single evaluate call; Preview Sessions persisted and flagged; delete `POST /api/evaluate` and the Python interactive runner.
+**Exit:** G1, G2, G3 and G6 green; Open-Ended results arrive asynchronously with a `scoring` state; Multiple Choice is synchronous and deterministic; previews persist but never become Attempts; the demo opens offline from committed fixtures with no token spend.
+
+### Phase 3 — Conversation MVP (pilot cut)
+
+**Work:** Conversation strategy with branching (active path assessed, full tree logged); Harness Profile loading and hashing; chat UI including transcript, composer, streaming, edit/regenerate controls and the Standard-harness stamp; **Submission** panel (text plus attachments) with the minimal upload store (store, MIME/size validation, malware scan, signed links); SSE session endpoints; Golden Script replay and the Conversation Ready gate; Config View additions (capabilities, read-only harness/script, replay action); Employee View (invite-based login, Ready questions for the Function, attempt history); Attempt Policy (`maxAttempts`, `attemptAggregation`) and Final Score on the dashboard; evidence views for unscored Conversation Attempts; pilot guardrail caps; analytics exclusion for Conversation.
+**Exit:** G4 and G5 green; a real employee completes a Conversation with a files-in-Submission; the Attempt is stored unscored with the full evidence contract; a not-Ready Conversation cannot be taken; caps and one-active-Session rules are enforced; the dashboard shows "awaiting assessment" counts and no Conversation scores; **pilot cut**.
+
+### Phase 4 — Files and tools
+
+**Work:** document extraction (PDF/DOCX/XLSX/CSV → text/tables), images passed natively where the model supports vision, `filesIn`/`imagesIn` capability enforcement, files-out documents through deterministic builders in a locked-down worker, artifact download surfaces, retention hooks for objects.
+**Exit:** a Conversation Question can require document input and produce a downloadable document; capability toggles gate availability; no arbitrary code execution exists.
+
+### Phase 5 — Skills, guardrails and hardening
+
+**Work:** skill registry and per-question whitelists with recorded invocations; LLM-based prompt-injection/jailbreak screening and duplicate/padding detection; budget dashboards and gateway option; retention and deletion policy with per-Organization/per-employee deletion and object lifecycle rules (blocking for any external customer data — ADR-0018); SSO adapter if a buyer requires it; load and cost testing.
+**Exit:** guardrail policy configurable per question, retention policy documented and enforced, deletion works, and the ADR-0018 deferral is retired.
+
+### Phase 6 — Conversation assessment framework (later, not part of this change)
+
+Scores Conversations from the event log: rubric, assessment method and consistency design; the active-path-versus-whole-tree decision; Conversation Dimension Scores and bands; retry trajectories as evidence. The event-log contract from the architecture doc is frozen now so this phase needs no schema migration.
+
+## Cutover strategy
+
+Single strangler release per phase, no parallel production run:
+
+1. Build the new path alongside the legacy one inside the same app.
+2. Gate each phase on G1–G6 as applicable.
+3. Swap routes and delete the legacy path in the same release that passes the gates — leaving both paths is how stale behaviour and stale documentation survive.
+4. Re-seed Postgres from committed fixtures; there is no production data and no SQLite data migration (seed data is demo material, not customer records).
+5. Preserve the offline fixture-replay mode as a first-class test and demo path so the app never requires a provider key to open.
+
+## Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Score parity drifts during the port | G2 fixture parity is a merge gate; the legacy scoring module is moved, not rewritten. |
+| Async judging makes the Open-Ended result feel broken | Explicit `scoring` state with progress and a hard queue timeout; target under 15 s; cached judging keeps demos fast. |
+| Conversation Ready gate becomes flaky (model non-determinism) | Assertions on declared expectations and limits, never exact model output; replays are recorded and time-boxed; re-validation required on harness/model changes. |
+| Event log grows large or slows writes | Per-session sequences, indexed append-only writes, projections for reads, retention policy in Phase 5, hash chain computed per event. |
+| Model drift under a frozen harness | Exact provider model string recorded on every Session; a change drops Ready until re-validated. |
+| Cost of retries and long conversations | `maxAttempts`, token and turn caps in the harness, per-employee rate limit, one active Session at a time, usage events from minute one. |
+| Retention deferral (ADR-0018) becomes a sales or legal problem | Internal pilot only; policy and deletion controls are a Phase 5 exit condition before external data. |
+| Python judge worker operations (queue, retries, poison jobs) | pg-boss with retry/backoff, idempotent jobs keyed by Session/Turn id, dead-letter visibility and a CLI replay tool. |
+| Conversation UI under-designed | Interaction model specified now; Evidence Plate visual spec is a Phase 3 deliverable, not a styling afterthought. |
+
+## Deferred decisions
+
+Tree-wide versus active-path assessment (Phase 6); separating the judge model from the agent model; Test/cohort assignment entity; per-customer deployments, SSO and data residency; sandbox build-or-buy; gateway adoption; extraction provider choices; retention window.
+
+## Status table
+
+| Area | Designed | Built |
+|---|---|---|
+| Documentation set, ADRs, this plan | Yes | Yes |
+| Postgres, tenancy, auth, queue, object storage | Yes | No (Phase 1) |
+| Session Engine, async judging, existing-type parity | Yes | No (Phase 2) |
+| Conversation, Submission, Employee View, Ready gate | Yes | No (Phase 3) |
+| Files, extraction, document output | Yes | No (Phase 4) |
+| Skills, guardrail expansion, retention/deletion | Yes | No (Phase 5) |
+| Conversation assessment | High level only | No (Phase 6, future) |

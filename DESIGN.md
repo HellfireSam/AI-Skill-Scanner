@@ -472,6 +472,22 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 
 **The State Is a Stamp Rule.** State is a bordered stamp that prints its word — Ready, Not ready, Pass, Fail, Archived, Preview · not recorded — with a tinted ground and a 6px square mark for readiness. Colour never carries the state alone.
 
+## Planned: Conversation Surface (interaction model)
+
+**Status:** the interaction model is specified here; the full visual specification for these components is a Phase 3 deliverable (see [docs/implementation-plan.md](docs/implementation-plan.md)). Until then this section is the binding brief so the surface is not improvised during engine work. It inherits every rule above; it adds no new colour, type or elevation.
+
+**Read this as a record, not a messenger.** A Conversation is a sequence of Turns in a Session, and the transcript is evidence of how the examinee worked — so it is printed as plate records, not as chat bubbles. No avatars, no rounded message cards, no shadows, no typing dots; state is a stamp and work-in-progress is the existing `.measure-sweep`, not a spinner.
+
+- **Session header:** Question title, the `Standard harness · v1` stamp (the fairness claim, visible), model id in 11px mono, and a measurement strip carrying the countdown timer and `TURN 3 · 20 MAX`. The header is the plate head, not a hero band.
+- **Transcript:** one record per Turn, hairline-divided, square. Each record opens with an 11px mono zone label naming the speaker (`EXAMINEE`, `AGENT`, or a skill/tool name), then the body at 12.5–13px. Agent tool calls and Artifacts print as indented mono evidence rows with their own hairlines; a generated Artifact is a row with a drawn mark, filename, size and a download link, never a card.
+- **Branch controls:** small mono links at the record's foot — `Edit`, `Regenerate`, and `Current path` when the Session has branched — plus a `BRANCH` stamp on records whose subtree is inactive (inactive records are not shown in the pilot; the tree lives in the event log). Focus returns to the edited record's field after a branch action.
+- **Composer:** `AutoGrowTextarea` over a hairline rule, with an attachment control (chip row above the field, 2px inputs, file states as stamps: `UPLOADING`, `SCANNED`, `REJECTED`), a `chars · ≈tokens` measure at 11px mono, and one primary button. Enter sends, Shift+Enter newlines; the composer disables while a Turn streams.
+- **Streaming:** the active Turn's record carries the `.measure-sweep` under its head for the duration of the stream; token text arrives in place. No separate "AI is typing" component.
+- **Submission:** a focal plate beneath the transcript (the page's one focal surface), titled `Submission`, containing a text field, an attachment row (same chip grammar as the composer), a hairline list of what will be submitted, and the `Finish & submit` primary action. It is not a modal, not a drawer and not a second page. Until it has text or one accepted file the action is disabled with an 11px reason beneath it.
+- **Scoring / assessment states:** Open-Ended Prompt result states use the existing `.measure-sweep` plus a `SCORING` stamp and the staged rows; when the score lands, the result plate replaces the state in place. A Conversation Attempt ends with the `AWAITING ASSESSMENT` stamp and the evidence view — never a score, weight or band.
+- **Materials rail:** the Question's materials in the evidence-column treatment. At `xl` it sits left of the transcript at 4/8; below `xl` it collapses into a disclosure above the transcript. It is reference, never a second focal surface.
+- **Small screens:** single column — header, materials disclosure, transcript, sticky composer above the safe area, Submission plate after the transcript. Never shrink the transcript into fixed-height panes.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -491,6 +507,9 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 - **Do** reflow a figure on a phone instead of shrinking it: stacked band rows for the histogram, per-function dimension rows, per-field records for the tables.
 - **Do** theme the browser surfaces — selection, caret, scrollbar, focus ring, underline offset, placeholders — from the palette.
 - **Do** keep controls standard: labelled buttons, native selects and checkboxes, disclosure rows, a sticky top bar.
+- **Do** render Conversation Turns as hairline-divided transcript records with 11px mono speaker labels — the transcript is evidence of how someone worked.
+- **Do** stamp the `Standard harness · v1` claim in the Session header, and use the existing `.measure-sweep` for streaming and scoring in progress.
+- **Do** make the Submission a focal plate on the page, with its attachment rows visible before the examinee commits.
 
 ### Don't:
 - **Don't** build a KPI-card grid, a row of equal metric cards, or a hero-metric band at the top of a page. Numbers belong in a plate with their evidence, or in the measurement strip beneath one.
@@ -508,3 +527,5 @@ One authored moment for measurement: `.measure-sweep` runs a 2px blue bar left-t
 - **Don't** clip a prose field into a fixed row where the sentence is the evidence.
 - **Don't** dress the interface as a terminal or an IDE: no shell prompts, no ASCII frames, no blinking cursors as decoration, no monospace-everything screens.
 - **Don't** import editorial cream-and-serif styling, gamification, mascots or celebration states into this instrument.
+- **Don't** draw the Conversation as chat bubbles, rounded message cards, avatars or typing dots — it is a record surface, not a messenger app.
+- **Don't** hide the Submission behind a modal or a second page, and don't print a score, band or weight on an unscored Conversation Attempt.

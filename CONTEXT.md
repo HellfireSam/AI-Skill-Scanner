@@ -1,27 +1,35 @@
 # Prompting Fluency Evaluation Platform
 
-An enterprise platform for assessing employees' AI prompting fluency across business functions, with an admin experience for authoring and monitoring questions and an employee experience for taking tests (employee experience is not yet in scope).
+An enterprise platform for assessing employees' AI prompting fluency across business functions. Administrators author and monitor Questions; employees answer them in Sessions that are single-turn or multi-turn.
 
 ## Language
 
+### Organization and people
+
+**Organization**:
+The tenant that owns Functions, Questions, Employees and their Sessions and Attempts. Every record belongs to exactly one Organization.
+_Avoid_: company, customer, account
+
 **Function**:
-An organizational unit, such as Sales, Finance or IT, that Questions and Employees are grouped under.
+An organizational unit within an Organization, such as Sales, Finance or IT, that Questions and Employees are grouped under.
 _Avoid_: department, team, category
 
 **Employee**:
-A person belonging to a Function who is assessed by taking Questions. Employee accounts and records are not yet in scope.
+A person belonging to a Function who is assessed by taking Questions.
 _Avoid_: candidate, user, learner
 
+### Questions
+
 **Question**:
-An assessment item belonging to exactly one Function, identified by an immutable Question Key, presented to an examinee and scored across its applicable Scoring Dimensions.
+An assessment item belonging to exactly one Function, identified by an immutable Question Key and presented to an examinee as a Session.
 _Avoid_: task, exercise, test
 
 **Question Key**:
-The immutable identifier that links a Question to its Pipeline implementation.
+The immutable identifier that links a Question to its developer-owned material: Harness Profile, Golden Script and Judging Pipeline.
 _Avoid_: slug, ID
 
 **Question Type**:
-The interaction format of a Question. Currently Multiple Choice Selection or Open-Ended Prompt.
+The interaction model of a Question: Multiple Choice Selection, Open-Ended Prompt or Conversation.
 _Avoid_: format, mode
 
 **Multiple Choice Selection**:
@@ -29,26 +37,97 @@ A Question Type in which the examinee selects one or more predefined answers; th
 _Avoid_: MCQ, quiz question
 
 **Open-Ended Prompt**:
-A Question Type in which the examinee writes a prompt that the Agent Under Test executes.
+A Question Type in which the examinee writes a single prompt that the Agent Under Test executes. Its Session has exactly one Turn and no separate Submission.
 _Avoid_: free text, essay
 
+**Conversation**:
+A Question Type in which the examinee works with the Agent Under Test over multiple Turns, may branch by editing or regenerating earlier Turns, and declares a Submission.
+_Avoid_: chat, dialogue
+
+**Capability**:
+A per-Question permission that enables an optional interaction feature: files in, images in, files out, Skills, or branching.
+_Avoid_: feature flag, option
+
 **Test Case**:
-A developer-owned scenario, including inputs and expected rubric values, against which a Question's Pipeline and its Golden Answer are validated.
+A developer-owned scenario, with its inputs and expected values, against which a Question's execution and Judging Pipeline are validated. A Conversation's Test Case is a scripted sequence of examinee inputs.
 _Avoid_: fixture, sample
 
 **Golden Answer**:
-The developer-owned reference answer that must score full marks on every Test Case during Validation. It is scoring ground truth and is never shown to examinees.
+The developer-owned reference answer used to validate an Open-Ended Prompt Question's execution and Judging Pipeline. It is scoring ground truth and is never shown to examinees.
+_Avoid_: golden prompt, expected output
+
+**Golden Script**:
+The developer-owned ordered sequence of examinee inputs, with the expectations it must satisfy, replayed during Validation of a Conversation Question. It replaces the Golden Answer for that Question Type.
+_Avoid_: golden conversation, test script
 
 **Desired Answer**:
 The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth.
 _Avoid_: golden answer, expected output
 
 **Rubric Field**:
-A named, quantifiable attribute declared on a Question and scored by its Pipeline (for example, number of risks identified). Rubric Fields are admin-editable.
+A named, quantifiable attribute declared on an Open-Ended Prompt Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable.
 _Avoid_: metric, criterion, KPI
 
+### Sessions and evidence
+
+**Session**:
+One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does.
+_Avoid_: chat, thread, conversation
+
+**Turn**:
+One examinee input together with everything the Agent Under Test produces in response to it, including tool calls. It is the unit of branching in a Conversation.
+_Avoid_: message, exchange, round
+
+**Submission**:
+The deliverable an examinee declares as their answer to a Conversation Session: text and optional attached files. A Session has at most one Submission, editable until the Session finishes.
+_Avoid_: answer, output
+
+**Artifact**:
+Any file or image stored with a Session, whether uploaded by the examinee or produced by the Agent Under Test, identified by a content hash.
+_Avoid_: file, attachment
+
+**Event**:
+An immutable, ordered record of something that happened in a Session. The Event log is the authoritative account of a Session.
+_Avoid_: log entry, message
+
+**Attempt**:
+One examinee's finished Session of one Question, storing its Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it. A Preview Session is not an Attempt.
+_Avoid_: submission, record, run
+
+**Preview Run**:
+An admin's Session of a Question through the Examinee View. It is flagged as a preview and persisted, but never becomes an Attempt.
+_Avoid_: test run, admin attempt
+
+**Attempt Policy**:
+The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average.
+_Avoid_: retry setting, scoring mode
+
+### Execution
+
+**Agent Under Test**:
+The AI agent that executes the examinee's input and produces the output to be scored. Multiple Choice Selection Questions have no Agent Under Test.
+_Avoid_: test agent, model
+
+**Harness Profile**:
+The developer-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt, model and sampling, allowed Skills, and turn, token, file and step limits. Every examinee on the same Question version runs the same Harness Profile.
+_Avoid_: config, settings, prompt template
+
+**Skill**:
+A versioned capability package that a Question may make available to the Agent Under Test, and whose every invocation is recorded.
+_Avoid_: tool, plugin
+
+**Guardrail**:
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires.
+_Avoid_: filter, moderation
+
+**Judging Pipeline**:
+The developer-owned, per-Question code that scores an Attempt offline. It does not run the Agent Under Test.
+_Avoid_: scorer, evaluator, pipeline
+
+### Scoring
+
 **Scoring Dimension**:
-One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type.
+One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type; Conversation Questions are not yet scored.
 _Avoid_: scoring axis
 
 **Output Scoring**:
@@ -79,41 +158,37 @@ _Avoid_: raw score
 An Attempt's overall score: the weighted average of its applicable Dimension Scores, from 0 to 100.
 _Avoid_: final score, total score
 
+**Final Score**:
+The score a Question resolves to for an employee under its Attempt Policy, derived from that employee's Attempts. Dashboards aggregate Final Scores; each Attempt keeps its own stored Dimension Scores.
+_Avoid_: aggregate score, best score
+
 **Proficiency Band**:
 The label applied to a Weighted Total for dashboard display: Developing below 60, Proficient from 60 to 79, Advanced from 80.
 _Avoid_: grade, level
 
-**Agent Under Test**:
-The AI agent that executes the examinee's prompt and produces the output to be scored. Multiple Choice Selection Questions have no Agent Under Test.
-_Avoid_: test agent, model
+**Repeat Count**:
+The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the deferred assessment framework.
+_Avoid_: retries, attempts
 
 **Judge**:
 The LLM-as-judge component that evaluates Rubric Fields for Output Scoring and Prompt Scoring. Multiple Choice Selection Questions use their answer key instead of a Judge.
 _Avoid_: scorer, evaluator
 
-**Pipeline**:
-The question-specific, developer-implemented logic that runs the Agent Under Test and produces the values used for scoring. It is not configurable through the admin interface.
-_Avoid_: test logic, backend
+**Assessment**:
+The deferred framework that will score a Conversation from its Session's Event log. Until it exists, Conversation Attempts are unscored.
+_Avoid_: grading, review
+
+### Readiness and validation
 
 **Validation**:
-The end-to-end check that runs a Question's Golden Answer through its Pipeline against every Test Case and records the result. Validation gates Ready and is invalidated when the Question's configuration changes.
+The end-to-end check that replays a Question's Golden Answer or Golden Script against every Test Case and records the result. Validation gates Ready and is invalidated when the Question's configuration, Harness Profile or Judging Pipeline changes.
 _Avoid_: test, check
 
 **Ready**:
-The status of a Question whose Pipeline is present, covers its current Rubric Fields, and whose stored Validation passes for the current configuration. Only Ready Questions can be taken.
+The status of a Question whose developer-owned material is present, covers its current Rubric Fields, and whose stored Validation passes for the current configuration and Harness Profile. Only Ready Questions can be taken.
 _Avoid_: active, complete
 
-**Repeat Count**:
-The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens.
-_Avoid_: retries, attempts
-
-**Attempt**:
-One examinee's completed run of one Question, storing per-dimension scores, a weighted total and a snapshot of the rubric used. A Preview Run is not an Attempt.
-_Avoid_: submission, record
-
-**Preview Run**:
-An admin's run of a Question through the Examinee View. It is evaluated and its scores are shown, but it is not recorded as an Attempt.
-_Avoid_: test run, admin attempt
+### Surfaces
 
 **Question Log**:
 The per-Function catalog of Questions in the Admin View, showing each Question's status, type and attempt count, and opening its Config View or Examinee View.
@@ -124,7 +199,7 @@ The Function-grouped dashboard, Question Log and question configuration surfaces
 _Avoid_: back office
 
 **Config View**:
-The admin view of a Question's general design, Rubric Fields, Test Cases and expected outputs.
+The admin view of a Question's general design, Capabilities, Rubric Fields, Test Cases and expected outputs.
 _Avoid_: edit screen
 
 **Examinee View**:
@@ -132,5 +207,5 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Employee View**:
-The not-yet-implemented employee experience: login, available tests and past records.
+The employee experience: login, available tests and past records.
 _Avoid_: candidate view
