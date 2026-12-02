@@ -17,7 +17,7 @@ A real employee can log in, take a Conversation Question end-to-end — multi-tu
 | **G5 — e2e** | Employee login → take a Conversation → Submission → Attempt + evidence; admin preview; admin replay/Ready gate. |
 | **G6 — no legacy path** | `POST /api/evaluate`, the Python interactive runner and the stdin/stdout agent protocol are deleted; typecheck, lint and production build are green. |
 
-CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests, the Postgres persistence suites, the queue integration test, the provider contract tests, and a job that builds the container image and boots the compose stack to its health checks. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. `test:pipelines` becomes an offline validation test using committed fixtures rather than a live, DB-mutating integration run.
+CI (GitHub Actions) runs the currently-built gates on every pull request: typecheck, lint, the production build, G1, the G2 oracle, boot-config tests, the Postgres persistence suites, the queue integration test, the provider contract tests, and a job that builds the container image and boots the compose stack to its health checks. G3 joins with the engine; G4 and G5 join at Phase 3; G6 at the Phase 2 cutover. The old live, DB-mutating `test:pipelines` script is gone; the judge-only worker and its queue are covered offline by `test:judge`.
 
 ## Workstreams
 
@@ -47,6 +47,7 @@ CI (GitHub Actions) runs the currently-built gates on every pull request: typech
 ### Phase 2 — Engine core and parity (existing types)
 
 **Work:** event store and projections with rebuild tests; Session/Turn/Attempt lifecycle; strategy registry with `multiple_choice` and `open_ended`; async judge worker with protocol version 2; Repeat Count executed by the engine plus worker with the legacy aggregation; session endpoints replacing the single evaluate call; Preview Sessions persisted and flagged; delete `POST /api/evaluate` and the Python interactive runner.
+**Landed so far:** the developer material contract (`questions/<key>/` with manifest, Harness Profile, judge-only `judge.py` and cases), agent execution moved to TypeScript, the judge-only Python worker (protocol version 2), the pg-boss `judge.run` queue with retries/backoff/hard timeout/dead-letter and a replay tool, and the Repeat Count policy moved into the engine (`src/lib/repeat-count.ts`). Remaining: Sessions/Turns/events and wiring judging through them.
 **Exit:** G1, G2, G3 and G6 green; Open-Ended results arrive asynchronously with a `scoring` state; Multiple Choice is synchronous and deterministic; previews persist but never become Attempts; the demo opens offline from committed fixtures with no token spend.
 
 ### Phase 3 — Conversation MVP (pilot cut)

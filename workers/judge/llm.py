@@ -1,10 +1,9 @@
-"""Shared LLM client and agent harness for question pipelines.
+"""Shared LLM client for the judge-only worker (protocol version 2).
 
-Pipelines are standard-library-only Python 3 scripts. Each one reads a single
-JSON request from stdin and writes a single JSON response to stdout. This module
-keeps model access, response caching and token accounting in one place.
-
-Environment-free by design: all configuration arrives in request["llm"].
+The worker is standard-library-only Python 3. All configuration arrives in the
+request's ``llm`` object, so this module reads no environment variables. Response
+caching and token accounting are kept from the legacy client: judging is
+deterministic at temperature 0, and validation replays should not re-buy tokens.
 """
 
 from __future__ import annotations
@@ -13,15 +12,9 @@ import hashlib
 import json
 import os
 import socket
-import sys
 import time
 import urllib.error
 import urllib.request
-
-# The protocol is UTF-8 JSON. Windows consoles default to cp1252, so force UTF-8.
-for _stream in (sys.stdin, sys.stdout):
-    if hasattr(_stream, "reconfigure"):
-        _stream.reconfigure(encoding="utf-8")
 
 
 class LlmError(Exception):
@@ -74,7 +67,7 @@ class LlmClient:
     ) -> dict:
         """Return {"content", "usage", "model", "elapsedMs", "cached"}."""
         if self.calls >= self.max_calls:
-            raise LlmError(f"Evaluation exceeded the {self.max_calls}-call model budget.")
+            raise LlmError(f"Judging exceeded the {self.max_calls}-call model budget.")
 
         payload: dict = {
             "model": self.model,
@@ -103,7 +96,7 @@ class LlmClient:
                 }
 
         if not self.api_key:
-            raise LlmError("LLM_API_KEY is not configured. Add it to .env.local to run live evaluations.")
+            raise LlmError("LLM_API_KEY is not configured. The judge needs a provider key or fixture mode.")
 
         self.calls += 1
         started = time.time()
@@ -167,24 +160,3 @@ class LlmClient:
             raise LlmError(f"Model HTTP {error.code}: {detail}") from error
         except (urllib.error.URLError, socket.timeout, TimeoutError) as error:
             raise LlmError(f"Model request failed: {error}") from error
-
-
-def run_agent(
-    client: LlmClient,
-    system_prompt: str,
-    user_message: str,
-    max_tokens: int = 1400,
-) -> dict:
-    """Execute the Agent Under Test: examinee prompt as system, data as first user message."""
-    return client.chat(
-        [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_message},
-        ],
-        max_tokens=max_tokens,
-        temperature=0.0,
-    )
-
-
-def emit(response: dict) -> None:
-    print(json.dumps(response, ensure_ascii=False))

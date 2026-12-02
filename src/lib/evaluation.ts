@@ -1,5 +1,5 @@
 import { getLatestValidation } from "./repository";
-import { runPipeline } from "./pipeline-runner";
+import { runOpenEndedTurn } from "./open-ended-runner";
 import { checkReadiness } from "./readiness";
 import {
   aggregateFields,
@@ -14,12 +14,12 @@ import {
   weightedTotalFrom,
 } from "./scoring";
 import type {
+  AttemptRunResult,
+  DeveloperMaterial,
   DimensionScore,
   EvaluationResult,
   FieldResult,
   McOption,
-  PipelineManifestEntry,
-  PipelineResponse,
   QuestionRecord,
 } from "./types";
 
@@ -64,21 +64,21 @@ export async function evaluateQuestion(
   if (prompt.length < 10) {
     throw new EvaluationError("Write a prompt of at least 10 characters before submitting.", "INVALID_INPUT");
   }
-  const entry = readiness.pipeline;
-  if (!entry) {
-    throw new EvaluationError("Pipeline is not available.", "NOT_READY");
+  const material = readiness.material;
+  if (!material) {
+    throw new EvaluationError("Developer material is not available.", "NOT_READY");
   }
-  const testCase = entry.manifest.testCases[0];
+  const testCase = material.manifest.testCases[0];
   try {
-    const { response } = await runPipeline({
-      entry,
+    const { response } = await runOpenEndedTurn({
+      question,
+      material,
       prompt,
-      runs: question.nRuns,
-      testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
+      testCase,
       outputFields: question.fields.filter((field) => field.dimension === "output"),
       promptFields: question.fields.filter((field) => field.dimension === "prompt"),
     });
-    return scoreOpenEnded({ question, entry, prompt, response, timeSpentMs });
+    return scoreOpenEnded({ question, material, prompt, response, timeSpentMs });
   } catch (error) {
     if (error instanceof EvaluationError) throw error;
     throw new EvaluationError((error as Error).message, "PIPELINE_FAILED");
@@ -158,14 +158,14 @@ export function scoreMultipleChoice(
 
 export function scoreOpenEnded(args: {
   question: QuestionRecord;
-  entry?: PipelineManifestEntry;
+  material?: DeveloperMaterial;
   prompt: string;
-  response: PipelineResponse;
+  response: AttemptRunResult;
   timeSpentMs: number;
 }): EvaluationResult {
-  const { question, entry, prompt, response, timeSpentMs } = args;
-  if (!entry) {
-    throw new EvaluationError("Pipeline is not available.", "NOT_READY");
+  const { question, material, prompt, response, timeSpentMs } = args;
+  if (!material) {
+    throw new EvaluationError("Developer material is not available.", "NOT_READY");
   }
   const warnings: string[] = [...(response.warnings ?? [])];
   const outputFields = question.fields.filter((field) => field.dimension === "output");
@@ -174,9 +174,9 @@ export function scoreOpenEnded(args: {
   const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
   const outputAgg = aggregateFields(fieldResults, "output");
   const promptAgg = aggregateFields(promptFieldResults, "prompt");
-  const token = tokenEfficiencyScore(response.tokens ?? null, entry.manifest.tokenBudget);
+  const token = tokenEfficiencyScore(response.tokens ?? null, material.manifest.tokenBudget);
   const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
-  const execution = executionTimeScore(response.agentDurationMs ?? null, entry.manifest.executionBudgetMs);
+  const execution = executionTimeScore(response.agentDurationMs ?? null, material.manifest.executionBudgetMs);
 
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, outputAgg.score, outputAgg.basis),

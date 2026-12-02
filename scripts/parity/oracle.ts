@@ -19,14 +19,14 @@ import fs from "node:fs";
 import { allFieldsFullMarks, scoreOpenEnded } from "../../src/lib/evaluation";
 import { loadFixtures } from "../../src/lib/fixtures";
 import { defaultWeights } from "../../src/lib/question-config";
-import { loadPipeline } from "../../src/lib/registry";
+import { loadDeveloperMaterial } from "../../src/lib/developer-material";
 import { fieldResultsFor } from "../../src/lib/scoring";
 import { SEED_FUNCTIONS, SEED_QUESTIONS, type SeedQuestion } from "../../src/lib/seed-content";
 import type {
   DimensionScore,
   FieldJudgement,
   FieldResult,
-  PipelineResponse,
+  AttemptRunResult,
   ProficiencyBand,
   QuestionRecord,
   QuestionType,
@@ -185,10 +185,10 @@ function loadFixtureBundle() {
   return fixtures;
 }
 
-function manifestFor(questionKey: string) {
-  const { entry, error } = loadPipeline(questionKey);
-  if (!entry) throw new Error(`Pipeline unavailable for "${questionKey}": ${error ?? "not found"}.`);
-  return entry;
+function materialFor(questionKey: string) {
+  const { material, error } = loadDeveloperMaterial(questionKey);
+  if (!material) throw new Error(`Developer material unavailable for "${questionKey}": ${error ?? "not found"}.`);
+  return material;
 }
 
 export function buildAttemptOracle(): AttemptOracle[] {
@@ -201,8 +201,8 @@ export function buildAttemptOracle(): AttemptOracle[] {
 
   return ordered.map((fixture) => {
     const seed = seedQuestion(fixture.questionKey);
-    const entry = manifestFor(seed.key);
-    if (!entry.manifest.testCases.some((testCase) => testCase.id === fixture.testCaseId)) {
+    const material = materialFor(seed.key);
+    if (!material.manifest.testCases.some((testCase) => testCase.id === fixture.testCaseId)) {
       throw new Error(
         `Attempt fixture ${seed.key}/${fixture.variantId} references unknown test case "${fixture.testCaseId}".`,
       );
@@ -210,7 +210,7 @@ export function buildAttemptOracle(): AttemptOracle[] {
     const question = seedQuestionRecord(seed);
     const result = scoreOpenEnded({
       question,
-      entry,
+      material,
       prompt: fixture.prompt,
       response: fixture.response,
       timeSpentMs: fixture.baseTimeSpentMs,
@@ -261,8 +261,8 @@ export function buildValidationOracle(): ValidationOracle[] {
   return ordered.map((fixture) => {
     const seed = seedQuestion(fixture.questionKey);
     const question = seedQuestionRecord(seed);
-    const entry = manifestFor(seed.key);
-    const expectedIds = entry.manifest.testCases.map((testCase) => testCase.id);
+    const material = materialFor(seed.key);
+    const expectedIds = material.manifest.testCases.map((testCase) => testCase.id);
     const actualIds = fixture.results.map((result) => result.testCaseId);
     if (JSON.stringify(expectedIds) !== JSON.stringify(actualIds)) {
       throw new Error(
@@ -306,7 +306,7 @@ export function buildValidationOracle(): ValidationOracle[] {
 export function buildRepeatCountOracle(cases: RepeatCountCase[]): ParityOracle["repeatCount"] {
   return {
     source:
-      "pipelines/_shared/runs.py aggregate_runs (legacy), captured by scripts/parity/generate.ts and mirrored offline in scripts/parity/legacy-runs.ts",
+      "frozen legacy aggregate_runs at scripts/parity/legacy-runs-policy.py, captured by scripts/parity/generate.ts and implemented by src/lib/repeat-count.ts",
     cases: cases.map((item) => ({
       id: item.id,
       covers: item.covers,
@@ -334,14 +334,14 @@ export function buildScoringEdgeOracle(): ScoringEdgeOracle[] {
   if (!base) throw new Error("The scoring edge cases need the sales-decent Attempt fixture.");
   const seed = seedQuestion(base.questionKey);
   const question = seedQuestionRecord(seed);
-  const entry = manifestFor(seed.key);
+  const material = materialFor(seed.key);
 
-  const build = (id: string, description: string, mutate: (response: PipelineResponse) => void): ScoringEdgeOracle => {
+  const build = (id: string, description: string, mutate: (response: AttemptRunResult) => void): ScoringEdgeOracle => {
     const response = cloneJson(base.response);
     mutate(response);
     const result = scoreOpenEnded({
       question,
-      entry,
+      material,
       prompt: base.prompt,
       response,
       timeSpentMs: base.baseTimeSpentMs,
@@ -407,7 +407,7 @@ export function buildOracle(): ParityOracle {
     sources: {
       fixtures: "data/fixtures/fixtures.json",
       repeatCountCases: CASES_RELATIVE_PATH,
-      legacyScoring: ["src/lib/scoring.ts", "src/lib/evaluation.ts", "pipelines/_shared/runs.py"],
+      legacyScoring: ["src/lib/scoring.ts", "src/lib/evaluation.ts", "scripts/parity/legacy-runs-policy.py"],
     },
     coverage: {
       attemptFixtures: attempts.length,

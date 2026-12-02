@@ -24,7 +24,7 @@ These are pure-function tests. They do not catch a moved end-to-end behaviour; G
 
 ## G2 — fixture parity oracle
 
-The legacy scoring path (`src/lib/scoring.ts` and `src/lib/evaluation.ts`) and the legacy Repeat Count aggregation policy (`pipelines/_shared/runs.py`) are frozen in a committed oracle **before any scoring code moves**. After the engine is built and the legacy path is deleted, the engine must reproduce this snapshot byte-for-byte.
+The legacy scoring path (`src/lib/scoring.ts` and `src/lib/evaluation.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the engine is built and the legacy path is deleted, the engine must reproduce this snapshot byte-for-byte.
 
 - **Snapshot:** `data/parity/oracle.json`
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, Proficiency Band, field values and order, prompt-field values, tokens, agent duration and warnings.
@@ -38,7 +38,7 @@ Run the offline faithfulness check:
 npm run test:parity
 ```
 
-The check regenerates the oracle and asserts byte equality with the committed snapshot. The Attempt and Validation sections are rebuilt from the legacy TypeScript scoring path; the Repeat Count section is rebuilt from the frozen TypeScript mirror of `pipelines/_shared/runs.py` (the generator proves that mirror equal to the real Python policy, because the offline check must be Python-free).
+The check regenerates the oracle and asserts byte equality with the committed snapshot. The Attempt and Validation sections are rebuilt from the legacy TypeScript scoring path; the Repeat Count section is rebuilt from `src/lib/repeat-count.ts`, whose parity cases are proven equal to the frozen Python policy at `scripts/parity/legacy-runs-policy.py` when the oracle is generated (the offline check itself stays Python-free).
 
 It runs with **no network, no provider key, no database and no Python**: only the dependency-free `scripts/parity/paths.ts` is imported before the guards; then it blocks `fetch`, clears the provider key and empties `PATH` before dynamically importing the scorer. The oracle builder never opens a database connection.
 
@@ -53,7 +53,7 @@ npm run parity:generate
 The generator:
 
 1. rebuilds the Attempt and Validation sections with the legacy scoring code over the committed fixture bundle;
-2. runs every Repeat Count case through the real `pipelines/_shared/runs.py` with Python 3 and requires the TypeScript mirror in `scripts/parity/legacy-runs.ts` to agree exactly;
+2. runs every Repeat Count case through the frozen `scripts/parity/legacy-runs-policy.py` with Python 3 and requires `src/lib/repeat-count.ts` to agree exactly;
 3. writes `data/parity/oracle.json` deterministically (no timestamps, no absolute paths).
 
 If the fixture bundle changes (for example after re-running `npm run fixtures:generate`), the generator's faithfulness assertions fail rather than silently recording a different oracle. Update the fixtures and the oracle together, and review the diff: a changed dimension score or band is a scoring change, not a snapshot refresh.
@@ -61,7 +61,7 @@ If the fixture bundle changes (for example after re-running `npm run fixtures:ge
 ### Rules
 
 - **Never hand-edit `data/parity/oracle.json`.** It is generated evidence.
-- **Do not change `scripts/parity/legacy-runs.ts` without re-running the generator**, because it must always mirror `pipelines/_shared/runs.py`; the generator proves that against the real Python policy.
+- **Do not change `src/lib/repeat-count.ts` without re-running the generator**, because it must always mirror the frozen Python policy at `scripts/parity/legacy-runs-policy.py`.
 - **Parity is byte equality, not a tolerance window.** Scores, bands and validation outcomes must match exactly.
 - **The oracle is the safety net, not the unit tests.** `test:scoring` and `test:questions` cover pure functions; only G2 covers the end-to-end scoring path.
 
@@ -99,6 +99,7 @@ It asserts that `next start` becomes healthy (`GET /api/health` returns 200 with
 ```bash
 npm run test:queue
 npm run test:auth
+npm run test:judge
 ```
 
 The queue integration test runs the real pg-boss client against the `_test` Postgres database (it drops only the `pgboss` schema) and proves:
@@ -109,6 +110,29 @@ The queue integration test runs the real pg-boss client against the `_test` Post
 - log records are JSON objects with `time`/`level`, and credential-shaped fields (including nested ones) are redacted.
 
 The worker process itself is started with `npm run worker`; it exposes `GET /health` on `WORKER_HEALTH_PORT`, logs one JSON object per line, and shuts down gracefully on `SIGTERM`/`SIGINT`.
+
+## Judge worker and judging queue
+
+```bash
+npm run test:judge
+```
+
+Two parts, no public network and no provider key:
+
+- **Protocol v2 against the real Python worker.** A local OpenAI-compatible stub
+  serves canned judge JSON; the test asserts one judged entry per recorded agent
+  output, normalised values and evidence, per-run judge tokens and duration, and
+  reportable failures (`ok:false`, exit 0) for a missing Judging Pipeline, a
+  protocol-version mismatch, unusable JSON and a killed timeout. It also runs the
+  bridging Open-Ended path (TypeScript agent execution + Python judging + Repeat
+  Count aggregation) against the same stub.
+- **Judging queue against `_test` Postgres.** Proves the queue configuration
+  (retries, backoff, hard timeout, dead-letter), idempotent enqueue per
+  Session/Turn, retry-to-success, dead-letter visibility with the payload intact,
+  and in-process replay of a dead-lettered job from its recorded evidence.
+
+`npm run judge:replay -- --job <id>` re-enqueues a specific job; `--file <path>`
+runs a saved payload. See [deployment.md](./deployment.md#judging-worker).
 
 ## Provider adapter contract
 
@@ -162,7 +186,7 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 ```
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence → test:queue
-      → test:auth
+      → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
@@ -174,7 +198,7 @@ No provider key or live model call is involved. G3/G4/G5/G6 join as their phases
 ## Legacy integration test
 
 ```bash
-npm run test:pipelines  # golden-answer validation runner; needs the seeded DB and, on a cache miss, a provider key
+npm run test:judge      # judge-only protocol v2 against the real Python worker (local stub) + the judging queue against _test Postgres
 ```
 
 This is the live legacy validation path that Phase 2 replaces with offline fixture replay. It is not part of G1 or G2 and must not be required in CI.
@@ -197,4 +221,5 @@ npm run test:db
 npm run test:persistence
 npm run test:queue
 npm run test:auth
+npm run test:judge
 ```

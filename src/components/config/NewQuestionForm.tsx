@@ -126,7 +126,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
         <div className="plate-body grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             "The question is created as Not Ready for open-ended questions.",
-            "A developer implements the pipeline in pipelines/<question-key>/.",
+            "A developer implements the Harness Profile, Judging Pipeline and cases in questions/<question-key>/.",
             "You run validation from Config View; when the golden answer scores full marks, the question becomes Ready.",
             "Multiple choice questions are Ready once the key and weights are set.",
           ].map((step, index) => (

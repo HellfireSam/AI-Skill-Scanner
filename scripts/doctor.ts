@@ -3,8 +3,9 @@
  * Run with: npm run doctor
  *
  * Verifies the things that usually break a first run: Node version, model
- * configuration, seeded database + fixtures, a usable Python interpreter (for
- * live evaluations), pipeline manifests, and whether a dev server is running.
+ * configuration, seeded database + fixtures, a usable Python interpreter for
+ * the judge worker, developer material (questions/<key>/), and whether a dev
+ * server is running.
  * It never prints the API key and never creates or modifies the database.
  */
 
@@ -15,8 +16,8 @@ import { spawnSync } from "node:child_process";
 import { checkDatabase, closeDb } from "../src/lib/db/client";
 import { ConfigError, loadServerConfig } from "../src/lib/db/config";
 import { getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
-import { resolvePython } from "../src/lib/pipeline-runner";
-import { scanPipelines } from "../src/lib/registry";
+import { resolvePython } from "../src/lib/judge/worker";
+import { scanDeveloperMaterial } from "../src/lib/developer-material";
 import { counts } from "../src/lib/repository";
 import { getDemoOrganization } from "../src/lib/tenancy";
 
@@ -162,19 +163,29 @@ async function main(): Promise<void> {
     pythonDetail = `${python} (${(result.stdout || result.stderr || "").trim() || "version unknown"})`;
     pythonOk = result.status === 0;
   } catch (error) {
-    pythonDetail = `${(error as Error).message} — live evaluations will fail until this is fixed (set PYTHON_BIN if installed but not on PATH)`;
+    pythonDetail = `${(error as Error).message} — judging will fail until this is fixed (set PYTHON_BIN if installed but not on PATH)`;
   }
   add({ ok: pythonOk, blocking: false, label: "Python 3 interpreter", detail: pythonDetail });
 
-  const pipelines = scanPipelines();
+  const materials = scanDeveloperMaterial();
   add({
-    ok: pipelines.errors.size === 0,
+    ok: materials.errors.size === 0,
     blocking: false,
-    label: "Pipeline manifests",
+    label: "Developer material",
     detail:
-      pipelines.errors.size === 0
-        ? `${pipelines.entries.size} valid pipeline(s)`
-        : [...pipelines.errors.entries()].map(([key, error]) => `${key}: ${error}`).join("; "),
+      materials.errors.size === 0
+        ? `${materials.materials.size} valid questions/<key>/ material set(s)`
+        : [...materials.errors.entries()].map(([key, error]) => `${key}: ${error}`).join("; "),
+  });
+
+  const judgeWorker = path.join(process.cwd(), "workers", "judge", "main.py");
+  add({
+    ok: fs.existsSync(judgeWorker),
+    blocking: true,
+    label: "Judge worker",
+    detail: fs.existsSync(judgeWorker)
+      ? "workers/judge/main.py (protocol version 2, judge-only)"
+      : "workers/judge/main.py is missing",
   });
 
   const server = await serverRunning();

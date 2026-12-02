@@ -61,6 +61,9 @@ loudly instead of silently falling back to live network calls.
 | `INVITE_TTL_HOURS` | One-time invite lifetime | `72` |
 | `SESSION_MAX_AGE_HOURS` | JWT session lifetime | `12` |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
+| `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
+| `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
+| `JUDGE_CONCURRENCY` | Judge queue consumer concurrency | `1` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Secrets come from the platform secret store**, never from the repo or the image.
@@ -86,6 +89,27 @@ leak into the log store through our own log calls.
 >
 > The pilot may not store real employee data until the retention policy exists
 > (ADR-0018); this deployment is internal-only.
+
+## Judging worker
+
+The `worker` process consumes the `judge.run` queue and invokes the Python 3
+judge-only worker (`workers/judge/main.py`) for each job. The worker never runs
+the Agent Under Test: the engine records the agent output(s), and the judge
+returns rubric values and evidence over protocol version 2.
+
+- **Material:** `questions/<question-key>/` (manifest, `harness.json`, `judge.py`,
+  cases). It is baked into the image; a change requires a rebuild and a
+  re-validation of the affected Questions.
+- **Retries and timeout:** failed jobs retry with exponential backoff
+  (`JUDGE_RETRY_LIMIT`, `JUDGE_RETRY_DELAY_SECONDS`) and are killed at
+  `JUDGE_TIMEOUT_SECONDS`. Jobs are idempotent per Session/Turn via a `stately`
+  singleton key.
+- **Dead letters:** a poison job is copied to `judge.run.dlq` with the complete
+  payload. Replay it with
+  `npm run judge:replay -- --job <id>` (re-enqueue) or add `--now` to re-run the
+  recorded payload in-process and print the result.
+- **No provider key is needed for the queue tests**; `npm run test:judge` uses a
+  local OpenAI-compatible stub and `_test` Postgres.
 
 ## Migrations
 

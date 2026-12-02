@@ -5,9 +5,9 @@
  * This module is shared by both so queue names, retry/backoff, dead-letter and
  * the harmless demo job used to prove the plumbing have one definition.
  *
- * Judging and validation queues arrive with their own tickets; today the only
- * registered job type is `demo.echo`, which proves enqueue -> consume -> retry ->
- * dead-letter end to end without touching assessment data.
+ * The judge-only Python worker queue lives in `./judge`; `demo.echo` proves the
+ * plumbing (enqueue -> consume -> retry -> dead-letter) without touching
+ * assessment data.
  */
 
 import { PgBoss } from "pg-boss";

@@ -7,7 +7,7 @@
 | Area | Status |
 |---|---|
 | Design (this document, CONTEXT.md, ADRs 0008–0019, implementation plan) | **Settled** |
-| Legacy evaluation path (`POST /api/evaluate`, Python agent+judge subprocess, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
+| Legacy evaluation path (`POST /api/evaluate`, TypeScript agent + Python judge worker, preview-only examinee view) | **Current behaviour**, being replaced in Phase 2 |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
@@ -136,7 +136,7 @@ Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`)
 - `open_ended` finish: Attempt created in `scoring`, a pg-boss job is enqueued in the same transaction as the `session_finished` event.
 - The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math.
 - Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
-- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation reproduces `pipelines/_shared/runs.py` (consensus counts/booleans, mean duration, summed tokens, best-matching output).
+- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it).
 - Ready validation runs through the same worker; validation and live scoring share one code path.
 
 ## 10. Scoring boundary

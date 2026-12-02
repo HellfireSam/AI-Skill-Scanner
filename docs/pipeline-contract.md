@@ -2,6 +2,8 @@
 
 Developer-owned material is deliberately outside the admin interface. Admins author the Question (statement, materials, capabilities, time limit, rubric fields, Attempt Policy); developers supply everything that defines how the Agent Under Test is run and how an Attempt is judged. Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 and ADR-0013.
 
+**Status:** the contract is built. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and runs behind the pg-boss `judge.run` queue. Both questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline.
+
 ## Directory layout
 
 ```
@@ -15,7 +17,7 @@ questions/<question-key>/
     └── golden-answer.md
 ```
 
-`<question-key>` is the immutable `questions.key` value. The legacy `pipelines/<key>/pipeline.py` layout is decomposed during migration: agent execution moves into `harness.json`, judging into `judge.py`, test cases and golden answers into `manifest.json` + `cases/`, and Repeat Count into the engine.
+`<question-key>` is the immutable `questions.key` value. Shared, question-independent Python judging helpers live in `workers/judge/` (`llm.py`, `judge_engine.py`); the worker puts that directory on `sys.path` before loading `questions/<key>/judge.py`. Agent execution is not part of this tree: the Harness Profile configuration is read by the TypeScript provider adapter.
 
 ## harness.json
 
@@ -33,7 +35,7 @@ questions/<question-key>/
 | Field | Meaning |
 |---|---|
 | `version` | Developer-controlled harness version. It is hashed into the question config hash. |
-| `systemPrompt` | Template for the Agent Under Test's system prompt. For `open_ended` this is **not used**: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
+| `systemPrompt` | Template for the Agent Under Test's system prompt. `null` for `open_ended`: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
 | `model` | The model and sampling recorded in every Session. The provider's exact model string is stored with the Session; a change under a frozen harness drops Ready until re-validated. |
 | `skills` | Whitelisted skills (Phase 5). |
 | `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. |
@@ -97,6 +99,8 @@ A replay drives the script through the engine like an examinee would, records ev
 
 The engine runs the Agent Under Test and records its output(s). The judge worker receives recorded outputs and returns judged values; it never executes the agent and never builds the examinee's system prompt.
 
+The worker is `workers/judge/main.py`; the queue handler is `src/lib/queue/judge.ts`. The request carries the recorded outputs, so the worker never executes the agent.
+
 ### Request (engine → judge worker)
 
 ```json
@@ -129,16 +133,18 @@ The engine runs the Agent Under Test and records its output(s). The judge worker
       "run": 0,
       "outputValues": { "risks_identified": { "value": 10, "evidence": "RISK: The 31 Jan renewal…" } },
       "promptValues": { "prompt_context": { "value": true, "evidence": "You will receive CRM account notes…" } },
-      "judgeTokens": { "input": 2020, "output": 1915, "total": 3935 }
+      "judgeTokens": { "input": 2020, "output": 1915, "total": 3935 },
+      "judgeDurationMs": 4210
     }
   ],
   "warnings": []
 }
 ```
 
-- One `judged` entry per requested agent output; the engine validates that every requested field came back.
+- One `judged` entry per requested agent output, carrying the run index, judged values and evidence, per-run judge tokens and judge duration. The client validates coverage; a missing requested field is surfaced as a warning, never silently folded into the score.
 - Report failures as `{"protocolVersion":2,"ok":false,"error":"…"}` and exit 0. The queue marks the job failed and retries with backoff; the Attempt stays in `scoring` until a score or a terminal failure is recorded.
-- The worker is invoked by the queue, not by an HTTP request; the per-job timeout replaces the legacy 120-second subprocess kill.
+- The worker is invoked by the queue, not by an HTTP request. The job has a hard timeout (`JUDGE_TIMEOUT_SECONDS`, default 120) enforced by pg-boss, and the client kills the subprocess at the same bound. Repeat Count retries are idempotent per Session/Turn through the queue's `stately` singleton key.
+- A poison job is copied to `judge.run.dlq` with the complete payload; `npm run judge:replay -- --job <id>` re-enqueues it, and `--now` re-runs it in-process from the recorded evidence.
 - Judging Pipelines must remain **standard-library-only** Python 3.
 
 ## Repeat Count
@@ -149,14 +155,14 @@ Repeat Count (`runs` 1–5, Open-Ended Prompt only) is executed by the Session E
 
 Two hashes protect Ready, both stored on the Validation record:
 
-1. **Question config hash** — admin-editable configuration (statement, materials, type, capabilities, time limit, weights, rubric fields, Repeat Count, Attempt Policy excluded) **plus the Harness Profile version hash**. Changing anything, including the harness, invalidates Ready.
-2. **Developer material hash** — `manifest.json`, `judge.py`, `golden-script.json`, `cases/`, and the shared Python judge helpers.
+1. **Question config hash** — admin-editable configuration (statement, materials, type, capabilities, time limit, weights, rubric fields, Repeat Count, Attempt Policy excluded) **plus the Harness Profile hash** (`harness.json`; folded in when the engine config hash lands). Changing anything, including the harness, invalidates Ready.
+2. **Developer material hash** — `manifest.json`, `judge.py`, `golden-script.json`, `cases/`, and the shared Python judge helpers in `workers/judge/`. It is computed by `src/lib/developer-material.ts` and stored on the Validation record.
 
 Validation is triggered explicitly from the Config View and runs as a queued job. It stores per-case results, the model string, harness version, config hash and material hash. A change to any of them, or to the provider's model string, returns the Question to Not Ready.
 
 ## Migration notes
 
-1. Legacy `pipelines/<key>/manifest.json` survives (minus agent execution concerns); `supportedFields`, budgets, test cases and golden answers map directly.
-2. Split `pipeline.py`: model/sampling/limits/system-prompt behaviour becomes `harness.json`; the judge calls become `judge.py` on protocol version 2; Repeat Count loops are deleted from Python.
-3. Re-run validation for every question after migration; the fixture-parity gate must pass first.
-4. Conversation questions need new `harness.json` and `golden-script.json`; the admin creates the question shell and capabilities first.
+1. Both existing Open-Ended questions are migrated to `questions/<key>/`. `supportedFields`, budgets, Test Cases and Golden Answers map directly from the legacy manifest; model, sampling and limits moved into `harness.json`.
+2. Agent execution moved to TypeScript (`src/lib/harness.ts`, provider adapter). The per-key `judge.py` is a judge-only protocol v2 entrypoint; Repeat Count loops are deleted from Python and executed by `src/lib/repeat-count.ts`.
+3. The frozen legacy Repeat Count policy is kept for oracle generation at `scripts/parity/legacy-runs-policy.py`; G2 parity passes byte-for-byte.
+4. Conversation questions need `harness.json` and `golden-script.json`; the admin creates the question shell and capabilities first (Phase 3).

@@ -2,15 +2,16 @@
  * Generates the committed fixture bundle used by `npm run seed`.
  *
  * This is the only script that calls the real model for bulk data: it runs the
- * question pipelines against scripted prompts of varying quality, plus the
- * golden-answer validations, and stores everything in data/fixtures/fixtures.json.
+ * Agent Under Test from each Harness Profile against scripted prompts of varying
+ * quality, judges the recorded outputs, and stores everything in
+ * data/fixtures/fixtures.json.
  * Seeding then replays those fixtures offline, so `npm run seed` costs nothing.
  */
 
 import { getLlmConfig } from "../src/lib/env";
 import { saveFixtures, type AttemptFixture, type ValidationFixture } from "../src/lib/fixtures";
-import { loadPipeline } from "../src/lib/registry";
-import { runPipeline } from "../src/lib/pipeline-runner";
+import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import { runOpenEndedTurn } from "../src/lib/open-ended-runner";
 import { fieldResultsFor } from "../src/lib/scoring";
 import { allFieldsFullMarks } from "../src/lib/evaluation";
 import { listQuestions } from "../src/lib/repository";
@@ -51,23 +52,23 @@ async function main(): Promise<void> {
       console.warn(`No prompt variants for ${question.key}; skipping attempts.`);
       continue;
     }
-    const { entry, error } = loadPipeline(question.key);
-    if (!entry) {
-      console.warn(`Pipeline unavailable for ${question.key} (${error ?? "missing"}); skipping.`);
+    const { material, error } = loadDeveloperMaterial(question.key);
+    if (!material) {
+      console.warn(`Developer material unavailable for ${question.key} (${error ?? "missing"}); skipping.`);
       continue;
     }
-    const testCase = entry.manifest.testCases[0];
+    const testCase = material.manifest.testCases[0];
     const outputFields = question.fields.filter((field) => field.dimension === "output");
     const promptFields = question.fields.filter((field) => field.dimension === "prompt");
 
     console.log(`\n${question.key}: generating ${variants.length} attempt fixtures (concurrency 3)…`);
     const generated = await mapLimit(variants, 3, async (variant) => {
       const started = Date.now();
-      const { response } = await runPipeline({
-        entry,
+      const { response } = await runOpenEndedTurn({
+        question,
+        material,
         prompt: variant.prompt,
-        runs: question.nRuns,
-        testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
+        testCase,
         outputFields,
         promptFields,
       });
@@ -87,14 +88,14 @@ async function main(): Promise<void> {
     attempts.push(...generated);
 
     const results: ValidationCaseResult[] = [];
-    for (const caseItem of entry.manifest.testCases) {
+    for (const caseItem of material.manifest.testCases) {
       const started = Date.now();
       try {
-        const { response } = await runPipeline({
-          entry,
+        const { response } = await runOpenEndedTurn({
+          question,
+          material,
           prompt: caseItem.goldenAnswer,
-          runs: question.nRuns,
-          testCase: { id: caseItem.id, label: caseItem.label, input: caseItem.input },
+          testCase: caseItem,
           outputFields,
           promptFields,
         });

@@ -193,3 +193,40 @@ withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", AUTH_SECRET
 withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", AUTH_URL: "not-a-url" }, () => {
   assert(configError(loadServerConfig) !== null, "rejects a malformed AUTH_URL");
 });
+
+console.log("Judging queue configuration");
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    JUDGE_RETRY_LIMIT: undefined,
+    JUDGE_RETRY_DELAY_SECONDS: undefined,
+    JUDGE_TIMEOUT_SECONDS: undefined,
+    JUDGE_CONCURRENCY: undefined,
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.judgeRetryLimit === 3, "defaults the judge retry limit to 3");
+    assert(config.judgeRetryDelaySeconds === 2, "defaults the judge retry delay to 2s");
+    assert(config.judgeTimeoutSeconds === 120, "defaults the judge hard timeout to 120s");
+    assert(config.judgeConcurrency === 1, "defaults judge concurrency to 1");
+  },
+);
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    JUDGE_RETRY_LIMIT: "5",
+    JUDGE_RETRY_DELAY_SECONDS: "3",
+    JUDGE_TIMEOUT_SECONDS: "45",
+    JUDGE_CONCURRENCY: "2",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.judgeRetryLimit === 5, "reads JUDGE_RETRY_LIMIT");
+    assert(config.judgeRetryDelaySeconds === 3, "reads JUDGE_RETRY_DELAY_SECONDS");
+    assert(config.judgeTimeoutSeconds === 45, "reads JUDGE_TIMEOUT_SECONDS");
+    assert(config.judgeConcurrency === 2, "reads JUDGE_CONCURRENCY");
+  },
+);
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", JUDGE_TIMEOUT_SECONDS: "1" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects a judge timeout below the 5s floor");
+});

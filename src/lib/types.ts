@@ -105,27 +105,64 @@ export interface QuestionRecord {
   options: McOption[];
 }
 
-export interface PipelineTestCase {
+/** A developer-owned Test Case: the material an examinee's prompt is run against. */
+export interface DeveloperTestCase {
   id: string;
   label: string;
   input: string;
   goldenAnswer: string;
 }
 
-export interface PipelineManifest {
+/** Developer-owned manifest: what the Judging Pipeline can score and its budgets. */
+export interface QuestionManifest {
   key: string;
   version: number;
   supportedFields: string[];
   tokenBudget: number;
   executionBudgetMs: number;
   agent: { name: string; description: string };
-  testCases: PipelineTestCase[];
+  testCases: DeveloperTestCase[];
+  /** Conversation only: path to golden-script.json. */
+  goldenScript?: string;
 }
 
-export interface PipelineManifestEntry {
-  manifest: PipelineManifest;
-  hash: string;
+/** The Harness Profile: how the Agent Under Test is configured and limited. */
+export interface HarnessModel {
+  id: string;
+  temperature: number;
+  topP?: number;
+  maxTokens: number;
+  reasoningEffort?: string;
+}
+
+export interface HarnessLimits {
+  maxTurns: number;
+  maxTokensPerTurn: number;
+  maxSessionTokens: number;
+  maxFileBytes: number;
+  maxSteps: number;
+}
+
+export interface HarnessProfile {
+  version: number;
+  /** `null` for Open-Ended Prompt: the examinee's prompt stays in the system role. */
+  systemPrompt: string | null;
+  templateVariables: string[];
+  model: HarnessModel;
+  skills: string[];
+  limits: HarnessLimits;
+}
+
+/** Loaded developer-owned material for one Question Key. */
+export interface DeveloperMaterial {
+  manifest: QuestionManifest;
+  harness: HarnessProfile;
+  /** Hash of the Harness Profile; folded into the question config hash. */
+  harnessHash: string;
+  /** Hash of the judging material: manifest, judge.py, cases and shared helpers. */
+  materialHash: string;
   dir: string;
+  judgePath: string;
 }
 
 export interface FieldJudgement {
@@ -139,7 +176,8 @@ export interface TokenUsage {
   total: number;
 }
 
-export interface PipelineResponse {
+/** Recorded/run output for one Open-Ended Turn (the legacy pipeline response shape). */
+export interface AttemptRunResult {
   protocolVersion: number;
   ok: boolean;
   error?: string;
@@ -231,7 +269,7 @@ export interface ValidationRecord {
 export interface Readiness {
   status: "ready" | "not_ready";
   reason: string;
-  pipeline: PipelineManifestEntry | null;
+  material: DeveloperMaterial | null;
   validation: ValidationRecord | null;
 }
 

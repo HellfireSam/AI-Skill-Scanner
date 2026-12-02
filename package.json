@@ -16,7 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "lint": "eslint .",
-    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts && tsx scripts/test-pipelines.ts",
+    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts",
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:questions": "tsx scripts/test-question-input.ts",
     "test:parity": "tsx scripts/parity/check.ts",
@@ -27,9 +27,10 @@
     "test:queue": "tsx scripts/test-queue.ts",
     "test:provider": "tsx scripts/test-provider.ts",
     "test:boot": "tsx scripts/test-boot.ts",
-    "test:pipelines": "tsx scripts/test-pipelines.ts",
     "typecheck": "tsc --noEmit",
-    "test:auth": "tsx scripts/test-auth.ts"
+    "test:auth": "tsx scripts/test-auth.ts",
+    "test:judge": "tsx scripts/test-judge.ts",
+    "judge:replay": "tsx scripts/replay-judge.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

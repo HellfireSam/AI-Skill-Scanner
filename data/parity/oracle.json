@@ -7,7 +7,7 @@
     "legacyScoring": [
       "src/lib/scoring.ts",
       "src/lib/evaluation.ts",
-      "pipelines/_shared/runs.py"
+      "scripts/parity/legacy-runs-policy.py"
     ]
   },
   "coverage": {
@@ -2695,7 +2695,7 @@
     }
   ],
   "repeatCount": {
-    "source": "pipelines/_shared/runs.py aggregate_runs (legacy), captured by scripts/parity/generate.ts and mirrored offline in scripts/parity/legacy-runs.ts",
+    "source": "frozen legacy aggregate_runs at scripts/parity/legacy-runs-policy.py, captured by scripts/parity/generate.ts and implemented by src/lib/repeat-count.ts",
     "cases": [
       {
         "id": "median-odd-consensus",

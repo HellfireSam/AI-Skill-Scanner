@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts, getLatestValidation, getQuestionByKey, listFunctions } from "@/lib/repository";
-import { checkReadiness, pipelineGate } from "@/lib/readiness";
+import { checkReadiness, materialGate } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { loadPipeline } from "@/lib/registry";
+import { loadDeveloperMaterial } from "@/lib/developer-material";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { DangerZone } from "@/components/config/DangerZone";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
@@ -17,7 +17,7 @@ const SECTION_LINKS = [
   { href: "#rubric", label: "Rubric fields" },
   { href: "#answer-options", label: "Answer options" },
   { href: "#validation", label: "Validation certificate" },
-  { href: "#pipeline", label: "Pipeline" },
+  { href: "#pipeline", label: "Developer material" },
   { href: "#test-cases", label: "Test cases" },
   { href: "#lifecycle", label: "Lifecycle" },
 ];
@@ -30,15 +30,15 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
 
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
-  const gate = pipelineGate(question);
+  const gate = materialGate(question);
   const functions = await listFunctions(organizationId);
   const attempts = await countAttempts(organizationId, question.id);
   const correctCount = question.options.filter((option) => option.isCorrect).length;
-  const { entry, error: pipelineError } = loadPipeline(question.key);
+  const { material, error: materialError } = loadDeveloperMaterial(question.key);
   const links = SECTION_LINKS.filter((link) => {
     if (link.href === "#rubric") return question.type === "open_ended";
     if (link.href === "#answer-options") return question.type === "multiple_choice";
-    if (link.href === "#test-cases") return question.type === "open_ended" && Boolean(entry);
+    if (link.href === "#test-cases") return question.type === "open_ended" && Boolean(material);
     return true;
   });
 
@@ -52,7 +52,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
 
       <PageHeader
         title={question.title}
-        subtitle="Author the question design, rubric fields and weights. Test cases, golden answers and scoring logic stay developer-owned in the pipeline directory."
+        subtitle="Author the question design, rubric fields and weights. Test cases, golden answers, the Harness Profile and judging logic stay developer-owned in questions/<key>/."
         meta={
           <>
             <TypeMark type={question.type} multiSelect={correctCount > 1} />
@@ -142,80 +142,96 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             <span className="group-note">read-only implementation</span>
           </div>
 
-          {entry ? (
+          {material ? (
             <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
-                <SectionHeading title="Pipeline" subtitle="Developer-owned implementation, read-only here." />
-                <Stamp tone="neutral">v{entry.manifest.version}</Stamp>
+                <SectionHeading
+                  title="Developer material"
+                  subtitle="Developer-owned and read-only here: the Harness Profile, manifest and Judging Pipeline."
+                />
+                <Stamp tone="neutral">v{material.manifest.version}</Stamp>
               </div>
               <div className="plate-body">
                 <div className="kv">
                   <div className="kv-row">
                     <span className="kv-key">Agent</span>
                     <span className="kv-val">
-                      {entry.manifest.agent.name}
-                      <span className="mt-0.5 block text-[12px] text-muted">{entry.manifest.agent.description}</span>
+                      {material.manifest.agent.name}
+                      <span className="mt-0.5 block text-[12px] text-muted">{material.manifest.agent.description}</span>
                     </span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Directory</span>
-                    <span className="kv-val font-mono text-[12px]">pipelines/{question.key}/</span>
+                    <span className="kv-val font-mono text-[12px]">questions/{question.key}/</span>
                   </div>
                   <div className="kv-row">
-                    <span className="kv-key">Manifest</span>
-                    <span className="kv-val font-mono text-[12px]">{entry.hash.slice(0, 16)}…</span>
+                    <span className="kv-key">Material hash</span>
+                    <span className="kv-val font-mono text-[12px]">{material.materialHash.slice(0, 16)}…</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Harness</span>
+                    <span className="kv-val font-mono text-[12px]">
+                      v{material.harness.version} · {material.harnessHash.slice(0, 16)}…
+                    </span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">Model</span>
+                    <span className="kv-val font-mono text-[12px]">{material.harness.model.id}</span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Token budget</span>
-                    <span className="kv-val num">{entry.manifest.tokenBudget.toLocaleString()}</span>
+                    <span className="kv-val num">{material.manifest.tokenBudget.toLocaleString()}</span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Exec budget</span>
-                    <span className="kv-val num">{(entry.manifest.executionBudgetMs / 1000).toFixed(0)}s</span>
+                    <span className="kv-val num">{(material.manifest.executionBudgetMs / 1000).toFixed(0)}s</span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Output fields</span>
                     <span className="kv-val font-mono text-[12px]">
-                      {entry.manifest.supportedFields.length > 0 ? entry.manifest.supportedFields.join(", ") : "none"}
+                      {material.manifest.supportedFields.length > 0
+                        ? material.manifest.supportedFields.join(", ")
+                        : "none"}
                     </span>
                   </div>
                 </div>
               </div>
             </section>
-          ) : pipelineError ? (
+          ) : materialError ? (
             <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
-                <SectionHeading title="Pipeline" subtitle="The pipeline directory exists but is invalid." />
+                <SectionHeading title="Developer material" subtitle="The material directory exists but is invalid." />
               </div>
               <div className="plate-body">
-                <div className="note note-danger">{pipelineError}</div>
+                <div className="note note-danger">{materialError}</div>
               </div>
             </section>
           ) : question.type === "open_ended" ? (
             <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
-                <SectionHeading title="Pipeline" subtitle="No implementation found." />
+                <SectionHeading title="Developer material" subtitle="No implementation found." />
               </div>
               <div className="plate-body">
                 <div className="note note-warn">
-                  A developer must implement <span className="font-mono">pipelines/{question.key}/pipeline.py</span> and{" "}
-                  <span className="font-mono">manifest.json</span> before this question can become Ready.
+                  A developer must implement <span className="font-mono">questions/{question.key}/</span> (harness,{" "}
+                  <span className="font-mono">judge.py</span>, <span className="font-mono">manifest.json</span> and
+                  cases) before this question can become Ready.
                 </div>
               </div>
             </section>
           ) : null}
 
-          {question.type === "open_ended" && entry ? (
+          {question.type === "open_ended" && material ? (
             <section className="panel scroll-mt-20" id="test-cases">
               <div className="plate-head">
                 <SectionHeading
                   title="Test cases"
                   subtitle="Developer-owned scenarios. The first case is the version shown during a live run."
                 />
-                <Stamp tone="neutral">{entry.manifest.testCases.length}</Stamp>
+                <Stamp tone="neutral">{material.manifest.testCases.length}</Stamp>
               </div>
               <div className="space-y-2 p-4 sm:p-5">
-                {entry.manifest.testCases.map((testCase, index) => (
+                {material.manifest.testCases.map((testCase, index) => (
                   <details key={testCase.id} className="border border-rule bg-paper">
                     <summary className="disclosure px-3 py-2">
                       <span className="text-[12px] font-medium text-graphite">{testCase.label}</span>

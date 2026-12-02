@@ -1,47 +1,55 @@
-import { loadPipeline } from "./registry";
+import { loadDeveloperMaterial } from "./developer-material";
 import { validateWeights } from "./scoring";
-import type { PipelineManifestEntry, QuestionRecord, Readiness, ValidationRecord } from "./types";
+import type { DeveloperMaterial, QuestionRecord, Readiness, ValidationRecord } from "./types";
 
-export interface PipelineGate {
+export interface MaterialGate {
   ok: boolean;
   reason: string;
-  entry: PipelineManifestEntry | null;
+  material: DeveloperMaterial | null;
 }
 
 /**
- * Structural readiness: does a valid pipeline exist for this question and can it
- * score every configured output field? Does not consider validation state.
+ * Structural readiness: does valid developer material exist for this Question
+ * Key, is its Judging Pipeline present, and can it score every configured
+ * output field? Does not consider validation state.
  */
-export function pipelineGate(question: QuestionRecord): PipelineGate {
+export function materialGate(question: QuestionRecord): MaterialGate {
   if (question.type === "multiple_choice") {
-    return { ok: false, reason: "Multiple Choice questions are scored deterministically.", entry: null };
+    return { ok: false, reason: "Multiple Choice questions are scored deterministically.", material: null };
   }
-  const { entry, error } = loadPipeline(question.key);
+  const { material, error } = loadDeveloperMaterial(question.key);
   if (error) {
-    return { ok: false, reason: `Pipeline manifest invalid — ${error}`, entry: null };
+    return { ok: false, reason: `Developer material invalid — ${error}`, material: null };
   }
-  if (!entry) {
+  if (!material) {
     return {
       ok: false,
-      reason: `No pipeline found — a developer must implement pipelines/${question.key}/.`,
-      entry: null,
+      reason: `No developer material found — a developer must implement questions/${question.key}/.`,
+      material: null,
+    };
+  }
+  if (!material.judgePath) {
+    return {
+      ok: false,
+      reason: `No Judging Pipeline — questions/${question.key}/judge.py is missing.`,
+      material,
     };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   if (outputFields.length === 0) {
-    return { ok: false, reason: "No output rubric fields configured.", entry };
+    return { ok: false, reason: "No output rubric fields configured.", material };
   }
   const missing = outputFields
-    .filter((field) => !entry.manifest.supportedFields.includes(field.key))
+    .filter((field) => !material.manifest.supportedFields.includes(field.key))
     .map((field) => field.label);
   if (missing.length > 0) {
     return {
       ok: false,
-      reason: `Field mismatch — the pipeline cannot score ${missing.map((label) => `"${label}"`).join(", ")}.`,
-      entry,
+      reason: `Field mismatch — the Judging Pipeline cannot score ${missing.map((label) => `"${label}"`).join(", ")}.`,
+      material,
     };
   }
-  return { ok: true, reason: "Pipeline gate passed.", entry };
+  return { ok: true, reason: "Developer material gate passed.", material };
 }
 
 export function checkReadiness(question: QuestionRecord, validation: ValidationRecord | null): Readiness {
@@ -49,7 +57,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return {
       status: "not_ready",
       reason: "Archived — hidden from examinees.",
-      pipeline: null,
+      material: null,
       validation,
     };
   }
@@ -58,7 +66,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return {
       status: "not_ready",
       reason: weightCheck.error ?? "Dimension weights are invalid.",
-      pipeline: null,
+      material: null,
       validation,
     };
   }
@@ -68,7 +76,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       return {
         status: "not_ready",
         reason: "Answer key incomplete — mark at least one correct option.",
-        pipeline: null,
+        material: null,
         validation,
       };
     }
@@ -76,36 +84,36 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       return {
         status: "not_ready",
         reason: "At least two answer options are required.",
-        pipeline: null,
+        material: null,
         validation,
       };
     }
     return {
       status: "ready",
       reason: "Ready — deterministic answer key.",
-      pipeline: null,
+      material: null,
       validation,
     };
   }
 
-  const gate = pipelineGate(question);
+  const gate = materialGate(question);
   if (!gate.ok) {
-    return { status: "not_ready", reason: gate.reason, pipeline: gate.entry, validation };
+    return { status: "not_ready", reason: gate.reason, material: gate.material, validation };
   }
-  const entry = gate.entry;
+  const material = gate.material;
   if (!validation) {
     return {
       status: "not_ready",
-      reason: "Not validated — run pipeline validation in the Config View.",
-      pipeline: entry,
+      reason: "Not validated — run validation in the Config View.",
+      material,
       validation: null,
     };
   }
-  if (validation.pipelineHash !== entry?.hash) {
+  if (validation.pipelineHash !== material?.materialHash) {
     return {
       status: "not_ready",
-      reason: "Needs revalidation — the pipeline code changed since the last validation.",
-      pipeline: entry,
+      reason: "Needs revalidation — the developer material changed since the last validation.",
+      material,
       validation,
     };
   }
@@ -113,15 +121,15 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return {
       status: "not_ready",
       reason: "Needs revalidation — the question configuration changed since the last validation.",
-      pipeline: entry,
+      material,
       validation,
     };
   }
   if (!validation.passed) {
     return {
       status: "not_ready",
-      reason: "Validation failed — the golden answer did not score full marks on every test case.",
-      pipeline: entry,
+      reason: "Validation failed — the Golden Answer did not score full marks on every Test Case.",
+      material,
       validation,
     };
   }
@@ -134,7 +142,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       hour: "2-digit",
       minute: "2-digit",
     })}.`,
-    pipeline: entry,
+    material,
     validation,
   };
 }

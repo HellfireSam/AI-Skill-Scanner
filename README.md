@@ -2,7 +2,7 @@
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Admins author per-Function Questions; employees take them in Sessions that may be single-turn or multi-turn; a shared engine records the evidence and scores single-turn work, with governed validation gates over developer-owned material.
 
-**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place, and every route is protected by **self-hosted Auth.js login with Organization tenancy and roles**. The remaining legacy behaviour is the single-turn evaluation path — one `POST /api/evaluate`, a Python agent+judge subprocess and a preview-only examinee view — which the Session Engine replaces in Phases 2–3. Conversation Questions, Submission and the Employee View are designed and specified but not built.
+**Design settled; migration in progress.** The admin path now runs on **Postgres with Organization-scoped persistence**, the offline demo is seeded into Postgres from committed fixtures, the deployment skeleton (containerised `web` + `worker`, pg-boss queue, structured logs) is in place, and every route is protected by **self-hosted Auth.js login with Organization tenancy and roles**. The remaining legacy behaviour is the single-turn evaluation path — one `POST /api/evaluate` and a preview-only examinee view — which the Session Engine replaces in Phases 2–3; its model calls now run through the TypeScript provider adapter and only judging runs in the Python worker, through the pg-boss judging queue. Conversation Questions, Submission and the Employee View are designed and specified but not built.
 
 ## Status
 
@@ -14,6 +14,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Persistence port + demo seed + Organization scoping | **Built** — repository, seed and tenancy seam on Postgres; SQLite removed |
 | Containerised web + worker, pg-boss queue, structured logs | **Built** — image, compose stack, health checks and queue integration test |
 | Provider adapter with offline fixture mode | **Built** — streaming, tool loop, retries/timeouts, recorded-response replay |
+| Developer material contract, judge-only worker and judging queue | **Built** — `questions/<key>/` material, protocol v2 Python worker, pg-boss judging queue with retries/dead-letter/replay |
 | Auth.js login, roles and route-level tenancy enforcement | **Built** — invite-based credentials, admin/employee roles, session-derived Organization scope |
 | Object storage port | Designed — rest of Phase 1 |
 | Session Engine + parity for existing types + async judging | Designed — Phase 2 |
@@ -37,7 +38,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 
 ## Running locally
 
-Prerequisites: **Node.js 24+**, **Postgres 16** (Docker compose or native), **Python 3.11+** for the legacy live evaluation path only, and an OpenAI-compatible endpoint (DeepSeek by default) only if you want live agent calls.
+Prerequisites: **Node.js 24+**, **Postgres 16** (Docker compose or native), **Python 3.11+** for the judge-only worker, and an OpenAI-compatible endpoint (DeepSeek by default) only if you want live agent and judge calls.
 
 ```bash
 npm install
@@ -61,7 +62,7 @@ docker compose -f infra/compose.yml up -d --build
 
 That starts Postgres, applies migrations through the `migrate` service, then starts `web` and `worker` with health checks. See [docs/deployment.md](docs/deployment.md) for secrets, worker scaling and shutdown.
 
-Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, Postgres configuration and connectivity, fixtures, the seeded Postgres dataset, Python and pipeline manifests. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
+Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, Postgres configuration and connectivity, fixtures, the seeded Postgres dataset, Python, developer material (`questions/<key>/`) and the judge worker. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
 
 - `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
 - `npm run seed` is required before the first `npm run dev`; it is scoped to the demo Organization and repeatable. Never commit `.env.local`.
@@ -111,7 +112,7 @@ pg-boss queue -> Node worker -> Python judge worker (developer-owned Judging Pip
 Postgres (Drizzle)   Object storage (Artifacts)
 ```
 
-Current layout: `src/app` (admin/examinee routes), `src/lib` (repository, scoring, readiness, pipeline runner, analytics, seed), `src/lib/provider` (provider adapter + offline fixtures), `src/lib/queue` (pg-boss jobs), `src/lib/db` (Postgres schema, client, migrations runner, boot config), `drizzle/` (versioned migrations), `infra/` (Dockerfile, compose stack), `pipelines/` (legacy Python agent+judge pipelines), `data/fixtures/fixtures.json`, `data/parity/` (G2 oracle), `scripts/` (seed, worker, fixture generation, tests), `.github/workflows/` (CI). The target layout is described in [docs/architecture-session-engine.md](docs/architecture-session-engine.md); migration decomposes the legacy pipelines into harness, judge and golden material.
+Current layout: `src/app` (admin/examinee routes), `src/lib` (repository, scoring, readiness, developer-material loader, judging client, analytics, seed), `src/lib/provider` (provider adapter + offline fixtures), `src/lib/queue` (pg-boss jobs, including the judging queue), `src/lib/db` (Postgres schema, client, migrations runner, boot config), `drizzle/` (versioned migrations), `infra/` (Dockerfile, compose stack), `questions/<key>/` (developer-owned manifest, Harness Profile, judge-only pipeline and cases), `workers/judge/` (Python 3 judge worker, protocol version 2), `data/fixtures/fixtures.json`, `data/parity/` (G2 oracle), `scripts/` (seed, worker, fixture generation, replay, tests), `.github/workflows/` (CI).
 
 ## Runtime configuration
 
@@ -146,7 +147,7 @@ LLM_CACHE=1
 LLM_REASONING_EFFORT=low
 ```
 
-The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Responses are cached by content hash in `.cache/llm/`. The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation).
+The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Judge responses are cached by content hash in `.cache/llm/`; the streaming provider adapter used for agent calls currently makes live calls (fixture mode is the offline path). The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation).
 
 `src/lib/provider/` is the single provider-aware component: it normalises streaming into token / tool-call / done / error events, maps usage, runs the tool loop with a step cap, retries 429/5xx/timeouts with backoff (honouring numeric `Retry-After`), and supports **fixture mode** that replays recorded responses so the contract tests — and the engine once it consumes the adapter — need no key and spend no tokens:
 
@@ -155,18 +156,18 @@ PFE_PROVIDER_MODE=fixture
 PROVIDER_FIXTURES_DIR=data/provider-fixtures
 ```
 
-A mistyped `PFE_PROVIDER_MODE` is rejected rather than silently going live, and fixture mode fails loudly when the bundle is missing or empty. Recorded bundles are produced with `recordProvider` and committed with the engine tickets that call the adapter (nothing calls it yet, so a fresh checkout has no `data/provider-fixtures` directory). The offline demo itself is already key-free: it replays the committed pipeline fixtures through the legacy path.
+A mistyped `PFE_PROVIDER_MODE` is rejected rather than silently going live, and fixture mode fails loudly when the bundle is missing or empty. Recorded bundles are produced with `recordProvider` and committed with the engine tickets that call the adapter (nothing calls it yet, so a fresh checkout has no `data/provider-fixtures` directory). The offline demo itself is already key-free: it replays the committed fixture bundle through the scoring path.
 
 **The legacy `LLM_API_KEY` is considered exposed and must be rotated before the pilot.** The exposed value has been removed from this working tree, `npm run doctor` fails if that known key fingerprint is configured, and secrets come from the platform secret store in deployment; see [docs/deployment.md](docs/deployment.md).
 
 ## Regenerating fixtures
 
-Only if legacy pipelines, golden answers or test cases change; the fixture set is the basis of the offline demo and the parity gate.
+Only if developer material (Harness Profiles, Golden Answers or Test Cases) changes; the fixture set is the basis of the offline demo and the parity gate.
 
 ```bash
 npm run fixtures:generate     # real model calls, ~5–10 minutes
 npm run seed
-npm run fixtures:validations  # after weight/budget-only edits (cached, fast)
+npm run fixtures:validations  # after weight/budget-only edits (judge calls are cached when warm)
 ```
 
 ## Tests
@@ -184,7 +185,8 @@ npm run test:db            # Postgres migrations, schema behaviour and health en
 npm run test:persistence   # offline demo seed, Organization scoping, admin reads (needs Postgres)
 npm run test:queue         # pg-boss enqueue/consume/retry/dead-letter + structured logs (needs Postgres)
 npm run test:auth          # Auth.js login, invite exchange, roles and cross-tenant isolation at the HTTP seam (needs Postgres)
-npm run test:pipelines     # legacy golden-answer validation runner (needs cache or a key; writes validations)
+npm run test:judge         # judge-only protocol v2 (real Python worker, local stub) + judging queue, retries, dead letter and replay
+npm run judge:replay -- --job <id>  # re-run a specific judging job from its recorded payload
 ```
 
 The G2 oracle is committed at `data/parity/oracle.json`: 12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases (missing judgement and pipeline-warning ordering) and 9 explicit Repeat Count aggregation cases captured from the legacy scoring path before it moves. `npm run test:parity` rebuilds it with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).

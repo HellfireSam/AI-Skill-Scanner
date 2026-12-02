@@ -36,7 +36,7 @@ import {
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import { loadFixtures } from "./fixtures";
-import { loadPipeline } from "./registry";
+import { loadDeveloperMaterial } from "./developer-material";
 import { checkReadiness } from "./readiness";
 import { scoreMultipleChoice, scoreOpenEnded } from "./evaluation";
 import { defaultWeights } from "./question-config";
@@ -168,12 +168,12 @@ export async function seedDemoData(): Promise<SeedSummary> {
     const question = created.get(seed.key);
     if (!question) continue;
     const fixture = fixtures.validations.find((entry) => entry.questionKey === seed.key);
-    const pipeline = loadPipeline(seed.key);
-    if (!fixture || !pipeline.entry) continue;
+    const { material } = loadDeveloperMaterial(seed.key);
+    if (!fixture || !material) continue;
     await insertValidation(organization.id, {
       questionId: question.id,
       configHash: question.configHash,
-      pipelineHash: pipeline.entry.hash,
+      pipelineHash: material.materialHash,
       passed: fixture.passed,
       results: fixture.results,
       createdAt: new Date(now - 2 * DAY_MS).toISOString(),
@@ -225,8 +225,8 @@ export async function seedDemoData(): Promise<SeedSummary> {
     }
 
     if (!fixtures) continue;
-    const pipeline = loadPipeline(seed.key);
-    if (!pipeline.entry) continue;
+    const { material } = loadDeveloperMaterial(seed.key);
+    if (!material) continue;
     const variants = PROMPT_VARIANTS[seed.key] ?? [];
     const questionFixtures = fixtures.attempts.filter((entry) => entry.questionKey === seed.key);
     if (questionFixtures.length === 0 || variants.length === 0) continue;
@@ -237,7 +237,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
       const timeSpentMs = Math.round(fixture.baseTimeSpentMs * jitter);
       const result = scoreOpenEnded({
         question,
-        entry: pipeline.entry,
+        material,
         prompt: fixture.prompt,
         response: fixture.response,
         timeSpentMs,
@@ -251,7 +251,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
         result,
         rubricSnapshot: {
           configHash: question.configHash,
-          pipelineHash: pipeline.entry.hash,
+          pipelineHash: material.materialHash,
           dimensionWeights: question.dimensionWeights,
           fields: question.fields,
         },

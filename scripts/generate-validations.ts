@@ -1,9 +1,9 @@
 /**
- * Re-runs only the pipeline validations and refreshes the stored validation
- * results inside data/fixtures/fixtures.json. Useful after editing rubric
- * weights or budgets, where the golden answers are unchanged (and therefore
- * served from the model response cache) but the stored validation record must
- * reflect the new configuration hash.
+ * Re-runs validation and refreshes the stored validation results inside
+ * data/fixtures/fixtures.json. Useful after editing rubric weights or budgets,
+ * where the golden answers are unchanged but the stored Validation record must
+ * reflect the new configuration hash. Validation runs the Agent Under Test and
+ * the judge worker, so it needs a provider key (or a warm response cache).
  */
 
 import { loadFixtures, saveFixtures } from "../src/lib/fixtures";

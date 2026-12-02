@@ -1,17 +1,25 @@
-"""Deterministic LLM-as-judge helpers shared by question pipelines.
+"""Deterministic LLM-as-judge helpers for protocol version 2.
 
-Each judge call returns structured JSON: one value plus short evidence per
-rubric field. Values are normalised and clamped here so the TypeScript scoring
-engine never sees malformed judgements. Because the underlying model is a
-reasoning model, a truncated or unparseable JSON response is retried once with
-a larger token budget and the response cache bypassed.
+The worker receives recorded agent outputs from the engine. For every requested
+rubric field it asks the model for a value plus short evidence, normalises and
+clamps the value here, and returns one judged entry per agent output. The worker
+never executes the agent, so judging is the whole job.
+
+Values are normalised so the TypeScript scoring engine never sees malformed
+judgements. Because the provider is a reasoning model, a truncated or unparseable
+JSON response is retried once with a larger token budget and the cache bypassed.
 """
 
 from __future__ import annotations
 
 import json
+import time
 
-from llm import LlmClient
+from llm import LlmClient, LlmError
+
+
+class JudgeProtocolError(Exception):
+    """Raised when a request or the model response cannot produce a judgement."""
 
 
 def extract_json(text: str) -> dict:
@@ -201,3 +209,76 @@ Respond exactly as:
     if not judgements:
         raise ValueError("Judge did not return any of the requested prompt elements.")
     return judgements
+
+
+def judge_request(request: dict) -> dict:
+    """Protocol v2: judge every recorded agent output; return per-run judgements."""
+    if not isinstance(request, dict):
+        raise JudgeProtocolError("The request must be a JSON object.")
+    outputs = request.get("agentOutputs")
+    if not isinstance(outputs, list) or len(outputs) == 0:
+        raise JudgeProtocolError("At least one agentOutput is required.")
+    if len(outputs) > 5:
+        raise JudgeProtocolError("Repeat Count cannot exceed 5 judged outputs.")
+
+    test_case = request.get("testCase") or {}
+    if not isinstance(test_case, dict):
+        raise JudgeProtocolError("testCase must be an object.")
+    test_case_input = str(test_case.get("input") or "")
+
+    output_fields = request.get("outputFields") or []
+    prompt_fields = request.get("promptFields") or []
+    if not isinstance(output_fields, list) or not isinstance(prompt_fields, list):
+        raise JudgeProtocolError("outputFields and promptFields must be arrays.")
+    if not output_fields and not prompt_fields:
+        raise JudgeProtocolError("At least one rubric field must be requested.")
+
+    prompt = str(request.get("prompt") or "")
+    llm_config = dict(request.get("llm") or {})
+    base_calls = int(llm_config.get("maxCalls") or 4)
+    # Every output needs its own judge calls; scale the safety budget accordingly.
+    llm_config["maxCalls"] = max(base_calls, 4) * len(outputs)
+    client = LlmClient(llm_config)
+
+    judged: list[dict] = []
+    warnings: list[str] = []
+    for index, output in enumerate(outputs):
+        if not isinstance(output, dict):
+            raise JudgeProtocolError("Each agentOutput must be an object.")
+        agent_output = str(output.get("agentOutput") or "")
+        run = output.get("run")
+        if not isinstance(run, int):
+            run = index
+        started = time.time()
+        before = client.usage()
+        try:
+            output_values = judge_output(client, test_case_input, agent_output, output_fields)
+            prompt_values = judge_prompt(client, prompt, prompt_fields) if prompt_fields else {}
+        except LlmError as error:
+            raise JudgeProtocolError(f"run {run}: {error}") from error
+        after = client.usage()
+        judge_tokens = {key: max(0, int(after[key]) - int(before[key])) for key in ("input", "output", "total")}
+        for field in output_fields:
+            key = field.get("key")
+            if key not in output_values:
+                warnings.append(f"run {run}: judge did not return output field {key}")
+        for field in prompt_fields:
+            key = field.get("key")
+            if key not in prompt_values:
+                warnings.append(f"run {run}: judge did not return prompt field {key}")
+        judged.append(
+            {
+                "run": run,
+                "outputValues": output_values,
+                "promptValues": prompt_values,
+                "judgeTokens": judge_tokens,
+                "judgeDurationMs": max(int((time.time() - started) * 1000), 1),
+            }
+        )
+
+    return {
+        "protocolVersion": 2,
+        "ok": True,
+        "judged": judged,
+        "warnings": warnings,
+    }

@@ -106,6 +106,10 @@ jobs:
       - name: Auth and tenancy seam test
         run: npm run test:auth
 
+      # Judge worker protocol v2 (real Python, local stub) and the judging queue.
+      - name: Judge worker and queue contract test
+        run: npm run test:judge
+
   containers:
     # The pilot ships one image as two container processes (web and worker). This
     # job is the build guard: it proves the Dockerfile and compose file stay valid.

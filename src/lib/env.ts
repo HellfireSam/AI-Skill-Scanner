@@ -59,8 +59,14 @@ export function getRootDir(): string {
   return process.cwd();
 }
 
-export function getPipelinesDir(): string {
-  return path.join(process.cwd(), "pipelines");
+/** Developer-owned material root: `questions/<question-key>/`. */
+export function getQuestionsDir(): string {
+  return process.env.PFE_QUESTIONS_DIR?.trim() || path.join(process.cwd(), "questions");
+}
+
+/** Shared Python judging helpers (`llm.py`, `judge_engine.py`). */
+export function getJudgeWorkerDir(): string {
+  return path.join(process.cwd(), "workers", "judge");
 }
 
 export function getFixturesDir(): string {

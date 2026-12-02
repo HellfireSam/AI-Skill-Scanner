@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { loadPipeline } from "@/lib/registry";
+import { loadDeveloperMaterial } from "@/lib/developer-material";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 
@@ -17,8 +17,8 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
 
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
-  const { entry } = loadPipeline(question.key);
-  const materials = entry?.manifest.testCases[0]?.input ?? null;
+  const { material } = loadDeveloperMaterial(question.key);
+  const materials = material?.manifest.testCases[0]?.input ?? null;
   const correctCount = question.options.filter((option) => option.isCorrect).length;
 
   return (

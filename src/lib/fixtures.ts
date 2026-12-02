@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getFixturesDir } from "./env";
-import type { PipelineResponse, ValidationCaseResult } from "./types";
+import type { AttemptRunResult, ValidationCaseResult } from "./types";
 
 export interface AttemptFixture {
   questionKey: string;
@@ -9,7 +9,7 @@ export interface AttemptFixture {
   label: string;
   prompt: string;
   testCaseId: string;
-  response: PipelineResponse;
+  response: AttemptRunResult;
   baseTimeSpentMs: number;
 }
 

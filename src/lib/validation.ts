@@ -2,37 +2,42 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { validations } from "./db/schema";
 import { insertValidation, refreshConfigHash } from "./repository";
-import { runPipeline } from "./pipeline-runner";
-import { pipelineGate } from "./readiness";
+import { runOpenEndedTurn } from "./open-ended-runner";
+import { materialGate } from "./readiness";
 import { aggregateFields, fieldResultsFor } from "./scoring";
 import { allFieldsFullMarks } from "./evaluation";
 import type { QuestionRecord, ValidationCaseResult, ValidationRecord } from "./types";
 
 export class ValidationError extends Error {}
 
+/**
+ * Runs every Test Case's Golden Answer through the Agent Under Test (from the
+ * Harness Profile) and the Judging Pipeline (protocol v2 worker), requiring full
+ * marks on every field. Stores the outcome with both hashes.
+ */
 export async function validateQuestionPipeline(
   organizationId: number,
   question: QuestionRecord,
 ): Promise<ValidationRecord> {
-  const gate = pipelineGate(question);
-  if (!gate.ok || !gate.entry) {
+  const gate = materialGate(question);
+  if (!gate.ok || !gate.material) {
     throw new ValidationError(gate.reason);
   }
-  const entry = gate.entry;
+  const material = gate.material;
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
   const results: ValidationCaseResult[] = [];
-  for (const testCase of entry.manifest.testCases) {
+  for (const testCase of material.manifest.testCases) {
     try {
-      const { response } = await runPipeline({
-        entry,
+      const { response } = await runOpenEndedTurn({
+        question,
+        material,
         prompt: testCase.goldenAnswer,
-        runs: question.nRuns,
-        testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
+        testCase,
         outputFields,
         promptFields,
       });
-      const warnings: string[] = [];
+      const warnings: string[] = [...(response.warnings ?? [])];
       const fields = fieldResultsFor(outputFields, response.outputValues, warnings);
       const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
       // Full marks required for every field. Aggregate is reported for context.
@@ -67,7 +72,7 @@ export async function validateQuestionPipeline(
   return insertValidation(organizationId, {
     questionId: question.id,
     configHash,
-    pipelineHash: entry.hash,
+    pipelineHash: material.materialHash,
     passed,
     results,
   });

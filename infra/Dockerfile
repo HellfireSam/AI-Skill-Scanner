@@ -43,7 +43,8 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/drizzle.config.ts ./drizzle.config.ts
 COPY --from=builder /app/data ./data
-COPY --from=builder /app/pipelines ./pipelines
+COPY --from=builder /app/questions ./questions
+COPY --from=builder /app/workers ./workers
 
 USER nextjs
 EXPOSE 3100 3101

@@ -47,6 +47,10 @@ const serverConfigSchema = z.object({
   APP_BASE_URL: httpUrl("APP_BASE_URL").optional(),
   INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
   SESSION_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+  JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
+  JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
+  JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  JUDGE_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(1),
 });
 
 export interface ServerConfig {
@@ -65,6 +69,10 @@ export interface ServerConfig {
   secureCookies: boolean;
   inviteTtlHours: number;
   sessionMaxAgeSeconds: number;
+  judgeRetryLimit: number;
+  judgeRetryDelaySeconds: number;
+  judgeTimeoutSeconds: number;
+  judgeConcurrency: number;
 }
 
 export const DEFAULT_AUTH_URL = "http://127.0.0.1:3100";
@@ -96,6 +104,10 @@ export function loadServerConfig(): ServerConfig {
     secureCookies: authUrl.startsWith("https://"),
     inviteTtlHours: parsed.data.INVITE_TTL_HOURS,
     sessionMaxAgeSeconds: parsed.data.SESSION_MAX_AGE_HOURS * 60 * 60,
+    judgeRetryLimit: parsed.data.JUDGE_RETRY_LIMIT,
+    judgeRetryDelaySeconds: parsed.data.JUDGE_RETRY_DELAY_SECONDS,
+    judgeTimeoutSeconds: parsed.data.JUDGE_TIMEOUT_SECONDS,
+    judgeConcurrency: parsed.data.JUDGE_CONCURRENCY,
   };
 }
 

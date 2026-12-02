@@ -2,10 +2,10 @@
  * Generates the G2 parity oracle and cross-checks the Repeat Count section
  * against the legacy Python policy.
  *
- * Generation is a deliberate, occasional act that happens while the legacy code
- * is still intact. It needs Python 3 to prove the frozen Repeat Count expected
- * values really come from `pipelines/_shared/runs.py`; it still needs no
- * database, no network and no provider key.
+ * Generation is a deliberate, occasional act. It needs Python 3 to prove the
+ * frozen Repeat Count expected values really come from the frozen legacy policy
+ * at `scripts/parity/legacy-runs-policy.py`; it still needs no database, no
+ * network and no provider key.
  *
  * Usage: npm run parity:generate
  */
@@ -18,9 +18,9 @@ import { buildOracle, readRepeatCountCases, serializeOracle } from "./oracle";
 import { ORACLE_RELATIVE_PATH, repoPath } from "./paths";
 
 function pythonCrossCheck(): void {
-  const runsPath = path.join(process.cwd(), "pipelines", "_shared", "runs.py");
+  const runsPath = path.join(process.cwd(), "scripts", "parity", "legacy-runs-policy.py");
   if (!fs.existsSync(runsPath)) {
-    throw new Error(`Missing legacy Repeat Count policy at pipelines/_shared/runs.py.`);
+    throw new Error(`Missing frozen Repeat Count policy at scripts/parity/legacy-runs-policy.py.`);
   }
   const caseFile = readRepeatCountCases();
   const script = `
@@ -59,11 +59,11 @@ json.dump(result, sys.stdout)
         `Repeat Count case "${item.id}" does not match the legacy policy.\n` +
           `legacy:   ${legacy}\n` +
           `mirrored: ${mirrored}\n` +
-          "Update scripts/parity/legacy-runs.ts to mirror pipelines/_shared/runs.py exactly.",
+          "Update src/lib/repeat-count.ts to mirror scripts/parity/legacy-runs-policy.py exactly.",
       );
     }
   }
-  console.log(`✓ Repeat Count mirror matches pipelines/_shared/runs.py across ${caseFile.cases.length} cases.`);
+  console.log(`✓ Repeat Count mirror matches scripts/parity/legacy-runs-policy.py across ${caseFile.cases.length} cases.`);
 }
 
 function main(): void {

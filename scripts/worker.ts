@@ -2,9 +2,9 @@
  * Worker process entrypoint.
  *
  * The pilot runs one codebase as two container processes: the Next.js `web`
- * process and this `worker`, which owns pg-boss consumption and — once the async
- * judging tickets land — the Python judge worker calls. It is a long-lived process
- * by design (SSE and background jobs cannot run on serverless).
+ * process and this `worker`, which owns pg-boss consumption: the demo plumbing
+ * job and the judge-only Python worker (protocol version 2). It is a long-lived
+ * process by design (SSE and background jobs cannot run on serverless).
  *
  * Operationally it provides:
  * - a `GET /health` probe on `WORKER_HEALTH_PORT` (default 3101) that reports 200
@@ -21,6 +21,7 @@ import { closeDb } from "../src/lib/db/client";
 import { loadServerConfig } from "../src/lib/db/config";
 import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
+import { JUDGE_JOB, registerJudgeHandler } from "../src/lib/queue/judge";
 
 let logger = createLogger({ component: "worker" });
 let healthy = false;
@@ -62,8 +63,16 @@ async function main(): Promise<void> {
 
   await boss.start();
   await registerDemoHandler(boss, logger.child({ queue: DEMO_JOB }));
+  try {
+    await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }));
+    logger.info("judge worker registered", { queue: JUDGE_JOB });
+  } catch (error) {
+    // A missing Python interpreter must not take down the whole worker: the
+    // queue still retries and dead-letters, and the weakness is reported here.
+    logger.error("judge worker unavailable", { error });
+  }
   healthy = true;
-  logger.info("worker ready", { jobs: [DEMO_JOB], healthPort });
+  logger.info("worker ready", { jobs: [DEMO_JOB, JUDGE_JOB], healthPort });
 
   let stopping = false;
   const shutdown = async (signal: string): Promise<void> => {
