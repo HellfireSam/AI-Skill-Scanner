@@ -1,0 +1,40 @@
+import { NextResponse } from "next/server";
+import { getQuestionByKey } from "@/lib/repository";
+import { EvaluationError, evaluateQuestion } from "@/lib/evaluation";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 180;
+
+interface EvaluateBody {
+  questionKey?: unknown;
+  prompt?: unknown;
+  selectedOptionIds?: unknown;
+  timeSpentMs?: unknown;
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as EvaluateBody;
+    if (typeof body.questionKey !== "string") {
+      return NextResponse.json({ ok: false, error: "questionKey is required." }, { status: 400 });
+    }
+    const question = getQuestionByKey(body.questionKey);
+    if (!question) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
+
+    const prompt = typeof body.prompt === "string" ? body.prompt : null;
+    const selectedOptionIds = Array.isArray(body.selectedOptionIds)
+      ? body.selectedOptionIds.filter((value): value is number => typeof value === "number")
+      : null;
+    const timeSpentMs = typeof body.timeSpentMs === "number" ? body.timeSpentMs : 0;
+
+    const result = await evaluateQuestion({ question, prompt, selectedOptionIds, timeSpentMs });
+    return NextResponse.json({ ok: true, result });
+  } catch (error) {
+    if (error instanceof EvaluationError) {
+      const status =
+        error.code === "NOT_READY" ? 409 : error.code === "INVALID_INPUT" ? 422 : 502;
+      return NextResponse.json({ ok: false, error: error.message, code: error.code }, { status });
+    }
+    return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
+  }
+}

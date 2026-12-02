@@ -1,0 +1,30 @@
+{
+  "key": "sales-northwind-risk-register",
+  "version": 1,
+  "supportedFields": [
+    "risks_identified",
+    "unsupported_claims",
+    "evidence_gaps",
+    "malformed_lines"
+  ],
+  "tokenBudget": 2500,
+  "executionBudgetMs": 25000,
+  "agent": {
+    "name": "Account Risk Analyst",
+    "description": "Reads CRM account notes and compiles a risk register with severity and verbatim evidence."
+  },
+  "testCases": [
+    {
+      "id": "northwind",
+      "label": "Northwind Traders \u2014 renewal account notes",
+      "inputFile": "cases/northwind-notes.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    },
+    {
+      "id": "contoso",
+      "label": "Contoso Logistics \u2014 renewal account notes",
+      "inputFile": "cases/contoso-notes.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    }
+  ]
+}

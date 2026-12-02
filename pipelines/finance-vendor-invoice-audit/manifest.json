@@ -1,0 +1,30 @@
+{
+  "key": "finance-vendor-invoice-audit",
+  "version": 1,
+  "supportedFields": [
+    "discrepancies_found",
+    "false_positives",
+    "figures_accurate",
+    "format_violations"
+  ],
+  "tokenBudget": 2500,
+  "executionBudgetMs": 25000,
+  "agent": {
+    "name": "Vendor Spend Auditor",
+    "description": "Audits an AI-drafted vendor summary against invoice line items and reports discrepancies with expected and found values."
+  },
+  "testCases": [
+    {
+      "id": "meridian-q3",
+      "label": "Meridian Cloud Services \u2014 Q3 renewal audit",
+      "inputFile": "cases/meridian-audit-pack.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    },
+    {
+      "id": "meridian-q4",
+      "label": "Meridian Cloud Services \u2014 Q4 renewal audit",
+      "inputFile": "cases/meridian-audit-pack-b.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    }
+  ]
+}

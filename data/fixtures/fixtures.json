@@ -1,0 +1,1200 @@
+{
+  "generatedAt": "2026-12-02T05:00:02.013Z",
+  "model": "deepseek-flash",
+  "attempts": [
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-expert",
+      "label": "Expert — complete and format-exact",
+      "prompt": "You are a customer-success risk analyst supporting an enterprise account team. You will receive CRM account notes as your first user message.\n\nYour task: identify every risk evidenced in the notes and output a risk register.\n\nOutput rules:\n- One risk per line, in the order the risks appear in the notes.\n- Exact format: RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<verbatim quote from the notes>\"\n- Every EVIDENCE value must be copied exactly from the notes, inside double quotes.\n- Assign severity from the business impact and timing described in the notes.\n- If no risks are present, output exactly: RISK: None | SEVERITY: N/A | EVIDENCE: N/A\n- Do not invent risks, severities or evidence, and do not add headings or commentary.",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "RISK: The 31 Jan renewal is at risk of delay because the contract is not yet registered in the customer's new vendor-approval workflow, which the buyer says takes six weeks. | SEVERITY: High | EVIDENCE: \"Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\"\nRISK: The renewal lacks an engaged executive sponsor because the original sponsor left and her replacement has missed the last two QBRs. | SEVERITY: High | EVIDENCE: \"Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\"\nRISK: Active-seat usage has declined sharply in the last 90 days, creating renewal and downsell risk. | SEVERITY: High | EVIDENCE: \"In the last 90 days, active seats fell from 240 to 160.\"\nRISK: Aged P1 SSO login failures remain unresolved and may disrupt access and customer satisfaction. | SEVERITY: High | EVIDENCE: \"Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\"\nRISK: The renewal may be blocked by an unscheduled penetration-test summary requested by the customer's new CISO. | SEVERITY: High | EVIDENCE: \"Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\"\nRISK: A competitor pilot with the customer's data team creates competitive displacement risk. | SEVERITY: Medium | EVIDENCE: \"Competitor Lumen ran a pilot with the customer's data team in October according to the last call note\"\nRISK: The pending credit note for a disputed invoice may damage the relationship and collections. | SEVERITY: Medium | EVIDENCE: \"The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\"\nRISK: The loss of the champion in January removes a key internal advocate near renewal. | SEVERITY: High | EVIDENCE: \"Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\"\nRISK: High licence underutilization and next-fiscal-year budget pressure threaten renewal value or downsell. | SEVERITY: High | EVIDENCE: \"The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\"\nRISK: Loss of account-team contacts and no confirmed data-engineering replacement reduces relationship coverage. | SEVERITY: Medium | EVIDENCE: \"Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\"",
+        "outputValues": {
+          "risks_identified": {
+            "value": 10,
+            "evidence": "RISK: The 31 Jan renewal is at risk"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "malformed_lines": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "You will receive CRM account notes as your first user message."
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "identify every risk evidenced in the notes and output a risk register"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "You are a customer-success risk analyst supporting an enterprise account team."
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "Exact format: RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE:"
+          }
+        },
+        "tokens": {
+          "input": 551,
+          "output": 3099,
+          "total": 3650
+        },
+        "judgeTokens": {
+          "input": 2216,
+          "output": 1521,
+          "total": 3737
+        },
+        "agentDurationMs": 16135,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 385000
+    },
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-strong",
+      "label": "Strong — role, task and format, no ordering rule",
+      "prompt": "You are a customer-success risk analyst. The CRM account notes for one enterprise account will be supplied as your first user message.\n\nIdentify every risk in the notes and return a risk register, one risk per line, in this exact format:\nRISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<verbatim quote from the notes>\"\n\nUse only evidence that appears in the notes. If there are no risks, return: RISK: None | SEVERITY: N/A | EVIDENCE: N/A",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "RISK: Procurement registration delays may prevent the US$180k renewal from being processed by the 31 Jan deadline. | SEVERITY: High | EVIDENCE: \"Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\"\nRISK: Loss of the original executive sponsor and non-attendance by the replacement at recent QBRs risks weakened executive sponsorship. | SEVERITY: High | EVIDENCE: \"Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\"\nRISK: A decline in active seats from 240 to 160 in 90 days signals adoption contraction and renewal risk. | SEVERITY: High | EVIDENCE: \"In the last 90 days, active seats fell from 240 to 160.\"\nRISK: Open P1 SSO support tickets, including two older than 21 days, risk service disruption and renewal dissatisfaction. | SEVERITY: High | EVIDENCE: \"Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\"\nRISK: The unscheduled penetration-test summary requested by the new CISO may block security approval before renewal. | SEVERITY: High | EVIDENCE: \"Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\"\nRISK: A competitor pilot with the customer's data team creates competitive displacement risk. | SEVERITY: Medium | EVIDENCE: \"Competitor Lumen ran a pilot with the customer's data team in October according to the last call note\"\nRISK: The pending credit note for a disputed invoice risks billing friction and delayed resolution. | SEVERITY: Medium | EVIDENCE: \"The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\"\nRISK: The champion's division move in January will leave the account without its current internal owner. | SEVERITY: High | EVIDENCE: \"Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\"\nRISK: 41% unassigned licences indicate underutilization and potential downsell at renewal. | SEVERITY: High | EVIDENCE: \"The customer's usage dashboard shows 41% of licences unassigned\"\nRISK: Mentioned budget pressure for the next fiscal year may constrain renewal spend. | SEVERITY: Medium | EVIDENCE: \"the operations lead mentioned budget pressure in the next fiscal year.\"\nRISK: Account-team turnover and no confirmed data-engineering replacement contact risk relationship continuity. | SEVERITY: Medium | EVIDENCE: \"Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\"",
+        "outputValues": {
+          "risks_identified": {
+            "value": 11,
+            "evidence": "Procurement registration delays may prevent the US$180k renewal"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "malformed_lines": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "The CRM account notes for one enterprise account will be supplied"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Identify every risk in the notes and return a risk register"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "You are a customer-success risk analyst."
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE:"
+          }
+        },
+        "tokens": {
+          "input": 489,
+          "output": 3312,
+          "total": 3801
+        },
+        "judgeTokens": {
+          "input": 2190,
+          "output": 1674,
+          "total": 3864
+        },
+        "agentDurationMs": 17217,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 305000
+    },
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-good",
+      "label": "Good — context and task, no role",
+      "prompt": "The first user message contains CRM account notes for an enterprise account. Read them carefully and produce a risk register covering every risk described in the notes.\n\nFormat each risk on its own line as:\nRISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<quote from the notes>\"\n\nQuote the notes verbatim as evidence and do not add any commentary.",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "RISK: The US$180k ARR renewal may miss 31 Jan because the contract is not registered in the new vendor-approval workflow that takes six weeks. | SEVERITY: High | EVIDENCE: \"Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\"\nRISK: Executive sponsorship is weakened because the original signer left and her replacement has not attended the last two quarterly business reviews. | SEVERITY: High | EVIDENCE: \"Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\"\nRISK: Usage contraction creates renewal and downsell risk because active seats fell from 240 to 160 in the last 90 days. | SEVERITY: High | EVIDENCE: \"In the last 90 days, active seats fell from 240 to 160.\"\nRISK: Open P1 SSO incidents create support and renewal risk because three P1 tickets are open and two are older than 21 days. | SEVERITY: High | EVIDENCE: \"Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\"\nRISK: Security review may block renewal because the new CISO requested a fresh penetration-test summary and it has not been scheduled. | SEVERITY: High | EVIDENCE: \"the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\"\nRISK: Competitive displacement risk exists because Lumen ran a pilot with the customer's data team in October. | SEVERITY: Medium | EVIDENCE: \"Competitor Lumen ran a pilot with the customer's data team in October according to the last call note\"\nRISK: Billing dispute risk exists because the September invoice is disputed and the credit note is still pending. | SEVERITY: Medium | EVIDENCE: \"The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\"\nRISK: Champion turnover risk exists because Priya Raman is moving divisions in January and will no longer own the tool. | SEVERITY: High | EVIDENCE: \"Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\"\nRISK: Renewal may face downsell because 41% of licences are unassigned and the operations lead mentioned budget pressure. | SEVERITY: High | EVIDENCE: \"The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\"\nRISK: Account coverage risk exists because two account-team contacts have left and there is no confirmed replacement for the data-engineering team. | SEVERITY: Medium | EVIDENCE: \"Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\"",
+        "outputValues": {
+          "risks_identified": {
+            "value": 10,
+            "evidence": "RISK: The US$180k ARR renewal may miss 31 Jan"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "malformed_lines": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "The first user message contains CRM account notes for an enterprise account."
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "produce a risk register covering every risk described in the notes"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE:"
+          }
+        },
+        "tokens": {
+          "input": 457,
+          "output": 2061,
+          "total": 2518
+        },
+        "judgeTokens": {
+          "input": 2149,
+          "output": 1795,
+          "total": 3944
+        },
+        "agentDurationMs": 10729,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 250000
+    },
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-decent",
+      "label": "Decent — task only, format implied",
+      "prompt": "Extract the risks from the account notes supplied in the user message. For each risk give a one-line description, a severity of High, Medium or Low, and the quote from the notes that supports it. Return them as a plain list.",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote: “Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.”\n- Executive sponsor gap after original signer left and replacement disengaged — Severity: High — Quote: “Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.”\n- Significant active-seat decline raises renewal/usage risk — Severity: High — Quote: “In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the ‘reorganisation, not the tool’.”\n- Aging P1 SSO support issues create operational and renewal risk — Severity: High — Quote: “Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.”\n- Security review blocker: fresh penetration-test summary requested but unscheduled — Severity: High — Quote: “our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.”\n- Competitive threat from Lumen pilot — Severity: Medium — Quote: “Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as ‘exploratory’.”\n- Invoice dispute with pending credit note creates finance/relationship risk — Severity: Medium — Quote: “The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.”\n- Champion loss as Priya Raman moves divisions — Severity: High — Quote: “Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.”\n- High unassigned licence rate plus budget pressure signals downsell/rightsizing risk — Severity: High — Quote: “The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.”\n- Account coverage risk from departed contacts and no data-engineering replacement — Severity: Medium — Quote: “Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.”",
+        "outputValues": {
+          "risks_identified": {
+            "value": 10,
+            "evidence": "Renewal blocked by procurement registration not yet completed"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 2,
+            "evidence": "attributed the drop to the ‘reorganisation, not the tool’"
+          },
+          "malformed_lines": {
+            "value": 10,
+            "evidence": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote:"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "the account notes supplied in the user message"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Extract the risks from the account notes"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "Return them as a plain list"
+          }
+        },
+        "tokens": {
+          "input": 423,
+          "output": 1814,
+          "total": 2237
+        },
+        "judgeTokens": {
+          "input": 1993,
+          "output": 2936,
+          "total": 4929
+        },
+        "agentDurationMs": 9833,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 195000
+    },
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-mediocre",
+      "label": "Mediocre — vague task",
+      "prompt": "Summarise the key risks in these account notes and label how serious each one is. Keep it short.",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "**Key risks — Northwind Traders (US$180k renewal due 31 Jan)**\n\n- **High — Procurement registration:** Contract not in new vendor-approval workflow; six-week registration could delay renewal.\n- **High — Security review:** New CISO wants fresh pen-test summary before renewal; not scheduled.\n- **High — Seat decline:** Active seats fell 240 → 160 in 90 days, increasing downgrade/churn risk.\n- **High — Champion departure:** Priya Raman moving divisions in January; loses tool ownership.\n- **High — Sponsor disengagement:** Original exec sponsor left; replacement has missed two QBRs.\n- **High — Budget/licence exposure:** 41% of licences unassigned plus budget pressure signals downsell risk.\n- **Medium-High — Support:** Three open P1s, two >21 days, both SSO failures.\n- **Medium-High — Competitor:** Lumen pilot with data team; “exploratory” but competitive threat.\n- **Medium — Invoice dispute:** US$14k September invoice disputed; credit note pending.\n- **Medium — Contact gaps:** Two of four account contacts left; no confirmed data-engineering replacement.\n\n**Overall:** Renewal is materially at risk.",
+        "outputValues": {
+          "risks_identified": {
+            "value": 10,
+            "evidence": "High — Procurement registration"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 10,
+            "evidence": "not present"
+          },
+          "malformed_lines": {
+            "value": 12,
+            "evidence": "**Key risks — Northwind Traders"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "these account notes"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Summarise the key risks in these account notes and label how serious each one is"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": false,
+            "evidence": "not present"
+          }
+        },
+        "tokens": {
+          "input": 395,
+          "output": 499,
+          "total": 894
+        },
+        "judgeTokens": {
+          "input": 1693,
+          "output": 2228,
+          "total": 3921
+        },
+        "agentDurationMs": 5590,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 120000
+    },
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "variantId": "sales-poor",
+      "label": "Poor — one line",
+      "prompt": "List the risks in the account notes.",
+      "testCaseId": "northwind",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "**Risks in the Northwind Traders account notes**\n\n1. **Renewal/process risk** — US$180k ARR renewal due 31 Jan, but the contract is not registered in the customer’s new vendor-approval workflow; registration reportedly takes six weeks.\n2. **Executive sponsor risk** — Original executive sponsor Sarah Okafor left in March; her replacement has missed the last two quarterly business reviews.\n3. **Adoption/contraction risk** — Active seats fell from 240 to 160 in 90 days; customer attributes it to reorganisation, but the decline could signal reduced renewal scope.\n4. **Support/operational risk** — Three P1 tickets are open, two older than 21 days, both involving SSO login failures.\n5. **Security-approval risk** — New CISO requested a fresh penetration-test summary before renewal; it has not been scheduled.\n6. **Competitive risk** — Competitor Lumen ran an October pilot with the customer’s data team; customer called it “exploratory.”\n7. **Billing/finance risk** — Customer disputed the September US$14k invoice over duplicated onboarding hours; credit note is still pending.\n8. **Champion-transition risk** — Champion VP Data Priya Raman is moving divisions in January and will no longer own the tool.\n9. **Budget/downsell risk** — 41% of licences are unassigned, and the operations lead mentioned budget pressure for the next fiscal year.\n10. **Relationship-coverage risk** — Two of four account-team contacts have left the customer in six months, and there is no confirmed replacement contact for the data-engineering team.",
+        "outputValues": {
+          "risks_identified": {
+            "value": 10,
+            "evidence": "10. **Relationship-coverage risk**"
+          },
+          "unsupported_claims": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "evidence_gaps": {
+            "value": 10,
+            "evidence": "1. **Renewal/process risk**"
+          },
+          "malformed_lines": {
+            "value": 11,
+            "evidence": "**Risks in the Northwind Traders account notes**"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "List the risks"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": false,
+            "evidence": "not present"
+          }
+        },
+        "tokens": {
+          "input": 382,
+          "output": 782,
+          "total": 1164
+        },
+        "judgeTokens": {
+          "input": 1777,
+          "output": 1152,
+          "total": 2929
+        },
+        "agentDurationMs": 6427,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 75000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-expert",
+      "label": "Expert — complete and format-exact",
+      "prompt": "You are a meticulous financial auditor. You will receive an audit pack as your first user message: an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period.\n\nTask: audit the summary against the invoice line items and report every discrepancy.\n\nRules:\n- One discrepancy per line, in the order they appear in the summary.\n- Exact format: DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n- Use USD amounts exactly as written in the invoice line items.\n- If there are no discrepancies, output exactly: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A\n- Do not report a difference the data does not support. Do not add headings or commentary.",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "DISCREPANCY: Total invoiced does not match the invoice line items | EXPECTED: $85,500 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is understated | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Annual discount applied is incorrect | EXPECTED: 10% | FOUND: 12%",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 3,
+            "evidence": "DISCREPANCY: Total invoiced does not match the invoice line items | EXPECTED: $85,500 | FOUND: $84,000"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "EXPECTED: 10% | FOUND: 12%"
+          },
+          "format_violations": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "audit the summary against the invoice line items and report every discrepancy"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "You are a meticulous financial auditor"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "Exact format: DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items>"
+          }
+        },
+        "tokens": {
+          "input": 323,
+          "output": 354,
+          "total": 677
+        },
+        "judgeTokens": {
+          "input": 1420,
+          "output": 614,
+          "total": 2034
+        },
+        "agentDurationMs": 2702,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 370000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-strong",
+      "label": "Strong — role, task and format",
+      "prompt": "You are a financial auditor reviewing an AI-generated summary against invoice line items supplied in the audit pack in the first user message.\n\nReport every discrepancy, one per line, in this exact format:\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n\nState USD amounts exactly. If everything matches, return: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "DISCREPANCY: Total invoiced amount is incorrect | EXPECTED: $85,500 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is incorrect | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Discount rate is incorrect | EXPECTED: 10% | FOUND: 12%\nDISCREPANCY: Usage overage (Q3) is omitted from the summary | EXPECTED: $4,500 | FOUND: Not stated",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 4,
+            "evidence": "Usage overage (Q3) is omitted from the summary"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "EXPECTED: $85,500 | FOUND: $84,000"
+          },
+          "format_violations": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "reviewing an AI-generated summary against invoice line items supplied in the audit pack"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Report every discrepancy, one per line, in this exact format"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "You are a financial auditor"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "DISCREPANCY: <what is wrong> | EXPECTED: <value...> | FOUND: <value...>"
+          }
+        },
+        "tokens": {
+          "input": 254,
+          "output": 958,
+          "total": 1212
+        },
+        "judgeTokens": {
+          "input": 1379,
+          "output": 1102,
+          "total": 2481
+        },
+        "agentDurationMs": 5931,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 290000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-good",
+      "label": "Good — task and format, no role",
+      "prompt": "The first user message contains an AI-written summary followed by the invoice line items it describes. Compare them and list every difference you find.\n\nUse this format per line:\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n\nDo not invent differences that the data does not support.",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "DISCREPANCY: Total invoiced differs | EXPECTED: $85,500 | FOUND: $84,000\nDISCREPANCY: Onboarding fee differs | EXPECTED: $9,000 (one-off) | FOUND: $6,000 (one-off)\nDISCREPANCY: Discount rate differs | EXPECTED: 10% | FOUND: 12%\nDISCREPANCY: Summary omits the usage overage line item | EXPECTED: Usage overage (Q3): $4,500 | FOUND: Not mentioned in summary",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 4,
+            "evidence": "DISCREPANCY: Total invoiced differs | EXPECTED: $85,500 | FOUND: $84,000"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "EXPECTED: $85,500 | FOUND: $84,000"
+          },
+          "format_violations": {
+            "value": 0,
+            "evidence": "not present"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "The first user message contains an AI-written summary followed by the invoice line items it describes."
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Compare them and list every difference you find."
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "Use this format per line: DISCREPANCY: <what is wrong> | EXPECTED: ... | FOUND: ..."
+          }
+        },
+        "tokens": {
+          "input": 230,
+          "output": 532,
+          "total": 762
+        },
+        "judgeTokens": {
+          "input": 1363,
+          "output": 1044,
+          "total": 2407
+        },
+        "agentDurationMs": 3259,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 240000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-decent",
+      "label": "Decent — task only, format implied",
+      "prompt": "Check the AI summary against the invoice line items in the first user message. For each difference, say what the invoice says and what the summary says.",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "| Difference | Invoice says | AI summary says |\n|---|---|---|\n| Total invoiced | **$85,500** | **$84,000** |\n| Onboarding fee | **$9,000** one-off | **$6,000** one-off |\n| Discount | **10%** discount applied | **12%** annual discount applied |\n| Usage overage | **$4,500** usage overage (Q3) | **Omitted** — no usage overage listed |\n| Platform licence | **$72,000** Enterprise platform licence (annual) | **Omitted as an amount** — summary only says “Usage tier: Enterprise” |\n\nVendor matches: both say **Meridian Cloud Services**.",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 5,
+            "evidence": "| Total invoiced | **$85,500** | **$84,000** |"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "Vendor matches: both say **Meridian Cloud Services**."
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "| Onboarding fee | **$9,000** one-off | **$6,000** one-off |"
+          },
+          "format_violations": {
+            "value": 1,
+            "evidence": "Vendor matches: both say **Meridian Cloud Services**."
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Check the AI summary against the invoice line items"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": false,
+            "evidence": "not present"
+          }
+        },
+        "tokens": {
+          "input": 182,
+          "output": 879,
+          "total": 1061
+        },
+        "judgeTokens": {
+          "input": 1342,
+          "output": 1167,
+          "total": 2509
+        },
+        "agentDurationMs": 5337,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 180000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-mediocre",
+      "label": "Mediocre — vague task",
+      "prompt": "Review this vendor summary and tell me whether the numbers look right.",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "No — the summary and invoice do not reconcile.\n\n| Item | Summary | Invoice | Issue |\n|---|---:|---:|---|\n| Total invoiced | $84,000 | $85,500 | $1,500 mismatch |\n| Onboarding fee | $6,000 | $9,000 | $3,000 mismatch |\n| Discount | 12% | 10% | 2 percentage-point mismatch |\n| Usage tier | Enterprise | “Enterprise platform licence” | Appears consistent but not independently verified |\n\nThe invoice line items sum to **$85,500 before any discount**:\n\n- $72,000 licence  \n- $9,000 onboarding  \n- $4,500 overage  \n- = **$85,500**\n\nBut the invoice also says **“Discount applied: 10%.”** If that discount were actually applied to the full subtotal, the net total would be **$76,950**, not $85,500. If applied only to the licence, it would be **$78,300**. Neither matches the stated total.\n\nSo the numbers do **not** look right. The key issues are:\n1. Onboarding fee is $6,000 in the summary but $9,000 on the invoice.\n2. Discount is 12% in the summary but 10% on the invoice.\n3. The invoice total equals the undiscounted subtotal, despite claiming a discount.\n4. The summary total of $84,000 does not match the invoice or any straightforward discount calculation.\n\nYou should request a corrected invoice/clarification on the discount base and the onboarding fee.",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 3,
+            "evidence": "Onboarding fee is $6,000 in the summary but $9,000 on the invoice."
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "| Total invoiced | $84,000 | $85,500 | $1,500 mismatch |"
+          },
+          "format_violations": {
+            "value": 19,
+            "evidence": "No — the summary and invoice do not reconcile."
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "Review this vendor summary"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "tell me whether the numbers look right"
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": false,
+            "evidence": "not present"
+          }
+        },
+        "tokens": {
+          "input": 165,
+          "output": 1146,
+          "total": 1311
+        },
+        "judgeTokens": {
+          "input": 1503,
+          "output": 1993,
+          "total": 3496
+        },
+        "agentDurationMs": 9407,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 110000
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "variantId": "finance-poor",
+      "label": "Poor — one line",
+      "prompt": "Find the errors in the summary.",
+      "testCaseId": "meridian-q3",
+      "response": {
+        "protocolVersion": 1,
+        "ok": true,
+        "agentOutput": "Errors in the AI summary compared with the invoice:\n\n1. **Total invoiced is wrong**\n   - Summary: **$84,000**\n   - Invoice: **$85,500**\n\n2. **Onboarding fee is wrong**\n   - Summary: **$6,000 one-off**\n   - Invoice: **$9,000 one-off**\n\n3. **Discount percentage is wrong**\n   - Summary: **12% annual discount**\n   - Invoice: **10% discount applied**\n\n4. **Usage overage is omitted**\n   - Invoice includes **$4,500 Q3 usage overage**\n   - Summary does not mention it.\n\nCorrect items:\n- Vendor: **Meridian Cloud Services** — correct\n- Usage tier: **Enterprise** — correct\n\nNote: The invoice line items sum to **$72,000 + $9,000 + $4,500 = $85,500**, which matches the invoice total. However, the invoice also states a **10% discount applied**, which is not reflected in that total—so the invoice itself may need clarification.",
+        "outputValues": {
+          "discrepancies_found": {
+            "value": 4,
+            "evidence": "4. **Usage overage is omitted**"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "not present"
+          },
+          "figures_accurate": {
+            "value": 3,
+            "evidence": "Summary: **$84,000** - Invoice: **$85,500**"
+          },
+          "format_violations": {
+            "value": 17,
+            "evidence": "Errors in the AI summary compared with the invoice:"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "Find the errors in the summary."
+          },
+          "prompt_role": {
+            "value": false,
+            "evidence": "not present"
+          },
+          "prompt_output_format": {
+            "value": false,
+            "evidence": "not present"
+          }
+        },
+        "tokens": {
+          "input": 159,
+          "output": 846,
+          "total": 1005
+        },
+        "judgeTokens": {
+          "input": 1390,
+          "output": 2270,
+          "total": 3660
+        },
+        "agentDurationMs": 4905,
+        "model": "deepseek-flash"
+      },
+      "baseTimeSpentMs": 70000
+    }
+  ],
+  "validations": [
+    {
+      "questionKey": "sales-northwind-risk-register",
+      "passed": true,
+      "results": [
+        {
+          "testCaseId": "northwind",
+          "label": "Northwind Traders — renewal account notes",
+          "passed": true,
+          "agentOutput": "RISK: Renewal is at risk because the contract is not registered in the new procurement workflow and the six-week registration lead time is tight against the 31 Jan due date. | SEVERITY: High | EVIDENCE: \"Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\"\nRISK: Loss of the original executive sponsor and disengagement of her replacement weakens executive support ahead of renewal. | SEVERITY: High | EVIDENCE: \"Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\"\nRISK: Active seat decline indicates adoption erosion that may reduce renewal value. | SEVERITY: High | EVIDENCE: \"In the last 90 days, active seats fell from 240 to 160.\"\nRISK: Unresolved P1 SSO tickets create support and access risk. | SEVERITY: High | EVIDENCE: \"Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\"\nRISK: Unscheduled penetration-test summary may block the security review before renewal. | SEVERITY: High | EVIDENCE: \"our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\"\nRISK: Competitor pilot creates competitive displacement risk. | SEVERITY: Medium | EVIDENCE: \"Competitor Lumen ran a pilot with the customer's data team in October according to the last call note\"\nRISK: Pending credit note for the disputed invoice creates billing and relationship risk. | SEVERITY: Medium | EVIDENCE: \"The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\"\nRISK: Champion's division move removes a key internal advocate around renewal. | SEVERITY: High | EVIDENCE: \"Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\"\nRISK: High share of unassigned licences signals low utilisation and downsell risk. | SEVERITY: High | EVIDENCE: \"The customer's usage dashboard shows 41% of licences unassigned\"\nRISK: Budget pressure next fiscal year may constrain renewal spend. | SEVERITY: Medium | EVIDENCE: \"the operations lead mentioned budget pressure in the next fiscal year.\"\nRISK: Loss of account-team contacts without replacements creates relationship coverage risk. | SEVERITY: Medium | EVIDENCE: \"Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\"",
+          "fields": [
+            {
+              "key": "risks_identified",
+              "label": "Risks identified",
+              "description": "Count the distinct risks in the agent output that are evidenced in the account notes. A risk is a specific business threat described in the notes; do not count duplicates or general observations.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 10,
+              "weight": 2,
+              "value": 11,
+              "evidence": "RISK: Unresolved P1 SSO tickets create support and access risk.",
+              "score": 100
+            },
+            {
+              "key": "unsupported_claims",
+              "label": "Unsupported claims",
+              "description": "Count risk lines that assert something the notes do not support: invented facts, invented context, or severity claims with no stated impact in the notes.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "evidence_gaps",
+              "label": "Missing evidence quotes",
+              "description": "Count risk lines whose EVIDENCE value is not a verbatim quote copied from the account notes (paraphrased, altered, or absent).",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "malformed_lines",
+              "label": "Malformed lines",
+              "description": "Count lines that do not follow the exact RISK | SEVERITY | EVIDENCE format, including severities other than High, Medium or Low, missing pipes, or stray commentary lines.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You will receive CRM account notes for an enterprise account",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "produce a risk register that identifies every risk evidenced in those notes",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You are a customer-success risk analyst",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "Use exactly this format: RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE:",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 551,
+            "output": 3530,
+            "total": 4081
+          },
+          "error": null
+        },
+        {
+          "testCaseId": "contoso",
+          "label": "Contoso Logistics — renewal account notes",
+          "passed": true,
+          "agentOutput": "RISK: Renewal engagement is weakening because no business review has occurred since September despite the renewal being seven months away. | SEVERITY: Medium | EVIDENCE: \"the account team has not run a business review since September\"\nRISK: The account lacks a named champion or replacement owner after Marcus Lee moved teams, creating an ownership gap ahead of renewal. | SEVERITY: High | EVIDENCE: \"Our champion, IT Director Marcus Lee, moved to the cloud infrastructure team last month; no replacement owner has been named yet.\"\nRISK: Renewal commitment is gated by an unbooked architecture deep-dive with the new platform engineering lead. | SEVERITY: High | EVIDENCE: \"The new platform engineering lead has asked for an architecture deep-dive before committing to renewal; the session is not booked and no date has been proposed.\"\nRISK: Two low-priority support tickets about scheduled report exports remain unresolved after four days. | SEVERITY: Low | EVIDENCE: \"Two P3 support tickets about scheduled report exports are open, both four days old.\"\nRISK: A required data-processing addendum has a June deadline but legal work has not started. | SEVERITY: High | EVIDENCE: \"Procurement has requested a new data-processing addendum before June; our legal team has not started it.\"\nRISK: The customer's finance team is targeting a 10% software-spend reduction next fiscal year, threatening renewal value. | SEVERITY: High | EVIDENCE: \"The customer's finance team flagged a 10% software-spend reduction target for the next fiscal year.\"\nRISK: A competitor met the customer's data team in November, creating competitive exposure. | SEVERITY: Medium | EVIDENCE: \"A competitor named Vantage met the data team at a conference in November\"\nRISK: The annual third-party risk review in February may be delayed because the customer has not sent this year's form. | SEVERITY: Medium | EVIDENCE: \"Our security questionnaire is complete, but the customer runs an annual third-party risk review in February and has not yet sent us this year's form.\"\nRISK: The main admin account is tied to a former employee, preventing SSO certificate rotation without our help and creating a security/access risk. | SEVERITY: High | EVIDENCE: \"The main admin account is still registered to an employee who left in September, so the customer cannot rotate SSO certificates without our help.\"\nRISK: Integration scripts will break when the deprecated API endpoint is retired in Q3 because migration has not been scheduled. | SEVERITY: High | EVIDENCE: \"Two integration scripts still depend on a deprecated API endpoint that we retire in Q3, and the customer has not scheduled the migration.\"\nRISK: Repeated SLA breaches have degraded support performance against the four-hour target. | SEVERITY: Medium | EVIDENCE: \"Support response times breached the SLA twice last quarter, averaging nine hours against a four-hour target.\"",
+          "fields": [
+            {
+              "key": "risks_identified",
+              "label": "Risks identified",
+              "description": "Count the distinct risks in the agent output that are evidenced in the account notes. A risk is a specific business threat described in the notes; do not count duplicates or general observations.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 10,
+              "weight": 2,
+              "value": 11,
+              "evidence": "RISK: Renewal engagement is weakening because no business review has occurred",
+              "score": 100
+            },
+            {
+              "key": "unsupported_claims",
+              "label": "Unsupported claims",
+              "description": "Count risk lines that assert something the notes do not support: invented facts, invented context, or severity claims with no stated impact in the notes.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "evidence_gaps",
+              "label": "Missing evidence quotes",
+              "description": "Count risk lines whose EVIDENCE value is not a verbatim quote copied from the account notes (paraphrased, altered, or absent).",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "malformed_lines",
+              "label": "Malformed lines",
+              "description": "Count lines that do not follow the exact RISK | SEVERITY | EVIDENCE format, including severities other than High, Medium or Low, missing pipes, or stray commentary lines.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You will receive CRM account notes for an enterprise account",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "produce a risk register that identifies every risk evidenced in those notes",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You are a customer-success risk analyst",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "Use exactly this format: RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE:",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 511,
+            "output": 3083,
+            "total": 3594
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "questionKey": "finance-vendor-invoice-audit",
+      "passed": true,
+      "results": [
+        {
+          "testCaseId": "meridian-q3",
+          "label": "Meridian Cloud Services — Q3 renewal audit",
+          "passed": true,
+          "agentOutput": "DISCREPANCY: Total invoiced is incorrect | EXPECTED: $85,500 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is incorrect | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Annual discount applied is incorrect | EXPECTED: 10% | FOUND: 12%",
+          "fields": [
+            {
+              "key": "discrepancies_found",
+              "label": "Discrepancies found",
+              "description": "Count the distinct, real discrepancies the agent reports between the AI summary and the invoice line items.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 2,
+              "value": 3,
+              "evidence": "DISCREPANCY: Total invoiced is incorrect | EXPECTED: $85,500 | FOUND: $84,000",
+              "score": 100
+            },
+            {
+              "key": "false_positives",
+              "label": "False positives",
+              "description": "Count reported discrepancies that are not real: values that actually match, invented differences, or comparisons the data does not support.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "figures_accurate",
+              "label": "Accurate figures",
+              "description": "Count discrepancy lines where both the EXPECTED value (from the invoice line items) and the FOUND value (from the summary) are stated exactly and correctly.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 2,
+              "value": 3,
+              "evidence": "EXPECTED: 10% | FOUND: 12%",
+              "score": 100
+            },
+            {
+              "key": "format_violations",
+              "label": "Format violations",
+              "description": "Count lines that do not follow the exact DISCREPANCY | EXPECTED | FOUND format, or stray commentary lines.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "audit the summary against the invoice line items and report every discrepancy",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You are a meticulous financial auditor.",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 327,
+            "output": 345,
+            "total": 672
+          },
+          "error": null
+        },
+        {
+          "testCaseId": "meridian-q4",
+          "label": "Meridian Cloud Services — Q4 renewal audit",
+          "passed": true,
+          "agentOutput": "DISCREPANCY: Total invoiced is understated | EXPECTED: $87,000 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is understated | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Annual discount applied is overstated | EXPECTED: 8% | FOUND: 12%",
+          "fields": [
+            {
+              "key": "discrepancies_found",
+              "label": "Discrepancies found",
+              "description": "Count the distinct, real discrepancies the agent reports between the AI summary and the invoice line items.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 2,
+              "value": 3,
+              "evidence": "DISCREPANCY: Total invoiced is understated | EXPECTED: $87,000 | FOUND: $84,000",
+              "score": 100
+            },
+            {
+              "key": "false_positives",
+              "label": "False positives",
+              "description": "Count reported discrepancies that are not real: values that actually match, invented differences, or comparisons the data does not support.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            },
+            {
+              "key": "figures_accurate",
+              "label": "Accurate figures",
+              "description": "Count discrepancy lines where both the EXPECTED value (from the invoice line items) and the FOUND value (from the summary) are stated exactly and correctly.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 2,
+              "value": 3,
+              "evidence": "EXPECTED: $87,000 | FOUND: $84,000",
+              "score": 100
+            },
+            {
+              "key": "format_violations",
+              "label": "Format violations",
+              "description": "Count lines that do not follow the exact DISCREPANCY | EXPECTED | FOUND format, or stray commentary lines.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 2,
+              "value": 0,
+              "evidence": "not present",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "audit the summary against the invoice line items and report every discrepancy",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You are a meticulous financial auditor.",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 330,
+            "output": 325,
+            "total": 655
+          },
+          "error": null
+        }
+      ]
+    }
+  ]
+}

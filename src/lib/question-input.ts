@@ -1,0 +1,196 @@
+import { DEFAULT_WEIGHTS, type DimensionWeights, type FieldDimension, type FieldKind, type QuestionType, type RubricField } from "./types";
+import { validateWeights } from "./scoring";
+import { slugify } from "./question-config";
+
+export interface ParsedField {
+  key: string;
+  label: string;
+  description: string;
+  kind: FieldKind;
+  target: number;
+  weight: number;
+  dimension: FieldDimension;
+}
+
+export interface ParsedOption {
+  label: string;
+  text: string;
+  isCorrect: boolean;
+}
+
+export interface ParsedQuestion {
+  title: string;
+  functionId: number;
+  type: QuestionType;
+  statement: string;
+  desiredAnswer: string;
+  timeLimitSeconds: number;
+  nRuns: number;
+  dimensionWeights: DimensionWeights;
+  fields: ParsedField[];
+  options?: ParsedOption[];
+  archived?: boolean;
+}
+
+type Body = Record<string, unknown>;
+
+function asTrimmed(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return value.trim();
+}
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+function isFieldKind(value: unknown): value is FieldKind {
+  return value === "count_at_least" || value === "count_at_most" || value === "boolean";
+}
+
+function isFieldDimension(value: unknown): value is FieldDimension {
+  return value === "output" || value === "prompt";
+}
+
+function parseFields(raw: unknown, type: QuestionType): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
+  if (type === "multiple_choice") return { ok: true, value: [] };
+  if (raw === undefined || raw === null) return { ok: true, value: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: "fields must be an array." };
+  const usedKeys = new Set<string>();
+  const fields: ParsedField[] = [];
+  for (const [index, entry] of raw.entries()) {
+    if (!entry || typeof entry !== "object") return { ok: false, error: `fields[${index}] must be an object.` };
+    const row = entry as Record<string, unknown>;
+    const label = asTrimmed(row.label);
+    if (!label) return { ok: false, error: `fields[${index}].label is required.` };
+    const requestedKey = asTrimmed(row.key);
+    let key = (requestedKey ?? slugify(label).replace(/-/g, "_")).replace(/[^a-zA-Z0-9_]/g, "_");
+    let suffix = 2;
+    while (usedKeys.has(key)) {
+      key = `${key.replace(/_\d+$/, "")}_${suffix}`;
+      suffix += 1;
+    }
+    usedKeys.add(key);
+    if (!isFieldKind(row.kind)) return { ok: false, error: `fields[${index}].kind is invalid.` };
+    if (!isFieldDimension(row.dimension)) return { ok: false, error: `fields[${index}].dimension is invalid.` };
+    const target = asNumber(row.target) ?? (row.kind === "boolean" ? 1 : 0);
+    if (target < 0) return { ok: false, error: `fields[${index}].target cannot be negative.` };
+    const weight = asNumber(row.weight) ?? 1;
+    if (weight <= 0) return { ok: false, error: `fields[${index}].weight must be greater than zero.` };
+    if (row.kind === "boolean" && row.dimension === "output") {
+      // Output booleans are supported (e.g. format compliance).
+    }
+    fields.push({
+      key,
+      label,
+      description: asTrimmed(row.description) ?? "",
+      kind: row.kind,
+      target,
+      weight,
+      dimension: row.dimension,
+    });
+  }
+  return { ok: true, value: fields };
+}
+
+function parseOptions(raw: unknown): { ok: true; value: ParsedOption[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: "options must be an array for multiple choice questions." };
+  if (raw.length < 2) return { ok: false, error: "At least two answer options are required." };
+  const options: ParsedOption[] = [];
+  for (const [index, entry] of raw.entries()) {
+    if (!entry || typeof entry !== "object") return { ok: false, error: `options[${index}] must be an object.` };
+    const row = entry as Record<string, unknown>;
+    const text = asTrimmed(row.text);
+    if (!text) return { ok: false, error: `options[${index}].text is required.` };
+    const label = asTrimmed(row.label) ?? String.fromCharCode(65 + index);
+    options.push({ label, text, isCorrect: row.isCorrect === true });
+  }
+  if (!options.some((option) => option.isCorrect)) {
+    return { ok: false, error: "Mark at least one answer option as correct." };
+  }
+  return { ok: true, value: options };
+}
+
+function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
+  return fields.map((field) => ({
+    key: field.key,
+    label: field.label,
+    description: field.description,
+    kind: field.kind,
+    target: field.target,
+    weight: field.weight,
+    dimension: field.dimension,
+  }));
+}
+
+export function parseQuestionBody(
+  body: Body,
+  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
+): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
+  const typeRaw = body.type ?? existing?.type;
+  if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice") {
+    return { ok: false, error: "type must be open_ended or multiple_choice." };
+  }
+  const type = typeRaw;
+
+  const title = asTrimmed(body.title) ?? existing?.title ?? "";
+  if (title.length < 3) return { ok: false, error: "Title must be at least 3 characters." };
+
+  const functionId = asNumber(body.functionId) ?? existing?.functionId ?? 0;
+  if (!Number.isInteger(functionId) || functionId <= 0) return { ok: false, error: "A valid function is required." };
+
+  const statement = asTrimmed(body.statement) ?? existing?.statement ?? "";
+  if (statement.length < 10) return { ok: false, error: "Problem statement must be at least 10 characters." };
+
+  const desiredAnswer = asTrimmed(body.desiredAnswer) ?? existing?.desiredAnswer ?? "";
+
+  const timeLimitSeconds = Math.round(
+    Math.min(3600, Math.max(30, asNumber(body.timeLimitSeconds) ?? existing?.timeLimitSeconds ?? 600)),
+  );
+  const nRuns = Math.round(Math.min(5, Math.max(1, asNumber(body.nRuns) ?? existing?.nRuns ?? 1)));
+
+  const weights: DimensionWeights = { ...(existing?.dimensionWeights ?? DEFAULT_WEIGHTS[type]) };
+  if (body.dimensionWeights && typeof body.dimensionWeights === "object") {
+    const provided = body.dimensionWeights as Record<string, unknown>;
+    for (const key of Object.keys(weights) as (keyof DimensionWeights)[]) {
+      const value = asNumber(provided[key]);
+      if (value !== null) weights[key] = Math.max(0, value);
+    }
+  }
+  const weightCheck = validateWeights(type, weights);
+  if (!weightCheck.ok) return { ok: false, error: weightCheck.error ?? "Dimension weights are invalid." };
+
+  const fieldsResult = parseFields(
+    body.fields !== undefined ? body.fields : existing ? fieldRowsFromExisting(existing.fields) : [],
+    type,
+  );
+  if (!fieldsResult.ok) return { ok: false, error: fieldsResult.error };
+
+  let options: ParsedOption[] | undefined;
+  if (type === "multiple_choice") {
+    const rawOptions = body.options !== undefined ? body.options : existing?.options;
+    const optionResult = parseOptions(rawOptions);
+    if (!optionResult.ok) return { ok: false, error: optionResult.error };
+    options = optionResult.value;
+  }
+
+  const archived = typeof body.archived === "boolean" ? body.archived : existing?.archived ?? false;
+
+  return {
+    ok: true,
+    value: {
+      title,
+      functionId,
+      type,
+      statement,
+      desiredAnswer,
+      timeLimitSeconds,
+      nRuns,
+      dimensionWeights: weights,
+      fields: fieldsResult.value,
+      options,
+      archived,
+    },
+  };
+}
