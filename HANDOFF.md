@@ -382,7 +382,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 - **Attempt Policy is enforced, derived and surfaced on the dashboard** (#23). The employee workspace (#24) will consume the same derived rows.
 - **Conversation validation is fixture-seeded offline.** The seed's Conversation certificate comes from `data/fixtures/conversation-replays.json`, a committed recorded-shape replay fixture (no live model call), and must be regenerated against a live provider before the pilot release, like the Open-Ended fixtures. Live validation uses the provider through the queued validation worker.
 - **SSE is Event-granular.** The stream tails the Event log; per-token deltas are not persisted as Events, so a reply appears when its `model_response` lands. Per-token streaming can be added at the chat surface without changing the frame contract.
-- **Employees have no evidence navigation yet.** The shared `/evidence/<Session id>` record enforces own-record access and an employee can open their own evidence read-only, but the Employee home has no Attempt list linking to it until the Employee workspace (#24) lands. The admin register and plate are built (#22).
+- **The Employee workspace is still partial.** The Employee home now lists the employee's own recorded Attempts and links to the shared read-only `/evidence/<Session id>` record (own-record access enforced); Ready Questions, taking/resuming Sessions and the fully designed history land with #24. The admin evidence register and plate are built (#22).
 - **CSRF and rate limiting are not built yet.** Authentication, roles and Organization tenancy are built; the Phase 3 G4 ticket adds CSRF/rate-limit hardening on the session endpoints. The legacy evaluate path is deleted.
 
 ---
@@ -430,7 +430,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 
 ## 19. Next steps
 
-1. The Submission panel (#19), pilot dashboard analytics (#23) and Evidence Plate with admin evidence views (#22) are done. The Employee workspace (#24) is now the next ticket and can mount the same Evidence Plate for an employee's own Attempts; it is followed by G4 hardening (#25) and the G5 acceptance/pilot release (#26).
+1. The Submission panel (#19), pilot dashboard analytics (#23) and Evidence Plate with admin evidence views and an employee-owned evidence list (#22) are done. The Employee workspace (#24) is now the next ticket — it adds Ready Questions, taking/resuming Sessions and the full Attempt history while reusing this plate; it is followed by G4 hardening (#25) and the G5 acceptance/pilot release (#26).
 2. Then G4 hardening (#25) and the G5 acceptance/pilot release (#26).
 3. Phase 2 is complete and G1/G2/G3/G6 are green; Conversation and Artifact projections now join G3 through `test:conversation` and `test:storage`.
 4. Rotate the exposed model key.

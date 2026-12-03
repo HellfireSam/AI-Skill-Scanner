@@ -112,11 +112,11 @@ _Avoid_: submission, record, run
 
 **Preview Run**:
 An admin's Session of a Question through the Examinee View. It is flagged as a preview and persisted, but never becomes an Attempt.
+_Avoid_: test run, admin attempt
 
 **Evidence Plate**:
 The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts and the Submission, plus the dimension and field evidence for a scored type. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: results page, report card, transcript viewer
-_Avoid_: test run, admin attempt
 
 **Attempt Policy**:
 The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average.

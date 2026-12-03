@@ -15,22 +15,18 @@
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { BandStamp, MeasureCell, MeasureStrip, SectionHeading, Stamp, formatScore } from "@/components/ui";
 import type { SessionEvidence } from "@/lib/engine/evidence";
+import type { GuardrailOutcome, SessionStatus } from "@/lib/engine/types";
+import { formatBytes, formatUtcTimestamp } from "@/lib/format";
 import { formatDuration } from "@/lib/scoring";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
 
-function sizeLabel(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function outcomeTone(outcome: string): "neutral" | "pending" | "danger" {
+function outcomeTone(outcome: GuardrailOutcome): "neutral" | "pending" | "danger" {
   if (outcome === "block") return "danger";
   if (outcome === "warn" || outcome === "throttle") return "pending";
   return "neutral";
 }
 
-function statusStampTone(status: string): "ready" | "pending" | "danger" | "neutral" {
+function statusStampTone(status: SessionStatus): "ready" | "pending" | "neutral" {
   if (status === "finished") return "ready";
   if (status === "expired") return "pending";
   if (status === "abandoned") return "neutral";
@@ -91,14 +87,11 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           </div>
           <div className="kv-row">
             <dt className="kv-key">Started</dt>
-            <dd className="kv-val num">{new Date(evidence.startedAt).toISOString().replace("T", " ").slice(0, 19)} UTC</dd>
+            <dd className="kv-val num">{formatUtcTimestamp(evidence.startedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Finished</dt>
-            <dd className="kv-val num">
-              {evidence.endedAt ? new Date(evidence.endedAt).toISOString().replace("T", " ").slice(0, 19) : "—"}
-              {evidence.endedAt ? " UTC" : ""}
-            </dd>
+            <dd className="kv-val num">{formatUtcTimestamp(evidence.endedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Harness Profile</dt>
@@ -109,7 +102,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Config hash</dt>
             <dd className="kv-val">
-              <span className="font-mono text-[12px]" title={evidence.configHash}>
+              <span className="font-mono text-[11px]" title={evidence.configHash}>
                 {shortHash(evidence.configHash)}
               </span>
             </dd>
@@ -117,7 +110,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Material hash</dt>
             <dd className="kv-val">
-              <span className="font-mono text-[12px]" title={evidence.materialHash ?? undefined}>
+              <span className="font-mono text-[11px]" title={evidence.materialHash ?? undefined}>
                 {evidence.materialHash ? shortHash(evidence.materialHash) : "—"}
               </span>
             </dd>
@@ -185,7 +178,7 @@ function ArtifactRows({
           <span className="min-w-0">
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
             <span className="font-mono text-[11px] text-faint">
-              {artifact.mimeType} · {sizeLabel(artifact.sizeBytes)} · {artifact.scanStatus}
+              {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
             </span>
           </span>
           {artifactUrls[artifact.id] ? (
@@ -199,6 +192,54 @@ function ArtifactRows({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Guardrail verdicts: the authoritative Event-log copy, shared by every type. */
+function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guardrailVerdicts"] }) {
+  return (
+    <section className="plate" aria-label="Guardrail verdicts">
+      <div className="plate-head">
+        <SectionHeading
+          figure="Table 02"
+          title="Guardrail verdicts"
+          subtitle="The engine's recorded allow, warn and block decisions, in Event order."
+        />
+        <Stamp tone="neutral">{verdicts.length} recorded</Stamp>
+      </div>
+      <div className="table-wrap">
+        <table className="data-table min-w-[520px]">
+          <thead>
+            <tr>
+              <th className="w-[70px]">Event</th>
+              <th className="w-[170px]">Rule</th>
+              <th className="w-[100px]">Outcome</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            {verdicts.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="text-[12px] text-muted">
+                  No guardrail verdicts were recorded.
+                </td>
+              </tr>
+            ) : (
+              verdicts.map((verdict) => (
+                <tr key={`${verdict.seq}:${verdict.rule}`}>
+                  <td className="num font-mono text-[11px] text-faint">{verdict.seq}</td>
+                  <td className="font-mono text-[11px] text-graphite">{verdict.rule}</td>
+                  <td>
+                    <Stamp tone={outcomeTone(verdict.outcome)}>{verdict.outcome}</Stamp>
+                  </td>
+                  <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{verdict.reason}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -237,7 +278,7 @@ function ConversationEvidenceBody({
         />
         <MeasureCell
           label="Guardrail verdicts"
-          value={conversation.guardrailVerdicts.length}
+          value={evidence.guardrailVerdicts.length}
           hint="recorded allow / warn / block decisions"
         />
       </MeasureStrip>
@@ -319,49 +360,9 @@ function ConversationEvidenceBody({
       </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <section className="min-w-0 xl:col-span-7" aria-label="Guardrail verdicts">
-          <div className="plate h-full">
-            <div className="plate-head">
-              <SectionHeading
-                figure="Table 02"
-                title="Guardrail verdicts"
-                subtitle="The engine's recorded allow, warn and block decisions, in Event order."
-              />
-            </div>
-            <div className="table-wrap">
-              <table className="data-table min-w-[520px]">
-                <thead>
-                  <tr>
-                    <th className="w-[70px]">Event</th>
-                    <th className="w-[170px]">Rule</th>
-                    <th className="w-[100px]">Outcome</th>
-                    <th>Reason</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {conversation.guardrailVerdicts.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-[12px] text-muted">
-                        No guardrail verdicts were recorded.
-                      </td>
-                    </tr>
-                  ) : (
-                    conversation.guardrailVerdicts.map((verdict) => (
-                      <tr key={`${verdict.seq}:${verdict.rule}`}>
-                        <td className="num font-mono text-[11px] text-faint">{verdict.seq}</td>
-                        <td className="font-mono text-[11px] text-graphite">{verdict.rule}</td>
-                        <td>
-                          <Stamp tone={outcomeTone(verdict.outcome)}>{verdict.outcome}</Stamp>
-                        </td>
-                        <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{verdict.reason}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+        <div className="min-w-0 xl:col-span-7">
+          <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />
+        </div>
 
         <section className="min-w-0 xl:col-span-5" aria-label="Submission evidence">
           <div className="plate h-full">
@@ -434,10 +435,13 @@ export function EvidencePlate({
       {evidence.questionType === "conversation" ? (
         <ConversationEvidenceBody evidence={evidence} artifactUrls={artifactUrls} />
       ) : evidence.result ? (
-        <EvaluationResultView
-          result={evidence.result}
-          subtitle="The stored EvaluationResult that produced this score: dimension scores, the answer key or rubric field judgements, warnings and provenance."
-        />
+        <>
+          <EvaluationResultView
+            result={evidence.result}
+            subtitle="The stored EvaluationResult that produced this score: dimension scores, the answer key or rubric field judgements, warnings and provenance."
+          />
+          <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />
+        </>
       ) : (
         <div className="note note-warn">
           <span className="note-title">No scoring result</span>

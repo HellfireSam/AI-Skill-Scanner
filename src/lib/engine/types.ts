@@ -29,6 +29,20 @@ export type JudgeStatus = "pending" | "completed" | "failed";
 /** `unscored`: a Conversation Attempt awaiting the deferred assessment framework. */
 export type AttemptStatus = "scored" | "scoring" | "failed" | "unscored";
 
+export type GuardrailOutcome = "allow" | "warn" | "throttle" | "block";
+
+export function isGuardrailOutcome(value: unknown): value is GuardrailOutcome {
+  return value === "allow" || value === "warn" || value === "throttle" || value === "block";
+}
+
+/** One guardrail decision as recorded in the Event log and frozen evidence. */
+export interface RecordedGuardrailVerdict {
+  seq: number;
+  rule: string;
+  outcome: GuardrailOutcome;
+  reason: string;
+}
+
 export type EventActor = "employee" | "admin" | "engine" | "system";
 
 export type TurnStatus = "pending" | "complete" | "failed";

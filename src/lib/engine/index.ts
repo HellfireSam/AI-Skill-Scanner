@@ -1116,8 +1116,11 @@ export async function getSessionEvidence(
   options: EngineOptions = {},
 ): Promise<SessionEvidence> {
   const session = await getSession(organizationId, sessionId, options);
-  if (session.status === "active") {
-    throw new SessionEngineError("INVALID_INPUT", "Evidence is frozen when a Session finishes.");
+  // Evidence exists only for a stored Attempt or a terminal Preview Session.
+  // Abandoned Sessions have no frozen record, so they are refused like an
+  // active one instead of rendering an empty plate.
+  if (session.status !== "finished" && session.status !== "expired") {
+    throw new SessionEngineError("INVALID_INPUT", "Evidence is only stored for a finished or expired Session.");
   }
   const [events, question, employee, projection] = await Promise.all([
     getSessionEvents(organizationId, sessionId),
@@ -1126,11 +1129,13 @@ export async function getSessionEvidence(
     getSessionProjectionSnapshot(organizationId, sessionId),
   ]);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
-  let conversationFallback: ConversationEvidence | null = null;
+  // Decode the frozen JSON once: the Attempt's own copy is authoritative, and a
+  // Preview Session (which never creates an Attempt) derives the same contract.
+  let conversation: ConversationEvidence | null = null;
   if (session.questionType === "conversation") {
-    const frozen = decodeConversationEvidence(projection.attempt?.evidenceJson ?? null);
-    if (!frozen) {
-      conversationFallback = buildConversationEvidence({
+    conversation =
+      decodeConversationEvidence(projection.attempt?.evidenceJson ?? null) ??
+      buildConversationEvidence({
         session: projection.session,
         turns: projection.turns,
         activePath: activePathTurns(projection.turns),
@@ -1138,15 +1143,13 @@ export async function getSessionEvidence(
         events,
         endedAt: session.endedAt ?? session.startedAt,
       });
-    }
   }
   return buildSessionEvidence({
     session,
     events,
     functionName: question.functionName,
     employee: employee ? { id: employee.id, name: employee.name } : null,
-    attemptEvidenceJson: projection.attempt?.evidenceJson ?? null,
-    conversationFallback,
+    conversation,
   });
 }
 

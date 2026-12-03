@@ -50,6 +50,10 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
   const homeHref = homePathFor(identity.role);
   const header = <AppTopbar identity={identity} homeHref={homeHref} section="Evidence" />;
 
+  // Abandoned Sessions never carry frozen evidence; a direct link is treated as
+  // a missing record rather than rendering an empty plate.
+  if (access.status === "abandoned") notFound();
+
   if (access.status === "active") {
     return (
       <div className="shell">
@@ -113,6 +117,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
           meta={
             <>
               <TypeMark type={evidence.questionType} />
+              <Stamp tone={evidence.status === "finished" ? "ready" : "pending"}>{evidence.status}</Stamp>
               {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
               {evidence.questionType === "conversation" && !evidence.preview ? (
                 <Stamp tone="pending">Awaiting assessment</Stamp>

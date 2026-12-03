@@ -9,10 +9,13 @@
 
 import type { TokenUsage } from "../types";
 import { decodeAgentRuns, decodeTokens } from "./turn-evidence";
+import { isGuardrailOutcome } from "./types";
 import type {
+  AgentRunEvidence,
   ArtifactSnapshot,
   ConversationEvidence,
   ConversationTurnEvidence,
+  RecordedGuardrailVerdict,
   SessionEvent,
   SessionSnapshot,
   TurnSnapshot,
@@ -126,17 +129,21 @@ function turnEvidence(turn: TurnSnapshot): ConversationTurnEvidence {
 }
 
 /** Guardrail verdicts that fired during the Session, in Event order. */
-export function guardrailVerdictsFromEvents(
-  events: SessionEvent[],
-): { seq: number; rule: string; outcome: string; reason: string }[] {
+export function guardrailVerdictsFromEvents(events: SessionEvent[]): RecordedGuardrailVerdict[] {
   return events
     .filter((event) => event.kind === "guardrail_verdict")
-    .map((event) => ({
-      seq: event.seq,
-      rule: String(event.payload.rule ?? "unknown"),
-      outcome: String(event.payload.outcome ?? "unknown"),
-      reason: String(event.payload.reason ?? ""),
-    }));
+    .flatMap((event) => {
+      const outcome = event.payload.outcome;
+      if (!isGuardrailOutcome(outcome)) return [];
+      return [
+        {
+          seq: event.seq,
+          rule: String(event.payload.rule ?? "unknown"),
+          outcome,
+          reason: String(event.payload.reason ?? ""),
+        },
+      ];
+    });
 }
 
 /**

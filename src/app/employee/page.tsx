@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { AppTopbar } from "@/components/AppTopbar";
+import { formatUtcTimestamp } from "@/lib/format";
+import { listEvidenceSessions } from "@/lib/repository";
+import { bandOf } from "@/lib/scoring";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
-import { PageHeader, SectionHeading, Stamp } from "@/components/ui";
+import { BandStamp, PageHeader, SectionHeading, Stamp, formatScore } from "@/components/ui";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Employee home" };
 
 const FEATURES = [
@@ -22,6 +26,12 @@ const FEATURES = [
 
 export default async function EmployeePage() {
   const identity = await requireEmployeeIdentity();
+  // The read-only evidence list is the employee half of the Evidence Plate (#22);
+  // Ready Questions, taking and resuming Sessions arrive with the workspace (#24).
+  const evidenceRows =
+    identity.employeeId !== null
+      ? await listEvidenceSessions(identity.organizationId, { employeeId: identity.employeeId })
+      : [];
   return (
     <div className="shell">
       <AppTopbar
@@ -34,7 +44,7 @@ export default async function EmployeePage() {
       <main className="wrap">
         <PageHeader
           title={`Welcome, ${identity.name}`}
-          subtitle="You are signed in with the account your admin invited. The employee assessment workspace — Ready Questions for your Function, taking and resuming Sessions, and your own Attempt history — is the next phase of this build."
+          subtitle="You are signed in with the account your admin invited. Your recorded evidence is available read-only below; the assessment workspace — Ready Questions for your Function, taking and resuming Sessions, and the full Attempt history — is the next phase of this build."
           meta={
             <>
               <Stamp tone="pending">Workspace next phase</Stamp>
@@ -42,6 +52,75 @@ export default async function EmployeePage() {
             </>
           }
         />
+
+        <section className="plate mt-6" aria-label="Your evidence">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Table 01"
+              title="Your evidence"
+              subtitle="Every Attempt you have finished, read-only. A Conversation Attempt is stored unscored and printed as awaiting assessment rather than given a fabricated score."
+            />
+            <Stamp tone="neutral">{evidenceRows.length} recorded</Stamp>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table min-w-[720px]">
+              <thead>
+                <tr>
+                  <th>Question</th>
+                  <th className="hidden sm:table-cell">Function</th>
+                  <th className="hidden sm:table-cell">Outcome</th>
+                  <th>Finished</th>
+                  <th className="text-right">Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {evidenceRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-[12.5px] text-muted">
+                      No recorded evidence yet. Finish an assessment and it appears here as your read-only evidence.
+                    </td>
+                  </tr>
+                ) : (
+                  evidenceRows.map((row) => (
+                    <tr key={row.sessionId}>
+                      <td>
+                        <span className="font-medium text-ink">{row.questionTitle}</span>
+                        <span className="mt-1 block font-mono text-[11px] text-faint">{row.questionKey}</span>
+                      </td>
+                      <td className="hidden font-mono text-[11px] uppercase tracking-[0.06em] text-muted sm:table-cell">
+                        {row.functionName}
+                      </td>
+                      <td className="hidden sm:table-cell">
+                        {row.attemptStatus === "unscored" ? (
+                          <Stamp tone="pending">Awaiting assessment</Stamp>
+                        ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            <span className="num font-medium">{formatScore(row.resultScore)}</span>
+                            <BandStamp band={bandOf(row.resultScore)} />
+                          </span>
+                        ) : (
+                          <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
+                        )}
+                      </td>
+                      <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
+                      <td className="text-right">
+                        <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                          Evidence
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="plate-foot">
+            <p className="text-[12px] leading-relaxed text-muted">
+              Read-only. Employees see only their own examinee evidence; Preview Sessions are admin-only and never
+              Attempts.
+            </p>
+          </div>
+        </section>
 
         <div className="grid gap-6 xl:grid-cols-12">
           <section className="plate min-w-0 xl:col-span-8">

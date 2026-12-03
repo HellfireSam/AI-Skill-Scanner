@@ -26,10 +26,12 @@
 import { closeDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
+  decodeConversationEvidence,
   finishSession,
   getSession,
   getSessionAccess,
   getSessionEvidence,
+  getSessionProjectionSnapshot,
   recordArtifact,
   startSession,
   submitTurn,
@@ -132,7 +134,7 @@ async function main(): Promise<void> {
   if (!conversationQuestion || !mcQuestion || !oeQuestion) throw new Error("The seeded Questions are missing.");
 
   console.log("Conversation Attempt evidence is frozen and complete");
-  const conferenceRows = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  const conferenceRows = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
   const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
   equal(conversationAttemptRows.length, 8, "the evidence register lists the 8 seeded Conversation Attempts");
   equal(conferenceRows.filter((row) => row.origin === "preview").length, 0, "no Preview Session exists for the seeded Conversation yet");
@@ -175,7 +177,7 @@ async function main(): Promise<void> {
   );
 
   console.log("Scored Attempt evidence explains the score");
-  const mcRows = await listEvidenceSessions(organizationId, mcQuestion.id);
+  const mcRows = await listEvidenceSessions(organizationId, { questionId: mcQuestion.id });
   const mcEvidence = await getSessionEvidence(organizationId, mcRows[0].sessionId);
   assert(mcEvidence.result !== null, "a scored Multiple Choice Attempt carries its EvaluationResult");
   equal(mcEvidence.preview, false, "a scored employee Attempt is not a Preview");
@@ -184,8 +186,8 @@ async function main(): Promise<void> {
   assert(typeof mcEvidence.attempt?.band === "string", "the Attempt derives its Proficiency Band");
   assert((mcEvidence.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
   assert(mcEvidence.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
-  assert((mcEvidence.result?.warnings.length ?? 0) >= 0, "the result carries its scoring warnings");
-  const oeRows = await listEvidenceSessions(organizationId, oeQuestion.id);
+  assert(Array.isArray(mcEvidence.result?.warnings), "the result carries its scoring warnings array");
+  const oeRows = await listEvidenceSessions(organizationId, { questionId: oeQuestion.id });
   const oeEvidence = await getSessionEvidence(organizationId, oeRows[0].sessionId);
   assert((oeEvidence.result?.fieldResults.length ?? 0) > 0, "an Open-Ended result carries field evidence");
   assert((oeEvidence.result?.promptFieldResults.length ?? 0) > 0, "an Open-Ended result carries prompt-field evidence");
@@ -316,17 +318,17 @@ async function main(): Promise<void> {
   assert(previewMcEvidence.preview === true && previewMcEvidence.result !== null, "a scored Preview shows its EvaluationResult");
   equal(previewMcEvidence.result?.preview, true, "the Preview result is flagged as not an Attempt");
 
-  const mcPreviewRegister = await listEvidenceSessions(organizationId, mcQuestion.id);
+  const mcPreviewRegister = await listEvidenceSessions(organizationId, { questionId: mcQuestion.id });
   const mcPreviewRow = mcPreviewRegister.find((row) => row.origin === "preview");
   assert(mcPreviewRow !== undefined, "the register lists the scored Preview Session");
   assert(mcPreviewRow?.attemptId === null, "the scored Preview row has no Attempt id");
   assert(
-    typeof mcPreviewRow?.previewWeightedTotal === "number",
+    typeof mcPreviewRow?.resultScore === "number",
     "a scored Preview row carries its preview result score without becoming an Attempt",
   );
 
   console.log("Evidence register separates Attempts from Previews");
-  const register = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  const register = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
   assert(register.some((row) => row.origin === "preview"), "the register includes the Preview Session");
   assert(register.some((row) => row.origin === "examinee"), "the register includes employee Attempts");
   assert(
@@ -346,13 +348,19 @@ async function main(): Promise<void> {
   abandonedClock.advance(conversationQuestion.timeLimitSeconds * 1_000 + 1_000);
   const abandonedState = await getSession(organizationId, abandoned.id);
   assert(abandonedState.status === "abandoned", "a zero-Turn expired Session is abandoned");
-  const registerAfterAbandon = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  await expectEngineError(
+    "INVALID_INPUT",
+    () => getSessionEvidence(organizationId, abandoned.id, { clock: abandonedClock.clock }),
+    "an abandoned Session has no Evidence Plate",
+  );
+  const registerAfterAbandon = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
   assert(
     registerAfterAbandon.every((row) => row.sessionId !== abandoned.id),
     "abandoned Sessions are absent from the admin evidence register",
   );
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
-  const financeRegister = await listEvidenceSessions(organizationId, financeQuestion?.id ?? -1);
+  const financeRegister = await listEvidenceSessions(organizationId, { questionId: financeQuestion?.id ?? -1 });
+  assert(financeRegister.length > 0, "the Finance Question has seeded evidence rows");
   assert(
     financeRegister.every((row) => row.questionKey === "finance-vendor-invoice-audit"),
     "the evidence register is scoped to the requested Question",
@@ -369,6 +377,30 @@ async function main(): Promise<void> {
   const previewAccess = await getSessionAccess(organizationId, preview.id);
   assert(canReadSession(employeeIdentity, previewAccess) === false, "an employee may not read a Preview Session");
   assert(canReadSession(adminIdentity, previewAccess) === true, "an admin may read Preview Session evidence");
+
+  console.log("Frozen Conversation evidence decodes safely");
+  const frozenJson = (
+    await getSessionProjectionSnapshot(organizationId, conversationAttempt.sessionId)
+  ).attempt?.evidenceJson;
+  assert(frozenJson != null, "the stored Attempt exposes its frozen evidence JSON");
+  const decoded = decodeConversationEvidence(frozenJson);
+  assert(decoded?.variant === "conversation", "the frozen evidence decodes into the Conversation contract");
+  equal(decoded?.activePathTurnIds, conversationEvidence.conversation?.activePathTurnIds, "the decoded active path matches the read model");
+  equal(decodeConversationEvidence("{not json"), null, "corrupt evidence JSON degrades to null rather than throwing");
+  equal(decodeConversationEvidence(JSON.stringify({ variant: "other" })), null, "evidence with the wrong variant is rejected");
+  assert(decodeConversationEvidence(null) === null, "missing evidence is null");
+
+  console.log("Employee evidence is scoped to the employee");
+  const ownRegister = await listEvidenceSessions(organizationId, { employeeId: conversationAttempt.employeeId ?? -1 });
+  assert(ownRegister.length > 0, "an employee's evidence list returns their stored Attempts");
+  assert(
+    ownRegister.every((row) => row.employeeId === (conversationAttempt.employeeId ?? -1) && row.origin === "examinee"),
+    "an employee's evidence list contains only their own examinee records",
+  );
+  assert(
+    ownRegister.every((row) => row.origin !== "preview"),
+    "an employee's evidence list never contains Preview Sessions",
+  );
 
   console.log("Active Sessions are not frozen evidence");
   const activeClock = makeClock("2026-04-05T09:00:00.000Z");

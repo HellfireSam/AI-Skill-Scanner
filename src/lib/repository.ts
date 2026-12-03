@@ -1194,36 +1194,37 @@ export interface EvidenceSessionRow {
   functionSlug: string;
   functionName: string;
   origin: "examinee" | "preview";
-  status: string;
+  status: "finished" | "expired";
   employeeId: number | null;
   employeeName: string | null;
   startedAt: string;
   endedAt: string | null;
   attemptId: number | null;
-  attemptStatus: string | null;
-  weightedTotal: number | null;
-  /** Weighted total parsed from the Session result for a scored Preview (no Attempt row). */
-  previewWeightedTotal: number | null;
+  attemptStatus: "scored" | "scoring" | "failed" | "unscored" | null;
+  /** The Attempt's Weighted Total, or a scored Preview's result total (it has no Attempt row). */
+  resultScore: number | null;
   scoredAt: string | null;
 }
 
 /**
- * The admin evidence register: terminal Sessions for one Question (or the whole
- * Organization), with their Attempt when one exists. Abandoned Sessions never
+ * The evidence register: terminal Sessions for one Question, one Employee or the
+ * whole Organization, with their Attempt when one exists. Abandoned Sessions never
  * carry evidence and active Sessions are not yet frozen, so both are excluded.
- * Preview Sessions stay in the list with a null employee and Attempt; the page
- * separates them from employee Attempts.
+ * Preview Sessions stay in the list with a null employee and Attempt; the admin
+ * page separates them from employee Attempts, and an employee's own list filters
+ * to their examinee evidence.
  */
 export async function listEvidenceSessions(
   organizationId: number,
-  questionId?: number,
+  filters: { questionId?: number; employeeId?: number } = {},
 ): Promise<EvidenceSessionRow[]> {
-  const filters = [
+  const conditions = [
     eq(sessions.organizationId, organizationId),
     eq(questions.organizationId, organizationId),
     inArray(sessions.status, ["finished", "expired"]),
   ];
-  if (questionId !== undefined) filters.push(eq(sessions.questionId, questionId));
+  if (filters.questionId !== undefined) conditions.push(eq(sessions.questionId, filters.questionId));
+  if (filters.employeeId !== undefined) conditions.push(eq(sessions.employeeId, filters.employeeId));
   const rows = await getDb()
     .select({
       sessionId: sessions.id,
@@ -1250,7 +1251,7 @@ export async function listEvidenceSessions(
     .innerJoin(functions, eq(functions.id, questions.functionId))
     .leftJoin(employees, eq(employees.id, sessions.employeeId))
     .leftJoin(attempts, eq(attempts.sessionId, sessions.id))
-    .where(and(...filters))
+    .where(and(...conditions))
     .orderBy(desc(sessions.endedAt), desc(sessions.id));
   return rows.map((row) => ({
     sessionId: row.sessionId,
@@ -1261,15 +1262,14 @@ export async function listEvidenceSessions(
     functionSlug: row.functionSlug,
     functionName: row.functionName,
     origin: row.origin as EvidenceSessionRow["origin"],
-    status: row.status,
+    status: row.status as EvidenceSessionRow["status"],
     employeeId: row.employeeId,
     employeeName: row.employeeName,
     startedAt: new Date(row.startedAt).toISOString(),
     endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
     attemptId: row.attemptId,
-    attemptStatus: row.attemptStatus,
-    weightedTotal: row.weightedTotal,
-    previewWeightedTotal: previewWeightedTotal(row.resultJson),
+    attemptStatus: row.attemptStatus as EvidenceSessionRow["attemptStatus"],
+    resultScore: row.attemptId !== null ? row.weightedTotal : previewWeightedTotal(row.resultJson),
     scoredAt: row.scoredAt ? new Date(row.scoredAt).toISOString() : null,
   }));
 }

@@ -4,17 +4,13 @@ import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listEvidenceSessions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
+import { formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence register" };
-
-function utc(value: string | null): string {
-  if (!value) return "—";
-  return `${new Date(value).toISOString().replace("T", " ").slice(0, 16)} UTC`;
-}
 
 export default async function EvidenceRegisterPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -23,7 +19,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
   if (!question) notFound();
 
   const [rows, validation] = await Promise.all([
-    listEvidenceSessions(organizationId, question.id),
+    listEvidenceSessions(organizationId, { questionId: question.id }),
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);
@@ -110,10 +106,10 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       <td className="hidden sm:table-cell">
                         {row.attemptStatus === "unscored" ? (
                           <Stamp tone="pending">Awaiting assessment</Stamp>
-                        ) : row.attemptStatus === "scored" && row.weightedTotal !== null ? (
+                        ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
-                            <span className="num font-medium">{formatScore(row.weightedTotal)}</span>
-                            <BandStamp band={bandOf(row.weightedTotal)} />
+                            <span className="num font-medium">{formatScore(row.resultScore)}</span>
+                            <BandStamp band={bandOf(row.resultScore)} />
                           </span>
                         ) : (
                           <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
@@ -122,7 +118,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       <td className="hidden font-mono text-[11px] text-muted lg:table-cell">
                         {row.attemptId !== null ? `#${row.attemptId}` : "—"}
                       </td>
-                      <td className="num text-[12px] text-muted">{utc(row.endedAt)}</td>
+                      <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">
                         <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
                           Evidence
@@ -173,7 +169,8 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                 {previews.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="text-[12.5px] text-muted">
-                      No Preview Sessions stored for this Question yet.
+                      No Preview Sessions stored. Open the Examinee View as an admin to create one; it is stored as
+                      evidence and never becomes an Attempt.
                     </td>
                   </tr>
                 ) : (
@@ -184,11 +181,9 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                         <span className="mt-1 block font-mono text-[11px] text-faint">Session #{row.sessionId}</span>
                       </td>
                       <td className="hidden sm:table-cell">
-                        {(row.attemptStatus ? row.weightedTotal : row.previewWeightedTotal) !== null ? (
+                        {row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
-                            <span className="num font-medium">
-                              {formatScore(row.attemptStatus ? row.weightedTotal : row.previewWeightedTotal)}
-                            </span>
+                            <span className="num font-medium">{formatScore(row.resultScore)}</span>
                             <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
                               preview score · not an Attempt
                             </span>
@@ -202,7 +197,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       <td className="hidden lg:table-cell">
                         <Stamp tone={row.status === "expired" ? "pending" : "neutral"}>{row.status}</Stamp>
                       </td>
-                      <td className="num text-[12px] text-muted">{utc(row.endedAt)}</td>
+                      <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">
                         <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
                           Evidence

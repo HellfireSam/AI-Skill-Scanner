@@ -10,9 +10,9 @@
 
 import type { QuestionRecord } from "../types";
 import { totalSessionTokens } from "./conversation";
-import type { SessionSnapshot, SubmitTurnInput, TurnSnapshot } from "./types";
+import type { GuardrailOutcome, SessionSnapshot, SubmitTurnInput, TurnSnapshot } from "./types";
 
-export type GuardrailOutcome = "allow" | "warn" | "throttle" | "block";
+export type { GuardrailOutcome } from "./types";
 
 export interface GuardrailVerdict {
   rule: string;

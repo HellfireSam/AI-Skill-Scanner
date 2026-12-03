@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { requestJson, type ClientHttpError } from "@/lib/client-http";
+import { formatBytes } from "@/lib/format";
 import type { SessionArtifactState, SessionState, SessionStatus } from "@/lib/engine/types";
 import {
   attachSubmissionArtifact,
@@ -39,12 +40,6 @@ interface ArtifactView extends SessionArtifactState {
 type UploadedArtifact = Pick<ArtifactView, "id" | "filename" | "mimeType" | "sizeBytes"> & { downloadUrl: string };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
-
-function sizeLabel(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /**
  * The Conversation Submission plate: the examinee's declared deliverable.
@@ -358,7 +353,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                       <span className="min-w-0">
                         <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
                         <span className="font-mono text-[11px] text-faint">
-                          {artifact.mimeType} · {sizeLabel(artifact.sizeBytes)} · {artifact.scanStatus}
+                          {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
                         </span>
                       </span>
                       <span className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.06em]">
@@ -414,7 +409,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                       <span className="min-w-0">
                         <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
                         <span className="font-mono text-[11px] text-faint">
-                          {artifact.mimeType} · {sizeLabel(artifact.sizeBytes)}
+                          {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
                         </span>
                       </span>
                       {artifact.downloadUrl ? (

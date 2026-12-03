@@ -12,6 +12,7 @@
 import type { EvaluationResult, QuestionType } from "../types";
 import type {
   ConversationEvidence,
+  RecordedGuardrailVerdict,
   SessionArtifactState,
   SessionAttemptState,
   SessionEvent,
@@ -20,17 +21,11 @@ import type {
   SessionStatus,
 } from "./types";
 import { guardrailVerdictsFromEvents } from "./conversation";
+import { isGuardrailOutcome } from "./types";
 
 export interface EvidenceEmployee {
   id: number;
   name: string;
-}
-
-export interface EvidenceGuardrailVerdict {
-  seq: number;
-  rule: string;
-  outcome: string;
-  reason: string;
 }
 
 /**
@@ -61,7 +56,7 @@ export interface SessionEvidence {
   result: EvaluationResult | null;
   conversation: ConversationEvidence | null;
   artifacts: SessionArtifactState[];
-  guardrailVerdicts: EvidenceGuardrailVerdict[];
+  guardrailVerdicts: RecordedGuardrailVerdict[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -136,18 +131,17 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
     artifactIds: numberArray(parsed.artifactIds),
     submission,
     guardrailVerdicts: Array.isArray(parsed.guardrailVerdicts)
-      ? parsed.guardrailVerdicts.filter(isRecord).flatMap((verdict) =>
-          typeof verdict.rule === "string"
-            ? [
-                {
-                  seq: typeof verdict.seq === "number" ? verdict.seq : 0,
-                  rule: verdict.rule,
-                  outcome: typeof verdict.outcome === "string" ? verdict.outcome : "unknown",
-                  reason: typeof verdict.reason === "string" ? verdict.reason : "",
-                },
-              ]
-            : [],
-        )
+      ? parsed.guardrailVerdicts.filter(isRecord).flatMap((verdict) => {
+          if (typeof verdict.rule !== "string" || !isGuardrailOutcome(verdict.outcome)) return [];
+          return [
+            {
+              seq: typeof verdict.seq === "number" ? verdict.seq : 0,
+              rule: verdict.rule,
+              outcome: verdict.outcome,
+              reason: typeof verdict.reason === "string" ? verdict.reason : "",
+            },
+          ];
+        })
       : [],
     tokens: { input: readToken("input"), output: readToken("output"), total: readToken("total") },
     harnessVersion: typeof parsed.harnessVersion === "number" ? parsed.harnessVersion : null,
@@ -168,15 +162,11 @@ export function buildSessionEvidence(args: {
   events: SessionEvent[];
   functionName: string;
   employee: EvidenceEmployee | null;
-  attemptEvidenceJson: string | null;
-  conversationFallback: ConversationEvidence | null;
+  /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
+  conversation: ConversationEvidence | null;
 }): SessionEvidence {
-  const { session, events, functionName, employee, attemptEvidenceJson, conversationFallback } = args;
+  const { session, events, functionName, employee, conversation } = args;
   const preview = session.origin === "preview";
-  const conversation =
-    session.questionType === "conversation"
-      ? (decodeConversationEvidence(attemptEvidenceJson) ?? conversationFallback)
-      : null;
   return {
     sessionId: session.id,
     organizationId: session.organizationId,
