@@ -36,7 +36,7 @@ export const openEndedStrategy: QuestionStrategy = {
     }
     const testCase = material.manifest.testCases[0];
     if (!testCase) {
-      throw new SessionEngineError("NOT_READY", "The developer material has no Test Case for Open-Ended Prompt.");
+      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
     }
     const runs: AgentRunEvidence[] = [];
     try {
@@ -63,7 +63,7 @@ export const openEndedStrategy: QuestionStrategy = {
     }
     const testCase = material.manifest.testCases[0];
     if (!testCase) {
-      throw new SessionEngineError("NOT_READY", "The developer material has no Test Case for Open-Ended Prompt.");
+      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
     }
     const runs = decodeAgentRuns(turn).sort((a, b) => a.run - b.run);
     if (runs.length === 0) {

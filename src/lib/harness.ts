@@ -1,5 +1,5 @@
 /**
- * Agent Under Test execution from the developer-owned Harness Profile.
+ * Agent Under Test execution from the configured Harness Profile.
  *
  * Agent execution moved out of Python: the provider adapter (ADR-0019) runs the
  * Agent Under Test from `questions/<key>/harness.json`, and only judging remains

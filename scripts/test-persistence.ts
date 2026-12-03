@@ -259,12 +259,13 @@ async function main(): Promise<void> {
     ],
   });
   assert(created.configHash.length === 64, "creating a Question stores a config hash");
-  const updated = await updateQuestion(summary.organization.id, created.key, { title: "Persistence write probe v2" });
-  assert(updated.title === "Persistence write probe v2", "updating a Question persists the change");
-  assert(
-    updated.configHash !== created.configHash,
-    "a configuration change refreshes the config hash",
-  );
+  const renamed = await updateQuestion(summary.organization.id, created.key, { title: "Persistence write probe v2" });
+  assert(renamed.title === "Persistence write probe v2", "updating a Question persists the change");
+  assert(renamed.configHash === created.configHash, "a display-metadata edit does not change the configuration hash");
+  const updated = await updateQuestion(summary.organization.id, created.key, {
+    statement: "An instrument change to the write probe.",
+  });
+  assert(updated.configHash !== created.configHash, "an instrument change refreshes the config hash");
   const deleted = await deleteQuestion(summary.organization.id, created.key);
   assert(deleted.deleted, "a Question without Attempts can be deleted");
   assert((await getQuestionByKey(summary.organization.id, created.key)) === null, "the deleted Question is gone");

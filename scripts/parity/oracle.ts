@@ -180,6 +180,9 @@ export function seedQuestionRecord(seed: SeedQuestion): QuestionRecord {
     updatedAt: "",
     fields,
     options: [],
+    configuration: null,
+    configurationVersion: null,
+    material: null,
   };
 }
 

@@ -117,6 +117,11 @@ jobs:
       - name: Operator console read model test
         run: npm run test:operator-console
 
+      # Database-backed configuration: versioned save, actor, type change,
+      # rollback and runtime resolution from the database (ticket #27, Phase 3).
+      - name: Database-backed configuration test
+        run: npm run test:configuration
+
       # G3: Session Engine lifecycle, Event log hash chain, projection rebuild and
       # Multiple Choice parity through the authenticated Session endpoints.
       - name: G3 Session Engine and projection-rebuild test

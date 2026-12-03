@@ -132,6 +132,10 @@ _Avoid_: test agent, model
 The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
+**Configuration Version**:
+One immutable, numbered snapshot of a Question's instrument — its shell and scoring fields, Harness Profile, agent identity, budgets, Materials, Test Cases and Reference Conversation — saved by an actor. A save that changes an instrument input appends a version; display metadata does not. Rollback appends a new version from an old snapshot rather than rewriting history, and Ready requires a Validation executed against the current version.
+_Avoid_: revision, draft, diff
+
 **Skill**:
 A versioned capability package that a Question may make available to the Agent Under Test, and whose every invocation is recorded.
 _Avoid_: tool, plugin
@@ -237,6 +241,18 @@ _Avoid_: back office
 **Config View**:
 The tabbed admin workbench for one Question: Question, Assessment, Agent and Validation, with the execution certificate in a fixed aside.
 _Avoid_: edit screen
+
+**Configuration Register**:
+The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, budgets, Test Case count, readiness, execution certificate and Reference Score.
+_Avoid_: config list, settings page
+
+**Platform Record**:
+The read-only view of a deployment's operational settings — provider, approved models, judging, queue, HTTP boundary, storage and scanning — that reports secrets only as configured or not configured.
+_Avoid_: environment page, admin settings
+
+**Operator Console**:
+The per-Question workbench, Configuration Register and Platform Record, available only when the deployment enables the operator flag; they are operator powers, not something a customer-Organization Admin inherits with the role.
+_Avoid_: admin panel, back office
 
 **Examinee View**:
 The test-taking experience for a Question, identical whether an employee is taking a test or an admin is doing a Preview Run.

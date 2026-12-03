@@ -19,7 +19,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { validations } from "./db/schema";
-import { computeConfigHash, insertValidation } from "./repository";
+import { insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
 import { defaultConversationAgentRunner } from "./engine/defaults";
@@ -44,6 +44,8 @@ export interface ValidationRunOptions {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Conversation only: the Agent Under Test seam used to replay the Reference Conversation. */
   conversationRunner?: ConversationAgentRunner;
+  /** The Admin (or seed) whose identity the certificate records. */
+  actor?: { userId: number | null; name: string };
 }
 
 export type ValidationOutcome = SettledValidationResult;
@@ -80,6 +82,8 @@ export async function evaluateQuestionPipeline(
       materialHash: outcome.materialHash,
       harnessVersion: outcome.harnessVersion,
       modelId: outcome.modelId,
+      configurationVersion: outcome.configurationVersion,
+      harnessHash: outcome.harnessHash,
       error: outcome.error ?? null,
       expectations: outcome.expectations ?? null,
     };
@@ -143,10 +147,12 @@ export async function evaluateQuestionPipeline(
   return {
     passed,
     results,
-    configHash: computeConfigHash(question),
+    configHash: question.configHash,
     materialHash: material.materialHash,
     harnessVersion: material.harness.version,
     modelId: material.harness.model.id,
+    configurationVersion: question.configurationVersion,
+    harnessHash: material.harnessHash,
     error: passed ? null : "The replay did not complete with a judgement for every Rubric Field.",
   };
 }
@@ -164,10 +170,14 @@ export async function validateQuestionPipeline(
   const now = new Date().toISOString();
   return insertValidation(organizationId, {
     questionId: question.id,
+    actorUserId: options.actor?.userId ?? null,
+    actorName: options.actor?.name ?? null,
     configHash: outcome.configHash,
     materialHash: outcome.materialHash,
     harnessVersion: outcome.harnessVersion,
     modelId: outcome.modelId,
+    configurationVersion: outcome.configurationVersion,
+    harnessHash: outcome.harnessHash,
     passed: outcome.passed,
     results: outcome.results,
     error: outcome.error ?? null,

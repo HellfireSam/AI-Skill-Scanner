@@ -94,10 +94,25 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <dd className="kv-val num">{formatUtcTimestamp(evidence.endedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
+            <dt className="kv-key">Configuration</dt>
+            <dd className="kv-val font-mono text-[12px]">
+              {evidence.configurationVersion === null ? "— (unversioned)" : `v${evidence.configurationVersion}`}
+              {evidence.harnessHash ? (
+                <span className="ml-2 text-[11px] text-faint" title={evidence.harnessHash}>
+                  harness {shortHash(evidence.harnessHash)}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+          <div className="kv-row">
             <dt className="kv-key">Harness Profile</dt>
             <dd className="kv-val font-mono text-[12px]">
               {evidence.harnessVersion === null ? "— (no model harness)" : `v${evidence.harnessVersion}`}
             </dd>
+          </div>
+          <div className="kv-row">
+            <dt className="kv-key">Live Test Case</dt>
+            <dd className="kv-val font-mono text-[12px]">{evidence.liveTestCaseId ?? "—"}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Config hash</dt>

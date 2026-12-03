@@ -1,0 +1,582 @@
+/**
+ * The pure per-Question configuration contract (ADR-0026, ticket #27 Phase 3).
+ *
+ * This module owns the shape, defaults, validation and fingerprint of the
+ * database-backed configuration document. It has no database and no filesystem
+ * dependency on purpose: the same functions are the save-time contract, the
+ * seed-migration converter and the runtime material builder, so the console,
+ * the migration and the executor can never disagree about what a valid
+ * configuration is or what it hashes to.
+ *
+ * The Judging Pipeline and all scoring constants stay out of the document: they
+ * are developer-owned code, never data entered through a web form.
+ */
+
+import { sha256, stableStringify } from "./hash";
+import { approvedAgentModels, defaultAgentModel } from "./operator-console";
+import {
+  HARNESS_LIMIT_DEFAULTS,
+  type ConfigurationReferenceConversation,
+  type ConfigurationTestCase,
+  type ConversationGoldenScript,
+  type DeveloperMaterial,
+  type DimensionWeights,
+  type HarnessLimits,
+  type HarnessModel,
+  type HarnessProfile,
+  type McOption,
+  type QuestionCapabilities,
+  type QuestionConfigurationDocument,
+  type QuestionConfigurationSnapshot,
+  type QuestionInstrumentShell,
+  type QuestionType,
+  type RubricField,
+} from "./types";
+
+/** The only template variables the runtime supplies to a Conversation system prompt. */
+export const CONVERSATION_TEMPLATE_VARIABLES = ["questionContext", "materials"] as const;
+
+export interface ConfigurationContext {
+  type: QuestionType;
+  /** Rubric field keys become the derived `supportedFields`; supplied at build time. */
+  fields: RubricField[];
+  /** Deployment allowlist; a saved model must be on it. */
+  approvedModels?: string[];
+  /** Default model for a new harness. */
+  defaultModel?: string;
+}
+
+export type ConfigurationResult =
+  | { ok: true; value: QuestionConfigurationDocument | null }
+  | { ok: false; error: string };
+
+// ---------------------------------------------------------------------------
+// Defaults
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_TOKEN_BUDGET = 10_000;
+export const DEFAULT_EXECUTION_BUDGET_MS = 15_000;
+
+const DEFAULT_HARNESS_MODEL = { temperature: 0, maxTokens: 1200 };
+
+function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
+  const reasoningDefault = "low";
+  const model: HarnessModel = {
+    id: modelId,
+    temperature: DEFAULT_HARNESS_MODEL.temperature,
+    maxTokens: DEFAULT_HARNESS_MODEL.maxTokens,
+  };
+  if (reasoningDefault) model.reasoningEffort = reasoningDefault;
+  const limits: HarnessLimits = {
+    maxTurns: HARNESS_LIMIT_DEFAULTS.maxTurns,
+    maxTokensPerTurn: model.maxTokens,
+    maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
+    maxSteps: HARNESS_LIMIT_DEFAULTS.maxSteps,
+    maxOutputChars: HARNESS_LIMIT_DEFAULTS.maxOutputChars,
+    maxTurnInputChars: HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
+    maxSubmissionChars: HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
+    maxFilesPerSubmission: HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+  };
+  return {
+    version: 1,
+    // A Conversation needs a system prompt; Open-Ended leaves it null so the
+    // examinee's prompt stays in the system role (score parity).
+    systemPrompt: type === "conversation" ? "You are a helpful assistant working on the task the user brings." : null,
+    templateVariables: type === "conversation" ? ["questionContext", "materials"] : [],
+    model,
+    skills: [],
+    limits,
+  };
+}
+
+/** A new Question's starting configuration; never Ready until it is filled in. */
+export function defaultQuestionConfiguration(context: ConfigurationContext): QuestionConfigurationDocument | null {
+  if (context.type === "multiple_choice") return null;
+  const modelId = context.defaultModel ?? defaultAgentModel();
+  return {
+    harness: defaultHarness(context.type, modelId),
+    agent: {
+      name: "Agent Under Test",
+      description:
+        context.type === "conversation"
+          ? "The account-brief writing agent the examinee works with."
+          : "The agent that executes the examinee's prompt.",
+    },
+    budgets: { tokenBudget: DEFAULT_TOKEN_BUDGET, executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
+    materials: "",
+    testCases: context.type === "open_ended" ? [] : [],
+    referenceConversation: null,
+  };
+}
+
+/** The default configuration for a Question Type, used by creation and type changes. */
+export function defaultConfigurationFor(
+  type: QuestionType,
+  fields: RubricField[] = [],
+  options: { defaultModel?: string } = {},
+): QuestionConfigurationDocument | null {
+  return defaultQuestionConfiguration({ type, fields, defaultModel: options.defaultModel });
+}
+
+// ---------------------------------------------------------------------------
+// Validation / normalisation
+// ---------------------------------------------------------------------------
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function positiveNumber(value: unknown, label: string, { integer = false } = {}): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) throw new Error(`${label} must be a positive number.`);
+  if (integer && !Number.isInteger(numeric)) throw new Error(`${label} must be a whole number.`);
+  return numeric;
+}
+
+function optionalNumberInRange(
+  value: unknown,
+  label: string,
+  min: number,
+  max: number,
+): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric) || numeric < min || numeric > max) {
+    throw new Error(`${label} must be a number between ${min} and ${max}.`);
+  }
+  return numeric;
+}
+
+function stringValue(value: unknown, label: string, { allowEmpty = false } = {}): string {
+  if (typeof value !== "string") throw new Error(`${label} must be a string.`);
+  const trimmed = value.trim();
+  if (!allowEmpty && trimmed === "") throw new Error(`${label} must not be empty.`);
+  return value;
+}
+
+/** Derives the `{{template}}` names a system prompt uses, in first-seen order. */
+export function deriveTemplateVariables(systemPrompt: string): string[] {
+  const names: string[] = [];
+  for (const match of systemPrompt.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)) {
+    if (!names.includes(match[1])) names.push(match[1]);
+  }
+  return names;
+}
+
+function normaliseHarness(raw: unknown, type: QuestionType, approvedModels: string[]): HarnessProfile {
+  if (!isPlainObject(raw)) throw new Error("Harness Profile is required.");
+  const modelRaw = raw.model;
+  if (!isPlainObject(modelRaw)) throw new Error("Harness Profile model is required.");
+  const modelId = stringValue(modelRaw.id, "Model id").trim();
+  if (!approvedModels.includes(modelId)) {
+    throw new Error(`Model "${modelId}" is not on the approved list (${approvedModels.join(", ")}).`);
+  }
+  const model: HarnessModel = {
+    id: modelId,
+    temperature: optionalNumberInRange(modelRaw.temperature, "Temperature", 0, 2) ?? 0,
+    maxTokens: positiveNumber(modelRaw.maxTokens ?? DEFAULT_HARNESS_MODEL.maxTokens, "Max tokens", { integer: true }),
+  };
+  const topP = optionalNumberInRange(modelRaw.topP, "Top-p", 0, 1);
+  if (topP !== undefined) model.topP = topP;
+  if (modelRaw.reasoningEffort !== undefined && modelRaw.reasoningEffort !== null) {
+    model.reasoningEffort = stringValue(modelRaw.reasoningEffort, "Reasoning effort").trim();
+  }
+
+  const limitsRaw = isPlainObject(raw.limits) ? raw.limits : {};
+  const limit = (name: keyof HarnessLimits, fallback: number): number =>
+    positiveNumber(limitsRaw[name] ?? fallback, `Limits · ${name}`, { integer: true });
+  const limits: HarnessLimits = {
+    maxTurns: limit("maxTurns", HARNESS_LIMIT_DEFAULTS.maxTurns),
+    maxTokensPerTurn: limit("maxTokensPerTurn", model.maxTokens),
+    maxSessionTokens: limit("maxSessionTokens", HARNESS_LIMIT_DEFAULTS.maxSessionTokens),
+    maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
+    maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
+    maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),
+    maxTurnInputChars: limit("maxTurnInputChars", HARNESS_LIMIT_DEFAULTS.maxTurnInputChars),
+    maxSubmissionChars: limit("maxSubmissionChars", HARNESS_LIMIT_DEFAULTS.maxSubmissionChars),
+    maxFilesPerSubmission: limit("maxFilesPerSubmission", HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission),
+  };
+
+  let systemPrompt: string | null = null;
+  if (type === "conversation") {
+    systemPrompt = stringValue(raw.systemPrompt, "System prompt");
+    const templateVariables = deriveTemplateVariables(systemPrompt);
+    const unsupported = templateVariables.filter(
+      (name) => !(CONVERSATION_TEMPLATE_VARIABLES as readonly string[]).includes(name),
+    );
+    if (unsupported.length > 0) {
+      throw new Error(
+        `Unknown template variable${unsupported.length === 1 ? "" : "s"} ${unsupported
+          .map((name) => `{{${name}}}`)
+          .join(", ")}. Supported: ${CONVERSATION_TEMPLATE_VARIABLES.map((name) => `{{${name}}}`).join(", ")}.`,
+      );
+    }
+    return {
+      version: 1,
+      systemPrompt,
+      templateVariables,
+      model,
+      skills: normaliseSkills(raw.skills, type),
+      limits,
+    };
+  }
+  // Open-Ended Prompt: the examinee's prompt is the system role, so a harness
+  // system prompt is rejected rather than silently ignored.
+  if (typeof raw.systemPrompt === "string" && raw.systemPrompt.trim() !== "") {
+    throw new Error("An Open-Ended Prompt Question has no harness system prompt: the examinee's prompt is the system role.");
+  }
+  return { version: 1, systemPrompt: null, templateVariables: [], model, skills: normaliseSkills(raw.skills, type), limits };
+}
+
+function normaliseSkills(raw: unknown, type: QuestionType): string[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.some((skill) => typeof skill !== "string")) {
+    throw new Error("Harness skills must be an array of strings.");
+  }
+  if (type !== "conversation" && raw.length > 0) {
+    throw new Error("Skills apply to Conversation Questions only.");
+  }
+  return (raw as string[]).map((skill) => skill.trim()).filter((skill) => skill.length > 0);
+}
+
+function normaliseTestCases(raw: unknown): ConfigurationTestCase[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error("Test Cases must be an array.");
+  const ids = new Set<string>();
+  const labels = new Set<string>();
+  const cases = raw.map((entry, index) => {
+    if (!isPlainObject(entry)) throw new Error(`Test Case ${index + 1} must be an object.`);
+    const label = stringValue(entry.label, `Test Case ${index + 1} label`).trim();
+    const id = (entry.id === undefined ? "" : stringValue(entry.id, `Test Case ${index + 1} id`)).trim() ||
+      label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) ||
+      `test-case-${index + 1}`;
+    if (ids.has(id)) throw new Error(`Test Case ids must be unique ("${id}" is repeated).`);
+    if (labels.has(label)) throw new Error(`Test Case labels must be unique ("${label}" is repeated).`);
+    ids.add(id);
+    labels.add(label);
+    if (typeof entry.input !== "string" || entry.input.trim() === "") {
+      throw new Error(`Test Case "${label}" needs input material.`);
+    }
+    const referenceAnswer = entry.referenceAnswer === undefined ? "" : String(entry.referenceAnswer);
+    return {
+      id,
+      label,
+      input: String(entry.input),
+      referenceAnswer,
+      isLiveCase: entry.isLiveCase === true,
+    };
+  });
+  if (cases.length > 0 && !cases.some((testCase) => testCase.isLiveCase)) cases[0].isLiveCase = true;
+  const live = cases.filter((testCase) => testCase.isLiveCase);
+  if (live.length > 1) throw new Error("Exactly one Test Case can be the live-run case.");
+  return cases;
+}
+
+function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceConversation | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isPlainObject(raw)) throw new Error("Reference Conversation must be an object.");
+  if (!Array.isArray(raw.turns) || raw.turns.length === 0) {
+    throw new Error("Reference Conversation needs at least one Turn input.");
+  }
+  const turns = raw.turns.map((turn, index) => {
+    if (!isPlainObject(turn)) throw new Error(`Reference Conversation Turn ${index + 1} must be an object.`);
+    const input = stringValue(turn.input, `Reference Conversation Turn ${index + 1} input`);
+    const result: { input: string; label?: string } = { input };
+    if (typeof turn.label === "string" && turn.label.trim() !== "") result.label = turn.label.trim();
+    return result;
+  });
+  const submission = raw.submission === undefined || raw.submission === null ? "" : String(raw.submission);
+  return { turns, submission };
+}
+
+/**
+ * Validates and normalises a raw configuration document for a Question Type.
+ *
+ * Field applicability is enforced here, not just in the UI: Conversation has a
+ * system prompt, Materials and a Reference Conversation; Open-Ended has Test
+ * Cases with Reference Answers; Multiple Choice has neither. A type change is
+ * handled by the caller replacing the document with defaults.
+ */
+export function normaliseQuestionConfiguration(
+  raw: unknown,
+  context: ConfigurationContext,
+): ConfigurationResult {
+  if (context.type === "multiple_choice") return { ok: true, value: null };
+  try {
+    if (!isPlainObject(raw)) throw new Error("Configuration is required.");
+    const approvedModels = context.approvedModels ?? approvedAgentModels();
+    const harness = normaliseHarness(raw.harness, context.type, approvedModels);
+    const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
+    const agent = {
+      name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
+      description: stringValue(agentRaw.description ?? "", "Agent description", { allowEmpty: true }).trim(),
+    };
+    const budgetsRaw = isPlainObject(raw.budgets) ? raw.budgets : {};
+    const budgets = {
+      tokenBudget: positiveNumber(budgetsRaw.tokenBudget ?? DEFAULT_TOKEN_BUDGET, "Token budget", { integer: true }),
+      executionBudgetMs: positiveNumber(budgetsRaw.executionBudgetMs ?? DEFAULT_EXECUTION_BUDGET_MS, "Execution budget", {
+        integer: true,
+      }),
+    };
+    if (context.type === "conversation") {
+      const materials = raw.materials === undefined || raw.materials === null ? "" : String(raw.materials);
+      const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
+      return { ok: true, value: { harness, agent, budgets, materials, testCases: [], referenceConversation } };
+    }
+    return {
+      ok: true,
+      value: {
+        harness,
+        agent,
+        budgets,
+        materials: "",
+        testCases: normaliseTestCases(raw.testCases),
+        referenceConversation: null,
+      },
+    };
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fingerprints
+// ---------------------------------------------------------------------------
+
+/** Instrument shell fields that participate in the fingerprint (display metadata does not). */
+function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
+  return {
+    type,
+    statement: shell.statement,
+    // Materials apply to Conversation Questions only; an Open-Ended Question's
+    // live material always comes from its selected Test Case.
+    materials: type === "conversation" ? shell.materials : "",
+    timeLimitSeconds: shell.timeLimitSeconds,
+    nRuns: shell.nRuns,
+    dimensionWeights: shell.dimensionWeights,
+    capabilities: {
+      ...shell.capabilities,
+      skills: [...shell.capabilities.skills].sort(),
+    },
+    fields: [...shell.fields]
+      .map((field) => ({
+        key: field.key,
+        label: field.label,
+        description: field.description,
+        kind: field.kind,
+        target: field.target,
+        weight: field.weight,
+        dimension: field.dimension,
+      }))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+    options: [...shell.options]
+      .map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
+      .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
+  };
+}
+
+/**
+ * The canonical document that enters a fingerprint: derived fields are excluded
+ * so a save that changes nothing does not invent a new version. `harness.version`
+ * is derived from the configuration version and `templateVariables` from the
+ * system prompt, so neither belongs in a content hash.
+ */
+export function canonicalConfigurationDocument(configuration: QuestionConfigurationDocument): Record<string, unknown> {
+  return {
+    harness: {
+      systemPrompt: configuration.harness.systemPrompt,
+      templateVariables: [...configuration.harness.templateVariables].sort(),
+      model: { ...configuration.harness.model },
+      skills: [...configuration.harness.skills].sort(),
+      limits: { ...configuration.harness.limits },
+    },
+    agent: { ...configuration.agent },
+    budgets: { ...configuration.budgets },
+    materials: configuration.materials,
+    testCases: configuration.testCases.map((testCase) => ({
+      id: testCase.id,
+      label: testCase.label,
+      input: testCase.input,
+      referenceAnswer: testCase.referenceAnswer,
+      isLiveCase: testCase.isLiveCase,
+    })),
+    referenceConversation: configuration.referenceConversation
+      ? {
+          turns: configuration.referenceConversation.turns.map((turn) => ({
+            input: turn.input,
+            ...(turn.label ? { label: turn.label } : {}),
+          })),
+          submission: configuration.referenceConversation.submission,
+        }
+      : null,
+  };
+}
+
+/** The configuration hash: every instrument input, and no display metadata. */
+export function computeConfigurationHash(
+  shell: QuestionInstrumentShell,
+  type: QuestionType,
+  configuration: QuestionConfigurationDocument | null,
+): string {
+  return sha256(
+    stableStringify({
+      shell: instrumentShell(type, shell),
+      configuration: configuration ? canonicalConfigurationDocument(configuration) : null,
+    }),
+  );
+}
+
+/** The Harness hash: the harness content alone (its version is derived), so a real change is visible. */
+export function computeHarnessHash(harness: HarnessProfile): string {
+  const { version: _derivedVersion, ...content } = harness;
+  return sha256(stableStringify(content));
+}
+
+/**
+ * The material hash: the configured document plus the optional custom judging
+ * code. The shared generic judging engine makes the custom directory optional.
+ */
+export function computeMaterialHash(
+  configuration: QuestionConfigurationDocument | null,
+  customJudgeHash: string,
+): string {
+  return sha256(
+    stableStringify({
+      configuration: configuration ? canonicalConfigurationDocument(configuration) : null,
+      customJudge: customJudgeHash,
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Runtime material
+// ---------------------------------------------------------------------------
+
+/** Converts the Reference Conversation document into the replay script the validator consumes. */
+export function referenceConversationToScript(
+  referenceConversation: ConfigurationReferenceConversation | null,
+  version: number,
+): ConversationGoldenScript | null {
+  if (!referenceConversation) return null;
+  return {
+    version,
+    turns: referenceConversation.turns.map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
+    expectations: {
+      // Derived, never hand-edited (user story 17): the replay completes within
+      // limits, no tools or Artifacts in the pilot, declares the Submission, and
+      // records no guardrail block.
+      completeWithinLimits: true,
+      requiredToolCalls: [],
+      requiredArtifacts: [],
+      submission: referenceConversation.submission.trim() === "" ? null : referenceConversation.submission,
+      noGuardrailBlock: true,
+    },
+  };
+}
+
+/** The Test Case the live run shows: the operator-marked one, else the first. */
+export function liveTestCase(configuration: QuestionConfigurationDocument | null): ConfigurationTestCase | null {
+  if (!configuration || configuration.testCases.length === 0) return null;
+  return configuration.testCases.find((testCase) => testCase.isLiveCase) ?? configuration.testCases[0];
+}
+
+export interface BuildMaterialArgs {
+  questionKey: string;
+  type: QuestionType;
+  fields: RubricField[];
+  configuration: QuestionConfigurationDocument;
+  version: number;
+  customJudge: { path: string; hash: string } | null;
+}
+
+/**
+ * Resolves the `DeveloperMaterial` shape the engine, validation and scoring
+ * already consume from the database-backed configuration. The manifest's
+ * `supportedFields` are **derived** from the configured rubric fields, so adding
+ * an output field no longer dead-ends a Question on a developer-owned list.
+ */
+export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMaterial {
+  const { questionKey, type, fields, configuration, version, customJudge } = args;
+  const harness: HarnessProfile = { ...configuration.harness, version };
+  const supportedFields = fields.filter((field) => field.dimension === "output").map((field) => field.key);
+  const testCases = (type === "open_ended" ? configuration.testCases : [])
+    .filter((testCase) => testCase.referenceAnswer.trim() !== "")
+    .map((testCase) => ({
+      id: testCase.id,
+      label: testCase.label,
+      input: testCase.input,
+      goldenAnswer: testCase.referenceAnswer,
+    }));
+  // A Conversation's admin-authored Materials are its live case input. The
+  // manifest keeps a synthetic Test Case so the Agent Under Test runner and the
+  // committed provider fixtures resolve the same material they did when the
+  // material lived in the repository (byte-identical migration).
+  if (type === "conversation" && configuration.materials.trim() !== "") {
+    testCases.push({ id: "live-case", label: "Live case", input: configuration.materials, goldenAnswer: "" });
+  }
+  return {
+    manifest: {
+      key: questionKey,
+      version,
+      supportedFields,
+      tokenBudget: configuration.budgets.tokenBudget,
+      executionBudgetMs: configuration.budgets.executionBudgetMs,
+      agent: { ...configuration.agent },
+      testCases,
+    },
+    harness,
+    harnessHash: computeHarnessHash(configuration.harness),
+    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge"),
+    dir: `questions/${questionKey}`,
+    judgePath: customJudge?.path ?? "",
+    goldenScript:
+      type === "conversation" ? referenceConversationToScript(configuration.referenceConversation, version) : null,
+  };
+}
+
+/** The snapshot an immutable configuration version stores. */
+export function configurationSnapshot(
+  shell: QuestionInstrumentShell,
+  configuration: QuestionConfigurationDocument | null,
+): QuestionConfigurationSnapshot {
+  return {
+    shell: {
+      ...shell,
+      fields: shell.fields.map((field) => ({ ...field })),
+      options: shell.options.map((option) => ({ ...option })),
+      dimensionWeights: { ...shell.dimensionWeights },
+      capabilities: { ...shell.capabilities, skills: [...shell.capabilities.skills] },
+    },
+    configuration: configuration === null ? null : structuredClone(configuration),
+  };
+}
+
+/** A shell built from a QuestionRecord (the runtime snapshot input). */
+export function shellOf(question: {
+  type: QuestionType;
+  statement: string;
+  materials: string;
+  timeLimitSeconds: number;
+  nRuns: number;
+  dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
+  maxAttempts: number;
+  attemptAggregation: QuestionConfigurationSnapshot["shell"]["attemptAggregation"];
+  fields: RubricField[];
+  options: McOption[];
+}): QuestionInstrumentShell {
+  return {
+    type: question.type,
+    statement: question.statement,
+    materials: question.materials,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    options: question.options,
+  };
+}

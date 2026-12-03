@@ -68,6 +68,9 @@ const mcRecord: QuestionRecord = {
   options: options([0, 2]).map(
     (option, index): McOption => ({ id: index + 1, label: option.label, text: option.text, isCorrect: option.isCorrect, sortOrder: index }),
   ),
+  configuration: null,
+  configurationVersion: null,
+  material: null,
 };
 
 const openRecord: QuestionRecord = {

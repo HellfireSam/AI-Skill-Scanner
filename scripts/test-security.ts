@@ -51,6 +51,8 @@ import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/rout
 import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
 import { GET as configurationRegisterRoute } from "../src/app/api/admin/configuration/route";
 import { GET as platformRecordRoute } from "../src/app/api/admin/platform/route";
+import { PUT as saveConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { POST as rollbackConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import { authenticateUser, createEmployeeAccount, exchangeInvite, type AuthIdentity } from "../src/lib/auth/identity";
@@ -172,6 +174,20 @@ const mutatingRoutes: RouteCase[] = [
     method: "POST",
     path: "/api/questions/security-probe/validate",
     invoke: (request) => validateRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
+  },
+  {
+    name: "PUT /api/admin/questions/:key/configuration",
+    method: "PUT",
+    path: "/api/admin/questions/security-probe/configuration",
+    invoke: (request) =>
+      saveConfigurationRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
+  },
+  {
+    name: "POST /api/admin/questions/:key/configuration/rollback",
+    method: "POST",
+    path: "/api/admin/questions/security-probe/configuration/rollback",
+    invoke: (request) =>
+      rollbackConfigurationRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
   },
   {
     name: "POST /api/admin/employees",
@@ -376,7 +392,14 @@ async function main(): Promise<void> {
 
   console.log("Roles: an employee cannot perform admin actions or start a Preview");
   const adminOnlyRoutes: RouteCase[] = mutatingRoutes.filter((route) =>
-    ["/api/questions", "/api/questions/security-probe", "/api/questions/security-probe/validate", "/api/admin/employees"].some(
+    [
+      "/api/questions",
+      "/api/questions/security-probe",
+      "/api/questions/security-probe/validate",
+      "/api/admin/questions/security-probe/configuration",
+      "/api/admin/questions/security-probe/configuration/rollback",
+      "/api/admin/employees",
+    ].some(
       (path) => route.path === path,
     ),
   );
@@ -603,6 +626,24 @@ async function main(): Promise<void> {
     { params: Promise.resolve({ key: otherQuestion.key }) },
   );
   assert(crossValidate.status === 404, "another tenant's Question cannot be validated (404)");
+  const crossConfiguration = await saveConfigurationRoute(
+    new Request(`${BASE}/api/admin/questions/${otherQuestion.key}/configuration`, {
+      method: "PUT",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ question: {}, configuration: null }),
+    }),
+    { params: Promise.resolve({ key: otherQuestion.key }) },
+  );
+  assert(crossConfiguration.status === 404, "another tenant's Question cannot be configured (404)");
+  const crossRollback = await rollbackConfigurationRoute(
+    new Request(`${BASE}/api/admin/questions/${otherQuestion.key}/configuration/rollback`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ version: 1 }),
+    }),
+    { params: Promise.resolve({ key: otherQuestion.key }) },
+  );
+  assert(crossRollback.status === 404, "another tenant's Question cannot be rolled back (404)");
   const crossEmployee = await createEmployeeRoute(
     mutationRequest(mutatingRoutes[9], {
       cookie: adminCookie,

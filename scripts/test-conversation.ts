@@ -340,7 +340,9 @@ async function main(): Promise<void> {
   const refreshConversationValidation = async (): Promise<void> => {
     const current = await getQuestionByKey(organizationId, question.key);
     if (!current) throw new Error("The seeded Conversation Question disappeared.");
-    const outcome = await evaluateConversationGoldenScript(current, material!, {
+    const runtimeMaterial = current.material;
+    if (!runtimeMaterial) throw new Error("The seeded Conversation configuration is missing.");
+    const outcome = await evaluateConversationGoldenScript(current, runtimeMaterial, {
       conversationRunner: runner,
     });
     await insertValidation(organizationId, {
@@ -349,6 +351,8 @@ async function main(): Promise<void> {
       materialHash: outcome.materialHash,
       harnessVersion: outcome.harnessVersion,
       modelId: outcome.modelId,
+      configurationVersion: outcome.configurationVersion,
+      harnessHash: outcome.harnessHash,
       passed: outcome.passed,
       results: outcome.results,
       error: outcome.error ?? null,
@@ -482,8 +486,8 @@ async function main(): Promise<void> {
   );
   assert(invalidated.status === "not_ready", "a capability/config change drops the Conversation out of Ready");
   assert(
-    /configuration changed/i.test(invalidated.reason),
-    "the Not Ready reason names the configuration change before an employee could take it",
+    /configuration (version )?changed|configured material changed/i.test(invalidated.reason),
+    `the Not Ready reason names the configuration change before an employee could take it (got: ${invalidated.reason})`,
   );
   await refreshConversationValidation();
   // A Session snapshots its capabilities at start (like its rubric), so the gate
@@ -1029,7 +1033,7 @@ async function main(): Promise<void> {
   );
   assert(changedReadiness.status === "not_ready", "a configuration change drops the Conversation out of Ready");
   assert(
-    /configuration changed/i.test(changedReadiness.reason),
+    /configuration (version )?changed|configured material changed/i.test(changedReadiness.reason),
     "the Not Ready reason names the configuration change",
   );
   const readyEmployee = salesEmployees[10];

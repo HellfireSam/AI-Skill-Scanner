@@ -266,7 +266,7 @@ export default async function QuestionLogPage({
             <div className="empty">
               <div className="empty-title">No questions in this function yet</div>
               <div className="empty-body">
-                A question starts as Not Ready. Create one, then have a developer implement its pipeline.
+                A question starts as Not Ready. Create one, then configure its harness, Test Cases and Reference Answer in the workbench.
               </div>
             </div>
           </div>
@@ -299,7 +299,7 @@ export default async function QuestionLogPage({
                 <Stamp tone="ready">Ready</Stamp>
               </div>
               <p className="mt-2 text-[12px] leading-relaxed text-muted">
-                An open-ended question is Ready only when its developer-owned pipeline exists, covers every rubric
+                An open-ended question is Ready only when its configuration executes with a judgement for every rubric
                 field, and its Reference Answer was executed with a judgement for every Rubric Field.
               </p>
             </div>

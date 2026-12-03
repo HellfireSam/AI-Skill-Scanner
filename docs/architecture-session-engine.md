@@ -28,7 +28,8 @@
 | Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
 | Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume (one live Session per Question, resumed after reload/reconnect/deployment), take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations | **Built** — #24 |
 | Hardening: CSRF origin verification on every mutating route, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof and the one error contract — the G4 boundary suite | **Built** — #25 |
-| G5 acceptance run and pilot release | **Built (pilot cut)** — #26: one Playwright journey over the compose stack in fixture mode (admin preview, admin Golden Script replay/Ready gate, employee invite/login, Ready list, branching Conversation, upload, text-plus-files Submission, awaiting-assessment Attempt, admin evidence, not-Ready refusal); G1–G6 all run in CI |
+| G5 acceptance run and pilot release | **Built (pilot cut)** — #26: one Playwright journey over the compose stack in fixture mode (admin preview, workbench edit dropping Ready, rollback, `Save & validate` restoring Ready, employee invite/login, Ready list, branching Conversation, upload, text-plus-files Submission, awaiting-assessment Attempt, admin evidence, not-Ready refusal); G1–G6 all run in CI |
+| Operator console (#27, ADRs 0024–0027) | **Built** — deployment flag; read-only Configuration Register and masked Platform record; execution-certificate Ready with Reference Score/drift and generic judging fallback; database-backed immutable configuration versions with actor, DB-resolved runtime, four-tab workbench with `Save`/`Save & validate`, history/rollback and Session/Attempt provenance |
 
 ## 1. What the architecture is
 
@@ -50,7 +51,7 @@ pg-boss job queue --> Node workers (upload scan/extraction) --> Python judge wor
 Postgres (migrations via Drizzle)   Object storage (Artifacts)
 ```
 
-The interactive path is TypeScript. Python remains the language of developer-owned **Judging Pipelines** and the future assessment framework, running only behind the queue.
+The interactive path is TypeScript. Python remains the language of developer-owned **Judging Pipelines** (the shared generic engine, or an optional per-Question `judge.py` override) and the future assessment framework, running only behind the queue.
 
 ## 2. Naming: type and capabilities
 
@@ -80,9 +81,9 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 - **Artifact**: any file or image stored with a Session, uploaded or generated, identified by content hash.
 - **Event**: immutable, ordered record of something that happened in a Session; authoritative for replay and assessment.
 - **Attempt**: a finished examinee Session, storing Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it.
-- **Harness Profile**: developer-owned, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits).
+- **Harness Profile**: operator-configured, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits), stored in the database as part of the immutable configuration version.
 - **Attempt Policy**: admin-editable, per question: `maxAttempts` (default 1) and `attemptAggregation` (`first | latest | highest | average`, default `highest`).
-- **Question content**: the admin authors the statement, Materials (the content supplied to a Conversation's Agent Under Test), desired answer, time limit, Capabilities and Attempt Policy; developer material adds the Harness Profile, Golden Script/Test Cases and Judging Pipeline.
+- **Question content**: the operator authors the statement, Materials (the content supplied to a Conversation's Agent Under Test), desired answer, time limit, Capabilities and Attempt Policy, plus the Harness Profile, Test Cases/Reference Answers and Reference Conversation; judging code and scoring constants stay developer-owned.
 
 ## 4. Session lifecycle and branching
 
@@ -148,7 +149,7 @@ Developer-owned, per Question Key, versioned and hashed into the question config
 - allowed skills/tools;
 - turn, token, file-size and step limits.
 
-Rules: every examinee on the same question version runs the identical harness; the Config View shows it read-only plus a replay action; changing the harness drops Ready until the golden material is replayed; the provider's exact model string is recorded on the Session and a change under a frozen profile drops Ready (model-drift guard). For `open_ended`, for score parity, the examinee's prompt stays in the system role and the harness carries model, sampling and limits only.
+Rules: every examinee on the same question version runs the identical harness; the Agent tab edits it and the execution certificate carries a replay action; changing it appends a configuration version and drops Ready until the new version is replayed; the provider's exact model string is recorded on the Session and a change under a frozen profile drops Ready (model-drift guard). For `open_ended`, for score parity, the examinee's prompt stays in the system role and the harness carries model, sampling and limits only.
 
 ## 8. Provider adapter
 
@@ -169,7 +170,7 @@ Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`)
 - The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math (`applyJudgeOutcome`) and appends `judging_started`/`judging_completed` Events. The queue payload never stores the provider credential; the worker rehydrates it from its own environment.
 - Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
 - Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it). Repeat Count is Open-Ended only.
-- Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation runs on the same worker/queue model (#14): the admin trigger writes the `queued` run row and publishes the `validation.run` job in one transaction, the worker replays every Golden Answer through the harness and judge, and the stored run records the config hash, material hash, Harness Profile version and model string that Ready compares against. Retries, backoff, a hard timeout, dead-letter visibility and a stale-run sweep apply to it exactly as they do to judging.
+- Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation runs on the same worker/queue model (#14): the admin trigger writes the `queued` run row and publishes the `validation.run` job in one transaction, the worker replays every Reference Answer through the harness and judge, and the stored run records the config hash, material hash, configuration version, harness hash, Harness Profile version and model string that Ready compares against. A Question with no custom `judge.py` uses the shared generic judging engine. Retries, backoff, a hard timeout, dead-letter visibility and a stale-run sweep apply to it exactly as they do to judging.
 
 ## 10. Scoring boundary
 
@@ -203,13 +204,13 @@ Every model call passes a guardrail chain whose verdicts are logged. Outcomes: `
 
 ## 15. Ready and Validation
 
-Ready is derived, never stored:
+Ready is derived, never stored (ADR-0025, ADR-0026). It is an **execution certificate**: the replay completes and every Rubric Field returns a judgement, and the Reference Answer's score is recorded per Test Case as a baseline with a drift flag rather than a pass line.
 
 - **`multiple_choice`:** answer key and applicable weights valid. No validation.
-- **`open_ended`:** Judging Pipeline resolves; manifest covers every current output Rubric Field; a stored Validation passes for the current config hash and pipeline hash; the developer-owned harness version is unchanged.
-- **`conversation`:** the developer-owned material is valid (Harness Profile with a system prompt, Golden Script, supported template variables) and a settled Golden Script replay passes — the script runs to completion within limits, declared expectations hold (required tool calls/Artifacts, a declared Submission, no guardrail block), and the certificate stores the expectations, harness version, provider model string, config hash and material hash.
+- **`open_ended`:** the configuration has a Harness Profile and at least one Test Case with a Reference Answer; a settled Validation covers the current config hash, material hash, configuration version, harness hash, Harness Profile version and provider model string; the replay completed and every Rubric Field returned a judgement. A low Reference Score does not block Ready; an execution error or a missing judgement does.
+- **`conversation`:** the configuration is valid (Harness Profile with a system prompt, Reference Conversation with a declared Submission, supported template variables) and a settled replay passes — the script runs to completion within limits, the **derived** expectations hold (no tool calls/Artifacts in the pilot, a declared Submission, no guardrail block), and the certificate stores the expectations, configuration version, harness hash, provider model string, config hash and material hash.
 
-Validation is triggered explicitly (admin action in the Config View, run as a queued job) and invalidated by any change to configuration, Capabilities, harness, developer material or provider model string. Only Ready Questions can be taken by employees; an admin may still preview a structurally valid but not-Ready Conversation, and the Not Ready reason is shown before an employee could take it.
+Validation is triggered explicitly (admin action in the workbench, run as a queued job) and invalidated by any instrument change — configuration, Capabilities, harness, Test Cases, Reference Conversation, Materials, judging code or provider model string. Every instrument save appends an immutable configuration version with its actor, so the certificate's version is always comparable and rollback is a new version that requires revalidation. Only Ready Questions can be taken by employees; an admin may still preview a structurally valid but not-Ready Conversation, and the Not Ready reason is shown before an employee could take it.
 
 ## 16. Attempt policy and the employee experience
 

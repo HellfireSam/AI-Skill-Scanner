@@ -240,7 +240,12 @@ export function ValidatePanel({
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
             <div className="kv-row">
               <span className="kv-key">Issued</span>
-              <span className="kv-val">{new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}</span>
+              <span className="kv-val">
+                {new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}
+                {validation.actorName ? (
+                  <span className="ml-2 text-[11.5px] text-muted">by {validation.actorName}</span>
+                ) : null}
+              </span>
             </div>
             {questionType !== "conversation" ? (
               <div className="kv-row">

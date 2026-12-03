@@ -50,6 +50,10 @@ export interface SessionEvidence {
   configHash: string;
   materialHash: string | null;
   modelId: string | null;
+  configurationVersion: number | null;
+  harnessHash: string | null;
+  effectivePrompt: string | null;
+  liveTestCaseId: string | null;
   startedAt: string;
   endedAt: string | null;
   attempt: SessionAttemptState | null;
@@ -182,6 +186,10 @@ export function buildSessionEvidence(args: {
     configHash: session.configHash,
     materialHash: session.materialHash,
     modelId: session.modelId,
+    configurationVersion: session.configurationVersion,
+    harnessHash: session.harnessHash,
+    effectivePrompt: session.effectivePrompt,
+    liveTestCaseId: session.liveTestCaseId,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     attempt: session.attempt,

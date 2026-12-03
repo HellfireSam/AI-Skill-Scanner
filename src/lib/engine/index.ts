@@ -25,7 +25,6 @@ import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
 import { getObjectStorage } from "../storage";
 import type { ObjectStorage } from "../storage/types";
-import { loadDeveloperMaterial } from "../developer-material";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobData, JudgeJobMetadata } from "../queue/judge";
 import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
@@ -36,6 +35,7 @@ import {
   getQuestionByKey,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
+import { liveTestCase } from "../question-configuration";
 import { bandOf, clamp } from "../scoring";
 import { DEFAULT_CAPABILITIES, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type TokenUsage } from "../types";
 import {
@@ -171,16 +171,15 @@ function inactiveSessionError(session: { status: string } | null): SessionEngine
 }
 
 function materialFor(question: QuestionRecord): DeveloperMaterial | null {
-  // Multiple Choice Selection has no agent and no developer material.
+  // Multiple Choice Selection has no agent and no material.
   if (question.type === "multiple_choice") return null;
-  const { material, error } = loadDeveloperMaterial(question.key);
-  if (!material) {
+  if (!question.material) {
     throw new SessionEngineError(
       "NOT_READY",
-      `Developer material unavailable for this ${question.type === "conversation" ? "Conversation" : "Open-Ended"} Question: ${error ?? "not found"}.`,
+      `No configuration is available for this ${question.type === "conversation" ? "Conversation" : "Open-Ended"} Question.`,
     );
   }
-  return material;
+  return question.material;
 }
 
 /**
@@ -343,6 +342,10 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     configHash: row.session.configHash,
     materialHash: row.session.materialHash,
     modelId: row.session.modelId,
+    configurationVersion: row.session.configurationVersion,
+    harnessHash: row.session.harnessHash,
+    effectivePrompt: row.session.effectivePrompt,
+    liveTestCaseId: row.session.liveTestCaseId,
     judgeStatus: row.session.judgeStatus as SessionState["judgeStatus"],
     judgeError: row.session.judgeError,
     timeLimitSeconds: row.session.timeLimitSeconds,
@@ -416,11 +419,11 @@ export async function startSession(
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   if (readiness.status !== "ready") {
-    // Admins can still preview a Conversation whose developer material is valid
+    // Admins can still preview a Conversation whose configuration is valid
     // but whose Validation is stale or absent: the harness and Reference Conversation are
     // what execute, so a preview stays honest while the Ready gate blocks
     // examinees (ADR-0004 extension).
-    // Preview needs structurally valid developer material (harness + Golden
+    // Preview needs a structurally valid configuration (harness + Reference
     // Script), not merely a Validation certificate; a half-built harness must not
     // run even as a preview.
     const previewableConversation =
@@ -485,6 +488,15 @@ export async function startSession(
         configHash: question.configHash,
         materialHash: material?.materialHash ?? null,
         modelId: start.modelId,
+        configurationVersion: question.configurationVersion,
+        harnessHash: material?.harnessHash ?? null,
+        effectivePrompt: material?.harness.systemPrompt ?? null,
+        liveTestCaseId:
+          question.type === "conversation"
+            ? "reference-conversation"
+            : question.configuration
+              ? (liveTestCase(question.configuration)?.id ?? null)
+              : null,
         tokenBudget: tokenBudgetFor(question, material),
         executionBudgetMs: material?.manifest.executionBudgetMs ?? null,
         rubricSnapshot,

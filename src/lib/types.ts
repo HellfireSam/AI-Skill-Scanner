@@ -210,9 +210,15 @@ export interface QuestionRecord {
   updatedAt: string;
   fields: RubricField[];
   options: McOption[];
+  /** The effective database-backed configuration document (null for answer-key types). */
+  configuration: QuestionConfigurationDocument | null;
+  /** The latest immutable configuration version (null for answer-key types). */
+  configurationVersion: number | null;
+  /** The material the runtime resolves from the effective configuration. */
+  material: DeveloperMaterial | null;
 }
 
-/** A developer-owned Test Case: the material an examinee's prompt is run against. */
+/** An authored Test Case: the material an examinee's prompt is run against. */
 export interface DeveloperTestCase {
   id: string;
   label: string;
@@ -310,17 +316,108 @@ export interface HarnessProfile {
   limits: HarnessLimits;
 }
 
-/** Loaded developer-owned material for one Question Key. */
+/**
+ * One admin-authored Open-Ended Test Case (ADR-0026): its input material, the
+ * Reference Answer replayed during Validation, and whether it is the live-run
+ * scenario the examinee and the Agent Under Test see.
+ */
+export interface ConfigurationTestCase {
+  id: string;
+  label: string;
+  input: string;
+  referenceAnswer: string;
+  isLiveCase: boolean;
+}
+
+/** One Turn of the admin-authored Reference Conversation. */
+export interface ConfigurationReferenceTurn {
+  input: string;
+  label?: string;
+}
+
+/** The Reference Conversation: ordered Turn inputs plus the declared Submission. */
+export interface ConfigurationReferenceConversation {
+  turns: ConfigurationReferenceTurn[];
+  submission: string;
+}
+
+/** The Agent Under Test's display identity on the instrument. */
+export interface AgentIdentity {
+  name: string;
+  description: string;
+}
+
+/** Budgets the question's execution and scoring are measured against. */
+export interface QuestionBudgets {
+  tokenBudget: number;
+  executionBudgetMs: number;
+}
+
+/**
+ * The database-backed per-Question instrument configuration (ADR-0026).
+ *
+ * This document is what the operator console edits and what every immutable
+ * configuration version snapshots. The Judging Pipeline and scoring constants
+ * stay out of it: they are developer-owned code, never data entered in a browser.
+ */
+export interface QuestionConfigurationDocument {
+  harness: HarnessProfile;
+  agent: AgentIdentity;
+  budgets: QuestionBudgets;
+  /** Conversation only: the background the Agent Under Test receives. */
+  materials: string;
+  /** Open-Ended only: the scenarios Validation replays. */
+  testCases: ConfigurationTestCase[];
+  /** Conversation only: the ordered replay that gates Ready. */
+  referenceConversation: ConfigurationReferenceConversation | null;
+}
+
+/** The instrument shell fields an immutable version snapshots with the document. */
+export interface QuestionInstrumentShell {
+  type: QuestionType;
+  statement: string;
+  materials: string;
+  timeLimitSeconds: number;
+  nRuns: number;
+  dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
+  fields: RubricField[];
+  options: McOption[];
+}
+
+/** One immutable configuration version's full snapshot. */
+export interface QuestionConfigurationSnapshot {
+  shell: QuestionInstrumentShell;
+  /** Null for an answer-key Question: Multiple Choice has no agent document. */
+  configuration: QuestionConfigurationDocument | null;
+}
+
+/** A resolved effective configuration: the version, its actor and its hashes. */
+export interface EffectiveQuestionConfiguration {
+  version: number;
+  actorName: string;
+  actorUserId: number | null;
+  createdAt: string;
+  snapshot: QuestionConfigurationSnapshot;
+  configHash: string;
+  harnessHash: string;
+  materialHash: string;
+  modelId: string;
+}
+
+/** Loaded configuration material for one Question (resolved from the database). */
 export interface DeveloperMaterial {
   manifest: QuestionManifest;
   harness: HarnessProfile;
   /** Hash of the Harness Profile; folded into the question config hash. */
   harnessHash: string;
-  /** Hash of the judging material: manifest, judge.py, cases and shared helpers. */
+  /** Hash of the configured material: the document plus any custom judging code. */
   materialHash: string;
   dir: string;
   judgePath: string;
-  /** Conversation only: the developer-owned Golden Script replayed during Validation. */
+  /** Conversation only: the Reference Conversation replayed during Validation. */
   goldenScript: ConversationGoldenScript | null;
 }
 
@@ -434,6 +531,10 @@ export interface ValidationFingerprint {
   harnessVersion: number | null;
   /** Model string the Validation ran with; Ready drops when it changes. */
   modelId: string | null;
+  /** Immutable configuration version the Validation executed (ADR-0026). */
+  configurationVersion?: number | null;
+  /** Harness hash the Validation executed; Ready drops when it changes. */
+  harnessHash?: string | null;
 }
 
 /** A settled Validation outcome: the shared shape written to the run row. */
@@ -461,6 +562,9 @@ export function isValidationSettled(status: ValidationStatus | null | undefined)
 export interface ValidationRecord extends ValidationFingerprint {
   id: number;
   questionId: number;
+  /** The Admin who triggered the run; null for legacy rows. */
+  actorUserId?: number | null;
+  actorName?: string | null;
   /** Lifecycle of one validation run; only `passed`/`failed` settle Ready. */
   status: ValidationStatus;
   passed: boolean;

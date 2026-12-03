@@ -59,7 +59,7 @@ export function getRootDir(): string {
   return process.cwd();
 }
 
-/** Developer-owned material root: `questions/<question-key>/`. */
+/** Optional custom judging root: `questions/<question-key>/judge.py`. */
 export function getQuestionsDir(): string {
   return process.env.PFE_QUESTIONS_DIR?.trim() || path.join(process.cwd(), "questions");
 }

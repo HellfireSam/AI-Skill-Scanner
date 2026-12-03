@@ -824,9 +824,15 @@ async function main(): Promise<void> {
     { questionKey: salesQuestion.key, origin: "examinee", employeeId: oeSalesEmployees[1].id },
     { clock: oeClock.clock, agentRunner: oeAgentRunner, judgeDispatcher: oeDispatcher },
   );
-  assert(oeSession.harnessVersion === salesMaterials.material.harness.version, "the Session records the harness version");
-  assert(oeSession.modelId === salesMaterials.material.harness.model.id, "the Session records the harness model id");
-  assert(oeSession.materialHash === salesMaterials.material.materialHash, "the Session records the material hash");
+  const salesRuntimeMaterial = salesQuestion.material;
+  if (!salesRuntimeMaterial) throw new Error("The seeded Open-Ended configuration is missing.");
+  assert(oeSession.harnessVersion === salesRuntimeMaterial.harness.version, "the Session records the harness version");
+  assert(oeSession.modelId === salesRuntimeMaterial.harness.model.id, "the Session records the harness model id");
+  assert(oeSession.materialHash === salesRuntimeMaterial.materialHash, "the Session records the configuration material hash");
+  assert(
+    oeSession.configurationVersion === salesQuestion.configurationVersion,
+    "the Session records the configuration version it ran",
+  );
 
   oeClock.advance(120_000);
   const oeTurnState = await submitTurn(

@@ -1,21 +1,19 @@
 /**
- * Developer material loader (the contract in docs/pipeline-contract.md).
+ * Seed-migration loader for the repository configuration material.
  *
- * Per Question Key the repository carries `questions/<key>/`:
+ * Since ADR-0026 the **database is the source of truth**: the runtime resolves
+ * the harness, Materials, Test Cases, Reference Answers and Reference
+ * Conversation from the immutable configuration version, not from these files.
+ * This module still parses `questions/<key>/` for two jobs:
  *
- *   manifest.json        supported fields, budgets, Test Cases, golden material
- *   harness.json         the Harness Profile (model, sampling, skills, limits)
- *   judge.py             Open-Ended only: the Judging Pipeline (protocol v2)
- *   golden-script.json   Conversation only: declared expectations
- *   cases/               material files referenced by the manifest
+ *   1. `npm run seed` migrates the committed material into configuration
+ *      version 1 byte-identically (`configurationFromDeveloperMaterial`);
+ *   2. `loadCustomJudge` exposes the optional per-Question `judge.py` override;
+ *      without it the shared generic judging engine runs.
  *
- * Two hashes protect Ready:
- * - the **Harness hash**, folded into the question config hash later;
- * - the **material hash** over the manifest, judge.py, cases, golden script and
- *   the shared Python judging helpers. A change in any of them invalidates the
- *   stored Validation.
- *
- * Admins never edit this material: the Config View shows it read-only.
+ * The directory layout (`manifest.json`, `harness.json`, `golden-script.json`,
+ * `cases/`, optional `judge.py`) is the seed-migration source documented in
+ * docs/pipeline-contract.md.
  */
 
 import fs from "node:fs";
@@ -330,6 +328,20 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
     judgePath: hasJudge ? judgeFile : "",
     goldenScript,
   };
+}
+
+/**
+ * The optional custom judging seam (ADR-0026): `questions/<key>/judge.py`.
+ *
+ * The database is the source of truth for configuration; this directory is now
+ * only an override for Question-specific judging code. Its content participates
+ * in the material hash, so changing it invalidates a stored certificate, but a
+ * Question with no directory falls back to the shared generic judging engine.
+ */
+export function loadCustomJudge(questionKey: string): { path: string; hash: string } | null {
+  const file = path.join(getQuestionsDir(), questionKey, "judge.py");
+  if (!fs.existsSync(file)) return null;
+  return { path: file, hash: sha256(fs.readFileSync(file, "utf8")) };
 }
 
 export function listQuestionKeys(): string[] {

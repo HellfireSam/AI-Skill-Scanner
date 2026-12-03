@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
-import { internalError, invalidInput } from "@/lib/api-error";
+import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { createLogger } from "@/lib/logging";
 import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
+import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 
 export const dynamic = "force-dynamic";
 
 const logger = createLogger({ component: "web", route: "questions" });
 
 export async function POST(request: Request) {
+  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
       attemptAggregation: parsed.value.attemptAggregation,
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: parsed.value.options,
-    });
+    }, { actor: { userId: guarded.identity.userId, name: guarded.identity.name } });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {
     logger.error("question create failed", { error });

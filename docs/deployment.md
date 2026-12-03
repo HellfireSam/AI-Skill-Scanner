@@ -89,7 +89,17 @@ loudly instead of silently falling back to live network calls.
 | `ARTIFACT_URL_SECRET` | HMAC key for short-lived Artifact download URLs; falls back to `AUTH_SECRET` | `AUTH_SECRET` |
 | `RATE_LIMIT_MUTATIONS_PER_MINUTE` | Per-user cap on state-changing API requests inside the window | `60` |
 | `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
+| `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Configuration Register, Platform record and per-Question workbench). Off unless set; the internal demo/test stack sets it on. | off |
+| `APPROVED_AGENT_MODELS` | Comma-separated allowlist the config workbench may choose a harness model from; the default `LLM_MODEL` is always included | `LLM_MODEL` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
+
+**Operator-console deployment posture.** Set `OPERATOR_CONSOLE_ENABLED=true` only for the
+internal operator deployment that owns the instrument. It is a server-side flag, not a role:
+with it off, the `/admin/configuration` and `/admin/platform` pages and the question
+create/edit/validate routes return 404, so a future customer-Organization Admin cannot
+inherit operator powers. The console still requires the `admin` role and an Organization
+scope, and its routes go through the same CSRF and rate-limit boundary as the rest of the
+Admin View. The Platform record reports secrets only as configured/not configured.
 
 **Secrets come from the platform secret store**, never from the repo or the image.
 `AUTH_SECRET` (generate with `openssl rand -base64 32`) signs and encrypts session

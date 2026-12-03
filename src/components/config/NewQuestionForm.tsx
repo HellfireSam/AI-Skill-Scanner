@@ -149,7 +149,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
         <div className="plate-body grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             "The question is created as Not Ready unless it is fully specified.",
-            "A developer implements the Harness Profile and developer material in questions/<question-key>/.",
+            "A new Question starts with default configuration. Configure the harness, Test Cases and Reference Answer in the workbench.",
             "You replay validation from Config View; when it passes, the question becomes Ready.",
             "Multiple choice questions are Ready once the key and weights are set; Conversations need a settled Reference Conversation replay.",
           ].map((step, index) => (
@@ -167,7 +167,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
             <SectionHeading
               figure="Form 01"
               title="Question design"
-              subtitle="Admin-owned content. The statement and worked example are shown to the examinee; the pipeline consumes them too."
+              subtitle="Operator-owned content. The statement and worked example are shown to the examinee; the engine consumes them too."
             />
             <Stamp tone="neutral">
               {QUESTION_TYPE_LABELS[type]}
@@ -316,7 +316,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
             <div className="plate-head">
               <SectionHeading
                 title="Rubric fields"
-                subtitle="Prompt elements are pre-filled. Output fields must be supported by the pipeline a developer builds."
+                subtitle="Prompt elements are pre-filled. Every Rubric Field is judged by the shared judging engine."
               />
               <button
                 type="button"
@@ -502,7 +502,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
                 </span>
               </label>
               <p className="text-[12px] leading-relaxed text-muted">
-                Files in/out, images and Skills stay off in the pilot; a developer enables them through the Harness
+                Files in/out, images and Skills stay off in the pilot; they are enabled in the instrument configuration
                 Profile and Question capabilities in later phases.
               </p>
             </div>

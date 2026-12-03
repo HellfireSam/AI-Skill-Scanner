@@ -11,8 +11,8 @@
  * database-backed configuration service without touching the page.
  */
 
-import { loadDeveloperMaterial } from "./developer-material";
 import {
+  getLatestQuestionConfiguration,
   getLatestValidation,
   getLatestValidationRun,
   getPreviousValidationAtFingerprint,
@@ -126,7 +126,7 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
       referenceAnswerCount: 0,
     };
   }
-  const { material } = loadDeveloperMaterial(question.key);
+  const material = question.material;
   if (!material) return null;
   const description = describeHarness(
     material.harness,
@@ -150,9 +150,10 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
 }
 
 async function buildRow(organizationId: number, question: QuestionRecord): Promise<ConfigurationRegisterRow> {
-  const [settled, run] = await Promise.all([
+  const [settled, run, configuration] = await Promise.all([
     getLatestValidation(organizationId, question.id),
     getLatestValidationRun(organizationId, question.id),
+    getLatestQuestionConfiguration(organizationId, question.id),
   ]);
   const previous = settled ? await getPreviousValidationAtFingerprint(organizationId, settled) : null;
   const readiness = checkReadiness(question, settled);
@@ -191,9 +192,9 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
       driftNote: drift ? driftNote(drift) : null,
     },
     configuration: {
-      version: null,
-      actor: null,
-      updatedAt: question.updatedAt,
+      version: configuration?.version ?? question.configurationVersion,
+      actor: configuration?.actorName ?? null,
+      updatedAt: configuration?.createdAt ?? question.updatedAt,
     },
   };
 }

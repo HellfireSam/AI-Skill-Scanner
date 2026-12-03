@@ -1,5 +1,5 @@
 /**
- * Operator console read model test (ticket #27, Phase 1).
+ * Operator console read model test (ticket #27, Phases 1–3).
  *
  * Proves, against real Postgres with the offline seed:
  *
@@ -140,9 +140,16 @@ async function testRegister(): Promise<void> {
   assert(riskRegister?.readiness.status === "ready", "a settled passing certificate leaves the row Ready");
   assert(riskRegister?.certificate.status === "passed", "the row prints the certificate state");
   assert(riskRegister?.certificate.referenceScore !== null, "the row prints the Reference Score");
-  assert(riskRegister?.configuration.version === null, "Phase 1 material is file-owned, so no configuration version is shown yet");
+  assert(
+    riskRegister?.configuration.version === 1 && riskRegister.configuration.actor === "Demo seed",
+    "the seeded Question shows its immutable configuration version and actor",
+  );
   const mc = byKey.get("it-json-incident-extraction");
   assert(mc?.agent.model === null && mc.readiness.status === "ready", "the Multiple Choice row has no agent and is Ready by answer key");
+  assert(
+    mc?.configuration.version === 1 && mc.configuration.actor === "Demo seed",
+    "the Multiple Choice row versions its answer key too, with the migration actor",
+  );
   const conversation = byKey.get("sales-northwind-client-brief");
   assert(
     conversation?.testCases.count === 3 && conversation?.testCases.liveLabel === "Reference Conversation",
@@ -218,7 +225,7 @@ async function testRegister(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log("Operator console read model test (ticket #27, Phase 1)\n");
+  console.log("Operator console read model test (ticket #27, Phases 1-3)\n");
   testPlatformRecord();
   const { databaseName } = await resetTestDatabase();
   console.log(`\nTest database "${databaseName}"`);

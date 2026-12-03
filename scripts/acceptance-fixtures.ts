@@ -120,6 +120,9 @@ function acceptanceQuestion(): QuestionRecord {
     updatedAt: "",
     fields: [],
     options: [],
+    configuration: null,
+    configurationVersion: null,
+    material: null,
   };
 }
 

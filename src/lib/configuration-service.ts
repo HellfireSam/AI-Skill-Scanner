@@ -1,0 +1,293 @@
+/**
+ * The configuration service seam (ADR-0026, ticket #27 Phase 3).
+ *
+ * One module owns reading, saving and rolling back the database-backed
+ * per-Question configuration, so HTTP routes and UI stay thin and the console's
+ * behaviour is proven through this seam. The pure contract in
+ * `question-configuration.ts` owns the document shape; the repository owns the
+ * relational writes and the runtime resolves the effective material from the
+ * latest immutable version.
+ */
+
+import {
+  getLatestValidation,
+  getLatestValidationRun,
+  getQuestionById,
+  getQuestionByKey,
+  getPreviousValidationAtFingerprint,
+  listQuestionConfigurations,
+  updateQuestion,
+  type ConfigurationActor,
+  type QuestionWriteInput,
+} from "./repository";
+import { checkReadiness } from "./readiness";
+import { referenceDrift, referenceScoreOfValidation } from "./validation-report";
+import {
+  defaultConfigurationFor,
+  normaliseQuestionConfiguration,
+} from "./question-configuration";
+import type {
+  ConfigurationReferenceConversation,
+  DeveloperMaterial,
+  QuestionConfigurationDocument,
+  QuestionRecord,
+  Readiness,
+  ValidationRecord,
+} from "./types";
+
+export class ConfigurationSaveError extends Error {
+  readonly code: "QUESTION_NOT_FOUND" | "INVALID_CONFIGURATION" | "VERSION_NOT_FOUND";
+  constructor(code: ConfigurationSaveError["code"], message: string) {
+    super(message);
+    this.name = "ConfigurationSaveError";
+    this.code = code;
+  }
+}
+
+/** The shell fields the workbench saves with its configuration document. */
+export type ConfigurationShellInput = Omit<QuestionWriteInput, "configuration"> & { archived?: boolean };
+
+export interface SaveConfigurationInput {
+  shell: ConfigurationShellInput;
+  /** Raw document from the browser; normalised and validated here. */
+  configuration: unknown;
+}
+
+/**
+ * Converts the seeded developer material into the database configuration
+ * document. The migration preserves every effective input — harness, test cases,
+ * Reference Answers, Reference Conversation, materials, agent identity and
+ * budgets — so the committed provider fixtures and the offline acceptance
+ * journey keep replaying the same instrument (user story 52/62).
+ */
+export function configurationFromDeveloperMaterial(
+  question: { type: QuestionRecord["type"]; materials: string },
+  material: DeveloperMaterial,
+): QuestionConfigurationDocument {
+  const type = question.type;
+  const referenceConversation: ConfigurationReferenceConversation | null =
+    type === "conversation" && material.goldenScript
+      ? {
+          turns: material.goldenScript.turns.map((turn) => ({
+            input: turn.input,
+            ...(turn.label ? { label: turn.label } : {}),
+          })),
+          submission: material.goldenScript.expectations.submission ?? "",
+        }
+      : null;
+  return {
+    harness: material.harness,
+    agent: { ...material.manifest.agent },
+    budgets: {
+      tokenBudget: material.manifest.tokenBudget,
+      executionBudgetMs: material.manifest.executionBudgetMs,
+    },
+    materials:
+      type === "conversation" ? question.materials.trim() || material.manifest.testCases[0]?.input || "" : "",
+    testCases:
+      type === "open_ended"
+        ? material.manifest.testCases.map((testCase, index) => ({
+            id: testCase.id,
+            label: testCase.label,
+            input: testCase.input,
+            referenceAnswer: testCase.goldenAnswer,
+            isLiveCase: index === 0,
+          }))
+        : [],
+    referenceConversation,
+  };
+}
+
+/** Normalises a workbench save into the document the repository persists. */
+function resolveConfigurationDocument(
+  question: QuestionRecord,
+  shell: ConfigurationShellInput,
+  raw: unknown,
+): QuestionConfigurationDocument | null {
+  if (shell.type === "multiple_choice") return null;
+  // A type change clears incompatible configuration behind the confirmation the
+  // UI shows: restored defaults are the only honest state for the new type.
+  if (shell.type !== question.type) return defaultConfigurationFor(shell.type, shell.fields);
+  const candidate = raw ?? question.configuration;
+  const normalised = normaliseQuestionConfiguration(candidate, { type: shell.type, fields: shell.fields });
+  if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
+  return normalised.value;
+}
+
+/**
+ * Saves the workbench: shell fields plus the configuration document, atomically.
+ * The repository appends an immutable version when an instrument input changed;
+ * display-metadata-only saves update the Question without a version or a Ready
+ * drop (user stories 27, 29, 36).
+ */
+export async function saveQuestionConfiguration(
+  organizationId: number,
+  key: string,
+  actor: ConfigurationActor,
+  input: SaveConfigurationInput,
+): Promise<QuestionRecord> {
+  const existing = await getQuestionByKey(organizationId, key);
+  if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
+  const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  return updateQuestion(
+    organizationId,
+    key,
+    {
+      ...input.shell,
+      configuration,
+    },
+    { actor },
+  );
+}
+
+/** Rollback: restores an old snapshot as a **new** version and therefore revalidates. */
+export async function rollbackQuestionConfiguration(
+  organizationId: number,
+  questionId: number,
+  version: number,
+  actor: ConfigurationActor,
+): Promise<QuestionRecord> {
+  const question = await getQuestionById(organizationId, questionId);
+  if (!question) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
+  const versions = await listQuestionConfigurations(organizationId, questionId);
+  const target = versions.find((entry) => entry.version === version);
+  if (!target) throw new ConfigurationSaveError("VERSION_NOT_FOUND", `Configuration version ${version} not found.`);
+  const snapshot = target.snapshot;
+  const restored = await updateQuestion(
+    organizationId,
+    question.key,
+    {
+      functionId: question.functionId,
+      title: question.title,
+      type: snapshot.shell.type,
+      statement: snapshot.shell.statement,
+      materials: snapshot.shell.materials,
+      desiredAnswer: question.desiredAnswer,
+      timeLimitSeconds: snapshot.shell.timeLimitSeconds,
+      nRuns: snapshot.shell.nRuns,
+      dimensionWeights: snapshot.shell.dimensionWeights,
+      capabilities: snapshot.shell.capabilities,
+      maxAttempts: snapshot.shell.maxAttempts,
+      attemptAggregation: snapshot.shell.attemptAggregation,
+      fields: snapshot.shell.fields,
+      options: snapshot.shell.options.map((option) => ({
+        label: option.label,
+        text: option.text,
+        isCorrect: option.isCorrect,
+      })),
+      configuration: snapshot.configuration,
+    },
+    { actor, forceVersion: true },
+  );
+  return restored;
+}
+
+/** The history payload the workbench and the register read. */
+export async function configurationHistory(organizationId: number, questionId: number) {
+  return listQuestionConfigurations(organizationId, questionId);
+}
+
+/** One row of the workbench history: cheap metadata, not the whole snapshot. */
+export interface ConfigurationVersionSummary {
+  version: number;
+  actorName: string;
+  actorUserId: number | null;
+  createdAt: string;
+  configHash: string;
+  harnessHash: string;
+  materialHash: string;
+  modelId: string;
+  /** True for the version the Question currently resolves. */
+  current: boolean;
+}
+
+/** Everything the config workbench needs to render, in one server-side read. */
+export interface ConfigurationWorkbench {
+  question: {
+    id: number;
+    key: string;
+    title: string;
+    type: QuestionRecord["type"];
+    functionId: number;
+    functionName: string;
+    statement: string;
+    materials: string;
+    desiredAnswer: string;
+    timeLimitSeconds: number;
+    nRuns: number;
+    dimensionWeights: QuestionRecord["dimensionWeights"];
+    capabilities: QuestionRecord["capabilities"];
+    maxAttempts: number;
+    attemptAggregation: QuestionRecord["attemptAggregation"];
+    archived: boolean;
+    fields: QuestionRecord["fields"];
+    options: QuestionRecord["options"];
+    configuration: QuestionConfigurationDocument | null;
+    configurationVersion: number | null;
+  };
+  readiness: Readiness;
+  validation: ValidationRecord | null;
+  latestRun: ValidationRecord | null;
+  previousValidation: ValidationRecord | null;
+  referenceScore: number | null;
+  drift: ReturnType<typeof referenceDrift>;
+  versions: ConfigurationVersionSummary[];
+}
+
+/** Assembles the workbench read model for one Question, Organization-scoped. */
+export async function buildConfigurationWorkbench(
+  organizationId: number,
+  key: string,
+): Promise<ConfigurationWorkbench | null> {
+  const question = await getQuestionByKey(organizationId, key);
+  if (!question) return null;
+  const [validation, latestRun, versions] = await Promise.all([
+    getLatestValidation(organizationId, question.id),
+    getLatestValidationRun(organizationId, question.id),
+    listQuestionConfigurations(organizationId, question.id),
+  ]);
+  const previousValidation = validation
+    ? await getPreviousValidationAtFingerprint(organizationId, validation)
+    : null;
+  return {
+    question: {
+      id: question.id,
+      key: question.key,
+      title: question.title,
+      type: question.type,
+      functionId: question.functionId,
+      functionName: question.functionName,
+      statement: question.statement,
+      materials: question.materials,
+      desiredAnswer: question.desiredAnswer,
+      timeLimitSeconds: question.timeLimitSeconds,
+      nRuns: question.nRuns,
+      dimensionWeights: question.dimensionWeights,
+      capabilities: question.capabilities,
+      maxAttempts: question.maxAttempts,
+      attemptAggregation: question.attemptAggregation,
+      archived: question.archived,
+      fields: question.fields,
+      options: question.options,
+      configuration: question.configuration,
+      configurationVersion: question.configurationVersion,
+    },
+    readiness: checkReadiness(question, validation),
+    validation,
+    latestRun,
+    previousValidation,
+    referenceScore: referenceScoreOfValidation(validation),
+    drift: validation ? referenceDrift(validation, previousValidation) : null,
+    versions: versions.map((entry) => ({
+      version: entry.version,
+      actorName: entry.actorName,
+      actorUserId: entry.actorUserId,
+      createdAt: entry.createdAt,
+      configHash: entry.configHash,
+      harnessHash: entry.harnessHash,
+      materialHash: entry.materialHash,
+      modelId: entry.modelId,
+      current: entry.version === question.configurationVersion,
+    })),
+  };
+}

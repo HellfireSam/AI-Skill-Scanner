@@ -20,11 +20,9 @@ export const defaultAgentRunner: AgentRunner = (args) =>
 export const defaultConversationAgentRunner: ConversationAgentRunner = (args) => {
   const last = args.messages[args.messages.length - 1];
   const history = args.messages.slice(0, -1);
-  // Admin-authored materials are the live Question content; the developer Test
-  // Case input is the fallback for seeded/pre-#20 Questions.
-  const materials = args.question.materials.trim()
-    ? args.question.materials
-    : args.material.manifest.testCases[0]?.input ?? "";
+  // The configuration document's Materials are the live Question content; the
+  // manifest's synthetic live case is the resolved fallback.
+  const materials = args.material.manifest.testCases[0]?.input ?? args.question.materials;
   return runHarnessAgent({
     harness: args.material.harness,
     // A Conversation harness always has its own system prompt; the examinee's

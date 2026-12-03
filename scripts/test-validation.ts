@@ -450,7 +450,15 @@ async function main(): Promise<void> {
     assert(settled?.results.every((result) => Boolean(result.model)) === true, "the provider model string is recorded per case");
     assert(settled?.harnessVersion === material.harness.version, "the run stores the Harness Profile version");
     assert(settled?.modelId === material.harness.model.id, "the run stores the model string");
-    assert(settled?.configHash.length === 64 && settled?.materialHash === material.materialHash, "the run stores both hashes");
+    assert(
+      settled?.configHash.length === 64 && settled?.materialHash === financeQuestion.material?.materialHash,
+      "the run stores the configuration and material hashes",
+    );
+    assert(
+      settled?.configurationVersion === financeQuestion.configurationVersion &&
+        settled?.harnessHash === financeQuestion.material?.harnessHash,
+      "the run stores the configuration version and harness hash",
+    );
     const readyAfter = checkReadiness(financeQuestion, await getLatestValidation(organizationId, financeQuestion.id));
     assert(readyAfter.status === "ready", "the passed queued Validation makes the Question Ready");
 

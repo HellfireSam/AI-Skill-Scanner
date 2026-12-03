@@ -457,9 +457,10 @@ async function main(): Promise<void> {
     { text: "The renewal is at risk; register the contract and rebuild executive coverage." },
     { clock: revalidatingClock.clock },
   );
-  // A configuration change invalidates Validation and drops the Question out of Ready.
+  // An instrument change invalidates Validation and drops the Question out of
+  // Ready (display metadata edits deliberately do not).
   await updateQuestion(organizationId, conversationQuestion.key, {
-    title: "Northwind renewal client brief (revalidated)",
+    statement: `${conversationQuestion.statement} (revalidated)`,
   });
   try {
     const revalidatingWorkspace = await buildEmployeeWorkspace(revalidatingEmployee);

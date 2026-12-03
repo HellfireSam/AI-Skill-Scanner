@@ -9,9 +9,9 @@
  * (`n_runs` 1–5, positive time limit).
  *
  * Tenancy is part of the data model: every root record carries an
- * `organization_id`, and `functions`/`employees` are unique per Organization
- * rather than globally. `Question.key` stays globally unique because it is the
- * link to the developer-owned material for that key (see CONTEXT.md).
+ * `organization_id`, and `functions`/`employees`/`questions.key` are unique per
+ * Organization rather than globally. `Question.key` is a plain per-Organization
+ * identifier (ADR-0026); it is no longer a link to a runtime directory.
  * Sessions, Events and scoring extensions arrive with their own migrations in
  * later tickets; do not add them here.
  *
@@ -150,7 +150,7 @@ export const questions = pgTable(
     organizationId: integer("organization_id")
       .notNull()
       .references(() => organizations.id),
-    key: text("key").notNull().unique(),
+    key: text("key").notNull(),
     functionId: integer("function_id")
       .notNull()
       .references(() => functions.id),
@@ -179,6 +179,7 @@ export const questions = pgTable(
     check("questions_max_attempts_check", sql`${table.maxAttempts} between 1 and 5`),
     check("questions_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
+    uniqueIndex("questions_org_key_unique").on(table.organizationId, table.key),
     index("idx_questions_function").on(table.functionId),
     index("idx_questions_organization").on(table.organizationId),
   ],
@@ -233,11 +234,20 @@ export const validations = pgTable(
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id, { onDelete: "cascade" }),
+    /** The Admin who triggered this run; the Demo seed for offline certificates. */
+    actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorName: text("actor_name"),
     configHash: text("config_hash").notNull(),
     pipelineHash: text("pipeline_hash").notNull(),
     /** Harness Profile version and the model string the run requested (ADR-0013). */
     harnessVersion: integer("harness_version"),
     modelId: text("model_id"),
+    /**
+     * The immutable configuration version and harness hash the run executed
+     * (ADR-0026). Ready drops when either moves.
+     */
+    configurationVersion: integer("configuration_version"),
+    harnessHash: text("harness_hash"),
     /**
      * One row per validation run: `queued` when the admin triggers it,
      * `running` while the worker executes it, then `passed` or `failed`.
@@ -269,6 +279,46 @@ export const validations = pgTable(
 );
 
 /**
+ * Immutable per-Question configuration versions (ADR-0026).
+ *
+ * Every save that changes an instrument input appends one row with the actor, the
+ * full snapshot (instrument shell + configuration document) and the hashes the
+ * runtime resolves. Display metadata edits do not create a version. Rollback
+ * appends a new version from an old snapshot rather than rewriting history, so
+ * every stored Attempt and Validation stays explainable against the version it
+ * ran.
+ */
+export const questionConfigurations = pgTable(
+  "question_configurations",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    /** The admin who saved this version; null for the seed migration. */
+    actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorName: text("actor_name").notNull(),
+    /** JSON QuestionConfigurationSnapshot: instrument shell + configuration document. */
+    snapshotJson: text("snapshot_json").notNull(),
+    configHash: text("config_hash").notNull(),
+    harnessHash: text("harness_hash").notNull(),
+    materialHash: text("material_hash").notNull(),
+    modelId: text("model_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("question_configurations_version_check", sql`${table.version} > 0`),
+    uniqueIndex("question_configurations_question_version_unique").on(table.questionId, table.version),
+    index("idx_question_configurations_question").on(table.questionId),
+    index("idx_question_configurations_organization").on(table.organizationId),
+  ],
+);
+
+/**
  * Session Engine projections and the authoritative Event log (ADR-0008).
  *
  * A Session is one run at a Question; a Turn is one examinee input (the tree is
@@ -296,6 +346,12 @@ export const sessions = pgTable(
     configHash: text("config_hash").notNull().default(""),
     materialHash: text("material_hash"),
     modelId: text("model_id"),
+    /** Provenance snapshotted at start (ADR-0026): the configuration the Session ran. */
+    configurationVersion: integer("configuration_version"),
+    harnessHash: text("harness_hash"),
+    /** The effective Conversation system prompt and the live Test Case it saw. */
+    effectivePrompt: text("effective_prompt"),
+    liveTestCaseId: text("live_test_case_id"),
     /** Developer-material budgets snapshotted at start, used to score fairly later. */
     tokenBudget: integer("token_budget"),
     executionBudgetMs: integer("execution_budget_ms"),
@@ -433,6 +489,11 @@ export const attempts = pgTable(
     agentOutput: text("agent_output"),
     /** Null while an Open-Ended Attempt is still in `scoring`. */
     resultJson: text("result_json"),
+    /** Provenance the Attempt ran (ADR-0026): configuration version and harness hash. */
+    configurationVersion: integer("configuration_version"),
+    harnessHash: text("harness_hash"),
+    effectivePrompt: text("effective_prompt"),
+    liveTestCaseId: text("live_test_case_id"),
     /**
      * Frozen evidence contract for a Conversation Attempt (unscored in the pilot):
      * active path, per-Turn usage/latency, tool calls, Artifacts, guardrail
@@ -516,6 +577,7 @@ export type QuestionRow = typeof questions.$inferSelect;
 export type McOptionRow = typeof mcOptions.$inferSelect;
 export type RubricFieldRow = typeof rubricFields.$inferSelect;
 export type ValidationRow = typeof validations.$inferSelect;
+export type QuestionConfigurationRow = typeof questionConfigurations.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;

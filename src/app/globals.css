@@ -559,6 +559,19 @@
     @apply mb-1 block font-mono text-[11px] uppercase tracking-[0.09em] text-muted;
   }
 
+  /* config workbench mode strip ------------------------------------ */
+  .mode-strip {
+    @apply flex w-full overflow-x-auto border-b border-rule bg-plate;
+  }
+
+  .mode-tab {
+    @apply shrink-0 border-b-2 border-transparent px-4 py-3 font-mono text-[11px] uppercase tracking-[0.09em] text-muted transition-colors hover:text-ink;
+  }
+
+  .mode-tab[aria-selected="true"] {
+    @apply border-measure text-ink;
+  }
+
   /* code and data -------------------------------------------------- */
   .mono-block {
     @apply overflow-auto whitespace-pre-wrap break-words border border-rule bg-paper p-3 font-mono text-[12px] leading-relaxed text-graphite;

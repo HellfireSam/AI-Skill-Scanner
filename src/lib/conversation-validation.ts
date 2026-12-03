@@ -1,5 +1,5 @@
 /**
- * Conversation Ready: replay the developer-owned Golden Script through the
+ * Conversation Ready: replay the configured Reference Conversation through the
  * Harness Profile and check its declared expectations.
  *
  * The replay is deliberately about behaviour within limits, never exact model
@@ -12,7 +12,6 @@
  */
 
 import type { ConversationAgentRunner } from "./engine/ports";
-import { computeConfigHash } from "./repository";
 import type {
   DeveloperMaterial,
   QuestionRecord,
@@ -141,10 +140,12 @@ export async function evaluateConversationGoldenScript(
   return {
     passed,
     results,
-    configHash: computeConfigHash(question),
+    configHash: question.configHash,
     materialHash: material.materialHash,
     harnessVersion: material.harness.version,
     modelId: material.harness.model.id,
+    configurationVersion: question.configurationVersion,
+    harnessHash: material.harnessHash,
     error: blockedReason,
     expectations,
   };

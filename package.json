@@ -27,6 +27,7 @@
     "test:db": "tsx scripts/test-db.ts",
     "test:persistence": "tsx scripts/test-persistence.ts",
     "test:operator-console": "tsx scripts/test-operator-console.ts",
+    "test:configuration": "tsx scripts/test-configuration.ts",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:transcript": "tsx scripts/test-transcript.ts",
     "test:submission": "tsx scripts/test-submission.ts",

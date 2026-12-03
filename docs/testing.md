@@ -570,6 +570,31 @@ Auth.js cookie, no provider key, network, Python or sleeping):
 The suite needs Postgres but no provider key, network or Python. The G4 HTTP-boundary
 suite extends this seam with CSRF, rate limiting and per-route checks (#25).
 
+## Operator console and database-backed configuration
+
+`npm run test:operator-console` (real Postgres plus pure environment cases) proves the
+`OPERATOR_CONSOLE_ENABLED` deployment flag is off by default, the read-only Platform record
+reports secrets only as configured/not configured and never contains a value, and the
+read-only Configuration Register shows one row per Question with its effective model,
+limits, budgets, Test Case count, readiness, certificate state and Reference Score, filters
+by Function and readiness, and never leaks another tenant's Question. The G4 suite
+(`npm run test:security`) covers the register/Platform/workbench routes' authentication,
+Admin role, Organization scope (cross-tenant 404s), CSRF and rate-limit contract and the
+404-when-the-flag-is-off behaviour.
+
+`npm run test:configuration` (real Postgres) proves the database is the source of truth:
+the seeded repository material migrates byte-identically into configuration version 1 with
+the Demo seed actor; the runtime resolves the harness, Test Cases, Reference Answers and
+Reference Conversation from the database; an instrument save appends an immutable version
+with the acting Admin and drops Ready until revalidation, while a title/Function/Desired
+Answer edit appends nothing and keeps the certificate; an unapproved model, an unknown
+template variable and an Open-Ended harness system prompt are rejected at save; a type
+change clears incompatible configuration; a new Question can be created, given a Test Case
+and Reference Answer, and configured with no `questions/<key>/` directory; rollback restores
+a snapshot as a **new** version and requires revalidation, keeping history linear; and the
+HTTP workbench read/save/rollback routes enforce the flag, Admin role and Organization
+scope.
+
 ## G5 — Playwright acceptance journey
 
 ```bash
@@ -593,14 +618,16 @@ The journey covers:
 - **admin login** and a persisted **Preview Run** of the seeded Conversation (streamed
   harness replies, `Preview · not recorded as an Attempt`), exercising the same Examinee
   View an employee uses;
-- an **admin configuration edit** (time limit) that changes the config hash and drops the
-  Question out of **Ready** with the reason shown in the Config View;
+- an **admin configuration edit** in the four-tab workbench (time limit) that changes the
+  config hash and drops the Question out of **Ready** with the reason shown;
+- an **admin rollback** to the previous configuration version, which still requires
+  revalidation, followed by a **Save & validate** replay restoring Ready;
 - an **employee account created through the bounded invite flow** (admin creates the
   account, the invite link is redeemed out of band, then login) and the **Ready list**;
 - a **not-Ready Question being unavailable**: absent from the Ready list and refused by
   direct link while the gate is stale;
-- the **admin Golden Script replay** (queued `validation.run` job through the same harness
-  as live Turns) settling `passed` and restoring **Ready**;
+- the **Save & validate replay** (queued `validation.run` job through the same harness as
+  live Turns) settling `passed` and restoring **Ready**;
 - the **Conversation**: start, streamed replies, a branch by editing an earlier Turn
   (retained sibling, moved active path, `Branched`/`Active path` shown), then continuing on
   the active path only;

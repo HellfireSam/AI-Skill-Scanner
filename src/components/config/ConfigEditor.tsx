@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
+import { triggerValidation } from "@/lib/validation-trigger";
+import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
@@ -16,9 +18,13 @@ import {
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
+  type ConfigurationReferenceTurn,
+  type ConfigurationTestCase,
+  type HarnessLimits,
   type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
+import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
@@ -38,34 +44,23 @@ interface EditableOption {
   isCorrect: boolean;
 }
 
+type WorkbenchTab = "question" | "assessment" | "agent" | "validation";
+
+interface EditableTestCase {
+  id: string;
+  label: string;
+  input: string;
+  referenceAnswer: string;
+  isLiveCase: boolean;
+}
+
+interface EditableTurn extends ConfigurationReferenceTurn {}
+
 interface Props {
-  question: {
-    key: string;
-    title: string;
-    type: QuestionType;
-    functionId: number;
-    statement: string;
-    materials: string;
-    desiredAnswer: string;
-    timeLimitSeconds: number;
-    nRuns: number;
-    dimensionWeights: DimensionWeights;
-    capabilities: QuestionCapabilities;
-    maxAttempts: number;
-    attemptAggregation: AttemptAggregation;
-    archived: boolean;
-    fields: {
-      key: string;
-      label: string;
-      description: string;
-      kind: FieldKind;
-      target: number;
-      weight: number;
-      dimension: FieldDimension;
-    }[];
-    options: { id: number; label: string; text: string; isCorrect: boolean }[];
-  };
+  workbench: ConfigurationWorkbench;
   functions: { id: number; slug: string; name: string }[];
+  /** Deployment allowlist; the Agent tab may only choose from these models. */
+  approvedModels: string[];
 }
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
@@ -82,13 +77,15 @@ function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
 }
 
-export function ConfigEditor({ question, functions }: Props) {
+export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
   const router = useRouter();
+  const question = workbench.question;
+  const configuration = question.configuration;
   const [title, setTitle] = useState(question.title);
   const [functionId, setFunctionId] = useState(question.functionId);
   const [type, setType] = useState<QuestionType>(question.type);
   const [statement, setStatement] = useState(question.statement);
-  const [materials, setMaterials] = useState(question.materials);
+  const [materials, setMaterials] = useState(configuration?.materials ?? question.materials);
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
@@ -114,6 +111,46 @@ export function ConfigEditor({ question, functions }: Props) {
   );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const initialTab: WorkbenchTab =
+    question.type === "multiple_choice" ? "assessment" : "question";
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>(initialTab);
+  const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
+  const [temperature, setTemperature] = useState(String(configuration?.harness.model.temperature ?? 0));
+  const [maxTokens, setMaxTokens] = useState(String(configuration?.harness.model.maxTokens ?? 1200));
+  const [topP, setTopP] = useState(
+    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP),
+  );
+  const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
+  const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
+  const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
+  const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
+  const [tokenBudget, setTokenBudget] = useState(String(configuration?.budgets.tokenBudget ?? 10000));
+  const [executionBudgetSeconds, setExecutionBudgetSeconds] = useState(
+    String(Math.round((configuration?.budgets.executionBudgetMs ?? 15000) / 1000)),
+  );
+  const [limits, setLimits] = useState<HarnessLimits>({
+    maxTurns: configuration?.harness.limits.maxTurns ?? HARNESS_LIMIT_DEFAULTS.maxTurns,
+    maxTokensPerTurn: configuration?.harness.limits.maxTokensPerTurn ?? 1200,
+    maxSessionTokens: configuration?.harness.limits.maxSessionTokens ?? HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    maxFileBytes: configuration?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes,
+    maxSteps: configuration?.harness.limits.maxSteps ?? HARNESS_LIMIT_DEFAULTS.maxSteps,
+    maxOutputChars: configuration?.harness.limits.maxOutputChars ?? HARNESS_LIMIT_DEFAULTS.maxOutputChars,
+    maxTurnInputChars: configuration?.harness.limits.maxTurnInputChars ?? HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
+    maxSubmissionChars: configuration?.harness.limits.maxSubmissionChars ?? HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
+    maxFilesPerSubmission:
+      configuration?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+  });
+  const [showLimits, setShowLimits] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [testCases, setTestCases] = useState<EditableTestCase[]>(
+    (configuration?.testCases ?? []).map((testCase) => ({ ...testCase })),
+  );
+  const [referenceTurns, setReferenceTurns] = useState<EditableTurn[]>(
+    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ ...turn })),
+  );
+  const [referenceSubmission, setReferenceSubmission] = useState(
+    configuration?.referenceConversation?.submission ?? "",
+  );
 
   const applicable = applicableDimensions(type);
   const weightSum = useMemo(
@@ -122,9 +159,29 @@ export function ConfigEditor({ question, functions }: Props) {
   );
   const typeChanged = type !== question.type;
   const correctCount = options.filter((option) => option.isCorrect).length;
+  const tabs: { id: WorkbenchTab; label: string }[] = [
+    { id: "question", label: "Question" },
+    ...(type === "conversation" ? [] : [{ id: "assessment" as const, label: "Assessment" }]),
+    ...(type === "multiple_choice" ? [] : [{ id: "agent" as const, label: "Agent" }]),
+    ...(type === "multiple_choice" ? [] : [{ id: "validation" as const, label: "Validation" }]),
+  ];
+  const currentTab: WorkbenchTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : tabs[0].id;
 
   const changeType = (next: QuestionType) => {
     if (next === type) return;
+    const labels: Record<QuestionType, string> = {
+      open_ended: "Open-Ended Prompt",
+      multiple_choice: "Multiple Choice Selection",
+      conversation: "Conversation",
+    };
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Change this Question to ${labels[next]}? Incompatible configuration (rubric fields, Test Cases or the Reference Conversation) is cleared when you save, and the stored certificate requires revalidation.`,
+      )
+    ) {
+      return;
+    }
     setType(next);
     setWeights(defaultWeights(next));
     if (next === "open_ended" && fields.length === 0) {
@@ -178,74 +235,202 @@ export function ConfigEditor({ question, functions }: Props) {
     setOptions((current) => current.filter((_, optionIndex) => optionIndex !== index));
   };
 
-  const save = async () => {
-    setSaving(true);
-    setMessage(null);
-    const payload = {
-      title,
-      functionId,
-      type,
-      statement,
-      materials,
-      desiredAnswer,
-      timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
-      nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
-      dimensionWeights: Object.fromEntries(
-        Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
-      ),
-      fields:
+  const buildConfiguration = (): unknown => {
+    if (type === "multiple_choice") return null;
+    const templateVariables = Array.from(systemPrompt.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)).map(
+      (match) => match[1],
+    );
+    const model: {
+      id: string;
+      temperature: number;
+      maxTokens: number;
+      topP?: number;
+      reasoningEffort?: string;
+    } = {
+      id: modelId,
+      temperature: Number(temperature) || 0,
+      maxTokens: Math.max(1, Math.round(Number(maxTokens) || 1200)),
+    };
+    if (type === "conversation" && topP.trim() !== "") model.topP = Number(topP);
+    if (reasoningEffort.trim() !== "") model.reasoningEffort = reasoningEffort.trim();
+    return {
+      harness: {
+        version: configuration?.harness.version ?? 1,
+        systemPrompt: type === "conversation" ? systemPrompt : null,
+        templateVariables: type === "conversation" ? templateVariables : [],
+        model,
+        skills: configuration?.harness.skills ?? [],
+        limits,
+      },
+      agent: { name: agentName, description: agentDescription },
+      budgets: {
+        tokenBudget: Math.max(1, Math.round(Number(tokenBudget) || 10000)),
+        executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
+      },
+      materials: type === "conversation" ? materials : "",
+      testCases:
         type === "open_ended"
-          ? fields.map((field) => ({
-              key: field.key,
-              label: field.label,
-              description: field.description,
-              kind: field.kind,
-              target: Number(field.target) || 0,
-              weight: Number(field.weight) || 1,
-              dimension: field.dimension,
+          ? testCases.map((testCase, index) => ({
+              id: testCase.id.trim() || `test-case-${index + 1}`,
+              label: testCase.label,
+              input: testCase.input,
+              referenceAnswer: testCase.referenceAnswer,
+              isLiveCase: testCase.isLiveCase,
             }))
           : [],
-      options:
-        type === "multiple_choice"
-          ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
-          : undefined,
-      capabilities,
-      maxAttempts: clampMaxAttempts(Number(maxAttempts)),
-      attemptAggregation,
+      referenceConversation:
+        type === "conversation" && referenceTurns.some((turn) => turn.input.trim() !== "")
+          ? {
+              turns: referenceTurns
+                .filter((turn) => turn.input.trim() !== "")
+                .map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
+              submission: referenceSubmission,
+            }
+          : null,
     };
+  };
+
+  const buildQuestion = () => ({
+    title,
+    functionId,
+    type,
+    statement,
+    materials: type === "conversation" ? materials : "",
+    desiredAnswer,
+    timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
+    nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
+    dimensionWeights: Object.fromEntries(
+      Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
+    ),
+    fields:
+      type === "open_ended"
+        ? fields.map((field) => ({
+            key: field.key,
+            label: field.label,
+            description: field.description,
+            kind: field.kind,
+            target: Number(field.target) || 0,
+            weight: Number(field.weight) || 1,
+            dimension: field.dimension,
+          }))
+        : [],
+    options:
+      type === "multiple_choice"
+        ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
+        : undefined,
+    capabilities,
+    maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+    attemptAggregation,
+    archived: question.archived,
+  });
+
+  /** One single save seam: shell + configuration, one atomic request. */
+  const persist = async (): Promise<boolean> => {
+    setSaving(true);
+    setMessage(null);
     try {
-      const response = await fetch(`/api/questions/${question.key}`, {
-        method: "PATCH",
+      const response = await fetch(`/api/admin/questions/${encodeURIComponent(question.key)}/configuration`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ question: buildQuestion(), configuration: buildConfiguration() }),
       });
-      const data = (await response.json()) as { ok: boolean; error?: string };
+      const data = (await response.json()) as { ok: boolean; error?: string; question?: { configurationVersion?: number } };
       if (!response.ok || !data.ok) {
         setMessage({ kind: "error", text: data.error ?? "Could not save." });
-      } else {
-        setMessage({
-          kind: "ok",
-          text: typeChanged
-            ? "Saved. The question type changed, so the scoring configuration was reset and the stored validation is now stale — replay validation to restore Ready."
-            : "Saved. If scoring or capability configuration changed, the stored validation is now stale — replay validation to restore Ready. Attempt Policy changes do not invalidate it.",
-        });
-        router.refresh();
+        return false;
       }
+      setMessage({
+        kind: "ok",
+        text: typeChanged
+          ? "Saved. The question type changed, so incompatible configuration was cleared and the stored certificate is stale — validate to restore Ready."
+          : "Saved. An instrument change appends a configuration version and drops Ready until it is validated; display-only edits keep the certificate.",
+      });
+      return true;
     } catch (error) {
       setMessage({ kind: "error", text: (error as Error).message });
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  const save = async () => {
+    if (await persist()) router.refresh();
+  };
+
+  const saveAndValidate = async () => {
+    if (!(await persist())) return;
+    const result = await triggerValidation(question.key);
+    if (result.kind === "error") {
+      setMessage({ kind: "error", text: result.message });
+      return;
+    }
+    setMessage({
+      kind: "ok",
+      text:
+        result.kind === "queued"
+          ? "Saved and queued. The worker is replaying the current configuration; Ready returns when the certificate settles."
+          : "Saved. A validation run was already queued for this Question.",
+    });
+    router.refresh();
+  };
+
   const saveButton = (
-    <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving}>
-      {saving ? "Saving…" : "Save changes"}
-    </button>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-secondary" onClick={() => void save()} disabled={saving}>
+        {saving ? "Saving…" : "Save"}
+      </button>
+      <button type="button" className="btn btn-primary" onClick={() => void saveAndValidate()} disabled={saving}>
+        {saving ? "Saving…" : "Save & validate"}
+      </button>
+    </div>
   );
+
+  const updateTestCase = (index: number, patch: Partial<EditableTestCase>) => {
+    setTestCases((current) => current.map((testCase, i) => (i === index ? { ...testCase, ...patch } : testCase)));
+  };
+  const addTestCase = () => {
+    const index = testCases.length + 1;
+    setTestCases((current) => [
+      ...current,
+      { id: `test-case-${index}`, label: `Test Case ${index}`, input: "", referenceAnswer: "", isLiveCase: current.length === 0 },
+    ]);
+  };
+  const removeTestCase = (index: number) => {
+    setTestCases((current) => {
+      const next = current.filter((_, i) => i !== index);
+      if (next.length > 0 && !next.some((testCase) => testCase.isLiveCase)) next[0] = { ...next[0], isLiveCase: true };
+      return next;
+    });
+  };
+  const updateTurn = (index: number, patch: Partial<EditableTurn>) => {
+    setReferenceTurns((current) => current.map((turn, i) => (i === index ? { ...turn, ...patch } : turn)));
+  };
+  const addTurn = () => {
+    setReferenceTurns((current) => [...current, { input: "" }]);
+  };
+  const removeTurn = (index: number) => {
+    setReferenceTurns((current) => current.filter((_, i) => i !== index));
+  };
 
   return (
     <div className="min-w-0 space-y-6">
+      <div className="mode-strip" role="tablist" aria-label="Configuration sections">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={currentTab === tab.id}
+            className="mode-tab"
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
           <SectionHeading
@@ -360,6 +545,23 @@ export function ConfigEditor({ question, functions }: Props) {
               onChange={(event) => setStatement(event.target.value)}
             />
           </div>
+          {type === "conversation" ? (
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="materials">
+                Materials — supplied to the Agent Under Test
+              </label>
+              <p className="hint mb-1.5">
+                Conversation only. This is the background the agent receives with the statement; an Open-Ended Prompt gets
+                the selected Test Case input instead.
+              </p>
+              <textarea
+                id="materials"
+                className="textarea min-h-[160px] font-mono text-[12.5px]"
+                value={materials}
+                onChange={(event) => setMaterials(event.target.value)}
+              />
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
             <label className="label" htmlFor="desired">
               Desired answer — worked example
@@ -380,8 +582,9 @@ export function ConfigEditor({ question, functions }: Props) {
           </p>
         </div>
       </section>
+      ) : null}
 
-      {applicable.length > 0 ? (
+      {currentTab === "assessment" && applicable.length > 0 ? (
       <section className="plate scroll-mt-20" id="weights">
         <div className="plate-head">
           <SectionHeading
@@ -431,7 +634,7 @@ export function ConfigEditor({ question, functions }: Props) {
       </section>
       ) : null}
 
-      {type === "open_ended" ? (
+      {currentTab === "assessment" && type === "open_ended" ? (
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
             <SectionHeading
@@ -536,7 +739,7 @@ export function ConfigEditor({ question, functions }: Props) {
             ))}
           </div>
         </section>
-      ) : type === "multiple_choice" ? (
+      ) : currentTab === "assessment" && type === "multiple_choice" ? (
         <section className="plate scroll-mt-20" id="answer-options">
           <div className="plate-head">
             <SectionHeading
@@ -604,7 +807,7 @@ export function ConfigEditor({ question, functions }: Props) {
         </section>
       ) : null}
 
-      {type === "conversation" ? (
+      {currentTab === "question" && type === "conversation" ? (
         <section className="plate scroll-mt-20" id="capabilities">
           <div className="plate-head">
             <SectionHeading
@@ -676,6 +879,7 @@ export function ConfigEditor({ question, functions }: Props) {
         </section>
       ) : null}
 
+      {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
           <SectionHeading
@@ -729,6 +933,446 @@ export function ConfigEditor({ question, functions }: Props) {
           </div>
         </div>
       </section>
+      ) : null}
+
+      {currentTab === "agent" && type !== "multiple_choice" ? (
+        <div className="space-y-6">
+          <section className="plate scroll-mt-20" id="agent">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Form 03"
+                title="Agent configuration"
+                subtitle="How the Agent Under Test runs: the approved model, sampling, agent identity and the budgets scoring is measured against."
+              />
+              <Stamp tone="neutral">{modelId}</Stamp>
+            </div>
+            <div className="plate-body grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="agent-model">
+                  Model
+                </label>
+                <select
+                  id="agent-model"
+                  className="select"
+                  value={modelId}
+                  onChange={(event) => setModelId(event.target.value)}
+                >
+                  {approvedModels.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+                <p className="hint">Only models on the deployment allowlist are accepted on save.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="agent-temperature">
+                  Temperature
+                </label>
+                <input
+                  id="agent-temperature"
+                  type="number"
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  className="input"
+                  value={temperature}
+                  onChange={(event) => setTemperature(event.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="agent-max-tokens">
+                  Max output tokens
+                </label>
+                <input
+                  id="agent-max-tokens"
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="input"
+                  value={maxTokens}
+                  onChange={(event) => setMaxTokens(event.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="agent-name">
+                  Agent display name
+                </label>
+                <input
+                  id="agent-name"
+                  className="input"
+                  value={agentName}
+                  onChange={(event) => setAgentName(event.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="agent-description">
+                  Agent description
+                </label>
+                <input
+                  id="agent-description"
+                  className="input"
+                  value={agentDescription}
+                  onChange={(event) => setAgentDescription(event.target.value)}
+                />
+              </div>
+
+              <div className="sm:col-span-2 border-t border-rule pt-4">
+                <button
+                  type="button"
+                  className="disclosure flex w-full cursor-pointer items-center justify-between text-left"
+                  onClick={() => setShowAdvanced((current) => !current)}
+                  aria-expanded={showAdvanced}
+                >
+                  <span className="text-[12.5px] font-medium text-graphite">Advanced sampling</span>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                    {showAdvanced ? "hide" : "top-p and reasoning effort"}
+                  </span>
+                </button>
+                {showAdvanced ? (
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="label" htmlFor="agent-top-p">
+                        Top-p
+                      </label>
+                      <input
+                        id="agent-top-p"
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        className="input"
+                        placeholder="provider default"
+                        value={topP}
+                        onChange={(event) => setTopP(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="agent-reasoning">
+                        Reasoning effort
+                      </label>
+                      <input
+                        id="agent-reasoning"
+                        className="input font-mono text-[12px]"
+                        placeholder="low"
+                        value={reasoningEffort}
+                        onChange={(event) => setReasoningEffort(event.target.value)}
+                      />
+                      <p className="hint">Sent to the provider for reasoning models; hidden reasoning counts against the token caps.</p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {type === "conversation" ? (
+                <div className="sm:col-span-2 border-t border-rule pt-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="label" htmlFor="agent-system-prompt">
+                      System prompt
+                    </label>
+                    <span className="stamp stamp-neutral">
+                      supported: {"{{questionContext}}"} {"{{materials}}"}
+                    </span>
+                  </div>
+                  <textarea
+                    id="agent-system-prompt"
+                    className="textarea min-h-[160px] font-mono text-[12.5px]"
+                    value={systemPrompt}
+                    onChange={(event) => setSystemPrompt(event.target.value)}
+                  />
+                  <p className="hint">
+                    Unknown {"{{variables}}"} are rejected on save. Conversation only: an Open-Ended Prompt&apos;s system
+                    role is the examinee&apos;s own prompt.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="plate scroll-mt-20" id="budgets">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Form 04"
+                title="Budgets"
+                subtitle="Token Efficiency and Execution Time are scored against these budgets, not a global default."
+              />
+            </div>
+            <div className="plate-body grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="token-budget">
+                  Token budget
+                </label>
+                <input
+                  id="token-budget"
+                  type="number"
+                  min={1}
+                  step={100}
+                  className="input"
+                  value={tokenBudget}
+                  onChange={(event) => setTokenBudget(event.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="execution-budget">
+                  Execution budget (seconds)
+                </label>
+                <input
+                  id="execution-budget"
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="input"
+                  value={executionBudgetSeconds}
+                  onChange={(event) => setExecutionBudgetSeconds(event.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="plate scroll-mt-20" id="limits">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Form 05"
+                title="Limits"
+                subtitle="The guardrails the engine enforces on every Turn and Submission."
+              />
+              <button
+                type="button"
+                className="disclosure text-[11px] uppercase tracking-[0.08em] text-muted"
+                onClick={() => setShowLimits((current) => !current)}
+                aria-expanded={showLimits}
+              >
+                {showLimits ? "Hide limits" : `${limits.maxTurns} turns · ${limits.maxSessionTokens.toLocaleString()} session tokens · edit`}
+              </button>
+            </div>
+            {showLimits ? (
+              <div className="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {(
+                  [
+                    ["maxTurns", "Max Turns"],
+                    ["maxTokensPerTurn", "Tokens per Turn"],
+                    ["maxSessionTokens", "Session tokens"],
+                    ["maxOutputChars", "Output characters"],
+                    ["maxTurnInputChars", "Turn input characters"],
+                    ["maxSubmissionChars", "Submission characters"],
+                    ["maxFileBytes", "Max file bytes"],
+                    ["maxFilesPerSubmission", "Files per Submission"],
+                    ["maxSteps", "Tool steps (reserved)"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key}>
+                    <label className="label" htmlFor={`limit-${key}`}>
+                      {label}
+                    </label>
+                    <input
+                      id={`limit-${key}`}
+                      type="number"
+                      min={1}
+                      step={1}
+                      className="input"
+                      value={limits[key]}
+                      onChange={(event) =>
+                        setLimits((current) => ({ ...current, [key]: Math.max(1, Math.round(Number(event.target.value) || 1)) }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="plate-foot">
+                <span className="margin-note">
+                  {limits.maxTurns} Turns · {limits.maxTokensPerTurn} tokens/Turn ·{" "}
+                  {limits.maxSessionTokens.toLocaleString()} session tokens · {limits.maxOutputChars} output chars
+                </span>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {currentTab === "validation" && type !== "multiple_choice" ? (
+        <div className="space-y-6">
+          {type === "open_ended" ? (
+            <section className="plate scroll-mt-20" id="test-cases">
+              <div className="plate-head">
+                <SectionHeading
+                  figure="Form 03"
+                  title="Test cases and Reference Answers"
+                  subtitle="Validation replays every Test Case's Reference Answer through the harness and judge. At least one is required before Ready."
+                />
+                <div className="flex items-center gap-2">
+                  <Stamp tone="neutral">{testCases.length} case{testCases.length === 1 ? "" : "s"}</Stamp>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={addTestCase}>
+                    Add Test Case
+                  </button>
+                </div>
+              </div>
+              {testCases.length === 0 ? (
+                <div className="empty">
+                  <div className="empty-title">No Test Cases yet</div>
+                  <div className="empty-body">
+                    Add a Test Case with its input material and Reference Answer. Without one the Question cannot be
+                    validated and stays Not Ready.
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 p-4 sm:p-5">
+                  {testCases.map((testCase, index) => (
+                    <details key={index} className="border border-rule bg-paper" open={index === 0}>
+                      <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
+                        <span className="flex items-center gap-2">
+                          <span className="text-[12px] font-medium text-graphite">
+                            {testCase.label || `Test Case ${index + 1}`}
+                          </span>
+                          {testCase.isLiveCase ? <Stamp tone="measure">Live run case</Stamp> : null}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => removeTestCase(index)}
+                        >
+                          Remove
+                        </button>
+                      </summary>
+                      <div className="grid gap-4 border-t border-rule p-3 sm:grid-cols-2">
+                        <div>
+                          <label className="label" htmlFor={`tc-label-${index}`}>
+                            Label
+                          </label>
+                          <input
+                            id={`tc-label-${index}`}
+                            className="input"
+                            value={testCase.label}
+                            onChange={(event) => updateTestCase(index, { label: event.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="label" htmlFor={`tc-id-${index}`}>
+                            Test Case id
+                          </label>
+                          <input
+                            id={`tc-id-${index}`}
+                            className="input font-mono text-[12px]"
+                            value={testCase.id}
+                            onChange={(event) => updateTestCase(index, { id: event.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="label" htmlFor={`tc-input-${index}`}>
+                            Input material
+                          </label>
+                          <textarea
+                            id={`tc-input-${index}`}
+                            className="textarea min-h-[140px] font-mono text-[12.5px]"
+                            value={testCase.input}
+                            onChange={(event) => updateTestCase(index, { input: event.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="label" htmlFor={`tc-answer-${index}`}>
+                            Reference Answer (the prompt Validation replays)
+                          </label>
+                          <p className="hint mb-1.5">
+                            A suggestive baseline, never a pass line: the replay must complete and every field must be
+                            judged.
+                          </p>
+                          <textarea
+                            id={`tc-answer-${index}`}
+                            className="textarea min-h-[140px] font-mono text-[12.5px]"
+                            value={testCase.referenceAnswer}
+                            onChange={(event) => updateTestCase(index, { referenceAnswer: event.target.value })}
+                          />
+                        </div>
+                        <label className="flex items-center gap-2 sm:col-span-2">
+                          <input
+                            type="radio"
+                            name="live-test-case"
+                            className="checkbox"
+                            checked={testCase.isLiveCase}
+                            onChange={() =>
+                              setTestCases((current) =>
+                                current.map((entry, i) => ({ ...entry, isLiveCase: i === index })),
+                              )
+                            }
+                          />
+                          <span className="text-[12.5px] text-graphite">
+                            Use this as the live-run case the examinee and the agent see
+                          </span>
+                        </label>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {type === "conversation" ? (
+            <section className="plate scroll-mt-20" id="reference-conversation">
+              <div className="plate-head">
+                <SectionHeading
+                  figure="Form 03"
+                  title="Reference Conversation"
+                  subtitle="The ordered Turn inputs and declared Submission Validation replays. Its technical expectations are derived, never edited."
+                />
+                <div className="flex items-center gap-2">
+                  <Stamp tone="neutral">{referenceTurns.length} Turn{referenceTurns.length === 1 ? "" : "s"}</Stamp>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={addTurn}>
+                    Add Turn
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-3 p-4 sm:p-5">
+                {referenceTurns.map((turn, index) => (
+                  <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
+                    <div>
+                      <label className="label" htmlFor={`turn-input-${index}`}>
+                        Turn {index + 1} examinee input
+                      </label>
+                      <textarea
+                        id={`turn-input-${index}`}
+                        className="textarea min-h-[90px] font-mono text-[12.5px]"
+                        value={turn.input}
+                        onChange={(event) => updateTurn(index, { input: event.target.value })}
+                      />
+                      <label className="label mt-2" htmlFor={`turn-label-${index}`}>
+                        Label (optional)
+                      </label>
+                      <input
+                        id={`turn-label-${index}`}
+                        className="input"
+                        value={turn.label ?? ""}
+                        onChange={(event) => updateTurn(index, { label: event.target.value })}
+                      />
+                    </div>
+                    <button type="button" className="btn btn-secondary btn-sm self-start" onClick={() => removeTurn(index)}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <div>
+                  <label className="label" htmlFor="reference-submission">
+                    Declared Submission
+                  </label>
+                  <p className="hint mb-1.5">The Submission the replay declares before finishing; required for a Conversation Attempt.</p>
+                  <textarea
+                    id="reference-submission"
+                    className="textarea min-h-[120px] font-mono text-[12.5px]"
+                    value={referenceSubmission}
+                    onChange={(event) => setReferenceSubmission(event.target.value)}
+                  />
+                </div>
+                <div className="note">
+                  <span className="note-title">Derived expectations</span>
+                  The replay must complete within the harness limits, declare the Submission above, produce no tool calls
+                  or Artifacts in the pilot, and hit no guardrail block. These are derived from this reference
+                  conversation and cannot be misconfigured by hand.
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="plate">
         <div className="plate-foot !border-t-0">

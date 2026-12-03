@@ -3,7 +3,7 @@
  *
  * Validation is admin-triggered but never runs in a request: the Config View
  * inserts a `queued` validation row and publishes a `validation.run` job. The
- * worker consumes it, marks the row `running`, replays every Golden Answer
+ * worker consumes it, marks the row `running`, replays every Reference Answer
  * through the same Harness Profile + Judging Pipeline as live scoring, then
  * settles the row `passed`/`failed` with per-case results and the hashes it
  * covered.
@@ -114,7 +114,7 @@ export async function sendValidationJobInTransaction(
 
 export type ValidationRunner = (data: ValidationJobData) => Promise<ValidationOutcome>;
 
-/** The default runner: load the Question in its Organization and replay the Golden Answers. */
+/** The default runner: load the Question in its Organization and replay the Reference Answers. */
 export function createDefaultValidationRunner(runOptions: ValidationRunOptions = {}): ValidationRunner {
   return async (data) => {
     const question = await getQuestionById(data.organizationId, data.questionId);

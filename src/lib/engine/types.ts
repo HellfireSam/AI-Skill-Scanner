@@ -88,6 +88,12 @@ export interface SessionSnapshot {
   configHash: string;
   materialHash: string | null;
   modelId: string | null;
+  /** Provenance the Session ran (ADR-0026): configuration version and harness hash. */
+  configurationVersion: number | null;
+  harnessHash: string | null;
+  /** The effective Conversation system prompt and the live Test Case the run saw. */
+  effectivePrompt: string | null;
+  liveTestCaseId: string | null;
   tokenBudget: number | null;
   executionBudgetMs: number | null;
   /** Rubric/config snapshot; judging scores against this, not the live Question. */
@@ -172,6 +178,11 @@ export interface AttemptSnapshot {
   selectedOptions: string | null;
   agentOutput: string | null;
   resultJson: string | null;
+  /** Provenance the Attempt ran (ADR-0026). */
+  configurationVersion?: number | null;
+  harnessHash?: string | null;
+  effectivePrompt?: string | null;
+  liveTestCaseId?: string | null;
   /** Frozen evidence contract for a Conversation Attempt; null for scored types. */
   evidenceJson: string | null;
   error: string | null;
@@ -294,6 +305,10 @@ export interface SessionState {
   configHash: string;
   materialHash: string | null;
   modelId: string | null;
+  configurationVersion: number | null;
+  harnessHash: string | null;
+  effectivePrompt: string | null;
+  liveTestCaseId: string | null;
   judgeStatus: JudgeStatus | null;
   judgeError: string | null;
   timeLimitSeconds: number;

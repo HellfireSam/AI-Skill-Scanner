@@ -39,7 +39,9 @@ import {
   insertValidation,
   listEmployees,
   listQuestions,
+  SEED_CONFIGURATION_ACTOR,
 } from "./repository";
+import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import { loadConversationReplays, loadFixtures, type ConversationReplayFixture } from "./fixtures";
@@ -238,8 +240,12 @@ async function seedValidations(args: {
     if (seed.type !== "open_ended" && seed.type !== "conversation") continue;
     const question = questions.get(seed.key);
     if (!question) continue;
-    const { material } = loadDeveloperMaterial(seed.key);
-    if (!material) continue; // No developer material: the Question is intentionally Not Ready.
+    const material = question.material;
+    if (!material) continue; // No configuration: the Question is intentionally Not Ready.
+    // The default configuration of an unconfigured Question has nothing to
+    // replay; it stays Not Ready and gets no invented certificate.
+    if (seed.type === "open_ended" && material.manifest.testCases.length === 0) continue;
+    if (seed.type === "conversation" && !material.goldenScript) continue;
     if (seed.type === "conversation") {
       // The offline demo replays the Golden Script through the committed recorded
       // Conversation replay fixture; no network, key or token spend. If no fixture
@@ -251,10 +257,14 @@ async function seedValidations(args: {
       });
       await insertValidation(organizationId, {
         questionId: question.id,
+        actorUserId: SEED_CONFIGURATION_ACTOR.userId,
+        actorName: SEED_CONFIGURATION_ACTOR.name,
         configHash: outcome.configHash,
         materialHash: outcome.materialHash,
         harnessVersion: outcome.harnessVersion,
         modelId: outcome.modelId,
+        configurationVersion: outcome.configurationVersion,
+        harnessHash: outcome.harnessHash,
         passed: outcome.passed,
         results: outcome.results,
         error: outcome.error ?? null,
@@ -265,7 +275,10 @@ async function seedValidations(args: {
     }
     const fixture = fixtures.find((entry) => entry.questionKey === seed.key);
     if (!fixture) throw new Error(`No recorded Validation fixture for ${seed.key}.`);
-    await validateQuestionPipeline(organizationId, question, createRecordedValidationSeams(material, fixture));
+    await validateQuestionPipeline(organizationId, question, {
+      ...createRecordedValidationSeams(material, fixture),
+      actor: SEED_CONFIGURATION_ACTOR,
+    });
     count += 1;
   }
   return count;
@@ -434,20 +447,35 @@ export async function seedDemoData(): Promise<SeedSummary> {
   for (const seed of SEED_QUESTIONS) {
     const functionId = functionIds.get(seed.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${seed.functionSlug}`);
-    const record = await createQuestion(organization.id, {
-      key: seed.key,
-      functionId,
-      title: seed.title,
-      type: seed.type,
-      statement: seed.statement,
-      desiredAnswer: seed.desiredAnswer,
-      timeLimitSeconds: seed.timeLimitSeconds,
-      nRuns: seed.nRuns ?? 1,
-      dimensionWeights: seed.dimensionWeights ?? defaultWeights(seed.type),
-      capabilities: seed.capabilities,
-      fields: seed.fields.map((field, index) => ({ ...field, sortOrder: index })),
-      options: seed.options,
-    });
+    const fields = seed.fields.map((field, index) => ({ ...field, sortOrder: index }));
+    const { material } = loadDeveloperMaterial(seed.key);
+    // The seed migrates the committed developer material into version 1 of the
+    // database configuration (ADR-0026); the runtime then reads only the database.
+    // A Question with no material gets the empty default and stays Not Ready.
+    const configuration = material
+      ? configurationFromDeveloperMaterial({ type: seed.type, materials: "" }, material)
+      : undefined;
+    const questionMaterials = configuration?.materials ?? "";
+    const record = await createQuestion(
+      organization.id,
+      {
+        key: seed.key,
+        functionId,
+        title: seed.title,
+        type: seed.type,
+        statement: seed.statement,
+        materials: questionMaterials,
+        desiredAnswer: seed.desiredAnswer,
+        timeLimitSeconds: seed.timeLimitSeconds,
+        nRuns: seed.nRuns ?? 1,
+        dimensionWeights: seed.dimensionWeights ?? defaultWeights(seed.type),
+        capabilities: seed.capabilities,
+        fields,
+        options: seed.options,
+        configuration,
+      },
+      { actor: SEED_CONFIGURATION_ACTOR },
+    );
     created.set(seed.key, record);
   }
 
@@ -482,9 +510,9 @@ export async function seedDemoData(): Promise<SeedSummary> {
     }
 
     if (seed.type === "conversation") {
-      const { material } = loadDeveloperMaterial(seed.key);
+      const material = question.material;
       const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
-      if (!material || !replay) continue; // No material/replay: no invented Conversation Attempts.
+      if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
       attemptTotal += await seedConversationAttempts({
         organizationId: organization.id,
         question,
@@ -496,8 +524,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
       continue;
     }
 
-    const { material } = loadDeveloperMaterial(seed.key);
-    if (!material) continue; // No developer material: intentionally Not Ready, no attempts.
+    if (!question.material) continue; // No configuration: intentionally Not Ready, no attempts.
     attemptTotal += await seedOpenEndedAttempts({
       organizationId: organization.id,
       question,

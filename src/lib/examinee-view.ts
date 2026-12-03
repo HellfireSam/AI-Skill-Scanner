@@ -5,14 +5,14 @@
  * over the same Question, so the two presentation inputs that require a domain
  * rule — which materials the Agent Under Test receives, and whether Multiple
  * Choice is multi-select — live here rather than being copied into each page.
- * The readiness read model is the single source for the developer material.
+ * The readiness read model is the single source for the effective configuration.
  */
 
 import type { DeveloperMaterial, QuestionRecord } from "./types";
 
 /**
  * The materials the Agent Under Test receives. Admin-authored Question Materials
- * win; the developer-owned Test Case input is the fallback for seeded and older
+ * win; the live Test Case input is the fallback for seeded and older
  * Questions (CONTEXT.md: Materials are the admin-authored content supplied to the
  * harness).
  */

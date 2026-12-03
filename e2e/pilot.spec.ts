@@ -108,10 +108,20 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
-      await admin.getByRole("button", { name: "Save changes" }).first().click();
+      await admin.getByRole("button", { name: "Save", exact: true }).first().click();
       await expect(admin.getByText("Saved", { exact: true })).toBeVisible();
       await admin.reload();
       await expect(admin.locator("#time")).toHaveValue(targetMinutes);
+      await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("an admin rolls back the configuration and it still requires revalidation", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      // Rollback appends a new configuration version from the previous snapshot.
+      admin.once("dialog", (dialog) => void dialog.accept());
+      await admin.getByRole("button", { name: "Roll back" }).first().click();
+      await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+      await admin.reload();
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
     });
 
@@ -148,7 +158,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin replays the Golden Script validation and Ready is restored", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-      await admin.getByRole("button", { name: "Replay validation" }).click();
+      await admin.getByRole("button", { name: "Save & validate" }).first().click();
       // The stale certificate is still on screen with "Validation passed", so wait
       // for the derivation to flip back to Ready for the *new* config hash. That
       // only happens after the trigger POST resolves and the worker settles; waiting

@@ -1,4 +1,3 @@
-import { loadDeveloperMaterial } from "./developer-material";
 import { validateWeights } from "./scoring";
 import {
   isValidationInFlight,
@@ -23,15 +22,16 @@ export type MaterialGate =
  * judging engine. What remains is the configuration a replay actually needs: a
  * Harness Profile, at least one Test Case with a Reference Answer (Open-Ended), or
  * a Reference Conversation and system prompt (Conversation).
+ *
+ * The effective configuration is resolved from the database by the repository and
+ * attached to the Question record, so the runtime never consults the developer
+ * directory for configuration (ADR-0026).
  */
 export function materialGate(question: QuestionRecord): MaterialGate {
   if (question.type === "multiple_choice") {
     return { ok: false, reason: "Multiple Choice questions are scored deterministically.", material: null };
   }
-  const { material, error } = loadDeveloperMaterial(question.key);
-  if (error) {
-    return { ok: false, reason: `Question configuration invalid — ${error}`, material: null };
-  }
+  const material = question.material;
   if (!material) {
     return {
       ok: false,
@@ -153,6 +153,30 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation,
     };
   }
+  if (validation.configHash !== question.configHash) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — the question configuration changed since the last validation.",
+      material,
+      validation,
+    };
+  }
+  if (validation.configurationVersion === undefined || validation.configurationVersion === null) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — this certificate has no configuration version recorded.",
+      material,
+      validation,
+    };
+  }
+  if (validation.configurationVersion !== question.configurationVersion) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — the configuration version changed since the last validation.",
+      material,
+      validation,
+    };
+  }
   if (validation.harnessVersion === null) {
     return {
       status: "not_ready",
@@ -169,6 +193,22 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation,
     };
   }
+  if (validation.harnessHash === undefined || validation.harnessHash === null) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — this certificate has no harness hash recorded.",
+      material,
+      validation,
+    };
+  }
+  if (validation.harnessHash !== material.harnessHash) {
+    return {
+      status: "not_ready",
+      reason: "Needs revalidation — the harness changed since the last validation.",
+      material,
+      validation,
+    };
+  }
   if (validation.modelId === null) {
     return {
       status: "not_ready",
@@ -181,14 +221,6 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return {
       status: "not_ready",
       reason: "Needs revalidation — the provider model string changed since the last validation.",
-      material,
-      validation,
-    };
-  }
-  if (validation.configHash !== question.configHash) {
-    return {
-      status: "not_ready",
-      reason: "Needs revalidation — the question configuration changed since the last validation.",
       material,
       validation,
     };

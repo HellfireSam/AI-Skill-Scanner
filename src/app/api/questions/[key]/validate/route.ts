@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
+import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { getDb } from "@/lib/db/client";
 import { getQueueClient } from "@/lib/queue/client";
 import { sendValidationJobInTransaction } from "@/lib/queue/validation";
@@ -31,6 +32,7 @@ function isUniqueViolation(error: unknown): boolean {
  * without its job (ADR-0012, ticket #14).
  */
 export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
+  if (!isOperatorConsoleEnabled()) return errorResponse("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;
@@ -75,10 +77,14 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
         organizationId,
         {
           questionId: question.id,
+          actorUserId: guarded.identity.userId,
+          actorName: guarded.identity.name,
           configHash: question.configHash,
           materialHash: material.materialHash,
           harnessVersion: material.harness.version,
           modelId: material.harness.model.id,
+          configurationVersion: question.configurationVersion,
+          harnessHash: material.harnessHash,
         },
         tx,
       );
@@ -105,6 +111,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
 
 /** Read-only validation state for the Config View's progress poll. */
 export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
+  if (!isOperatorConsoleEnabled()) return errorResponse("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;

@@ -16,15 +16,27 @@ import {
   events,
   functions,
   mcOptions,
+  questionConfigurations,
   questions,
   rubricFields,
   sessions,
   turns,
   validations,
+  type QuestionConfigurationRow,
   type ValidationRow,
 } from "./db/schema";
-import { sha256, stableStringify } from "./hash";
+import { sha256 } from "./hash";
 import { slugify } from "./question-config";
+import { loadCustomJudge } from "./developer-material";
+import {
+  buildDeveloperMaterial,
+  computeConfigurationHash,
+  computeHarnessHash,
+  computeMaterialHash,
+  configurationSnapshot,
+  defaultConfigurationFor,
+  shellOf,
+} from "./question-configuration";
 import type {
   AttemptAggregation,
   AttemptScoreFact,
@@ -32,6 +44,10 @@ import type {
   DimensionWeights,
   McOption,
   QuestionCapabilities,
+  EffectiveQuestionConfiguration,
+  QuestionConfigurationDocument,
+  QuestionConfigurationSnapshot,
+  QuestionInstrumentShell,
   QuestionRecord,
   QuestionType,
   RubricField,
@@ -282,9 +298,92 @@ export function encodeCapabilities(capabilities: QuestionCapabilities): string {
   return JSON.stringify(normaliseCapabilities(capabilities));
 }
 
+/** The immutable configuration row shaped for the runtime. */
+function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQuestionConfiguration {
+  return {
+    version: row.version,
+    actorName: row.actorName,
+    actorUserId: row.actorUserId,
+    createdAt: row.createdAt,
+    snapshot: JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot,
+    configHash: row.configHash,
+    harnessHash: row.harnessHash,
+    materialHash: row.materialHash,
+    modelId: row.modelId,
+  };
+}
+
+async function loadLatestConfigurationRow(
+  executor: Executor,
+  questionId: number,
+): Promise<QuestionConfigurationRow | null> {
+  const rows = await executor
+    .select()
+    .from(questionConfigurations)
+    .where(eq(questionConfigurations.questionId, questionId))
+    .orderBy(desc(questionConfigurations.version))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The latest immutable configuration version for a Question, Organization-scoped. */
+export async function getLatestQuestionConfiguration(
+  organizationId: number,
+  questionId: number,
+): Promise<EffectiveQuestionConfiguration | null> {
+  const rows = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(
+      and(
+        eq(questionConfigurations.organizationId, organizationId),
+        eq(questionConfigurations.questionId, questionId),
+      ),
+    )
+    .orderBy(desc(questionConfigurations.version))
+    .limit(1);
+  return rows[0] ? configurationRowToEffective(rows[0]) : null;
+}
+
+/** The full immutable history for a Question, newest first. */
+export async function listQuestionConfigurations(
+  organizationId: number,
+  questionId: number,
+): Promise<Array<Omit<EffectiveQuestionConfiguration, "snapshot"> & { snapshot: QuestionConfigurationSnapshot }>> {
+  const rows = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(
+      and(
+        eq(questionConfigurations.organizationId, organizationId),
+        eq(questionConfigurations.questionId, questionId),
+      ),
+    )
+    .orderBy(desc(questionConfigurations.version));
+  return rows.map((row) => configurationRowToEffective(row));
+}
+
 async function questionRowToRecord(
   row: typeof questions.$inferSelect & { functionSlug: string; functionName: string },
 ): Promise<QuestionRecord> {
+  const fields = await loadFields(row.id);
+  const options = await loadOptions(row.id);
+  const type = row.type as QuestionType;
+  const configurationRow = await loadLatestConfigurationRow(getDb(), row.id);
+  const configuration = configurationRow
+    ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot).configuration
+    : null;
+  const material =
+    configurationRow && configuration
+      ? buildDeveloperMaterial({
+          questionKey: row.key,
+          type,
+          fields,
+          configuration,
+          version: configurationRow.version,
+          customJudge: loadCustomJudge(row.key),
+        })
+      : null;
   return {
     id: row.id,
     key: row.key,
@@ -292,7 +391,7 @@ async function questionRowToRecord(
     functionSlug: row.functionSlug,
     functionName: row.functionName,
     title: row.title,
-    type: row.type as QuestionType,
+    type,
     statement: row.statement,
     materials: row.materials,
     desiredAnswer: row.desiredAnswer,
@@ -306,8 +405,11 @@ async function questionRowToRecord(
     archived: row.archived,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    fields: await loadFields(row.id),
-    options: await loadOptions(row.id),
+    fields,
+    options,
+    configuration,
+    configurationVersion: configurationRow?.version ?? null,
+    material,
   };
 }
 
@@ -409,64 +511,6 @@ export async function listQuestionSummaries(organizationId: number): Promise<Que
   }));
 }
 
-export function computeConfigHash(record: {
-  title: string;
-  statement: string;
-  materials: string;
-  desiredAnswer: string;
-  type: QuestionType;
-  functionId: number;
-  timeLimitSeconds: number;
-  nRuns: number;
-  dimensionWeights: DimensionWeights;
-  capabilities: QuestionCapabilities;
-  fields: RubricField[];
-  options: McOption[];
-}): string {
-  const payload = {
-    title: record.title,
-    statement: record.statement,
-    materials: record.materials,
-    desiredAnswer: record.desiredAnswer,
-    type: record.type,
-    functionId: record.functionId,
-    timeLimitSeconds: record.timeLimitSeconds,
-    nRuns: record.nRuns,
-    dimensionWeights: record.dimensionWeights,
-    // Capabilities are admin-editable configuration: a change invalidates Ready.
-    capabilities: {
-      ...normaliseCapabilities(record.capabilities),
-      skills: [...normaliseCapabilities(record.capabilities).skills].sort(),
-    },
-    fields: [...record.fields]
-      .map((field) => ({
-        key: field.key,
-        label: field.label,
-        description: field.description,
-        kind: field.kind,
-        target: field.target,
-        weight: field.weight,
-        dimension: field.dimension,
-      }))
-      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
-    options: [...record.options]
-      .map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
-      .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
-  };
-  return sha256(stableStringify(payload));
-}
-
-export async function refreshConfigHash(organizationId: number, questionId: number): Promise<string> {
-  const question = await loadScopedQuestion(organizationId, questionId);
-  if (!question) throw new Error("Question not found in this Organization.");
-  const hash = computeConfigHash(question);
-  await getDb()
-    .update(questions)
-    .set({ configHash: hash })
-    .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)));
-  return hash;
-}
-
 async function loadScopedQuestion(organizationId: number, questionId: number): Promise<QuestionRecord | null> {
   const rows = await selectQuestionWithFunction()
     .where(and(eq(questions.organizationId, organizationId), eq(questions.id, questionId)))
@@ -475,21 +519,87 @@ async function loadScopedQuestion(organizationId: number, questionId: number): P
   return row ? questionRowToRecord(row) : null;
 }
 
-/** Question keys are globally unique (they link to developer-owned material). */
-async function questionKeyExists(key: string): Promise<boolean> {
-  const rows = await getDb().select({ id: questions.id }).from(questions).where(eq(questions.key, key)).limit(1);
+/** Question keys are unique per Organization; they are plain identifiers, not links. */
+async function questionKeyExists(organizationId: number, key: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: questions.id })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.key, key)))
+    .limit(1);
   return rows.length > 0;
 }
 
-export async function generateUniqueKey(title: string): Promise<string> {
+export async function generateUniqueKey(
+  organizationId: number,
+  title: string,
+  exceptQuestionId?: number,
+): Promise<string> {
   const base = slugify(title);
   let candidate = base;
   let n = 2;
-  while (await questionKeyExists(candidate)) {
+  while (true) {
+    const rows = await getDb()
+      .select({ id: questions.id })
+      .from(questions)
+      .where(and(eq(questions.organizationId, organizationId), eq(questions.key, candidate)))
+      .limit(1);
+    if (rows.length === 0 || rows[0].id === exceptQuestionId) return candidate;
     candidate = `${base}-${n}`;
     n += 1;
   }
-  return candidate;
+}
+
+/** Who saved a configuration version; the seed migration has no user identity. */
+export interface ConfigurationActor {
+  userId: number | null;
+  name: string;
+}
+
+export const SEED_CONFIGURATION_ACTOR: ConfigurationActor = { userId: null, name: "Demo seed" };
+
+/** Appends an immutable configuration version and returns it. */
+async function insertConfigurationVersion(
+  executor: Executor,
+  input: {
+    organizationId: number;
+    questionId: number;
+    version: number;
+    actor: ConfigurationActor;
+    snapshot: QuestionConfigurationSnapshot;
+    configHash: string;
+    harnessHash: string;
+    materialHash: string;
+    modelId: string;
+  },
+): Promise<void> {
+  await executor.insert(questionConfigurations).values({
+    organizationId: input.organizationId,
+    questionId: input.questionId,
+    version: input.version,
+    actorUserId: input.actor.userId,
+    actorName: input.actor.name,
+    snapshotJson: JSON.stringify(input.snapshot),
+    configHash: input.configHash,
+    harnessHash: input.harnessHash,
+    materialHash: input.materialHash,
+    modelId: input.modelId,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+/** Hashes for a shell + document pair, plus the optional custom judging code. */
+function configurationHashes(
+  questionKey: string,
+  shell: ReturnType<typeof shellOf>,
+  configuration: QuestionConfigurationDocument,
+) {
+  const customJudge = loadCustomJudge(questionKey);
+  return {
+    configHash: computeConfigurationHash(shell, shell.type, configuration),
+    harnessHash: computeHarnessHash(configuration.harness),
+    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge"),
+    modelId: configuration.harness.model.id,
+  };
 }
 
 export interface QuestionWriteInput {
@@ -508,18 +618,92 @@ export interface QuestionWriteInput {
   attemptAggregation?: AttemptAggregation;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
+  /** The complete configuration document; already normalised by the caller. */
+  configuration?: QuestionConfigurationDocument | null;
+}
+
+export interface QuestionWriteOptions {
+  actor?: ConfigurationActor;
+  /** Rollback appends a version even when the restored instrument is identical. */
+  forceVersion?: boolean;
+}
+
+/** The instrument shell used for hashing and snapshots; options carry synthetic ids. */
+function shellFromValues(values: {
+  type: QuestionType;
+  statement: string;
+  materials: string;
+  timeLimitSeconds: number;
+  nRuns: number;
+  dimensionWeights: DimensionWeights;
+  capabilities: QuestionCapabilities;
+  maxAttempts: number;
+  attemptAggregation: AttemptAggregation;
+  fields: RubricField[];
+  options: Array<{ label: string; text: string; isCorrect: boolean }> | McOption[];
+}): QuestionInstrumentShell {
+  return {
+    type: values.type,
+    statement: values.statement,
+    materials: values.materials,
+    timeLimitSeconds: values.timeLimitSeconds,
+    nRuns: values.nRuns,
+    dimensionWeights: values.dimensionWeights,
+    capabilities: values.capabilities,
+    maxAttempts: values.maxAttempts,
+    attemptAggregation: values.attemptAggregation,
+    fields: values.fields,
+    options: values.options.map((option, index) => ({
+      id: "id" in option && typeof option.id === "number" ? option.id : index + 1,
+      label: option.label,
+      text: option.text,
+      isCorrect: option.isCorrect,
+      sortOrder: index,
+    })),
+  };
 }
 
 export async function createQuestion(
   organizationId: number,
   input: QuestionWriteInput,
+  options: QuestionWriteOptions = {},
 ): Promise<QuestionRecord> {
   const scopedFunction = await getFunctionById(organizationId, input.functionId);
   if (!scopedFunction) throw new Error("Function not found in this Organization.");
-  const key = input.key && input.key.trim() ? input.key.trim() : await generateUniqueKey(input.title);
-  if (await questionKeyExists(key)) {
+  const key =
+    input.key && input.key.trim() ? input.key.trim() : await generateUniqueKey(organizationId, input.title);
+  if (await questionKeyExists(organizationId, key)) {
     throw new Error(`Question key "${key}" already exists.`);
   }
+  const configuration =
+    input.type === "multiple_choice"
+      ? null
+      : (input.configuration ?? defaultConfigurationFor(input.type, input.fields));
+  const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
+  const maxAttempts = clampMaxAttempts(input.maxAttempts);
+  const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
+  const shell = shellFromValues({
+    type: input.type,
+    statement: input.statement,
+    materials: input.materials ?? "",
+    timeLimitSeconds: input.timeLimitSeconds,
+    nRuns: input.nRuns,
+    dimensionWeights: input.dimensionWeights,
+    capabilities,
+    maxAttempts,
+    attemptAggregation,
+    fields: input.fields,
+    options: input.options ?? [],
+  });
+  const hashes = configuration
+    ? configurationHashes(key, shell, configuration)
+    : {
+        configHash: computeConfigurationHash(shell, input.type, null),
+        harnessHash: "",
+        materialHash: "",
+        modelId: "",
+      };
+  const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -537,10 +721,10 @@ export async function createQuestion(
         timeLimitSeconds: input.timeLimitSeconds,
         nRuns: input.nRuns,
         dimensionWeights: JSON.stringify(input.dimensionWeights),
-        capabilities: encodeCapabilities(input.capabilities ?? DEFAULT_CAPABILITIES),
-        maxAttempts: clampMaxAttempts(input.maxAttempts),
-        attemptAggregation: normaliseAttemptAggregation(input.attemptAggregation),
-        configHash: "",
+        capabilities: encodeCapabilities(capabilities),
+        maxAttempts,
+        attemptAggregation,
+        configHash: hashes.configHash,
         archived: false,
         createdAt: now,
         updatedAt: now,
@@ -548,17 +732,25 @@ export async function createQuestion(
       .returning({ id: questions.id });
     await insertFields(tx, row.id, input.fields);
     await insertOptions(tx, row.id, input.options ?? []);
+    await insertConfigurationVersion(tx, {
+      organizationId,
+      questionId: row.id,
+      version: 1,
+      actor,
+      snapshot: configurationSnapshot(shell, configuration),
+      ...hashes,
+    });
   });
   const created = await getQuestionByKey(organizationId, key);
   if (!created) throw new Error("Failed to create question");
-  const hash = await refreshConfigHash(organizationId, created.id);
-  return { ...created, configHash: hash };
+  return created;
 }
 
 export async function updateQuestion(
   organizationId: number,
   key: string,
   patch: Partial<QuestionWriteInput> & { archived?: boolean },
+  options: QuestionWriteOptions = {},
 ): Promise<QuestionRecord> {
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new Error(`Question ${key} not found`);
@@ -566,6 +758,52 @@ export async function updateQuestion(
     const scopedFunction = await getFunctionById(organizationId, patch.functionId);
     if (!scopedFunction) throw new Error("Function not found in this Organization.");
   }
+  const type = patch.type ?? existing.type;
+  const fields = patch.fields ?? existing.fields;
+  // A type change clears incompatible configuration instead of leaving stale
+  // settings that no longer apply (user story 50).
+  const suppliedConfiguration = patch.configuration !== undefined ? patch.configuration : existing.configuration;
+  const configuration =
+    type === "multiple_choice"
+      ? null
+      : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
+        ? defaultConfigurationFor(type, fields)
+        : suppliedConfiguration ?? defaultConfigurationFor(type, fields);
+  const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
+  const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
+  const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);
+  const statement = patch.statement ?? existing.statement;
+  const materials = patch.materials ?? existing.materials;
+  const timeLimitSeconds = patch.timeLimitSeconds ?? existing.timeLimitSeconds;
+  const nRuns = patch.nRuns ?? existing.nRuns;
+  const dimensionWeights = patch.dimensionWeights ?? existing.dimensionWeights;
+  const optionsForShell = patch.options ?? existing.options;
+  const shell = shellFromValues({
+    type,
+    statement,
+    materials,
+    timeLimitSeconds,
+    nRuns,
+    dimensionWeights,
+    capabilities,
+    maxAttempts,
+    attemptAggregation,
+    fields,
+    options: optionsForShell,
+  });
+  const hashes = configuration
+    ? configurationHashes(key, shell, configuration)
+    : {
+        configHash: computeConfigurationHash(shell, type, null),
+        harnessHash: "",
+        materialHash: "",
+        modelId: "",
+      };
+  const instrumentChanged = hashes.configHash !== existing.configHash;
+  const shouldVersion =
+    instrumentChanged || existing.configurationVersion === null || options.forceVersion === true;
+  const version = shouldVersion ? (existing.configurationVersion ?? 0) + 1 : existing.configurationVersion;
+  const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -574,16 +812,17 @@ export async function updateQuestion(
       .set({
         functionId: patch.functionId ?? existing.functionId,
         title: patch.title ?? existing.title,
-        type: patch.type ?? existing.type,
-        statement: patch.statement ?? existing.statement,
-        materials: patch.materials ?? existing.materials,
+        type,
+        statement,
+        materials,
         desiredAnswer: patch.desiredAnswer ?? existing.desiredAnswer,
-        timeLimitSeconds: patch.timeLimitSeconds ?? existing.timeLimitSeconds,
-        nRuns: patch.nRuns ?? existing.nRuns,
-        dimensionWeights: JSON.stringify(patch.dimensionWeights ?? existing.dimensionWeights),
-        capabilities: encodeCapabilities(patch.capabilities ?? existing.capabilities),
-        maxAttempts: clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts),
-        attemptAggregation: normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation),
+        timeLimitSeconds,
+        nRuns,
+        dimensionWeights: JSON.stringify(dimensionWeights),
+        capabilities: encodeCapabilities(capabilities),
+        maxAttempts,
+        attemptAggregation,
+        configHash: hashes.configHash,
         archived: patch.archived ?? existing.archived,
         updatedAt: now,
       })
@@ -596,11 +835,20 @@ export async function updateQuestion(
       await tx.delete(mcOptions).where(eq(mcOptions.questionId, existing.id));
       await insertOptions(tx, existing.id, patch.options);
     }
+    if (shouldVersion) {
+      await insertConfigurationVersion(tx, {
+        organizationId,
+        questionId: existing.id,
+        version: version ?? 1,
+        actor,
+        snapshot: configurationSnapshot(shell, configuration),
+        ...hashes,
+      });
+    }
   });
-  const hash = await refreshConfigHash(organizationId, existing.id);
   const updated = await getQuestionByKey(organizationId, key);
   if (!updated) throw new Error("Failed to update question");
-  return { ...updated, configHash: hash };
+  return updated;
 }
 
 export async function countSessionsForQuestion(organizationId: number, questionId: number): Promise<number> {
@@ -754,6 +1002,10 @@ function validationRowToRecord(row: ValidationRow): ValidationRecord {
     materialHash: row.pipelineHash,
     harnessVersion: row.harnessVersion,
     modelId: row.modelId,
+    configurationVersion: row.configurationVersion,
+    harnessHash: row.harnessHash,
+    actorUserId: row.actorUserId,
+    actorName: row.actorName,
     status: row.status as ValidationRecord["status"],
     passed: row.passed,
     results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
@@ -855,6 +1107,8 @@ async function assertQuestionInOrganization(
 
 export interface ValidationWriteInput extends SettledValidationResult {
   questionId: number;
+  actorUserId?: number | null;
+  actorName?: string | null;
   createdAt?: string;
   completedAt?: string | null;
   error?: string | null;
@@ -872,10 +1126,14 @@ export async function insertValidation(
     .values({
       organizationId,
       questionId: input.questionId,
+      actorUserId: input.actorUserId ?? null,
+      actorName: input.actorName ?? null,
       configHash: input.configHash,
       pipelineHash: input.materialHash,
       harnessVersion: input.harnessVersion ?? null,
       modelId: input.modelId ?? null,
+      configurationVersion: input.configurationVersion ?? null,
+      harnessHash: input.harnessHash ?? null,
       status: input.passed ? "passed" : "failed",
       passed: input.passed,
       resultsJson: JSON.stringify(input.results),
@@ -888,7 +1146,11 @@ export async function insertValidation(
   return validationRowToRecord(row);
 }
 
-export type QueuedValidationInput = ValidationFingerprint & { questionId: number };
+export type QueuedValidationInput = ValidationFingerprint & {
+  questionId: number;
+  actorUserId?: number | null;
+  actorName?: string | null;
+};
 
 /** Inserts the `queued` run row; accepts a transaction so the job can be enqueued atomically. */
 export async function insertQueuedValidation(
@@ -903,10 +1165,14 @@ export async function insertQueuedValidation(
     .values({
       organizationId,
       questionId: input.questionId,
+      actorUserId: input.actorUserId ?? null,
+      actorName: input.actorName ?? null,
       configHash: input.configHash,
       pipelineHash: input.materialHash,
       harnessVersion: input.harnessVersion,
       modelId: input.modelId,
+      configurationVersion: input.configurationVersion ?? null,
+      harnessHash: input.harnessHash ?? null,
       status: "queued",
       passed: false,
       resultsJson: "[]",
@@ -949,6 +1215,8 @@ export async function settleValidation(
       pipelineHash: input.materialHash,
       harnessVersion: input.harnessVersion,
       modelId: input.modelId,
+      configurationVersion: input.configurationVersion ?? null,
+      harnessHash: input.harnessHash ?? null,
       error: null,
       expectationsJson: input.expectations ? JSON.stringify(input.expectations) : null,
       completedAt,

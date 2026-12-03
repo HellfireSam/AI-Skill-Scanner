@@ -36,7 +36,7 @@ export const conversationStrategy: QuestionStrategy = {
   },
   async start({ material }) {
     if (!material) {
-      throw new SessionEngineError("NOT_READY", "Conversation requires developer-owned material.");
+      throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
     }
     if (!material.harness.systemPrompt) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a Harness Profile system prompt.");
@@ -48,7 +48,7 @@ export const conversationStrategy: QuestionStrategy = {
   },
   async handleUserTurn({ question, material, input, activePath, turns, conversationRunner }) {
     if (!material) {
-      throw new SessionEngineError("NOT_READY", "Conversation requires developer-owned material.");
+      throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
     }
     const maxTurnInputChars = material.harness.limits.maxTurnInputChars;
     const text = (input.examineeInput ?? "").trim();
