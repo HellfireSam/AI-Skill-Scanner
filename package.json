@@ -31,6 +31,7 @@
     "test:conversation": "tsx scripts/test-conversation.ts",
     "test:storage": "tsx scripts/test-storage.ts",
     "test:policy": "tsx scripts/test-attempt-policy.ts",
+    "test:evidence": "tsx scripts/test-evidence.ts",
     "test:analytics": "tsx scripts/test-analytics.ts",
     "test:engine-parity": "tsx scripts/test-engine-parity.ts",
     "test:validation": "tsx scripts/test-validation.ts",

@@ -1171,6 +1171,109 @@ function turnTokenTotal(runsJson: string | null, tokensJson: string | null): num
   }
 }
 
+/** A Preview Session has no Attempt row; its scored result lives in the Session result JSON. */
+function previewWeightedTotal(resultJson: string | null): number | null {
+  if (!resultJson) return null;
+  try {
+    const parsed = JSON.parse(resultJson) as { weightedTotal?: unknown };
+    return typeof parsed.weightedTotal === "number" && Number.isFinite(parsed.weightedTotal)
+      ? parsed.weightedTotal
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One row in the admin evidence register: a stored Session and its Attempt, if any. */
+export interface EvidenceSessionRow {
+  sessionId: number;
+  questionId: number;
+  questionKey: string;
+  questionTitle: string;
+  type: QuestionType;
+  functionSlug: string;
+  functionName: string;
+  origin: "examinee" | "preview";
+  status: string;
+  employeeId: number | null;
+  employeeName: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  attemptId: number | null;
+  attemptStatus: string | null;
+  weightedTotal: number | null;
+  /** Weighted total parsed from the Session result for a scored Preview (no Attempt row). */
+  previewWeightedTotal: number | null;
+  scoredAt: string | null;
+}
+
+/**
+ * The admin evidence register: terminal Sessions for one Question (or the whole
+ * Organization), with their Attempt when one exists. Abandoned Sessions never
+ * carry evidence and active Sessions are not yet frozen, so both are excluded.
+ * Preview Sessions stay in the list with a null employee and Attempt; the page
+ * separates them from employee Attempts.
+ */
+export async function listEvidenceSessions(
+  organizationId: number,
+  questionId?: number,
+): Promise<EvidenceSessionRow[]> {
+  const filters = [
+    eq(sessions.organizationId, organizationId),
+    eq(questions.organizationId, organizationId),
+    inArray(sessions.status, ["finished", "expired"]),
+  ];
+  if (questionId !== undefined) filters.push(eq(sessions.questionId, questionId));
+  const rows = await getDb()
+    .select({
+      sessionId: sessions.id,
+      questionId: sessions.questionId,
+      questionKey: questions.key,
+      questionTitle: questions.title,
+      type: questions.type,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+      origin: sessions.origin,
+      status: sessions.status,
+      employeeId: sessions.employeeId,
+      employeeName: employees.name,
+      startedAt: sessions.startedAt,
+      endedAt: sessions.endedAt,
+      attemptId: attempts.id,
+      attemptStatus: attempts.status,
+      weightedTotal: attempts.weightedTotal,
+      resultJson: sessions.resultJson,
+      scoredAt: attempts.scoredAt,
+    })
+    .from(sessions)
+    .innerJoin(questions, eq(questions.id, sessions.questionId))
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(employees, eq(employees.id, sessions.employeeId))
+    .leftJoin(attempts, eq(attempts.sessionId, sessions.id))
+    .where(and(...filters))
+    .orderBy(desc(sessions.endedAt), desc(sessions.id));
+  return rows.map((row) => ({
+    sessionId: row.sessionId,
+    questionId: row.questionId,
+    questionKey: row.questionKey,
+    questionTitle: row.questionTitle,
+    type: row.type as QuestionType,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
+    origin: row.origin as EvidenceSessionRow["origin"],
+    status: row.status,
+    employeeId: row.employeeId,
+    employeeName: row.employeeName,
+    startedAt: new Date(row.startedAt).toISOString(),
+    endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
+    attemptId: row.attemptId,
+    attemptStatus: row.attemptStatus,
+    weightedTotal: row.weightedTotal,
+    previewWeightedTotal: previewWeightedTotal(row.resultJson),
+    scoredAt: row.scoredAt ? new Date(row.scoredAt).toISOString() : null,
+  }));
+}
+
 export async function counts(
   organizationId: number,
 ): Promise<{ functions: number; employees: number; questions: number; attempts: number }> {

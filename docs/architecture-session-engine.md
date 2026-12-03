@@ -25,7 +25,8 @@
 | Object storage port, upload pipeline with malware scanning, content-addressed Artifacts, signed download URLs | **Built** — ticket #18 (ADR-0021) |
 | Submission panel: text + scanned Artifact revisions, remove/replace before finish, shared declared-answer/finish-rule predicate, read-only stored Submission evidence | **Built** — #19 |
 | Pilot dashboard analytics: scored vs awaiting-assessment Attempts, Function grouping, derived Final Scores and bands, per-Question counts/Final Score bands/token usage, Preview exclusion | **Built** — #23 |
-| Evidence Plate, Employee View, hardening and acceptance | **Not built yet** — Phase 3 tickets #22, #24–#26 |
+| Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
+| Employee View, hardening and acceptance | **Not built yet** — Phase 3 tickets #24–#26 |
 
 ## 1. What the architecture is
 
@@ -100,7 +101,7 @@ Question 1--1 Attempt Policy     (maxAttempts + aggregation)
 - No session mutation may bypass the event store.
 - Event kinds: `session_started`, `user_prompt`, `artifact_added`, `skill_invoked`, `model_request`, `model_response`, `tool_call`, `tool_result`, `artifact_created`, `usage`, `guardrail_verdict`, `branch_created`, `submission_updated`, `judging_started`, `judging_completed`, `session_finished`, `session_expired`.
 - **Consumers**: the UI (projections), the guardrail chain (usage and verdicts), Ready validation (replay), the SSE session API (the log tailed in sequence order with `Event seq` as the frame id and `Event kind` as the frame type, resumable via `?after=`/`Last-Event-ID`), and the deferred assessment framework, which reads **only** the event log.
-- Evidence contract for an unscored Conversation Attempt (frozen now so assessment can be built later without migration): every `user_prompt` with full text; per-Turn active path ids; per-Turn token usage and latency; tool calls and Artifacts; guardrail verdicts; the Submission; harness version, config hash and model id; Session start/end timestamps.
+- Evidence contract for an unscored Conversation Attempt (frozen now so assessment can be built later without migration): every `user_prompt` with full text; per-Turn active path ids; per-Turn token usage and latency; tool calls and Artifacts; guardrail verdicts; the Submission; harness version, config hash and model id; Session start/end timestamps. The read-only **Evidence Plate** (#22) renders this contract for stored Attempts and Preview Sessions together with provenance, app-signed Artifact downloads and, for scored types, the stored EvaluationResult with dimension and field evidence; the admin evidence register separates Employee Attempts from Preview Sessions and employees read only their own examinee evidence.
 
 ## 6. Question strategies
 

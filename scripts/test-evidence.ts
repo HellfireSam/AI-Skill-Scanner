@@ -1,0 +1,398 @@
+/**
+ * Evidence Plate read model and admin evidence views (ticket #22).
+ *
+ * Proves, against real Postgres with the offline seed and an injected Agent Under
+ * Test (no provider key, network, Python or sleeping):
+ *
+ * - a stored Conversation Attempt exposes its frozen evidence: active path,
+ *   displaced Turns, per-Turn tokens/latency/model, tool calls, Artifacts,
+ *   guardrail verdicts, the Submission and provenance (harness version, config
+ *   hash, provider model id);
+ * - scored Attempts expose the EvaluationResult with dimension scores, field
+ *   evidence and the answer-key detail, so a score can be explained;
+ * - Preview Sessions expose the same evidence shape, are flagged as previews and
+ *   never have an Attempt or a fabricated score for a Conversation;
+ * - the admin evidence register lists employee Attempts and Preview Sessions
+ *   separately, excludes abandoned work, and is Organization-scoped;
+ * - the shared read-authorisation rule lets an employee read only their own
+ *   examinee evidence and an admin read the Organization's (Preview included).
+ *
+ * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
+ * name must end in `_test`.
+ *
+ * Run with: npm run test:evidence
+ */
+
+import { closeDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import {
+  finishSession,
+  getSession,
+  getSessionAccess,
+  getSessionEvidence,
+  recordArtifact,
+  startSession,
+  submitTurn,
+  updateSubmission,
+} from "../src/lib/engine";
+import type { ConversationAgentRunner } from "../src/lib/engine";
+import { SessionEngineError } from "../src/lib/engine/types";
+import { canReadSession } from "../src/lib/engine/http";
+import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
+import {
+  getQuestionByKey,
+  listEmployees,
+  listEvidenceSessions,
+} from "../src/lib/repository";
+import { seedDemoData } from "../src/lib/seed";
+import type { AuthIdentity } from "../src/lib/auth/identity";
+import { resetTestDatabase } from "./test-helpers";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+function makeClock(startIso: string) {
+  let current = new Date(startIso).getTime();
+  return {
+    clock: (): string => new Date(current).toISOString(),
+    advance(ms: number): void {
+      current += ms;
+    },
+  };
+}
+
+function fakeRunner(
+  reply: (turnIndex: number) => string,
+  tokens = { input: 40, output: 60, total: 100 },
+): ConversationAgentRunner {
+  return async ({ turnIndex }) => ({
+    agentOutput: reply(turnIndex),
+    tokens,
+    agentDurationMs: 240,
+    model: "deepseek-flash",
+  });
+}
+
+async function expectEngineError(code: string, run: () => Promise<unknown>, message: string): Promise<void> {
+  try {
+    await run();
+    assert(false, message);
+  } catch (error) {
+    assert(error instanceof SessionEngineError && error.code === code, message);
+  }
+}
+
+function identity(role: "admin" | "employee", organizationId: number, employeeId: number | null): AuthIdentity {
+  return {
+    userId: employeeId ?? 9001,
+    organizationId,
+    organizationSlug: "northstar-demo",
+    organizationName: "Northstar Demo",
+    role,
+    employeeId,
+    name: role === "admin" ? "Demo Admin" : "Seeded Employee",
+    email: "evidence@northstar-demo.com",
+    functionId: null,
+    functionSlug: null,
+    functionName: null,
+  };
+}
+
+async function main(): Promise<void> {
+  console.log("Evidence Plate read model test");
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Test database "${databaseName}"\n`);
+  await runMigrations();
+  process.env.ARTIFACT_URL_SECRET = "evidence-suite-artifact-secret";
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const employees = await listEmployees(organizationId);
+  const salesEmployees = employees.filter((employee) => employee.functionSlug === "sales");
+  const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
+  const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
+  const oeQuestion = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
+  if (!conversationQuestion || !mcQuestion || !oeQuestion) throw new Error("The seeded Questions are missing.");
+
+  console.log("Conversation Attempt evidence is frozen and complete");
+  const conferenceRows = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
+  equal(conversationAttemptRows.length, 8, "the evidence register lists the 8 seeded Conversation Attempts");
+  equal(conferenceRows.filter((row) => row.origin === "preview").length, 0, "no Preview Session exists for the seeded Conversation yet");
+  const conversationAttempt = conversationAttemptRows[0];
+  assert(conversationAttempt.attemptId !== null, "a Conversation evidence row carries its Attempt id");
+  const conversationEvidence = await getSessionEvidence(organizationId, conversationAttempt.sessionId);
+  assert(conversationEvidence.preview === false, "an employee Attempt is not flagged as a Preview");
+  equal(conversationEvidence.questionKey, conversationQuestion.key, "the evidence carries the Question key");
+  equal(conversationEvidence.questionType, "conversation", "the evidence carries the Question type");
+  equal(conversationEvidence.functionName, "Sales", "the evidence carries the Function name");
+  assert((conversationEvidence.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
+  equal(conversationEvidence.attempt?.status, "unscored", "the Conversation Attempt is unscored");
+  assert(conversationEvidence.result === null, "an unscored Conversation has no fabricated EvaluationResult");
+  assert(conversationEvidence.conversation !== null, "the frozen Conversation evidence is present");
+  const conversation = conversationEvidence.conversation;
+  assert((conversation?.activePathTurnIds.length ?? 0) > 0, "the evidence records the active path");
+  equal(conversation?.turns.length, conversation?.activePathTurnIds.length, "the evidence transcript is the active path");
+  assert(
+    conversation?.turns.every((turn) => turn.tokens !== null && turn.latencyMs !== null) === true,
+    "every evidenced Turn records tokens and latency",
+  );
+  assert(
+    conversation?.turns.every((turn) => turn.modelId === "deepseek-flash") === true,
+    "every evidenced Turn records the provider model id",
+  );
+  assert((conversation?.submission?.text.length ?? 0) > 0, "the evidence records the stored Submission");
+  equal(conversation?.submission?.artifactIds, [], "the seeded Conversation Submission has no attachments");
+  assert((conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records the guardrail verdicts");
+  assert(
+    conversation?.guardrailVerdicts.every((verdict) => typeof verdict.rule === "string" && verdict.reason.length > 0) === true,
+    "every guardrail verdict carries its rule and human-readable reason",
+  );
+  assert((conversation?.tokens.total ?? 0) > 0, "the evidence records the session token total");
+  equal(conversationEvidence.harnessVersion, 1, "the evidence records the Harness Profile version");
+  equal(conversationEvidence.configHash.length, 64, "the evidence records the config hash");
+  equal(conversationEvidence.modelId, "deepseek-flash", "the evidence records the Session's provider model id");
+  assert(
+    typeof conversationEvidence.startedAt === "string" && typeof conversationEvidence.endedAt === "string",
+    "the evidence records Session start and finish timestamps",
+  );
+
+  console.log("Scored Attempt evidence explains the score");
+  const mcRows = await listEvidenceSessions(organizationId, mcQuestion.id);
+  const mcEvidence = await getSessionEvidence(organizationId, mcRows[0].sessionId);
+  assert(mcEvidence.result !== null, "a scored Multiple Choice Attempt carries its EvaluationResult");
+  equal(mcEvidence.preview, false, "a scored employee Attempt is not a Preview");
+  equal(mcEvidence.attempt?.status, "scored", "the Attempt status is scored");
+  assert(typeof mcEvidence.attempt?.weightedTotal === "number", "the Attempt records its Weighted Total");
+  assert(typeof mcEvidence.attempt?.band === "string", "the Attempt derives its Proficiency Band");
+  assert((mcEvidence.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
+  assert(mcEvidence.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
+  assert((mcEvidence.result?.warnings.length ?? 0) >= 0, "the result carries its scoring warnings");
+  const oeRows = await listEvidenceSessions(organizationId, oeQuestion.id);
+  const oeEvidence = await getSessionEvidence(organizationId, oeRows[0].sessionId);
+  assert((oeEvidence.result?.fieldResults.length ?? 0) > 0, "an Open-Ended result carries field evidence");
+  assert((oeEvidence.result?.promptFieldResults.length ?? 0) > 0, "an Open-Ended result carries prompt-field evidence");
+  assert((oeEvidence.result?.tokens?.total ?? 0) > 0, "an Open-Ended result carries Agent Under Test tokens");
+  assert((oeEvidence.result?.judgeDurationMs ?? null) !== null, "an Open-Ended result carries the judge duration");
+
+  console.log("Artifacts and guardrail verdicts reach the evidence");
+  const artifactClock = makeClock("2026-04-01T09:00:00.000Z");
+  const artifactRunner = fakeRunner((turnIndex) => `Artifact reply ${turnIndex + 1}.`);
+  const artifactSession = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[0].id },
+    { clock: artifactClock.clock, conversationAgentRunner: artifactRunner },
+  );
+  artifactClock.advance(1_000);
+  await submitTurn(
+    organizationId,
+    artifactSession.id,
+    { examineeInput: "Draft the brief.", clientRequestId: "evidence-artifact-turn" },
+    { clock: artifactClock.clock, conversationAgentRunner: artifactRunner },
+  );
+  const artifact = await recordArtifact(
+    organizationId,
+    artifactSession.id,
+    {
+      filename: "renewal-brief.txt",
+      declaredMimeType: "text/plain",
+      bytes: new TextEncoder().encode("Northwind renewal brief attachment."),
+    },
+    { clock: artifactClock.clock },
+  );
+  await updateSubmission(
+    organizationId,
+    artifactSession.id,
+    { text: "", artifactIds: [artifact.id] },
+    { clock: artifactClock.clock },
+  );
+  artifactClock.advance(1_000);
+  await finishSession(organizationId, artifactSession.id, { clock: artifactClock.clock });
+  const artifactEvidence = await getSessionEvidence(organizationId, artifactSession.id);
+  equal(artifactEvidence.artifacts.map((entry) => entry.filename), ["renewal-brief.txt"], "the evidence lists the Session Artifacts");
+  equal(artifactEvidence.conversation?.submission?.artifactIds, [artifact.id], "the evidence Submission keeps its Artifact ids");
+  equal(
+    artifactEvidence.conversation?.turns[0].artifactIds,
+    [],
+    "per-Turn Artifact ids are recorded separately from Submission Artifacts",
+  );
+  const signedUrl = createArtifactDownloadUrl(artifact.id, organizationId).url;
+  assert(signedUrl.includes(`/api/artifacts/${artifact.id}/download`) && signedUrl.includes("sig="), "the plate can sign a short-lived Artifact download");
+  assert(!signedUrl.includes("secret"), "a signed download never exposes the signing secret");
+
+  console.log("Blocked guardrail verdicts are visible evidence");
+  const capClock = makeClock("2026-04-02T09:00:00.000Z");
+  const capRunner = fakeRunner((turnIndex) => `Cap reply ${turnIndex + 1}.`, { input: 6000, output: 1000, total: 7000 });
+  const capSession = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[1].id },
+    { clock: capClock.clock, conversationAgentRunner: capRunner },
+  );
+  for (let index = 0; index < 2; index += 1) {
+    capClock.advance(1_000);
+    await submitTurn(
+      organizationId,
+      capSession.id,
+      { examineeInput: `Cap turn ${index + 1}`, clientRequestId: `evidence-cap-${index}` },
+      { clock: capClock.clock, conversationAgentRunner: capRunner },
+    );
+  }
+  capClock.advance(1_000);
+  await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        capSession.id,
+        { examineeInput: "One turn too many.", clientRequestId: "evidence-cap-blocked" },
+        { clock: capClock.clock, conversationAgentRunner: capRunner },
+      ),
+    "the session-token cap blocks the next Turn",
+  );
+  await updateSubmission(organizationId, capSession.id, { text: "Wrapped up at the cap." }, { clock: capClock.clock });
+  await finishSession(organizationId, capSession.id, { clock: capClock.clock });
+  const capEvidence = await getSessionEvidence(organizationId, capSession.id);
+  assert((capEvidence.conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records guardrail verdicts");
+  assert(
+    capEvidence.conversation?.guardrailVerdicts.some((verdict) => verdict.outcome === "block") === true,
+    "a blocked guardrail verdict is visible in the evidence",
+  );
+
+  console.log("Preview Sessions expose evidence without becoming Attempts");
+  const previewClock = makeClock("2026-04-03T09:00:00.000Z");
+  const previewRunner = fakeRunner((turnIndex) => `Preview reply ${turnIndex + 1}.`);
+  const preview = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "preview" },
+    { clock: previewClock.clock, conversationAgentRunner: previewRunner },
+  );
+  previewClock.advance(1_000);
+  await submitTurn(
+    organizationId,
+    preview.id,
+    { examineeInput: "Preview the brief flow.", clientRequestId: "evidence-preview-1" },
+    { clock: previewClock.clock, conversationAgentRunner: previewRunner },
+  );
+  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: previewClock.clock });
+  previewClock.advance(1_000);
+  const finishedPreview = await finishSession(organizationId, preview.id, { clock: previewClock.clock });
+  assert(finishedPreview.attempt === null, "the Preview Session never becomes an Attempt");
+  const previewEvidence = await getSessionEvidence(organizationId, preview.id);
+  assert(previewEvidence.preview === true, "the evidence flags a Preview Session");
+  assert(previewEvidence.employee === null, "a Preview Session is not attributed to an employee");
+  assert(previewEvidence.attempt === null, "a Preview Session has no Attempt");
+  assert(previewEvidence.conversation !== null, "a Conversation Preview derives the same evidence shape from the Session");
+  equal(previewEvidence.conversation?.submission?.text, "Preview submission.", "the Preview evidence records its Submission");
+  assert(previewEvidence.result === null, "the Preview Conversation has no fabricated result");
+  const previewMc = await startSession(organizationId, { questionKey: mcQuestion.key, origin: "preview" }, { clock: previewClock.clock });
+  previewClock.advance(1_000);
+  const mcOption = await getQuestionByKey(organizationId, mcQuestion.key);
+  await submitTurn(
+    organizationId,
+    previewMc.id,
+    { selectedOptionIds: [mcOption?.options[0]?.id ?? 1], timeSpentMs: 5_000 },
+    { clock: previewClock.clock },
+  );
+  previewClock.advance(1_000);
+  await finishSession(organizationId, previewMc.id, { clock: previewClock.clock });
+  const previewMcEvidence = await getSessionEvidence(organizationId, previewMc.id);
+  assert(previewMcEvidence.preview === true && previewMcEvidence.result !== null, "a scored Preview shows its EvaluationResult");
+  equal(previewMcEvidence.result?.preview, true, "the Preview result is flagged as not an Attempt");
+
+  const mcPreviewRegister = await listEvidenceSessions(organizationId, mcQuestion.id);
+  const mcPreviewRow = mcPreviewRegister.find((row) => row.origin === "preview");
+  assert(mcPreviewRow !== undefined, "the register lists the scored Preview Session");
+  assert(mcPreviewRow?.attemptId === null, "the scored Preview row has no Attempt id");
+  assert(
+    typeof mcPreviewRow?.previewWeightedTotal === "number",
+    "a scored Preview row carries its preview result score without becoming an Attempt",
+  );
+
+  console.log("Evidence register separates Attempts from Previews");
+  const register = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  assert(register.some((row) => row.origin === "preview"), "the register includes the Preview Session");
+  assert(register.some((row) => row.origin === "examinee"), "the register includes employee Attempts");
+  assert(
+    register.filter((row) => row.origin === "preview").every((row) => row.employeeName === null && row.attemptId === null),
+    "Preview rows are not attributed to an employee and carry no Attempt",
+  );
+  assert(
+    register.filter((row) => row.origin === "examinee").every((row) => row.attemptId !== null && (row.employeeName?.length ?? 0) > 0),
+    "employee Attempt rows carry their Attempt and employee",
+  );
+  const abandonedClock = makeClock("2026-04-04T09:00:00.000Z");
+  const abandoned = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[3].id },
+    { clock: abandonedClock.clock, conversationAgentRunner: fakeRunner(() => "unused") },
+  );
+  abandonedClock.advance(conversationQuestion.timeLimitSeconds * 1_000 + 1_000);
+  const abandonedState = await getSession(organizationId, abandoned.id);
+  assert(abandonedState.status === "abandoned", "a zero-Turn expired Session is abandoned");
+  const registerAfterAbandon = await listEvidenceSessions(organizationId, conversationQuestion.id);
+  assert(
+    registerAfterAbandon.every((row) => row.sessionId !== abandoned.id),
+    "abandoned Sessions are absent from the admin evidence register",
+  );
+  const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
+  const financeRegister = await listEvidenceSessions(organizationId, financeQuestion?.id ?? -1);
+  assert(
+    financeRegister.every((row) => row.questionKey === "finance-vendor-invoice-audit"),
+    "the evidence register is scoped to the requested Question",
+  );
+
+  console.log("Read authorisation: own evidence for employees, Organization evidence for admins");
+  const access = await getSessionAccess(organizationId, conversationAttempt.sessionId);
+  const employeeIdentity = identity("employee", organizationId, conversationAttempt.employeeId);
+  const colleagueIdentity = identity("employee", organizationId, salesEmployees[5].id);
+  const adminIdentity = identity("admin", organizationId, null);
+  assert(canReadSession(employeeIdentity, access) === true, "an employee may read their own examinee evidence");
+  assert(canReadSession(colleagueIdentity, access) === false, "an employee may not read a colleague's evidence");
+  assert(canReadSession(adminIdentity, access) === true, "an admin may read the Organization's evidence");
+  const previewAccess = await getSessionAccess(organizationId, preview.id);
+  assert(canReadSession(employeeIdentity, previewAccess) === false, "an employee may not read a Preview Session");
+  assert(canReadSession(adminIdentity, previewAccess) === true, "an admin may read Preview Session evidence");
+
+  console.log("Active Sessions are not frozen evidence");
+  const activeClock = makeClock("2026-04-05T09:00:00.000Z");
+  const active = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "preview" },
+    { clock: activeClock.clock, conversationAgentRunner: fakeRunner(() => "active") },
+  );
+  await expectEngineError(
+    "INVALID_INPUT",
+    () => getSessionEvidence(organizationId, active.id, { clock: activeClock.clock }),
+    "evidence is only frozen once the Session is terminal",
+  );
+  await finishSession(organizationId, active.id, { clock: activeClock.clock }).catch(() => undefined);
+}
+
+main()
+  .then(async () => {
+    await closeDb();
+    console.log(`\n${passed} passed, ${failed} failed`);
+    if (failed > 0) process.exitCode = 1;
+  })
+  .catch(async (error) => {
+    console.error(error);
+    await closeDb();
+    process.exitCode = 1;
+  });

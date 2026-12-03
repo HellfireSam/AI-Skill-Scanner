@@ -182,6 +182,12 @@ export default async function QuestionLogPage({
                         >
                           Config
                         </Link>
+                        <Link
+                          href={`/admin/questions/${summary.key}/evidence`}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Evidence
+                        </Link>
                         {ready ? (
                           <Link
                             href={`/admin/questions/${summary.key}/examinee`}

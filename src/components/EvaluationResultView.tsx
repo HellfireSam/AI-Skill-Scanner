@@ -89,16 +89,28 @@ function FieldTable({ fields, title, figure }: { fields: FieldResult[]; title: s
   );
 }
 
-export function EvaluationResultView({ result }: { result: EvaluationResult }) {
+export function EvaluationResultView({
+  result,
+  title,
+  subtitle,
+}: {
+  result: EvaluationResult;
+  /** Evidence Plate override; the preview runner keeps the measurement-certificate copy. */
+  title?: string;
+  subtitle?: string;
+}) {
   const dimensions = result.dimensions.filter((dimension) => dimension.applicable || dimension.score !== null);
+  const defaultSubtitle = result.preview
+    ? "One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt."
+    : "One attempt, scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score.";
   return (
     <div className="space-y-6">
       <section className="plate-focus" id="result">
         <div className="plate-head">
           <SectionHeading
             figure="Result"
-            title="Measurement certificate"
-            subtitle="One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt."
+            title={title ?? "Measurement certificate"}
+            subtitle={subtitle ?? defaultSubtitle}
           />
           <div className="flex flex-wrap items-center gap-2">
             <BandStamp band={result.band} />

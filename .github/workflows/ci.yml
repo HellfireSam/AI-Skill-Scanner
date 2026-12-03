@@ -143,6 +143,11 @@ jobs:
       - name: Pilot dashboard analytics test
         run: npm run test:analytics
 
+      # Evidence Plate: frozen Attempt evidence, Preview derivation, the admin
+      # register split and read authorisation — offline.
+      - name: Evidence Plate and admin evidence test
+        run: npm run test:evidence
+
       # Ready derivation and queued Validation: hashes, model drift, the worker
       # job, route guards and archive behaviour — offline.
       - name: Queued Ready/Validation test

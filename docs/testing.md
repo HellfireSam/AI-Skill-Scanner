@@ -230,6 +230,35 @@ A real-Postgres suite over the offline seed proving the pilot dashboard:
   contributes its real token spend to the per-Question usage figure;
 - narrows all of it with the Function filter.
 
+## Evidence Plate and admin evidence views
+
+```bash
+npm run test:evidence
+```
+
+A real-Postgres suite over the offline seed with an injected Agent Under Test (no
+provider key, network, Python or sleeping) proving the read-only Evidence Plate:
+
+- a stored Conversation Attempt exposes its frozen evidence — the active path,
+  displaced Turn ids, per-Turn tokens/latency/model, tool calls, session token
+  total, guardrail verdicts (including a blocked verdict), the Submission and the
+  provenance (Harness Profile version, config hash, provider model id, Session
+  start/finish);
+- scored Attempts expose the stored EvaluationResult: dimension scores, the
+  Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
+  and judge duration, so a result can be explained and replayed;
+- Submission Artifacts appear in the evidence and get an app-signed short-lived
+  download URL (the secret never appears in the URL);
+- Preview Sessions derive the same evidence shape from the Session projection,
+  are flagged as previews, have no employee or Attempt, and a scored Preview
+  keeps its result flagged as not an Attempt;
+- the admin evidence register lists Employee Attempts and Preview Sessions in
+  separate groups, excludes abandoned Sessions and is scoped to the Question;
+- read authorisation allows an employee their own examinee evidence and an admin
+  the Organization's Attempts and Preview Sessions, while a colleague's or a
+  Preview Session record is refused; evidence is frozen, so an active Session is
+  rejected.
+
 ## Artifact uploads, storage and signed links
 
 ```bash
@@ -481,7 +510,7 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
       → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
-      → test:submission → test:policy → test:analytics → test:queue → test:auth → test:judge
+      → test:submission → test:policy → test:analytics → test:evidence → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the

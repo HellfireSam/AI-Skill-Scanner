@@ -1,0 +1,203 @@
+/**
+ * Evidence read model for stored Attempts and Preview Sessions (ticket #22).
+ *
+ * The Evidence Plate is a read-only view over what the engine already froze:
+ * a Conversation Attempt keeps its `ConversationEvidence` JSON, a scored Attempt
+ * keeps its `EvaluationResult`, and a Preview Session keeps the same projections
+ * plus the Session result. This module holds the client-safe types and the pure
+ * decode/assemble logic so the database loader in `engine/index.ts` and the
+ * server-rendered plate share one shape.
+ */
+
+import type { EvaluationResult, QuestionType } from "../types";
+import type {
+  ConversationEvidence,
+  SessionArtifactState,
+  SessionAttemptState,
+  SessionEvent,
+  SessionOrigin,
+  SessionState,
+  SessionStatus,
+} from "./types";
+import { guardrailVerdictsFromEvents } from "./conversation";
+
+export interface EvidenceEmployee {
+  id: number;
+  name: string;
+}
+
+export interface EvidenceGuardrailVerdict {
+  seq: number;
+  rule: string;
+  outcome: string;
+  reason: string;
+}
+
+/**
+ * Everything the Evidence Plate prints for one stored Session:
+ * - provenance shared by every Question Type;
+ * - the frozen Conversation evidence or the scored EvaluationResult;
+ * - the Session's Artifacts (Submission attachments in the pilot);
+ * - the guardrail verdicts, which are also part of the Conversation contract.
+ */
+export interface SessionEvidence {
+  sessionId: number;
+  organizationId: number;
+  questionKey: string;
+  questionTitle: string;
+  questionType: QuestionType;
+  functionName: string;
+  origin: SessionOrigin;
+  status: SessionStatus;
+  preview: boolean;
+  employee: EvidenceEmployee | null;
+  harnessVersion: number | null;
+  configHash: string;
+  materialHash: string | null;
+  modelId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  attempt: SessionAttemptState | null;
+  result: EvaluationResult | null;
+  conversation: ConversationEvidence | null;
+  artifacts: SessionArtifactState[];
+  guardrailVerdicts: EvidenceGuardrailVerdict[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function numberArray(value: unknown): number[] {
+  return Array.isArray(value) ? value.filter((entry): entry is number => typeof entry === "number" && Number.isInteger(entry)) : [];
+}
+
+/**
+ * Parses the frozen Conversation evidence stored on an Attempt. Corrupt or
+ * malformed JSON returns null so the loader can fall back to deriving the same
+ * shape from the Session projection rather than throwing from a read model.
+ */
+export function decodeConversationEvidence(json: string | null | undefined): ConversationEvidence | null {
+  if (!json) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.variant !== "conversation") return null;
+  const turns = Array.isArray(parsed.turns) ? parsed.turns : [];
+  const submissionRaw = parsed.submission;
+  const submission = isRecord(submissionRaw)
+    ? {
+        text: typeof submissionRaw.text === "string" ? submissionRaw.text : "",
+        artifactIds: numberArray(submissionRaw.artifactIds),
+        updatedAt: typeof submissionRaw.updatedAt === "string" ? submissionRaw.updatedAt : "",
+      }
+    : null;
+  const tokensRaw = isRecord(parsed.tokens) ? parsed.tokens : {};
+  const readToken = (key: string): number => {
+    const value = tokensRaw[key];
+    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  };
+  return {
+    variant: "conversation",
+    activePathTurnIds: numberArray(parsed.activePathTurnIds),
+    displacedTurnIds: numberArray(parsed.displacedTurnIds),
+    turns: turns.filter(isRecord).flatMap((turn) => {
+      if (typeof turn.turnId !== "number") return [];
+      return [
+        {
+          turnId: turn.turnId,
+          parentTurnId: typeof turn.parentTurnId === "number" ? turn.parentTurnId : null,
+          seq: typeof turn.seq === "number" ? turn.seq : 0,
+          examineeInput: typeof turn.examineeInput === "string" ? turn.examineeInput : null,
+          agentOutput: typeof turn.agentOutput === "string" ? turn.agentOutput : null,
+          tokens: isRecord(turn.tokens)
+            ? {
+                input: typeof turn.tokens.input === "number" ? turn.tokens.input : 0,
+                output: typeof turn.tokens.output === "number" ? turn.tokens.output : 0,
+                total: typeof turn.tokens.total === "number" ? turn.tokens.total : 0,
+              }
+            : null,
+          latencyMs: typeof turn.latencyMs === "number" ? turn.latencyMs : null,
+          modelId: typeof turn.modelId === "string" ? turn.modelId : null,
+          toolCalls: Array.isArray(turn.toolCalls)
+            ? turn.toolCalls.filter(isRecord).flatMap((call) =>
+                typeof call.name === "string"
+                  ? [{ ...(typeof call.id === "string" ? { id: call.id } : {}), name: call.name }]
+                  : [],
+              )
+            : [],
+          artifactIds: numberArray(turn.artifactIds),
+        },
+      ];
+    }),
+    artifactIds: numberArray(parsed.artifactIds),
+    submission,
+    guardrailVerdicts: Array.isArray(parsed.guardrailVerdicts)
+      ? parsed.guardrailVerdicts.filter(isRecord).flatMap((verdict) =>
+          typeof verdict.rule === "string"
+            ? [
+                {
+                  seq: typeof verdict.seq === "number" ? verdict.seq : 0,
+                  rule: verdict.rule,
+                  outcome: typeof verdict.outcome === "string" ? verdict.outcome : "unknown",
+                  reason: typeof verdict.reason === "string" ? verdict.reason : "",
+                },
+              ]
+            : [],
+        )
+      : [],
+    tokens: { input: readToken("input"), output: readToken("output"), total: readToken("total") },
+    harnessVersion: typeof parsed.harnessVersion === "number" ? parsed.harnessVersion : null,
+    configHash: typeof parsed.configHash === "string" ? parsed.configHash : "",
+    materialHash: typeof parsed.materialHash === "string" ? parsed.materialHash : null,
+    modelId: typeof parsed.modelId === "string" ? parsed.modelId : null,
+    startedAt: typeof parsed.startedAt === "string" ? parsed.startedAt : "",
+    endedAt: typeof parsed.endedAt === "string" ? parsed.endedAt : "",
+  };
+}
+
+/**
+ * Assembles the plate's view model from the Session read model, its Event log and
+ * the Attempt's frozen conversation evidence (or a derived Preview equivalent).
+ */
+export function buildSessionEvidence(args: {
+  session: SessionState;
+  events: SessionEvent[];
+  functionName: string;
+  employee: EvidenceEmployee | null;
+  attemptEvidenceJson: string | null;
+  conversationFallback: ConversationEvidence | null;
+}): SessionEvidence {
+  const { session, events, functionName, employee, attemptEvidenceJson, conversationFallback } = args;
+  const preview = session.origin === "preview";
+  const conversation =
+    session.questionType === "conversation"
+      ? (decodeConversationEvidence(attemptEvidenceJson) ?? conversationFallback)
+      : null;
+  return {
+    sessionId: session.id,
+    organizationId: session.organizationId,
+    questionKey: session.questionKey,
+    questionTitle: session.questionTitle,
+    questionType: session.questionType,
+    functionName,
+    origin: session.origin,
+    status: session.status,
+    preview,
+    employee,
+    harnessVersion: session.harnessVersion,
+    configHash: session.configHash,
+    materialHash: session.materialHash,
+    modelId: session.modelId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    attempt: session.attempt,
+    result: session.result,
+    conversation,
+    artifacts: session.artifacts,
+    guardrailVerdicts: guardrailVerdictsFromEvents(events),
+  };
+}

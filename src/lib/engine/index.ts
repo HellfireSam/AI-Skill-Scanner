@@ -64,6 +64,7 @@ import {
   turnTokenCapVerdict,
   type GuardrailVerdict,
 } from "./guardrails";
+import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
 import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
@@ -72,6 +73,7 @@ import type { Executor } from "./db";
 import type { EngineOptions } from "./ports";
 import {
   attemptRowToSnapshot,
+  getSessionProjectionSnapshot,
   rebuildSessionProjections,
   sessionRowToSnapshot,
   toIso,
@@ -126,6 +128,7 @@ import {
 } from "./types";
 
 export * from "./types";
+export { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 export { rebuildSessionProjections, getSessionProjectionSnapshot } from "./projections";
 export { verifyEventChain } from "./event-store";
 export { getStrategy } from "./strategies";
@@ -1096,6 +1099,55 @@ export async function getSession(
 ): Promise<SessionState> {
   await expireIfDue(organizationId, sessionId, options);
   return loadSessionState(organizationId, sessionId);
+}
+
+/**
+ * Read-only Evidence Plate view model for a stored Attempt or Preview Session.
+ *
+ * A Conversation Attempt's frozen JSON is authoritative (ADR-0020); a Preview
+ * Session has no Attempt row, so the same contract is derived from its Session
+ * projection and Event log. Scored types carry the stored EvaluationResult. The
+ * Event log supplies the guardrail verdicts in both cases. Evidence is frozen at
+ * finish, so an active Session is rejected rather than shown half-written.
+ */
+export async function getSessionEvidence(
+  organizationId: number,
+  sessionId: number,
+  options: EngineOptions = {},
+): Promise<SessionEvidence> {
+  const session = await getSession(organizationId, sessionId, options);
+  if (session.status === "active") {
+    throw new SessionEngineError("INVALID_INPUT", "Evidence is frozen when a Session finishes.");
+  }
+  const [events, question, employee, projection] = await Promise.all([
+    getSessionEvents(organizationId, sessionId),
+    getQuestionByKey(organizationId, session.questionKey),
+    session.employeeId !== null ? getEmployeeById(organizationId, session.employeeId) : Promise.resolve(null),
+    getSessionProjectionSnapshot(organizationId, sessionId),
+  ]);
+  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  let conversationFallback: ConversationEvidence | null = null;
+  if (session.questionType === "conversation") {
+    const frozen = decodeConversationEvidence(projection.attempt?.evidenceJson ?? null);
+    if (!frozen) {
+      conversationFallback = buildConversationEvidence({
+        session: projection.session,
+        turns: projection.turns,
+        activePath: activePathTurns(projection.turns),
+        artifacts: projection.artifacts,
+        events,
+        endedAt: session.endedAt ?? session.startedAt,
+      });
+    }
+  }
+  return buildSessionEvidence({
+    session,
+    events,
+    functionName: question.functionName,
+    employee: employee ? { id: employee.id, name: employee.name } : null,
+    attemptEvidenceJson: projection.attempt?.evidenceJson ?? null,
+    conversationFallback,
+  });
 }
 
 /**
