@@ -70,6 +70,8 @@ loudly instead of silently falling back to live network calls.
 | `MALWARE_SCANNER` | `deterministic` (offline demo/tests) or `clamav` (production) | `deterministic` |
 | `CLAMAV_HOST` / `CLAMAV_PORT` / `CLAMAV_TIMEOUT_MS` | clamd endpoint when `MALWARE_SCANNER=clamav` | — / `3310` / `10000` |
 | `ARTIFACT_URL_SECRET` | HMAC key for short-lived Artifact download URLs; falls back to `AUTH_SECRET` | `AUTH_SECRET` |
+| `RATE_LIMIT_MUTATIONS_PER_MINUTE` | Per-user cap on state-changing API requests inside the window | `60` |
+| `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Secrets come from the platform secret store**, never from the repo or the image.
@@ -82,6 +84,22 @@ cookie `Secure` (`HttpOnly` and `SameSite=Lax` are always set). The login surfac
 environment (or the deployment platform's secret injection). Logs are structured
 JSON with credential-shaped fields redacted (`src/lib/logging.ts`), so a key cannot
 leak into the log store through our own log calls.
+
+**State-changing requests must be same-origin.** Every mutating API request is
+checked for CSRF (`src/lib/auth/csrf.ts`): the browser's `Sec-Fetch-Site` must be
+`same-origin`/`none`, or its `Origin` header must equal the host the browser
+addressed (or a configured `AUTH_URL`/`APP_BASE_URL` origin, which covers a proxy
+that rewrites Host). A foreign `Origin` or a missing one is refused with
+`403 CSRF_FAILED`. In most deployments the Host-derived check is enough; if a
+reverse proxy rewrites the Host to an internal name, set `AUTH_URL`/`APP_BASE_URL`
+to the exact public origin. Non-browser clients (curl, load tests) must send
+`Origin: <public origin>` on POST/PUT/PATCH/DELETE.
+
+**Rate limiting is process-local.** `RATE_LIMIT_MUTATIONS_PER_MINUTE` is enforced in
+the single `web` process with an in-memory sliding window; it resets on restart and
+does not coordinate across instances. The pilot runs one web process; scaling to
+several replicas requires moving the bucket behind a shared store (the same
+`checkRateLimit` seam) before the limit means anything globally.
 
 > **Rotate the exposed key.** The legacy `LLM_API_KEY` in the pre-migration working
 > tree is considered exposed ([HANDOFF.md](../HANDOFF.md)). The exposed value has

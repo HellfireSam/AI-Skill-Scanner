@@ -9,7 +9,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
-| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | Phase 3 for CSRF/rate limits; authentication, roles and Organization scoping are built and tested by `test:auth` |
+| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15) |
 
@@ -486,8 +486,47 @@ real route handlers in-process with a **real signed Auth.js session cookie**:
   for the demo admin, and an admin cannot write into another tenant's Function;
 - a tampered cookie is rejected, and the operational health probe stays public.
 
-The suite needs Postgres but no provider key, network or Python. CSRF and rate
-limiting join this seam with the Phase 3 G4 ticket.
+The suite needs Postgres but no provider key, network or Python. CSRF, rate
+limiting and the full per-route isolation proof live in the G4 suite below.
+
+## G4 — HTTP-boundary isolation and abuse resistance
+
+```bash
+npm run test:security
+```
+
+Resets a `_test` database, applies migrations, seeds the demo dataset, creates
+employee accounts through the real invite flow and invokes the real route handlers
+in-process with real signed Auth.js cookies. No provider key, network, Python or
+sleeping is used.
+
+- **CSRF on every mutating route.** For each of the 11 state-changing routes
+  (`POST /api/sessions`, turns, finish, submission, upload, questions create/edit/
+  delete/validate, admin employee invite and the public invite exchange) the suite
+  asserts a cross-site `Origin` and a missing `Origin` are `403 CSRF_FAILED` in the
+  `{ ok, code, error }` contract, the configured same-origin `Origin` is accepted,
+  `Sec-Fetch-Site: same-origin` is trusted, `Sec-Fetch-Site: cross-site` is refused
+  even with a matching Origin, and GET requests need no Origin.
+- **Per-user rate limiting.** With a five-request window: the first five requests
+  are allowed, the sixth is `429 RATE_LIMITED` with `Retry-After`, another user is
+  unaffected, and safe GET requests are never counted.
+- **Authentication.** Every protected GET and mutating route returns
+  `401 UNAUTHENTICATED` without a cookie.
+- **Roles and ownership.** An employee gets `403 FORBIDDEN` on every admin route
+  (question create/edit/delete/validate, employee invite, Validation status) and
+  cannot start a Preview Session; a colleague cannot read, submit a Turn on,
+  finish or upload to another employee's Session.
+- **Organization scope.** Another tenant's Session read, Event stream, Artifact
+  list, upload and finish are `404 SESSION_NOT_FOUND`; another tenant's Question is
+  `404` on start, PATCH, DELETE and validation; a cross-tenant Function invite is
+  `404`, and a cross-tenant record is byte-identical to a missing one (no
+  existence leak). A signed download URL for a missing Artifact is
+  `404 ARTIFACT_NOT_FOUND` and an unsigned link is `403 MALFORMED`.
+- **One error contract.** `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `403 CSRF_FAILED`,
+  `404 *_NOT_FOUND`, `409 NOT_READY / SESSION_ACTIVE / ATTEMPT_LIMIT_REACHED`,
+  `422 INVALID_INPUT / WEAK_PASSWORD`, `423 GUARDRAIL_BLOCKED` and
+  `429 RATE_LIMITED` all carry `{ ok: false, code, error }` with the documented
+  status mapping.
 
 ## Employee View
 
@@ -544,11 +583,11 @@ npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
       → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
       → test:submission → test:policy → test:analytics → test:evidence → test:workspace
-      → test:queue → test:auth → test:judge
+      → test:queue → test:auth → test:security → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
 whole stack up with `docker compose up -d --build`, waits for the web and worker health
 endpoints, and tears it down.
 
-No provider key or live model call is involved. G3/G4/G5/G6 join as their phases land; see the plan.
+No provider key or live model call is involved. G1, G2, G3, G4 and G6 run in CI; G5 joins with the acceptance ticket (#26); see the plan.

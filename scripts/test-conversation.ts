@@ -126,7 +126,7 @@ async function expectEngineError(
 const BASE = "http://127.0.0.1:3100";
 
 function jsonRequest(cookie: string | null, path: string, body: unknown, method = "POST"): Request {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}${path}`, { method, headers, body: JSON.stringify(body) });
 }

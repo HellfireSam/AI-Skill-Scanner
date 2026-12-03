@@ -88,7 +88,7 @@ function equal(actual: unknown, expected: unknown, message: string): void {
 const BASE = "http://127.0.0.1:3100";
 
 function jsonRequest(cookie: string | null, path: string, body: unknown, method = "POST"): Request {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 }
@@ -102,7 +102,7 @@ function getRequest(cookie: string | null, path: string): Request {
 function uploadRequest(cookie: string | null, sessionId: number, file: File): Request {
   const form = new FormData();
   form.append("file", file);
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}/api/sessions/${sessionId}/artifacts`, { method: "POST", headers, body: form });
 }

@@ -1,0 +1,758 @@
+/**
+ * G4 — HTTP-boundary isolation and abuse resistance (ticket #25).
+ *
+ * Invokes the real route handlers in-process over real Postgres with real signed
+ * Auth.js session cookies and proves, route by route:
+ *
+ * - **CSRF** — every state-changing route refuses a cross-site Origin and a
+ *   missing Origin with `403 CSRF_FAILED`, accepts the configured same-origin
+ *   Origin, and trusts the browser's `Sec-Fetch-Site` signal; GET routes are
+ *   unaffected.
+ * - **Rate limiting** — a per-user sliding window returns `429 RATE_LIMITED` with
+ *   a `Retry-After` once the limit is exceeded, other users are unaffected, and
+ *   safe (GET) requests are never counted.
+ * - **Authentication and roles** — every session, upload, evidence and admin
+ *   route returns `401 UNAUTHENTICATED` without a cookie and `403 FORBIDDEN` for
+ *   the wrong role; an employee cannot act on a colleague's Session or start a
+ *   Preview Session.
+ * - **Organization scope** — another tenant's Session, Question or Artifact is a
+ *   `404` indistinguishable from a missing record on reads, writes, uploads and
+ *   validation triggers.
+ * - **One error contract** — every failure is `{ ok: false, code, error }` with a
+ *   consistent code→status mapping (`INVALID_INPUT`, `NOT_READY`, `SESSION_ACTIVE`,
+ *   `ATTEMPT_LIMIT_REACHED`, `GUARDRAIL_BLOCKED`, `RATE_LIMITED`, `*_NOT_FOUND`,
+ *   `CSRF_FAILED`, `UNAUTHENTICATED`, `FORBIDDEN`).
+ *
+ * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
+ * name must end in `_test`. No provider key, network, Python or sleeping is used.
+ *
+ * Run with: npm run test:security
+ */
+
+import { eq } from "drizzle-orm";
+import { closeDb, getDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import { functions, organizations } from "../src/lib/db/schema";
+import { startSession } from "../src/lib/engine";
+import { SessionEngineError } from "../src/lib/engine/types";
+import { sessionErrorResponse } from "../src/lib/engine/http";
+import { POST as startSessionRoute } from "../src/app/api/sessions/route";
+import { GET as readSessionRoute } from "../src/app/api/sessions/[id]/route";
+import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
+import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
+import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
+import { GET as listArtifactsRoute, POST as uploadRoute } from "../src/app/api/sessions/[id]/artifacts/route";
+import { GET as readEventsRoute } from "../src/app/api/sessions/[id]/events/route";
+import { GET as downloadRoute } from "../src/app/api/artifacts/[id]/download/route";
+import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { PATCH as patchQuestionRoute, DELETE as deleteQuestionRoute } from "../src/app/api/questions/[key]/route";
+import { POST as validateRoute, GET as validationStatusRoute } from "../src/app/api/questions/[key]/validate/route";
+import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/route";
+import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
+import { GET as sessionRoute } from "../src/app/api/session/route";
+import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
+import { authenticateUser, createEmployeeAccount, exchangeInvite, type AuthIdentity } from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import { resetRateLimitBuckets } from "../src/lib/rate-limit";
+import { createQuestion, getQuestionByKey, listFunctions } from "../src/lib/repository";
+import { defaultWeights } from "../src/lib/question-config";
+import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { resetTestDatabase } from "./test-helpers";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  const same = JSON.stringify(actual) === JSON.stringify(expected);
+  assert(same, message);
+  if (!same) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+const BASE = "http://127.0.0.1:3100";
+const APP_ORIGIN = BASE;
+const EVIL_ORIGIN = "https://evil.example";
+
+async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+interface ErrorContract {
+  ok: false;
+  code: string;
+  error: string;
+}
+
+function isErrorContract(payload: unknown): payload is ErrorContract {
+  if (typeof payload !== "object" || payload === null) return false;
+  const record = payload as Record<string, unknown>;
+  return (
+    record.ok === false &&
+    typeof record.code === "string" &&
+    record.code.length > 0 &&
+    typeof record.error === "string" &&
+    record.error.length > 0
+  );
+}
+
+interface RouteCase {
+  name: string;
+  method: string;
+  path: string;
+  /** True when the route is anonymous (no session cookie needed). */
+  anonymous?: boolean;
+  invoke: (request: Request) => Promise<Response>;
+}
+
+const mutatingRoutes: RouteCase[] = [
+  {
+    name: "POST /api/sessions",
+    method: "POST",
+    path: "/api/sessions",
+    invoke: (request) => startSessionRoute(request),
+  },
+  {
+    name: "POST /api/sessions/:id/turns",
+    method: "POST",
+    path: "/api/sessions/1/turns",
+    invoke: (request) => submitTurnRoute(request, { params: Promise.resolve({ id: "1" }) }),
+  },
+  {
+    name: "POST /api/sessions/:id/finish",
+    method: "POST",
+    path: "/api/sessions/1/finish",
+    invoke: (request) => finishSessionRoute(request, { params: Promise.resolve({ id: "1" }) }),
+  },
+  {
+    name: "PUT /api/sessions/:id/submission",
+    method: "PUT",
+    path: "/api/sessions/1/submission",
+    invoke: (request) => submissionRoute(request, { params: Promise.resolve({ id: "1" }) }),
+  },
+  {
+    name: "POST /api/sessions/:id/artifacts (upload)",
+    method: "POST",
+    path: "/api/sessions/1/artifacts",
+    invoke: (request) => uploadRoute(request, { params: Promise.resolve({ id: "1" }) }),
+  },
+  {
+    name: "POST /api/questions",
+    method: "POST",
+    path: "/api/questions",
+    invoke: (request) => createQuestionRoute(request),
+  },
+  {
+    name: "PATCH /api/questions/:key",
+    method: "PATCH",
+    path: "/api/questions/security-probe",
+    invoke: (request) => patchQuestionRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
+  },
+  {
+    name: "DELETE /api/questions/:key",
+    method: "DELETE",
+    path: "/api/questions/security-probe",
+    invoke: (request) => deleteQuestionRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
+  },
+  {
+    name: "POST /api/questions/:key/validate",
+    method: "POST",
+    path: "/api/questions/security-probe/validate",
+    invoke: (request) => validateRoute(request, { params: Promise.resolve({ key: "security-probe" }) }),
+  },
+  {
+    name: "POST /api/admin/employees",
+    method: "POST",
+    path: "/api/admin/employees",
+    invoke: (request) => createEmployeeRoute(request),
+  },
+  {
+    name: "POST /api/invite/:token",
+    method: "POST",
+    path: "/api/invite/security-probe",
+    anonymous: true,
+    invoke: (request) => exchangeInviteRoute(request, { params: Promise.resolve({ token: "security-probe" }) }),
+  },
+];
+
+/** Builds a mutating request with an explicit browser-origin signal (or none). */
+function mutationRequest(
+  route: RouteCase,
+  options: {
+    cookie?: string | null;
+    origin?: string | null;
+    fetchSite?: string | null;
+    jsonBody?: unknown;
+  } = {},
+): Request {
+  const headers: Record<string, string> = {};
+  if (options.cookie) headers.cookie = options.cookie;
+  if (options.origin !== null && options.origin !== undefined) headers.origin = options.origin;
+  if (options.fetchSite !== null && options.fetchSite !== undefined) headers["sec-fetch-site"] = options.fetchSite;
+  const isUpload = route.path.endsWith("/artifacts");
+  const hasBody = route.method !== "DELETE" && !isUpload;
+  if (hasBody) headers["content-type"] = "application/json";
+  return new Request(`${BASE}${route.path}`, {
+    method: route.method,
+    headers,
+    body: hasBody ? JSON.stringify(options.jsonBody ?? {}) : undefined,
+  });
+}
+
+function getRequest(cookie: string | null, path: string, origin: string | null = null): Request {
+  const headers: Record<string, string> = {};
+  if (cookie) headers.cookie = cookie;
+  if (origin) headers.origin = origin;
+  return new Request(`${BASE}${path}`, { method: "GET", headers });
+}
+
+async function createExaminee(
+  organizationId: number,
+  createdByUserId: number,
+  functionId: number,
+  name: string,
+  email: string,
+): Promise<AuthIdentity> {
+  const account = await createEmployeeAccount(
+    { organizationId, createdByUserId, name, email, functionId },
+    BASE,
+    72,
+  );
+  const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
+  if (!exchanged.ok) throw new Error(`Could not exchange the invite: ${exchanged.code}`);
+  return exchanged.identity;
+}
+
+async function main(): Promise<void> {
+  console.log("G4 security and isolation test (ticket #25)");
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Test database "${databaseName}"\n`);
+  await runMigrations();
+
+  // Keep the default window generous for the bulk of the suite; the rate-limit
+  // section lowers it deliberately.
+  process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "10000";
+  process.env.RATE_LIMIT_WINDOW_SECONDS = "60";
+  resetRateLimitBuckets();
+
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
+  const adminCookie = (await createSessionCookie(admin)).header;
+  const functions = await listFunctions(organizationId);
+  const itFunctionId = functions.find((entry) => entry.slug === "it")?.id;
+  if (!itFunctionId) throw new Error("The seeded IT Function is missing.");
+  const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
+  if (!mcQuestion) throw new Error("The seeded Multiple Choice Question is missing.");
+  const correctOptionIds = mcQuestion.options.filter((option) => option.isCorrect).map((option) => option.id);
+
+  const employee = await createExaminee(
+    organizationId,
+    admin.userId,
+    itFunctionId,
+    "Security Employee",
+    "security.employee@northstar-demo.com",
+  );
+  const employeeCookie = (await createSessionCookie(employee)).header;
+
+  console.log("CSRF: every mutating route refuses cross-site and origin-less requests");
+  for (const route of mutatingRoutes) {
+    const cookie = route.anonymous ? null : adminCookie;
+    const crossSite = await route.invoke(mutationRequest(route, { cookie, origin: EVIL_ORIGIN }));
+    const crossSiteBody = await body(crossSite);
+    assert(
+      crossSite.status === 403 && crossSiteBody.code === "CSRF_FAILED",
+      `${route.name} refuses a cross-site Origin with 403 CSRF_FAILED`,
+    );
+    assert(isErrorContract(crossSiteBody), `${route.name} CSRF refusal uses the { ok, code, error } contract`);
+    const noOrigin = await route.invoke(mutationRequest(route, { cookie, origin: null }));
+    const noOriginBody = await body(noOrigin);
+    assert(
+      noOrigin.status === 403 && noOriginBody.code === "CSRF_FAILED",
+      `${route.name} refuses a missing Origin with 403 CSRF_FAILED`,
+    );
+    const sameOrigin = await route.invoke(mutationRequest(route, { cookie, origin: APP_ORIGIN }));
+    const sameOriginBody = await body(sameOrigin);
+    assert(
+      (sameOriginBody as { code?: string }).code !== "CSRF_FAILED",
+      `${route.name} accepts the configured same-origin Origin`,
+    );
+  }
+
+  const sessionsCrossSite = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], { cookie: adminCookie, fetchSite: "same-origin", origin: null }),
+  );
+  const sessionsCrossSiteBody = await body(sessionsCrossSite);
+  assert(
+    (sessionsCrossSiteBody as { code?: string }).code !== "CSRF_FAILED",
+    "a browser Sec-Fetch-Site: same-origin signal is trusted without an Origin header",
+  );
+  const forgedFetchSite = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], { cookie: adminCookie, fetchSite: "cross-site", origin: APP_ORIGIN }),
+  );
+  const forgedFetchSiteBody = await body(forgedFetchSite);
+  assert(
+    forgedFetchSite.status === 403 && forgedFetchSiteBody.code === "CSRF_FAILED",
+    "a Sec-Fetch-Site: cross-site signal is refused even when the Origin looks right",
+  );
+  const safeRead = await sessionRoute(getRequest(adminCookie, "/api/session"));
+  assert(safeRead.status === 200, "a GET request needs no CSRF Origin header");
+  const hostOrigin = await startSessionRoute(
+    new Request("http://localhost:3100/api/sessions", {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: "http://localhost:3100", "content-type": "application/json" },
+      body: JSON.stringify({}),
+    }),
+  );
+  assert(
+    ((await body(hostOrigin)) as { code?: string }).code !== "CSRF_FAILED",
+    "an Origin matching the addressed host is same-origin even when AUTH_URL names another loopback host",
+  );
+  const crossHost = await startSessionRoute(
+    new Request("http://localhost:3100/api/sessions", {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: EVIL_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({}),
+    }),
+  );
+  assert(
+    ((await body(crossHost)) as { code?: string }).code === "CSRF_FAILED",
+    "a foreign Origin is still refused when the request host differs from AUTH_URL",
+  );
+
+  console.log("Authentication: every protected route is 401 without a cookie");
+  const protectedGets = [
+    { name: "GET /api/session", path: "/api/session", invoke: () => sessionRoute(getRequest(null, "/api/session")) },
+    {
+      name: "GET /api/sessions/:id",
+      path: "/api/sessions/1",
+      invoke: () => readSessionRoute(getRequest(null, "/api/sessions/1"), { params: Promise.resolve({ id: "1" }) }),
+    },
+    {
+      name: "GET /api/sessions/:id/events",
+      path: "/api/sessions/1/events",
+      invoke: () => readEventsRoute(getRequest(null, "/api/sessions/1/events"), { params: Promise.resolve({ id: "1" }) }),
+    },
+    {
+      name: "GET /api/sessions/:id/artifacts",
+      path: "/api/sessions/1/artifacts",
+      invoke: () =>
+        listArtifactsRoute(getRequest(null, "/api/sessions/1/artifacts"), { params: Promise.resolve({ id: "1" }) }),
+    },
+    {
+      name: "GET /api/questions/:key/validate",
+      path: "/api/questions/security-probe/validate",
+      invoke: () =>
+        validationStatusRoute(getRequest(null, "/api/questions/security-probe/validate"), {
+          params: Promise.resolve({ key: "security-probe" }),
+        }),
+    },
+  ];
+  for (const route of protectedGets) {
+    const response = await route.invoke();
+    const payload = await body(response);
+    assert(response.status === 401 && payload.code === "UNAUTHENTICATED", `${route.name} is 401 without a cookie`);
+  }
+  for (const route of mutatingRoutes) {
+    if (route.anonymous) continue;
+    const response = await route.invoke(mutationRequest(route, { cookie: null, origin: APP_ORIGIN }));
+    const payload = await body(response);
+    assert(response.status === 401 && payload.code === "UNAUTHENTICATED", `${route.name} is 401 without a cookie`);
+  }
+
+  console.log("Roles: an employee cannot perform admin actions or start a Preview");
+  const adminOnlyRoutes: RouteCase[] = mutatingRoutes.filter((route) =>
+    ["/api/questions", "/api/questions/security-probe", "/api/questions/security-probe/validate", "/api/admin/employees"].some(
+      (path) => route.path === path,
+    ),
+  );
+  for (const route of adminOnlyRoutes) {
+    const response = await route.invoke(mutationRequest(route, { cookie: employeeCookie, origin: APP_ORIGIN }));
+    const payload = await body(response);
+    assert(response.status === 403 && payload.code === "FORBIDDEN", `${route.name} is 403 for an employee`);
+  }
+  const employeeAdminRead = await validationStatusRoute(getRequest(employeeCookie, "/api/questions/x/validate"), {
+    params: Promise.resolve({ key: "x" }),
+  });
+  assert(employeeAdminRead.status === 403, "an employee cannot read the admin Validation status route");
+  const employeePreview = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], {
+      cookie: employeeCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { questionKey: mcQuestion.key, origin: "preview" },
+    }),
+  );
+  assert(employeePreview.status === 403, "an employee cannot start a Preview Session");
+
+  console.log("Ownership: another employee cannot read or act on a colleague's Session");
+  const ownStart = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], { cookie: employeeCookie, origin: APP_ORIGIN, jsonBody: { questionKey: mcQuestion.key } }),
+  );
+  const ownStartBody = await body<{ session: { id: number } }>(ownStart);
+  assert(ownStart.status === 201, "the employee starts their own Session");
+  const colleague = await createExaminee(
+    organizationId,
+    admin.userId,
+    itFunctionId,
+    "Colleague Employee",
+    "security.colleague@northstar-demo.com",
+  );
+  const colleagueCookie = (await createSessionCookie(colleague)).header;
+  const colleagueRead = await readSessionRoute(getRequest(colleagueCookie, `/api/sessions/${ownStartBody.session.id}`), {
+    params: Promise.resolve({ id: String(ownStartBody.session.id) }),
+  });
+  assert(colleagueRead.status === 403, "a colleague cannot read the Session");
+  const colleagueTurn = await submitTurnRoute(
+    mutationRequest(mutatingRoutes[1], {
+      cookie: colleagueCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { selectedOptionIds: correctOptionIds },
+    }),
+    { params: Promise.resolve({ id: String(ownStartBody.session.id) }) },
+  );
+  assert(colleagueTurn.status === 403, "a colleague cannot submit a Turn on the Session");
+  const colleagueFinish = await finishSessionRoute(
+    new Request(`${BASE}/api/sessions/${ownStartBody.session.id}/finish`, {
+      method: "POST",
+      headers: { cookie: colleagueCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ id: String(ownStartBody.session.id) }) },
+  );
+  assert(colleagueFinish.status === 403, "a colleague cannot finish the Session");
+  const colleagueUpload = await uploadRoute(
+    new Request(`${BASE}/api/sessions/${ownStartBody.session.id}/artifacts`, {
+      method: "POST",
+      headers: { cookie: colleagueCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ id: String(ownStartBody.session.id) }) },
+  );
+  assert(colleagueUpload.status === 403, "a colleague cannot upload an Artifact to the Session");
+  // A colleague's forbidden response never confirms the Session exists any more
+  // than a missing id does.
+  const missingRead = await readSessionRoute(getRequest(colleagueCookie, "/api/sessions/999999"), {
+    params: Promise.resolve({ id: "999999" }),
+  });
+  const colleagueReadPayload = await body(colleagueRead);
+  const missingReadPayload = await body(missingRead);
+  assert(
+    colleagueRead.status === 403 && missingRead.status === 404,
+    "a colleague's Session and a missing Session are distinguishable to an employee (own-record policy)",
+  );
+  assert(
+    isErrorContract(colleagueReadPayload) && isErrorContract(missingReadPayload),
+    "both the ownership and not-found refusals use the error contract",
+  );
+
+  console.log("Organization scope: another tenant's records are 404 everywhere");
+  const otherOrganizationId = await createOtherTenant();
+  const otherFunctionId = await otherTenantFunction(otherOrganizationId);
+  const otherQuestion = await createQuestion(otherOrganizationId, {
+    key: "security-other-tenant-question",
+    functionId: otherFunctionId,
+    title: "Other tenant question",
+    type: "multiple_choice",
+    statement: "x",
+    desiredAnswer: "y",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("multiple_choice"),
+    fields: [],
+    options: [
+      { label: "A", text: "yes", isCorrect: true },
+      { label: "B", text: "no", isCorrect: false },
+    ],
+  });
+  const otherSession = await startSession(otherOrganizationId, {
+    questionKey: otherQuestion.key,
+    origin: "preview",
+  });
+  const crossRead = await readSessionRoute(getRequest(adminCookie, `/api/sessions/${otherSession.id}`), {
+    params: Promise.resolve({ id: String(otherSession.id) }),
+  });
+  const crossReadBody = await body(crossRead);
+  assert(crossRead.status === 404 && crossReadBody.code === "SESSION_NOT_FOUND", "another tenant's Session read is 404");
+  const crossEvents = await readEventsRoute(getRequest(adminCookie, `/api/sessions/${otherSession.id}/events`), {
+    params: Promise.resolve({ id: String(otherSession.id) }),
+  });
+  assert(crossEvents.status === 404, "another tenant's Event stream is 404");
+  const crossArtifacts = await listArtifactsRoute(
+    getRequest(adminCookie, `/api/sessions/${otherSession.id}/artifacts`),
+    { params: Promise.resolve({ id: String(otherSession.id) }) },
+  );
+  assert(crossArtifacts.status === 404, "another tenant's Artifact list is 404");
+  const crossUpload = await uploadRoute(
+    new Request(`${BASE}/api/sessions/${otherSession.id}/artifacts`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ id: String(otherSession.id) }) },
+  );
+  assert(crossUpload.status === 404, "another tenant's Session refuses an upload with 404");
+  const crossFinish = await finishSessionRoute(
+    new Request(`${BASE}/api/sessions/${otherSession.id}/finish`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ id: String(otherSession.id) }) },
+  );
+  assert(crossFinish.status === 404, "another tenant's Session refuses a finish with 404");
+  const crossQuestionStart = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { questionKey: otherQuestion.key },
+    }),
+  );
+  const crossQuestionStartBody = await body(crossQuestionStart);
+  assert(
+    crossQuestionStart.status === 404 && crossQuestionStartBody.code === "QUESTION_NOT_FOUND",
+    "another tenant's Question is 404 for a Session start",
+  );
+  const crossPatch = await patchQuestionRoute(
+    new Request(`${BASE}/api/questions/${otherQuestion.key}`, {
+      method: "PATCH",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ archived: true }),
+    }),
+    { params: Promise.resolve({ key: otherQuestion.key }) },
+  );
+  const crossDelete = await deleteQuestionRoute(
+    new Request(`${BASE}/api/questions/${otherQuestion.key}`, {
+      method: "DELETE",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ key: otherQuestion.key }) },
+  );
+  const missingPatch = await patchQuestionRoute(
+    new Request(`${BASE}/api/questions/security-missing-question`, {
+      method: "PATCH",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ archived: true }),
+    }),
+    { params: Promise.resolve({ key: "security-missing-question" }) },
+  );
+  const crossPatchBody = await body(crossPatch);
+  const missingPatchBody = await body(missingPatch);
+  assert(crossPatch.status === 404 && crossPatchBody.code === "QUESTION_NOT_FOUND", "another tenant's Question PATCH is 404");
+  assert(crossDelete.status === 404, "another tenant's Question DELETE is 404");
+  equal(crossPatchBody, missingPatchBody, "a cross-tenant Question is byte-identical to a missing Question");
+  const crossValidate = await validateRoute(
+    new Request(`${BASE}/api/questions/${otherQuestion.key}/validate`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ key: otherQuestion.key }) },
+  );
+  assert(crossValidate.status === 404, "another tenant's Question cannot be validated (404)");
+  const crossEmployee = await createEmployeeRoute(
+    mutationRequest(mutatingRoutes[9], {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { name: "Cross Tenant", email: "cross.tenant@northstar-demo.com", functionId: otherFunctionId },
+    }),
+  );
+  const missingFunction = await createEmployeeRoute(
+    mutationRequest(mutatingRoutes[9], {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { name: "Cross Tenant", email: "cross.tenant.2@northstar-demo.com", functionId: 999_999 },
+    }),
+  );
+  const crossEmployeeBody = await body(crossEmployee);
+  const missingFunctionBody = await body(missingFunction);
+  assert(crossEmployee.status === 404 && crossEmployeeBody.code === "FUNCTION_NOT_FOUND", "a cross-tenant Function invite is 404");
+  equal(crossEmployeeBody, missingFunctionBody, "a cross-tenant Function is byte-identical to a missing Function");
+  const signedMissing = `${BASE}${createArtifactDownloadUrl(999_999, organizationId).url}`;
+  const missingArtifact = await downloadRoute(new Request(signedMissing), {
+    params: Promise.resolve({ id: "999999" }),
+  });
+  const missingArtifactBody = await body(missingArtifact);
+  assert(
+    missingArtifact.status === 404 && missingArtifactBody.code === "ARTIFACT_NOT_FOUND",
+    "a signed link for another tenant's missing Artifact is 404",
+  );
+  const malformedLink = await downloadRoute(new Request(`${BASE}/api/artifacts/1/download`), {
+    params: Promise.resolve({ id: "1" }),
+  });
+  const malformedLinkBody = await body(malformedLink);
+  assert(
+    malformedLink.status === 403 && malformedLinkBody.code === "MALFORMED",
+    "an unsigned Artifact download link is 403 with a machine-readable code",
+  );
+
+  console.log("One error contract across the API");
+  const unauthorized = await sessionRoute(getRequest(null, "/api/session"));
+  const unauthorizedBody = await body(unauthorized);
+  assert(unauthorized.status === 401 && isErrorContract(unauthorizedBody), "401 UNAUTHENTICATED uses the contract");
+  const forbidden = await createQuestionRoute(
+    mutationRequest(mutatingRoutes[5], { cookie: employeeCookie, origin: APP_ORIGIN }),
+  );
+  const forbiddenBody = await body(forbidden);
+  assert(forbidden.status === 403 && isErrorContract(forbiddenBody), "403 FORBIDDEN uses the contract");
+  const invalid = await startSessionRoute(mutationRequest(mutatingRoutes[0], { cookie: adminCookie, origin: APP_ORIGIN }));
+  const invalidBody = await body(invalid);
+  assert(invalid.status === 422 && invalidBody.code === "INVALID_INPUT", "422 INVALID_INPUT uses the contract");
+  const notReadyQuestion = await createQuestion(organizationId, {
+    key: "security-not-ready-probe",
+    functionId: itFunctionId,
+    title: "Security not-ready probe",
+    type: "open_ended",
+    statement: "No developer material exists for this probe.",
+    desiredAnswer: "Nothing.",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("open_ended"),
+    fields: [],
+  });
+  const notReady = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { questionKey: notReadyQuestion.key },
+    }),
+  );
+  const notReadyBody = await body(notReady);
+  assert(notReady.status === 409 && notReadyBody.code === "NOT_READY", "409 NOT_READY uses the contract");
+  const duplicate = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], {
+      cookie: employeeCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { questionKey: mcQuestion.key },
+    }),
+  );
+  const duplicateBody = await body(duplicate);
+  assert(duplicate.status === 409 && duplicateBody.code === "SESSION_ACTIVE", "409 SESSION_ACTIVE uses the contract");
+  const ownTurn = await submitTurnRoute(
+    new Request(`${BASE}/api/sessions/${ownStartBody.session.id}/turns`, {
+      method: "POST",
+      headers: { cookie: employeeCookie, origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ selectedOptionIds: correctOptionIds, timeSpentMs: 20_000 }),
+    }),
+    { params: Promise.resolve({ id: String(ownStartBody.session.id) }) },
+  );
+  assert(ownTurn.status === 200, "the employee submits their own Turn");
+  const ownFinish = await finishSessionRoute(
+    new Request(`${BASE}/api/sessions/${ownStartBody.session.id}/finish`, {
+      method: "POST",
+      headers: { cookie: employeeCookie, origin: APP_ORIGIN },
+    }),
+    { params: Promise.resolve({ id: String(ownStartBody.session.id) }) },
+  );
+  assert(ownFinish.status === 200, "the employee finishes their own Session");
+  const overLimit = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], {
+      cookie: employeeCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { questionKey: mcQuestion.key },
+    }),
+  );
+  const overLimitBody = await body(overLimit);
+  assert(
+    overLimit.status === 409 && overLimitBody.code === "ATTEMPT_LIMIT_REACHED",
+    "409 ATTEMPT_LIMIT_REACHED uses the contract",
+  );
+  const guardrailMapping = sessionErrorResponse(
+    new SessionEngineError("GUARDRAIL_BLOCKED", "The Turn cap for this Session has been reached."),
+    "test",
+  );
+  const guardrailBody = await body(guardrailMapping);
+  assert(
+    guardrailMapping.status === 423 && guardrailBody.code === "GUARDRAIL_BLOCKED",
+    "423 GUARDRAIL_BLOCKED uses the contract",
+  );
+  const weakInvite = await createEmployeeRoute(
+    mutationRequest(mutatingRoutes[9], {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { name: "Weak Password", email: "weak.security@northstar-demo.com", functionId: itFunctionId },
+    }),
+  );
+  const weakInviteBody = await body<{ invite: { url: string } }>(weakInvite);
+  const weakToken = new URL(weakInviteBody.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  const weakPassword = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${weakToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "short" }),
+    }),
+    { params: Promise.resolve({ token: weakToken }) },
+  );
+  const weakPasswordBody = await body(weakPassword);
+  assert(
+    weakPassword.status === 422 && weakPasswordBody.code === "WEAK_PASSWORD",
+    "422 WEAK_PASSWORD uses the contract",
+  );
+
+  console.log("Rate limiting: per user, sliding window, machine-readable 429");
+  process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "5";
+  resetRateLimitBuckets();
+  const limited: Response[] = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    limited.push(
+      await startSessionRoute(
+        mutationRequest(mutatingRoutes[0], {
+          cookie: colleagueCookie,
+          origin: APP_ORIGIN,
+          jsonBody: {},
+        }),
+      ),
+    );
+  }
+  const sixth = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], { cookie: colleagueCookie, origin: APP_ORIGIN, jsonBody: {} }),
+  );
+  const sixthBody = await body(sixth);
+  assert(limited.every((response) => response.status !== 429), "the first five requests inside the window are allowed");
+  assert(sixth.status === 429 && sixthBody.code === "RATE_LIMITED", "the sixth request is 429 RATE_LIMITED");
+  assert(isErrorContract(sixthBody), "the rate-limit refusal uses the { ok, code, error } contract");
+  assert(Number(sixth.headers.get("retry-after")) >= 1, "the rate-limit response carries a Retry-After header");
+  const otherUserStillAllowed = await startSessionRoute(
+    mutationRequest(mutatingRoutes[0], { cookie: adminCookie, origin: APP_ORIGIN, jsonBody: {} }),
+  );
+  assert(otherUserStillAllowed.status !== 429, "the limit is per user: another account is unaffected");
+  const readDuringLimit = await sessionRoute(getRequest(colleagueCookie, "/api/session"));
+  assert(readDuringLimit.status === 200, "safe GET requests are never rate limited");
+  process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "10000";
+  resetRateLimitBuckets();
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+async function createOtherTenant(): Promise<number> {
+  const db = getDb();
+  const [organization] = await db
+    .insert(organizations)
+    .values({ slug: "security-other-tenant", name: "Security Other Tenant", createdAt: new Date().toISOString() })
+    .returning();
+  return organization.id;
+}
+
+async function otherTenantFunction(organizationId: number): Promise<number> {
+  const db = getDb();
+  const [fn] = await db
+    .insert(functions)
+    .values({ organizationId, slug: "it", name: "IT", sortOrder: 1 })
+    .returning({ id: functions.id });
+  return fn.id;
+}
+
+main()
+  .catch((error) => {
+    console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

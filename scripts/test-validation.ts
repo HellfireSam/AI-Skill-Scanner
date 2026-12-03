@@ -104,7 +104,7 @@ async function waitFor<T>(check: () => Promise<T | null>, timeoutMs: number, int
 const BASE = "http://127.0.0.1:3100";
 
 function requestWith(method: string, cookie: string | null): Request {
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers: Record<string, string> = { accept: "application/json", origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}/api/questions/probe/validate`, { method, headers });
 }
@@ -519,7 +519,7 @@ async function main(): Promise<void> {
     const mcTrigger = await postValidationRoute(requestWith("POST", adminCookie), {
       params: Promise.resolve({ key: mcQuestion.key }),
     });
-    assert(mcTrigger.status === 400 && (await body(mcTrigger)).code === "VALIDATION_NOT_APPLICABLE", "Multiple Choice is not validatable");
+    assert(mcTrigger.status === 422 && (await body(mcTrigger)).code === "VALIDATION_NOT_APPLICABLE", "Multiple Choice is not validatable");
     await updateQuestion(organizationId, salesQuestion.key, { archived: true });
     const archivedTrigger = await postValidationRoute(requestWith("POST", adminCookie), {
       params: Promise.resolve({ key: salesQuestion.key }),

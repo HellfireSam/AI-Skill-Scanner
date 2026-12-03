@@ -56,7 +56,7 @@ function assert(condition: boolean, message: string): void {
 const BASE = "http://127.0.0.1:3100";
 
 function jsonRequest(cookie: string | null, body: unknown): Request {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}/`, { method: "POST", headers, body: JSON.stringify(body) });
 }
@@ -127,11 +127,11 @@ async function main(): Promise<void> {
   assert(anonymousCreate.status === 401, "creating a question without a cookie is 401");
   const anonymousEmployee = await createEmployeeRoute(jsonRequest(null, { name: "X", email: "x@y.z", functionId: 1 }));
   assert(anonymousEmployee.status === 401, "creating an employee without a cookie is 401");
-  const anonymousDelete = await deleteQuestionRoute(new Request(`${BASE}/api/questions/x`, { method: "DELETE" }), {
+  const anonymousDelete = await deleteQuestionRoute(new Request(`${BASE}/api/questions/x`, { method: "DELETE", headers: { origin: BASE } }), {
     params: Promise.resolve({ key: "x" }),
   });
   assert(anonymousDelete.status === 401, "deleting a question without a cookie is 401");
-  const anonymousValidate = await validateRoute(new Request(`${BASE}/api/questions/x/validate`, { method: "POST" }), {
+  const anonymousValidate = await validateRoute(new Request(`${BASE}/api/questions/x/validate`, { method: "POST", headers: { origin: BASE } }), {
     params: Promise.resolve({ key: "x" }),
   });
   assert(anonymousValidate.status === 401, "triggering validation without a cookie is 401");
@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   const employeePatch = await patchQuestionRoute(
     new Request(`${BASE}/api/questions/sales-northwind-risk-register`, {
       method: "PATCH",
-      headers: { cookie: employee, "content-type": "application/json" },
+      headers: { cookie: employee, "content-type": "application/json", origin: BASE },
       body: JSON.stringify({}),
     }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   const employeeDelete = await deleteQuestionRoute(
     new Request(`${BASE}/api/questions/sales-northwind-risk-register`, {
       method: "DELETE",
-      headers: { cookie: employee },
+      headers: { cookie: employee, origin: BASE },
     }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
@@ -237,7 +237,7 @@ async function main(): Promise<void> {
   const employeeValidate = await validateRoute(
     new Request(`${BASE}/api/questions/sales-northwind-risk-register/validate`, {
       method: "POST",
-      headers: { cookie: employee },
+      headers: { cookie: employee, origin: BASE },
     }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
@@ -278,7 +278,7 @@ async function main(): Promise<void> {
   const crossTenantPatch = await patchQuestionRoute(
     new Request(`${BASE}/api/questions/other-org-question`, {
       method: "PATCH",
-      headers: { cookie: admin, "content-type": "application/json" },
+      headers: { cookie: admin, "content-type": "application/json", origin: BASE },
       body: JSON.stringify({ archived: true }),
     }),
     { params: Promise.resolve({ key: "other-org-question" }) },
@@ -287,7 +287,7 @@ async function main(): Promise<void> {
   const crossTenantCreate = await createQuestionRoute(
     jsonRequest(admin, questionBody(otherFunctionId, "Cross tenant write")),
   );
-  assert(crossTenantCreate.status === 400, "an admin cannot create a question in another Organization's Function");
+  assert(crossTenantCreate.status === 422, "an admin cannot create a question in another Organization's Function");
   const missingFunctionCreate = await createQuestionRoute(
     jsonRequest(admin, questionBody(999_999, "Missing function write")),
   );

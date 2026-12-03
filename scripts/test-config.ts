@@ -54,6 +54,8 @@ withEnv({ DATABASE_URL: "postgres://pfe:secret@127.0.0.1:5432/pfe_dev", NODE_ENV
   assert(config.databasePoolMax === 5, "parses DATABASE_POOL_MAX");
   assert(config.logLevel === "info", "defaults LOG_LEVEL to info");
   assert(config.workerHealthPort === 3101, "defaults WORKER_HEALTH_PORT to 3101");
+  assert(config.rateLimitMutationsPerMinute === 60, "defaults RATE_LIMIT_MUTATIONS_PER_MINUTE to 60");
+  assert(config.rateLimitWindowSeconds === 60, "defaults RATE_LIMIT_WINDOW_SECONDS to 60");
 });
 
 withEnv(
@@ -61,16 +63,24 @@ withEnv(
     DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
     LOG_LEVEL: "debug",
     WORKER_HEALTH_PORT: "4100",
+    RATE_LIMIT_MUTATIONS_PER_MINUTE: "240",
+    RATE_LIMIT_WINDOW_SECONDS: "30",
   },
   () => {
     const config = loadServerConfig();
     assert(config.logLevel === "debug", "reads LOG_LEVEL");
     assert(config.workerHealthPort === 4100, "reads WORKER_HEALTH_PORT");
+    assert(config.rateLimitMutationsPerMinute === 240, "reads RATE_LIMIT_MUTATIONS_PER_MINUTE");
+    assert(config.rateLimitWindowSeconds === 30, "reads RATE_LIMIT_WINDOW_SECONDS");
   },
 );
 
 withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", LOG_LEVEL: "verbose" }, () => {
   assert(configError(loadServerConfig) !== null, "rejects an unknown LOG_LEVEL");
+});
+
+withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", RATE_LIMIT_MUTATIONS_PER_MINUTE: "0" }, () => {
+  assert(configError(loadServerConfig) !== null, "rejects a zero rate-limit budget");
 });
 withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", WORKER_HEALTH_PORT: "70000" }, () => {
   assert(configError(loadServerConfig) !== null, "rejects WORKER_HEALTH_PORT outside the TCP range");

@@ -140,6 +140,10 @@ _Avoid_: tool, plugin
 A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires.
 _Avoid_: filter, moderation
 
+**Rate limit**:
+The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, Submission revisions, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.
+_Avoid_: throttle, quota
+
 **Standard Harness**:
 The examinee-facing name for the developer-owned Harness Profile, stamped in the Conversation surface to make the fairness claim visible: the agent is configured by the platform, not by the examinee's own prompt.
 _Avoid_: standard config, system prompt

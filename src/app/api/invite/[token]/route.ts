@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 import { AUTH_IDENTITY_ERROR_STATUS, exchangeInvite } from "@/lib/auth/identity";
 import { PasswordPolicyError } from "@/lib/auth/passwords";
+import { checkCsrf, csrfErrorResponse } from "@/lib/auth/csrf";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Public: redeem a one-time invite for a password. This is the only unauthenticated
  * mutating endpoint besides Auth.js sign-in; the invite token is the credential.
+ * It still passes the same CSRF origin check as every other mutating route, so a
+ * third-party page cannot silently burn an employee's invite.
  */
 export async function POST(
   request: Request,
   context: { params: Promise<{ token: string }> },
 ): Promise<NextResponse> {
+  const csrfFailure = checkCsrf(request);
+  if (csrfFailure) return csrfErrorResponse(csrfFailure);
   const { token } = await context.params;
   let body: { password?: unknown };
   try {

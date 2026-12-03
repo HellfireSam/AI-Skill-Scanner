@@ -91,7 +91,7 @@ const BASE = "http://127.0.0.1:3100";
 function patchRequest(cookie: string, key: string, body: unknown): Request {
   return new Request(`${BASE}/api/questions/${key}`, {
     method: "PATCH",
-    headers: { "content-type": "application/json", cookie },
+    headers: { "content-type": "application/json", cookie, origin: BASE },
     body: JSON.stringify(body),
   });
 }

@@ -13,6 +13,8 @@
 
 import { NextResponse } from "next/server";
 import { decode, encode } from "next-auth/jwt";
+import { checkRateLimit, rateLimitResponse } from "../rate-limit";
+import { checkCsrf, csrfErrorResponse, isStateChanging } from "./csrf";
 import type { AuthIdentity, Role } from "./identity";
 import { resolveIdentity } from "./identity";
 import { authSessionCookie, loadAuthRuntimeConfig } from "./runtime";
@@ -107,11 +109,27 @@ export type GuardResult =
   | { ok: true; identity: AuthIdentity }
   | { ok: false; response: NextResponse };
 
-/** Any authenticated member of the Organization. */
+/**
+ * Any authenticated member of the Organization.
+ *
+ * Every state-changing request also passes the G4 guards here, so no route can
+ * forget them: CSRF origin verification first (before touching the session, so a
+ * cross-site request learns nothing), then the per-user rate limit once the
+ * identity is known.
+ */
 export async function requireSession(request: Request): Promise<GuardResult> {
+  const mutating = isStateChanging(request.method);
+  if (mutating) {
+    const csrfFailure = checkCsrf(request);
+    if (csrfFailure) return { ok: false, response: csrfErrorResponse(csrfFailure) };
+  }
   const identity = await getSessionFromRequest(request);
   if (!identity) {
     return { ok: false, response: authErrorResponse("UNAUTHENTICATED", "Sign in to continue.") };
+  }
+  if (mutating) {
+    const decision = checkRateLimit(`user:${identity.userId}`);
+    if (!decision.allowed) return { ok: false, response: rateLimitResponse(decision) };
   }
   return { ok: true, identity };
 }

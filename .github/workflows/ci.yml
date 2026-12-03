@@ -166,6 +166,12 @@ jobs:
       - name: Employee workspace test
         run: npm run test:workspace
 
+      # G4: CSRF on every mutating route, per-user rate limiting, role and
+      # ownership checks, and cross-tenant 404s across session/upload/evidence/
+      # admin routes — plus the one error contract.
+      - name: G4 HTTP-boundary security test
+        run: npm run test:security
+
       # Judge worker protocol v2 (real Python, local stub) and the judging queue.
       - name: Judge worker and queue contract test
         run: npm run test:judge

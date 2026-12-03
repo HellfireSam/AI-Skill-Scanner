@@ -66,6 +66,9 @@ const serverConfigSchema = z.object({
   JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
   JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  // G4: per-user sliding-window limit on state-changing API requests.
+  RATE_LIMIT_MUTATIONS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(60),
 });
 
 type ParsedAuthEnv = z.infer<typeof authSettingsSchema>;
@@ -117,6 +120,9 @@ export interface ServerConfig extends AuthSettings {
   judgeRetryLimit: number;
   judgeRetryDelaySeconds: number;
   judgeTimeoutSeconds: number;
+  /** Per-user limit on state-changing requests inside the window. */
+  rateLimitMutationsPerMinute: number;
+  rateLimitWindowSeconds: number;
 }
 
 export function loadServerConfig(): ServerConfig {
@@ -158,6 +164,8 @@ export function loadServerConfig(): ServerConfig {
     judgeRetryLimit: parsed.data.JUDGE_RETRY_LIMIT,
     judgeRetryDelaySeconds: parsed.data.JUDGE_RETRY_DELAY_SECONDS,
     judgeTimeoutSeconds: parsed.data.JUDGE_TIMEOUT_SECONDS,
+    rateLimitMutationsPerMinute: parsed.data.RATE_LIMIT_MUTATIONS_PER_MINUTE,
+    rateLimitWindowSeconds: parsed.data.RATE_LIMIT_WINDOW_SECONDS,
   };
 }
 

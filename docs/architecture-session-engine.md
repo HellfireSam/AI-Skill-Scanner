@@ -27,7 +27,8 @@
 | Pilot dashboard analytics: scored vs awaiting-assessment Attempts, Function grouping, derived Final Scores and bands, per-Question counts/Final Score bands/token usage, Preview exclusion | **Built** — #23 |
 | Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
 | Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume (one live Session per Question, resumed after reload/reconnect/deployment), take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations | **Built** — #24 |
-| Hardening (CSRF, per-employee rate limiting, G4 boundary suite) and the G5 acceptance/pilot release | **Not built yet** — Phase 3 tickets #25–#26 |
+| Hardening: CSRF origin verification on every mutating route, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof and the one error contract — the G4 boundary suite | **Built** — #25 |
+| G5 acceptance run and pilot release | **Not built yet** — Phase 3 ticket #26 |
 
 ## 1. What the architecture is
 
@@ -223,7 +224,10 @@ An admin's Preview Run is a real Session with `origin = preview`: stored, flagge
 - **Postgres** with Drizzle migrations; every table carries an Organization reference; tenancy is enforced in the repository layer, not per route.
 - **Object storage** (S3-compatible) for Artifacts and exported logs; signed short-lived URLs; encryption at rest.
 - **Auth.js** self-hosted, invite-based credentials, roles admin/employee; no SSO at pilot, with an OIDC/SAML adapter as the documented path.
-- **CSRF protection**, rate limiting and authentication on all session endpoints; secrets in the platform store; the legacy exposed `LLM_API_KEY` is rotated before pilot.
+- **CSRF protection** on every state-changing route (`src/lib/auth/csrf.ts`): `Sec-Fetch-Site` must be `same-origin`/`none` when the browser sends it, otherwise `Origin` must exactly match `AUTH_URL`/`APP_BASE_URL`; a missing Origin is refused with `403 CSRF_FAILED`. The check lives in `requireSession`, so a mutating route cannot forget it; the anonymous invite exchange guards explicitly, and Auth.js/sign-out keep their own framework origin checks.
+- **Per-user rate limiting** on state-changing requests (`src/lib/rate-limit.ts`): a sliding window keyed by the authenticated user, default 60 requests per 60 s (`RATE_LIMIT_MUTATIONS_PER_MINUTE`/`RATE_LIMIT_WINDOW_SECONDS`), refusing with `429 RATE_LIMITED` and `Retry-After`; safe GET/HEAD requests are never counted. Process-local in the single-web-process pilot; a multi-instance deployment swaps the bucket map for a shared store behind the same seam.
+- **One error contract**: `{ ok: false, code, error }` with a stable code→status mapping (401 unauthenticated, 403 forbidden/CSRF, 404 including cross-tenant records, 409 conflicts, 422 invalid input, 423 guardrail block, 429 rate limited, 500 internal), built once in `src/lib/api-error.ts` and the engine's HTTP mapper.
+- **Authentication, roles and tenancy** on every session/upload/evidence/admin route, with cross-tenant records returning 404 and no existence leak; the G4 HTTP-boundary suite (`npm run test:security`) proves all of it. Secrets in the platform store; the legacy exposed `LLM_API_KEY` is rotated before pilot.
 - **Retention:** pilot retains all data indefinitely (ADR-0018); a documented retention/deletion policy is required before any external customer data is stored.
 
 ## 19. Out of scope and deferred

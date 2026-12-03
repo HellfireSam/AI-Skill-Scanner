@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { internalError, invalidInput } from "@/lib/api-error";
 import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
@@ -13,10 +14,12 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body);
     if (!parsed.ok) {
-      return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+      return invalidInput(parsed.error);
     }
     if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
-      return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
+      // A cross-tenant Function and a missing Function are deliberately the same
+      // 422 INVALID_INPUT response, so the route never reveals another tenant's id.
+      return invalidInput("Function not found.");
     }
     const question = await createQuestion(organizationId, {
       functionId: parsed.value.functionId,
@@ -36,6 +39,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
+    console.error("question create failed", error);
+    return internalError();
   }
 }

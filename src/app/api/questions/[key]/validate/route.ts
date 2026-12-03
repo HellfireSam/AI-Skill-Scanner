@@ -41,7 +41,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
     return errorResponse(
       "VALIDATION_NOT_APPLICABLE",
       "Multiple Choice questions are scored by answer key and need no pipeline validation.",
-      400,
+      422,
     );
   }
   if (question.archived) {

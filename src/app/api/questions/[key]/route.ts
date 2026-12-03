@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import {
   countAttempts,
   deleteQuestion,
@@ -19,12 +20,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
   try {
     const { key } = await context.params;
     const existing = await getQuestionByKey(organizationId, key);
-    if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
+    if (!existing) return apiError("QUESTION_NOT_FOUND", "Question not found.", 404);
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body, existing);
-    if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+    if (!parsed.ok) return invalidInput(parsed.error);
     if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
-      return NextResponse.json({ ok: false, error: "Function not found." }, { status: 400 });
+      return invalidInput("Function not found.");
     }
     // Only replace answer options when the caller actually edits them: recreating
     // the rows would allocate new ids and break stored Attempt selections.
@@ -47,7 +48,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     });
     return NextResponse.json({ ok: true, key: updated.key });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
+    console.error("question write failed", error);
+    return internalError();
   }
 }
 
@@ -58,31 +60,30 @@ export async function DELETE(request: Request, context: { params: Promise<{ key:
   try {
     const { key } = await context.params;
     const existing = await getQuestionByKey(organizationId, key);
-    if (!existing) return NextResponse.json({ ok: false, error: "Question not found." }, { status: 404 });
+    if (!existing) return apiError("QUESTION_NOT_FOUND", "Question not found.", 404);
     const force = new URL(request.url).searchParams.get("force") === "1";
     const attempts = await countAttempts(organizationId, existing.id);
     if (attempts > 0 && !force) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: `This question has ${attempts} recorded attempt(s). Archive it, or retry with force=1 to delete it and its attempts permanently.`,
-        },
-        { status: 409 },
+      return apiError(
+        "QUESTION_HAS_ATTEMPTS",
+        `This question has ${attempts} recorded attempt(s). Archive it, or retry with force=1 to delete it and its attempts permanently.`,
+        409,
       );
     }
     if (force) {
       const result = await deleteQuestionForce(organizationId, key);
       if (!result.deleted) {
-        return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
+        return apiError("QUESTION_IN_USE", result.reason ?? "Could not delete.", 409);
       }
       return NextResponse.json({ ok: true, deletedAttempts: result.deletedAttempts, deletedSessions: result.deletedSessions });
     }
     const result = await deleteQuestion(organizationId, key);
     if (!result.deleted) {
-      return NextResponse.json({ ok: false, error: result.reason ?? "Could not delete." }, { status: 409 });
+      return apiError("QUESTION_IN_USE", result.reason ?? "Could not delete.", 409);
     }
     return NextResponse.json({ ok: true, deletedAttempts: 0 });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: (error as Error).message }, { status: 500 });
+    console.error("question write failed", error);
+    return internalError();
   }
 }

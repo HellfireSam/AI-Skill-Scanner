@@ -128,7 +128,7 @@ async function expectEngineError(
 const BASE = "http://127.0.0.1:3100";
 
 function jsonRequest(cookie: string | null, body: unknown): Request {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", origin: BASE };
   if (cookie) headers.cookie = cookie;
   return new Request(`${BASE}/api/sessions`, { method: "POST", headers, body: JSON.stringify(body) });
 }
@@ -633,7 +633,7 @@ async function main(): Promise<void> {
   const httpFinish = await finishSessionRoute(
     new Request(`${BASE}/api/sessions/${httpPreviewBody.session.id}/finish`, {
       method: "POST",
-      headers: { cookie: adminCookie },
+      headers: { cookie: adminCookie, origin: BASE },
     }),
     { params: Promise.resolve({ id: String(httpPreviewBody.session.id) }) },
   );
@@ -683,7 +683,7 @@ async function main(): Promise<void> {
   const employeeFinish = await finishSessionRoute(
     new Request(`${BASE}/api/sessions/${employeeStartBody.session.id}/finish`, {
       method: "POST",
-      headers: { cookie: employeeCookie },
+      headers: { cookie: employeeCookie, origin: BASE },
     }),
     { params: Promise.resolve({ id: String(employeeStartBody.session.id) }) },
   );
