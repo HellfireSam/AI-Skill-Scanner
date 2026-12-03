@@ -16,6 +16,16 @@ playwright-report/
 test-results/
 blob-report/
 
+# Local learning workspace (teaching artifacts, not part of the product repo).
+# Root-anchored so they never shadow same-named paths elsewhere in the tree.
+/MISSION.md
+/NOTES.md
+/RESOURCES.md
+/assets/
+/lessons/
+/reference/
+/learning-records/
+
 # Python caches
 __pycache__/
 *.pyc
