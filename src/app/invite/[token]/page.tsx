@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { exchangeInvite } from "@/lib/auth/identity";
+import { checkCsrfHeaders } from "@/lib/auth/csrf";
 import { MIN_PASSWORD_LENGTH, PasswordPolicyError } from "@/lib/auth/passwords";
 
 export const metadata: Metadata = { title: "Set your password" };
 
 async function exchangeAction(formData: FormData): Promise<void> {
   "use server";
+  // Server Actions get Next.js's framework origin check, but this action spends a
+  // credential (the one-time invite), so it also runs the application's own G4
+  // CSRF check rather than relying on a framework default alone.
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "";
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? "https";
+  const csrfFailure = checkCsrfHeaders(requestHeaders, "POST", `${protocol}://${host}/invite/redeem`);
+  if (csrfFailure) redirect(`/invite/${encodeURIComponent(String(formData.get("token") ?? ""))}?error=csrf`);
   const token = String(formData.get("token") ?? "");
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
@@ -30,6 +40,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_invite: "This invite link is not recognised. Ask your admin for a new one.",
   expired_invite: "This invite link has expired. Ask your admin for a new one.",
   used_invite: "This invite link has already been used. Sign in, or ask your admin for a new link.",
+  csrf: "That request did not come from this application. Open the invite link again and retry.",
 };
 
 export default async function InvitePage({

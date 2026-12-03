@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
+import { agentMaterials, isMultiSelect } from "@/lib/examinee-view";
 import { getEmployeeQuestionAccess } from "@/lib/employee-workspace";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { PageHeader, Stamp, TypeMark } from "@/components/ui";
@@ -35,7 +36,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
       <UnavailablePlate
         identity={identity}
         title={question.title}
-        heading="This assessment is not available yet"
+        heading="This Question is not available yet"
         body="A Question appears here only when its developer material and Validation are current. Ask your admin to check the Config View; nothing is wrong with your account."
       />
     );
@@ -45,17 +46,14 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
       <UnavailablePlate
         identity={identity}
         title={question.title}
-        heading="You have used every attempt for this assessment"
+        heading="You have used every attempt for this Question"
         body={`This Question allows ${maxAttempts} finished attempt${maxAttempts === 1 ? "" : "s"}, and ${attemptsUsed} ${attemptsUsed === 1 ? "has" : "have"} been recorded. Your Attempts and their evidence are available from your home page.`}
       />
     );
   }
 
-  const material = readiness.material;
-  const materials = question.materials.trim()
-    ? question.materials
-    : (material?.manifest.testCases[0]?.input ?? null);
-  const correctCount = question.options.filter((option) => option.isCorrect).length;
+  const materials = agentMaterials(question, readiness.material);
+  const multiSelect = isMultiSelect(question);
   const attemptNumber = attemptsUsed + 1;
 
   return (
@@ -87,7 +85,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
           }
           meta={
             <>
-              <TypeMark type={question.type} multiSelect={correctCount > 1} />
+              <TypeMark type={question.type} multiSelect={multiSelect} />
               <Stamp tone={resuming ? "pending" : "measure"}>
                 {resuming ? "Resuming Session" : `Attempt ${attemptNumber} of ${maxAttempts}`}
               </Stamp>
@@ -99,7 +97,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
           }
           actions={
             <Link href="/employee" className="btn btn-secondary">
-              Back to assessments
+              Back to Ready Questions
             </Link>
           }
         />
@@ -129,7 +127,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
               options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
             }}
             materials={materials}
-            multiSelect={correctCount > 1}
+            multiSelect={multiSelect}
             resumeSession={
               activeSession
                 ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt }
@@ -175,7 +173,7 @@ function UnavailablePlate({
         <div className="plate">
           <div className="plate-body">
             <Link href="/employee" className="btn btn-primary">
-              Back to your assessments
+              Back to Ready Questions
             </Link>
           </div>
         </div>

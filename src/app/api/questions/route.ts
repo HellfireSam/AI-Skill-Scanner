@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { internalError, invalidInput } from "@/lib/api-error";
+import { createLogger } from "@/lib/logging";
 import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+
+const logger = createLogger({ component: "web", route: "questions" });
 
 export async function POST(request: Request) {
   const guarded = await requireAdmin(request);
@@ -39,7 +42,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {
-    console.error("question create failed", error);
+    logger.error("question create failed", { error });
     return internalError();
   }
 }

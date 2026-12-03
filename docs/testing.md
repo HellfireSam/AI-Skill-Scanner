@@ -516,11 +516,12 @@ sleeping is used.
   (question create/edit/delete/validate, employee invite, Validation status) and
   cannot start a Preview Session; a colleague cannot read, submit a Turn on,
   finish or upload to another employee's Session.
-- **Organization scope.** Another tenant's Session read, Event stream, Artifact
-  list, upload and finish are `404 SESSION_NOT_FOUND`; another tenant's Question is
-  `404` on start, PATCH, DELETE and validation; a cross-tenant Function invite is
-  `404`, and a cross-tenant record is byte-identical to a missing one (no
-  existence leak). A signed download URL for a missing Artifact is
+- **Organization scope and evidence.** Another tenant's Session read, Event stream,
+  Artifact list, upload, finish and evidence read are `404 SESSION_NOT_FOUND`;
+  `canReadSession` proves an employee reads only their own evidence, a colleague is
+  refused and an admin reads the Organization's; another tenant's Question is `404` on
+  start, PATCH, DELETE and validation; a cross-tenant Function invite is `404`, and a
+  cross-tenant record is byte-identical to a missing one (no existence leak). A signed download URL for a missing Artifact is
   `404 ARTIFACT_NOT_FOUND` and an unsigned link is `403 MALFORMED`.
 - **One error contract.** `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `403 CSRF_FAILED`,
   `404 *_NOT_FOUND`, `409 NOT_READY / SESSION_ACTIVE / ATTEMPT_LIMIT_REACHED`,
@@ -549,6 +550,14 @@ Auth.js cookie, no provider key, network, Python or sleeping):
   Turn and finish into a scored Attempt; the workspace then counts the Attempt, shows
   zero remaining, derives the Final Score and band, and refuses a further start with
   `409 ATTEMPT_LIMIT_REACHED` and a human-readable reason;
+- **resume after the Turn**: a reload that lands after the single Turn was recorded but
+  before Finish reads back an active Session holding one Turn and no Attempt; the
+  workspace still offers Resume, and finishing the stored Turn completes the Attempt
+  (the runner's recovery path), so the work is never stranded until expiry;
+- **resume-only rows**: when a configuration change drops a Question out of Ready while
+  a Session is live, the workspace still lists it flagged `resumeOnly` with the live
+  Session (no new start), the take gate offers the Session, a fresh start stays
+  `NOT_READY`, and the Session can still finish into its awaiting-assessment Attempt;
 - with `maxAttempts=2` the employee may retry after the first Attempt, and only the
   second Attempt exhausts the policy;
 - the employee's own read-only evidence list contains the finished Attempt;

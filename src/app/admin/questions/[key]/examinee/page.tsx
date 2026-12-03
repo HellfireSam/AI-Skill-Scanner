@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness, materialGate } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { loadDeveloperMaterial } from "@/lib/developer-material";
+import { agentMaterials, isMultiSelect } from "@/lib/examinee-view";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -18,11 +18,8 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
 
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
-  const { material } = loadDeveloperMaterial(question.key);
-  const materials = question.materials.trim()
-    ? question.materials
-    : material?.manifest.testCases[0]?.input ?? null;
-  const correctCount = question.options.filter((option) => option.isCorrect).length;
+  const materials = agentMaterials(question, readiness.material);
+  const multiSelect = isMultiSelect(question);
   // A Conversation preview runs its real harness, so an admin may preview even
   // while Validation is stale: only employees are gated by Ready.
   const previewableConversation = question.type === "conversation" && materialGate(question).ok;
@@ -48,7 +45,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
         }
         meta={
           <>
-            <TypeMark type={question.type} multiSelect={correctCount > 1} />
+            <TypeMark type={question.type} multiSelect={multiSelect} />
             <StatusStamp status={readiness.status} reason={readiness.reason} />
             <Stamp tone="measure">Preview Session · not an Attempt</Stamp>
           </>
@@ -113,7 +110,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
             options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
           }}
           materials={materials}
-          multiSelect={correctCount > 1}
+          multiSelect={multiSelect}
           preview
         />
       )}

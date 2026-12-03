@@ -85,8 +85,8 @@ environment (or the deployment platform's secret injection). Logs are structured
 JSON with credential-shaped fields redacted (`src/lib/logging.ts`), so a key cannot
 leak into the log store through our own log calls.
 
-**State-changing requests must be same-origin.** Every mutating API request is
-checked for CSRF (`src/lib/auth/csrf.ts`): the browser's `Sec-Fetch-Site` must be
+**State-changing requests must be same-origin.** Every mutating API request — and the
+invite-redemption Server Action — is checked for CSRF (`src/lib/auth/csrf.ts`): the browser's `Sec-Fetch-Site` must be
 `same-origin`/`none`, or its `Origin` header must equal the host the browser
 addressed (or a configured `AUTH_URL`/`APP_BASE_URL` origin, which covers a proxy
 that rewrites Host). A foreign `Origin` or a missing one is refused with

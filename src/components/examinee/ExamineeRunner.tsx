@@ -41,7 +41,7 @@ function initialRemaining(
   return Math.max(0, timeLimitSeconds - elapsedSeconds);
 }
 
-type Phase = "writing" | "running" | "scoring" | "result" | "error";
+type Phase = "writing" | "running" | "scoring" | "result" | "error" | "closed";
 
 /** The subset of the engine Session read model this preview surface consumes. */
 interface SessionOutcomePayload {
@@ -142,6 +142,75 @@ export function ExamineeRunner({
     setSessionId(started.session.id);
     return started.session.id;
   }, [question.key, sessionId]);
+
+  // Resume recovery. A single-turn Session holds at most one Turn, so a reload
+  // that lands after the Turn was recorded but before Finish must finish the
+  // stored Turn rather than ask for a resubmission (which the Turn cap would
+  // refuse, stranding the work until expiry). A Session that closed while the tab
+  // was away shows its outcome instead of a stale composer.
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (!resumeSession || recoveredRef.current) return;
+    recoveredRef.current = true;
+    const recover = async () => {
+      const response = await fetch(`/api/sessions/${resumeSession.sessionId}`, {
+        headers: { accept: "application/json" },
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        session?: {
+          id: number;
+          status: string;
+          turns: unknown[];
+          result: EvaluationResult | null;
+          attempt: { status: string } | null;
+        };
+      };
+      if (!response.ok || payload.ok !== true || !payload.session) return;
+      const session = payload.session;
+      submittedRef.current = true;
+      if (session.result) {
+        setResult(session.result);
+        setPhase("result");
+        return;
+      }
+      if (session.status !== "active") {
+        if (session.attempt?.status === "scoring") {
+          setSessionId(session.id);
+          setScoringSeconds(0);
+          setPhase("scoring");
+          return;
+        }
+        setError(
+          session.status === "abandoned"
+            ? "That Session expired before a Turn was recorded, so it used no attempt. You can start again."
+            : "That Session has already closed; its record is in your Attempts.",
+        );
+        setPhase("closed");
+        return;
+      }
+      if (session.turns.length > 0) {
+        // The Turn is already recorded: finish it instead of supplying it again.
+        setSessionId(session.id);
+        setPhase("running");
+        const finished = await postJson<{ session: SessionOutcomePayload }>(
+          `/api/sessions/${session.id}/finish`,
+          {},
+        );
+        if (finished.session.result) {
+          setResult(finished.session.result);
+          setPhase("result");
+          return;
+        }
+        setScoringSeconds(0);
+        setPhase("scoring");
+      }
+    };
+    void recover().catch((caught) => {
+      setError((caught as Error).message);
+      setPhase("error");
+    });
+  }, [resumeSession]);
 
   const submit = useCallback(
     async (auto = false) => {
@@ -498,6 +567,27 @@ export function ExamineeRunner({
                 </button>
               </div>
             ) : null}
+
+            {phase === "closed" ? (
+              <div className="note">
+                <span className="note-title">Session closed</span>
+                <p className="mb-3">{error}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => window.location.reload()}
+                  >
+                    Reload
+                  </button>
+                  {homeHref ? (
+                    <Link href={homeHref} className="btn btn-primary btn-sm">
+                      Back to Ready Questions
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {phase === "writing" ? (
@@ -528,7 +618,7 @@ export function ExamineeRunner({
                 ) : null}
                 {homeHref ? (
                   <Link href={homeHref} className="btn btn-primary btn-sm">
-                    Back to your assessments
+                    Back to Ready Questions
                   </Link>
                 ) : null}
               </div>

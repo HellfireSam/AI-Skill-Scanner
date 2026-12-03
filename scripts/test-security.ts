@@ -33,9 +33,9 @@ import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations } from "../src/lib/db/schema";
-import { startSession } from "../src/lib/engine";
+import { getSessionAccess, getSessionEvidence, startSession } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
-import { sessionErrorResponse } from "../src/lib/engine/http";
+import { canReadSession, sessionErrorResponse } from "../src/lib/engine/http";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { GET as readSessionRoute } from "../src/app/api/sessions/[id]/route";
 import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
@@ -582,6 +582,19 @@ async function main(): Promise<void> {
     missingArtifact.status === 404 && missingArtifactBody.code === "ARTIFACT_NOT_FOUND",
     "a signed link for another tenant's missing Artifact is 404",
   );
+  // The evidence surface (the shared `/evidence/<sessionId>` route and its read
+  // model) authorises through the same Session access read as the API.
+  let crossEvidence: SessionEngineError | null = null;
+  try {
+    await getSessionEvidence(organizationId, otherSession.id);
+  } catch (error) {
+    if (error instanceof SessionEngineError && error.code === "SESSION_NOT_FOUND") crossEvidence = error;
+  }
+  assert(crossEvidence !== null, "another tenant's evidence read is SESSION_NOT_FOUND");
+  const ownAccess = await getSessionAccess(organizationId, ownStartBody.session.id);
+  assert(canReadSession(employee, ownAccess), "an employee may read their own Session evidence");
+  assert(!canReadSession(colleague, ownAccess), "a colleague may not read another employee's evidence");
+  assert(canReadSession(admin, ownAccess), "an admin may read the Organization's evidence");
   const malformedLink = await downloadRoute(new Request(`${BASE}/api/artifacts/1/download`), {
     params: Promise.resolve({ id: "1" }),
   });

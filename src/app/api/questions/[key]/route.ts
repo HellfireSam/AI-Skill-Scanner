@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError, internalError, invalidInput } from "@/lib/api-error";
+import { createLogger } from "@/lib/logging";
 import {
   countAttempts,
   deleteQuestion,
@@ -12,6 +13,8 @@ import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+
+const logger = createLogger({ component: "web", route: "questions" });
 
 export async function PATCH(request: Request, context: { params: Promise<{ key: string }> }) {
   const guarded = await requireAdmin(request);
@@ -48,7 +51,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     });
     return NextResponse.json({ ok: true, key: updated.key });
   } catch (error) {
-    console.error("question write failed", error);
+    logger.error("question write failed", { error });
     return internalError();
   }
 }
@@ -83,7 +86,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ key:
     }
     return NextResponse.json({ ok: true, deletedAttempts: 0 });
   } catch (error) {
-    console.error("question write failed", error);
+    logger.error("question write failed", { error });
     return internalError();
   }
 }

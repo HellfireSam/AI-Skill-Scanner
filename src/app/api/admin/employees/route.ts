@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { internalError } from "@/lib/api-error";
+import { createLogger } from "@/lib/logging";
 import { AUTH_IDENTITY_ERROR_STATUS, AuthIdentityError, createEmployeeAccount } from "@/lib/auth/identity";
 import { loadAuthRuntimeConfig } from "@/lib/auth/runtime";
 import { requireAdmin } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+
+const logger = createLogger({ component: "web", route: "admin-employees" });
 
 interface CreateEmployeeBody {
   employeeId?: unknown;
@@ -60,6 +64,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: AUTH_IDENTITY_ERROR_STATUS[error.code] },
       );
     }
-    throw error;
+    logger.error("employee invite failed", { error });
+    return internalError();
   }
 }

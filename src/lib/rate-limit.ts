@@ -4,23 +4,20 @@
  * The pilot runs one web process, so a process-local sliding-window limiter is
  * enough to stop a single employee (or a compromised session) hammering the
  * cost-bearing routes: starting Sessions, submitting Turns, finishing, uploading
- * and revising Submissions. A multi-instance deployment would swap the `buckets`
- * map for a shared store; the seam (`checkRateLimit`) stays the same.
+ * and revising Submissions (admin authoring and validation triggers are covered
+ * too, so every authenticated caller shares one ceiling). A multi-instance
+ * deployment would swap the `buckets` map for a shared store; the seam
+ * (`checkRateLimit`) stays the same.
  *
  * Keys are per authenticated user, and the counters are in-memory and reset on
  * restart. Refusals are a machine-readable `429 RATE_LIMITED` with `Retry-After`.
  */
 
 import { NextResponse } from "next/server";
-import { loadEnv } from "./env";
+import { apiError } from "./api-error";
+import { resolveRateLimitSettings, type RateLimitSettings } from "./db/config";
 
-const DEFAULT_LIMIT = 60;
-const DEFAULT_WINDOW_SECONDS = 60;
-
-export interface RateLimitSettings {
-  limit: number;
-  windowMs: number;
-}
+export type { RateLimitSettings } from "./db/config";
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -36,21 +33,13 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
-function positiveInt(raw: string | undefined, fallback: number): number {
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 /**
  * Reads the configured window on demand (not cached) so a deployment can change
  * it without a code change and tests can exercise a small window explicitly.
+ * Boot validation parses the same shared schema (`src/lib/db/config.ts`).
  */
 export function rateLimitSettings(env: NodeJS.ProcessEnv = process.env): RateLimitSettings {
-  loadEnv();
-  return {
-    limit: positiveInt(env.RATE_LIMIT_MUTATIONS_PER_MINUTE, DEFAULT_LIMIT),
-    windowMs: positiveInt(env.RATE_LIMIT_WINDOW_SECONDS, DEFAULT_WINDOW_SECONDS) * 1000,
-  };
+  return resolveRateLimitSettings(env);
 }
 
 /**
@@ -88,18 +77,16 @@ export function checkRateLimit(
 }
 
 export function rateLimitResponse(decision: RateLimitDecision): NextResponse {
-  return NextResponse.json(
-    {
-      ok: false,
-      code: "RATE_LIMITED",
-      error: `Too many requests. Try again in ${decision.retryAfterSeconds} second${
-        decision.retryAfterSeconds === 1 ? "" : "s"
-      }.`,
-      limit: decision.limit,
-      retryAfterSeconds: decision.retryAfterSeconds,
-    },
-    { status: 429, headers: { "Retry-After": String(decision.retryAfterSeconds) } },
+  const response = apiError(
+    "RATE_LIMITED",
+    `Too many requests. Try again in ${decision.retryAfterSeconds} second${
+      decision.retryAfterSeconds === 1 ? "" : "s"
+    }.`,
+    429,
+    { limit: decision.limit, retryAfterSeconds: decision.retryAfterSeconds },
   );
+  response.headers.set("Retry-After", String(decision.retryAfterSeconds));
+  return response;
 }
 
 /** Test hook: forget every window so suites stay independent. */

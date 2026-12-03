@@ -536,7 +536,7 @@ export function ConversationRunner({
                         </Link>
                         {homeHref ? (
                           <Link href={homeHref} className="btn btn-primary btn-sm">
-                            Back to your assessments
+                            Back to Ready Questions
                           </Link>
                         ) : null}
                       </div>

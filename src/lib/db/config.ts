@@ -56,6 +56,18 @@ const authEnvShape = {
 
 const authSettingsSchema = z.object(authEnvShape);
 
+/**
+ * G4 request-hardening settings, parsed once and shared by boot validation and
+ * the request-time limiter (`src/lib/rate-limit.ts`), so the runtime can never
+ * silently disagree with what boot validated.
+ */
+const rateLimitEnvShape = {
+  RATE_LIMIT_MUTATIONS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
+  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(60),
+};
+
+const rateLimitSettingsSchema = z.object(rateLimitEnvShape);
+
 const serverConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: postgresUrl,
@@ -66,9 +78,7 @@ const serverConfigSchema = z.object({
   JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
   JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
-  // G4: per-user sliding-window limit on state-changing API requests.
-  RATE_LIMIT_MUTATIONS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(60),
-  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(60),
+  ...rateLimitEnvShape,
 });
 
 type ParsedAuthEnv = z.infer<typeof authSettingsSchema>;
@@ -109,6 +119,30 @@ export function resolveAuthSettings(env: NodeJS.ProcessEnv = process.env): AuthS
     throw new ConfigError(`Invalid auth configuration:\n- ${issues.join("\n- ")}`, issues);
   }
   return authSettingsFrom(parsed.data);
+}
+
+export interface RateLimitSettings {
+  /** Maximum state-changing requests allowed inside the window. */
+  limit: number;
+  /** Sliding-window length in milliseconds. */
+  windowMs: number;
+}
+
+/**
+ * Resolves the rate-limit window without requiring the full server config, so a
+ * route handler can call it per request and tests can override the environment.
+ * Boot validation (`loadServerConfig`) parses the same shared schema.
+ */
+export function resolveRateLimitSettings(env: NodeJS.ProcessEnv = process.env): RateLimitSettings {
+  const parsed = rateLimitSettingsSchema.safeParse(env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "config"}: ${issue.message}`);
+    throw new ConfigError(`Invalid rate-limit configuration:\n- ${issues.join("\n- ")}`, issues);
+  }
+  return {
+    limit: parsed.data.RATE_LIMIT_MUTATIONS_PER_MINUTE,
+    windowMs: parsed.data.RATE_LIMIT_WINDOW_SECONDS * 1000,
+  };
 }
 
 export interface ServerConfig extends AuthSettings {

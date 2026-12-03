@@ -5,7 +5,6 @@ import { buildEmployeeWorkspace } from "@/lib/employee-workspace";
 import { listEvidenceSessions } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
-import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark, formatScore } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -20,10 +19,11 @@ export default async function EmployeePage() {
       ? await listEvidenceSessions(identity.organizationId, { employeeId: identity.employeeId })
       : [];
 
-  const readyCount = workspace.assessments.length;
-  const remainingTotal = workspace.assessments.reduce((sum, row) => sum + row.remainingAttempts, 0);
-  const inFlight = workspace.assessments.filter((row) => row.activeSessionId !== null).length;
-  const awaiting = workspace.assessments.reduce((sum, row) => sum + row.awaitingAssessment, 0);
+  const readyCount = workspace.readyQuestions.length;
+  const takeableCount = workspace.readyQuestions.filter((row) => !row.resumeOnly).length;
+  const remainingTotal = workspace.readyQuestions.reduce((sum, row) => sum + row.remainingAttempts, 0);
+  const inFlight = workspace.readyQuestions.filter((row) => row.activeSessionId !== null).length;
+  const awaiting = workspace.readyQuestions.reduce((sum, row) => sum + row.awaitingAssessment, 0);
 
   return (
     <div className="shell">
@@ -39,14 +39,16 @@ export default async function EmployeePage() {
           title={`Welcome, ${identity.name}`}
           subtitle={
             readyCount === 0
-              ? "No assessment in your Function is Ready yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take."
-              : "These are the validated assessments for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below."
+              ? "No Question in your Function is Ready yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take."
+              : takeableCount === 0
+                ? "Nothing new is Ready right now, but you have an open Session to finish. Revalidation never strands recorded work; your finished Attempts are read-only below."
+                : "These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below."
           }
           meta={
             <>
               <Stamp tone="neutral">{identity.organizationName}</Stamp>
               <Stamp tone="measure">
-                {readyCount} ready · {workspace.functionName ?? "No Function"}
+                {takeableCount} ready · {workspace.functionName ?? "No Function"}
               </Stamp>
               {inFlight > 0 ? <Stamp tone="pending">{inFlight} in progress</Stamp> : null}
             </>
@@ -57,8 +59,8 @@ export default async function EmployeePage() {
           <div className="plate-head">
             <SectionHeading
               figure="Table 01"
-              title="Ready assessments"
-              subtitle="Only Questions that pass their readiness gate appear. Attempt counts are finished Attempts; abandoned starts do not count."
+              title="Ready Questions"
+              subtitle="Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated."
             />
             <div className="flex flex-wrap items-center gap-2">
               <Stamp tone="neutral">{readyCount} available</Stamp>
@@ -66,10 +68,10 @@ export default async function EmployeePage() {
             </div>
           </div>
 
-          {workspace.assessments.length === 0 ? (
+          {workspace.readyQuestions.length === 0 ? (
             <div className="plate-body">
               <p className="text-[13px] leading-relaxed text-muted">
-                No Ready assessments for {workspace.functionName ?? "your Function"} yet. A Question appears here once
+                No Ready Questions for {workspace.functionName ?? "your Function"} yet. A Question appears here once
                 its developer material and Validation are current; your admin can see the exact reason it is waiting
                 in the Config View.
               </p>
@@ -88,7 +90,7 @@ export default async function EmployeePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {workspace.assessments.map((row) => (
+                    {workspace.readyQuestions.map((row) => (
                       <tr key={row.questionKey}>
                         <td>
                           <span className="font-medium text-ink">{row.title}</span>
@@ -97,6 +99,7 @@ export default async function EmployeePage() {
                             {row.activeSessionId !== null ? (
                               <Stamp tone="pending">Session in progress</Stamp>
                             ) : null}
+                            {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                             {row.awaitingAssessment > 0 ? (
                               <Stamp tone="pending">
                                 {row.awaitingAssessment} awaiting assessment
@@ -157,12 +160,24 @@ export default async function EmployeePage() {
               </div>
 
               <div className="divide-y divide-rule md:hidden">
-                {workspace.assessments.map((row) => (
+                {workspace.readyQuestions.map((row) => (
                   <div key={row.questionKey} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-[13px] font-medium text-ink">{row.title}</div>
-                        <div className="mt-0.5 font-mono text-[11px] text-faint">{QUESTION_TYPE_LABELS[row.type]}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <TypeMark type={row.type} />
+                          {row.finalScore !== null ? (
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span className="num text-[12px] font-medium">{formatScore(row.finalScore)}</span>
+                              {row.finalScoreBand !== null ? <BandStamp band={row.finalScoreBand} /> : null}
+                            </span>
+                          ) : row.awaitingAssessment > 0 ? (
+                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                              Awaiting assessment
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                       {row.activeSessionId !== null ? (
                         <Link href={`/employee/questions/${row.questionKey}`} className="btn btn-primary btn-sm">
@@ -180,6 +195,7 @@ export default async function EmployeePage() {
                       </span>
                       <span>{row.remainingAttempts} remaining</span>
                       {row.activeSessionId !== null ? <Stamp tone="pending">In progress</Stamp> : null}
+                      {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                       {!row.canStart && row.activeSessionId === null ? <span>Limit reached</span> : null}
                       {row.awaitingAssessment > 0 ? <span>{row.awaitingAssessment} awaiting assessment</span> : null}
                     </div>
@@ -222,7 +238,7 @@ export default async function EmployeePage() {
                   {evidenceRows.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="text-[12.5px] text-muted">
-                        No finished Attempts yet. Finish an assessment and its record appears here.
+                        No finished Attempts yet. Finish a Question and its record appears here.
                       </td>
                     </tr>
                   ) : (

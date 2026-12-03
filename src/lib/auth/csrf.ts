@@ -21,6 +21,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { apiError } from "../api-error";
 import { resolveAuthSettings } from "../db/config";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -53,43 +54,43 @@ export function allowedOrigins(): Set<string> {
   return origins;
 }
 
-/**
- * The origin of the host the browser actually addressed (from the request URL /
- * Host header). A cross-site page cannot forge it — the browser sends the target
- * host — so an Origin matching it is same-origin by definition. This keeps the
- * check correct behind proxies that preserve Host and on `localhost` as well as
- * the configured `AUTH_URL`.
- */
-function requestOrigin(request: Request): string | null {
+function originOfUrl(url: string): string | null {
   try {
-    return new URL(request.url).origin;
+    return new URL(url).origin;
   } catch {
     return null;
   }
 }
 
-/** Returns null when the request may mutate, or the refusal to send. */
-export function checkCsrf(request: Request): CsrfFailure | null {
-  if (!isStateChanging(request.method)) return null;
+/**
+ * The origin check itself, over plain headers. Route handlers pass the real
+ * `Request`; a Next.js Server Action (which has no `Request` object) passes
+ * `headers()` plus a synthesised URL from the Host headers, so both paths reach
+ * exactly the same decision.
+ *
+ * The addressed-host comparison is safe because a cross-site page cannot forge
+ * the target host; the configured `AUTH_URL`/`APP_BASE_URL` origins additionally
+ * cover deployments behind a host-rewriting proxy.
+ */
+export function checkCsrfHeaders(headers: Headers, method: string, requestUrl: string): CsrfFailure | null {
+  if (!isStateChanging(method)) return null;
 
   // `Sec-Fetch-Site` cannot be set by page script. When a browser sends it, it is
   // the strongest signal and needs no Origin fallback.
-  const fetchSite = request.headers.get("sec-fetch-site");
+  const fetchSite = headers.get("sec-fetch-site");
   if (fetchSite !== null) {
     if (fetchSite === "same-origin" || fetchSite === "none") return null;
     return { code: "CSRF_FAILED", message: "Cross-site state-changing requests are refused." };
   }
 
-  const origin = request.headers.get("origin");
+  const origin = headers.get("origin");
   if (!origin) {
     return {
       code: "CSRF_FAILED",
       message: "A same-origin Origin header is required for state-changing requests.",
     };
   }
-  // Same host the browser addressed: same-origin. The configured AUTH_URL and
-  // APP_BASE_URL additionally cover deployments behind a host-rewriting proxy.
-  const ownOrigin = requestOrigin(request);
+  const ownOrigin = originOfUrl(requestUrl);
   if (ownOrigin !== null && origin === ownOrigin) return null;
   const allowed = allowedOrigins();
   if (allowed.size === 0) {
@@ -99,9 +100,11 @@ export function checkCsrf(request: Request): CsrfFailure | null {
   return { code: "CSRF_FAILED", message: "The request origin is not this application." };
 }
 
+/** Returns null when the request may mutate, or the refusal to send. */
+export function checkCsrf(request: Request): CsrfFailure | null {
+  return checkCsrfHeaders(request.headers, request.method, request.url);
+}
+
 export function csrfErrorResponse(failure: CsrfFailure): NextResponse {
-  return NextResponse.json(
-    { ok: false, code: failure.code, error: failure.message },
-    { status: 403 },
-  );
+  return apiError(failure.code, failure.message, 403);
 }

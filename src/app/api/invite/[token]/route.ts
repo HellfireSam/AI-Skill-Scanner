@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { internalError } from "@/lib/api-error";
+import { createLogger } from "@/lib/logging";
 import { AUTH_IDENTITY_ERROR_STATUS, exchangeInvite } from "@/lib/auth/identity";
 import { PasswordPolicyError } from "@/lib/auth/passwords";
 import { checkCsrf, csrfErrorResponse } from "@/lib/auth/csrf";
 
 export const dynamic = "force-dynamic";
+
+const logger = createLogger({ component: "web", route: "invite" });
 
 /**
  * Public: redeem a one-time invite for a password. This is the only unauthenticated
@@ -43,6 +47,7 @@ export async function POST(
     if (error instanceof PasswordPolicyError) {
       return NextResponse.json({ ok: false, code: "WEAK_PASSWORD", error: error.message }, { status: 422 });
     }
-    throw error;
+    logger.error("invite redemption failed", { error });
+    return internalError();
   }
 }

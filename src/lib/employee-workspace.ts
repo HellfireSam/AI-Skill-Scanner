@@ -30,6 +30,7 @@ import { expireIfDue } from "./engine";
 import { checkReadiness } from "./readiness";
 import {
   getLatestValidation,
+  getQuestionByKey,
   listActiveEmployeeSessions,
   listAttemptScoreFacts,
   listQuestions,
@@ -39,7 +40,7 @@ import { bandOf } from "./scoring";
 import type { AttemptAggregation, ProficiencyBand, QuestionRecord, QuestionType, Readiness } from "./types";
 
 /** One Ready Question as the employee sees it, with the policy arithmetic resolved. */
-export interface EmployeeAssessmentRow {
+export interface EmployeeReadyQuestion {
   questionId: number;
   questionKey: string;
   title: string;
@@ -62,12 +63,19 @@ export interface EmployeeAssessmentRow {
   aggregation: AttemptAggregation;
   /** Finished Attempts with no score by design (Conversation, awaiting assessment). */
   awaitingAssessment: number;
+  /**
+   * True when the Question is no longer Ready (revalidation pending, configuration
+   * changed or it was archived) but the employee has a live Session on it. The row
+   * exists only so that work can be resumed and finished; a new Session stays
+   * gated by Ready.
+   */
+  resumeOnly: boolean;
 }
 
 export interface EmployeeWorkspace {
   functionSlug: string | null;
   functionName: string | null;
-  assessments: EmployeeAssessmentRow[];
+  readyQuestions: EmployeeReadyQuestion[];
 }
 
 /** A Question the employee is trying to take, with the gate that decides whether they may. */
@@ -116,36 +124,40 @@ async function liveSessionsByQuestion(
 
 /**
  * Every Ready Question for the employee's Function with attempt counts and
- * remaining attempts. A Function-less account sees an empty workspace rather than
+ * remaining attempts. A live Session on a Question that has since dropped out of
+ * Ready is still listed as `resumeOnly` so a revalidation or deployment can never
+ * strand work; a Function-less account sees an empty workspace rather than
  * another Function's Questions.
  */
 export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<EmployeeWorkspace> {
   const base: EmployeeWorkspace = {
     functionSlug: identity.functionSlug,
     functionName: identity.functionName,
-    assessments: [],
+    readyQuestions: [],
   };
   if (identity.role !== "employee" || identity.employeeId === null || identity.functionId === null) {
     return base;
   }
   const employeeId = identity.employeeId;
   const questions = (await listQuestions(identity.organizationId)).filter(
-    (question) => question.functionId === identity.functionId && !question.archived,
+    (question) => question.functionId === identity.functionId,
   );
   const activeByQuestion = await liveSessionsByQuestion(identity.organizationId, employeeId);
 
-  const assessments = await Promise.all(
-    questions.map(async (question): Promise<EmployeeAssessmentRow | null> => {
+  const readyQuestions = await Promise.all(
+    questions.map(async (question): Promise<EmployeeReadyQuestion | null> => {
       const readiness = checkReadiness(
         question,
         await getLatestValidation(identity.organizationId, question.id),
       );
-      // Only Ready Questions are visible to employees; the reason stays admin-side.
-      if (readiness.status !== "ready") return null;
+      const activeSession = activeByQuestion.get(question.id) ?? null;
+      // Only Ready Questions are takeable; a live Session is the one exception,
+      // listed as resume-only so a revalidation never strands recorded work. The
+      // not-Ready reason itself stays admin-side.
+      if (readiness.status !== "ready" && activeSession === null) return null;
       const facts = await listAttemptScoreFacts(identity.organizationId, employeeId, question.id);
       const finalScore = resolveFinalScore(facts, question.attemptAggregation);
       const attemptsUsed = finalScore.attemptCount;
-      const activeSession = activeByQuestion.get(question.id) ?? null;
       return {
         questionId: question.id,
         questionKey: question.key,
@@ -155,18 +167,23 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
         attemptsUsed,
         maxAttempts: question.maxAttempts,
         remainingAttempts: Math.max(0, question.maxAttempts - attemptsUsed),
-        canStart: activeSession === null && canStartAttempt(question, attemptsUsed),
+        canStart:
+          readiness.status === "ready" && activeSession === null && canStartAttempt(question, attemptsUsed),
         activeSessionId: activeSession?.sessionId ?? null,
         activeSessionStartedAt: activeSession?.startedAt ?? null,
         finalScore: finalScore.finalScore,
         finalScoreBand: bandOf(finalScore.finalScore),
         aggregation: question.attemptAggregation,
-        awaitingAssessment: finalScore.attemptCount - finalScore.scoredAttemptCount,
+        // "Awaiting assessment" is the Conversation state (CONTEXT.md): unscored
+        // Attempts only — a `scoring` Open-Ended Attempt is awaiting its Judge, not
+        // the Assessment framework.
+        awaitingAssessment: facts.filter((fact) => fact.status === "unscored").length,
+        resumeOnly: readiness.status !== "ready",
       };
     }),
   );
 
-  return { ...base, assessments: assessments.filter((row): row is EmployeeAssessmentRow => row !== null) };
+  return { ...base, readyQuestions: readyQuestions.filter((row): row is EmployeeReadyQuestion => row !== null) };
 }
 
 /**
@@ -182,9 +199,7 @@ export async function getEmployeeQuestionAccess(
   if (identity.role !== "employee" || identity.employeeId === null || identity.functionId === null) {
     return null;
   }
-  const question = (await listQuestions(identity.organizationId)).find(
-    (candidate) => candidate.key === questionKey,
-  );
+  const question = await getQuestionByKey(identity.organizationId, questionKey);
   if (!question || question.functionId !== identity.functionId) return null;
 
   const activeByQuestion = await liveSessionsByQuestion(identity.organizationId, identity.employeeId);

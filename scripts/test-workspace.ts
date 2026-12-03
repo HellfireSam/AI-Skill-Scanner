@@ -15,6 +15,11 @@
  * - the Attempt count and remaining attempts update from the stored Attempt, the
  *   next start is refused with `ATTEMPT_LIMIT_REACHED`, and the employee's own
  *   read-only evidence list contains the finished Attempt;
+ * - a reload that lands between the Turn and Finish resumes to a completed
+ *   Attempt rather than stranding the recorded Turn (the single-turn path);
+ * - a live Session on a Question that has since dropped out of Ready is still
+ *   listed as resume-only, so revalidation or a deployment cannot strand work,
+ *   while a brand-new start stays gated by Ready;
  * - a Conversation Session survives a reload (resume), an expired Conversation
  *   with Turns and a Submission becomes an awaiting-assessment Attempt with no
  *   fabricated score, and an expired Session with no Turns is abandoned without
@@ -172,8 +177,8 @@ async function main(): Promise<void> {
   const itCookie = (await createSessionCookie(itEmployee)).header;
   const workspace = await buildEmployeeWorkspace(itEmployee);
   equal(workspace.functionSlug, "it", "the workspace is scoped to the employee's Function");
-  equal(workspace.assessments.length, 1, "the IT employee sees the one Ready IT Question");
-  const mcRow = workspace.assessments[0];
+  equal(workspace.readyQuestions.length, 1, "the IT employee sees the one Ready IT Question");
+  const mcRow = workspace.readyQuestions[0];
   equal(mcRow.questionKey, mcQuestion.key, "the visible Question is the Ready IT Question");
   equal(mcRow.attemptsUsed, 0, "a fresh employee has no finished Attempts");
   equal(mcRow.maxAttempts, 1, "the Attempt Policy default is one attempt");
@@ -182,7 +187,7 @@ async function main(): Promise<void> {
   equal(mcRow.activeSessionId, null, "no Session is in flight before starting");
   equal(mcRow.finalScore, null, "no Final Score is derived before an Attempt exists");
   assert(
-    !workspace.assessments.some((row) => row.questionKey === conversationQuestion.key),
+    !workspace.readyQuestions.some((row) => row.questionKey === conversationQuestion.key),
     "another Function's Conversation never appears in the IT employee's list",
   );
 
@@ -200,11 +205,11 @@ async function main(): Promise<void> {
     fields: [],
   });
   const withProbe = await buildEmployeeWorkspace(itEmployee);
-  equal(withProbe.assessments.length, 1, "a structurally not-Ready Question is absent from the employee list");
+  equal(withProbe.readyQuestions.length, 1, "a structurally not-Ready Question is absent from the employee list");
   const probeAccess = await getEmployeeQuestionAccess(itEmployee, "it-workspace-not-ready-probe");
   assert(probeAccess !== null && probeAccess.readiness.status !== "ready", "the take gate still reports Not Ready for a direct link");
   await updateQuestion(organizationId, mcQuestion.key, { archived: true });
-  equal((await buildEmployeeWorkspace(itEmployee)).assessments.length, 0, "an archived Question is absent from the workspace");
+  equal((await buildEmployeeWorkspace(itEmployee)).readyQuestions.length, 0, "an archived Question is absent from the workspace");
   await updateQuestion(organizationId, mcQuestion.key, { archived: false });
 
   console.log("Another Function's Question is not takeable");
@@ -233,8 +238,8 @@ async function main(): Promise<void> {
   assert(resumedBody.session.lastEventSeq > 0, "the resumed Session carries its Event watermark");
   const inFlightWorkspace = await buildEmployeeWorkspace(itEmployee);
   assert(
-    inFlightWorkspace.assessments[0].activeSessionId === started.session.id &&
-      !inFlightWorkspace.assessments[0].canStart,
+    inFlightWorkspace.readyQuestions[0].activeSessionId === started.session.id &&
+      !inFlightWorkspace.readyQuestions[0].canStart,
     "the workspace shows Resume instead of Start while a Session is in flight",
   );
 
@@ -256,13 +261,13 @@ async function main(): Promise<void> {
   assert(finishedBody.session.result !== null, "the Attempt is scored synchronously");
 
   const afterAttempt = await buildEmployeeWorkspace(itEmployee);
-  equal(afterAttempt.assessments[0].attemptsUsed, 1, "the workspace counts the finished Attempt");
-  equal(afterAttempt.assessments[0].remainingAttempts, 0, "no attempts remain under the default policy");
-  assert(!afterAttempt.assessments[0].canStart, "the workspace refuses another start at the attempt limit");
-  assert(afterAttempt.assessments[0].finalScore !== null, "the workspace derives the Final Score from the stored Attempt");
-  assert(afterAttempt.assessments[0].finalScoreBand !== null, "the Final Score carries a Proficiency Band");
+  equal(afterAttempt.readyQuestions[0].attemptsUsed, 1, "the workspace counts the finished Attempt");
+  equal(afterAttempt.readyQuestions[0].remainingAttempts, 0, "no attempts remain under the default policy");
+  assert(!afterAttempt.readyQuestions[0].canStart, "the workspace refuses another start at the attempt limit");
+  assert(afterAttempt.readyQuestions[0].finalScore !== null, "the workspace derives the Final Score from the stored Attempt");
+  assert(afterAttempt.readyQuestions[0].finalScoreBand !== null, "the Final Score carries a Proficiency Band");
   equal(
-    afterAttempt.assessments[0].attemptsUsed,
+    afterAttempt.readyQuestions[0].attemptsUsed,
     await countAttemptsForEmployee(organizationId, itEmployee.employeeId ?? -1, mcQuestion.id),
     "the workspace attempt count matches the stored Attempts",
   );
@@ -303,13 +308,13 @@ async function main(): Promise<void> {
     };
     await runAttempt();
     const afterFirst = await buildEmployeeWorkspace(policyEmployee);
-    equal(afterFirst.assessments[0].attemptsUsed, 1, "one of two attempts is counted");
-    equal(afterFirst.assessments[0].remainingAttempts, 1, "one attempt remains under maxAttempts=2");
-    assert(afterFirst.assessments[0].canStart, "the employee may retry while attempts remain");
+    equal(afterFirst.readyQuestions[0].attemptsUsed, 1, "one of two attempts is counted");
+    equal(afterFirst.readyQuestions[0].remainingAttempts, 1, "one attempt remains under maxAttempts=2");
+    assert(afterFirst.readyQuestions[0].canStart, "the employee may retry while attempts remain");
     await runAttempt();
     const afterSecond = await buildEmployeeWorkspace(policyEmployee);
-    equal(afterSecond.assessments[0].attemptsUsed, 2, "the second Attempt is counted");
-    equal(afterSecond.assessments[0].remainingAttempts, 0, "no attempts remain after the second Attempt");
+    equal(afterSecond.readyQuestions[0].attemptsUsed, 2, "the second Attempt is counted");
+    equal(afterSecond.readyQuestions[0].remainingAttempts, 0, "no attempts remain after the second Attempt");
     const overLimit = await startSessionRoute(jsonRequest(policyCookie, { questionKey: mcQuestion.key }));
     assert(overLimit.status === 409, "a third start is refused at maxAttempts=2");
   } finally {
@@ -358,12 +363,139 @@ async function main(): Promise<void> {
   equal(expired.attempt?.status, "unscored", "the expired Conversation Attempt is awaiting assessment");
   equal(expired.result, null, "no score is fabricated for a Conversation Attempt");
   const conversationWorkspace = await buildEmployeeWorkspace(conversationEmployee);
-  const conversationRow = conversationWorkspace.assessments.find((row) => row.questionKey === conversationQuestion.key);
+  const conversationRow = conversationWorkspace.readyQuestions.find((row) => row.questionKey === conversationQuestion.key);
   assert(conversationRow !== undefined, "the Conversation remains in the employee's workspace after finishing");
   equal(conversationRow?.attemptsUsed, 1, "the expired Conversation consumes one Attempt");
   equal(conversationRow?.awaitingAssessment, 1, "the workspace counts the Conversation Attempt as awaiting assessment");
   equal(conversationRow?.finalScore, null, "the workspace derives no Final Score for an unscored Conversation");
   equal(conversationRow?.activeSessionId, null, "the expired Session is no longer offered for resume");
+
+  console.log("A reload between the Turn and Finish resumes to a completed Attempt");
+  const resumeEmployee = await createExaminee(
+    organizationId,
+    admin.userId,
+    itFunctionId,
+    "Resume Employee",
+    "resume.workspace@northstar-demo.com",
+  );
+  const resumeCookie = (await createSessionCookie(resumeEmployee)).header;
+  const resumeBegin = await startSessionRoute(jsonRequest(resumeCookie, { questionKey: mcQuestion.key }));
+  const resumeBeginBody = await body<{ session: { id: number } }>(resumeBegin);
+  assert(resumeBegin.status === 201, "the employee starts a single-turn Session");
+  const recordedTurn = await submitTurnRoute(
+    jsonRequest(resumeCookie, { selectedOptionIds: correctOptionIds, timeSpentMs: 15_000 }),
+    { params: Promise.resolve({ id: String(resumeBeginBody.session.id) }) },
+  );
+  assert(recordedTurn.status === 200, "the Turn is recorded before the Finish request");
+  const midRead = await readSessionRoute(
+    new Request(`${BASE}/api/sessions/${resumeBeginBody.session.id}`, { headers: { cookie: resumeCookie } }),
+    { params: Promise.resolve({ id: String(resumeBeginBody.session.id) }) },
+  );
+  const midReadBody = await body<{
+    session: { status: string; turns: unknown[]; attempt: unknown | null; result: unknown | null };
+  }>(midRead);
+  assert(
+    midReadBody.session.status === "active" &&
+      midReadBody.session.turns.length === 1 &&
+      midReadBody.session.attempt === null &&
+      midReadBody.session.result === null,
+    "a reload after the Turn sees an active Session holding exactly one Turn and no Attempt yet",
+  );
+  const resumeWorkspace = await buildEmployeeWorkspace(resumeEmployee);
+  equal(
+    resumeWorkspace.readyQuestions[0].activeSessionId,
+    resumeBeginBody.session.id,
+    "the workspace keeps offering Resume for the Session holding the Turn",
+  );
+  const recoveredFinish = await finishSessionRoute(
+    postRequest(resumeCookie, `/api/sessions/${resumeBeginBody.session.id}/finish`),
+    { params: Promise.resolve({ id: String(resumeBeginBody.session.id) }) },
+  );
+  const recoveredFinishBody = await body<{ session: { attempt: { id: number } | null; result: unknown | null } }>(
+    recoveredFinish,
+  );
+  assert(
+    recoveredFinish.status === 200 && recoveredFinishBody.session.attempt !== null,
+    "finishing the stored Turn completes the Attempt instead of stranding it until expiry",
+  );
+  const resumedCounts = await buildEmployeeWorkspace(resumeEmployee);
+  equal(resumedCounts.readyQuestions[0].attemptsUsed, 1, "the recovered Attempt counts against the Attempt Policy");
+
+  console.log("A revalidating Question keeps its live Session resumable (resume only)");
+  const revalidatingEmployee = await createExaminee(
+    organizationId,
+    admin.userId,
+    salesFunctionId,
+    "Revalidating Employee",
+    "revalidating.workspace@northstar-demo.com",
+  );
+  const revalidatingClock = makeClock(new Date(Date.now() - 60_000).toISOString());
+  const revalidatingSession = await startSession(
+    organizationId,
+    {
+      questionKey: conversationQuestion.key,
+      origin: "examinee",
+      employeeId: revalidatingEmployee.employeeId,
+    },
+    {
+      clock: revalidatingClock.clock,
+      conversationAgentRunner: conversationRunner((index) => `Agent reply ${index}`),
+    },
+  );
+  await submitTurn(
+    organizationId,
+    revalidatingSession.id,
+    { examineeInput: "Draft the renewal brief.", clientRequestId: "revalidating-turn-1" },
+    {
+      clock: revalidatingClock.clock,
+      conversationAgentRunner: conversationRunner((index) => `Agent reply ${index}`),
+    },
+  );
+  await updateSubmission(
+    organizationId,
+    revalidatingSession.id,
+    { text: "The renewal is at risk; register the contract and rebuild executive coverage." },
+    { clock: revalidatingClock.clock },
+  );
+  // A configuration change invalidates Validation and drops the Question out of Ready.
+  await updateQuestion(organizationId, conversationQuestion.key, {
+    title: "Northwind renewal client brief (revalidated)",
+  });
+  try {
+    const revalidatingWorkspace = await buildEmployeeWorkspace(revalidatingEmployee);
+    const pausedRow = revalidatingWorkspace.readyQuestions.find(
+      (row) => row.questionKey === conversationQuestion.key,
+    );
+    assert(pausedRow !== undefined, "a live Session on a Question that dropped out of Ready is still listed");
+    equal(pausedRow?.resumeOnly, true, "the paused row is flagged resume-only");
+    equal(pausedRow?.activeSessionId, revalidatingSession.id, "the paused row still offers the live Session to resume");
+    equal(pausedRow?.canStart, false, "the paused row never offers a new start while the Question is not Ready");
+    const pausedAccess = await getEmployeeQuestionAccess(revalidatingEmployee, conversationQuestion.key);
+    equal(pausedAccess?.activeSession?.sessionId, revalidatingSession.id, "the take gate still offers the paused Session");
+    let freshStartRefused = false;
+    try {
+      await startSession(
+        organizationId,
+        { questionKey: conversationQuestion.key, origin: "examinee", employeeId: revalidatingEmployee.employeeId },
+        { clock: revalidatingClock.clock },
+      );
+    } catch (error) {
+      freshStartRefused = error instanceof SessionEngineError && error.code === "NOT_READY";
+    }
+    assert(freshStartRefused, "a new Session on the revalidating Question stays gated by Ready");
+    const resumedFinish = await finishSession(
+      organizationId,
+      revalidatingSession.id,
+      {
+        clock: revalidatingClock.clock,
+        conversationAgentRunner: conversationRunner((index) => `Agent reply ${index}`),
+      },
+    );
+    equal(resumedFinish.status, "finished", "the paused Session can still be finished after revalidation started");
+    equal(resumedFinish.attempt?.status, "unscored", "finishing the paused Session stores the awaiting-assessment Attempt");
+  } finally {
+    await updateQuestion(organizationId, conversationQuestion.key, { title: "Northwind renewal client brief" });
+  }
 
   console.log("Zero-Turn expiry is abandoned and never consumes an attempt");
   const expiryEmployee = await createExaminee(
@@ -384,10 +516,10 @@ async function main(): Promise<void> {
   equal(expiredEmpty.status, "abandoned", "a Zero-Turn Session past its limit is abandoned on read");
   equal(expiredEmpty.attempt, null, "the Zero-Turn Session creates no Attempt");
   const expiryWorkspace = await buildEmployeeWorkspace(expiryEmployee);
-  equal(expiryWorkspace.assessments[0].attemptsUsed, 0, "the abandoned Session consumes no attempt");
-  equal(expiryWorkspace.assessments[0].remainingAttempts, 1, "the employee keeps every remaining attempt");
-  assert(expiryWorkspace.assessments[0].canStart, "the employee can start again after a Zero-Turn expiry");
-  equal(expiryWorkspace.assessments[0].activeSessionId, null, "the abandoned Session is not offered for resume");
+  equal(expiryWorkspace.readyQuestions[0].attemptsUsed, 0, "the abandoned Session consumes no attempt");
+  equal(expiryWorkspace.readyQuestions[0].remainingAttempts, 1, "the employee keeps every remaining attempt");
+  assert(expiryWorkspace.readyQuestions[0].canStart, "the employee can start again after a Zero-Turn expiry");
+  equal(expiryWorkspace.readyQuestions[0].activeSessionId, null, "the abandoned Session is not offered for resume");
   const restart = await getEmployeeQuestionAccess(expiryEmployee, mcQuestion.key);
   equal(restart?.activeSession, null, "the take gate no longer offers the expired Session");
 
