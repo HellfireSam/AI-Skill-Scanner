@@ -20,7 +20,7 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 
 ## Positioning
 
-**The governance is the product.** A Question is only takeable once developer-owned material exists, the harness is valid, and a stored Validation passes for the current configuration: an exact full-marks check for Open-Ended Prompt, a deterministic answer key for Multiple Choice Selection, and a recorded Golden Script replay against declared expectations for Conversation. Every examinee on a Question version runs the identical Harness Profile. Every displayed score traces to rubric evidence and the configuration it was scored under. A neighbouring quiz tool could copy the dashboard; it could not truthfully copy that gate — nor the event log that makes a conversation replayable.
+**The governance is the product.** A Question is only takeable once its configuration is complete, its harness is valid, and a stored execution certificate has replayed the current configuration: the Reference Answer and every Test Case for Open-Ended Prompt, a deterministic answer key for Multiple Choice Selection, and the Reference Conversation against derived expectations for Conversation. Every examinee on a Question version runs the identical Harness Profile. Every displayed score traces to rubric evidence and the configuration it was scored under, and every instrument change is a versioned configuration with an actor. A neighbouring quiz tool could copy the dashboard; it could not truthfully copy that gate — nor the event log that makes a conversation replayable.
 
 ## Operating Context
 
@@ -36,8 +36,8 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 ## Capabilities and Constraints
 
 - **Question Types:** Multiple Choice Selection, Open-Ended Prompt, Conversation. **Capabilities** (files in, images in, files out, skills, branching) are enabled per Question, separately from type.
-- **Admin View:** Function-grouped dashboard, Question Log, Config View (design, capabilities, rubric fields, weights, Test Cases, Attempt Policy, validation, lifecycle), new-question authoring, Preview Sessions.
-- **Conversation authoring:** admins author the Question shell (statement, materials, capabilities, time limit, Attempt Policy); harness and Golden Script stay developer-owned and are shown read-only with a replay action.
+- **Admin View:** Function-grouped dashboard, Question Log, per-Question Config View (a tabbed workbench for design, scoring, harness, Test Cases and Reference Answers, validation and lifecycle), a read-only Question configuration register, a read-only Platform record, new-question authoring and Preview Sessions.
+- **Authoring:** admins author every per-question setting through the operator console, including the Conversation system prompt and harness, the Reference Conversation, and Open-Ended Test Cases with Reference Answers; judging code and scoring constants stay developer-owned. Each instrument save is a versioned configuration that requires revalidation.
 - **Employee View:** login, Ready Questions for the Function, take/retry within the Attempt Policy, own Attempt history and evidence.
 - **Scoring:** the five Scoring Dimensions (Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time) apply to Open-Ended Prompt; Multiple Choice Selection carries Output Scoring and Time Spent only; Conversation has no Dimensions in the pilot.
 - **Repeat Count** (1–5) is Open-Ended only: consensus quality, mean Execution Time, summed tokens.
@@ -49,18 +49,18 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 ## Brand Commitments
 
 - Product name: **Prompting Fluency**. Admin framing stays ("Admin", "Admin View").
-- The vocabulary in [CONTEXT.md](CONTEXT.md) is the product's voice — including Organization, Session, Turn, Submission, Artifact, Event, Harness Profile, Golden Script, Attempt Policy and Final Score.
+- The vocabulary in [CONTEXT.md](CONTEXT.md) is the product's voice — including Organization, Session, Turn, Submission, Artifact, Event, Harness Profile, Reference Answer, Reference Conversation, Attempt Policy and Final Score.
 - Synthetic demo data is always labelled as synthetic; no real-client framing.
 
 ## Evidence on Hand
 
-- Seeded fixtures and demo database (produced through the engine): 4 Functions, 5 Questions, 66 Attempts (58 scored plus 8 unscored Conversation Attempts awaiting assessment), two working Open-Ended Judging material sets, one Multiple Choice question and one Conversation question with a Golden Script replay; committed screenshots under `docs/screenshots/`.
-- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0023.
+- Seeded fixtures and demo database (produced through the engine): 4 Functions, 5 Questions, 66 Attempts (58 scored plus 8 unscored Conversation Attempts awaiting assessment), two working Open-Ended Judging material sets, one Multiple Choice question and one Conversation question with a Reference Conversation replay; committed screenshots under `docs/screenshots/`.
+- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0027, and the console plan in [docs/question-configuration-console.md](docs/question-configuration-console.md).
 - Phases 1–3 are complete and the pilot cut is landed: the Session Engine, Postgres persistence, Auth.js tenancy, queued Ready/Validation, the container/queue skeleton and the offline engine-produced demo are live, and the legacy path is deleted with a G6 build guard. Phase 3 delivered the Conversation type, chat surface, Submission panel, uploads, authoring/Ready replay, Attempt Policy, pilot dashboard analytics, the read-only Conversation Evidence Plate with the admin evidence register, the Employee workspace, G4 hardening (CSRF, per-user rate limiting and the route-by-route isolation suite) and the G5 acceptance run (one Playwright journey over the fixture-mode compose stack, with G1–G6 wired into CI). The pilot is internal only and retains all data indefinitely until a retention/deletion policy exists (ADR-0018). See the plan's status table.
 
 ## Product Principles
 
-1. **Never let governance hide.** Readiness, validation and the developer-owned boundary are visible where a Question is, not buried in a status sentence.
+1. **Never let governance hide.** Readiness, the execution certificate and the operator boundary are visible where a Question is, not buried in a status sentence.
 2. **Evidence over assertion.** A number without its rubric evidence and configuration is a claim, not a measurement; a Conversation without a score still shows its full evidence.
 3. **Identical harness, identical measurement.** Every examinee on a Question version runs exactly the same harness; that is what makes a score comparable.
 4. **Executive-legible in ten seconds, expert-deep on demand.**

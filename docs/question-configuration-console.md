@@ -1,0 +1,55 @@
+# Question Configuration Console — implementation plan
+
+Decision record: [ADR-0024](adr/0024-admin-owned-question-configuration.md), [ADR-0025](adr/0025-execution-validated-ready.md), [ADR-0026](adr/0026-db-backed-question-configuration.md), [ADR-0027](adr/0027-consolidated-question-configuration-console.md). Vocabulary: [CONTEXT.md](../CONTEXT.md). Surface rules: [DESIGN.md](../DESIGN.md) § Config Workbench.
+
+## Outcome
+
+An Admin (the internal operator) configures every per-question setting in the web app: question shell, scoring, capabilities, Attempt Policy, the harness (system prompt for Conversations, model, sampling, limits, budgets, agent identity), Open-Ended Test Cases with Reference Answers, and the Conversation Reference Conversation. Changes are versioned, audited, fingerprinted and revalidated; no deploy is needed. Ready is an **execution certificate**: the instrument runs and every field is judged, and the Reference Answer's score is a suggestive baseline with a drift flag, not a pass line. A read-only consolidated page and a read-only Platform page sit beside the per-question workbench.
+
+**Preserved invariants:** offline fixture replay needs no key or network; the Event log stays authoritative; tenant scoping stays in the repository layer; no arbitrary code execution; stored Attempt scores are never rewritten; Conversation Attempts remain unscored and awaiting assessment.
+
+## Phase 1 — Visibility
+
+Read-only, no behaviour change, no migration.
+
+- New admin route `/admin/configuration`: one register per Question (title, Function, type, readiness, effective model, harness summary, budgets, Test Case count, last validation state, Reference Answer score when available, configuration version/actor). Filter by Function and readiness; link to each Config View.
+- New admin route `/admin/platform`: provider base URL, default agent model, model allowlist, judge model and effort, queue retries/timeouts, rate-limit window, storage backend, scanner mode, judge protocol version, console-flag status. Secrets render only as `configured` / `not configured`.
+- Navigation entries for both pages.
+- **Acceptance:** no write endpoint is called or added; every value is Organization-scoped; no secret value appears in HTML or in an API response; empty states explain what must exist; `npm run test:security` covers the new routes.
+
+## Phase 2 — Execution-validated Ready
+
+Behaviour change on the current material model; no storage migration.
+
+- Replace the pass rule: a settled Validation passes when the replay completes and every Rubric Field returns a judgement without error. Remove the missing-Golden-Answer gate and the all-fields-100 rule.
+- Record the Reference Answer's score per Test Case (Open-Ended) on the certificate; display it with the previous score at the same fingerprint and a drift flag when it moves.
+- Ready continues to require a settled Validation for the current fingerprint and still auto-invalidates on configuration, harness, model or reference-content changes.
+- Naming: Reference Answer, Reference Conversation, execution certificate; update copy and certificate labels.
+- Regenerate seeded certificates through the offline script; update the G2 parity oracle and affected tests.
+- **Acceptance:** a low Reference Answer score does not block Ready; an execution or judge error does; a fingerprint change drops Ready; the drift flag appears on a moved score; the offline demo opens with valid certificates; docs and tests use the new vocabulary.
+
+## Phase 3 — Database-backed configuration, editing and the workbench
+
+The storage migration plus the authoring UI.
+
+- **Schema:** harness configuration, Test Cases (label, input, Reference Answer, live-case flag), Reference Conversation (Turns + Submission; expectations derived), Materials, budgets, agent identity; immutable configuration versions with actor; per-Organization `questions.key` uniqueness.
+- **Fingerprint:** `configHash` + harness hash + model id + version; auto-bump on save; Sessions and Attempts snapshot harness hash, effective prompt and live Test Case. Display metadata leaves the instrument fingerprint.
+- **Runtime:** repository resolves effective configuration from the database; the Python judge worker falls back to the generic `judge_request` when no `judge.py` exists; the runtime stops reading `questions/`; an optional custom-judge directory remains documented.
+- **Migration:** seed today's three Questions byte-identically so provider fixtures, G2 parity and the G5 acceptance replay still match; then remove the runtime directory dependency. Keep repository directories only as the custom-judge seam.
+- **Governance:** configuration history with rollback (rollback creates a new version and requires revalidation); actor on every save and every Validation; operator console behind a deployment flag.
+- **UI:** the tabbed workbench (Question, Assessment, Agent, Validation), single action bar (`Save`, `Save & validate`, archive/delete overflow), fixed instrument aside at `xl`, limits summary + Advanced disclosure, read-only provenance inside Validation; the consolidated page now shows effective configuration.
+- **Acceptance:** a new Question can be created, configured, given a Test Case and Reference Answer, validated and taken with no `questions/<key>/` directory; every instrument edit drops Ready until `Save & validate`; rollback restores the previous configuration and revalidates; the Evidence Plate prints the configuration version, harness hash and live Test Case; fixtures, parity, engine and acceptance gates are green offline; secrets never render.
+
+## Out of scope
+
+A per-Organization operator capability (the deployment flag is the seam), a custom-judge authoring UI, editing Platform values in the app, Conversation scoring, and any change to the employee surface beyond the naming and certificate copy.
+
+## Risks and their mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Fixture/parity drift from the seed migration | Land the seed byte-identical first; run `test:parity`, `test:engine-parity` and the G5 journey before deleting the runtime directories |
+| Readiness refactor regresses the gate | Phase 2 changes the pass rule on the old model first, so Ready's new meaning is tested before storage changes |
+| Two sources of truth during migration | Repository material is removed from runtime in the same release that seeds the database; no permanent override layer |
+| Self-certification weakens governance | Execution certificate, drift flag, immutable versions, actor, rollback and the read-only Platform page carry the governance claim the full-marks gate used to carry |
+| Operator powers leak to future tenants | Console flag checked server-side on every operator route |

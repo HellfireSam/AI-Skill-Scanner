@@ -33,11 +33,11 @@ An assessment item belonging to exactly one Function, identified by an immutable
 _Avoid_: task, exercise, test
 
 **Materials**:
-The admin-authored content supplied to the Agent Under Test as the Conversation's background and shown to the examinee with the statement. Developer Test Case material is used for validation and as the fallback for Questions authored before materials were editable.
+The admin-authored content supplied to the Agent Under Test as a Conversation's background and shown to the examinee with the statement. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
 _Avoid_: dataset, attachments, assessment data
 
 **Question Key**:
-The immutable identifier that links a Question to its developer-owned material: Harness Profile, Golden Script and Judging Pipeline.
+The immutable, per-Organization-unique identifier of a Question. It is a plain identifier, not a link to a developer directory.
 _Avoid_: slug, ID
 
 **Question Type**:
@@ -61,19 +61,19 @@ A per-Question permission that enables an optional interaction feature: files in
 _Avoid_: feature flag, option
 
 **Test Case**:
-A developer-owned scenario, with its inputs and expected values, against which a Question's execution and Judging Pipeline are validated. A Conversation's Test Case is a scripted sequence of examinee inputs.
+An admin-authored Open-Ended Prompt scenario: its input material and the Reference Answer replayed against it during Validation. Conversation Questions have no Test Cases because their replay is the Reference Conversation.
 _Avoid_: fixture, sample
 
-**Golden Answer**:
-The developer-owned reference answer used to validate an Open-Ended Prompt Question's execution and Judging Pipeline. It is scoring ground truth and is never shown to examinees.
-_Avoid_: golden prompt, expected output
+**Reference Answer**:
+The admin-authored, per-Test-Case answer replayed during Validation. It is a suggestive baseline, never shown to examinees and never required to score full marks.
+_Avoid_: golden answer, golden prompt, expected output
 
-**Golden Script**:
-The developer-owned ordered sequence of examinee inputs, with the expectations it must satisfy, replayed during Validation of a Conversation Question. It replaces the Golden Answer for that Question Type.
-_Avoid_: golden conversation, test script
+**Reference Conversation**:
+The admin-authored ordered sequence of examinee Turn inputs and the Submission declared for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation.
+_Avoid_: golden script, golden conversation, test script
 
 **Desired Answer**:
-The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth.
+The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed.
 _Avoid_: golden answer, expected output
 
 **Rubric Field**:
@@ -129,7 +129,7 @@ The AI agent that executes the examinee's input and produces the output to be sc
 _Avoid_: test agent, model
 
 **Harness Profile**:
-The developer-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt, model and sampling, allowed Skills, and turn, token, file and step limits. Every examinee on the same Question version runs the same Harness Profile.
+The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
 **Skill**:
@@ -145,11 +145,11 @@ The per-user, sliding-window cap on state-changing API requests (starts, Turns, 
 _Avoid_: throttle, quota
 
 **Standard Harness**:
-The examinee-facing name for the developer-owned Harness Profile, stamped in the Conversation surface to make the fairness claim visible: the agent is configured by the platform, not by the examinee's own prompt.
+The examinee-facing name for the operator-configured Harness Profile, stamped in the Conversation surface to make the fairness claim visible: the agent is configured by the platform for every examinee on a question version, never by the examinee's own prompt.
 _Avoid_: standard config, system prompt
 
 **Judging Pipeline**:
-The developer-owned, per-Question code that scores an Attempt offline. It does not run the Agent Under Test.
+The developer-owned code that scores an Attempt offline: the shared generic judging engine, or a Question's custom `judge.py` when present. It does not run the Agent Under Test.
 _Avoid_: scorer, evaluator, pipeline
 
 ### Scoring
@@ -213,12 +213,16 @@ _Avoid_: pending score, ungraded, incomplete
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Golden Answer or Golden Script against every Test Case and records the result. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It is invalidated when the Question's configuration, Harness Profile, provider model string or developer material changes.
-_Avoid_: test, check
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content.
+_Avoid_: test, check, pass/fail
 
 **Ready**:
-The status of a Question whose developer-owned material is present, covers its current Rubric Fields, and whose settled Validation passes for the current configuration, provider model string and Harness Profile. Only Ready Questions can be taken.
-_Avoid_: active, complete
+The status of a Question whose settled Validation has executed for the current configuration, provider model string and Harness Profile. Only Ready Questions can be taken.
+_Avoid_: active, complete, certified
+
+**Reference Score**:
+The score a Reference Answer earns during Validation, recorded per Test Case and shown as a baseline with a drift flag. It suggests but never gates.
+_Avoid_: golden score, pass mark
 
 ### Surfaces
 
@@ -227,11 +231,11 @@ The per-Function catalog of Questions in the Admin View, showing each Question's
 _Avoid_: question bank, question list
 
 **Admin View**:
-The Function-grouped dashboard, Question Log and question configuration surfaces used by administrators.
+The Function-grouped dashboard, Question Log, per-Question Config View, read-only Question configuration register and read-only Platform record used by administrators.
 _Avoid_: back office
 
 **Config View**:
-The admin view of a Question's general design, Capabilities, Rubric Fields, Test Cases and expected outputs.
+The tabbed admin workbench for one Question: Question, Assessment, Agent and Validation, with the execution certificate in a fixed aside.
 _Avoid_: edit screen
 
 **Examinee View**:
