@@ -26,7 +26,8 @@
 | Submission panel: text + scanned Artifact revisions, remove/replace before finish, shared declared-answer/finish-rule predicate, read-only stored Submission evidence | **Built** — #19 |
 | Pilot dashboard analytics: scored vs awaiting-assessment Attempts, Function grouping, derived Final Scores and bands, per-Question counts/Final Score bands/token usage, Preview exclusion | **Built** — #23 |
 | Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
-| Employee View, hardening and acceptance | **Not built yet** — Phase 3 tickets #24–#26 |
+| Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume (one live Session per Question, resumed after reload/reconnect/deployment), take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations | **Built** — #24 |
+| Hardening (CSRF, per-employee rate limiting, G4 boundary suite) and the G5 acceptance/pilot release | **Not built yet** — Phase 3 tickets #25–#26 |
 
 ## 1. What the architecture is
 
@@ -211,7 +212,7 @@ Validation is triggered explicitly (admin action in the Config View, run as a qu
 
 ## 16. Attempt policy and the employee experience
 
-Employees authenticate with invite-based credentials, see the Ready Questions for their Function, and may retry up to the Question's `maxAttempts`. Exactly one active Session per employee per Question; opening or abandoning a Session never consumes an attempt. Each employee sees their own Attempts and evidence read-only. There is no Test/cohort/assignment entity in the pilot; that is a product decision for later. The employee workspace that surfaces these rules is #24; the policy enforcement and derived Final Score are built (#21).
+Employees authenticate with invite-based credentials, see the Ready Questions for their Function, and may retry up to the Question's `maxAttempts`. Exactly one active Session per employee per Question; opening or abandoning a Session never consumes an attempt. Each employee sees their own Attempts and evidence read-only. There is no Test/cohort/assignment entity in the pilot; that is a product decision for later. The Employee View that surfaces these rules is built (#24): `src/lib/employee-workspace.ts` derives the Ready-only list with attempt counts, remaining attempts and Final Scores, lapses due Sessions lazily on read, and reports the live Session to resume; `/employee` prints the Ready list and own Attempt history, and `/employee/questions/<key>` takes or resumes a Session on the shared Examinee View. The policy enforcement and derived Final Score are built (#21).
 
 ## 17. Preview Sessions
 

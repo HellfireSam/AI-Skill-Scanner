@@ -1274,6 +1274,48 @@ export async function listEvidenceSessions(
   }));
 }
 
+export interface ActiveEmployeeSessionRow {
+  sessionId: number;
+  questionId: number;
+  startedAt: string;
+  timeLimitSeconds: number;
+}
+
+/**
+ * The employee's live examinee Sessions, at most one per Question (a partial
+ * unique index enforces it). The Employee workspace uses this to show Resume
+ * instead of Start, and to lazily expire Sessions whose time limit has passed so
+ * a stale "active" row never blocks a fresh attempt.
+ */
+export async function listActiveEmployeeSessions(
+  organizationId: number,
+  employeeId: number,
+): Promise<ActiveEmployeeSessionRow[]> {
+  const rows = await getDb()
+    .select({
+      sessionId: sessions.id,
+      questionId: sessions.questionId,
+      startedAt: sessions.startedAt,
+      timeLimitSeconds: sessions.timeLimitSeconds,
+    })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.organizationId, organizationId),
+        eq(sessions.employeeId, employeeId),
+        eq(sessions.origin, "examinee"),
+        eq(sessions.status, "active"),
+      ),
+    )
+    .orderBy(asc(sessions.startedAt));
+  return rows.map((row) => ({
+    sessionId: row.sessionId,
+    questionId: row.questionId,
+    startedAt: new Date(row.startedAt).toISOString(),
+    timeLimitSeconds: row.timeLimitSeconds,
+  }));
+}
+
 export async function counts(
   organizationId: number,
 ): Promise<{ functions: number; employees: number; questions: number; attempts: number }> {

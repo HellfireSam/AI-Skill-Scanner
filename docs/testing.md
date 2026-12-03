@@ -489,6 +489,39 @@ real route handlers in-process with a **real signed Auth.js session cookie**:
 The suite needs Postgres but no provider key, network or Python. CSRF and rate
 limiting join this seam with the Phase 3 G4 ticket.
 
+## Employee View
+
+```bash
+npm run test:workspace
+```
+
+Resets a `_test` database, applies migrations, seeds the demo dataset and drives the
+Employee View read model plus the authenticated Session routes in-process (real signed
+Auth.js cookie, no provider key, network, Python or sleeping):
+
+- a fresh employee's workspace lists exactly the Ready Questions for their Function,
+  with finished-Attempt count, remaining attempts under the Attempt Policy, a null
+  Final Score and no in-flight Session; another Function's Question is absent;
+- a structurally Not-Ready Question and an archived Question are absent from the list
+  (the take gate still reports the readiness state for a direct link), and another
+  Function's Question key returns `null` from the take gate;
+- the HTTP journey: start an examinee Session, get `409 SESSION_ACTIVE` with the
+  resumable `sessionId` on a second start, read that Session back (resume), submit the
+  Turn and finish into a scored Attempt; the workspace then counts the Attempt, shows
+  zero remaining, derives the Final Score and band, and refuses a further start with
+  `409 ATTEMPT_LIMIT_REACHED` and a human-readable reason;
+- with `maxAttempts=2` the employee may retry after the first Attempt, and only the
+  second Attempt exhausts the policy;
+- the employee's own read-only evidence list contains the finished Attempt;
+- a Conversation Session is offered for resume, a reload reads its recorded Turn back,
+  and an expired Conversation with Turns and a Submission becomes an unscored
+  (`awaiting assessment`) Attempt with no fabricated score or Final Score;
+- an expired Session with no Turns is abandoned, consumes no attempt, keeps every
+  remaining attempt and is no longer offered for resume.
+
+The suite needs Postgres but no provider key, network or Python. The G4 HTTP-boundary
+suite extends this seam with CSRF, rate limiting and per-route checks (#25).
+
 ## Containers
 
 A second CI job builds the pilot image and validates the compose file:
@@ -510,7 +543,8 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
       → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
-      → test:submission → test:policy → test:analytics → test:evidence → test:queue → test:auth → test:judge
+      → test:submission → test:policy → test:analytics → test:evidence → test:workspace
+      → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the

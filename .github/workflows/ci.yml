@@ -161,6 +161,11 @@ jobs:
       - name: Auth and tenancy seam test
         run: npm run test:auth
 
+      # Employee View (#24): Ready-only list, attempt counts/remaining, start and
+      # resume through the HTTP seam, attempt-limit refusal and expiry rules.
+      - name: Employee workspace test
+        run: npm run test:workspace
+
       # Judge worker protocol v2 (real Python, local stub) and the judging queue.
       - name: Judge worker and queue contract test
         run: npm run test:judge

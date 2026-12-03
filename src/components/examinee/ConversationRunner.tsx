@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import Link from "next/link";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { MeasureCell, MeasureStrip, Stamp } from "@/components/ui";
 import { SubmissionPanel } from "@/components/examinee/SubmissionPanel";
@@ -28,6 +29,14 @@ interface Props {
   materials: string | null;
   /** Preview runs are flagged in the header and never become Attempts. */
   preview?: boolean;
+  /**
+   * An active Session to resume instead of opening a new one: the Employee View
+   * passes this after a refresh, a dropped connection or a deployment so the
+   * transcript is re-read and the Event stream resumes from its watermark.
+   */
+  resumeSessionId?: number | null;
+  /** The employee's home, linked from the finished state (Preview omits it). */
+  homeHref?: string;
 }
 
 const EVENT_KINDS: SessionEvent["kind"][] = [
@@ -56,7 +65,13 @@ function formatClock(seconds: number): string {
   return `${minutes}:${(safe % 60).toString().padStart(2, "0")}`;
 }
 
-export function ConversationRunner({ question, materials, preview = false }: Props) {
+export function ConversationRunner({
+  question,
+  materials,
+  preview = false,
+  resumeSessionId = null,
+  homeHref,
+}: Props) {
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
   const [composer, setComposer] = useState("");
   const [editTurnId, setEditTurnId] = useState<number | null>(null);
@@ -79,12 +94,21 @@ export function ConversationRunner({ question, materials, preview = false }: Pro
   const branching = state.capabilities.branching;
   const displaced = displacedTurnCount(state);
 
-  const loadSession = useCallback(async (sessionId: number) => {
-    const data = await requestJson<{ session: SessionState }>(`/api/sessions/${sessionId}`, {
-      headers: { accept: "application/json" },
-    });
-    dispatch({ type: "session_loaded", session: data.session });
-  }, []);
+  const loadSession = useCallback(
+    async (sessionId: number): Promise<SessionState> => {
+      const data = await requestJson<{ session: SessionState }>(`/api/sessions/${sessionId}`, {
+        headers: { accept: "application/json" },
+      });
+      startedAtRef.current = Date.parse(data.session.startedAt);
+      dispatch({ type: "session_loaded", session: data.session });
+      if (data.session.status === "active") {
+        const elapsed = (Date.now() - startedAtRef.current) / 1000;
+        setRemainingSeconds(Math.max(0, question.timeLimitSeconds - elapsed));
+      }
+      return data.session;
+    },
+    [question.timeLimitSeconds],
+  );
 
   const connectStream = useCallback(
     (sessionId: number, afterSeq: number) => {
@@ -143,14 +167,23 @@ export function ConversationRunner({ question, materials, preview = false }: Pro
     [],
   );
 
-  // Start the Session once, then resume the Event stream from its watermark. The
-  // started ref absorbs React Strict Mode's double effect invocation so the
-  // surface never opens two Sessions in development.
+  // Start the Session once (or resume an existing one), then tail the Event stream
+  // from its watermark. The started ref absorbs React Strict Mode's double effect
+  // invocation so the surface never opens two Sessions in development.
   useEffect(() => {
     const start = async () => {
       if (startedRef.current) return;
       startedRef.current = true;
       try {
+        if (resumeSessionId !== null) {
+          const resumed = await loadSession(resumeSessionId);
+          setStarting(false);
+          // A Session that expired while the tab was closed is terminal: show the
+          // outcome (abandoned or Attempt) instead of opening a stream that closes.
+          if (resumed.status === "active") connectStream(resumed.id, resumed.lastEventSeq);
+          setTimeout(() => composerRef.current?.focus(), 0);
+          return;
+        }
         const started = await requestJson<{ session: SessionState }>("/api/sessions", {
           method: "POST",
           body: JSON.stringify({ questionKey: question.key }),
@@ -172,7 +205,7 @@ export function ConversationRunner({ question, materials, preview = false }: Pro
     return () => {
       streamRef.current?.close();
     };
-  }, [connectStream, question.key, question.timeLimitSeconds]);
+  }, [connectStream, loadSession, question.key, question.timeLimitSeconds, resumeSessionId]);
 
   // Countdown; at 0:00 fetch the Session once so the server's lazy expiry runs.
   useEffect(() => {
@@ -496,6 +529,18 @@ export function ConversationRunner({ question, materials, preview = false }: Pro
                     {state.status === "expired"
                       ? "The time limit was reached; recorded Turns are preserved as Session evidence."
                       : "This Conversation is closed; the transcript is read-only."}
+                    {state.sessionId !== null ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Link href={`/evidence/${state.sessionId}`} className="btn btn-secondary btn-sm">
+                          View evidence
+                        </Link>
+                        {homeHref ? (
+                          <Link href={homeHref} className="btn btn-primary btn-sm">
+                            Back to your assessments
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : (
                   <form

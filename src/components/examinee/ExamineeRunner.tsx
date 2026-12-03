@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { EvaluationResult, QuestionType } from "@/lib/types";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { Stamp } from "@/components/ui";
@@ -19,6 +20,25 @@ interface Props {
   question: ClientQuestion;
   materials: string | null;
   multiSelect: boolean;
+  /** Preview runs never become Attempts and are labelled accordingly. */
+  preview?: boolean;
+  /**
+   * An active Session to resume instead of opening a new one: the Employee View
+   * passes this after a refresh, a dropped connection or a deployment so the
+   * original Session (and its remaining time) is reused, never duplicated.
+   */
+  resumeSession?: { sessionId: number; startedAt: string } | null;
+  /** The employee's home, linked from the finished state (Preview omits it). */
+  homeHref?: string;
+}
+
+function initialRemaining(
+  timeLimitSeconds: number,
+  resumeSession: Props["resumeSession"],
+): number {
+  if (!resumeSession) return timeLimitSeconds;
+  const elapsedSeconds = (Date.now() - Date.parse(resumeSession.startedAt)) / 1000;
+  return Math.max(0, timeLimitSeconds - elapsedSeconds);
 }
 
 type Phase = "writing" | "running" | "scoring" | "result" | "error";
@@ -88,21 +108,40 @@ function formatClock(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export function ExamineeRunner({ question, materials, multiSelect }: Props) {
+export function ExamineeRunner({
+  question,
+  materials,
+  multiSelect,
+  preview = false,
+  resumeSession = null,
+  homeHref,
+}: Props) {
   const isMc = question.type === "multiple_choice";
   const [phase, setPhase] = useState<Phase>("writing");
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
   const [result, setResult] = useState<EvaluationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [remaining, setRemaining] = useState(question.timeLimitSeconds);
+  const [remaining, setRemaining] = useState(() =>
+    initialRemaining(question.timeLimitSeconds, resumeSession),
+  );
   const [runSeconds, setRunSeconds] = useState(0);
   const [scoringSeconds, setScoringSeconds] = useState(0);
-  const [sessionId, setSessionId] = useState<number | null>(null);
-  const startedAt = useRef<number>(Date.now());
+  const [sessionId, setSessionId] = useState<number | null>(resumeSession?.sessionId ?? null);
+  const startedAt = useRef<number>(resumeSession ? Date.parse(resumeSession.startedAt) : Date.now());
   const submittedRef = useRef(false);
   const stateRef = useRef({ prompt, selected, phase });
   stateRef.current = { prompt, selected, phase };
+
+  /** Reuses the resumed Session when the Employee View passed one, else starts a fresh one. */
+  const openSession = useCallback(async (): Promise<number> => {
+    if (sessionId !== null) return sessionId;
+    const started = await postJson<{ session: { id: number } }>("/api/sessions", {
+      questionKey: question.key,
+    });
+    setSessionId(started.session.id);
+    return started.session.id;
+  }, [question.key, sessionId]);
 
   const submit = useCallback(
     async (auto = false) => {
@@ -114,18 +153,16 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
         ? question.timeLimitSeconds * 1000
         : Math.min(Date.now() - startedAt.current, question.timeLimitSeconds * 1000);
       try {
+        const activeSessionId = await openSession();
         if (isMc) {
-          // Multiple Choice runs through the Session Engine: a persisted Preview
-          // Session (origin = preview) is started, answered, and finished.
-          const started = await postJson<{ session: { id: number } }>("/api/sessions", {
-            questionKey: question.key,
-          });
-          await postJson<unknown>(`/api/sessions/${started.session.id}/turns`, {
+          // Multiple Choice runs through the Session Engine: a persisted Session is
+          // started (or resumed), answered, and finished.
+          await postJson<unknown>(`/api/sessions/${activeSessionId}/turns`, {
             selectedOptionIds: selected,
             timeSpentMs: measuredTimeSpentMs,
           });
           const finished = await postJson<{ session: SessionOutcomePayload }>(
-            `/api/sessions/${started.session.id}/finish`,
+            `/api/sessions/${activeSessionId}/finish`,
             {},
           );
           const scored = finished.session.result;
@@ -141,16 +178,12 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
         // Open-Ended Prompt runs through the Session Engine too: the Turn records
         // the Agent Under Test runs, finish enqueues judging, and the result view
         // polls until the judge result lands (no Python in the request path).
-        const started = await postJson<{ session: { id: number } }>("/api/sessions", {
-          questionKey: question.key,
-        });
-        setSessionId(started.session.id);
-        await postJson<unknown>(`/api/sessions/${started.session.id}/turns`, {
+        await postJson<unknown>(`/api/sessions/${activeSessionId}/turns`, {
           examineeInput: prompt,
           timeSpentMs: measuredTimeSpentMs,
         });
         const finished = await postJson<{ session: SessionOutcomePayload }>(
-          `/api/sessions/${started.session.id}/finish`,
+          `/api/sessions/${activeSessionId}/finish`,
           {},
         );
         if (finished.session.result) {
@@ -165,7 +198,7 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
         setPhase("error");
       }
     },
-    [isMc, prompt, question.key, question.timeLimitSeconds, selected],
+    [isMc, openSession, prompt, question.timeLimitSeconds, selected],
   );
 
   // Countdown while writing; auto-submit at zero.
@@ -480,11 +513,25 @@ export function ExamineeRunner({ question, materials, multiSelect }: Props) {
           {phase === "result" ? (
             <div className="plate-foot">
               <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
-                Preview Session stored — never an Attempt
+                {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — evidence is read-only"}
               </span>
-              <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
-                New attempt
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {preview ? (
+                  <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
+                    New attempt
+                  </button>
+                ) : null}
+                {sessionId !== null ? (
+                  <Link href={`/evidence/${sessionId}`} className="btn btn-secondary btn-sm">
+                    View evidence
+                  </Link>
+                ) : null}
+                {homeHref ? (
+                  <Link href={homeHref} className="btn btn-primary btn-sm">
+                    Back to your assessments
+                  </Link>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </section>

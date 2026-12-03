@@ -235,5 +235,5 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Employee View**:
-The employee experience: login, available tests and past records.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. Conversation Attempts appear as **awaiting assessment**, never as a score or band.
 _Avoid_: candidate view

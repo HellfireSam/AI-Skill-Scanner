@@ -114,6 +114,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
           }}
           materials={materials}
           multiSelect={correctCount > 1}
+          preview
         />
       )}
     </div>
