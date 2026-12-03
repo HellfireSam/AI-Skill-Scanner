@@ -10,9 +10,11 @@ Usage (the queue handler does this through `src/lib/judge/worker.ts`):
 
     python3 workers/judge/main.py < request.json
 
-The per-Question judging pipeline is `questions/<question-key>/judge.py`. It is
-loaded here and must expose `judge(request) -> response`. Shared helpers live in
-this directory (`llm.py`, `judge_engine.py`).
+A Question may carry a custom `questions/<question-key>/judge.py` that exposes
+`judge(request) -> response`; when it does, that pipeline overrides. When it does
+not, the shared generic judging engine (`judge_engine.judge_request`) judges the
+request — the default self-service path. Shared helpers live in this directory
+(`llm.py`, `judge_engine.py`).
 
 Reportable failures are returned as `{"protocolVersion":2,"ok":false,"error":...}`
 with exit code 0: the queue records the failure, retries with backoff and
@@ -51,11 +53,12 @@ def fail(message: str) -> None:
 
 
 def load_pipeline(question_key: str):
+    """Loads the optional custom Judging Pipeline; None means use the generic engine."""
     if not isinstance(question_key, str) or not question_key or "/" in question_key or "\\" in question_key:
         raise WorkerError("questionKey must be a plain Question Key.")
     pipeline_path = os.path.join(QUESTIONS_DIR, question_key, "judge.py")
     if not os.path.isfile(pipeline_path):
-        raise WorkerError(f"No Judging Pipeline at questions/{question_key}/judge.py.")
+        return None
     spec = importlib.util.spec_from_file_location(f"judge_{question_key.replace('-', '_')}", pipeline_path)
     if spec is None or spec.loader is None:
         raise WorkerError(f"Could not load questions/{question_key}/judge.py.")
@@ -82,7 +85,14 @@ def main() -> int:
         return 0
     try:
         judge = load_pipeline(request.get("questionKey"))
-        response = judge(request)
+        if judge is None:
+            # No custom Judging Pipeline: the shared generic engine is the default
+            # self-service path (ADR-0025). It receives the same request contract.
+            from judge_engine import judge_request
+
+            response = judge_request(request)
+        else:
+            response = judge(request)
         if not isinstance(response, dict):
             raise WorkerError("The Judging Pipeline did not return a JSON object.")
         response.setdefault("protocolVersion", 2)

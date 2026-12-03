@@ -407,6 +407,7 @@ export interface EvaluationResult {
 export interface ValidationCaseResult {
   testCaseId: string;
   label: string;
+  /** Execution gate: the replay completed and every Rubric Field returned a judgement. */
   passed: boolean;
   agentOutput: string | null;
   fields: FieldResult[];
@@ -415,14 +416,19 @@ export interface ValidationCaseResult {
   /** Exact model string the provider reported for this case (null when it failed before a call). */
   model: string | null;
   error: string | null;
+  /**
+   * The Reference Answer's rubric score for this Test Case, 0–100 (ADR-0025).
+   * A suggestive baseline, never a pass line; null when nothing was judged.
+   */
+  referenceScore?: number | null;
 }
 
 export type ValidationStatus = "queued" | "running" | "passed" | "failed";
 
-/** The four inputs a Validation covers; Ready drops when any of them changes. */
+/** The inputs a Validation covers; Ready drops when any of them changes. */
 export interface ValidationFingerprint {
   configHash: string;
-  /** Hash of the developer material the Validation covered. */
+  /** Hash of the configured material the Validation covered. */
   materialHash: string;
   /** Harness Profile version the Validation covered (ADR-0013). */
   harnessVersion: number | null;
@@ -436,13 +442,13 @@ export interface SettledValidationResult extends ValidationFingerprint {
   results: ValidationCaseResult[];
   /** Set when the run failed before or outside per-case results. */
   error?: string | null;
-  /** Conversation only: the declared Golden Script expectations the replay checked. */
+  /** Conversation only: the derived Reference Conversation expectations the replay checked. */
   expectations?: ConversationGoldenExpectations | null;
 }
 
 /** Shown while the worker owns a validation run. */
 export const VALIDATION_IN_PROGRESS_REASON =
-  "Validation is in progress — the worker is replaying the Golden Answer through the harness and Judging Pipeline.";
+  "Validation is in progress — the worker is replaying the Reference Answer through the harness and Judging Pipeline.";
 
 export function isValidationInFlight(status: ValidationStatus | null | undefined): boolean {
   return status === "queued" || status === "running";

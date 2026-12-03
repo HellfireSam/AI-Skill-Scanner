@@ -242,15 +242,15 @@ async function partA(): Promise<void> {
     );
     assert(run.wallMs > 0, "the client reports wall time");
 
-    const unknown = await runJudgeWorker(judgeRequest(stub.baseUrl, { questionKey: "missing-question" })).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    assert(unknown instanceof JudgeWorkerError, "a missing Judging Pipeline is a reportable worker error");
-    assert((unknown as JudgeWorkerError).code === "reported", "the error is classified as reported (retryable)");
+    const generic = await runJudgeWorker(judgeRequest(stub.baseUrl, { questionKey: "missing-question" }));
+    assert(generic.response.ok === true, "no custom Judging Pipeline falls back to the shared generic engine");
     assert(
-      (unknown as JudgeWorkerError).message.includes("questions/missing-question/judge.py"),
-      "the error names the missing developer material",
+      (generic.response.judged ?? []).length === 2,
+      "the generic engine returns one judged entry per recorded agent output",
+    );
+    assert(
+      generic.response.judged?.[0]?.outputValues?.risks_identified?.value === 10,
+      "the generic engine judges the configured Rubric Fields without a per-Question pipeline",
     );
 
     const legacyProtocol = await runJudgeWorker(

@@ -13,7 +13,7 @@ interface Props {
   /** False when the developer material gate is blocked: replay is unavailable. */
   replayable: boolean;
   replayReason: string;
-  /** Conversation replays the Golden Script; Open-Ended replays the Golden Answer. */
+  /** Conversation replays the Reference Conversation; Open-Ended replays the Reference Answer. */
   mode?: "open_ended" | "conversation";
 }
 
@@ -23,7 +23,7 @@ function limitLabel(value: number, unit = ""): string {
 
 /**
  * Read-only Harness Profile (ADR-0013). Admins never edit it; the only action is
- * to replay the Golden Answer through it via a queued Validation run.
+ * to replay the Reference Answer through it via a queued Validation run.
  */
 export function HarnessProfilePanel({
   questionKey,
@@ -45,7 +45,7 @@ export function HarnessProfilePanel({
     try {
       const result = await triggerValidation(questionKey);
       if (result.kind === "queued") {
-        setMessage("Validation queued — the worker is replaying the Golden Answer through this harness.");
+        setMessage("Validation queued — the worker is replaying the Reference Answer through this harness.");
         router.refresh();
       } else if (result.kind === "in-flight") {
         setMessage("A validation run is already in flight for this question.");
@@ -158,12 +158,12 @@ export function HarnessProfilePanel({
             title={replayable ? undefined : replayReason}
             onClick={() => void replay()}
           >
-            {busy ? "Queueing replay…" : mode === "conversation" ? "Queue Golden Script replay" : "Replay validation"}
+            {busy ? "Queueing replay…" : mode === "conversation" ? "Queue Reference Conversation replay" : "Replay validation"}
           </button>
           <span className="margin-note">
             {mode === "conversation"
-              ? "Replays the Golden Script through this harness and checks its declared expectations."
-              : "Replays the Golden Answer through this harness and the Judging Pipeline."}
+              ? "Replays the Reference Conversation through this harness and checks its derived expectations."
+              : "Replays the Reference Answer through this harness and the Judging Pipeline."}
           </span>
         </div>
       </div>

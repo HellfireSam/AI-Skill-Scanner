@@ -151,7 +151,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
             "The question is created as Not Ready unless it is fully specified.",
             "A developer implements the Harness Profile and developer material in questions/<question-key>/.",
             "You replay validation from Config View; when it passes, the question becomes Ready.",
-            "Multiple choice questions are Ready once the key and weights are set; Conversations need a passing Golden Script replay.",
+            "Multiple choice questions are Ready once the key and weights are set; Conversations need a settled Reference Conversation replay.",
           ].map((step, index) => (
             <div key={step} className="flex items-start gap-3">
               <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-[11px] text-muted">

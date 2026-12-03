@@ -267,7 +267,7 @@ export function ConfigEditor({ question, functions }: Props) {
           <div className="note note-warn mx-4 mt-4 sm:mx-5">
             <span className="note-title">Changing question type</span>
             Multiple choice is scored by an answer key, open-ended by rubric fields and a pipeline, and Conversation by a
-            Golden Script replay. Saving this change resets the other scoring configuration and invalidates the stored
+            Reference Conversation replay. Saving this change resets the other scoring configuration and invalidates the stored
             validation until it is re-run.
           </div>
         ) : null}

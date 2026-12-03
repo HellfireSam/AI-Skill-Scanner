@@ -300,7 +300,7 @@ export default async function QuestionLogPage({
               </div>
               <p className="mt-2 text-[12px] leading-relaxed text-muted">
                 An open-ended question is Ready only when its developer-owned pipeline exists, covers every rubric
-                field, and its golden answer scores full marks on every test case.
+                field, and its Reference Answer was executed with a judgement for every Rubric Field.
               </p>
             </div>
             <div>

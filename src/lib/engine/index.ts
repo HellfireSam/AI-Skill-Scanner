@@ -417,7 +417,7 @@ export async function startSession(
   const readiness = checkReadiness(question, validation);
   if (readiness.status !== "ready") {
     // Admins can still preview a Conversation whose developer material is valid
-    // but whose Validation is stale or absent: the harness and Golden Script are
+    // but whose Validation is stale or absent: the harness and Reference Conversation are
     // what execute, so a preview stays honest while the Ready gate blocks
     // examinees (ADR-0004 extension).
     // Preview needs structurally valid developer material (harness + Golden

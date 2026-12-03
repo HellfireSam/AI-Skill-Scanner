@@ -14,10 +14,15 @@ export type MaterialGate =
   | { ok: false; reason: string; material: DeveloperMaterial | null };
 
 /**
- * Structural readiness: does valid developer material exist for this Question
- * Key, is its Judging Pipeline (Open-Ended) or Golden Script (Conversation)
- * present, and can the material cover the configured output fields? Does not
- * consider validation state.
+ * Structural readiness: is the Question configured well enough to execute, and
+ * can the configuration be validated at all? Does not consider validation state.
+ *
+ * ADR-0025 removed the developer-owned full-marks gate: the Judging Pipeline can
+ * judge any configured Rubric Field, so there is no `supportedFields` match to
+ * keep, and a missing per-Question `judge.py` falls back to the shared generic
+ * judging engine. What remains is the configuration a replay actually needs: a
+ * Harness Profile, at least one Test Case with a Reference Answer (Open-Ended), or
+ * a Reference Conversation and system prompt (Conversation).
  */
 export function materialGate(question: QuestionRecord): MaterialGate {
   if (question.type === "multiple_choice") {
@@ -25,12 +30,12 @@ export function materialGate(question: QuestionRecord): MaterialGate {
   }
   const { material, error } = loadDeveloperMaterial(question.key);
   if (error) {
-    return { ok: false, reason: `Developer material invalid — ${error}`, material: null };
+    return { ok: false, reason: `Question configuration invalid — ${error}`, material: null };
   }
   if (!material) {
     return {
       ok: false,
-      reason: `No developer material found — a developer must implement questions/${question.key}/.`,
+      reason: "No Question configuration found — configure the Harness Profile and Reference Answer in the Config View.",
       material: null,
     };
   }
@@ -38,14 +43,14 @@ export function materialGate(question: QuestionRecord): MaterialGate {
     if (!material.harness.systemPrompt) {
       return {
         ok: false,
-        reason: "Harness Profile has no system prompt — Conversation needs a developer-owned agent configuration.",
+        reason: "Harness Profile has no system prompt — a Conversation agent needs one.",
         material,
       };
     }
     if (!material.goldenScript) {
       return {
         ok: false,
-        reason: `No Golden Script — questions/${question.key}/golden-script.json is missing.`,
+        reason: "No Reference Conversation — a Conversation needs one before it can be validated.",
         material,
       };
     }
@@ -58,40 +63,21 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
-    return { ok: true, reason: "Conversation developer material gate passed.", material };
-  }
-  if (!material.judgePath) {
-    return {
-      ok: false,
-      reason: `No Judging Pipeline — questions/${question.key}/judge.py is missing.`,
-      material,
-    };
+    return { ok: true, reason: "Conversation configuration gate passed.", material };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   if (outputFields.length === 0) {
     return { ok: false, reason: "No output rubric fields configured.", material };
   }
-  const missing = outputFields
-    .filter((field) => !material.manifest.supportedFields.includes(field.key))
-    .map((field) => field.label);
-  if (missing.length > 0) {
+  const withReferenceAnswer = material.manifest.testCases.filter((testCase) => testCase.goldenAnswer.trim() !== "");
+  if (withReferenceAnswer.length === 0) {
     return {
       ok: false,
-      reason: `Field mismatch — the Judging Pipeline cannot score ${missing.map((label) => `"${label}"`).join(", ")}.`,
+      reason: "No Reference Answer — at least one Test Case needs one before the Question can be validated.",
       material,
     };
   }
-  const missingGolden = material.manifest.testCases.filter((testCase) => testCase.goldenAnswer.trim() === "");
-  if (missingGolden.length > 0) {
-    return {
-      ok: false,
-      reason: `Missing Golden Answer for Test Case${missingGolden.length === 1 ? "" : "s"} ${missingGolden
-        .map((testCase) => `"${testCase.label}"`)
-        .join(", ")}.`,
-      material,
-    };
-  }
-  return { ok: true, reason: "Developer material gate passed.", material };
+  return { ok: true, reason: "Open-Ended configuration gate passed.", material };
 }
 
 export function checkReadiness(question: QuestionRecord, validation: ValidationRecord | null): Readiness {
@@ -162,7 +148,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
   if (validation.materialHash !== material.materialHash) {
     return {
       status: "not_ready",
-      reason: "Needs revalidation — the developer material changed since the last validation.",
+      reason: "Needs revalidation — the configured material changed since the last validation.",
       material,
       validation,
     };
@@ -178,7 +164,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
   if (validation.harnessVersion !== material.harness.version) {
     return {
       status: "not_ready",
-      reason: "Needs revalidation — the Harness Profile version changed since the last validation.",
+      reason: "Needs revalidation — the Harness Profile changed since the last validation.",
       material,
       validation,
     };
@@ -213,8 +199,8 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       reason: validation.error
         ? `Validation failed — ${validation.error}`
         : question.type === "conversation"
-          ? "Validation failed — the Golden Script replay did not meet its declared expectations."
-          : "Validation failed — the Golden Answer did not score full marks on every Test Case.",
+          ? "Validation failed — the Reference Conversation replay did not meet its expectations."
+          : "Validation failed — the replay did not complete with a judgement for every Rubric Field.",
       material,
       validation,
     };

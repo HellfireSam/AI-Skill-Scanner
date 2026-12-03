@@ -1,14 +1,19 @@
 /**
- * Golden-answer validation: the domain side of the queued Validation job (#14).
+ * Validation: the domain side of the queued Validation job (#14, ADR-0025).
  *
  * No request runs this module directly: the Config View enqueues a `validation.run`
  * job, the worker (or an in-process test) executes it, and the engine applies the
- * outcome to the stored run row. Validation replays every Test Case's Golden
+ * outcome to the stored run row. Validation replays every Test Case's Reference
  * Answer through the Agent Under Test (from the Harness Profile) and the Judging
- * Pipeline (protocol v2), requiring full marks on every field, and records the
- * config hash, material hash, Harness Profile version and model string it
- * covered. Any later change to one of those makes the certificate stale, so a
- * Ready Question returns to Not Ready with a reason (see readiness.ts).
+ * Pipeline (protocol v2).
+ *
+ * **Ready is an execution certificate.** A settled Validation passes when the
+ * replay completes and every Rubric Field returns a judgement without error. The
+ * Reference Answer's score is recorded per Test Case as a suggestive baseline, not
+ * as a pass line: a low score is a signal for the operator, while a missing
+ * judgement or an execution error is the failure state. Any later change to the
+ * fingerprint makes the certificate stale, so a Ready Question returns to Not
+ * Ready with a reason (see readiness.ts).
  */
 
 import { and, eq } from "drizzle-orm";
@@ -20,11 +25,11 @@ import { evaluateConversationGoldenScript } from "./conversation-validation";
 import { defaultConversationAgentRunner } from "./engine/defaults";
 import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
-import { aggregateFields, fieldResultsFor } from "./scoring";
-import { allFieldsFullMarks } from "./scoring";
+import { allFieldsJudged, fieldResultsFor, referenceScoreOf } from "./scoring";
 import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
 import type {
+  FieldResult,
   QuestionRecord,
   SettledValidationResult,
   ValidationCaseResult,
@@ -37,16 +42,21 @@ export class ValidationError extends Error {}
 export interface ValidationRunOptions {
   provider?: Provider;
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
-  /** Conversation only: the Agent Under Test seam used to replay the Golden Script. */
+  /** Conversation only: the Agent Under Test seam used to replay the Reference Conversation. */
   conversationRunner?: ConversationAgentRunner;
 }
 
 export type ValidationOutcome = SettledValidationResult;
 
+/** The labels of fields that returned no judgement; used for the failure message. */
+function missingJudgementLabels(fields: FieldResult[]): string[] {
+  return fields.filter((field) => field.value === null || field.score === null).map((field) => field.label);
+}
+
 /**
- * Replays every Test Case's Golden Answer through the harness and the judge. This
- * function does not touch the database; it returns the outcome for the caller to
- * settle onto the queued run row.
+ * Replays every Test Case's Reference Answer through the harness and the judge.
+ * This function does not touch the database; it returns the outcome for the
+ * caller to settle onto the queued run row.
  */
 export async function evaluateQuestionPipeline(
   question: QuestionRecord,
@@ -58,8 +68,8 @@ export async function evaluateQuestionPipeline(
   }
   const material = gate.material;
   if (question.type === "conversation") {
-    // The Conversation ready check is a Golden Script replay, not a Golden Answer
-    // judge run: same queue/job/fingerprints, different pipeline (ADR-0011).
+    // The Conversation ready check is a Reference Conversation replay, not a
+    // Reference Answer judge run: same queue/job/fingerprint, different pipeline.
     const outcome = await evaluateConversationGoldenScript(question, material, {
       conversationRunner: options.conversationRunner ?? defaultConversationAgentRunner,
     });
@@ -92,10 +102,11 @@ export async function evaluateQuestionPipeline(
       const warnings: string[] = [...(response.warnings ?? [])];
       const fields = fieldResultsFor(outputFields, response.outputValues, warnings);
       const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
-      // Full marks required for every field. Aggregate is reported for context.
-      aggregateFields(fields, "output");
-      aggregateFields(promptFieldResults, "prompt");
-      const passed = allFieldsFullMarks(fields) && allFieldsFullMarks(promptFieldResults);
+      // Execution gate: the replay completed and every Rubric Field is judged.
+      // The score is recorded, not required to be full marks (ADR-0025).
+      const referenceScore = referenceScoreOf(fields, promptFieldResults);
+      const missing = [...missingJudgementLabels(fields), ...missingJudgementLabels(promptFieldResults)];
+      const passed = missing.length === 0 && allFieldsJudged(fields) && allFieldsJudged(promptFieldResults);
       results.push({
         testCaseId: testCase.id,
         label: testCase.label,
@@ -105,7 +116,13 @@ export async function evaluateQuestionPipeline(
         promptFields: promptFieldResults,
         tokens: response.tokens ?? null,
         model: response.model ?? null,
-        error: null,
+        error:
+          missing.length === 0
+            ? null
+            : `No judgement returned for rubric field${missing.length === 1 ? "" : "s"} ${missing
+                .map((label) => `"${label}"`)
+                .join(", ")}.`,
+        referenceScore,
       });
     } catch (error) {
       results.push({
@@ -118,10 +135,11 @@ export async function evaluateQuestionPipeline(
         tokens: null,
         model: null,
         error: (error as Error).message,
+        referenceScore: null,
       });
     }
   }
-  const passed = results.every((result) => result.passed);
+  const passed = results.length > 0 && results.every((result) => result.passed);
   return {
     passed,
     results,
@@ -129,6 +147,7 @@ export async function evaluateQuestionPipeline(
     materialHash: material.materialHash,
     harnessVersion: material.harness.version,
     modelId: material.harness.model.id,
+    error: passed ? null : "The replay did not complete with a judgement for every Rubric Field.",
   };
 }
 
@@ -151,6 +170,8 @@ export async function validateQuestionPipeline(
     modelId: outcome.modelId,
     passed: outcome.passed,
     results: outcome.results,
+    error: outcome.error ?? null,
+    expectations: outcome.expectations ?? null,
     createdAt: now,
     completedAt: now,
   });

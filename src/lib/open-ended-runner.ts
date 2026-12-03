@@ -3,7 +3,7 @@
  * worker request for the recorded outputs, then the frozen Repeat Count
  * aggregation.
  *
- * Queued Validation uses this seam: it replays every Golden Answer through the
+ * Queued Validation uses this seam: it replays every Reference Answer through the
  * harness and judge without creating a Session. The live examinee path runs
  * through the Session Engine (`src/lib/engine/`), which executes the agent runs
  * itself and queues judging.

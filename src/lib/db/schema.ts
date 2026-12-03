@@ -249,7 +249,7 @@ export const validations = pgTable(
     /** Set when a queued run terminally fails before producing case results. */
     error: text("error"),
     /**
-     * Conversation only: the Golden Script's declared expectations the replay
+     * Conversation only: the Reference Conversation expectations the replay
      * checked (completion, required tool calls/Artifacts, Submission, guardrails).
      */
     expectationsJson: text("expectations_json"),

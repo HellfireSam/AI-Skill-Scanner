@@ -42,7 +42,7 @@ export const conversationStrategy: QuestionStrategy = {
       throw new SessionEngineError("NOT_READY", "Conversation requires a Harness Profile system prompt.");
     }
     if (!material.goldenScript) {
-      throw new SessionEngineError("NOT_READY", "Conversation requires a Golden Script for Validation.");
+      throw new SessionEngineError("NOT_READY", "Conversation requires a Reference Conversation for Validation.");
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },

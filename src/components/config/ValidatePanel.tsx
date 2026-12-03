@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { VALIDATION_IN_PROGRESS_REASON, isValidationInFlight, type ValidationRecord } from "@/lib/types";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { ReplayExpectations } from "@/components/config/ReplayExpectations";
+import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   reason: string;
   /** Latest settled certificate (Ready derives from this one). */
   initialValidation: ValidationRecord | null;
+  /** The previous settled certificate at the same fingerprint, for the drift note. */
+  initialPrevious: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
 }
@@ -26,6 +29,14 @@ function elapsedLabel(createdAt: string, nowMs: number): string {
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
+/**
+ * The execution certificate (ADR-0025).
+ *
+ * Validation is an execution gate: it passes when the replay completes and every
+ * Rubric Field returns a judgement. The Reference Answer's score is printed per
+ * Test Case as a suggestive baseline with a drift note — never as a pass line and
+ * never with a pass/fail stamp.
+ */
 export function ValidatePanel({
   questionKey,
   questionType,
@@ -34,10 +45,12 @@ export function ValidatePanel({
   status,
   reason,
   initialValidation,
+  initialPrevious,
   initialRun,
 }: Props) {
   const router = useRouter();
   const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
+  const [previous, setPrevious] = useState<ValidationRecord | null>(initialPrevious);
   const [run, setRun] = useState<ValidationRecord | null>(initialRun);
   const [servedReason, setServedReason] = useState(reason);
   const [servedStatus, setServedStatus] = useState(status);
@@ -48,6 +61,7 @@ export function ValidatePanel({
 
   // Server props are the source of truth after a refresh; keep local state in sync.
   useEffect(() => setValidation(initialValidation), [initialValidation]);
+  useEffect(() => setPrevious(initialPrevious), [initialPrevious]);
   useEffect(() => setRun(initialRun), [initialRun]);
   useEffect(() => {
     setServedReason(reason);
@@ -122,20 +136,21 @@ export function ValidatePanel({
     }
   };
 
-  const stateStamp = runStatus
-    ? `Validation ${runStatus}`
-    : null;
+  const stateStamp = runStatus ? `Validation ${runStatus}` : null;
   const stateTone = runStatus === "passed" ? "ready" : runStatus === "failed" ? "danger" : "pending";
+  const referenceScore = referenceScoreOfValidation(validation);
+  const caseScores = referenceScoresOf(validation);
+  const drift = validation ? referenceDrift(validation, previous) : null;
 
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
       <div className="plate-head">
         <SectionHeading
-          title="Validation certificate"
+          title="Execution certificate"
           subtitle={
             questionType === "conversation"
-              ? "Ready is gated by a stored Golden Script replay for the current configuration, harness and model."
-              : "Ready is gated by a stored golden-answer validation for the current configuration, harness and model."
+              ? "Ready is gated by a settled replay of the Reference Conversation for the current configuration, harness and model."
+              : "Ready is gated by a settled execution of the Reference Answer for the current configuration, harness and model."
           }
         />
         <StatusStamp status={servedStatus} reason={servedReason} />
@@ -156,8 +171,8 @@ export function ValidatePanel({
             <div className="note">
               <span className="note-title">What validation does</span>
               {questionType === "conversation"
-                ? "Replays the developer-owned Golden Script through the Harness Profile, checking its declared expectations (completion within limits, required tool calls and Artifacts, an accepted Submission, no guardrail block). It runs as a background worker job and makes real model calls."
-                : "Replays the developer-owned golden answer through the Harness Profile and Judging Pipeline on every test case, requiring full marks on every rubric field. It runs as a background worker job and makes real model calls."}
+                ? "Replays the Reference Conversation through the Harness Profile and checks its derived expectations (completion within limits, an accepted Submission, no guardrail block). It runs as a background worker job and makes real model calls."
+                : "Replays the Reference Answer through the Harness Profile and Judging Pipeline on every Test Case. Ready requires the replay to complete with a judgement for every Rubric Field; the Reference Answer's score is recorded as a baseline, not a pass line. It runs as a background worker job and makes real model calls."}
             </div>
 
             {!structuralOk ? (
@@ -219,7 +234,7 @@ export function ValidatePanel({
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <span className="figure-ref !mb-0">Certificate</span>
             <Stamp tone={validation.passed ? "ready" : "danger"}>
-              {validation.passed ? "Validation passed" : "Validation failed"}
+              {validation.passed ? "Executed" : "Execution failed"}
             </Stamp>
           </div>
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
@@ -227,8 +242,24 @@ export function ValidatePanel({
               <span className="kv-key">Issued</span>
               <span className="kv-val">{new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}</span>
             </div>
+            {questionType !== "conversation" ? (
+              <div className="kv-row">
+                <span className="kv-key">Reference score</span>
+                <span className="kv-val">
+                  <span className="num font-medium">{formatScore(referenceScore)}</span>
+                  <span className="ml-2 text-[11.5px] text-muted">suggestive baseline, not a gate</span>
+                  {drift ? (
+                    <span className="mt-1 block font-mono text-[11px] text-pending">{driftNote(drift)}</span>
+                  ) : (
+                    <span className="mt-1 block font-mono text-[11px] text-faint">
+                      no earlier run at this configuration
+                    </span>
+                  )}
+                </span>
+              </div>
+            ) : null}
             <div className="kv-row">
-              <span className="kv-key">Pipeline</span>
+              <span className="kv-key">Material</span>
               <span className="kv-val font-mono text-[12px]">{validation.materialHash.slice(0, 16)}…</span>
             </div>
             <div className="kv-row">
@@ -250,26 +281,33 @@ export function ValidatePanel({
             ) : null}
           </div>
           <div className="space-y-2 px-4 pb-4 sm:px-5">
-            {validation.results.map((result) => (
+            {validation.results.map((result, index) => (
               <details key={result.testCaseId} className="border border-rule bg-paper" open={!result.passed}>
                 <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
                   <span className="text-[12px] font-medium text-graphite">{result.label}</span>
-                  <Stamp tone={result.passed ? "ready" : "danger"}>{result.passed ? "Pass" : "Fail"}</Stamp>
+                  <span className="flex items-center gap-3">
+                    {questionType !== "conversation" ? (
+                      <span className="font-mono text-[11.5px] text-graphite">
+                        score {formatScore(caseScores[index] ?? null)}
+                      </span>
+                    ) : null}
+                    <Stamp tone={result.passed ? "ready" : "danger"}>
+                      {result.passed ? "Judged" : "No judgement"}
+                    </Stamp>
+                  </span>
                 </summary>
                 <div className="space-y-1.5 border-t border-rule px-3 py-2.5">
                   {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
                   {questionType === "conversation" && result.agentOutput ? (
                     <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
                   ) : null}
-                  {result.model ? (
-                    <p className="font-mono text-[11px] text-faint">model: {result.model}</p>
-                  ) : null}
+                  {result.model ? <p className="font-mono text-[11px] text-faint">model: {result.model}</p> : null}
                   {[...result.fields, ...result.promptFields].map((field) => (
                     <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
                       <span className="text-muted">{field.label}</span>
                       <span className="font-mono text-graphite">
                         {String(field.value)} / {field.kind === "boolean" ? (field.target ? "required" : "n/a") : field.target}
-                        <span className={field.score === 100 ? "text-ready" : "text-signal"}> · {formatScore(field.score)}</span>
+                        <span className="text-faint"> · {formatScore(field.score)}</span>
                       </span>
                     </div>
                   ))}
@@ -283,7 +321,7 @@ export function ValidatePanel({
           <span className="margin-note">
             {questionType === "multiple_choice"
               ? "No pipeline validation applies to answer-key scoring."
-              : "No validation stored for this configuration yet."}
+              : "No execution certificate stored for this configuration yet."}
           </span>
         </div>
       )}

@@ -10,17 +10,17 @@ interface Props {
 }
 
 /**
- * Read-only Golden Script (ADR-0011). It is developer-owned material: the admin
- * can inspect the ordered inputs and declared expectations, and the replay action
- * lives with the Validation certificate; the script itself is never editable here.
+ * Read-only Reference Conversation (ADR-0011). It is configured material: the
+ * operator can inspect the ordered inputs and the derived expectations, and the
+ * replay action lives with the execution certificate.
  */
 export function GoldenScriptPanel({ questionKey, script }: Props) {
   return (
     <section className="panel scroll-mt-20" id="golden-script">
       <div className="plate-head">
         <SectionHeading
-          title="Golden Script"
-          subtitle="Developer-owned replay script. The admin cannot edit it; Queue a replay from the validation certificate."
+          title="Reference Conversation"
+          subtitle="Configured replay script and its derived expectations. Queue a replay from the execution certificate."
         />
         <Stamp tone="neutral">v{script.version}</Stamp>
       </div>

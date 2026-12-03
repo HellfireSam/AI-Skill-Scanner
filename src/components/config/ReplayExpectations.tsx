@@ -1,6 +1,6 @@
 import type { ConversationGoldenExpectations } from "@/lib/types";
 
-/** The declared expectations a Conversation Golden Script replay checked. */
+/** The expectations a Reference Conversation replay checked. */
 export function ReplayExpectations({ expectations }: { expectations: ConversationGoldenExpectations }) {
   return (
     <div className="kv">

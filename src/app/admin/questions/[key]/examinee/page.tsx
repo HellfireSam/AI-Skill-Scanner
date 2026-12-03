@@ -83,7 +83,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
           {readiness.status !== "ready" ? (
             <div className="note note-warn mb-4">
               <span className="note-title">Preview of a not-ready Conversation</span>
-              {readiness.reason} Employees cannot take this Question until a Golden Script replay passes.
+              {readiness.reason} Employees cannot take this Question until a Reference Conversation replay settles.
             </div>
           ) : null}
           <ConversationRunner

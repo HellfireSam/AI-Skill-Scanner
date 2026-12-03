@@ -4,6 +4,7 @@ import {
   countAttempts,
   getLatestValidation,
   getLatestValidationRun,
+  getPreviousValidationAtFingerprint,
   getQuestionByKey,
   listFunctions,
 } from "@/lib/repository";
@@ -24,9 +25,9 @@ const SECTION_LINKS = [
   { href: "#weights", label: "Dimension weights" },
   { href: "#rubric", label: "Rubric fields" },
   { href: "#answer-options", label: "Answer options" },
-  { href: "#validation", label: "Validation certificate" },
+  { href: "#validation", label: "Execution certificate" },
   { href: "#harness", label: "Harness Profile" },
-  { href: "#golden-script", label: "Golden Script" },
+  { href: "#golden-script", label: "Reference Conversation" },
   { href: "#pipeline", label: "Developer material" },
   { href: "#test-cases", label: "Test cases" },
   { href: "#lifecycle", label: "Lifecycle" },
@@ -42,6 +43,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
     getLatestValidation(organizationId, question.id),
     getLatestValidationRun(organizationId, question.id),
   ]);
+  const previousValidation = validation
+    ? await getPreviousValidationAtFingerprint(organizationId, validation)
+    : null;
   const readiness = checkReadiness(question, validation);
   const gate = materialGate(question);
   const functions = await listFunctions(organizationId);
@@ -71,7 +75,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
 
       <PageHeader
         title={question.title}
-        subtitle="Author the question design, rubric fields and weights. Test cases, golden answers, the Harness Profile and judging logic stay developer-owned in questions/<key>/."
+        subtitle="Author the question design, rubric fields and weights. The Harness Profile, Test Cases, Reference Answers and the Reference Conversation are configuration; the judging engine and scoring constants stay developer-owned."
         meta={
           <>
             <TypeMark type={question.type} multiSelect={correctCount > 1} />
@@ -162,6 +166,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             status={readiness.status}
             reason={readiness.reason}
             initialValidation={validation}
+            initialPrevious={previousValidation}
             initialRun={latestRun}
           />
 
@@ -190,8 +195,8 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             <section className="panel scroll-mt-20" id="pipeline">
               <div className="plate-head">
                 <SectionHeading
-                  title="Developer material"
-                  subtitle="Developer-owned and read-only here: the Harness Profile, manifest and Judging Pipeline."
+                  title="Configuration material"
+                  subtitle="Read-only provenance: the Harness Profile, manifest and Judging Pipeline the runtime resolved."
                 />
                 <Stamp tone="neutral">v{material.manifest.version}</Stamp>
               </div>
@@ -242,7 +247,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                   </div>
                   {question.type === "conversation" ? (
                     <div className="kv-row">
-                      <span className="kv-key">Golden Script</span>
+                      <span className="kv-key">Reference Conversation</span>
                       <span className="kv-val font-mono text-[12px]">
                         {material.goldenScript ? `v${material.goldenScript.version} · ${material.goldenScript.turns.length} Turns` : "missing"}
                       </span>
@@ -291,7 +296,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               <div className="plate-head">
                 <SectionHeading
                   title="Test cases"
-                  subtitle="Developer-owned scenarios. The first case is the version shown during a live run."
+                  subtitle="Authored scenarios. The first case is the one shown during a live run."
                 />
                 <Stamp tone="neutral">{material.manifest.testCases.length}</Stamp>
               </div>
@@ -308,7 +313,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                         <pre className="mono-block max-h-[200px] scroll-thin">{testCase.input}</pre>
                       </div>
                       <div>
-                        <div className="label">Golden answer (expected examinee prompt)</div>
+                        <div className="label">Reference Answer (expected examinee prompt)</div>
                         <pre className="mono-block max-h-[200px] scroll-thin">{testCase.goldenAnswer}</pre>
                       </div>
                     </div>

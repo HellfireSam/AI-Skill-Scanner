@@ -46,6 +46,8 @@ import {
   ensureValidationQueue,
 } from "../src/lib/queue/validation";
 import { checkReadiness } from "../src/lib/readiness";
+import { getPreviousValidationAtFingerprint } from "../src/lib/repository";
+import { referenceDrift, referenceScoreOfValidation } from "../src/lib/validation-report";
 import {
   countAttempts,
   createQuestion,
@@ -184,6 +186,26 @@ function failingJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
         run: output.run,
         outputValues,
         promptValues,
+        judgeTokens: { input: 1, output: 1, total: 2 },
+      })),
+      warnings: [],
+    },
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
+}
+
+/** A judge seam that returns no judgement for any field, so the execution gate fails. */
+function missingJudgementJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
+  return Promise.resolve({
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: request.agentOutputs.map((output) => ({
+        run: output.run,
+        outputValues: {},
+        promptValues: {},
         judgeTokens: { input: 1, output: 1, total: 2 },
       })),
       warnings: [],
@@ -415,7 +437,15 @@ async function main(): Promise<void> {
     }, 60_000);
     assert(settled !== null && settled.status === "passed", "the worker runs the queued Validation and it passes");
     equal(settled?.results.length, material.manifest.testCases.length, "every Test Case is recorded");
-    assert(settled?.results.every((result) => result.passed) === true, "every per-case result is a full-marks pass");
+    assert(settled?.results.every((result) => result.passed) === true, "every per-case result passes the execution gate");
+    assert(
+      settled?.results.every((result) => typeof result.referenceScore === "number") === true,
+      "every per-case Reference Score is recorded",
+    );
+    assert(
+      referenceScoreOfValidation(settled ?? null) === 100,
+      "a full-marks Reference Answer records a Reference Score of 100",
+    );
     assert(settled?.results.every((result) => result.fields.length > 0) === true, "per-case output field evidence is stored");
     assert(settled?.results.every((result) => Boolean(result.model)) === true, "the provider model string is recorded per case");
     assert(settled?.harnessVersion === material.harness.version, "the run stores the Harness Profile version");
@@ -545,16 +575,49 @@ async function main(): Promise<void> {
     assert(blockedTrigger.status === 409 && blockedBody.code === "VALIDATION_BLOCKED", "missing developer material blocks validation with a reason");
     assert((blockedBody.error ?? "").length > 0, "the blocked response carries the reason");
 
-    console.log("A failing replay is stored as a failed certificate");
-    const failingOutcome = await evaluateQuestionPipeline(salesQuestion, {
+    console.log("A low Reference Score passes the execution gate; a missing judgement fails it");
+    const lowScoreOutcome = await evaluateQuestionPipeline(salesQuestion, {
       provider: scriptedProvider(),
       judgeRunner: failingJudge,
     });
-    assert(failingOutcome.passed === false, "a below-full-marks replay fails validation");
-    const failingRun = await queueRun(organizationId, salesQuestion.id, failingOutcome);
-    await settleValidation(organizationId, failingRun.id, failingOutcome);
-    const failedSettled = await getValidationById(organizationId, failingRun.id);
-    assert(failedSettled?.status === "failed" && failedSettled.passed === false, "the failing replay settles as failed");
+    assert(
+      lowScoreOutcome.passed === true,
+      "a legitimate replay that scores well below full marks still passes the execution gate",
+    );
+    assert(
+      lowScoreOutcome.results.every(
+        (result) => typeof result.referenceScore === "number" && result.referenceScore < 100,
+      ),
+      "the low Reference Answer score is recorded per Test Case",
+    );
+    const lowScoreRun = await queueRun(organizationId, salesQuestion.id, lowScoreOutcome);
+    await settleValidation(organizationId, lowScoreRun.id, lowScoreOutcome);
+    const lowScoreSettled = await getValidationById(organizationId, lowScoreRun.id);
+    assert(lowScoreSettled?.status === "passed", "the low-scoring replay settles passed");
+    assert(
+      checkReadiness(salesQuestion, await getLatestValidation(organizationId, salesQuestion.id)).status === "ready",
+      "a low Reference Score leaves the Question Ready",
+    );
+    const previousAtFingerprint = await getPreviousValidationAtFingerprint(organizationId, lowScoreSettled!);
+    const drift = referenceDrift(lowScoreSettled!, previousAtFingerprint);
+    assert(
+      drift !== null && drift.previousScore > drift.currentScore && drift.delta < 0,
+      "a moved Reference Score against the previous run at the same configuration produces a drift flag",
+    );
+
+    const missingOutcome = await evaluateQuestionPipeline(salesQuestion, {
+      provider: scriptedProvider(),
+      judgeRunner: missingJudgementJudge,
+    });
+    assert(missingOutcome.passed === false, "a replay with a missing judgement fails the execution gate");
+    assert(
+      missingOutcome.results.some((result) => (result.error ?? "").includes("No judgement returned")),
+      "the failure names the rubric field with no judgement",
+    );
+    const missingRun = await queueRun(organizationId, salesQuestion.id, missingOutcome);
+    await settleValidation(organizationId, missingRun.id, missingOutcome);
+    const failedSettled = await getValidationById(organizationId, missingRun.id);
+    assert(failedSettled?.status === "failed" && failedSettled.passed === false, "the missing-judgement replay settles as failed");
     await expectNotReady(
       checkReadiness(salesQuestion, await getLatestValidation(organizationId, salesQuestion.id)),
       "a failed certificate leaves the Question Not Ready",
