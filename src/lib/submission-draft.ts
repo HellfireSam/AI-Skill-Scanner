@@ -32,16 +32,22 @@ export function submissionHasContent(
 }
 
 /**
- * The first reason Finish must stay blocked, in the order the examinee can act
- * on it: declare an answer, then record a Turn. Null means finish is allowed.
+ * The first reason Finish must stay blocked, in the order the engine enforces it:
+ * a Session needs at least one Turn, and a Conversation needs a declared answer.
+ * Null means finish is allowed.
  */
 export function finishBlocker(
   submission: Pick<SubmissionSnapshot, "text" | "artifactIds"> | null | undefined,
   hasTurns: boolean,
 ): string | null {
-  if (!submissionHasContent(submission)) return SUBMISSION_EMPTY_MESSAGE;
   if (!hasTurns) return SUBMISSION_TURNS_MESSAGE;
+  if (!submissionHasContent(submission)) return SUBMISSION_EMPTY_MESSAGE;
   return null;
+}
+
+/** True when two drafts carry the same text and the same attachment ids in order. */
+export function submissionDraftsEqual(a: SubmissionDraftContent, b: SubmissionDraftContent): boolean {
+  return a.text === b.text && a.artifactIds.length === b.artifactIds.length && a.artifactIds.every((id, index) => id === b.artifactIds[index]);
 }
 
 /** Copies the stored Submission into an editable draft. */

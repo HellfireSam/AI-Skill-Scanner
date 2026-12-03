@@ -80,7 +80,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DEMO_CONVERSATION_ATTEMPTS = 8;
 
 /**
- * Deterministic demo Conversation Turns and final briefs. The Agent Under Test
+ * Deterministic demo Conversation Turns and final Submission texts. The Agent Under Test
  * replies come from the committed replay fixture, so the seeded Conversation
  * Attempts cost no tokens and need no provider key; only the examinee side is
  * composed here so the demo transcripts read like real sessions.

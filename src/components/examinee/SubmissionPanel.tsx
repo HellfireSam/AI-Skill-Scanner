@@ -11,7 +11,9 @@ import {
   finishBlocker,
   replaceSubmissionArtifact,
   submissionDraftFrom,
+  submissionDraftsEqual,
   submissionHasContent,
+  SUBMISSION_EMPTY_MESSAGE,
   type SubmissionDraftContent,
 } from "@/lib/submission-draft";
 
@@ -33,13 +35,8 @@ interface ArtifactView extends SessionArtifactState {
   downloadUrl?: string;
 }
 
-interface UploadedArtifact {
-  id: number;
-  filename: string;
-  mimeType: string;
-  sizeBytes: number;
-  downloadUrl: string;
-}
+/** The upload route returns the Artifact metadata plus a signed download URL. */
+type UploadedArtifact = Pick<ArtifactView, "id" | "filename" | "mimeType" | "sizeBytes"> & { downloadUrl: string };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -47,10 +44,6 @@ function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function sameDraft(a: SubmissionDraftContent, b: SubmissionDraftContent): boolean {
-  return a.text === b.text && a.artifactIds.length === b.artifactIds.length && a.artifactIds.every((id, index) => id === b.artifactIds[index]);
 }
 
 /**
@@ -108,7 +101,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
   const persist = useCallback(
     (next: SubmissionDraftContent): Promise<boolean> => {
       saveChainRef.current = saveChainRef.current.then(async () => {
-        if (sameDraft(next, savedRef.current)) return true;
+        if (submissionDraftsEqual(next, savedRef.current)) return true;
         setSaveState("saving");
         setSaveError(null);
         try {
@@ -136,7 +129,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
   // saves immediately; this effect skips a draft that is already stored.
   useEffect(() => {
     if (!active) return;
-    if (sameDraft(draft, savedRef.current)) return;
+    if (submissionDraftsEqual(draft, savedRef.current)) return;
     const timer = setTimeout(() => {
       void persist(draft);
     }, 800);
@@ -149,7 +142,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       setUploading(files.map((file) => file.name));
       setUploadError(null);
       setFinishError(null);
-      let nextDraft = draftRef.current;
+      const uploadedIds: number[] = [];
       for (const file of files) {
         const form = new FormData();
         form.append("file", file);
@@ -175,16 +168,24 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
               },
             ];
           });
-          nextDraft =
-            replaceArtifactId === null
-              ? attachSubmissionArtifact(nextDraft, uploaded.id)
-              : replaceSubmissionArtifact(nextDraft, replaceArtifactId, uploaded.id);
-          replaceArtifactId = null;
+          uploadedIds.push(uploaded.id);
         } catch (error) {
           setUploadError((error as Error).message);
         }
       }
       setUploading([]);
+      if (uploadedIds.length === 0) return;
+      // Read the live draft: text typed while a slow upload was in flight must
+      // reach the saved revision rather than being replaced by a pre-upload copy.
+      let nextDraft = draftRef.current;
+      let replacement = replaceArtifactId;
+      for (const uploadedId of uploadedIds) {
+        nextDraft =
+          replacement === null
+            ? attachSubmissionArtifact(nextDraft, uploadedId)
+            : replaceSubmissionArtifact(nextDraft, replacement, uploadedId);
+        replacement = null;
+      }
       setDraft(nextDraft);
       void persist(nextDraft);
     },
@@ -224,11 +225,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       onFinished(data.session);
     } catch (error) {
       const failure = error as ClientHttpError;
-      setFinishError(
-        failure.code === "SUBMISSION_REQUIRED"
-          ? "Add text or attach at least one file before finishing."
-          : failure.message,
-      );
+      setFinishError(failure.code === "SUBMISSION_REQUIRED" ? SUBMISSION_EMPTY_MESSAGE : failure.message);
     } finally {
       setFinishing(false);
     }
@@ -260,7 +257,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
           }
         />
         {!active ? (
-          <Stamp tone={status === "finished" ? "pending" : "danger"}>{terminalStamp}</Stamp>
+          <Stamp tone={status === "finished" ? "pending" : "neutral"}>{terminalStamp}</Stamp>
         ) : (
           <Stamp tone="neutral">{contentPresent ? "Declared answer" : "Not yet declared"}</Stamp>
         )}
@@ -270,7 +267,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
         {active ? (
           <>
             <label className="zone-label" htmlFor="submission-text">
-              The brief
+              Submission text
             </label>
             <AutoGrowTextarea
               id="submission-text"
@@ -382,7 +379,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                         </button>
                         <button
                           type="button"
-                          className="text-signal underline decoration-signal/40 underline-offset-[3px] hover:decoration-signal"
+                          className="text-muted underline decoration-rule underline-offset-[3px] hover:text-ink"
                           onClick={() => removeArtifact(artifact.id)}
                         >
                           Remove
@@ -400,9 +397,9 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
           </>
         ) : (
           <>
-            {storedText.trim().length > 0 ? (
+            {submissionHasContent({ text: storedText, artifactIds: [] }) ? (
               <div>
-                <span className="zone-label">The brief</span>
+                <span className="zone-label">Submission text</span>
                 <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{storedText}</p>
               </div>
             ) : (

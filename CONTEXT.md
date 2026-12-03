@@ -198,6 +198,10 @@ _Avoid_: scorer, evaluator
 The deferred framework that will score a Conversation from its Session's Event log. Until it exists, Conversation Attempts are unscored.
 _Avoid_: grading, review
 
+**Awaiting assessment**:
+The state of a finished Conversation Attempt in the pilot: stored with its frozen evidence and counted, but deliberately unscored until the Assessment framework exists. Awaiting-assessment Attempts are never banded and never enter score distributions, dimension averages or histograms.
+_Avoid_: pending score, ungraded, incomplete
+
 ### Readiness and validation
 
 **Validation**:

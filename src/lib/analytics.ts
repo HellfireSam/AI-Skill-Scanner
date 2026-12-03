@@ -72,7 +72,6 @@ export interface QuestionUsageRow {
   attempts: number;
   scoredAttempts: number;
   awaitingAttempts: number;
-  employees: number;
   avgFinalScore: number | null;
   finalScoreBands: Record<ProficiencyBand, number>;
   finalScoreCount: number;
@@ -153,18 +152,18 @@ export async function buildDashboard(
   });
   const average = (values: number[]): number | null =>
     values.length > 0 ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
+  const isAwaitingAssessment = (fact: (typeof attemptsInScope)[number]): boolean => fact.status === "unscored";
 
+  const awaitingFacts = attemptsInScope.filter(isAwaitingAssessment);
   const awaitingByFunction = new Map<string, number>();
-  for (const fact of attemptsInScope) {
-    if (fact.status !== "unscored") continue;
+  for (const fact of awaitingFacts) {
     awaitingByFunction.set(fact.functionSlug, (awaitingByFunction.get(fact.functionSlug) ?? 0) + 1);
   }
 
   const summaries: FunctionSummary[] = functions.map((fn) => {
     const fnFacts = facts.filter((fact) => fact.functionSlug === fn.slug);
     const assessed = new Set(fnFacts.map((fact) => fact.employeeId)).size;
-    const avg =
-      fnFacts.length > 0 ? fnFacts.reduce((sum, fact) => sum + fact.weightedTotal, 0) / fnFacts.length : null;
+    const avg = average(fnFacts.map((fact) => fact.weightedTotal));
     const bands: Record<ProficiencyBand, number> = { Developing: 0, Proficient: 0, Advanced: 0 };
     for (const fact of fnFacts) {
       if (fact.weightedTotal >= 80) bands.Advanced += 1;
@@ -180,7 +179,7 @@ export async function buildDashboard(
       attempts: fnFacts.length,
       employees: employees.filter((employee) => employee.functionSlug === fn.slug).length,
       assessed,
-      avgTotal: avg === null ? null : Math.round(avg * 10) / 10,
+      avgTotal: avg,
       bands,
       awaitingAttempts: awaitingByFunction.get(fn.slug) ?? 0,
       avgFinalScore: average(fnFinalScores),
@@ -236,10 +235,13 @@ export async function buildDashboard(
       functionSlug: question.functionSlug,
       functionName: question.functionName,
       archived: question.archived,
-      attempts: questionAttempts.length,
+      // Only finished, visible Attempts are counted, so the columns always
+      // reconcile: Attempts = Scored + Awaiting assessment.
+      attempts:
+        questionAttempts.filter((fact) => fact.status === "scored").length +
+        questionAttempts.filter(isAwaitingAssessment).length,
       scoredAttempts: questionAttempts.filter((fact) => fact.status === "scored").length,
-      awaitingAttempts: questionAttempts.filter((fact) => fact.status === "unscored").length,
-      employees: new Set(questionAttempts.map((fact) => fact.employeeId)).size,
+      awaitingAttempts: questionAttempts.filter(isAwaitingAssessment).length,
       avgFinalScore: average(scoredFinals),
       finalScoreBands,
       finalScoreCount: scoredFinals.length,
@@ -247,13 +249,12 @@ export async function buildDashboard(
     };
   });
 
-  const avgTotal =
-    facts.length > 0 ? Math.round((facts.reduce((sum, fact) => sum + fact.weightedTotal, 0) / facts.length) * 10) / 10 : null;
+  const avgTotal = average(facts.map((fact) => fact.weightedTotal));
 
   return {
     kpis: {
       attempts: facts.length,
-      awaitingAssessment: attemptsInScope.filter((fact) => fact.status === "unscored").length,
+      awaitingAssessment: awaitingFacts.length,
       avgTotal,
       employees: employeesInScope.length,
       assessed: new Set(facts.map((fact) => fact.employeeId)).size,

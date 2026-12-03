@@ -16,6 +16,7 @@ import {
   finishBlocker,
   replaceSubmissionArtifact,
   submissionDraftFrom,
+  submissionDraftsEqual,
   submissionHasContent,
   SUBMISSION_EMPTY_MESSAGE,
   SUBMISSION_TURNS_MESSAGE,
@@ -60,6 +61,7 @@ console.log("\nFinish rule");
 equal(finishBlocker({ text: "", artifactIds: [] }, true), SUBMISSION_EMPTY_MESSAGE, "empty submission blocks finish with a clear message");
 equal(finishBlocker({ text: "Final brief.", artifactIds: [] }, false), SUBMISSION_TURNS_MESSAGE, "no Turns blocks finish with a clear message");
 equal(finishBlocker({ text: "", artifactIds: [3] }, false), SUBMISSION_TURNS_MESSAGE, "a file without Turns is still blocked by the Turn rule");
+equal(finishBlocker({ text: "", artifactIds: [] }, false), SUBMISSION_TURNS_MESSAGE, "with no Turns the Turn rule is reported before the empty-Submission rule, matching the engine");
 equal(finishBlocker({ text: "Final brief.", artifactIds: [] }, true), null, "text plus a Turn can finish");
 equal(finishBlocker({ text: "", artifactIds: [3] }, true), null, "a file plus a Turn can finish");
 assert(SUBMISSION_EMPTY_MESSAGE.includes("text") && SUBMISSION_EMPTY_MESSAGE.includes("file"), "the empty rule names text and files");
@@ -86,6 +88,14 @@ equal(
   { text: "", artifactIds: [5] },
   "replacing a file with itself is a no-op",
 );
+
+console.log("\nDraft equality (autosave suppression)");
+const draft = { text: "Final brief.", artifactIds: [4, 5] };
+assert(submissionDraftsEqual(draft, { text: "Final brief.", artifactIds: [4, 5] }) === true, "identical drafts compare equal");
+assert(submissionDraftsEqual(draft, { text: "Final brief!", artifactIds: [4, 5] }) === false, "a text change makes drafts unequal");
+assert(submissionDraftsEqual(draft, { text: "Final brief.", artifactIds: [5, 4] }) === false, "a changed attachment order makes drafts unequal");
+assert(submissionDraftsEqual(draft, { text: "Final brief.", artifactIds: [4] }) === false, "a removed attachment makes drafts unequal");
+assert(submissionDraftsEqual(empty, empty) === true, "two empty drafts compare equal");
 
 console.log("\nDraft from a stored Submission");
 equal(

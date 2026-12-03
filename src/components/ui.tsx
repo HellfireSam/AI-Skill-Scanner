@@ -69,8 +69,15 @@ export function PageHeader({
   );
 }
 
-export function MeasureStrip({ children, five = false }: { children: React.ReactNode; five?: boolean }) {
-  return <div className={five ? "measure-strip-5" : "measure-strip"}>{children}</div>;
+export function MeasureStrip({
+  children,
+  variant = "four",
+}: {
+  children: React.ReactNode;
+  /** The five-cell readout used by the pilot dashboard's scored/awaiting split. */
+  variant?: "four" | "five";
+}) {
+  return <div className={variant === "five" ? "measure-strip-5" : "measure-strip"}>{children}</div>;
 }
 
 export function MeasureCell({

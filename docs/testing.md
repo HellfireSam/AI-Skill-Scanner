@@ -226,6 +226,8 @@ A real-Postgres suite over the offline seed proving the pilot dashboard:
 - proves Preview Sessions are excluded from every analytic, including token
   usage, by finishing a real Preview Session between two builds and asserting
   the dashboard is unchanged;
+- proves abandoned examinee work adds no Attempt or awaiting count but still
+  contributes its real token spend to the per-Question usage figure;
 - narrows all of it with the Function filter.
 
 ## Artifact uploads, storage and signed links

@@ -25,7 +25,7 @@ import { finishSession, startSession, submitTurn, updateSubmission } from "../sr
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { seedDemoData } from "../src/lib/seed";
-import { getQuestionByKey } from "../src/lib/repository";
+import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -155,7 +155,6 @@ async function main(): Promise<void> {
   equal(conversationUsage?.scoredAttempts, 0, "the Conversation Question has no scored Attempts");
   equal(conversationUsage?.awaitingAttempts, 8, "the Conversation Question shows its awaiting-assessment Attempts");
   equal(conversationUsage?.attempts, 8, "the Conversation Question's Attempt count includes the unscored Attempts");
-  equal(conversationUsage?.employees, 8, "the Conversation Question counts the employees who attempted it");
   assert((conversationUsage?.tokens ?? 0) > 0, "the Conversation Question reports recorded Agent Under Test token usage");
   assert(conversationUsage?.avgFinalScore === null, "the Conversation Question has no average Final Score");
   equal(
@@ -163,6 +162,8 @@ async function main(): Promise<void> {
     { Developing: 0, Proficient: 0, Advanced: 0 },
     "the Conversation Question contributes nothing to the band mix",
   );
+  const financeUsage = dashboard.questionUsage.find((row) => row.questionKey === "finance-vendor-invoice-audit");
+  assert((financeUsage?.tokens ?? 0) > 0, "the Repeat Count Open-Ended Question reports recorded token usage");
   const mcUsage = dashboard.questionUsage.find((row) => row.questionKey === "it-json-incident-extraction");
   equal(mcUsage?.scoredAttempts, 20, "the Multiple Choice Question reports its 20 scored Attempts");
   equal(mcUsage?.awaitingAttempts, 0, "the Multiple Choice Question has nothing awaiting assessment");
@@ -208,6 +209,33 @@ async function main(): Promise<void> {
   equal(afterPreview.finalScores.length, beforePreview.finalScores.length, "a Preview Session adds no Final Score row");
   equal(afterPreview.histogram, beforePreview.histogram, "a Preview Session never enters the band histogram");
   equal(afterPreview.questionUsage, beforePreview.questionUsage, "a Preview Session never enters per-Question usage or token counts");
+
+  console.log("\nUsage counts abandoned examinee work but never previews");
+  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const beforeAbandon = await buildDashboard(organizationId, null);
+  const abandonClock = makeClock("2026-03-02T09:00:00.000Z");
+  const abandonRunner = fakeRunner((turnIndex) => `Abandoned reply ${turnIndex + 1}.`);
+  const abandoned = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[0].id },
+    { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
+  );
+  abandonClock.advance(1_000);
+  await submitTurn(
+    organizationId,
+    abandoned.id,
+    { examineeInput: "This work will be abandoned.", clientRequestId: "analytics-abandon-1" },
+    { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
+  );
+  abandonClock.advance(conversationQuestion.timeLimitSeconds * 1_000 + 1_000);
+  const abandonedState = await finishSession(organizationId, abandoned.id, { clock: abandonClock.clock });
+  assert(abandonedState.status === "abandoned", "an expired Conversation with no Submission is abandoned");
+  const afterAbandon = await buildDashboard(organizationId, null);
+  const usageOf = (data: typeof beforeAbandon): number =>
+    data.questionUsage.find((row) => row.questionKey === conversationQuestion.key)?.tokens ?? 0;
+  equal(usageOf(afterAbandon) - usageOf(beforeAbandon), 30, "tokens spent in an abandoned examinee Session appear in per-Question usage");
+  equal(afterAbandon.kpis.attempts, beforeAbandon.kpis.attempts, "abandoned work adds no Attempt to the counts");
+  equal(afterAbandon.kpis.awaitingAssessment, beforeAbandon.kpis.awaitingAssessment, "abandoned work adds no awaiting-assessment Attempt");
 
   console.log("\nDashboard data is internally consistent");
   const countedFinals = dashboard.finalScores.length;

@@ -279,7 +279,7 @@ export default async function DashboardPage({
       </div>
 
       <div className="mt-6">
-        <MeasureStrip five>
+        <MeasureStrip variant="five">
           <MeasureCell label="Attempts analysed" value={data.kpis.attempts} hint="scored attempts only" />
           <MeasureCell
             label="Awaiting assessment"
@@ -469,8 +469,8 @@ export default async function DashboardPage({
           <div className="plate-foot">
             <p className="figure-caption !mt-0 max-w-[68ch]">
               n = {data.kpis.attempts} scored Attempts · {data.kpis.awaitingAssessment} awaiting assessment · token usage
-              counts recorded Agent Under Test tokens for Attempt-producing Sessions only, so Preview Sessions are
-              excluded.
+              counts recorded Agent Under Test tokens for examinee Sessions only, so Preview Sessions are
+              excluded and abandoned examinee work still counts.
             </p>
           </div>
         </div>

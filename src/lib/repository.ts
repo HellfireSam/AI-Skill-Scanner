@@ -1118,31 +1118,57 @@ export interface QuestionTokenUsage {
 
 /**
  * Recorded Agent Under Test token usage per Question, for the pilot dashboard's
- * per-Question usage column. Only Turns belonging to a Session that produced an
- * Attempt are counted, which excludes Preview Sessions (they never become an
- * Attempt) and abandoned Sessions from the usage analytic.
+ * per-Question usage column. A Turn with Repeat Count runs stores every run's
+ * usage in `runsJson`, so all runs are summed; single-run Turns fall back to the
+ * `tokensJson` projection. Only examinee Sessions are counted — Preview Sessions
+ * are excluded from every analytic — but abandoned/expired examinee Sessions are
+ * included because their token spend is real cost.
  */
 export async function listQuestionTokenUsage(organizationId: number): Promise<QuestionTokenUsage[]> {
   const rows = await getDb()
-    .select({ questionId: sessions.questionId, tokensJson: turns.tokensJson })
+    .select({ questionId: sessions.questionId, tokensJson: turns.tokensJson, runsJson: turns.runsJson })
     .from(turns)
     .innerJoin(sessions, eq(sessions.id, turns.sessionId))
-    .innerJoin(attempts, eq(attempts.sessionId, sessions.id))
-    .where(and(eq(turns.organizationId, organizationId), eq(attempts.organizationId, organizationId)));
+    .where(
+      and(
+        eq(turns.organizationId, organizationId),
+        eq(sessions.organizationId, organizationId),
+        eq(sessions.origin, "examinee"),
+      ),
+    );
   const byQuestion = new Map<number, number>();
   for (const row of rows) {
-    if (!row.tokensJson) continue;
-    let total = 0;
-    try {
-      const parsed = JSON.parse(row.tokensJson) as { total?: unknown };
-      if (typeof parsed?.total === "number" && Number.isFinite(parsed.total)) total = parsed.total;
-    } catch {
-      total = 0;
-    }
+    const total = turnTokenTotal(row.runsJson, row.tokensJson);
     if (total === 0) continue;
     byQuestion.set(row.questionId, (byQuestion.get(row.questionId) ?? 0) + total);
   }
   return [...byQuestion.entries()].map(([questionId, tokens]) => ({ questionId, tokens }));
+}
+
+/** Sums every recorded run's total tokens when per-run evidence exists. */
+function turnTokenTotal(runsJson: string | null, tokensJson: string | null): number {
+  const readTotal = (value: unknown): number => {
+    if (!value || typeof value !== "object") return 0;
+    const total = (value as { total?: unknown }).total;
+    return typeof total === "number" && Number.isFinite(total) ? total : 0;
+  };
+  if (runsJson) {
+    try {
+      const runs = JSON.parse(runsJson) as { tokens?: unknown }[];
+      if (Array.isArray(runs) && runs.length > 0) {
+        const summed = runs.reduce((sum, run) => sum + readTotal(run?.tokens), 0);
+        if (summed > 0) return summed;
+      }
+    } catch {
+      // Fall through to the single-run projection.
+    }
+  }
+  if (!tokensJson) return 0;
+  try {
+    return readTotal(JSON.parse(tokensJson));
+  } catch {
+    return 0;
+  }
 }
 
 export async function counts(
