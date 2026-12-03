@@ -149,7 +149,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await test.step("admin replays the Golden Script validation and Ready is restored", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
       await admin.getByRole("button", { name: "Replay validation" }).click();
-      await expect(admin.getByText("Validation passed").first()).toBeVisible({ timeout: 60_000 });
+      // The stale certificate is still on screen with "Validation passed", so wait
+      // for the derivation to flip back to Ready for the *new* config hash. That
+      // only happens after the trigger POST resolves and the worker settles; waiting
+      // on the old text would reload the page and abort the in-flight trigger.
+      const validationSection = admin.locator("#validation");
+      await expect(validationSection.getByText("Ready", { exact: true }).first()).toBeVisible({
+        timeout: 120_000,
+      });
       await admin.reload();
       await expect(admin.getByText("Ready", { exact: true }).first()).toBeVisible();
     });
