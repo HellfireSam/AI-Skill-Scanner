@@ -41,6 +41,11 @@ x-app: &app
     DATABASE_URL: postgres://pfe:pfe@postgres:5432/pfe_dev
     DATABASE_POOL_MAX: "10"
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Operator configuration console (ADR-0024). The compose stack is the internal
+    # operator deployment, so the console is on; a customer deployment sets it off
+    # and the register, Platform record and workbench then 404 server-side.
+    OPERATOR_CONSOLE_ENABLED: ${OPERATOR_CONSOLE_ENABLED:-true}
+    APPROVED_AGENT_MODELS: ${APPROVED_AGENT_MODELS:-deepseek-flash,deepseek-chat}
     # Self-hosted Auth.js sessions. AUTH_SECRET is mandatory in production mode;
     # pass it from the host or platform secret store. AUTH_URL drives secure cookies.
     AUTH_SECRET: ${AUTH_SECRET:-}

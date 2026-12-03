@@ -8,7 +8,7 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
@@ -794,6 +794,38 @@ export function getLatestValidation(organizationId: number, questionId: number):
 /** The latest run of any status, used by the Config View to show queued/running. */
 export function getLatestValidationRun(organizationId: number, questionId: number): Promise<ValidationRecord | null> {
   return findValidation(organizationId, questionId, false);
+}
+
+/**
+ * The previous settled Validation at the exact same fingerprint as `current`
+ * (same config hash, material hash, harness version and model string). Drift
+ * compares Reference Scores only within this set: a different configuration is a
+ * deliberate change, not drift (ADR-0025).
+ */
+export async function getPreviousValidationAtFingerprint(
+  organizationId: number,
+  current: ValidationRecord,
+): Promise<ValidationRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(validations)
+    .where(
+      and(
+        eq(validations.organizationId, organizationId),
+        eq(validations.questionId, current.questionId),
+        inArray(validations.status, SETTLED_VALIDATION_STATUSES),
+        eq(validations.configHash, current.configHash),
+        eq(validations.pipelineHash, current.materialHash),
+        current.harnessVersion === null
+          ? isNull(validations.harnessVersion)
+          : eq(validations.harnessVersion, current.harnessVersion),
+        current.modelId === null ? isNull(validations.modelId) : eq(validations.modelId, current.modelId),
+        lt(validations.id, current.id),
+      ),
+    )
+    .orderBy(desc(validations.id))
+    .limit(1);
+  return rows[0] ? validationRowToRecord(rows[0]) : null;
 }
 
 export async function getValidationById(

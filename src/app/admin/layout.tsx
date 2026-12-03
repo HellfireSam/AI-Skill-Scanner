@@ -1,6 +1,7 @@
 import { NavLinks } from "@/components/NavLinks";
 import { AppTopbar } from "@/components/AppTopbar";
 import { requireAdminIdentity } from "@/lib/auth/server";
+import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // Role check at the layout boundary: an employee never renders an admin page.
@@ -11,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         identity={identity}
         homeHref="/admin/dashboard"
         section="Admin"
-        nav={<NavLinks />}
+        nav={<NavLinks operatorConsole={isOperatorConsoleEnabled()} />}
       />
 
       <main className="wrap">{children}</main>

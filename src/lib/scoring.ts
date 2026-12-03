@@ -211,7 +211,37 @@ export function validateWeights(
   return { ok: true };
 }
 
-/** True when every field scored full marks (Validation's pass rule). */
+/** True when every field scored full marks (the retired Validation pass rule). */
 export function allFieldsFullMarks(fields: FieldResult[]): boolean {
   return fields.every((field) => field.score === 100);
+}
+
+/**
+ * The Reference Answer's score for one Validation replay (ADR-0025).
+ *
+ * A suggestive baseline, **not** a pass line: it is the weight-averaged score of
+ * the rubric fields the judge returned, 0–100, or null when nothing was judged.
+ * The execution gate is "replay completed and every field judged"; this number
+ * exists so an operator can see the baseline move.
+ */
+export function referenceScoreOf(fields: FieldResult[], promptFields: FieldResult[]): number | null {
+  const judged = [...fields, ...promptFields].filter((field) => field.score !== null);
+  if (judged.length === 0) return null;
+  const totalWeight = judged.reduce((sum, field) => sum + field.weight, 0);
+  if (totalWeight <= 0) {
+    return round(judged.reduce((sum, field) => sum + (field.score ?? 0), 0) / judged.length);
+  }
+  return round(judged.reduce((sum, field) => sum + (field.score ?? 0) * field.weight, 0) / totalWeight);
+}
+
+/** The Reference Score across every replayed Test Case, or null when none was scored. */
+export function aggregateReferenceScore(scores: Array<number | null | undefined>): number | null {
+  const present = scores.filter((score): score is number => typeof score === "number" && Number.isFinite(score));
+  if (present.length === 0) return null;
+  return round(present.reduce((sum, score) => sum + score, 0) / present.length);
+}
+
+/** True when every rubric field returned a judgement (the execution-certificate gate). */
+export function allFieldsJudged(fields: FieldResult[]): boolean {
+  return fields.every((field) => field.value !== null && field.score !== null);
 }

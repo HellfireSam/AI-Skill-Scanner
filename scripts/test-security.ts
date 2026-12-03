@@ -49,6 +49,8 @@ import { PATCH as patchQuestionRoute, DELETE as deleteQuestionRoute } from "../s
 import { POST as validateRoute, GET as validationStatusRoute } from "../src/app/api/questions/[key]/validate/route";
 import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/route";
 import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
+import { GET as configurationRegisterRoute } from "../src/app/api/admin/configuration/route";
+import { GET as platformRecordRoute } from "../src/app/api/admin/platform/route";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import { authenticateUser, createEmployeeAccount, exchangeInvite, type AuthIdentity } from "../src/lib/auth/identity";
@@ -236,6 +238,7 @@ async function createExaminee(
 
 async function main(): Promise<void> {
   console.log("G4 security and isolation test (ticket #25)");
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
@@ -394,6 +397,51 @@ async function main(): Promise<void> {
     }),
   );
   assert(employeePreview.status === 403, "an employee cannot start a Preview Session");
+
+  console.log("Operator console: the deployment flag, admin role and masked Platform record");
+  const operatorGets: { name: string; path: string; invoke: () => Promise<Response> }[] = [
+    {
+      name: "GET /api/admin/configuration",
+      path: "/api/admin/configuration",
+      invoke: () => configurationRegisterRoute(getRequest(adminCookie, "/api/admin/configuration")),
+    },
+    {
+      name: "GET /api/admin/platform",
+      path: "/api/admin/platform",
+      invoke: () => platformRecordRoute(getRequest(adminCookie, "/api/admin/platform")),
+    },
+  ];
+  for (const route of operatorGets) {
+    const response = await route.invoke();
+    assert(response.status === 200, `${route.name} is readable by an admin`);
+  }
+  for (const route of operatorGets) {
+    const response = route.path === "/api/admin/configuration"
+      ? await configurationRegisterRoute(getRequest(null, route.path))
+      : await platformRecordRoute(getRequest(null, route.path));
+    assert(response.status === 401, `${route.name} is 401 without a cookie`);
+    const employeeResponse = route.path === "/api/admin/configuration"
+      ? await configurationRegisterRoute(getRequest(employeeCookie, route.path))
+      : await platformRecordRoute(getRequest(employeeCookie, route.path));
+    assert(employeeResponse.status === 403, `${route.name} is 403 for an employee`);
+  }
+  const platformResponse = await platformRecordRoute(getRequest(adminCookie, "/api/admin/platform"));
+  const platformText = JSON.stringify(await body(platformResponse));
+  const secretsToMask = [process.env.LLM_API_KEY, process.env.AUTH_SECRET, process.env.S3_SECRET_ACCESS_KEY].filter(
+    (value): value is string => typeof value === "string" && value.length >= 8,
+  );
+  assert(secretsToMask.length > 0, "the test environment has a secret value to prove masking");
+  assert(
+    secretsToMask.every((secret) => !platformText.includes(secret)),
+    "the Platform record API never returns a secret value",
+  );
+  assert(platformText.includes('"configured"'), "the Platform record reports configured secrets by status only");
+  process.env.OPERATOR_CONSOLE_ENABLED = "false";
+  const disabledRegister = await configurationRegisterRoute(getRequest(adminCookie, "/api/admin/configuration"));
+  const disabledPlatform = await platformRecordRoute(getRequest(adminCookie, "/api/admin/platform"));
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  assert(disabledRegister.status === 404, "the configuration register 404s when the operator flag is off");
+  assert(disabledPlatform.status === 404, "the Platform record 404s when the operator flag is off");
 
   console.log("Ownership: another employee cannot read or act on a colleague's Session");
   const ownStart = await startSessionRoute(

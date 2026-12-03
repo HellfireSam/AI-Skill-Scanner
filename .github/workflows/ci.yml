@@ -40,6 +40,10 @@ jobs:
       # Auth.js needs a real secret whenever NODE_ENV=production (build/boot/deploy).
       AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
       AUTH_URL: http://127.0.0.1:3100
+      # The operator configuration console is a deployment flag; the internal CI
+      # stack enables it so the register/Platform/workbench suites can exercise it.
+      OPERATOR_CONSOLE_ENABLED: "true"
+      APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
 
     steps:
       - name: Check out
@@ -107,6 +111,11 @@ jobs:
       # Persistence port: offline demo seed, Organization scoping and admin reads.
       - name: Persistence port test
         run: npm run test:persistence
+
+      # Operator console read models: deployment flag, masked Platform record and
+      # the Organization-scoped configuration register (ticket #27, Phase 1).
+      - name: Operator console read model test
+        run: npm run test:operator-console
 
       # G3: Session Engine lifecycle, Event log hash chain, projection rebuild and
       # Multiple Choice parity through the authenticated Session endpoints.
@@ -194,6 +203,10 @@ jobs:
       # a real secret and the origin the browser will address.
       AUTH_SECRET: ci-only-acceptance-secret-0123456789abcdef
       AUTH_URL: http://127.0.0.1:3100
+      # The operator configuration console is a deployment flag; the internal CI
+      # stack enables it so the register/Platform/workbench suites can exercise it.
+      OPERATOR_CONSOLE_ENABLED: "true"
+      APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
       APP_BASE_URL: http://127.0.0.1:3100
       # Replay recorded provider responses: no key, no network, no token spend.
       PFE_PROVIDER_MODE: fixture
@@ -271,6 +284,10 @@ jobs:
     env:
       AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
       AUTH_URL: http://127.0.0.1:3100
+      # The operator configuration console is a deployment flag; the internal CI
+      # stack enables it so the register/Platform/workbench suites can exercise it.
+      OPERATOR_CONSOLE_ENABLED: "true"
+      APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
     steps:
       - name: Check out
         uses: actions/checkout@v4

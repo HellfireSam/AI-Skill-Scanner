@@ -9,11 +9,18 @@ const LINKS = [
   { href: "/admin/employees", label: "Employees" },
 ];
 
-export function NavLinks() {
+/** Operator-only entries: rendered only when the deployment enables the console. */
+const OPERATOR_LINKS = [
+  { href: "/admin/configuration", label: "Configuration" },
+  { href: "/admin/platform", label: "Platform" },
+];
+
+export function NavLinks({ operatorConsole = false }: { operatorConsole?: boolean }) {
   const pathname = usePathname();
+  const links = operatorConsole ? [...LINKS, ...OPERATOR_LINKS] : LINKS;
   return (
     <nav className="nav" aria-label="Admin sections">
-      {LINKS.map((link) => {
+      {links.map((link) => {
         const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
         return (
           <Link
