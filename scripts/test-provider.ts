@@ -263,6 +263,39 @@ async function testStreaming(stub: StubServer): Promise<void> {
   );
 }
 
+async function testReasoningEffort(stub: StubServer): Promise<void> {
+  console.log("reasoning effort");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    writeSse(response, [chunk({ content: "brief" }, "stop"), usageChunk(4, 2)]);
+  });
+
+  // Request-level effort wins over the adapter default.
+  await collect(providerAt(stub, { reasoningEffort: "medium" }), makeRequest({ reasoningEffort: "low" }));
+  assert(
+    stub.requests[0]?.body.reasoning_effort === "low",
+    "the request's reasoning effort is sent to the provider",
+  );
+
+  // A request that omits it falls back to the adapter's configured default. This
+  // is what keeps a Harness Profile without a per-Question override usable.
+  stub.reset();
+  await collect(providerAt(stub, { reasoningEffort: "low" }), makeRequest());
+  assert(
+    stub.requests[0]?.body.reasoning_effort === "low",
+    "the adapter's default reasoning effort is sent when the request omits it",
+  );
+
+  // No effort configured and none requested leaves the field out, so a provider
+  // that rejects unknown sampling fields never sees it.
+  stub.reset();
+  await collect(providerAt(stub), makeRequest());
+  assert(
+    stub.requests[0] !== undefined && stub.requests[0].body.reasoning_effort === undefined,
+    "reasoning_effort is omitted when neither the request nor the adapter sets it",
+  );
+}
+
 async function testRateLimitRetry(stub: StubServer): Promise<void> {
   console.log("rate limit retry");
   stub.reset();
@@ -729,6 +762,7 @@ async function main(): Promise<void> {
   const stub = await startStubServer();
   try {
     await testStreaming(stub);
+    await testReasoningEffort(stub);
     await testRateLimitRetry(stub);
     await testTimeout(stub);
     await testHttpFailure(stub);

@@ -82,11 +82,16 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     temperature: harness.model.temperature,
     topP: harness.model.topP,
     maxTokens: Math.min(harness.model.maxTokens, harness.limits.maxTokensPerTurn),
+    // Reasoning models count thinking tokens against `maxTokens`; without the
+    // Harness Profile's declared effort the provider default can spend the whole
+    // Turn budget on hidden reasoning and return no visible text.
+    reasoningEffort: harness.model.reasoningEffort,
   });
 
   let output = "";
   let usage: TokenUsage = { input: 0, output: 0, total: 0 };
   let model = harness.model.id;
+  let finishReason: string | null = null;
   for await (const event of events) {
     if (event.type === "token") {
       output += event.text;
@@ -94,12 +99,20 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
       output = event.output.length > 0 ? event.output : output;
       usage = event.usage;
       model = event.model;
+      finishReason = event.finishReason;
     } else if (event.type === "error") {
       throw new AgentRunError(event.code, event.message);
     }
   }
   if (!output.trim()) {
-    throw new AgentRunError("invalid_response", "The Agent Under Test returned an empty response.");
+    // A `length` finish with no content is the reasoning-model failure mode: the
+    // token cap was spent on hidden thinking, so the raw "empty response" message
+    // would send an operator looking for a provider outage instead of a budget.
+    const message =
+      finishReason === "length"
+        ? "The Agent Under Test returned no visible reply: it hit the output token cap before writing any content (hidden reasoning can consume the whole budget). Lower the reasoning effort or raise the Turn token budget."
+        : "The Agent Under Test returned an empty response.";
+    throw new AgentRunError("invalid_response", message);
   }
   return {
     agentOutput: output,

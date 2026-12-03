@@ -34,6 +34,12 @@ export interface OpenAiCompatibleOptions {
   apiKey: string;
   /** Default model used when a request does not carry one. */
   model: string;
+  /**
+   * Default reasoning/thinking effort for requests that do not set one. The
+   * Harness Profile overrides it per Question; DeepSeek's server-side default is
+   * higher and can spend a whole Turn budget on hidden reasoning.
+   */
+  reasoningEffort?: string;
   /** Per HTTP attempt timeout. Defaults to 45s. */
   timeoutMs?: number;
   /** Retries after the first attempt. Defaults to 2. */
@@ -421,6 +427,7 @@ function buildRequestBody(
   request: ProviderRequest,
   messages: OpenAiMessage[],
   model: string,
+  defaultReasoningEffort: string | undefined,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model,
@@ -431,6 +438,10 @@ function buildRequestBody(
   if (request.temperature !== undefined) body.temperature = request.temperature;
   if (request.topP !== undefined) body.top_p = request.topP;
   if (request.maxTokens !== undefined) body.max_tokens = request.maxTokens;
+  const reasoningEffort = request.reasoningEffort ?? defaultReasoningEffort;
+  if (reasoningEffort !== undefined && reasoningEffort.trim().length > 0) {
+    body.reasoning_effort = reasoningEffort;
+  }
   if (request.tools && request.tools.length > 0) body.tools = request.tools.map(mapTool);
   return body;
 }
@@ -556,7 +567,9 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${options.apiKey}`,
               },
-              body: JSON.stringify(buildRequestBody(request, messages, model)),
+              body: JSON.stringify(
+                buildRequestBody(request, messages, model, options.reasoningEffort),
+              ),
               signal: controller.signal,
             });
           } catch (error) {

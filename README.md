@@ -160,7 +160,7 @@ LLM_CACHE=1
 LLM_REASONING_EFFORT=low
 ```
 
-The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Judge responses are cached by content hash in `.cache/llm/`; the streaming provider adapter used for agent calls currently makes live calls (fixture mode is the offline path). The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation).
+The platform uses an OpenAI-compatible chat-completions API. `deepseek-flash` is a reasoning model, so token budgets include reasoning tokens. Agent calls send the Harness Profile's `reasoningEffort` (falling back to `LLM_REASONING_EFFORT`); the provider's server-side default effort is higher and can spend a whole Turn budget on hidden reasoning, returning an empty reply or a truncated one. Judge responses are cached by content hash in `.cache/llm/`; the streaming provider adapter used for agent calls currently makes live calls (fixture mode is the offline path). The same model currently generates and judges on Open-Ended Prompt (a documented self-grading limitation; separating the judge model is post-pilot because it re-baselines validation).
 
 `src/lib/provider/` is the single provider-aware component: it normalises streaming into token / tool-call / done / error events, maps usage, runs the tool loop with a step cap, retries 429/5xx/timeouts with backoff (honouring numeric `Retry-After`), and supports **fixture mode** that replays recorded responses so the contract tests — and the engine once it consumes the adapter — need no key and spend no tokens:
 

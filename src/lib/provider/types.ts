@@ -39,6 +39,13 @@ export interface ProviderRequest {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
+  /**
+   * Reasoning/thinking effort for models that expose one (DeepSeek's
+   * `reasoning_effort`). Reasoning tokens count against `maxTokens`, so leaving
+   * this unset on a reasoning model can let hidden reasoning consume the whole
+   * budget before any visible reply is written. The Harness Profile supplies it.
+   */
+  reasoningEffort?: string;
   tools?: ProviderTool[];
   /** Maximum model calls when the tool loop is active. Clamped by the adapter. */
   maxSteps?: number;

@@ -90,6 +90,7 @@ export function createProviderFromConfig(options: CreateProviderOptions = {}): P
     baseUrl: llm.baseUrl,
     apiKey: llm.apiKey,
     model: llm.model,
+    reasoningEffort: llm.reasoningEffort,
     timeoutMs: llm.timeoutMs,
     logger: options.logger,
     executeTool: options.executeTool,
