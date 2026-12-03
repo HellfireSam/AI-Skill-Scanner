@@ -622,6 +622,11 @@ The journey covers:
   config hash and drops the Question out of **Ready** with the reason shown;
 - an **admin rollback** to the previous configuration version, which still requires
   revalidation, followed by a **Save & validate** replay restoring Ready;
+- an **admin creates a Conversation Question with no `questions/<key>/` directory**
+  through the workbench (Materials, harness system prompt, Reference Conversation and
+  Submission) and validates it, proving the self-service path end to end;
+- the **employee takes the admin-created Question** from the Ready list before the
+  seeded Conversation flow;
 - an **employee account created through the bounded invite flow** (admin creates the
   account, the invite link is redeemed out of band, then login) and the **Ready list**;
 - a **not-Ready Question being unavailable**: absent from the Ready list and refused by

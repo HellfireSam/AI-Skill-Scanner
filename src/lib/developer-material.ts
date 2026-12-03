@@ -326,6 +326,12 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
     materialHash: sha256(judgedMaterial),
     dir,
     judgePath: hasJudge ? judgeFile : "",
+    liveTestCaseId:
+      manifest.testCases[0] !== undefined
+        ? manifest.testCases[0].id
+        : goldenScript
+          ? "reference-conversation"
+          : null,
     goldenScript,
   };
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
 import { triggerValidation } from "@/lib/validation-trigger";
+import { DangerZone } from "@/components/config/DangerZone";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 import {
   ATTEMPT_AGGREGATIONS,
@@ -61,6 +62,8 @@ interface Props {
   functions: { id: number; slug: string; name: string }[];
   /** Deployment allowlist; the Agent tab may only choose from these models. */
   approvedModels: string[];
+  /** Recorded Attempt count, so the action bar's lifecycle overflow can warn. */
+  attempts: number;
 }
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
@@ -77,7 +80,7 @@ function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
 }
 
-export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
+export function ConfigEditor({ workbench, functions, approvedModels, attempts }: Props) {
   const router = useRouter();
   const question = workbench.question;
   const configuration = question.configuration;
@@ -415,13 +418,28 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
 
   return (
     <div className="min-w-0 space-y-6">
-      <div className="mode-strip" role="tablist" aria-label="Configuration sections">
+      <div
+        className="mode-strip"
+        role="tablist"
+        aria-label="Configuration sections"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const index = tabs.findIndex((tab) => tab.id === currentTab);
+          const next =
+            event.key === "ArrowRight" ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+          setActiveTab(tabs[next].id);
+          requestAnimationFrame(() => document.getElementById(`mode-tab-${tabs[next].id}`)?.focus());
+        }}
+      >
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            id={`mode-tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={currentTab === tab.id}
+            tabIndex={currentTab === tab.id ? 0 : -1}
             className="mode-tab"
             onClick={() => setActiveTab(tab.id)}
           >
@@ -430,23 +448,51 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
+        <p className="max-w-[46ch] text-[11.5px] leading-snug text-muted">
+          One save for the whole instrument. An instrument change appends a configuration version and requires
+          revalidation; display edits keep the certificate.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {saveButton}
+          <details className="relative">
+            <summary className="disclosure cursor-pointer px-2 py-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+              Archive / delete
+            </summary>
+            <div className="mt-2 w-[320px] max-w-[80vw]">
+              <DangerZone questionKey={question.key} archived={question.archived} attempts={attempts} />
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {message ? (
+        <div className={`border px-3.5 py-3 text-[12px] leading-relaxed ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}>
+          <span className="note-title">{message.kind === "ok" ? "Saved" : "Not saved"}</span>
+          {message.text}
+        </div>
+      ) : null}
+
+      <div
+        role="tabpanel"
+        id={`mode-panel-${currentTab}`}
+        aria-labelledby={`mode-tab-${currentTab}`}
+        className="space-y-6"
+      >
+
+      <div className="group-head">
+        <span className="group-label">Authoring</span>
+        <span className="group-rule" />
+      </div>
       {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
           <SectionHeading
             figure="Form 01"
             title="Question design"
-            subtitle="Admin-owned content. Shown to the examinee and consumed by the pipeline."
+            subtitle="Operator-owned content. Shown to the examinee and consumed by the engine."
           />
-          {saveButton}
         </div>
-
-        {message ? (
-          <div className={`mx-4 mt-4 border px-3.5 py-3 text-[12px] leading-relaxed sm:mx-5 ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}>
-            <span className="note-title">{message.kind === "ok" ? "Saved" : "Not saved"}</span>
-            {message.text}
-          </div>
-        ) : null}
 
         {typeChanged ? (
           <div className="note note-warn mx-4 mt-4 sm:mx-5">
@@ -584,6 +630,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
       </section>
       ) : null}
 
+      <div className="group-head">
+        <span className="group-label">Scoring</span>
+        <span className="group-rule" />
+      </div>
       {currentTab === "assessment" && applicable.length > 0 ? (
       <section className="plate scroll-mt-20" id="weights">
         <div className="plate-head">
@@ -634,6 +684,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
       </section>
       ) : null}
 
+      <div className="group-head">
+        <span className="group-label">Rubric</span>
+        <span className="group-rule" />
+      </div>
       {currentTab === "assessment" && type === "open_ended" ? (
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
@@ -935,6 +989,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
       </section>
       ) : null}
 
+      <div className="group-head">
+        <span className="group-label">Harness</span>
+        <span className="group-rule" />
+      </div>
       {currentTab === "agent" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           <section className="plate scroll-mt-20" id="agent">
@@ -1089,6 +1147,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
             </div>
           </section>
 
+      <div className="group-head">
+        <span className="group-label">Budgets</span>
+        <span className="group-rule" />
+      </div>
           <section className="plate scroll-mt-20" id="budgets">
             <div className="plate-head">
               <SectionHeading
@@ -1129,6 +1191,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
             </div>
           </section>
 
+      <div className="group-head">
+        <span className="group-label">Limits</span>
+        <span className="group-rule" />
+      </div>
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
               <SectionHeading
@@ -1157,7 +1223,6 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
                     ["maxSubmissionChars", "Submission characters"],
                     ["maxFileBytes", "Max file bytes"],
                     ["maxFilesPerSubmission", "Files per Submission"],
-                    ["maxSteps", "Tool steps (reserved)"],
                   ] as const
                 ).map(([key, label]) => (
                   <div key={key}>
@@ -1177,12 +1242,19 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
                     />
                   </div>
                 ))}
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <div className="label">Tool steps (reserved)</div>
+                  <p className="text-[12.5px] leading-relaxed text-muted">
+                    {limits.maxSteps} · stored and read-only until tool execution ships; it is not editable in the console.
+                  </p>
+                </div>
               </div>
             ) : (
               <div className="plate-foot">
                 <span className="margin-note">
                   {limits.maxTurns} Turns · {limits.maxTokensPerTurn} tokens/Turn ·{" "}
-                  {limits.maxSessionTokens.toLocaleString()} session tokens · {limits.maxOutputChars} output chars
+                  {limits.maxSessionTokens.toLocaleString()} session tokens · {limits.maxOutputChars} output chars ·{" "}
+                  {limits.maxSteps} tool steps (reserved, read-only)
                 </span>
               </div>
             )}
@@ -1190,6 +1262,10 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
         </div>
       ) : null}
 
+      <div className="group-head">
+        <span className="group-label">Validation content</span>
+        <span className="group-rule" />
+      </div>
       {currentTab === "validation" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           {type === "open_ended" ? (
@@ -1374,13 +1450,14 @@ export function ConfigEditor({ workbench, functions, approvedModels }: Props) {
         </div>
       ) : null}
 
+      </div>
+
       <div className="plate">
         <div className="plate-foot !border-t-0">
           <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
-            Editing rubric fields, weights, runs or the question type changes the question&apos;s config hash, which
-            invalidates the stored pipeline validation until it is re-run.
+            Rubric fields, weights, runs, the harness and the Question type are instrument inputs: a change appends a
+            configuration version and the execution certificate stays stale until it is revalidated.
           </p>
-          {saveButton}
         </div>
       </div>
     </div>

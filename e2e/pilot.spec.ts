@@ -7,6 +7,7 @@ import {
   ADMIN_PREVIEW_TURNS,
   CONVERSATION_KEY,
   CONVERSATION_TITLE,
+  CREATED_QUESTION,
   EMPLOYEE_FUNCTION,
   EMPLOYEE_NAME,
   EMPLOYEE_PASSWORD,
@@ -108,9 +109,19 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
-      await admin.getByRole("button", { name: "Save", exact: true }).first().click();
-      await expect(admin.getByText("Saved", { exact: true })).toBeVisible();
-      await admin.reload();
+      // Wait for the save response before navigating again: the follow-up
+      // router.refresh must not race the assertion.
+      await Promise.all([
+        admin.waitForResponse(
+          (response) =>
+            response.url().includes(`/questions/${CONVERSATION_KEY}/configuration`) &&
+            response.request().method() === "PUT",
+        ),
+        admin.getByRole("button", { name: "Save", exact: true }).first().click(),
+      ]);
+      // Read the persisted value back on a fresh navigation (cache-busted so a
+      // dev-server RSC snapshot cannot mask the stored result).
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config?probe=${Date.now()}`);
       await expect(admin.locator("#time")).toHaveValue(targetMinutes);
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
     });
@@ -169,6 +180,39 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       });
       await admin.reload();
       await expect(admin.getByText("Ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("an admin creates and configures a Question with no developer directory", async () => {
+      await admin.goto("/admin/questions/new");
+      await admin.locator("#new-title").fill(CREATED_QUESTION.title);
+      await admin.locator("#new-function").selectOption({ label: "Sales" });
+      await admin.locator("#new-type").selectOption("conversation");
+      await admin.locator("#new-statement").fill(CREATED_QUESTION.statement);
+      await admin.getByRole("button", { name: "Create question" }).click();
+      await expect(admin).toHaveURL(new RegExp(`/admin/questions/${CREATED_QUESTION.key}/config$`));
+      // The Question has no questions/<key>/ directory: its whole instrument is
+      // configured here — Materials, the harness system prompt and the Reference
+      // Conversation — then executed as a validation replay.
+      await admin.locator("#materials").fill(CREATED_QUESTION.materials);
+      await admin.getByRole("tab", { name: "Agent" }).click();
+      await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
+      await admin.getByRole("tab", { name: "Validation" }).click();
+      await admin.getByRole("button", { name: "Add Turn" }).click();
+      await admin.locator("#turn-input-0").fill(CREATED_QUESTION.referenceTurnInput);
+      await admin.locator("#reference-submission").fill(CREATED_QUESTION.referenceSubmission);
+      await admin.getByRole("button", { name: "Save & validate" }).first().click();
+      const createdValidation = admin.locator("#validation");
+      await expect(createdValidation.getByText("Ready", { exact: true }).first()).toBeVisible({
+        timeout: 120_000,
+      });
+    });
+
+    await test.step("the employee takes the admin-created Question", async () => {
+      await employee.goto("/employee");
+      const createdRow = employee.getByRole("row", { name: CREATED_QUESTION.title }).first();
+      await expect(createdRow).toBeVisible();
+      await createdRow.getByRole("link", { name: "Start" }).click();
+      await expect(employee).toHaveURL(new RegExp(`/employee/questions/${CREATED_QUESTION.key}$`));
     });
 
     await test.step("employee starts the Conversation and branches with streamed replies", async () => {

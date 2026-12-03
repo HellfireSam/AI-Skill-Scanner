@@ -56,6 +56,8 @@ export interface ConfigurationRegisterRow {
     liveLabel: string | null;
     referenceAnswerCount: number;
   };
+  /** Conversation only: Turns in the Reference Conversation (Conversations have no Test Cases). */
+  referenceConversation: { turnCount: number } | null;
   certificate: {
     /** Lifecycle of the latest run of any status (`queued`/`running`/`passed`/`failed`). */
     status: string | null;
@@ -88,6 +90,8 @@ interface AgentDescription {
   maxSessionTokens: number | null;
   maxTurns: number | null;
   testCaseCount: number;
+  /** Conversation only: the Reference Conversation's Turn count (not Test Cases). */
+  referenceTurnCount: number;
   liveLabel: string | null;
   referenceAnswerCount: number;
 }
@@ -102,6 +106,7 @@ function describeHarness(harness: HarnessProfile, tokenBudget: number, execution
     maxSessionTokens: harness.limits.maxSessionTokens,
     maxTurns: harness.limits.maxTurns,
     testCaseCount: 0,
+    referenceTurnCount: 0,
     liveLabel: null,
     referenceAnswerCount: 0,
   };
@@ -122,6 +127,7 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
       maxSessionTokens: null,
       maxTurns: null,
       testCaseCount: 0,
+      referenceTurnCount: 0,
       liveLabel: null,
       referenceAnswerCount: 0,
     };
@@ -136,7 +142,9 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
   if (question.type === "conversation") {
     return {
       ...description,
-      testCaseCount: material.goldenScript?.turns.length ?? 0,
+      // A Conversation has no Test Cases: this is the Reference Conversation.
+      testCaseCount: 0,
+      referenceTurnCount: material.goldenScript?.turns.length ?? 0,
       liveLabel: "Reference Conversation",
       referenceAnswerCount: material.goldenScript?.expectations.submission ? 1 : 0,
     };
@@ -183,6 +191,9 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
       liveLabel: agent?.liveLabel ?? null,
       referenceAnswerCount: agent?.referenceAnswerCount ?? 0,
     },
+    referenceConversation: agent?.referenceTurnCount
+      ? { turnCount: agent.referenceTurnCount }
+      : null,
     certificate: {
       status: run?.status ?? null,
       completedAt: settled?.completedAt ?? null,

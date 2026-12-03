@@ -167,7 +167,7 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
             <SectionHeading
               figure="Form 01"
               title="Question design"
-              subtitle="Operator-owned content. The statement and worked example are shown to the examinee; the engine consumes them too."
+              subtitle="Admin-authored content. The statement and worked example are shown to the examinee; the engine consumes them too."
             />
             <Stamp tone="neutral">
               {QUESTION_TYPE_LABELS[type]}

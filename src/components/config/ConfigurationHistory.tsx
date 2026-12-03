@@ -76,10 +76,10 @@ export function ConfigurationHistory({
                 <div className="mt-1 text-[11.5px] leading-snug text-muted">
                   {version.actorName} · {new Date(version.createdAt).toLocaleString()}
                 </div>
-                <div className="mt-0.5 font-mono text-[10.5px] text-faint">{version.modelId}</div>
+                <div className="mt-0.5 font-mono text-[11px] text-faint">{version.modelId}</div>
               </div>
               {version.current ? (
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-faint">in use</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">in use</span>
               ) : (
                 <button
                   type="button"

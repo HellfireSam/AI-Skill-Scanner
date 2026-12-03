@@ -13,7 +13,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -62,7 +63,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -103,7 +105,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -152,7 +155,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -193,7 +197,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -242,7 +247,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -283,7 +289,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -332,7 +339,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -389,7 +397,8 @@
         ],
         "model": "deepseek-flash",
         "temperature": 0.2,
-        "maxTokens": 1200
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
       },
       "events": [
         {
@@ -411,6 +420,48 @@
             "input": 806,
             "output": 86,
             "total": 892
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "83aeeccb2f48852218b06b3e98a87b84c0b53fca5360ecd291937885865a10a1",
+      "request": {
+        "systemPrompt": "You are an account-brief writer.\nQuestion context: Use the account notes the agent receives to state the renewal risk in one line.\nAccount notes: Northwind Traders account notes: the renewal is due on 31 January; the contract is not registered in the customer's procurement workflow.\nAnswer in one sentence.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "State the renewal risk in one sentence."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0,
+        "maxTokens": 1200,
+        "reasoningEffort": "low"
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: State the renewal risk in one sentence. The account notes "
+        },
+        {
+          "type": "token",
+          "text": "are the only source here — I have kept confirmed facts separate from inference and called "
+        },
+        {
+          "type": "token",
+          "text": "out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: State the renewal risk in one sentence. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 87,
+            "output": 67,
+            "total": 154
           },
           "model": "deepseek-flash",
           "steps": 1,

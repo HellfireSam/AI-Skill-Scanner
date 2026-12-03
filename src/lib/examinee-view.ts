@@ -20,6 +20,10 @@ export function agentMaterials(
   question: Pick<QuestionRecord, "materials">,
   material: DeveloperMaterial | null,
 ): string | null {
+  if (material && material.liveTestCaseId) {
+    const liveCase = material.manifest.testCases.find((testCase) => testCase.id === material.liveTestCaseId);
+    if (liveCase) return liveCase.input;
+  }
   if (question.materials.trim()) return question.materials;
   return material?.manifest.testCases[0]?.input ?? null;
 }

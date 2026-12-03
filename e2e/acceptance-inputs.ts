@@ -44,6 +44,26 @@ export const SUBMISSION_TEXT = [
   "rebuild executive coverage (account lead).",
 ].join(" ");
 
+/**
+ * A Question the journey creates through the Admin UI with no `questions/<key>/`
+ * directory: a Conversation whose harness prompt, Materials and Reference
+ * Conversation are configured entirely in the workbench, then validated and taken.
+ */
+export const CREATED_QUESTION = {
+  title: "Acceptance created conversation",
+  /** The slug the Question Log derives from the title. */
+  key: "acceptance-created-conversation",
+  statement: "Use the account notes the agent receives to state the renewal risk in one line.",
+  materials:
+    "Northwind Traders account notes: the renewal is due on 31 January; the contract is not registered in the customer's procurement workflow.",
+  systemPrompt:
+    "You are an account-brief writer.\nQuestion context: {{questionContext}}\nAccount notes: {{materials}}\nAnswer in one sentence.",
+  referenceTurnInput: "State the renewal risk in one sentence.",
+  referenceSubmission:
+    "The renewal is at risk before 31 January because the contract is not registered in the customer's procurement workflow.",
+  replyMarker: "Created-question agent reply",
+} as const;
+
 /** The file attached to the Submission (scanned by the deterministic test scanner). */
 export const SUBMISSION_ATTACHMENT = {
   name: "northwind-renewal-brief.md",

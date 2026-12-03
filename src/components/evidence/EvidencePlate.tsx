@@ -115,6 +115,25 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <dd className="kv-val font-mono text-[12px]">{evidence.liveTestCaseId ?? "—"}</dd>
           </div>
           <div className="kv-row">
+            <dt className="kv-key">Effective prompt</dt>
+            <dd className="kv-val">
+              {evidence.effectivePrompt ? (
+                <details>
+                  <summary className="cursor-pointer font-mono text-[11.5px] text-muted">
+                    {evidence.effectivePrompt.length > 72
+                      ? `${evidence.effectivePrompt.slice(0, 72)}…`
+                      : evidence.effectivePrompt}
+                  </summary>
+                  <pre className="mono-block mt-1.5 max-h-[160px] scroll-thin whitespace-pre-wrap">
+                    {evidence.effectivePrompt}
+                  </pre>
+                </details>
+              ) : (
+                "— (the examinee's prompt is the system role)"
+              )}
+            </dd>
+          </div>
+          <div className="kv-row">
             <dt className="kv-key">Config hash</dt>
             <dd className="kv-val">
               <span className="font-mono text-[11px]" title={evidence.configHash}>

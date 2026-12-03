@@ -315,12 +315,18 @@ function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQu
 
 async function loadLatestConfigurationRow(
   executor: Executor,
+  organizationId: number,
   questionId: number,
 ): Promise<QuestionConfigurationRow | null> {
   const rows = await executor
     .select()
     .from(questionConfigurations)
-    .where(eq(questionConfigurations.questionId, questionId))
+    .where(
+      and(
+        eq(questionConfigurations.organizationId, organizationId),
+        eq(questionConfigurations.questionId, questionId),
+      ),
+    )
     .orderBy(desc(questionConfigurations.version))
     .limit(1);
   return rows[0] ?? null;
@@ -369,7 +375,7 @@ async function questionRowToRecord(
   const fields = await loadFields(row.id);
   const options = await loadOptions(row.id);
   const type = row.type as QuestionType;
-  const configurationRow = await loadLatestConfigurationRow(getDb(), row.id);
+  const configurationRow = await loadLatestConfigurationRow(getDb(), row.organizationId, row.id);
   const configuration = configurationRow
     ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot).configuration
     : null;
@@ -678,7 +684,7 @@ export async function createQuestion(
   const configuration =
     input.type === "multiple_choice"
       ? null
-      : (input.configuration ?? defaultConfigurationFor(input.type, input.fields));
+      : (input.configuration ?? defaultConfigurationFor(input.type));
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   const maxAttempts = clampMaxAttempts(input.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
@@ -767,8 +773,8 @@ export async function updateQuestion(
     type === "multiple_choice"
       ? null
       : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
-        ? defaultConfigurationFor(type, fields)
-        : suppliedConfiguration ?? defaultConfigurationFor(type, fields);
+        ? defaultConfigurationFor(type)
+        : suppliedConfiguration ?? defaultConfigurationFor(type);
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);

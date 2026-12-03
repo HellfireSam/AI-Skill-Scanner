@@ -13,7 +13,14 @@ import { clampRepeatCount } from "../../repeat-count";
 import type { AgentRunEvidence } from "../types";
 import { decodeAgentRuns } from "../turn-evidence";
 import { SessionEngineError } from "../types";
+import type { DeveloperMaterial } from "../../types";
 import type { QuestionStrategy } from "./types";
+
+/** The Test Case the operator marked as the live run (falls back to the first). */
+function liveTestCaseOf(material: DeveloperMaterial) {
+  const live = material.liveTestCaseId;
+  return material.manifest.testCases.find((testCase) => testCase.id === live) ?? material.manifest.testCases[0];
+}
 
 export const openEndedStrategy: QuestionStrategy = {
   type: "open_ended",
@@ -34,7 +41,7 @@ export const openEndedStrategy: QuestionStrategy = {
     if (prompt.length < 10) {
       throw new SessionEngineError("INVALID_INPUT", "Write a prompt of at least 10 characters before submitting.");
     }
-    const testCase = material.manifest.testCases[0];
+    const testCase = liveTestCaseOf(material);
     if (!testCase) {
       throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
     }
@@ -61,7 +68,7 @@ export const openEndedStrategy: QuestionStrategy = {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
     }
-    const testCase = material.manifest.testCases[0];
+    const testCase = liveTestCaseOf(material);
     if (!testCase) {
       throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
     }

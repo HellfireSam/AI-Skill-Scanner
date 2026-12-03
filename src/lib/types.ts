@@ -417,6 +417,8 @@ export interface DeveloperMaterial {
   materialHash: string;
   dir: string;
   judgePath: string;
+  /** The live-run Test Case (Open-Ended) or the Reference Conversation marker. */
+  liveTestCaseId: string | null;
   /** Conversation only: the Reference Conversation replayed during Validation. */
   goldenScript: ConversationGoldenScript | null;
 }

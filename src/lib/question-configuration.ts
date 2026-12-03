@@ -38,8 +38,6 @@ export const CONVERSATION_TEMPLATE_VARIABLES = ["questionContext", "materials"] 
 
 export interface ConfigurationContext {
   type: QuestionType;
-  /** Rubric field keys become the derived `supportedFields`; supplied at build time. */
-  fields: RubricField[];
   /** Deployment allowlist; a saved model must be on it. */
   approvedModels?: string[];
   /** Default model for a new harness. */
@@ -60,13 +58,12 @@ export const DEFAULT_EXECUTION_BUDGET_MS = 15_000;
 const DEFAULT_HARNESS_MODEL = { temperature: 0, maxTokens: 1200 };
 
 function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
-  const reasoningDefault = "low";
   const model: HarnessModel = {
     id: modelId,
     temperature: DEFAULT_HARNESS_MODEL.temperature,
     maxTokens: DEFAULT_HARNESS_MODEL.maxTokens,
+    reasoningEffort: "low",
   };
-  if (reasoningDefault) model.reasoningEffort = reasoningDefault;
   const limits: HarnessLimits = {
     maxTurns: HARNESS_LIMIT_DEFAULTS.maxTurns,
     maxTokensPerTurn: model.maxTokens,
@@ -105,7 +102,7 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
     },
     budgets: { tokenBudget: DEFAULT_TOKEN_BUDGET, executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
     materials: "",
-    testCases: context.type === "open_ended" ? [] : [],
+    testCases: [],
     referenceConversation: null,
   };
 }
@@ -113,10 +110,9 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
 /** The default configuration for a Question Type, used by creation and type changes. */
 export function defaultConfigurationFor(
   type: QuestionType,
-  fields: RubricField[] = [],
   options: { defaultModel?: string } = {},
 ): QuestionConfigurationDocument | null {
-  return defaultQuestionConfiguration({ type, fields, defaultModel: options.defaultModel });
+  return defaultQuestionConfiguration({ type, defaultModel: options.defaultModel });
 }
 
 // ---------------------------------------------------------------------------
@@ -530,6 +526,12 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
     materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge"),
     dir: `questions/${questionKey}`,
     judgePath: customJudge?.path ?? "",
+    liveTestCaseId:
+      type === "open_ended"
+        ? (liveTestCase(configuration)?.id ?? null)
+        : type === "conversation"
+          ? "reference-conversation"
+          : null,
     goldenScript:
       type === "conversation" ? referenceConversationToScript(configuration.referenceConversation, version) : null,
   };

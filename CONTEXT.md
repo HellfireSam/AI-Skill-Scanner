@@ -251,7 +251,7 @@ The read-only view of a deployment's operational settings — provider, approved
 _Avoid_: environment page, admin settings
 
 **Operator Console**:
-The per-Question workbench, Configuration Register and Platform Record, available only when the deployment enables the operator flag; they are operator powers, not something a customer-Organization Admin inherits with the role.
+The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, Employees, evidence) stays available to the role.
 _Avoid_: admin panel, back office
 
 **Examinee View**:

@@ -24,6 +24,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import {
+  buildDeveloperMaterial,
+  defaultQuestionConfiguration,
+  deriveTemplateVariables,
+} from "../src/lib/question-configuration";
 import { createFixtureProvider, loadFixtureBundle, recordProvider } from "../src/lib/provider";
 import type { FixtureBundle, Provider, ProviderEvent } from "../src/lib/provider";
 import { SEED_FUNCTIONS, SEED_QUESTIONS } from "../src/lib/seed-content";
@@ -32,6 +37,7 @@ import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
 import {
   ADMIN_PREVIEW_TURNS,
   CONVERSATION_KEY,
+  CREATED_QUESTION,
   EMPLOYEE_TURNS,
   FIXTURE_REPLY_MARKER,
 } from "../e2e/acceptance-inputs";
@@ -71,6 +77,72 @@ export function validationFlow(material: DeveloperMaterial): AcceptanceTurn[] {
     input: turn.input,
     parent: index === 0 ? null : index - 1,
   }));
+}
+
+/**
+ * The Question the journey creates through the Admin UI, resolved with the same
+ * defaults the workbench save uses. The browser types exactly these values, so the
+ * provider request it makes during validation matches the recorded exchange.
+ */
+function createdQuestionScenario(): { question: QuestionRecord; material: DeveloperMaterial } {
+  const configuration = defaultQuestionConfiguration({ type: "conversation" });
+  if (!configuration) throw new Error("A Conversation must have a default configuration.");
+  configuration.harness.systemPrompt = CREATED_QUESTION.systemPrompt;
+  configuration.harness.templateVariables = deriveTemplateVariables(CREATED_QUESTION.systemPrompt);
+  configuration.materials = CREATED_QUESTION.materials;
+  configuration.referenceConversation = {
+    turns: [{ input: CREATED_QUESTION.referenceTurnInput }],
+    submission: CREATED_QUESTION.referenceSubmission,
+  };
+  const material = buildDeveloperMaterial({
+    questionKey: CREATED_QUESTION.key,
+    type: "conversation",
+    fields: [],
+    configuration,
+    version: 1,
+    customJudge: null,
+  });
+  const question: QuestionRecord = {
+    id: 0,
+    key: CREATED_QUESTION.key,
+    functionId: 0,
+    functionSlug: "sales",
+    functionName: "Sales",
+    title: CREATED_QUESTION.title,
+    type: "conversation",
+    statement: CREATED_QUESTION.statement,
+    materials: CREATED_QUESTION.materials,
+    desiredAnswer: "",
+    timeLimitSeconds: 900,
+    nRuns: 1,
+    dimensionWeights: EMPTY_WEIGHTS,
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
+    maxAttempts: 1,
+    attemptAggregation: "highest",
+    configHash: "",
+    archived: false,
+    createdAt: "",
+    updatedAt: "",
+    fields: [],
+    options: [],
+    configuration,
+    configurationVersion: 1,
+    material,
+  };
+  return { question, material };
+}
+
+/** The created Question's Reference Conversation validation replay. */
+async function driveCreatedQuestionFlow(provider: Provider): Promise<Map<number, string>> {
+  const { question, material } = createdQuestionScenario();
+  const run = await defaultConversationAgentRunner({
+    question,
+    material,
+    messages: [{ role: "user", content: CREATED_QUESTION.referenceTurnInput }],
+    turnIndex: 0,
+    provider,
+  });
+  return new Map([[0, run.agentOutput]]);
 }
 
 /** The developer-owned material the acceptance Question runs with, or a clear error. */
@@ -228,6 +300,7 @@ export async function recordAcceptanceFixtures(
   for (const flow of allFlows(material)) {
     await driveFlow(recorder.provider, flow);
   }
+  await driveCreatedQuestionFlow(recorder.provider);
   const bundle: FixtureBundle = recorder.bundle();
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   fs.writeFileSync(targetPath, `${JSON.stringify(bundle, null, 2)}\n`, "utf8");
@@ -262,6 +335,18 @@ export async function verifyAcceptanceFixtures(
       }
       turns += 1;
     }
+  }
+  const createdOutputs = await driveCreatedQuestionFlow(provider).catch((error: unknown) => {
+    throw new Error(
+      `The committed acceptance fixtures do not cover the created Question ` +
+        `(re-record with \`npm run fixtures:acceptance\`): ${(error as Error).message}`,
+    );
+  });
+  for (const output of createdOutputs.values()) {
+    if (!output.startsWith(FIXTURE_REPLY_MARKER)) {
+      throw new Error("The created Question replay did not come from a recorded acceptance exchange.");
+    }
+    turns += 1;
   }
   return { exchanges: bundle.exchanges.length, turns };
 }

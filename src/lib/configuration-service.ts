@@ -31,7 +31,6 @@ import type {
   DeveloperMaterial,
   QuestionConfigurationDocument,
   QuestionRecord,
-  Readiness,
   ValidationRecord,
 } from "./types";
 
@@ -107,9 +106,9 @@ function resolveConfigurationDocument(
   if (shell.type === "multiple_choice") return null;
   // A type change clears incompatible configuration behind the confirmation the
   // UI shows: restored defaults are the only honest state for the new type.
-  if (shell.type !== question.type) return defaultConfigurationFor(shell.type, shell.fields);
+  if (shell.type !== question.type) return defaultConfigurationFor(shell.type);
   const candidate = raw ?? question.configuration;
-  const normalised = normaliseQuestionConfiguration(candidate, { type: shell.type, fields: shell.fields });
+  const normalised = normaliseQuestionConfiguration(candidate, { type: shell.type });
   if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
   return normalised.value;
 }
@@ -153,29 +152,28 @@ export async function rollbackQuestionConfiguration(
   const target = versions.find((entry) => entry.version === version);
   if (!target) throw new ConfigurationSaveError("VERSION_NOT_FOUND", `Configuration version ${version} not found.`);
   const snapshot = target.snapshot;
+  let configuration = snapshot.configuration;
+  if (configuration) {
+    const normalised = normaliseQuestionConfiguration(configuration, { type: snapshot.shell.type });
+    if (!normalised.ok) {
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        `Configuration version ${version} is no longer valid: ${normalised.error}`,
+      );
+    }
+    configuration = normalised.value;
+  }
+  const { options: shellOptions, ...shellRest } = snapshot.shell;
   const restored = await updateQuestion(
     organizationId,
     question.key,
     {
       functionId: question.functionId,
       title: question.title,
-      type: snapshot.shell.type,
-      statement: snapshot.shell.statement,
-      materials: snapshot.shell.materials,
       desiredAnswer: question.desiredAnswer,
-      timeLimitSeconds: snapshot.shell.timeLimitSeconds,
-      nRuns: snapshot.shell.nRuns,
-      dimensionWeights: snapshot.shell.dimensionWeights,
-      capabilities: snapshot.shell.capabilities,
-      maxAttempts: snapshot.shell.maxAttempts,
-      attemptAggregation: snapshot.shell.attemptAggregation,
-      fields: snapshot.shell.fields,
-      options: snapshot.shell.options.map((option) => ({
-        label: option.label,
-        text: option.text,
-        isCorrect: option.isCorrect,
-      })),
-      configuration: snapshot.configuration,
+      ...shellRest,
+      options: shellOptions.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+      configuration,
     },
     { actor, forceVersion: true },
   );
@@ -225,7 +223,7 @@ export interface ConfigurationWorkbench {
     configuration: QuestionConfigurationDocument | null;
     configurationVersion: number | null;
   };
-  readiness: Readiness;
+  readiness: { status: "ready" | "not_ready"; reason: string; hasMaterial: boolean };
   validation: ValidationRecord | null;
   latestRun: ValidationRecord | null;
   previousValidation: ValidationRecord | null;
@@ -272,7 +270,10 @@ export async function buildConfigurationWorkbench(
       configuration: question.configuration,
       configurationVersion: question.configurationVersion,
     },
-    readiness: checkReadiness(question, validation),
+    readiness: (() => {
+      const readiness = checkReadiness(question, validation);
+      return { status: readiness.status, reason: readiness.reason, hasMaterial: readiness.material !== null };
+    })(),
     validation,
     latestRun,
     previousValidation,

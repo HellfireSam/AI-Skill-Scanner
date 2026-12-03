@@ -7,7 +7,6 @@ import { buildConfigurationWorkbench } from "@/lib/configuration-service";
 import { shortHash } from "@/lib/hash";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ConfigurationHistory } from "@/components/config/ConfigurationHistory";
-import { DangerZone } from "@/components/config/DangerZone";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 
@@ -32,10 +31,10 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
     countAttempts(organizationId, workbench.question.id),
   ]);
   const { question, readiness, validation, latestRun, previousValidation } = workbench;
-  const structuralOk = question.type === "multiple_choice" ? false : Boolean(readiness.material);
+  const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const currentVersion = workbench.versions.find((version) => version.current) ?? null;
-  const certKey = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
+  const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
 
   return (
     <div>
@@ -80,16 +79,22 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-8">
+        <div className="order-2 min-w-0 xl:order-1 xl:col-span-8">
           <ConfigEditor
-            key={certKey}
+            key={workbenchRevision}
             workbench={workbench}
             functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
             approvedModels={approvedAgentModels()}
+            attempts={attempts}
           />
         </div>
 
-        <aside className="min-w-0 space-y-6 xl:col-span-4">
+        <aside className="order-1 min-w-0 lg:mb-2 xl:order-2 xl:col-span-4">
+          <details open className="space-y-6">
+            <summary className="cursor-pointer pb-2 font-mono text-[11px] uppercase tracking-[0.09em] text-muted xl:hidden">
+              Instrument status and execution certificate
+            </summary>
+            <div className="space-y-6">
           <ValidatePanel
             questionKey={question.key}
             questionType={question.type}
@@ -157,12 +162,8 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           </section>
 
           <ConfigurationHistory questionKey={question.key} versions={workbench.versions} />
-
-          <div className="group-head mt-2">
-            <span className="group-label">Lifecycle</span>
-            <span className="group-rule" />
-          </div>
-          <DangerZone questionKey={question.key} archived={question.archived} attempts={attempts} />
+            </div>
+          </details>
         </aside>
       </div>
     </div>

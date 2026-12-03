@@ -152,8 +152,10 @@ async function testRegister(): Promise<void> {
   );
   const conversation = byKey.get("sales-northwind-client-brief");
   assert(
-    conversation?.testCases.count === 3 && conversation?.testCases.liveLabel === "Reference Conversation",
-    "the Conversation row counts the Reference Conversation Turns",
+    conversation?.testCases.count === 0 &&
+      conversation?.referenceConversation?.turnCount === 3 &&
+      conversation?.testCases.liveLabel === "Reference Conversation",
+    "the Conversation row counts the Reference Conversation Turns, not Test Cases",
   );
   const operations = byKey.get("operations-supplier-escalation-summary");
   assert(operations?.readiness.status === "not_ready", "an unconfigured Question is Not Ready in the register");

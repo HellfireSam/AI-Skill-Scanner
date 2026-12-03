@@ -142,7 +142,6 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       { name: "ARTIFACT_URL_SECRET", purpose: "Signs short-lived Artifact download URLs", configured: configured(env.ARTIFACT_URL_SECRET) },
       { name: "S3_ACCESS_KEY_ID", purpose: "Object-storage access key", configured: configured(env.S3_ACCESS_KEY_ID) },
       { name: "S3_SECRET_ACCESS_KEY", purpose: "Object-storage signing secret", configured: configured(env.S3_SECRET_ACCESS_KEY) },
-      { name: "CLAMAV_HOST", purpose: "Malware scanner endpoint", configured: configured(env.CLAMAV_HOST) },
     ],
   };
 }
