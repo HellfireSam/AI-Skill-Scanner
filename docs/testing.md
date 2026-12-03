@@ -10,7 +10,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
-| **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | Phase 3 |
+| **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15) |
 
 ## G1 — unit baseline
@@ -570,9 +570,58 @@ Auth.js cookie, no provider key, network, Python or sleeping):
 The suite needs Postgres but no provider key, network or Python. The G4 HTTP-boundary
 suite extends this seam with CSRF, rate limiting and per-route checks (#25).
 
+## G5 — Playwright acceptance journey
+
+```bash
+npm run test:e2e
+```
+
+One Playwright journey (`e2e/pilot.spec.ts`) over the real compose stack in **fixture
+mode** — no provider key, public network or token spend. The stack must be up, healthy
+and seeded first; CI does exactly this in the G5 job:
+
+```bash
+PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
+  docker compose -f infra/compose.yml up -d --build
+docker compose -f infra/compose.yml --profile demo run --rm seed
+npm run test:e2e:install   # once: Chromium
+npm run test:e2e
+```
+
+The journey covers:
+
+- **admin login** and a persisted **Preview Run** of the seeded Conversation (streamed
+  harness replies, `Preview · not recorded as an Attempt`), exercising the same Examinee
+  View an employee uses;
+- an **admin configuration edit** (time limit) that changes the config hash and drops the
+  Question out of **Ready** with the reason shown in the Config View;
+- an **employee account created through the bounded invite flow** (admin creates the
+  account, the invite link is redeemed out of band, then login) and the **Ready list**;
+- a **not-Ready Question being unavailable**: absent from the Ready list and refused by
+  direct link while the gate is stale;
+- the **admin Golden Script replay** (queued `validation.run` job through the same harness
+  as live Turns) settling `passed` and restoring **Ready**;
+- the **Conversation**: start, streamed replies, a branch by editing an earlier Turn
+  (retained sibling, moved active path, `Branched`/`Active path` shown), then continuing on
+  the active path only;
+- an **attachment upload** through the scanned Artifact pipeline and a **text-plus-files
+  Submission**, then finish;
+- the stored **awaiting-assessment Attempt** (no fabricated score) in the employee's own
+  history and read-only Evidence Plate;
+- the admin **evidence view** of the same Attempt, with the Submission text and attachment.
+
+**Provider fixtures.** The Standard harness and the Golden Script replay resolve recorded
+provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the
+provider-neutral request hash. `scripts/acceptance-fixtures.ts` owns the journey flows and
+the production Conversation runner (`defaultConversationAgentRunner`) with the recorded provider injected; `npm run test:acceptance-fixtures` proves the
+committed bundle still covers every Turn (offline — no stack, database or Python) and
+`npm run fixtures:acceptance` re-records it deterministically after a journey, Harness
+Profile or Golden Script change. That contract is part of the quality job, so a stale
+fixture fails fast instead of only in the slower acceptance job.
+
 ## Containers
 
-A second CI job builds the pilot image and validates the compose file:
+A separate CI job builds the pilot image and validates the compose file:
 
 ```bash
 docker compose -f infra/compose.yml config > /dev/null
@@ -583,20 +632,28 @@ See [deployment.md](./deployment.md) for the stack, health checks and secrets.
 
 ## CI
 
-CI (`.github/workflows/ci.yml`) runs two jobs.
+CI (`.github/workflows/ci.yml`) runs three jobs.
 
 **Quality** — against a Postgres 16 service container:
 
 ```
-npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
-      → test:provider → build → db:migrate → test:boot → test:db → test:persistence
-      → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
-      → test:submission → test:policy → test:analytics → test:evidence → test:workspace
-      → test:queue → test:auth → test:security → test:judge
+npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
+      → G2 test:parity → test:config → test:provider → G5 test:acceptance-fixtures
+      → build → db:migrate → test:boot → test:db → test:persistence
+      → G3 test:engine → test:engine-parity → test:conversation → test:storage
+      → test:transcript → test:submission → test:policy → test:analytics
+      → test:evidence → test:validation → test:queue → test:auth → test:workspace
+      → G4 test:security → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
 whole stack up with `docker compose up -d --build`, waits for the web and worker health
 endpoints, and tears it down.
 
-No provider key or live model call is involved. G1, G2, G3, G4 and G6 run in CI; G5 joins with the acceptance ticket (#26); see the plan.
+**G5 Playwright acceptance** — installs Chromium, brings the compose stack up in fixture mode,
+waits for web and worker health, seeds the offline demo dataset with
+`docker compose --profile demo run --rm seed`, runs `npm run test:e2e`, uploads failure traces
+and tears the stack down.
+
+No provider key or live model call is involved anywhere: G1, G2, G3, G4, G5 and G6 all run in
+CI. See the plan for what each gate proves.

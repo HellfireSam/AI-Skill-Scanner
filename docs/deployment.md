@@ -28,6 +28,23 @@ npm run seed                                         # demo data (host, once)
 docker compose -f infra/compose.yml logs -f worker   # structured JSON logs
 ```
 
+### Offline acceptance / demo stack (no provider key)
+
+The G5 acceptance journey — and any offline demo — runs the same stack with the provider
+adapter in **fixture mode**, replaying committed exchanges from `data/provider-fixtures/`:
+
+```bash
+PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
+  docker compose -f infra/compose.yml up -d --build
+docker compose -f infra/compose.yml --profile demo run --rm seed   # offline demo dataset
+npm run test:e2e:install                                         # once: Chromium
+npm run test:e2e                                                 # the G5 journey
+```
+
+The `seed` service is behind the `demo` profile because a pilot deployment seeds its own
+data; `run --rm seed` rebuilds the demo Organization and exits. Fixture mode makes no model
+call and spends no tokens, so the stack needs no `LLM_API_KEY`.
+
 The demo can also run without containers, against host Postgres:
 
 ```bash
@@ -253,8 +270,10 @@ producer path has been load-tested.
 
 ## CI
 
-`.github/workflows/ci.yml` runs typecheck, lint, the G1/G2 gates, the production
-build, the Postgres persistence suites, the queue integration test and the
-provider contract tests, then a second job that builds the image, boots this
-compose stack, waits for the web (`/api/health`) and worker (`/health`) probes and
-tears it down. Nothing needs a provider key or the public network.
+`.github/workflows/ci.yml` runs typecheck, lint, G1/G2, the production build, the
+Postgres persistence suites, the queue integration test and the provider contract
+tests. A dedicated **container-image job** builds the image, boots this compose
+stack, waits for the web (`/api/health`) and worker (`/health`) probes and tears it
+down. A separate **G5 acceptance job** boots the stack in fixture mode, seeds the
+offline demo, runs the Playwright journey (`e2e/`) and uploads failure traces.
+Nothing needs a provider key or the public network.

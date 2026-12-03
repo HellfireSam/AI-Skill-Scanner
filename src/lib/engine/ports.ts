@@ -9,6 +9,7 @@
  */
 
 import type { AgentRunResult } from "../harness";
+import type { Provider } from "../provider";
 import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
 import type { JudgeJobData } from "../queue/judge";
@@ -38,6 +39,12 @@ export interface ConversationAgentRunnerArgs {
   messages: { role: "user" | "assistant"; content: string }[];
   /** Zero-based Turn index within the Session (including displaced Turns). */
   turnIndex: number;
+  /**
+   * Injectable provider so the offline acceptance-fixture contract can drive the
+   * production Conversation runner against recorded exchanges. Production leaves
+   * it unset and the adapter is created from configuration.
+   */
+  provider?: Provider;
 }
 
 /**

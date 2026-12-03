@@ -1,0 +1,264 @@
+/**
+ * The G5 acceptance journey's provider-fixture contract.
+ *
+ * The Playwright run drives a real Conversation through the compose stack with
+ * `PFE_PROVIDER_MODE=fixture`: no provider key, no network and no token spend. The
+ * provider adapter replays committed exchanges keyed by a hash of the exact
+ * provider-neutral request, so every Turn the browser sends must be recorded.
+ *
+ * This module owns:
+ * - the Turn flows (with their parent links, so branch edits replay the same
+ *   active-path history the engine builds);
+ * - `driveFlow`, which runs each Turn through the **production**
+ *   `defaultConversationAgentRunner` — the same call the Conversation strategy
+ *   makes — with the recorded provider injected;
+ * - `recordAcceptanceFixtures` (offline, deterministic stub -> committed bundle);
+ * - `verifyAcceptanceFixtures` (offline contract: every journey Turn resolves).
+ *
+ * `npm run fixtures:acceptance` records; `npm run test:acceptance-fixtures`
+ * verifies. Re-record whenever the journey inputs or the Conversation Question's
+ * Harness Profile change.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
+import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import { createFixtureProvider, loadFixtureBundle, recordProvider } from "../src/lib/provider";
+import type { FixtureBundle, Provider, ProviderEvent } from "../src/lib/provider";
+import { SEED_FUNCTIONS, SEED_QUESTIONS } from "../src/lib/seed-content";
+import { EMPTY_WEIGHTS } from "../src/lib/types";
+import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
+import {
+  ADMIN_PREVIEW_TURNS,
+  CONVERSATION_KEY,
+  EMPLOYEE_TURNS,
+  FIXTURE_REPLY_MARKER,
+} from "../e2e/acceptance-inputs";
+
+/** One provider request in a journey flow; `parent` links it into the active path. */
+export interface AcceptanceTurn {
+  input: string;
+  /** Index of the Turn this one replies under (like `parentTurnId`), or `null` for a new root. */
+  parent: number | null;
+}
+
+/** The fixture bundle every journey Turn must resolve against. */
+export const ACCEPTANCE_FIXTURES_PATH = path.join("data", "provider-fixtures", "acceptance.json");
+
+/** Admin Preview Run flow: two linear Turns; the Session is never an Attempt. */
+export const ADMIN_PREVIEW_FLOW: AcceptanceTurn[] = [
+  { input: ADMIN_PREVIEW_TURNS[0], parent: null },
+  { input: ADMIN_PREVIEW_TURNS[1], parent: 0 },
+];
+
+/**
+ * Employee Conversation flow: Turn 1 -> Turn 2, then an edit of Turn 1 (a new
+ * sibling root, parent `null`) and Turn 3 continuing from the edited path. This is
+ * exactly the branching sequence the Playwright journey performs.
+ */
+export const EMPLOYEE_FLOW: AcceptanceTurn[] = [
+  { input: EMPLOYEE_TURNS.first, parent: null },
+  { input: EMPLOYEE_TURNS.second, parent: 0 },
+  { input: EMPLOYEE_TURNS.editedFirst, parent: null },
+  { input: EMPLOYEE_TURNS.third, parent: 2 },
+];
+
+/** The Golden Script validation replay, as a linear chain of parent-linked Turns. */
+export function validationFlow(material: DeveloperMaterial): AcceptanceTurn[] {
+  const turns = material.goldenScript?.turns ?? [];
+  return turns.map((turn, index) => ({
+    input: turn.input,
+    parent: index === 0 ? null : index - 1,
+  }));
+}
+
+/** The developer-owned material the acceptance Question runs with, or a clear error. */
+function acceptanceMaterial(): DeveloperMaterial {
+  const { material, error } = loadDeveloperMaterial(CONVERSATION_KEY);
+  if (!material) throw new Error(`The acceptance Question has no developer material: ${error ?? "missing"}`);
+  return material;
+}
+
+/**
+ * The seeded Conversation Question as the production runner sees it. Only the
+ * fields the Conversation harness reads are meaningful (statement, materials,
+ * type); the rest mirror the seed record.
+ */
+function acceptanceQuestion(): QuestionRecord {
+  const seed = SEED_QUESTIONS.find((question) => question.key === CONVERSATION_KEY);
+  if (!seed) throw new Error(`The acceptance Question ${CONVERSATION_KEY} is not in the seed content.`);
+  const fn = SEED_FUNCTIONS.find((entry) => entry.slug === seed.functionSlug);
+  return {
+    id: 0,
+    key: seed.key,
+    functionId: 0,
+    functionSlug: seed.functionSlug,
+    functionName: fn?.name ?? seed.functionSlug,
+    title: seed.title,
+    type: seed.type,
+    statement: seed.statement,
+    // The seed authors no materials, so the harness falls back to the developer
+    // Test Case input — exactly the fallback `defaultConversationAgentRunner` uses.
+    materials: "",
+    desiredAnswer: seed.desiredAnswer,
+    timeLimitSeconds: seed.timeLimitSeconds,
+    nRuns: seed.nRuns ?? 1,
+    dimensionWeights: seed.dimensionWeights ?? EMPTY_WEIGHTS,
+    capabilities: seed.capabilities ?? {
+      filesIn: false,
+      imagesIn: false,
+      filesOut: false,
+      skills: [],
+      branching: false,
+    },
+    maxAttempts: 1,
+    attemptAggregation: "highest",
+    configHash: "",
+    archived: false,
+    createdAt: "",
+    updatedAt: "",
+    fields: [],
+    options: [],
+  };
+}
+
+/** The active-path chat history that precedes a Turn, from its parent links. */
+function historyFor(turns: AcceptanceTurn[], index: number, outputs: Map<number, string>) {
+  const chain: number[] = [];
+  let cursor = turns[index].parent;
+  while (cursor !== null) {
+    chain.unshift(cursor);
+    cursor = turns[cursor].parent;
+  }
+  const history: { role: "user" | "assistant"; content: string }[] = [];
+  for (const turnIndex of chain) {
+    const output = outputs.get(turnIndex);
+    if (output === undefined) throw new Error(`Turn ${turnIndex} has no recorded output.`);
+    history.push({ role: "user", content: turns[turnIndex].input });
+    history.push({ role: "assistant", content: output });
+  }
+  return history;
+}
+
+/**
+ * Runs every Turn in a flow through the production Conversation runner (with the
+ * injected provider), building the same messages the Conversation strategy sends.
+ * Used both to record the fixtures and to prove they replay.
+ */
+export async function driveFlow(provider: Provider, turns: AcceptanceTurn[]): Promise<Map<number, string>> {
+  const question = acceptanceQuestion();
+  const material = acceptanceMaterial();
+  const outputs = new Map<number, string>();
+  for (const [index, turn] of turns.entries()) {
+    const run = await defaultConversationAgentRunner({
+      question,
+      material,
+      messages: [...historyFor(turns, index, outputs), { role: "user", content: turn.input }],
+      turnIndex: index,
+      provider,
+    });
+    outputs.set(index, run.agentOutput);
+  }
+  return outputs;
+}
+
+function approximateTokens(text: string): number {
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+/** A deterministic offline stand-in for the provider, used only while recording. */
+export function createAcceptanceStub(): Provider {
+  const replyFor = (request: { messages: { role: string; content: unknown }[] }): string => {
+    const lastUser = [...request.messages].reverse().find((message) => message.role === "user");
+    const text = typeof lastUser?.content === "string" ? lastUser.content : "";
+    return (
+      `${FIXTURE_REPLY_MARKER}: ${text} ` +
+      "The account notes are the only source here — I have kept confirmed facts separate from inference and " +
+      "called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+    );
+  };
+  return {
+    async *stream(request): AsyncGenerator<ProviderEvent> {
+      const output = replyFor(request);
+      const promptText = [
+        request.systemPrompt,
+        ...request.messages.map((message) =>
+          typeof message.content === "string" ? message.content : JSON.stringify(message.content),
+        ),
+      ].join("\n");
+      // Stream in a few chunks so the fixture exercises the streaming path rather
+      // than a single done event.
+      const chunkSize = Math.ceil(output.length / 3);
+      for (let offset = 0; offset < output.length; offset += chunkSize) {
+        yield { type: "token", text: output.slice(offset, offset + chunkSize) };
+      }
+      yield {
+        type: "done",
+        output,
+        usage: {
+          input: approximateTokens(promptText),
+          output: approximateTokens(output),
+          total: approximateTokens(promptText) + approximateTokens(output),
+        },
+        model: request.model ?? "deepseek-flash",
+        steps: 1,
+        finishReason: "stop",
+      };
+    },
+  };
+}
+
+function allFlows(material: DeveloperMaterial): AcceptanceTurn[][] {
+  return [ADMIN_PREVIEW_FLOW, EMPLOYEE_FLOW, validationFlow(material)];
+}
+
+/**
+ * Records the committed provider fixtures. Deterministic and offline: the stub
+ * replies are a pure function of the request, and the bundle order is fixed.
+ */
+export async function recordAcceptanceFixtures(
+  targetPath: string = path.resolve(process.cwd(), ACCEPTANCE_FIXTURES_PATH),
+): Promise<{ exchanges: number; path: string }> {
+  const material = acceptanceMaterial();
+  const recorder = recordProvider(createAcceptanceStub());
+  for (const flow of allFlows(material)) {
+    await driveFlow(recorder.provider, flow);
+  }
+  const bundle: FixtureBundle = recorder.bundle();
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs.writeFileSync(targetPath, `${JSON.stringify(bundle, null, 2)}\n`, "utf8");
+  return { exchanges: bundle.exchanges.length, path: targetPath };
+}
+
+/**
+ * Verifies the committed fixtures against the current journey and Harness Profile.
+ * Offline: no network, provider key, database or Python. Returns the Turn count
+ * replayed, or throws with the first Turn that no longer resolves.
+ */
+export async function verifyAcceptanceFixtures(
+  targetPath: string = path.resolve(process.cwd(), ACCEPTANCE_FIXTURES_PATH),
+): Promise<{ exchanges: number; turns: number }> {
+  const bundle = loadFixtureBundle(path.dirname(targetPath));
+  const material = acceptanceMaterial();
+  const provider = createFixtureProvider(bundle);
+  let turns = 0;
+  for (const flow of allFlows(material)) {
+    let outputs: Map<number, string>;
+    try {
+      outputs = await driveFlow(provider, flow);
+    } catch (error) {
+      throw new Error(
+        `The committed acceptance fixtures do not cover the current journey ` +
+          `(re-record with \`npm run fixtures:acceptance\`): ${(error as Error).message}`,
+      );
+    }
+    for (const [index, output] of outputs) {
+      if (!output.startsWith(FIXTURE_REPLY_MARKER)) {
+        throw new Error(`Replayed Turn ${index} did not come from a recorded acceptance exchange.`);
+      }
+      turns += 1;
+    }
+  }
+  return { exchanges: bundle.exchanges.length, turns };
+}

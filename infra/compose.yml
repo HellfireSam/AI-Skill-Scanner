@@ -8,6 +8,18 @@
 #
 #   docker compose -f infra/compose.yml up -d postgres
 #
+# Offline acceptance / demo mode (the G5 Playwright run, no provider key):
+#
+#   PFE_PROVIDER_MODE=fixture docker compose -f infra/compose.yml up -d --build
+#   docker compose -f infra/compose.yml --profile demo run --rm seed
+#   npm run test:e2e
+#
+# `PFE_PROVIDER_MODE=fixture` replays the committed bundles in
+# `data/provider-fixtures/`, so the Conversation journey makes no network call and
+# spends no tokens. The `seed` service is behind the `demo` profile because the
+# pilot deployment seeds its own data; `run --rm seed` rebuilds the offline demo
+# dataset and exits.
+#
 # Secrets are never baked into the image: `LLM_API_KEY` is read from the host
 # environment (or the platform secret store in deployment), and `.env.local` is
 # optional local configuration. The working-tree `LLM_API_KEY` is considered
@@ -34,9 +46,17 @@ x-app: &app
     AUTH_SECRET: ${AUTH_SECRET:-}
     AUTH_URL: ${AUTH_URL:-http://127.0.0.1:3100}
     APP_BASE_URL: ${APP_BASE_URL:-http://127.0.0.1:3100}
+    # Demo seed credentials (demo data only). The offline acceptance stack reads the
+    # same values in its Playwright journey.
+    SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@northstar-demo.com}
+    SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-northstar-admin}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
     LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
     LLM_API_KEY: ${LLM_API_KEY:-}
+    # `fixture` replays the committed provider bundles instead of calling a provider;
+    # the acceptance/demo stack runs this way (no key, no network, no token spend).
+    PFE_PROVIDER_MODE: ${PFE_PROVIDER_MODE:-live}
+    PROVIDER_FIXTURES_DIR: ${PROVIDER_FIXTURES_DIR:-data/provider-fixtures}
     # Artifact storage and scanning. Defaults keep the offline demo dependency-free;
     # production sets OBJECT_STORAGE=s3 plus the S3_* variables and MALWARE_SCANNER=clamav.
     OBJECT_STORAGE: ${OBJECT_STORAGE:-memory}
@@ -81,6 +101,19 @@ services:
     command: ["npm", "run", "db:migrate"]
     restart: "no"
 
+  # Offline demo/acceptance seeding. Not part of the pilot deployment (which seeds
+  # its own data), hence the profile. `run --rm seed` rebuilds the demo dataset.
+  seed:
+    <<: *app
+    command: ["npm", "run", "seed"]
+    profiles: ["demo"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   web:
     <<: *app
     command: ["./node_modules/.bin/tsx", "scripts/web.ts"]
@@ -101,6 +134,10 @@ services:
   worker:
     <<: *app
     command: ["./node_modules/.bin/tsx", "scripts/worker.ts"]
+    # Publish the worker health probe so the local acceptance run and the CI health
+    # wait can curl 127.0.0.1:3101/health from the host.
+    ports:
+      - "3101:3101"
     depends_on:
       postgres:
         condition: service_healthy

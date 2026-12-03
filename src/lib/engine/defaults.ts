@@ -36,5 +36,7 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
       questionContext: args.question.statement,
       materials,
     },
+    // Offline fixture replay injects the recorded provider; production reads config.
+    provider: args.provider,
   });
 };

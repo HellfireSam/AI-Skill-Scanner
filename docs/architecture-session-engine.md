@@ -1,6 +1,6 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. The Phase 2 strangler cutover is complete: the engine is the only path, the legacy single-turn surface is deleted, and the offline demo is produced through the engine. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018). Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
@@ -28,7 +28,7 @@
 | Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
 | Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume (one live Session per Question, resumed after reload/reconnect/deployment), take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations | **Built** — #24 |
 | Hardening: CSRF origin verification on every mutating route, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof and the one error contract — the G4 boundary suite | **Built** — #25 |
-| G5 acceptance run and pilot release | **Not built yet** — Phase 3 ticket #26 |
+| G5 acceptance run and pilot release | **Built (pilot cut)** — #26: one Playwright journey over the compose stack in fixture mode (admin preview, admin Golden Script replay/Ready gate, employee invite/login, Ready list, branching Conversation, upload, text-plus-files Submission, awaiting-assessment Attempt, admin evidence, not-Ready refusal); G1–G6 all run in CI |
 
 ## 1. What the architecture is
 

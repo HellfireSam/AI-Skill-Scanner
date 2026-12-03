@@ -12,6 +12,7 @@
     "seed": "tsx scripts/seed.ts",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
     "fixtures:validations": "tsx scripts/generate-validations.ts",
+    "fixtures:acceptance": "tsx scripts/record-acceptance-fixtures.ts",
     "doctor": "tsx scripts/doctor.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
@@ -47,6 +48,9 @@
     "test:legacy": "tsx scripts/test-legacy-guard.ts",
     "test:auth": "tsx scripts/test-auth.ts",
     "test:judge": "tsx scripts/test-judge.ts",
+    "test:acceptance-fixtures": "tsx scripts/test-acceptance-fixtures.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install --with-deps chromium",
     "judge:replay": "tsx scripts/replay-judge.ts"
   },
   "dependencies": {
@@ -61,6 +65,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",

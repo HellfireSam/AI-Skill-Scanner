@@ -1,0 +1,422 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "key": "b7a52939f6508e1449eb55d99e357ee5fe787eaa8a16fb5c71a8dbae61c2ba7d",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Summarise the three biggest renewal risks from the account notes."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. "
+        },
+        {
+          "type": "token",
+          "text": "The account notes are the only source here — I have kept confirmed facts separate from inference a"
+        },
+        {
+          "type": "token",
+          "text": "nd called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 559,
+            "output": 74,
+            "total": 633
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "c4fd7923441b05a637349faf15deffaae4b70dbaea6056de1b3d433d5fff56cc",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Summarise the three biggest renewal risks from the account notes."
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Which risk has the nearest deadline, and what should the account team do first?"
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Which risk has the nearest deadline, and what should the account team d"
+        },
+        {
+          "type": "token",
+          "text": "o first? The account notes are the only source here — I have kept confirmed facts separate from inferen"
+        },
+        {
+          "type": "token",
+          "text": "ce and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Which risk has the nearest deadline, and what should the account team do first? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 652,
+            "output": 77,
+            "total": 729
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "47eaf21315130f0fd3319bae25593690da427ed42a2641d34fe4b791c95a662d",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?"
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-prior"
+        },
+        {
+          "type": "token",
+          "text": "ity risks, and why? The account notes are the only source here — I have kept confirmed facts separate from i"
+        },
+        {
+          "type": "token",
+          "text": "nference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 566,
+            "output": 81,
+            "total": 647
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "f416de5faefb10781dcb6ba5845e4daff1e41aa25783e61a465aacfd278ae91e",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?"
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Turn that into a two-sentence executive summary, separating confirmed facts from inference."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Turn that into a two-sentence executive summary, separating confirmed facts"
+        },
+        {
+          "type": "token",
+          "text": " from inference. The account notes are the only source here — I have kept confirmed facts separate from inf"
+        },
+        {
+          "type": "token",
+          "text": "erence and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Turn that into a two-sentence executive summary, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 670,
+            "output": 80,
+            "total": 750
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "a01cebcb74ff1415d506805ec9a2293e2a207208b550bc5bb5db5244570db9e1",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?"
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priori"
+        },
+        {
+          "type": "token",
+          "text": "ty risks, and why? The account notes are the only source here — I have kept confirmed facts separate from in"
+        },
+        {
+          "type": "token",
+          "text": "ference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 566,
+            "output": 81,
+            "total": 647
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "7a050ab8674f29d0edbc797495d516996022da62f3d14e45ef9f9281c5066b6e",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?"
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Now give me three concrete next steps with an owner or a date for each."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Now give me three concrete next steps with an owner or a date for ea"
+        },
+        {
+          "type": "token",
+          "text": "ch. The account notes are the only source here — I have kept confirmed facts separate from inference"
+        },
+        {
+          "type": "token",
+          "text": " and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Now give me three concrete next steps with an owner or a date for each. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 665,
+            "output": 75,
+            "total": 740
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "ec1daac8e79553fbad1d6b4f885cc36bc8d91c813a2159f2e4ebd0c445b94313",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?"
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What ar"
+        },
+        {
+          "type": "token",
+          "text": "e the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts sep"
+        },
+        {
+          "type": "token",
+          "text": "arate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 576,
+            "output": 91,
+            "total": 667
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "045636021397a795ba097d666b5d63b1853a470bd43c6a380b34658ec9922592",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?"
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Turn that into a short executive summary for the account team, separating confirmed facts from inference."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confir"
+        },
+        {
+          "type": "token",
+          "text": "med facts from inference. The account notes are the only source here — I have kept confirmed facts separate from"
+        },
+        {
+          "type": "token",
+          "text": " inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 693,
+            "output": 84,
+            "total": 777
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    },
+    {
+      "key": "e0e15074171f855a1406757bbb4022bb542b5f4caa347b308f34987516758592",
+      "request": {
+        "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?"
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Turn that into a short executive summary for the account team, separating confirmed facts from inference."
+          },
+          {
+            "role": "assistant",
+            "content": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          },
+          {
+            "role": "user",
+            "content": "Now suggest three concrete next steps the account team should take before 31 January, each with an owner or a date."
+          }
+        ],
+        "model": "deepseek-flash",
+        "temperature": 0.2,
+        "maxTokens": 1200
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "Fixture Agent Under Test reply: Now suggest three concrete next steps the account team should take before 31 Januar"
+        },
+        {
+          "type": "token",
+          "text": "y, each with an owner or a date. The account notes are the only source here — I have kept confirmed facts separate "
+        },
+        {
+          "type": "token",
+          "text": "from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+        },
+        {
+          "type": "done",
+          "output": "Fixture Agent Under Test reply: Now suggest three concrete next steps the account team should take before 31 January, each with an owner or a date. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "usage": {
+            "input": 806,
+            "output": 86,
+            "total": 892
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
+    }
+  ]
+}

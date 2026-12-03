@@ -1,0 +1,232 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import {
+  acceptanceEmployeeEmail,
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
+  ADMIN_PREVIEW_TURNS,
+  CONVERSATION_KEY,
+  CONVERSATION_TITLE,
+  EMPLOYEE_FUNCTION,
+  EMPLOYEE_NAME,
+  EMPLOYEE_PASSWORD,
+  EMPLOYEE_TURNS,
+  FIXTURE_REPLY_MARKER,
+  SUBMISSION_ATTACHMENT,
+  SUBMISSION_TEXT,
+} from "./acceptance-inputs";
+
+/**
+ * G5 — the pilot acceptance run (issue #26).
+ *
+ * One journey over the real compose stack in fixture mode:
+ *
+ *   admin login → admin Preview Run of the Conversation
+ *   → admin configuration edit drops Ready
+ *   → employee account created by invite, signs in
+ *   → the not-Ready Conversation is absent from the Ready list and unavailable by direct link
+ *   → admin replays the Golden Script validation and Ready returns
+ *   → employee takes the Conversation: streamed replies, branching by editing an
+ *     earlier Turn, an attachment upload and a text-plus-files Submission, then finishes
+ *   → the Attempt is stored unscored ("awaiting assessment") with its evidence
+ *   → admin opens the stored Attempt's evidence.
+ *
+ * No provider key, public network or token spend: the Standard harness replays the
+ * committed `data/provider-fixtures/acceptance.json` bundle.
+ */
+
+async function signIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+async function sendConversationTurn(
+  page: Page,
+  input: string,
+  repliesAfter: number,
+  options: { expectStreamingState?: boolean } = {},
+): Promise<void> {
+  const composer = page.getByLabel("Your next Turn");
+  await expect(composer).toBeEnabled();
+  await composer.fill(input);
+  await page.getByRole("button", { name: "Send Turn" }).click();
+  if (options.expectStreamingState) {
+    // The surface shows the in-progress state while the Turn is being generated;
+    // the reply itself arrives over the SSE Event tail (ADR-0020).
+    await expect(page.getByText("Responding", { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(repliesAfter);
+}
+
+test("pilot acceptance: admin preview and Ready replay, employee Conversation and evidence", async ({ browser }) => {
+  // Two authenticated identities: the admin keeps working while the employee takes
+  // the Conversation, exactly as two real users would.
+  const baseURL = test.info().project.use.baseURL;
+  const adminContext = await browser.newContext({ baseURL });
+  const admin = await adminContext.newPage();
+  const employeeContext = await browser.newContext({ baseURL });
+  const employee = await employeeContext.newPage();
+  const employeeEmail = acceptanceEmployeeEmail();
+  // Prove the Conversation renders from the SSE Event tail: record the EventSource
+  // request and hold one Turn request briefly so the in-progress state is visible
+  // before the reply lands.
+  const eventStreamUrls: string[] = [];
+  employee.on("request", (request) => {
+    if (request.url().includes("/events")) eventStreamUrls.push(request.url());
+  });
+  let holdNextTurn = false;
+  await employee.route("**/api/sessions/*/turns", async (route) => {
+    if (!holdNextTurn) {
+      await route.continue();
+      return;
+    }
+    holdNextTurn = false;
+    await new Promise<void>((resolve) => setTimeout(resolve, 750));
+    await route.continue();
+  });
+  let employeeSessionId: string | null = null;
+
+  try {
+    await test.step("admin signs in and previews the Conversation", async () => {
+      await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD);
+      await expect(admin).toHaveURL(/\/admin\/dashboard/);
+
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
+      await expect(admin.getByText("Preview · not recorded as an Attempt")).toBeVisible();
+      // The Preview Run starts a real Session and runs the real Standard harness.
+      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[0], 1);
+      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[1], 2);
+    });
+
+    await test.step("an admin configuration edit drops the Question out of Ready", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      // Toggle the time limit so the config hash always changes, even on a re-run
+      // against a database that already carries the previous acceptance edit.
+      const timeLimit = admin.locator("#time");
+      const currentMinutes = (await timeLimit.inputValue()).trim();
+      const targetMinutes = currentMinutes === "14" ? "13" : "14";
+      await timeLimit.fill(targetMinutes);
+      await admin.getByRole("button", { name: "Save changes" }).first().click();
+      await expect(admin.getByText("Saved", { exact: true })).toBeVisible();
+      await admin.reload();
+      await expect(admin.locator("#time")).toHaveValue(targetMinutes);
+      await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("admin creates an employee account and hands over the one-time invite", async () => {
+      await admin.goto("/admin/employees");
+      await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
+      await admin.getByLabel("Email").fill(employeeEmail);
+      await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.getByRole("button", { name: "Create + invite" }).click();
+      const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
+      await expect(inviteLink).toBeVisible();
+      const inviteUrl = (await inviteLink.textContent())?.trim();
+      expect(inviteUrl).toBeTruthy();
+      // Redeem the invite out of band, exactly as an employee would.
+      await employee.goto(inviteUrl!);
+      // The invite form's "Password" label also carries a hint, so target the
+      // named fields directly.
+      await employee.locator('input[name="password"]').fill(EMPLOYEE_PASSWORD);
+      await employee.locator('input[name="confirm"]').fill(EMPLOYEE_PASSWORD);
+      await employee.getByRole("button", { name: "Set password" }).click();
+      await expect(employee).toHaveURL(/\/login\?invited=1/);
+      await signIn(employee, employeeEmail, EMPLOYEE_PASSWORD);
+      await expect(employee).toHaveURL(/\/employee$/);
+    });
+
+    await test.step("the not-Ready Conversation is unavailable to the employee", async () => {
+      await expect(employee.getByRole("heading", { name: "Ready Questions" })).toBeVisible();
+      // Ready Questions only: the Conversation dropped out of Ready above.
+      await expect(employee.getByText(CONVERSATION_TITLE)).toHaveCount(0);
+      // Even a direct link cannot start it — the gate is server-side.
+      await employee.goto(`/employee/questions/${CONVERSATION_KEY}`);
+      await expect(employee.getByText("This Question is not available yet")).toBeVisible();
+    });
+
+    await test.step("admin replays the Golden Script validation and Ready is restored", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      await admin.getByRole("button", { name: "Replay validation" }).click();
+      await expect(admin.getByText("Validation passed").first()).toBeVisible({ timeout: 60_000 });
+      await admin.reload();
+      await expect(admin.getByText("Ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("employee starts the Conversation and branches with streamed replies", async () => {
+      await employee.goto("/employee");
+      const readyRow = employee.getByRole("row", { name: CONVERSATION_TITLE }).first();
+      await expect(readyRow).toBeVisible();
+      await readyRow.getByRole("link", { name: "Start" }).click();
+      await expect(employee).toHaveURL(new RegExp(`/employee/questions/${CONVERSATION_KEY}$`));
+      await expect(employee.getByLabel("Your next Turn")).toBeEnabled();
+      expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
+
+      holdNextTurn = true;
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.first, 1, { expectStreamingState: true });
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.second, 2);
+
+      // Edit the first Turn: a retained sibling is created and the active path
+      // moves to the new branch.
+      await employee.getByRole("button", { name: "Edit", exact: true }).first().click();
+      const composer = employee.getByLabel("Your next Turn");
+      await expect(composer).toHaveValue(EMPLOYEE_TURNS.first);
+      await composer.fill(EMPLOYEE_TURNS.editedFirst);
+      await employee.getByRole("button", { name: "Resend as branch" }).click();
+      await expect(employee.getByText("Branched", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Active path", { exact: true })).toBeVisible();
+      await expect(employee.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(1);
+      await expect(employee.getByText(EMPLOYEE_TURNS.editedFirst).first()).toBeVisible();
+
+      // Continue from the edited path; only the active path is assessed.
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.third, 2);
+    });
+
+    await test.step("employee uploads an attachment, declares a text-plus-files Submission and finishes", async () => {
+      await employee.getByLabel("Submission text").fill(SUBMISSION_TEXT);
+      await employee
+        .getByLabel("Attach files to the Submission")
+        .setInputFiles({
+          name: SUBMISSION_ATTACHMENT.name,
+          mimeType: SUBMISSION_ATTACHMENT.mimeType,
+          buffer: Buffer.from(SUBMISSION_ATTACHMENT.content, "utf8"),
+        });
+      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+
+      await employee.getByRole("button", { name: "Finish & submit" }).click();
+      await expect(employee.getByText("Session finished")).toBeVisible();
+      // The stored Submission is read-only evidence once the Session is closed.
+      await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
+      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+    });
+
+    await test.step("the Attempt is stored unscored as awaiting assessment", async () => {
+      await employee.goto("/employee");
+      await expect(employee.getByRole("heading", { name: "Your Attempts" })).toBeVisible();
+      await expect(employee.getByText("Awaiting assessment").first()).toBeVisible();
+      await employee.getByRole("link", { name: "Evidence" }).first().click();
+      await expect(employee).toHaveURL(/\/evidence\/\d+$/);
+      employeeSessionId = employee.url().match(/\/evidence\/(\d+)/)?.[1] ?? null;
+      expect(employeeSessionId).toBeTruthy();
+      await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
+      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+    });
+
+    await test.step("admin opens the stored Attempt's evidence", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
+      const attemptRow = admin
+        .getByRole("row", { name: new RegExp(`Session #${employeeSessionId}\\b`) })
+        .first();
+      await expect(attemptRow).toBeVisible();
+      await attemptRow.getByRole("link", { name: "Evidence" }).click();
+      await expect(admin).toHaveURL(new RegExp(`/evidence/${employeeSessionId}$`));
+      await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
+      await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
+      await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+    });
+  } finally {
+    await employeeContext.close();
+    await adminContext.close();
+  }
+});
