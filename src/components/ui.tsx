@@ -69,8 +69,8 @@ export function PageHeader({
   );
 }
 
-export function MeasureStrip({ children }: { children: React.ReactNode }) {
-  return <div className="measure-strip">{children}</div>;
+export function MeasureStrip({ children, five = false }: { children: React.ReactNode; five?: boolean }) {
+  return <div className={five ? "measure-strip-5" : "measure-strip"}>{children}</div>;
 }
 
 export function MeasureCell({

@@ -56,6 +56,7 @@ import {
   finishSession,
   startSession,
   submitTurn,
+  updateSubmission,
   type JudgeDispatcher,
 } from "./engine";
 import type { JudgeJobData } from "./queue/judge";
@@ -74,6 +75,28 @@ import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+
+/** How many Sales employees have a completed Conversation in the offline demo. */
+const DEMO_CONVERSATION_ATTEMPTS = 8;
+
+/**
+ * Deterministic demo Conversation Turns and final briefs. The Agent Under Test
+ * replies come from the committed replay fixture, so the seeded Conversation
+ * Attempts cost no tokens and need no provider key; only the examinee side is
+ * composed here so the demo transcripts read like real sessions.
+ */
+const CONVERSATION_INPUTS = [
+  "Draft an executive summary of the renewal risk from these account notes.",
+  "Which risks are most material, and what evidence supports each one?",
+  "Give me three next steps with owners and dates before the renewal.",
+];
+
+const CONVERSATION_SUBMISSIONS = [
+  `Northwind renewal brief — the renewal is at risk before 31 January. The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160. The two ageing P1 SSO tickets, the unscheduled penetration test, the disputed invoice and the competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inferred from timing and impact. Next steps: register the contract this week, schedule the penetration test within two weeks, and rebuild executive coverage before the next QBR.`,
+  `Executive summary for the Northwind renewal: the 31 January deadline is at risk because the contract is unregistered in procurement, the relationship is exposed by the sponsor and champion departures, and seat decline signals budget pressure. Secondary risks are the open P1 SSO tickets, the pending pentest, the disputed invoice and the competitor pilot. I would separate confirmed facts from inference in the client conversation. Recommended actions: register the contract, book the pentest summary, and agree a new executive sponsor before the renewal.`,
+  `Client-ready Northwind renewal brief. Headline: renewal at risk before 31 January. Material risks are the unregistered procurement workflow, the sponsor and champion departures, the seat decline from 240 to 160, two open P1 SSO tickets, the unscheduled pentest, the disputed invoice and the competitor pilot. Confirmed facts are taken from the account notes; the severity ranking is our inference. Three next steps with owners and dates: procurement registration (account owner, this week), pentest summary (security lead, within two weeks), and executive coverage (account lead, before the next QBR).`,
+  `Northwind renewal — decision brief. The renewal date is threatened by an unregistered procurement workflow; relationship continuity is threatened by the departing executive sponsor and champion; commercial pressure is visible in the seat decline and the competitor pilot. The P1 SSO tickets, pending pentest and disputed invoice are secondary but should be tracked in the renewal plan. Next steps: register the contract immediately, schedule the pentest, and rebuild executive coverage with a named owner and date for each.`,
+];
 
 export const DEFAULT_SEED_ADMIN_EMAIL = "admin@northstar-demo.com";
 export const DEFAULT_SEED_ADMIN_PASSWORD = "northstar-admin";
@@ -328,6 +351,65 @@ async function seedOpenEndedAttempts(args: {
   return count;
 }
 
+/**
+ * Conversation demo Attempts: multi-Turn examinee Sessions with a text
+ * Submission, driven by the committed recorded agent replies. They finish as
+ * **unscored** Attempts and populate the dashboard's awaiting-assessment count
+ * and the employee history offline (no provider key, network, Python or token
+ * spend).
+ */
+async function seedConversationAttempts(args: {
+  organizationId: number;
+  question: QuestionRecord;
+  material: DeveloperMaterial;
+  replay: ConversationReplayFixture;
+  employees: Awaited<ReturnType<typeof listEmployees>>;
+  now: number;
+}): Promise<number> {
+  const { organizationId, question, material, replay, employees, now } = args;
+  if (replay.turns.length === 0 || employees.length === 0) return 0;
+  const runner = createRecordedConversationRunner(material, replay);
+  // A demo subset, not the whole team: a realistic pilot has some employees who
+  // have not taken a Question yet, and the rest keep their Attempt available for
+  // a live demo run.
+  const demoEmployees = employees.slice(-DEMO_CONVERSATION_ATTEMPTS);
+  let count = 0;
+  for (const [index, employee] of demoEmployees.entries()) {
+    const turnCount = 1 + (index % Math.min(replay.turns.length, 3));
+    const finishedAt = now - 4 * DAY_MS - index * 17 * HOUR_MS;
+    const clock = seedClock(finishedAt - turnCount * 90_000 - 60_000);
+    const options = { clock: clock.clock, conversationAgentRunner: runner };
+    const session = await startSession(
+      organizationId,
+      { questionKey: question.key, origin: "examinee", employeeId: employee.id },
+      options,
+    );
+    for (let turnIndex = 0; turnIndex < turnCount; turnIndex += 1) {
+      clock.advance(90_000);
+      await submitTurn(
+        organizationId,
+        session.id,
+        {
+          examineeInput: CONVERSATION_INPUTS[(index + turnIndex) % CONVERSATION_INPUTS.length],
+          clientRequestId: `seed-conversation-${employee.id}-${turnIndex}`,
+        },
+        options,
+      );
+    }
+    clock.advance(45_000);
+    await updateSubmission(
+      organizationId,
+      session.id,
+      { text: CONVERSATION_SUBMISSIONS[index % CONVERSATION_SUBMISSIONS.length] },
+      options,
+    );
+    clock.advance(5_000);
+    await finishSession(organizationId, session.id, options);
+    count += 1;
+  }
+  return count;
+}
+
 export async function seedDemoData(): Promise<SeedSummary> {
   const organization = await ensureDemoOrganization();
   await resetDemoData(organization.id);
@@ -393,6 +475,21 @@ export async function seedDemoData(): Promise<SeedSummary> {
       attemptTotal += await seedMultipleChoiceAttempts({
         organizationId: organization.id,
         question,
+        employees: functionEmployees,
+        now,
+      });
+      continue;
+    }
+
+    if (seed.type === "conversation") {
+      const { material } = loadDeveloperMaterial(seed.key);
+      const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
+      if (!material || !replay) continue; // No material/replay: no invented Conversation Attempts.
+      attemptTotal += await seedConversationAttempts({
+        organizationId: organization.id,
+        question,
+        material,
+        replay,
         employees: functionEmployees,
         now,
       });

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { MeasureCell, MeasureStrip, Stamp } from "@/components/ui";
+import { SubmissionPanel } from "@/components/examinee/SubmissionPanel";
+import { requestJson } from "@/lib/client-http";
 import {
   activeTranscript,
   displacedTurnCount,
@@ -47,26 +49,6 @@ const EVENT_KINDS: SessionEvent["kind"][] = [
   "session_finished",
   "session_expired",
 ];
-
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  const data = (await response.json().catch(() => ({}))) as {
-    ok?: boolean;
-    code?: string;
-    error?: string;
-  } & Record<string, unknown>;
-  if (!response.ok || data.ok !== true) {
-    const failure = new Error(typeof data.error === "string" ? data.error : "The request failed.") as Error & {
-      code?: string;
-    };
-    failure.code = typeof data.code === "string" ? data.code : undefined;
-    throw failure;
-  }
-  return data as T;
-}
 
 function formatClock(seconds: number): string {
   const safe = Math.max(0, Math.ceil(seconds));
@@ -574,6 +556,18 @@ export function ConversationRunner({ question, materials, preview = false }: Pro
                     </div>
                   </form>
                 )}
+                {state.sessionId !== null ? (
+                  <SubmissionPanel
+                    key={state.sessionId}
+                    sessionId={state.sessionId}
+                    status={state.status}
+                    submission={state.submission}
+                    artifacts={state.artifacts}
+                    hasTurns={transcript.length > 0}
+                    preview={preview}
+                    onFinished={(session) => dispatch({ type: "session_loaded", session })}
+                  />
+                ) : null}
                 <p className="mt-2 text-[11px] leading-relaxed text-faint">
                   The Standard harness is fixed for this Question: system prompt, model and limits are set by the
                   platform and recorded in this Session&apos;s evidence. Only the active path is assessed.

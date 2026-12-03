@@ -19,6 +19,7 @@ import {
   questions,
   rubricFields,
   sessions,
+  turns,
   validations,
   type ValidationRow,
 } from "./db/schema";
@@ -1108,6 +1109,40 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     weightedTotal: row.weightedTotal,
     createdAt: new Date(row.createdAt).toISOString(),
   }));
+}
+
+export interface QuestionTokenUsage {
+  questionId: number;
+  tokens: number;
+}
+
+/**
+ * Recorded Agent Under Test token usage per Question, for the pilot dashboard's
+ * per-Question usage column. Only Turns belonging to a Session that produced an
+ * Attempt are counted, which excludes Preview Sessions (they never become an
+ * Attempt) and abandoned Sessions from the usage analytic.
+ */
+export async function listQuestionTokenUsage(organizationId: number): Promise<QuestionTokenUsage[]> {
+  const rows = await getDb()
+    .select({ questionId: sessions.questionId, tokensJson: turns.tokensJson })
+    .from(turns)
+    .innerJoin(sessions, eq(sessions.id, turns.sessionId))
+    .innerJoin(attempts, eq(attempts.sessionId, sessions.id))
+    .where(and(eq(turns.organizationId, organizationId), eq(attempts.organizationId, organizationId)));
+  const byQuestion = new Map<number, number>();
+  for (const row of rows) {
+    if (!row.tokensJson) continue;
+    let total = 0;
+    try {
+      const parsed = JSON.parse(row.tokensJson) as { total?: unknown };
+      if (typeof parsed?.total === "number" && Number.isFinite(parsed.total)) total = parsed.total;
+    } catch {
+      total = 0;
+    }
+    if (total === 0) continue;
+    byQuestion.set(row.questionId, (byQuestion.get(row.questionId) ?? 0) + total);
+  }
+  return [...byQuestion.entries()].map(([questionId, tokens]) => ({ questionId, tokens }));
 }
 
 export async function counts(

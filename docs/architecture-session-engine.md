@@ -23,7 +23,9 @@
 | Attempt Policy (`maxAttempts`, aggregation), attempt limit enforcement, per-Attempt policy snapshots and derived Final Score | **Built** — #21 (ADR-0023) |
 | SSE session Event stream with sequence ids and resumable reconnect; idempotent Turn submission | **Built** — ticket #16 |
 | Object storage port, upload pipeline with malware scanning, content-addressed Artifacts, signed download URLs | **Built** — ticket #18 (ADR-0021) |
-| Submission panel, Evidence Plate, Employee View, dashboard analytics, hardening and acceptance | **Not built yet** — Phase 3 tickets #19, #22–#26 |
+| Submission panel: text + scanned Artifact revisions, remove/replace before finish, shared declared-answer/finish-rule predicate, read-only stored Submission evidence | **Built** — #19 |
+| Pilot dashboard analytics: scored vs awaiting-assessment Attempts, Function grouping, derived Final Scores and bands, per-Question counts/Final Score bands/token usage, Preview exclusion | **Built** — #23 |
+| Evidence Plate, Employee View, hardening and acceptance | **Not built yet** — Phase 3 tickets #22, #24–#26 |
 
 ## 1. What the architecture is
 
@@ -170,13 +172,13 @@ Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`)
 
 Preserved for existing types: five Scoring Dimensions with per-type applicability, admin-editable weights summing to 100, `fieldScore` semantics, weight renormalisation over surviving dimensions, the Weighted Total formula, Proficiency Bands (60/80), and the multi-select negative-marking rule. These are frozen by a fixture-parity gate; see the plan.
 
-Conversation Questions are **not scored** in the MVP: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The deferred assessment framework will score from the event log; whether it scores the active path or the whole tree is left open and requires no schema change (`parentTurnId` and the event log carry both).
+Conversation Questions are **not scored** in the MVP: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The pilot dashboard counts them separately from scored Attempts and never lets them enter a score distribution, band histogram or dimension average (#23). The deferred assessment framework will score from the event log; whether it scores the active path or the whole tree is left open and requires no schema change (`parentTurnId` and the event log carry both).
 
 Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. The policy is admin-editable and excluded from the config hash; only finished Attempts count against `maxAttempts` (opening or abandoning a Session consumes nothing, an unscored Conversation Attempt does count), and a start beyond the limit is rejected with `409 ATTEMPT_LIMIT_REACHED`. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt (ADR-0023).
 
 ## 11. Submission
 
-Conversation only. One per Session, text plus optional Artifacts, editable until finish, revisions recorded as events. This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission Artifacts are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
+Conversation only. One per Session, text plus optional Artifacts, editable until finish, revisions recorded as events. The examinee surface is the Submission plate beneath the transcript: it uploads through the scanned Artifact pipeline, removes/replaces attachments before finish, refuses to finish with neither text nor a file via a shared predicate, and renders the stored Submission read-only as evidence afterwards (#19). This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission Artifacts are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
 
 ## 12. Files and artifacts
 

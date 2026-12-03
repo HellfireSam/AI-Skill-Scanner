@@ -162,6 +162,30 @@ reconnect state and replay from the last sequence number; Submission draft updat
 terminal Session close; and the POST response never advancing the Event watermark
 (the stream owns it).
 
+## Submission panel rules
+
+```bash
+npm run test:submission
+```
+
+A pure, no-database/no-browser unit suite for `src/lib/submission-draft.ts`, the
+rules the engine's finish gate and the examinee Submission plate share:
+
+- a Submission is a declared answer only when its trimmed text or an attached
+  Artifact exists (whitespace-only text does not count; a file-only Submission
+  does);
+- the finish blocker is actionable and ordered — declare text or a file first,
+  then record at least one Turn;
+- attaching, removing and replacing Artifacts de-duplicates ids and keeps the
+  Submission editable until finish;
+- an editable draft copies the stored Submission without losing attachment ids.
+
+The engine imports the same `submissionHasContent` predicate, so a UI change
+cannot drift from the server's `SUBMISSION_REQUIRED` rule. `test:storage` covers
+the HTTP round trip: revisions are Events, the last revision at finish is stored,
+an attached Artifact can be removed and attached again, and a file-only Submission
+satisfies the finish rule.
+
 ## Attempt Policy and Final Score
 
 ```bash
@@ -180,6 +204,29 @@ rewrite stored scores/results; a Conversation Attempt is unscored and derives no
 Final Score; the dashboard's derived `finalScores` rows (including a null score for a
 Conversation-only employee/Question); and a partial question PATCH preserves
 answer-option ids.
+
+## Pilot dashboard analytics
+
+```bash
+npm run test:analytics
+```
+
+A real-Postgres suite over the offline seed proving the pilot dashboard:
+
+- groups the 58 scored Attempts by Function with attempt counts, derived Final
+  Scores and Proficiency Bands;
+- counts the 8 seeded Conversation Attempts as **awaiting assessment** (66
+  Attempts in total) and proves they never enter the band histogram, Final Score
+  bands, dimension averages or score distributions;
+- derives Final Scores per employee/Question, including the null-score rows for
+  Conversation-only groups;
+- reports per-Question attempt counts, scored/awaiting splits, derived Final
+  Score averages and band mixes, and recorded Agent Under Test token usage —
+  including the not-ready Question with zero Attempts;
+- proves Preview Sessions are excluded from every analytic, including token
+  usage, by finishing a real Preview Session between two builds and asserting
+  the dashboard is unchanged;
+- narrows all of it with the Function filter.
 
 ## Artifact uploads, storage and signed links
 
@@ -287,7 +334,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 58 Attempts into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, scored, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 66 Attempts (58 scored plus 8 unscored Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that every seeded Conversation Attempt is unscored, linked to its Session, carries its Submission in the frozen evidence and is counted by the dashboard as awaiting assessment; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -432,7 +479,7 @@ CI (`.github/workflows/ci.yml`) runs two jobs.
 npm ci → typecheck → lint → G1 scoring → G1 question-input → G2 parity → test:config
       → test:provider → build → db:migrate → test:boot → test:db → test:persistence
       → test:engine → test:engine-parity → test:conversation → test:transcript → test:storage
-      → test:policy → test:queue → test:auth → test:judge
+      → test:submission → test:policy → test:analytics → test:queue → test:auth → test:judge
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the

@@ -129,9 +129,19 @@ jobs:
       - name: Conversation transcript reducer test
         run: npm run test:transcript
 
+      # Submission rules shared by the engine and the examinee plate: declared
+      # answer, finish blocker, attach/remove/replace — no database.
+      - name: Submission panel rules test
+        run: npm run test:submission
+
       # Attempt Policy, per-Attempt policy snapshots and the derived Final Score.
       - name: Attempt Policy and Final Score test
         run: npm run test:policy
+
+      # Pilot dashboard analytics: scored vs awaiting assessment, Preview
+      # exclusion, per-Question usage and the derived Final Scores.
+      - name: Pilot dashboard analytics test
+        run: npm run test:analytics
 
       # Ready derivation and queued Validation: hashes, model drift, the worker
       # job, route guards and archive behaviour — offline.

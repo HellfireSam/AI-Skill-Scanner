@@ -1,5 +1,13 @@
-import { listAttemptFacts, listEmployees, listFinalScoreFacts, listFunctions } from "./repository";
+import {
+  listAttemptFacts,
+  listEmployees,
+  listFinalScoreFacts,
+  listFunctions,
+  listQuestionTokenUsage,
+  listQuestions,
+} from "./repository";
 import { resolveFinalScore } from "./attempt-policy";
+import { bandOf } from "./scoring";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
@@ -7,6 +15,7 @@ import {
   type Dimension,
   type FunctionSummary,
   type ProficiencyBand,
+  type QuestionType,
 } from "./types";
 
 export interface HistogramBin {
@@ -24,7 +33,10 @@ export interface DimensionAverageRow {
 }
 
 export interface DashboardKpis {
+  /** Scored Attempts entering the score distributions. */
   attempts: number;
+  /** Finished Conversation Attempts with no score by design. */
+  awaitingAssessment: number;
   avgTotal: number | null;
   employees: number;
   assessed: number;
@@ -43,6 +55,30 @@ export interface FinalScoreRow {
   scoredAttemptCount: number;
 }
 
+/**
+ * Per-Question usage and attempt counts for the admin dashboard. `attempts`
+ * includes awaiting-assessment Conversation Attempts; the scored and awaiting
+ * splits drive the band-independent presentation. `tokens` is recorded Agent
+ * Under Test usage and excludes Preview Sessions.
+ */
+export interface QuestionUsageRow {
+  questionId: number;
+  questionKey: string;
+  questionTitle: string;
+  type: QuestionType;
+  functionSlug: string;
+  functionName: string;
+  archived: boolean;
+  attempts: number;
+  scoredAttempts: number;
+  awaitingAttempts: number;
+  employees: number;
+  avgFinalScore: number | null;
+  finalScoreBands: Record<ProficiencyBand, number>;
+  finalScoreCount: number;
+  tokens: number;
+}
+
 export interface DashboardData {
   kpis: DashboardKpis;
   functions: FunctionSummary[];
@@ -50,6 +86,8 @@ export interface DashboardData {
   dimensionAverages: DimensionAverageRow[];
   /** Derived per employee per Question; Conversation-only groups have no score. */
   finalScores: FinalScoreRow[];
+  /** Attempt counts, derived Final Scores, bands and token usage per Question. */
+  questionUsage: QuestionUsageRow[];
   filteredFunction: string | null;
 }
 
@@ -75,16 +113,52 @@ export async function buildDashboard(
   organizationId: number,
   filterSlug: string | null,
 ): Promise<DashboardData> {
-  const [allFunctions, employees, allFacts, finalScoreFacts] = await Promise.all([
+  const [allFunctions, employees, allFacts, finalScoreFacts, allQuestions, tokenUsage] = await Promise.all([
     listFunctions(organizationId),
     listEmployees(organizationId),
     listAttemptFacts(organizationId),
     listFinalScoreFacts(organizationId),
+    listQuestions(organizationId),
+    listQuestionTokenUsage(organizationId),
   ]);
   const functions = filterSlug ? allFunctions.filter((fn) => fn.slug === filterSlug) : allFunctions;
   const visibleSlugs = new Set(functions.map((fn) => fn.slug));
   const facts = allFacts.filter((fact) => visibleSlugs.has(fact.functionSlug));
   const employeesInScope = employees.filter((employee) => visibleSlugs.has(employee.functionSlug));
+  const attemptsInScope = finalScoreFacts.filter((fact) => visibleSlugs.has(fact.functionSlug));
+  const questionsInScope = allQuestions.filter((question) => visibleSlugs.has(question.functionSlug));
+
+  // Derive Final Scores first: the Function and Question rows both report them.
+  const groups = new Map<string, typeof finalScoreFacts>();
+  for (const fact of attemptsInScope) {
+    const key = `${fact.employeeId}:${fact.questionId}`;
+    const group = groups.get(key) ?? [];
+    group.push(fact);
+    groups.set(key, group);
+  }
+  const finalScores: FinalScoreRow[] = [...groups.values()].map((group) => {
+    const first = group[0];
+    const resolved = resolveFinalScore(group, first.attemptAggregation);
+    return {
+      employeeId: first.employeeId,
+      functionSlug: first.functionSlug,
+      questionKey: first.questionKey,
+      questionTitle: first.questionTitle,
+      aggregation: first.attemptAggregation,
+      finalScore: resolved.finalScore,
+      basedOnAttemptId: resolved.basedOnAttemptId,
+      attemptCount: resolved.attemptCount,
+      scoredAttemptCount: resolved.scoredAttemptCount,
+    };
+  });
+  const average = (values: number[]): number | null =>
+    values.length > 0 ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
+
+  const awaitingByFunction = new Map<string, number>();
+  for (const fact of attemptsInScope) {
+    if (fact.status !== "unscored") continue;
+    awaitingByFunction.set(fact.functionSlug, (awaitingByFunction.get(fact.functionSlug) ?? 0) + 1);
+  }
 
   const summaries: FunctionSummary[] = functions.map((fn) => {
     const fnFacts = facts.filter((fact) => fact.functionSlug === fn.slug);
@@ -97,6 +171,9 @@ export async function buildDashboard(
       else if (fact.weightedTotal >= 60) bands.Proficient += 1;
       else bands.Developing += 1;
     }
+    const fnFinalScores = finalScores
+      .filter((row) => row.functionSlug === fn.slug && row.finalScore !== null)
+      .map((row) => row.finalScore as number);
     return {
       slug: fn.slug,
       name: fn.name,
@@ -105,6 +182,8 @@ export async function buildDashboard(
       assessed,
       avgTotal: avg === null ? null : Math.round(avg * 10) / 10,
       bands,
+      awaitingAttempts: awaitingByFunction.get(fn.slug) ?? 0,
+      avgFinalScore: average(fnFinalScores),
     };
   });
 
@@ -137,27 +216,34 @@ export async function buildDashboard(
     return { dimension, label: DIMENSION_LABELS[dimension], byFunction };
   });
 
-  const groups = new Map<string, typeof finalScoreFacts>();
-  for (const fact of finalScoreFacts) {
-    if (!visibleSlugs.has(fact.functionSlug)) continue;
-    const key = `${fact.employeeId}:${fact.questionId}`;
-    const group = groups.get(key) ?? [];
-    group.push(fact);
-    groups.set(key, group);
-  }
-  const finalScores: FinalScoreRow[] = [...groups.values()].map((group) => {
-    const first = group[0];
-    const resolved = resolveFinalScore(group, first.attemptAggregation);
+  const tokensByQuestion = new Map(tokenUsage.map((entry) => [entry.questionId, entry.tokens]));
+  const questionUsage: QuestionUsageRow[] = questionsInScope.map((question) => {
+    const questionAttempts = attemptsInScope.filter((fact) => fact.questionId === question.id);
+    const questionFinalScores = finalScores.filter((row) => row.questionKey === question.key);
+    const scoredFinals = questionFinalScores
+      .map((row) => row.finalScore)
+      .filter((value): value is number => value !== null);
+    const finalScoreBands: Record<ProficiencyBand, number> = { Developing: 0, Proficient: 0, Advanced: 0 };
+    for (const score of scoredFinals) {
+      const band = bandOf(score);
+      if (band) finalScoreBands[band] += 1;
+    }
     return {
-      employeeId: first.employeeId,
-      functionSlug: first.functionSlug,
-      questionKey: first.questionKey,
-      questionTitle: first.questionTitle,
-      aggregation: first.attemptAggregation,
-      finalScore: resolved.finalScore,
-      basedOnAttemptId: resolved.basedOnAttemptId,
-      attemptCount: resolved.attemptCount,
-      scoredAttemptCount: resolved.scoredAttemptCount,
+      questionId: question.id,
+      questionKey: question.key,
+      questionTitle: question.title,
+      type: question.type,
+      functionSlug: question.functionSlug,
+      functionName: question.functionName,
+      archived: question.archived,
+      attempts: questionAttempts.length,
+      scoredAttempts: questionAttempts.filter((fact) => fact.status === "scored").length,
+      awaitingAttempts: questionAttempts.filter((fact) => fact.status === "unscored").length,
+      employees: new Set(questionAttempts.map((fact) => fact.employeeId)).size,
+      avgFinalScore: average(scoredFinals),
+      finalScoreBands,
+      finalScoreCount: scoredFinals.length,
+      tokens: tokensByQuestion.get(question.id) ?? 0,
     };
   });
 
@@ -167,6 +253,7 @@ export async function buildDashboard(
   return {
     kpis: {
       attempts: facts.length,
+      awaitingAssessment: attemptsInScope.filter((fact) => fact.status === "unscored").length,
       avgTotal,
       employees: employeesInScope.length,
       assessed: new Set(facts.map((fact) => fact.employeeId)).size,
@@ -175,6 +262,7 @@ export async function buildDashboard(
     histogram,
     dimensionAverages,
     finalScores,
+    questionUsage,
     filteredFunction: filterSlug,
   };
 }

@@ -477,9 +477,14 @@ export interface Readiness {
 export interface FunctionSummary {
   slug: string;
   name: string;
+  /** Scored Attempts only; Conversation Attempts are counted in `awaitingAttempts`. */
   attempts: number;
   employees: number;
   assessed: number;
   avgTotal: number | null;
   bands: Record<ProficiencyBand, number>;
+  /** Finished Conversation Attempts awaiting the deferred assessment framework. */
+  awaitingAttempts: number;
+  /** Average derived Final Score across scored employee/Question rows, if any. */
+  avgFinalScore: number | null;
 }

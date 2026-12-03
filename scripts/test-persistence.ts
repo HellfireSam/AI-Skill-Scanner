@@ -76,7 +76,7 @@ async function main(): Promise<void> {
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === 5, "the seed creates 5 Questions");
-  assert(summary.attempts === 58, "the seed replays 58 offline Attempts");
+  assert(summary.attempts === 66, "the seed replays 66 offline Attempts (58 scored + 8 awaiting assessment)");
   assert(summary.validations === 3, "the seed stores 3 Validation records");
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
@@ -95,19 +95,36 @@ async function main(): Promise<void> {
   console.log("demo evidence is produced through the Session Engine");
   const db = getDb();
   const sessionRows = await db.select().from(sessions).where(eq(sessions.organizationId, summary.organization.id));
-  assert(sessionRows.length === 58, "the seed creates one Session per demo Attempt");
+  assert(sessionRows.length === 66, "the seed creates one Session per demo Attempt");
   assert(
     sessionRows.every((row) => row.origin === "examinee" && row.status === "finished"),
     "every demo Session is a finished examinee Session",
   );
   const attemptRows = await db.select().from(attempts).where(eq(attempts.organizationId, summary.organization.id));
-  assert(attemptRows.length === 58, "the seed creates 58 Attempt projections");
+  assert(attemptRows.length === 66, "the seed creates 66 Attempt projections");
+  const scoredAttempts = attemptRows.filter((row) => row.status === "scored");
+  const unscoredAttempts = attemptRows.filter((row) => row.status === "unscored");
+  assert(scoredAttempts.length === 58, "the seed creates 58 scored Attempts");
   assert(
-    attemptRows.every((row) => row.sessionId !== null && row.resultJson !== null && row.scoredAt !== null),
-    "every demo Attempt is scored and linked to its Session",
+    scoredAttempts.every((row) => row.sessionId !== null && row.resultJson !== null && row.scoredAt !== null),
+    "every scored demo Attempt is scored and linked to its Session",
+  );
+  assert(unscoredAttempts.length === 8, "the seed creates 8 unscored Conversation Attempts awaiting assessment");
+  assert(
+    unscoredAttempts.every(
+      (row) => row.sessionId !== null && row.evidenceJson !== null && row.weightedTotal === null && row.scoredAt === null,
+    ),
+    "every seeded Conversation Attempt is unscored, linked to its Session and carries evidence",
+  );
+  assert(
+    unscoredAttempts.every((row) => {
+      const evidence = JSON.parse(row.evidenceJson ?? "null") as { submission?: { text?: string } | null } | null;
+      return (evidence?.submission?.text?.length ?? 0) > 0;
+    }),
+    "every seeded Conversation Attempt stores its Submission in the frozen evidence",
   );
   const eventRows = await db.select().from(events).where(eq(events.organizationId, summary.organization.id));
-  assert(eventRows.length > 58 * 3, "every demo Session has a multi-event, hash-chained log");
+  assert(eventRows.length > 66 * 3, "every demo Session has a multi-event, hash-chained log");
   const sampleEvents = await getSessionEvents(summary.organization.id, sessionRows[0].id);
   assert(verifyEventChain(sampleEvents).ok, "a seeded Session's Event chain verifies");
   assert(
@@ -129,18 +146,21 @@ async function main(): Promise<void> {
 
   console.log("repeatable, scoped seed");
   const reseeded = await seedDemoData();
-  assert(reseeded.attempts === 58, "re-running the seed does not duplicate Attempts");
+  assert(reseeded.attempts === 66, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
   assert(questions.length === 5, "re-running the seed leaves 5 Questions");
   assert((await listEmployees(summary.organization.id)).length === 66, "re-running the seed leaves 66 Employees");
 
   console.log("admin surfaces from Postgres");
   const dashboard = await buildDashboard(summary.organization.id, null);
-  assert(dashboard.kpis.attempts === 58, "the dashboard sees all 58 seeded Attempts");
+  assert(dashboard.kpis.attempts === 58, "the dashboard analyses all 58 seeded scored Attempts");
+  assert(dashboard.kpis.awaitingAssessment === 8, "the dashboard counts the 8 seeded Conversation Attempts awaiting assessment");
+  assert(dashboard.questionUsage.length === 5, "the dashboard's Question record covers all 5 seeded Questions");
   assert(dashboard.functions.length === 4, "the dashboard groups by the 4 Functions");
   assert(dashboard.filteredFunction === null, "no Function filter is applied by default");
   const finance = await buildDashboard(summary.organization.id, "finance");
-  assert(finance.kpis.attempts === 18, "the Finance filter narrows the dashboard to 18 Attempts");
+  assert(finance.kpis.attempts === 18, "the Finance filter narrows the dashboard to 18 scored Attempts");
+  assert(finance.kpis.awaitingAssessment === 0, "the Finance filter has no awaiting-assessment Attempts");
   const summaries = await listQuestionSummaries(summary.organization.id);
   const it = summaries.find((entry) => entry.key === "it-json-incident-extraction");
   assert(it?.attempts === 20 && it.correctCount === 1, "the Question log summary counts Attempts and the answer key");

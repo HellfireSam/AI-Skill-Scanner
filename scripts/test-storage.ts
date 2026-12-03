@@ -567,6 +567,18 @@ async function main(): Promise<void> {
   );
   const attachBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(attach);
   assert(attach.status === 200 && attachBody.session.submission.artifactIds.includes(httpArtifact.id), "HTTP: a clean Artifact attaches to the Submission");
+  const detach = await submissionRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [] }, "PUT"),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const detachBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(detach);
+  assert(detach.status === 200 && detachBody.session.submission.artifactIds.length === 0, "HTTP: an attached Artifact can be removed before finish");
+  const replace = await submissionRoute(
+    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [httpArtifact.id] }, "PUT"),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const replaceBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(replace);
+  assert(replace.status === 200 && replaceBody.session.submission.artifactIds.includes(httpArtifact.id), "HTTP: a removed Artifact can be attached again before finish");
 
   // The HTTP session used the default (real) provider for its Turn; add one via
   // the engine with the offline runner so the session has an active path.

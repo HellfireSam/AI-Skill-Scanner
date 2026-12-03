@@ -65,6 +65,7 @@ import {
   type GuardrailVerdict,
 } from "./guardrails";
 import { submissionColumns } from "./submission";
+import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
 import type { Executor } from "./db";
@@ -222,12 +223,6 @@ function tokenBudgetFor(question: QuestionRecord, material: DeveloperMaterial | 
   if (!material) return null;
   if (question.type === "conversation") return material.harness.limits.maxSessionTokens;
   return material.manifest.tokenBudget;
-}
-
-/** A Conversation Submission exists when the examinee has declared one, even if empty. */
-function submissionHasContent(submission: SubmissionSnapshot | null): boolean {
-  if (!submission) return false;
-  return submission.text.trim().length > 0 || submission.artifactIds.length > 0;
 }
 
 /** Records an abandoned Session: no Attempt, terminal Event, ended timestamp. */

@@ -15,7 +15,7 @@ import {
   formatScore,
 } from "@/components/ui";
 import { BandMiniBar, DimensionMatrix, HistogramBands, HistogramChart, Legend } from "@/components/charts";
-import { DEFAULT_WEIGHTS, DIMENSIONS, DIMENSION_LABELS } from "@/lib/types";
+import { DEFAULT_WEIGHTS, DIMENSIONS, DIMENSION_LABELS, QUESTION_TYPE_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +78,7 @@ export default async function DashboardPage({
     <div>
       <PageHeader
         title="Programme measurement"
-        subtitle="Every attempt in the seeded programme, scored by the same engine that runs live. Each number opens onto the question, rubric and validation that produced it."
+        subtitle="Every scored attempt in the seeded programme, scored by the same engine that runs live, plus the Conversation Attempts awaiting assessment. Each number opens onto the question, rubric and validation that produced it."
         actions={
           <>
             <Link href="/admin/questions/new" className="btn btn-primary">
@@ -102,6 +102,7 @@ export default async function DashboardPage({
                 {[
                   ["#figure-01", "Fig. 01 Weighted total"],
                   ["#table-01", "Table 01 Function record"],
+                  ["#table-02", "Table 02 Question record"],
                   ["#figure-02", "Fig. 02 Dimension profile"],
                   ["#figure-03", "Fig. 03 Five-dimension model"],
                 ].map(([href, label], index) => (
@@ -153,7 +154,7 @@ export default async function DashboardPage({
           })}
         </div>
         <span className="ml-auto hidden font-mono text-[11px] uppercase tracking-[0.08em] text-faint lg:block">
-          Filter applies to figure 01, table 01 and figure 02
+          Filter applies to figure 01, table 01, table 02 and figure 02
         </span>
       </div>
 
@@ -278,8 +279,13 @@ export default async function DashboardPage({
       </div>
 
       <div className="mt-6">
-        <MeasureStrip>
-          <MeasureCell label="Attempts analysed" value={data.kpis.attempts} hint="seeded employees" />
+        <MeasureStrip five>
+          <MeasureCell label="Attempts analysed" value={data.kpis.attempts} hint="scored attempts only" />
+          <MeasureCell
+            label="Awaiting assessment"
+            value={data.kpis.awaitingAssessment}
+            hint="Conversation Attempts · unscored by design"
+          />
           <MeasureCell
             label="Average weighted total"
             value={data.kpis.avgTotal === null ? "—" : formatScore(data.kpis.avgTotal)}
@@ -335,6 +341,8 @@ export default async function DashboardPage({
                   <th className="hidden text-right sm:table-cell">Employees</th>
                   <th className="hidden text-right sm:table-cell">Assessed</th>
                   <th className="text-right">Attempts</th>
+                  <th className="text-right">Awaiting</th>
+                  <th className="hidden text-right md:table-cell">Avg final score</th>
                   <th className="text-right">Avg weighted total</th>
                   <th className="hidden w-[240px] md:table-cell">Proficiency mix</th>
                 </tr>
@@ -351,6 +359,18 @@ export default async function DashboardPage({
                     <td className="num hidden text-right sm:table-cell">{fn.employees}</td>
                     <td className="num hidden text-right sm:table-cell">{fn.assessed}</td>
                     <td className="num text-right">{fn.attempts}</td>
+                    <td className="num text-right">
+                      {fn.awaitingAttempts > 0 ? (
+                        <span title="Conversation Attempts awaiting the deferred assessment framework">
+                          {fn.awaitingAttempts}
+                        </span>
+                      ) : (
+                        <span className="text-faint">—</span>
+                      )}
+                    </td>
+                    <td className="num hidden text-right md:table-cell">
+                      {fn.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(fn.avgFinalScore)}
+                    </td>
                     <td className="text-right">
                       <span className="num font-medium">{fn.avgTotal === null ? "—" : formatScore(fn.avgTotal)}</span>
                       {fn.avgTotal !== null ? (
@@ -372,11 +392,87 @@ export default async function DashboardPage({
               </tbody>
             </table>
           </div>
+          <div className="plate-foot">
+            <p className="figure-caption !mt-0 max-w-[64ch]">
+              {data.kpis.attempts} scored Attempts across {inScope} function{inScope === 1 ? "" : "s"} ·{" "}
+              {data.kpis.awaitingAssessment} Conversation Attempt{data.kpis.awaitingAssessment === 1 ? "" : "s"} awaiting
+              assessment and excluded from every band and score distribution.
+            </p>
+          </div>
           {data.functions.length === 0 ? (
             <div className="plate-body">
               <p className="text-[13px] text-muted">No functions match this filter.</p>
             </div>
           ) : null}
+        </div>
+      </section>
+
+      <section className="scroll-mt-24" id="table-02" aria-labelledby="table-02">
+        <div className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Table 02"
+              title="Question record"
+              subtitle="Attempt counts, derived Final Scores, proficiency bands and recorded Agent Under Test tokens per Question. Conversation Attempts are counted as awaiting assessment and never banded."
+            />
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Question</th>
+                  <th className="hidden lg:table-cell">Function</th>
+                  <th className="text-right">Attempts</th>
+                  <th className="hidden text-right sm:table-cell">Scored</th>
+                  <th className="text-right">Awaiting</th>
+                  <th className="hidden text-right md:table-cell">Avg final score</th>
+                  <th className="hidden w-[220px] md:table-cell">Final-score bands</th>
+                  <th className="hidden text-right lg:table-cell">Agent tokens</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.questionUsage.map((row) => (
+                  <tr key={row.questionKey}>
+                    <td>
+                      <span className="block font-medium text-ink">{row.questionTitle}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          {QUESTION_TYPE_LABELS[row.type]}
+                        </span>
+                        <span className="font-mono text-[11px] text-faint">{row.questionKey}</span>
+                        {row.archived ? <Stamp tone="neutral">Archived</Stamp> : null}
+                      </span>
+                    </td>
+                    <td className="hidden text-[12px] text-muted lg:table-cell">{row.functionName}</td>
+                    <td className="num text-right">{row.attempts}</td>
+                    <td className="num hidden text-right sm:table-cell">{row.scoredAttempts}</td>
+                    <td className="num text-right">
+                      {row.awaitingAttempts > 0 ? row.awaitingAttempts : <span className="text-faint">—</span>}
+                    </td>
+                    <td className="num hidden text-right md:table-cell">
+                      {row.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(row.avgFinalScore)}
+                    </td>
+                    <td className="hidden md:table-cell">
+                      <div className="flex items-center gap-3">
+                        <BandMiniBar bands={row.finalScoreBands} total={row.finalScoreCount} />
+                        <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          {row.finalScoreCount === 0 ? "unscored" : `${row.finalScoreCount} final`}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="num hidden text-right lg:table-cell">{row.tokens.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="plate-foot">
+            <p className="figure-caption !mt-0 max-w-[68ch]">
+              n = {data.kpis.attempts} scored Attempts · {data.kpis.awaitingAssessment} awaiting assessment · token usage
+              counts recorded Agent Under Test tokens for Attempt-producing Sessions only, so Preview Sessions are
+              excluded.
+            </p>
+          </div>
         </div>
       </section>
 

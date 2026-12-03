@@ -54,9 +54,9 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 
 ## Evidence on Hand
 
-- Seeded fixtures and demo database (produced through the engine): 4 Functions, 4 Questions, 58 Attempts, two working Open-Ended Judging material sets and one Multiple Choice question; committed screenshots under `docs/screenshots/`.
-- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0019.
-- Phase 2 is built: the Session Engine, Postgres persistence, Auth.js tenancy, queued Ready/Validation, the container/queue skeleton and the offline engine-produced demo are live, and the legacy path is deleted with a G6 build guard. Conversation, Submission, uploads and the Employee View are specified but **not built** (Phase 3). See the plan's status table.
+- Seeded fixtures and demo database (produced through the engine): 4 Functions, 5 Questions, 66 Attempts (58 scored plus 8 unscored Conversation Attempts awaiting assessment), two working Open-Ended Judging material sets, one Multiple Choice question and one Conversation question with a Golden Script replay; committed screenshots under `docs/screenshots/`.
+- Design of record: [docs/architecture-session-engine.md](docs/architecture-session-engine.md), [docs/implementation-plan.md](docs/implementation-plan.md), [docs/pipeline-contract.md](docs/pipeline-contract.md), ADRs 0001–0023.
+- Phase 2 is built: the Session Engine, Postgres persistence, Auth.js tenancy, queued Ready/Validation, the container/queue skeleton and the offline engine-produced demo are live, and the legacy path is deleted with a G6 build guard. Phase 3 has landed the Conversation type, chat surface, Submission panel, uploads, authoring/Ready replay, Attempt Policy and pilot dashboard analytics; the Conversation Evidence Plate, Employee workspace and G4/G5 hardening/acceptance remain. See the plan's status table.
 
 ## Product Principles
 
