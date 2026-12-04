@@ -123,11 +123,16 @@ function makeDocx(paragraphs: string[]): Uint8Array {
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>${body}<w:sectPr/></w:body>
 </w:document>`;
-  return zipSync({
-    "[Content_Types].xml": strToU8(DOCX_CONTENT_TYPES),
-    "_rels/.rels": strToU8(DOCX_RELS),
-    "word/document.xml": strToU8(documentXml),
-  });
+  // `mtime: 0` keeps the committed fixture bytes reproducible: the generator can
+  // be re-run without dirtying the tree.
+  return zipSync(
+    {
+      "[Content_Types].xml": strToU8(DOCX_CONTENT_TYPES),
+      "_rels/.rels": strToU8(DOCX_RELS),
+      "word/document.xml": strToU8(documentXml),
+    },
+    { mtime: 0 },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +223,7 @@ function makeXlsx(sheets: SheetFixture[]): Uint8Array {
   sheetXml.forEach((xml, index) => {
     files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(xml);
   });
-  return zipSync(files);
+  return zipSync(files, { mtime: 0 });
 }
 
 // ---------------------------------------------------------------------------
