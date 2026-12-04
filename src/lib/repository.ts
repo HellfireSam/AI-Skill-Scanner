@@ -28,6 +28,7 @@ import {
 import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
+import { assertModelSupportsCapabilities } from "./provider/catalog";
 import {
   buildDeveloperMaterial,
   computeConfigurationHash,
@@ -634,6 +635,24 @@ export interface QuestionWriteOptions {
   forceVersion?: boolean;
 }
 
+/**
+ * Save-time capability enforcement (ADR-0030): a Question's Capabilities must be
+ * supported by the declared capabilities of its Harness Profile's Model. The
+ * pure check lives in the catalog module so the console, the API and Ready all
+ * agree; this is the single write choke point above the repository.
+ */
+function assertCapabilitiesMatchModel(
+  capabilities: QuestionCapabilities,
+  configuration: QuestionConfigurationDocument | null,
+): void {
+  if (!configuration) return;
+  assertModelSupportsCapabilities(
+    capabilities,
+    configuration.harness.model.id,
+    configuration.harness.model.reasoningEffort,
+  );
+}
+
 /** The instrument shell used for hashing and snapshots; options carry synthetic ids. */
 function shellFromValues(values: {
   type: QuestionType;
@@ -686,6 +705,7 @@ export async function createQuestion(
       ? null
       : (input.configuration ?? defaultConfigurationFor(input.type));
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
+  assertCapabilitiesMatchModel(capabilities, configuration);
   const maxAttempts = clampMaxAttempts(input.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
   const shell = shellFromValues({
@@ -776,6 +796,7 @@ export async function updateQuestion(
         ? defaultConfigurationFor(type)
         : suppliedConfiguration ?? defaultConfigurationFor(type);
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
+  assertCapabilitiesMatchModel(capabilities, configuration);
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);
   const statement = patch.statement ?? existing.statement;

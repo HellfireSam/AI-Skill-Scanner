@@ -33,8 +33,20 @@ An assessment item belonging to exactly one Function, identified by an immutable
 _Avoid_: task, exercise, test
 
 **Materials**:
-The admin-authored content supplied to the Agent Under Test as a Conversation's background and shown to the examinee with the statement. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
+The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each text or a file, each with its own Disclosure. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
 _Avoid_: dataset, attachments, assessment data
+
+**Material Item** (Phase 4 design, #34):
+One unit of a Question's Materials: a text block or an uploaded file with a title and its Disclosure. A file Material Item keeps its extracted text so the Agent Under Test can receive it as text while the examinee can download the original.
+_Avoid_: attachment, resource, document
+
+**Disclosure** (Phase 4 design, #34):
+The per-Material-Item choice of channels — shown to the examinee on the problem screen as text, made downloadable as the original file, and/or included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable. An item may use any combination of channels.
+_Avoid_: visibility, permission
+
+**Question Asset** (Phase 4 design, #34):
+An uploaded file owned by a Question's configuration rather than by a Session: immutable, content-addressed, carrying its original metadata and its extracted text. Configuration versions reference Question Assets, so history and rollback stay truthful.
+_Avoid_: material file, config file
 
 **Question Key**:
 The immutable, per-Organization-unique identifier of a Question. It is a plain identifier, not a link to a developer directory.
@@ -57,7 +69,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: files in, images in, files out, Skills, or branching.
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; today only Branching is enforced, and the file Capabilities' enforcement points land with the Phase 4 file slices (#33–#35).
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -83,11 +95,11 @@ _Avoid_: metric, criterion, KPI
 ### Sessions and evidence
 
 **Session**:
-One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does.
+One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against.
 _Avoid_: chat, thread, conversation
 
 **Turn**:
-One examinee input together with everything the Agent Under Test produces in response to it, including tool calls. It is the unit of branching in a Conversation.
+One examinee input together with everything the Agent Under Test produces in response to it, including tool calls; it may carry Turn-input Artifacts. It is the unit of branching in a Conversation.
 _Avoid_: message, exchange, round
 
 **Active Path**:
@@ -99,7 +111,7 @@ The deliverable an examinee declares as their answer to a Conversation Session: 
 _Avoid_: answer, output
 
 **Artifact**:
-Any file or image stored with a Session, whether uploaded by the examinee or produced by the Agent Under Test, identified by a content hash.
+Any file or image stored with a Session, identified by a content hash and by what it is for: a Submission attachment, a Turn input the examinee sent into the conversation, or a file the Agent Under Test generated.
 _Avoid_: file, attachment
 
 **Event**:
@@ -128,6 +140,22 @@ _Avoid_: retry setting, scoring mode
 The AI agent that executes the examinee's input and produces the output to be scored. Multiple Choice Selection Questions have no Agent Under Test.
 _Avoid_: test agent, model
 
+**Provider**:
+A deployment-configured AI service the platform calls through one provider adapter, identified by base URL, credential and headers. DeepSeek and OpenRouter are Providers.
+_Avoid_: vendor, backend
+
+**Model**:
+A Provider's selectable model, identified by its provider model id and carrying declared capabilities, context window and pricing. A Question's Harness Profile selects one Model.
+_Avoid_: engine, LLM
+
+**Model Capability**:
+A declared property of a Model that a Question's Capabilities must agree with — vision for Images In, tools for Skills, reasoning effort for the Harness Profile.
+_Avoid_: feature, flag
+
+**Provider/Model Catalog**:
+The deployment-owned declarative list of Providers and Models, each Model's capability metadata, context window and prices, plus the Provider credentials' environment-variable names (ADR-0030). The workbench and the Platform record read it; it is not editable through the interface.
+_Avoid_: model list, provider config
+
 **Harness Profile**:
 The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
@@ -137,16 +165,28 @@ One immutable, numbered snapshot of a Question's instrument — its shell and sc
 _Avoid_: revision, draft, diff
 
 **Skill**:
-A versioned capability package that a Question may make available to the Agent Under Test, and whose every invocation is recorded.
+A versioned, developer-defined capability package that a Question may make available to the Agent Under Test: instructions plus one or more Tools with deterministic handlers. A Question's allowed Skills form its Skill whitelist; every invocation is recorded. No Skill executes arbitrary code at the pilot.
 _Avoid_: tool, plugin
 
+**Tool**:
+One callable operation a Skill exposes to the Agent Under Test, with a JSON parameter schema and a deterministic in-process handler. Tool calls and their results are recorded as Events. Document generation is a built-in Tool, not a Skill.
+_Avoid_: function, action
+
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires.
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires. When screening ships (Phase 5, #37) it will block examinee-originated content on high confidence and fail closed when the screener is unavailable; duplicate detection will be advisory. Token, turn, file and rate limits are built.
 _Avoid_: filter, moderation
 
 **Rate limit**:
 The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, Submission revisions, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.
 _Avoid_: throttle, quota
+
+**Cost Snapshot** (Phase 5 design, #38):
+The money cost recorded with a usage event when it happens, using the Model's price at that moment; later price changes never rewrite it.
+_Avoid_: spend, billing
+
+**Price Catalog** (Phase 5 design, #38):
+The pricing metadata inside the Provider/Model Catalog, used to compute Cost Snapshots and dashboard totals. Prices are snapshotted when a usage event is recorded, so a later change never rewrites history.
+_Avoid_: rate card, pricing table
 
 **Standard Harness**:
 The examinee-facing name for the operator-configured Harness Profile, stamped in the Conversation surface to make the fairness claim visible: the agent is configured by the platform for every examinee on a question version, never by the examinee's own prompt.
@@ -217,7 +257,7 @@ _Avoid_: pending score, ungraded, incomplete
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content.
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate must state that file turns were not exercised (Phase 4, #35).
 _Avoid_: test, check, pass/fail
 
 **Ready**:

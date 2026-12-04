@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { loadEnv } from "../env";
 import { LOG_LEVELS } from "../logging";
+import { ProviderCatalogError, resolveProviderCatalog } from "../provider/catalog";
 
 export class ConfigError extends Error {
   readonly issues: string[];
@@ -165,6 +166,18 @@ export function loadServerConfig(): ServerConfig {
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "config"}: ${issue.message}`);
     throw new ConfigError(`Invalid server configuration:\n- ${issues.join("\n- ")}`, issues);
+  }
+  // The Provider/Model catalog is part of the typed boot configuration: a
+  // malformed catalog, an unknown Provider reference or an approved/default Model
+  // missing from it must fail startup, not the first Session (ADR-0030).
+  try {
+    resolveProviderCatalog();
+  } catch (error) {
+    if (error instanceof ProviderCatalogError) {
+      const catalogIssues = error.issues.length > 0 ? error.issues : [error.message];
+      throw new ConfigError(`Invalid Provider/Model catalog configuration:\n- ${catalogIssues.join("\n- ")}`, catalogIssues);
+    }
+    throw error;
   }
   const nodeEnv = parsed.data.NODE_ENV;
   // A production deployment must never sign sessions with the checked-in dev key.

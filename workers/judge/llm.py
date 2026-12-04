@@ -36,6 +36,11 @@ class LlmClient:
         self.cache_dir = str(config.get("cacheDir") or os.path.join(os.getcwd(), ".cache", "llm"))
         self.max_calls = int(config.get("maxCalls") or 4)
         self.timeout = float(config.get("timeoutMs") or 45000) / 1000.0
+        headers = config.get("headers") or {}
+        self.headers = {
+            str(name): str(value)
+            for name, value in (headers.items() if isinstance(headers, dict) else [])
+        }
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
@@ -138,15 +143,10 @@ class LlmClient:
     def _post(self, payload: dict) -> dict:
         url = f"{self.base_url}/chat/completions"
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        request = urllib.request.Request(
-            url,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
-            method="POST",
-        )
+        # Provider-configured headers (e.g. OpenRouter attribution) come first so a
+        # catalog entry can never override the credential-bearing Authorization header.
+        headers = {**self.headers, "Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
+        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.loads(response.read().decode("utf-8"))

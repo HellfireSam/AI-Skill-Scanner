@@ -1,8 +1,10 @@
-# Developer material contract (harness, Judging Pipeline, golden material)
+# Developer material contract (seed source and Judging Pipeline)
 
-Developer-owned material is deliberately outside the admin interface. Admins author the Question (statement, materials, capabilities, time limit, rubric fields, Attempt Policy); developers supply everything that defines how the Agent Under Test is run and how an Attempt is judged. Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 and ADR-0013.
+**The database is the source of truth for configuration.** Since ADR-0026 the operator workbench authors the Harness Profile, Materials, Test Cases/Reference Answers and Reference Conversation, and every save is an immutable configuration version with an actor that the runtime resolves. The repository `questions/<key>/` files are the **seed-migration source** for the demo and the optional custom judging seam; they are not read at runtime for configuration. What remains genuinely developer-owned code is the shared generic judging engine and the optional per-Question `judge.py`, plus the scoring constants — none of it is entered through a web form.
 
-**Status:** the contract is built, and since ADR-0026 the database is the source of truth for configuration. The repository `questions/<key>/` files are the seed-migration source and the optional custom `judge.py` seam; the runtime resolves the harness, Materials, Test Cases, Reference Answers and Reference Conversation from the immutable configuration version. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both Open-Ended questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. **Conversation material (#16)** adds `questions/sales-northwind-client-brief/` with a system-prompt harness, a Golden Script and `cases/` notes: the loader validates and hashes it, the Conversation strategy replays the active Turn path as chat history through the harness, and the seam for the queued Golden Script replay is in place for #20. No route runs Python in-request.
+Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 (async judging), ADR-0013 (superseded by ADR-0024/ADR-0026), ADR-0029 (document extraction) and ADR-0030 (Provider/Model catalog).
+
+**Status:** the contract is built. The runtime resolves configuration from the database; the seeded repository material was migrated byte-identically into configuration version 1. The Provider/Model catalog (ADR-0030) resolves the Harness Profile's catalog Model id to its Provider connection for agent runs and judging. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both Open-Ended questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. **Conversation material (#16)** adds `questions/sales-northwind-client-brief/` with a system-prompt harness, a Golden Script and `cases/` notes: the loader validates and hashes it, the Conversation strategy replays the active Turn path as chat history through the harness, and the seam for the queued Golden Script replay is in place for #20. No route runs Python in-request.
 
 ## Directory layout
 
@@ -19,7 +21,9 @@ questions/<question-key>/
 
 `<question-key>` is the immutable `questions.key` value. Shared, question-independent Python judging helpers live in `workers/judge/` (`llm.py`, `judge_engine.py`); the worker puts that directory on `sys.path` before loading `questions/<key>/judge.py`. Agent execution is not part of this tree: the Harness Profile configuration is read by the TypeScript provider adapter.
 
-## harness.json
+## harness.json (seed source)
+
+The workbench edits this configuration in the database; this file documents the seed shape the migration reads. A change to any field appends a configuration version and requires revalidation.
 
 ```json
 {
@@ -44,13 +48,13 @@ questions/<question-key>/
 
 | Field | Meaning |
 |---|---|
-| `version` | Developer-controlled harness version. It is hashed into the question config hash. |
+| `version` | Seed-snapshot version. The database assigns immutable configuration versions; the runtime hashes the configuration content, not this seed field. |
 | `systemPrompt` | Template for the Agent Under Test's system prompt. `null` for `open_ended`: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
-| `model` | The model and sampling recorded in every Session. The provider's exact model string is stored with the Session; a change under a frozen harness drops Ready until re-validated. |
+| `model` | The **catalog Model id** (ADR-0030) and sampling. The catalog resolves the id to the Provider's wire model id and connection; the provider's exact reported model string is stored with the Session, and a change under a frozen harness drops Ready until re-validated. |
 | `skills` | Whitelisted skills (Phase 5). |
 | `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. `maxOutputChars` caps one Conversation reply (an oversized reply is discarded and the Turn is blocked with a recorded verdict); `maxTurnInputChars` caps one examinee Turn input; `maxSubmissionChars` caps the Submission; `maxFilesPerSubmission` caps Submission Artifacts. Optional fields default to 16000, 8000, 20000 and 3. |
 
-The admin cannot edit this file. The Config View shows it read-only and offers a replay action.
+The workbench's **Agent** tab edits this configuration (the repository file is the seed source only). Editing it appends a configuration version, drops Ready and requires a replay; the aside shows the execution certificate and offers the replay action.
 
 ## manifest.json
 
@@ -76,7 +80,7 @@ The admin cannot edit this file. The Config View shows it read-only and offers a
 | Field | Meaning |
 |---|---|
 | `key` | Must equal the directory name. |
-| `supportedFields` | Every output-dimension Rubric Field key the Judging Pipeline can score. A field outside this list makes the Question Not Ready with a field-mismatch reason. |
+| `supportedFields` | Legacy seed metadata only. The runtime does not consult it: every configured Rubric Field is judged by the shared generic engine unless a custom `judge.py` overrides, so an operator can add fields without a developer change. |
 | `tokenBudget` | Agent tokens considered efficient (scored as `budget / actual`, capped at 100). |
 | `executionBudgetMs` | Agent wall-clock budget: full marks at ≤ half, linear to 0 at the budget. |
 | `agent` | Display metadata for the Config View. |
@@ -129,7 +133,7 @@ The worker is `workers/judge/main.py`; the queue handler is `src/lib/queue/judge
   "promptFields": [
     { "key": "prompt_context", "label": "Context", "description": "...", "kind": "boolean", "target": 1, "weight": 1 }
   ],
-  "llm": { "baseUrl": "https://api.deepseek.com", "apiKey": "…", "model": "deepseek-flash", "reasoningEffort": "low", "cacheEnabled": true, "cacheDir": "/abs/path/.cache/llm", "maxCalls": 5, "timeoutMs": 45000 }
+  "llm": { "baseUrl": "https://api.deepseek.com", "apiKey": "…", "model": "deepseek-flash", "modelId": "deepseek-flash", "headers": {}, "reasoningEffort": "low", "cacheEnabled": true, "cacheDir": "/abs/path/.cache/llm", "maxCalls": 5, "timeoutMs": 45000 }
 }
 ```
 
@@ -155,7 +159,7 @@ The worker is `workers/judge/main.py`; the queue handler is `src/lib/queue/judge
 - One `judged` entry per requested agent output, carrying the run index, judged values and evidence, per-run judge tokens and judge duration. The client validates coverage; a missing requested field is surfaced as a warning, never silently folded into the score.
 - Report failures as `{"protocolVersion":2,"ok":false,"error":"…"}` and exit 0. The queue marks the job failed and retries with backoff; the Attempt stays in `scoring` until a score or a terminal failure is recorded. After the configured retries the worker records the terminal failure on the Attempt (`failed` + error) and Session (`judge_status = failed`), and appends a `judging_completed` Event with `status: "failed"`.
 - In the engine path the worker is invoked by the queue, never by an HTTP request. The job has a hard timeout (`JUDGE_TIMEOUT_SECONDS`, default 120) enforced by pg-boss, and the client kills the subprocess at the same bound. Jobs are idempotent per Session/Turn through the queue's `stately` singleton key (the run index is part of the key when a producer splits Repeat Count runs). The engine's result application is idempotent too: it no-ops unless the Session is `judge_status = pending`, so a retried or replayed job can never double-score or overwrite a terminal failure.
-- The job INSERT joins the engine's Postgres transaction (pg-boss `db` option): the `scoring` Attempt, `session_finished` Event and queued judge job commit or roll back together. Queued payloads are persisted evidence, so they are written **without** the provider credential; the worker and the replay tool rehydrate it from their own environment.
+- The job INSERT joins the engine's Postgres transaction (pg-boss `db` option): the `scoring` Attempt, `session_finished` Event and queued judge job commit or roll back together. Queued payloads are persisted evidence, so they are written **without** the provider credential. The payload names the catalog Model id (`llm.modelId`) and the non-secret Provider headers; the worker and the replay tool resolve that Model through the Provider/Model catalog (ADR-0030) and rehydrate its credential from their own environment. The Python worker ignores `modelId`/`headers` beyond sending the headers.
 - A poison job is copied to `judge.run.dlq` with the complete payload; `npm run judge:replay -- --job <id>` re-enqueues it, and `--now` re-runs it in-process from the recorded evidence.
 - Judging Pipelines must remain **standard-library-only** Python 3.
 
@@ -167,14 +171,15 @@ Repeat Count (`runs` 1–5, Open-Ended Prompt only) is executed by the Session E
 
 Two hashes protect Ready, both stored on the Validation record:
 
-1. **Question config hash** — admin-editable configuration (statement, materials, type, capabilities, time limit, weights, rubric fields, Repeat Count, Attempt Policy excluded) **plus the Harness Profile hash** (`harness.json`; folded in when the engine config hash lands). Changing anything, including the harness, invalidates Ready.
-2. **Developer material hash** — `manifest.json`, `judge.py`, `golden-script.json`, `cases/`, and the shared Python judge helpers in `workers/judge/`. It is computed by `src/lib/developer-material.ts` and stored on the Validation record.
+1. **Question config hash** — the operator-editable configuration: statement, Materials, type, Capabilities, time limit, quotas, rubric fields and Repeat Count, **plus the Harness Profile hash**. Attempt Policy and the screening policy are deliberately excluded (ADR-0017; the Phase 5 screening slice #37 documents its exclusion). Changing anything, including the harness, invalidates Ready.
+2. **Material hash** — the canonical configuration document (Materials, Test Cases/Reference Answers and the Reference Conversation) plus the hash of a custom `judge.py` when one exists (otherwise the generic-engine marker). Phase 4 will add file-Material asset content hashes and Disclosure flags to it (#34). It is computed by `src/lib/question-configuration.ts` from the database, not from the repository files.
 
-Validation is triggered explicitly from the Config View and runs as a queued job. It stores per-case results, the model string, harness version, config hash and material hash. A change to any of them, or to the provider's model string, returns the Question to Not Ready.
+Validation is triggered explicitly from the workbench and runs as a queued job. It stores per-case results, the model string, harness version, configuration version, config hash, harness hash and material hash. A change to any of them, or to the provider's reported model string, returns the Question to Not Ready.
 
 ## Migration notes
 
 1. Both existing Open-Ended questions are migrated to `questions/<key>/`. `supportedFields`, budgets, Test Cases and Golden Answers map directly from the legacy manifest; model, sampling and limits moved into `harness.json`.
 2. Agent execution moved to TypeScript (`src/lib/harness.ts`, provider adapter). The per-key `judge.py` is a judge-only protocol v2 entrypoint; Repeat Count loops are deleted from Python and executed by `src/lib/repeat-count.ts`.
 3. The frozen legacy Repeat Count policy is kept for oracle generation at `scripts/parity/legacy-runs-policy.py`; G2 parity passes byte-for-byte.
-4. Conversation questions need `harness.json` and `golden-script.json`; the admin creates the question shell and capabilities first (Phase 3).
+4. Conversation questions need `harness.json` and `golden-script.json` seed material; the operator creates the question shell and Capabilities in the workbench (Phase 3), and edits the harness/Reference Conversation there afterwards (ADR-0026).
+5. The `llm` block's credential is rehydrated from the worker's environment through the Provider/Model catalog; the queue payload never stores it (ADR-0030).

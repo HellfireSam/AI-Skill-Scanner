@@ -55,6 +55,12 @@ export interface OpenAiCompatibleOptions {
   logger?: Logger;
   /** Enables the tool loop; without it, tool calls are relayed but cannot run. */
   executeTool?: ToolExecutor;
+  /**
+   * Extra headers a Provider needs on every request (e.g. OpenRouter's
+   * attribution headers). They never replace `Content-Type` or `Authorization`:
+   * the credential always comes from the resolved Provider connection.
+   */
+  extraHeaders?: Record<string, string>;
 }
 
 const DEFAULT_TIMEOUT_MS = 45_000;
@@ -564,6 +570,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
             response = await fetchImpl(url, {
               method: "POST",
               headers: {
+                ...(options.extraHeaders ?? {}),
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${options.apiKey}`,
               },

@@ -62,7 +62,7 @@ export interface QuestionStrategy {
   readonly type: QuestionType;
   /**
    * Maximum Turns this Question allows for a Session. Conversation uses the
-   * developer-owned Harness Profile limit; the other types are single-Turn.
+   * operator-configured Harness Profile limit; the other types are single-Turn.
    */
   maxTurns(context: { question: QuestionRecord; material: DeveloperMaterial | null }): number;
   start(context: StrategyStartContext): Promise<StrategyStartResult>;

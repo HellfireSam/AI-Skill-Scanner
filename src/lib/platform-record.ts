@@ -16,6 +16,8 @@ import { getObjectStorageConfig } from "./storage";
 import { loadEnv } from "./env";
 import { approvedAgentModels, defaultAgentModel, isOperatorConsoleEnabled } from "./operator-console";
 import { resolveRateLimitSettings } from "./db/config";
+import { maskProviderCatalog, resolveProviderCatalog } from "./provider/catalog";
+import type { PlatformCatalog } from "./provider/catalog";
 
 /** A secret's state, never its value. */
 export interface SecretStatus {
@@ -35,6 +37,8 @@ export interface PlatformRecord {
     judgeReasoningEffort: string;
     judgeProtocolVersion: number;
   };
+  /** The declarative Provider/Model catalog, read-only with credentials masked. */
+  catalog: PlatformCatalog;
   queue: {
     retryLimit: number;
     retryDelaySeconds: number;
@@ -104,6 +108,7 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
   const rateLimit = resolveRateLimitSettings(env);
   const scannerMode = (env.MALWARE_SCANNER ?? "deterministic").trim().toLowerCase();
   const clamavHost = (env.CLAMAV_HOST ?? "").trim();
+  const catalog = resolveProviderCatalog(env);
 
   return {
     provider: {
@@ -116,6 +121,7 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       judgeReasoningEffort: (env.LLM_REASONING_EFFORT ?? "low").trim(),
       judgeProtocolVersion: JUDGE_PROTOCOL_VERSION,
     },
+    catalog: maskProviderCatalog(catalog, env),
     queue: {
       retryLimit: integerEnv(env.JUDGE_RETRY_LIMIT, 3),
       retryDelaySeconds: integerEnv(env.JUDGE_RETRY_DELAY_SECONDS, 2),

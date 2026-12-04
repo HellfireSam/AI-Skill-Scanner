@@ -24,6 +24,7 @@ import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations, questions } from "../src/lib/db/schema";
 import { buildConfigurationRegister } from "../src/lib/configuration-register";
 import { buildPlatformRecord } from "../src/lib/platform-record";
+import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { isOperatorConsoleEnabled } from "../src/lib/operator-console";
 import { createQuestion, getQuestionByKey } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
@@ -57,6 +58,7 @@ function withEnv<T>(vars: Record<string, string | undefined>, run: () => T): T {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+    resetProviderCatalogCache();
   }
 }
 
@@ -81,9 +83,47 @@ function testPlatformRecord(): void {
     AUTH_SECRET: "auth-platform-record-secret-value",
     S3_SECRET_ACCESS_KEY: "s3-platform-record-secret-value",
   };
+  const catalogOverlay = {
+    providers: [
+      {
+        id: "pilot",
+        kind: "openai-compatible",
+        baseUrl: "https://ai.example.com/v1",
+        apiKeyEnv: "LLM_API_KEY",
+        extraHeaders: { "X-Title": "Prompting Fluency Pilot" },
+      },
+    ],
+    models: [
+      {
+        id: "approved-default-model",
+        providerId: "pilot",
+        providerModelId: "vendor/default-model",
+        capabilities: { vision: true, tools: true, reasoning: true },
+        contextWindow: 128000,
+        pricing: { currency: "USD", inputPerToken: 0.0000003, outputPerToken: 0.0000012 },
+      },
+      {
+        id: "approved-model-a",
+        providerId: "pilot",
+        providerModelId: "vendor/model-a",
+        capabilities: { vision: false, tools: true, reasoning: true },
+        contextWindow: 64000,
+        pricing: { currency: "USD", inputPerToken: 0.0000004, outputPerToken: 0.0000016 },
+      },
+      {
+        id: "approved-model-b",
+        providerId: "pilot",
+        providerModelId: "vendor/model-b",
+        capabilities: { vision: true, tools: false, reasoning: false },
+        contextWindow: 32000,
+        pricing: { currency: "USD", inputPerToken: 0.0000002, outputPerToken: 0.0000008 },
+      },
+    ],
+  };
   const record = withEnv(
     {
       ...secrets,
+      PROVIDER_CATALOG_JSON: JSON.stringify(catalogOverlay),
       LLM_MODEL: "approved-default-model",
       APPROVED_AGENT_MODELS: "approved-model-a,approved-model-b",
       PFE_PROVIDER_MODE: "fixture",
@@ -115,6 +155,32 @@ function testPlatformRecord(): void {
     "prints the rate-limit window",
   );
   assert(record.console.enabled === true && record.console.flagName === "OPERATOR_CONSOLE_ENABLED", "exposes the flag state");
+  const pilotProvider = record.catalog.providers.find((provider) => provider.id === "pilot");
+  assert(
+    pilotProvider?.baseUrl === "https://ai.example.com/v1" && pilotProvider?.kind === "openai-compatible",
+    "prints the declared Provider read-only",
+  );
+  assert(
+    pilotProvider?.apiKeyEnv === "LLM_API_KEY" && pilotProvider.credentialConfigured === true,
+    "reports the Provider credential as configured by its environment-variable name",
+  );
+  assert(
+    pilotProvider?.extraHeaderNames.includes("X-Title") === true,
+    "reports attribution header names only",
+  );
+  assert(
+    record.catalog.models.length === 5 &&
+      record.catalog.models.some((model) => model.id === "approved-default-model" && model.capabilities.vision === true),
+    "prints every declared Model with its capabilities",
+  );
+  assert(
+    record.catalog.models.find((model) => model.id === "approved-model-b")?.capabilities.tools === false,
+    "prints a Model's declared capability limits truthfully",
+  );
+  assert(
+    record.catalog.models.find((model) => model.id === "approved-default-model")?.pricing.inputPerToken === 0.0000003,
+    "prints each Model's declared per-token price",
+  );
   const serialized = JSON.stringify(record);
   for (const [name, value] of Object.entries(secrets)) {
     assert(!serialized.includes(value), `never contains the ${name} value`);

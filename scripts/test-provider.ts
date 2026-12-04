@@ -24,9 +24,16 @@ import {
   createOpenAiCompatibleProvider,
   createProviderFromConfig,
   loadFixtureBundle,
+  ProviderCatalogError,
+  parseProviderCatalog,
   recordProvider,
   requestKey,
+  resetProviderCatalogCache,
+  resolveDefaultModelConnection,
 } from "../src/lib/provider";
+import { runHarnessAgent } from "../src/lib/harness";
+import { buildJudgeRequest, hydrateJudgeRequest, sanitizeJudgeRequest } from "../src/lib/judge";
+import { HARNESS_LIMIT_DEFAULTS } from "../src/lib/types";
 import type {
   OpenAiCompatibleOptions,
   Provider,
@@ -209,7 +216,36 @@ function withEnv<T>(vars: Record<string, string | undefined>, run: () => T): T {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+    resetProviderCatalogCache();
   }
+}
+
+async function withEnvAsync<T>(vars: Record<string, string | undefined>, run: () => Promise<T>): Promise<T> {
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(vars)) {
+    previous.set(key, process.env[key]);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    resetProviderCatalogCache();
+  }
+}
+
+/** A minimal SSE reply so a catalog-resolved Provider has something to consume. */
+function respondWithText(response: http.ServerResponse, text: string, model: string): void {
+  response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+  response.write(`data: ${JSON.stringify({ model, choices: [{ index: 0, delta: { role: "assistant", content: text } }] })}\n\n`);
+  response.write(`data: ${JSON.stringify({ model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`);
+  response.write(`data: ${JSON.stringify(usageChunk(9, 4))}\n\n`);
+  response.write("data: [DONE]\n\n");
+  response.end();
 }
 
 async function testStreaming(stub: StubServer): Promise<void> {
@@ -771,6 +807,7 @@ async function main(): Promise<void> {
     await testToolLoop(stub);
     await testStepLimit(stub);
     await testFixtureMode(stub);
+    await testCatalogProviderResolution(stub);
   } finally {
     await stub.close();
   }
@@ -783,3 +820,252 @@ main().catch((error: unknown) => {
   console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   process.exit(1);
 });
+
+/**
+ * The catalog is the single source of truth for which Provider serves a Model.
+ * A second OpenAI-compatible Provider is added by data alone (ADR-0030), and the
+ * Agent, judge and fixture paths all resolve it through one function.
+ */
+async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
+  console.log("provider/model catalog resolution");
+  const catalog = parseProviderCatalog({
+    providers: [
+      {
+        id: "openrouter",
+        kind: "openai-compatible",
+        baseUrl: stub.baseUrl,
+        apiKeyEnv: "OPENROUTER_API_KEY",
+        extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" },
+      },
+    ],
+    models: [
+      {
+        id: "or-deepseek",
+        providerId: "openrouter",
+        providerModelId: "deepseek/deepseek-chat-v3",
+        capabilities: { vision: false, tools: true, reasoning: true },
+        contextWindow: 64_000,
+        pricing: { currency: "USD", inputPerToken: 0.0000005, outputPerToken: 0.0000015 },
+      },
+    ],
+  });
+  const env = { ...process.env, OPENROUTER_API_KEY: "sk-or-stub-key" };
+  stub.reset();
+  stub.setHandler((_request, response) => respondWithText(response, "from openrouter", "stub-model"));
+  const provider = createProviderFromConfig({ modelId: "or-deepseek", catalog, env });
+  const events = await collect(provider, makeRequest({ model: "deepseek/deepseek-chat-v3" }));
+  const request = stub.requests[0];
+  assert(ofType(events, "done").length === 1, "a catalog-resolved Provider streams a normal response");
+  assert(request.body.model === "deepseek/deepseek-chat-v3", "the adapter sends the Provider's wire model id");
+  assert(
+    request.headers.authorization === "Bearer sk-or-stub-key",
+    "the adapter authenticates with the second Provider's own credential",
+  );
+  assert(
+    request.headers["http-referer"] === "https://pilot.example.com",
+    "the adapter sends the Provider's attribution headers",
+  );
+
+  console.log("catalog resolution on the Agent path");
+  stub.reset();
+  stub.setHandler((_request, response) => respondWithText(response, "agent reply", "vendor/model-x"));
+  const overlay = JSON.stringify({
+    providers: [
+      {
+        id: "openrouter",
+        kind: "openai-compatible",
+        baseUrl: stub.baseUrl,
+        apiKeyEnv: "OPENROUTER_API_KEY",
+        extraHeaders: { "X-Title": "Prompting Fluency" },
+      },
+    ],
+    models: [
+      {
+        id: "alias-model",
+        providerId: "openrouter",
+        providerModelId: "vendor/model-x",
+        capabilities: { vision: true, tools: true, reasoning: true },
+        contextWindow: 64_000,
+        pricing: { currency: "USD", inputPerToken: 0.0000005, outputPerToken: 0.0000015 },
+      },
+    ],
+  });
+  const agent = await withEnvAsync(
+    {
+      PROVIDER_CATALOG_JSON: overlay,
+      LLM_MODEL: "alias-model",
+      APPROVED_AGENT_MODELS: "alias-model",
+      OPENROUTER_API_KEY: "sk-or-stub-key",
+      PFE_PROVIDER_MODE: "live",
+    },
+    () =>
+      runHarnessAgent({
+        harness: {
+          version: 1,
+          systemPrompt: null,
+          templateVariables: [],
+          model: { id: "alias-model", temperature: 0, maxTokens: 100, reasoningEffort: "low" },
+          skills: [],
+          limits: { ...HARNESS_LIMIT_DEFAULTS, maxTokensPerTurn: 100 },
+        },
+        examineePrompt: "Say hello.",
+        testCaseInput: "Hello.",
+      }),
+  );
+  const agentRequest = stub.requests[0];
+  assert(
+    agentRequest.body.model === "vendor/model-x",
+    "the Agent Under Test sends the catalog Model's wire id, not the catalog id",
+  );
+  assert(
+    agentRequest.headers["x-title"] === "Prompting Fluency",
+    "the Agent path sends the catalog Provider's headers",
+  );
+  assert(agent.agentOutput === "agent reply", "the Agent Under Test consumes the resolved Provider's reply");
+
+  console.log("catalog resolution on the judge path");
+  const judgeRequest = withEnv(
+    {
+      PROVIDER_CATALOG_JSON: overlay,
+      LLM_MODEL: "alias-model",
+      APPROVED_AGENT_MODELS: "alias-model",
+      OPENROUTER_API_KEY: "sk-or-stub-key",
+    },
+    () =>
+      buildJudgeRequest({
+        questionKey: "judge-path",
+        prompt: "The examinee prompt",
+        testCase: { id: "case", label: "Case", input: "Input" },
+        agentOutputs: [{ run: 0, agentOutput: "Output" }],
+        outputFields: [],
+        promptFields: [],
+      }),
+  );
+  assert(judgeRequest.llm.model === "vendor/model-x", "the judge sends the resolved wire model id");
+  assert(judgeRequest.llm.baseUrl === stub.baseUrl, "the judge calls the resolved Provider base URL");
+  assert(judgeRequest.llm.modelId === "alias-model", "the queued judge request names the catalog Model, not a secret");
+  assert(
+    judgeRequest.llm.headers?.["X-Title"] === "Prompting Fluency",
+    "the judge path carries the Provider's headers",
+  );
+  assert(
+    judgeRequest.llm.apiKey === "sk-or-stub-key",
+    "the judge request carries the resolved credential before sanitising",
+  );
+  const queued = sanitizeJudgeRequest(judgeRequest);
+  assert(queued.llm.apiKey === "", "a queued judge request never carries the credential");
+  assert(queued.llm.modelId === "alias-model", "the queued judge request keeps the catalog Model id for rehydration");
+  const rehydrated = withEnv(
+    {
+      PROVIDER_CATALOG_JSON: overlay,
+      LLM_MODEL: "alias-model",
+      APPROVED_AGENT_MODELS: "alias-model",
+      OPENROUTER_API_KEY: "sk-or-stub-key",
+    },
+    () => hydrateJudgeRequest(queued),
+  );
+  assert(rehydrated.llm.apiKey === "sk-or-stub-key", "the worker rehydrates the credential of the resolved Provider");
+  assert(rehydrated.llm.baseUrl === stub.baseUrl, "rehydration restores the resolved base URL");
+  assert(rehydrated.llm.model === "vendor/model-x", "rehydration restores the resolved wire model id");
+
+  let removedModelError: unknown = null;
+  try {
+    withEnv(
+      {
+        PROVIDER_CATALOG_JSON: overlay,
+        LLM_MODEL: "alias-model",
+        APPROVED_AGENT_MODELS: "alias-model",
+        OPENROUTER_API_KEY: "sk-or-stub-key",
+      },
+      () =>
+        hydrateJudgeRequest({
+          ...queued,
+          llm: { ...queued.llm, modelId: "removed-model" },
+        }),
+    );
+  } catch (error) {
+    removedModelError = error;
+  }
+  assert(
+    removedModelError instanceof ProviderCatalogError,
+    "the worker fails closed when a queued catalog Model no longer exists",
+  );
+
+  console.log("catalog resolution on the fixture-generator path");
+  const generatorConnection = withEnv(
+    {
+      PROVIDER_CATALOG_JSON: overlay,
+      LLM_MODEL: "alias-model",
+      APPROVED_AGENT_MODELS: "alias-model",
+      OPENROUTER_API_KEY: "sk-or-stub-key",
+    },
+    () => resolveDefaultModelConnection(),
+  );
+  assert(
+    generatorConnection.model.id === "alias-model" &&
+      generatorConnection.providerModelId === "vendor/model-x" &&
+      generatorConnection.baseUrl === stub.baseUrl,
+    "the fixture generator resolves the same catalog Model to the same Provider connection",
+  );
+
+  console.log("unknown catalog Model");
+  let unknownError: unknown = null;
+  try {
+    createProviderFromConfig({ modelId: "missing-model", catalog, env });
+  } catch (error) {
+    unknownError = error;
+  }
+  assert(
+    unknownError !== null && String((unknownError as Error).message).includes("missing-model"),
+    "the adapter factory refuses a Model the catalog does not declare",
+  );
+
+  console.log("fixture mode on the Agent path");
+  const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-harness-fixture-"));
+  try {
+    const fixtureRequest: ProviderRequest = {
+      systemPrompt: "Say hello.",
+      messages: [{ role: "user", content: "Hello." }],
+      model: "deepseek-flash",
+      temperature: 0,
+      maxTokens: 100,
+    };
+    const fixtureEvents: ProviderEvent[] = [
+      { type: "token", text: "fixture reply" },
+      {
+        type: "done",
+        output: "fixture reply",
+        usage: { input: 3, output: 2, total: 5 },
+        model: "deepseek-flash",
+        steps: 1,
+        finishReason: "stop",
+      },
+    ];
+    fs.writeFileSync(
+      path.join(fixtureDir, "harness.json"),
+      JSON.stringify({ version: 1, exchanges: [{ key: requestKey(fixtureRequest), request: fixtureRequest, events: fixtureEvents }] }),
+    );
+    const fixtureResult = await withEnvAsync(
+      { PFE_PROVIDER_MODE: "fixture", PROVIDER_FIXTURES_DIR: fixtureDir },
+      () =>
+        runHarnessAgent({
+          harness: {
+            version: 1,
+            systemPrompt: null,
+            templateVariables: [],
+            model: { id: "deepseek-flash", temperature: 0, maxTokens: 100, reasoningEffort: "low" },
+            skills: [],
+            limits: { ...HARNESS_LIMIT_DEFAULTS, maxTokensPerTurn: 1000 },
+          },
+          examineePrompt: "Say hello.",
+          testCaseInput: "Hello.",
+        }),
+    );
+    assert(
+      fixtureResult.agentOutput === "fixture reply",
+      "the Agent harness still replays fixture mode offline and spends no tokens",
+    );
+  } finally {
+    fs.rmSync(fixtureDir, { recursive: true, force: true });
+  }
+}

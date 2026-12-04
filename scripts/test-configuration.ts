@@ -37,6 +37,7 @@ import {
   configurationHistory,
   rollbackQuestionConfiguration,
   saveQuestionConfiguration,
+  ConfigurationSaveError,
   type ConfigurationShellInput,
 } from "../src/lib/configuration-service";
 import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
@@ -277,6 +278,36 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     (badPromptError as Error | null)?.message.includes("no harness system prompt") === true,
     "an Open-Ended Prompt cannot gain a harness system prompt",
   );
+  console.log("capability/model compatibility");
+  const capabilityQuestion = await reload(organizationId, "sales-northwind-client-brief");
+  const textOnlyConfiguration = configurationOf(capabilityQuestion);
+  textOnlyConfiguration.harness.model.id = "deepseek-chat";
+  const capabilityShell = shellOf(capabilityQuestion);
+  const capabilityBase = { filesIn: false, imagesIn: false, filesOut: false, skills: [] as string[], branching: true };
+  const mismatch = await saveQuestionConfiguration(organizationId, capabilityQuestion.key, actor, {
+    shell: { ...capabilityShell, capabilities: { ...capabilityBase, imagesIn: true } },
+    configuration: textOnlyConfiguration,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    mismatch instanceof ConfigurationSaveError &&
+      (mismatch as Error).message.includes("vision-capable"),
+    "a capability the saved Model cannot support is an INVALID_CONFIGURATION",
+  );
+  const supported = await saveQuestionConfiguration(organizationId, capabilityQuestion.key, actor, {
+    shell: {
+      ...capabilityShell,
+      capabilities: { ...capabilityBase, filesOut: true },
+    },
+    configuration: textOnlyConfiguration,
+  });
+  assert(
+    supported.capabilities.filesOut === true,
+    "a capability the saved Model does support (Files Out on a tool-capable Model) is accepted",
+  );
+
   const conversation = await reload(organizationId, "sales-northwind-client-brief");
   const badTemplate = configurationOf(conversation);
   badTemplate.harness.systemPrompt = "Use {{unknownVariable}} to answer.";
@@ -473,6 +504,25 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     { params: Promise.resolve({ key: current.key }) },
   );
   assert(badHttpSave.status === 422, "an invalid configuration is a 422 INVALID_INPUT");
+  const capabilityConfig = configurationOf(current);
+  capabilityConfig.harness.model.id = "deepseek-chat";
+  const capabilityHttpSave = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${current.key}/configuration`, cookie, {
+      question: {
+        ...shellOf(current),
+        capabilities: { filesIn: false, imagesIn: true, filesOut: false, skills: [], branching: false },
+      },
+      configuration: capabilityConfig,
+    }),
+    { params: Promise.resolve({ key: current.key }) },
+  );
+  const capabilityHttpBody = await body<{ ok: boolean; code: string; error: string }>(capabilityHttpSave);
+  assert(
+    capabilityHttpSave.status === 422 &&
+      capabilityHttpBody.code === "INVALID_INPUT" &&
+      capabilityHttpBody.error.includes("vision-capable"),
+    "a Capability the selected Model cannot support is a 422 INVALID_INPUT naming the gap",
+  );
   const httpRollback = await rollbackRoute(
     request("POST", `/api/admin/questions/${current.key}/configuration/rollback`, cookie, { version: 2 }),
     { params: Promise.resolve({ key: current.key }) },

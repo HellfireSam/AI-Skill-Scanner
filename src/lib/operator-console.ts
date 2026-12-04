@@ -13,6 +13,11 @@
  */
 
 import { loadEnv } from "./env";
+import {
+  resolveApprovedAgentModels,
+  resolveDefaultModelId,
+  resolveProviderCatalog,
+} from "./provider/catalog";
 
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 
@@ -29,23 +34,18 @@ export function isOperatorConsoleEnabled(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /**
- * The approved Agent Under Test models an operator may pick from. Deployment
- * configuration owns the allowlist; it always contains the default model so a
- * deployment that never configures one still has a usable choice.
+ * The approved Agent Under Test Models an operator may pick from. Derived from
+ * and validated against the Provider/Model catalog (ADR-0030), so the workbench
+ * can never offer a Model the adapter cannot resolve; it always contains the
+ * deployment default.
  */
 export function approvedAgentModels(env: NodeJS.ProcessEnv = process.env): string[] {
   loadEnv();
-  const raw = (env.APPROVED_AGENT_MODELS ?? "").trim();
-  const configured = raw
-    .split(",")
-    .map((model) => model.trim())
-    .filter((model) => model.length > 0);
-  const fallback = (env.LLM_MODEL ?? "deepseek-flash").trim() || "deepseek-flash";
-  return Array.from(new Set([...configured, fallback])).sort();
+  return resolveApprovedAgentModels(resolveProviderCatalog(env), env);
 }
 
-/** The default model a new Question's harness starts from. */
+/** The default Model a new Question's harness starts from (a catalog Model id). */
 export function defaultAgentModel(env: NodeJS.ProcessEnv = process.env): string {
   loadEnv();
-  return (env.LLM_MODEL ?? "deepseek-flash").trim() || "deepseek-flash";
+  return resolveDefaultModelId(resolveProviderCatalog(env), env);
 }

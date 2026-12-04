@@ -1,17 +1,19 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018). Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. Phase 4 has begun with two foundations: the declarative Provider/Model catalog (ADR-0030, #31) owns Provider connections, Model capabilities and pricing for the Agent, the judge and the fixture generator; the local document extraction port (ADR-0029, #32) turns accepted uploads into text with provenance and explicit failure. The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018); retention hooks are not implemented by the Phase 4 slices. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0023, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0030, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
 | Containerised web + worker, pg-boss queue, structured logs, health checks | **Built** — one image, two processes; queue integration test proves retry/dead-letter |
 | Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
+| Provider/Model catalog, capability metadata and OpenRouter-compatible seam (#31, ADR-0030) | **Built** — declarative Providers/Models with boot and save validation, one resolution function for Agent/judge/fixtures, masked Platform record |
+| Document extraction port with local adapters and provenance (#32, ADR-0029) | **Built** — offline fixtures for PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON, limits, truncation and explicit needs-OCR failure |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
@@ -60,14 +62,14 @@ A Question is described by two orthogonal fields:
 - **Question Type** (`type`): `multiple_choice`, `open_ended`, `conversation` — the interaction model.
 - **Capabilities**: `filesIn`, `imagesIn`, `filesOut`, `skills[]`, `branching` — optional interaction features enabled per Question.
 
-Type answers "what kind of interaction is this"; capabilities answer "what is enabled". Capabilities are admin-editable question configuration. The admin never edits harness internals (ADR-0013).
+Type answers "what kind of interaction is this"; capabilities answer "what is enabled". Capabilities are **operator/Admin-owned** question configuration, and a disabled Capability is enforced by the engine and the upload path rather than merely hidden. The Harness Profile is likewise operator configuration stored in the database; ADR-0024 and ADR-0026 supersede ADR-0013, and the repository `questions/<key>/harness.json` file is only the seed-migration source. The catalog rejects a saved Capability the selected Model cannot support (ADR-0030).
 
 ## 3. Domain model
 
 ```
 Organization 1--* Function 1--* Question
 Question 1--* Session            Session 0..1 Attempt
-Question 1--1 Harness Profile    (developer-owned, versioned by hash)
+Question 1--1 Harness Profile    (operator-owned, in the configuration version, versioned by hash)
 Session 1--* Turn                (tree via parentTurnId; one active path)
 Session 0..1 Submission          (Conversation only: text + Artifacts)
 Session 1--* Event               (append-only, ordered, hash-chained)
@@ -142,7 +144,7 @@ or a judge request and never needs a database handle. The streaming form
 
 ## 7. Harness Profile
 
-Developer-owned, per Question Key, versioned and hashed into the question config hash. Fields:
+Operator-owned, per Question, stored in the database as part of the immutable configuration version and hashed into the question config hash. The repository `questions/<key>/harness.json` file is the seed-migration source only: ADR-0024 and ADR-0026 supersede ADR-0013, so the Agent tab in the workbench is the editing surface and every save requires revalidation. The Model id is a catalog id resolved to a Provider connection by ADR-0030. Fields:
 
 - system prompt, with template variables for question context and materials;
 - model id and sampling (temperature, max tokens, reasoning effort);
@@ -158,11 +160,11 @@ One provider-specific component, a thin adapter over the OpenAI-compatible chat-
 1. maps a provider-neutral request (system prompt, turn path, Artifacts, tools, settings) to the provider format;
 2. normalises streaming into one event stream (token, tool-call start/end, done, error);
 3. maps responses and usage back into internal types;
-4. maps Artifacts (text and image parts) into the provider format; native text extraction for models without file input is Phase 4 work;
+4. maps Artifacts (text and image parts) into the provider format; documents are turned into text by the local extraction port (#32, ADR-0029) before the request is built, and images travel natively when the Model declares vision (ADR-0030);
 5. runs the tool loop with a maximum step count;
 6. applies retries, timeouts and rate-limit handling, logging each failure.
 
-Pilot configuration: one OpenAI-compatible provider (DeepSeek, `deepseek-flash`) for all questions, recorded in the harness. The same model currently judges its own output for Open-Ended; separating the judge model is a documented post-pilot improvement because it re-baselines every validation. A local OpenAI-compatible endpoint (vLLM/Ollama) is a base-URL change.
+Configuration comes from the declarative Provider/Model catalog (ADR-0030): the default deployment declares one OpenAI-compatible DeepSeek Provider and the approved Models, each with declared vision/tools/reasoning capabilities, a context window and per-token pricing. The catalog resolves a Model id to its Provider connection (base URL, credential from the named environment variable, optional attribution headers) through one function shared by the Agent Under Test, the judge path and the fixture generator. An OpenRouter-compatible Provider is configuration alone — a base URL and optional attribution headers — proven by a stub second Provider in the provider contract tests; no routing or fallback is introduced. The Model a Question's Harness Profile selects must support that Question's Capabilities (Images In needs vision, Files Out/Skills need tools). Separating the judge model from the agent model remains a documented post-pilot improvement because it re-baselines every validation. A local OpenAI-compatible endpoint (vLLM/Ollama) is a catalog entry.
 
 ## 9. Judging worker and Repeat Count
 

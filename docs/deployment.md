@@ -57,10 +57,13 @@ npm run worker    # second terminal, worker + queue health on 3101
 ## Configuration and secrets
 
 Server configuration is validated at boot (`src/lib/db/config.ts`): a missing or
-malformed `DATABASE_URL`, an unknown `LOG_LEVEL` or an invalid `WORKER_HEALTH_PORT`
-aborts the process with a readable error and never echoes a secret. Provider mode
-is validated when the provider is created, so a mistyped `PFE_PROVIDER_MODE` fails
-loudly instead of silently falling back to live network calls.
+malformed `DATABASE_URL`, an unknown `LOG_LEVEL`, an invalid `WORKER_HEALTH_PORT`
+or a malformed Provider/Model catalog aborts the process with a readable error and
+never echoes a secret. The catalog is part of that validation: an unknown Provider
+reference, a duplicate id, a negative price, or an `LLM_MODEL`/`APPROVED_AGENT_MODELS`
+entry missing from the catalog fails startup (ADR-0030). Provider mode is validated
+when the provider is created, so a mistyped `PFE_PROVIDER_MODE` fails loudly instead
+of silently falling back to live network calls.
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -70,8 +73,9 @@ loudly instead of silently falling back to live network calls.
 | `WORKER_HEALTH_PORT` | Worker health probe port | `3101` |
 | `PFE_PROVIDER_MODE` | `live` (default) or `fixture`; a mistyped value fails loudly | `live` |
 | `PROVIDER_FIXTURES_DIR` | Recorded provider bundle directory in fixture mode | `data/provider-fixtures` |
-| `LLM_BASE_URL` / `LLM_MODEL` | OpenAI-compatible provider | DeepSeek `deepseek-flash` |
-| `LLM_API_KEY` | Provider key — **secret store only** | — |
+| `LLM_BASE_URL` / `LLM_MODEL` | Base URL and default Model id of the built-in DeepSeek catalog Provider | `https://api.deepseek.com` / `deepseek-flash` |
+| `LLM_API_KEY` | Credential for the built-in Provider (named by its `apiKeyEnv`) — **secret store only** | — |
+| `PROVIDER_CATALOG_JSON` | Deployment catalog overlay that adds or overrides Providers and Models (validated at boot) | — (built-in DeepSeek declaration) |
 | `AUTH_SECRET` | Auth.js session signing/encryption key — **secret store only**; required when `NODE_ENV=production` | dev-only fallback outside production |
 | `AUTH_URL` | Public base URL of the app; https switches session cookies to `__Secure-` | `http://127.0.0.1:3100` |
 | `APP_BASE_URL` | Absolute base URL used in invite links | `AUTH_URL` |
@@ -90,7 +94,10 @@ loudly instead of silently falling back to live network calls.
 | `RATE_LIMIT_MUTATIONS_PER_MINUTE` | Per-user cap on state-changing API requests inside the window | `60` |
 | `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
 | `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Configuration Register, Platform record and per-Question workbench). Off unless set; the internal demo/test stack sets it on. | off |
-| `APPROVED_AGENT_MODELS` | Comma-separated allowlist the config workbench may choose a harness model from; the default `LLM_MODEL` is always included | `LLM_MODEL` |
+| `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
+| `EXTRACTION_MAX_BYTES` | Uploaded-document size cap checked before extraction parses anything | `10485760` (10 MiB) |
+| `EXTRACTION_MAX_CHARACTERS` | Extracted-text cap; longer text is truncated with a recorded flag | `120000` |
+| `EXTRACTION_TIMEOUT_MS` | Wall-clock budget for one extraction adapter call | `10000` |
 | `TEST_DATABASE_URL` | Integration suites (`_test` suffix required) | — |
 
 **Operator-console deployment posture.** Set `OPERATOR_CONSOLE_ENABLED=true` only for the
@@ -100,6 +107,50 @@ create/edit/validate routes return 404, so a future customer-Organization Admin 
 inherit operator powers. The console still requires the `admin` role and an Organization
 scope, and its routes go through the same CSRF and rate-limit boundary as the rest of the
 Admin View. The Platform record reports secrets only as configured/not configured.
+
+**Provider/Model catalog (ADR-0030).** Which Providers and Models the deployment offers is
+declarative. The built-in catalog declares the DeepSeek Provider (base URL from `LLM_BASE_URL`)
+and the approved Models; extend or override it with `PROVIDER_CATALOG_JSON`, whose shape is
+`{ "providers": [...], "models": [...] }`. A matching id is merged over the declared entry (the
+fields it sets replace; `capabilities`, `pricing` and `extraHeaders` merge one level deeper), a new
+id is appended, and a providers-only or models-only overlay is valid. An
+OpenRouter-compatible Provider needs no code:
+
+```json
+{
+  "providers": [
+    {
+      "id": "openrouter",
+      "kind": "openai-compatible",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "extraHeaders": { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" }
+    }
+  ],
+  "models": [
+    {
+      "id": "openrouter/deepseek-v3",
+      "providerId": "openrouter",
+      "providerModelId": "deepseek/deepseek-chat-v3",
+      "capabilities": { "vision": false, "tools": true, "reasoning": true },
+      "contextWindow": 64000,
+      "pricing": { "currency": "USD", "inputPerToken": 0.0000005, "outputPerToken": 0.0000015 }
+    }
+  ]
+}
+```
+
+Each Provider's credential is resolved from the environment variable named by its
+`apiKeyEnv` (never stored in the catalog), so adding a Provider cannot mix keys. Adding a
+Model does not approve it: put its id in `APPROVED_AGENT_MODELS`. The Platform record shows the
+catalog read-only with credentials masked. There is no catalog-editing UI, no routing and no
+fallback.
+
+**Document extraction (ADR-0029).** Accepted uploads are extracted locally in the worker with no
+network: PDF (page markers; image-only PDFs are rejected as needing OCR), DOCX, XLSX (per-sheet
+text), CSV/TSV and TXT/MD/JSON pass-through. `EXTRACTION_MAX_BYTES`, `EXTRACTION_MAX_CHARACTERS`
+and `EXTRACTION_TIMEOUT_MS` bound one extraction, and extractor name/version, page/sheet counts
+and truncation are stored as provenance. OCR is not implemented.
 
 **Secrets come from the platform secret store**, never from the repo or the image.
 `AUTH_SECRET` (generate with `openssl rand -base64 32`) signs and encrypts session

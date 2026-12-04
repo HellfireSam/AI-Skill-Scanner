@@ -6,6 +6,18 @@
  */
 
 import { ConfigError, databaseNameFromUrl, loadServerConfig } from "../src/lib/db/config";
+import {
+  ProviderCatalogError,
+  capabilityCompatibilityError,
+  defaultProviderCatalog,
+  findCatalogModel,
+  maskProviderCatalog,
+  parseProviderCatalog,
+  resolveApprovedAgentModels,
+  resolveModelConnection,
+  resolveProviderCatalog,
+  resetProviderCatalogCache,
+} from "../src/lib/provider/catalog";
 
 let passed = 0;
 let failed = 0;
@@ -34,6 +46,9 @@ function withEnv(vars: Record<string, string | undefined>, run: () => void): voi
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+    // The catalog memoises on its shaping env vars; a test's env churn must not
+    // leak a cached catalog into the next case.
+    resetProviderCatalogCache();
   }
 }
 
@@ -141,6 +156,301 @@ withEnv({}, () => {
   }
   assert(threw, "rejects a URL without a database name");
 });
+
+console.log("Provider/Model catalog");
+const defaults = defaultProviderCatalog();
+const defaultFlash = findCatalogModel(defaults, "deepseek-flash");
+const defaultChat = findCatalogModel(defaults, "deepseek-chat");
+assert(
+  defaults.providers.length === 1 && defaults.providers[0].id === "deepseek" && defaults.providers[0].kind === "openai-compatible",
+  "the default catalog declares one OpenAI-compatible Provider",
+);
+assert(
+  defaultFlash?.capabilities.vision === true &&
+    defaultFlash.capabilities.tools === true &&
+    defaultFlash.capabilities.reasoning === true,
+  "deepseek-flash is declared vision-, tools- and reasoning-capable",
+);
+assert(
+  (defaultFlash?.pricing.inputPerToken ?? 0) > 0 && (defaultFlash?.pricing.outputPerToken ?? 0) > 0,
+  "deepseek-flash carries per-token pricing",
+);
+assert(defaultChat?.capabilities.vision === false, "deepseek-chat is declared text-only (no vision)");
+
+withEnv(
+  {
+    LLM_BASE_URL: "https://proxy.example.com/v1",
+    LLM_API_KEY: "sk-catalog-resolution-test",
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash,deepseek-chat",
+  },
+  () => {
+    const catalog = resolveProviderCatalog();
+    const connection = resolveModelConnection(catalog, "deepseek-flash");
+    assert(connection.baseUrl === "https://proxy.example.com/v1", "resolves a Model to the configured Provider base URL");
+    assert(connection.apiKey === "sk-catalog-resolution-test", "resolves the Provider credential by apiKeyEnv");
+    assert(connection.providerModelId === "deepseek-flash", "resolves the wire model id");
+    const approved = resolveApprovedAgentModels(catalog);
+    assert(
+      approved.includes("deepseek-flash") && approved.includes("deepseek-chat"),
+      "the approved list is derived from the declared allowlist",
+    );
+  },
+);
+
+const openRouterOverlay = {
+  providers: [
+    {
+      id: "openrouter",
+      kind: "openai-compatible",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKeyEnv: "OPENROUTER_API_KEY",
+      extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" },
+    },
+  ],
+  models: [
+    {
+      id: "openrouter/deepseek-v3",
+      providerId: "openrouter",
+      providerModelId: "deepseek/deepseek-chat-v3",
+      capabilities: { vision: false, tools: true, reasoning: true },
+      contextWindow: 64000,
+      pricing: { currency: "USD", inputPerToken: 0.0000005, outputPerToken: 0.0000015 },
+    },
+  ],
+};
+withEnv(
+  {
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash,openrouter/deepseek-v3",
+    PROVIDER_CATALOG_JSON: JSON.stringify(openRouterOverlay),
+    OPENROUTER_API_KEY: "sk-or-catalog-test",
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+  },
+  () => {
+    const catalog = resolveProviderCatalog();
+    assert(
+      catalog.providers.length === 2 && catalog.models.length === 3,
+      "PROVIDER_CATALOG_JSON adds a second Provider and its Model by configuration alone",
+    );
+    const connection = resolveModelConnection(catalog, "openrouter/deepseek-v3");
+    assert(connection.provider.id === "openrouter", "the added Model resolves to the added Provider");
+    assert(connection.providerModelId === "deepseek/deepseek-chat-v3", "the wire model id is the Provider's id");
+    assert(connection.apiKey === "sk-or-catalog-test", "a second Provider resolves its own credential");
+    assert(
+      connection.extraHeaders["HTTP-Referer"] === "https://pilot.example.com",
+      "Provider attribution headers resolve with the connection",
+    );
+    const masked = maskProviderCatalog(catalog);
+    const serialized = JSON.stringify(masked);
+    assert(!serialized.includes("sk-or-catalog-test"), "the masked catalog never contains a credential value");
+    assert(
+      masked.providers.some((provider) => provider.id === "openrouter" && provider.credentialConfigured === true),
+      "the masked catalog reports the second credential as configured",
+    );
+    assert(
+      masked.providers.some((provider) => provider.id === "openrouter" && provider.extraHeaderNames.includes("HTTP-Referer")),
+      "the masked catalog lists header names only",
+    );
+    const config = loadServerConfig();
+    assert(typeof config.databaseUrl === "string", "boot accepts a catalog that adds an OpenRouter-compatible Provider");
+  },
+);
+
+function catalogError(run: () => void): ProviderCatalogError | null {
+  try {
+    run();
+    return null;
+  } catch (error) {
+    return error instanceof ProviderCatalogError ? error : null;
+  }
+}
+
+withEnv(
+  {
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash",
+    PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", pricing: { inputPerToken: 0.000001 } }] }),
+  },
+  () => {
+    const catalog = resolveProviderCatalog();
+    const flash = findCatalogModel(catalog, "deepseek-flash");
+    assert(flash?.pricing.inputPerToken === 0.000001, "a models-only overlay can override one nested price");
+    assert(
+      flash?.pricing.outputPerToken === defaultFlash?.pricing.outputPerToken,
+      "an overlay merges over the declared Model instead of replacing it entirely",
+    );
+    assert(catalog.providers.length === 1, "a models-only overlay keeps the declared Providers");
+  },
+);
+withEnv(
+  {
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash",
+    PROVIDER_CATALOG_JSON: JSON.stringify({
+      providers: [{ id: "deepseek", extraHeaders: { "X-Title": "Prompting Fluency" } }],
+    }),
+  },
+  () => {
+    const catalog = resolveProviderCatalog();
+    const connection = resolveModelConnection(catalog, "deepseek-flash");
+    assert(
+      connection.extraHeaders["X-Title"] === "Prompting Fluency",
+      "a providers-only overlay can add attribution headers to the declared Provider",
+    );
+    assert(connection.baseUrl.length > 0, "the declared Provider's inherited fields survive a partial overlay");
+  },
+);
+withEnv(
+  {
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash",
+    PROVIDER_CATALOG_JSON: JSON.stringify({ providers: [], models: [] }),
+  },
+  () => {
+    assert(catalogError(() => resolveProviderCatalog()) !== null, "an empty overlay is rejected instead of doing nothing");
+  },
+);
+withEnv({ PROVIDER_CATALOG_JSON: "{" }, () => {
+  assert(catalogError(() => resolveProviderCatalog()) !== null, "rejects an invalid PROVIDER_CATALOG_JSON document");
+});
+withEnv(
+  {
+    PROVIDER_CATALOG_JSON: JSON.stringify({
+      providers: [{ id: "openai-compatible", kind: "openai-compatible", baseUrl: "https://example.com", apiKeyEnv: "EXAMPLE_KEY" }],
+      models: [
+        {
+          id: "orphan",
+          providerId: "missing-provider",
+          providerModelId: "orphan",
+          capabilities: { vision: false, tools: false, reasoning: false },
+          contextWindow: 1000,
+          pricing: { currency: "USD", inputPerToken: 0, outputPerToken: 0 },
+        },
+      ],
+    }),
+  },
+  () => {
+    const error = catalogError(() => resolveProviderCatalog());
+    assert(error !== null, "rejects a Model that names an undeclared Provider");
+    assert(error?.issues.some((issue) => issue.includes("missing-provider")) ?? false, "the issue names the unknown Provider");
+  },
+);
+withEnv(
+  {
+    PROVIDER_CATALOG_JSON: JSON.stringify({
+      providers: [{ id: "dupe", kind: "openai-compatible", baseUrl: "https://example.com", apiKeyEnv: "EXAMPLE_KEY" }],
+      models: [
+        {
+          id: "same-id",
+          providerId: "dupe",
+          providerModelId: "a",
+          capabilities: { vision: false, tools: false, reasoning: false },
+          contextWindow: 1000,
+          pricing: { currency: "USD", inputPerToken: 0, outputPerToken: 0 },
+        },
+        {
+          id: "same-id",
+          providerId: "dupe",
+          providerModelId: "b",
+          capabilities: { vision: false, tools: false, reasoning: false },
+          contextWindow: 1000,
+          pricing: { currency: "USD", inputPerToken: 0, outputPerToken: 0 },
+        },
+      ],
+    }),
+  },
+  () => {
+    assert(catalogError(() => resolveProviderCatalog()) !== null, "rejects a duplicate catalog Model id");
+  },
+);
+withEnv(
+  {
+    PROVIDER_CATALOG_JSON: JSON.stringify({
+      providers: [{ id: "bad-pricing", kind: "openai-compatible", baseUrl: "https://example.com", apiKeyEnv: "EXAMPLE_KEY" }],
+      models: [
+        {
+          id: "bad-price",
+          providerId: "bad-pricing",
+          providerModelId: "bad-price",
+          capabilities: { vision: false, tools: false, reasoning: false },
+          contextWindow: 1000,
+          pricing: { currency: "USD", inputPerToken: -1, outputPerToken: 0 },
+        },
+      ],
+    }),
+  },
+  () => {
+    assert(catalogError(() => resolveProviderCatalog()) !== null, "rejects a negative declared price");
+  },
+);
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    LLM_MODEL: "not-a-declared-model",
+    APPROVED_AGENT_MODELS: "deepseek-flash",
+  },
+  () => {
+    const error = configError(loadServerConfig);
+    assert(error !== null, "boot rejects an LLM_MODEL missing from the catalog");
+    assert(
+      error?.issues.some((issue) => issue.includes("not-a-declared-model")) ?? false,
+      "the boot error names the undeclared Model",
+    );
+  },
+);
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    LLM_MODEL: "deepseek-flash",
+    APPROVED_AGENT_MODELS: "deepseek-flash,not-a-declared-model",
+  },
+  () => {
+    const error = configError(loadServerConfig);
+    assert(error !== null, "boot rejects an approved Model missing from the catalog");
+    assert(
+      error?.issues.some((issue) => issue.includes("not-a-declared-model")) ?? false,
+      "the boot error names the undeclared approved Model",
+    );
+  },
+);
+
+const textOnlyCatalog = parseProviderCatalog({
+  providers: [{ id: "text-only-provider", kind: "openai-compatible", baseUrl: "https://example.com", apiKeyEnv: "EXAMPLE_KEY" }],
+  models: [
+    {
+      id: "text-only-model",
+      providerId: "text-only-provider",
+      providerModelId: "text-only",
+      capabilities: { vision: false, tools: false, reasoning: false },
+      contextWindow: 1000,
+      pricing: { currency: "USD", inputPerToken: 0, outputPerToken: 0 },
+    },
+  ],
+});
+const textOnlyModel = findCatalogModel(textOnlyCatalog, "text-only-model");
+if (!textOnlyModel) throw new Error("test catalog is missing its Model");
+const baseCapabilities = { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true };
+assert(
+  capabilityCompatibilityError(textOnlyModel, baseCapabilities, "low")?.includes("reasoning-capable") === true,
+  "a reasoning effort on a non-reasoning Model is a capability gap",
+);
+assert(
+  capabilityCompatibilityError(textOnlyModel, { ...baseCapabilities, imagesIn: true }, undefined)?.includes("vision-capable") === true,
+  "Images In on a non-vision Model is a capability gap",
+);
+assert(
+  capabilityCompatibilityError(textOnlyModel, { ...baseCapabilities, filesOut: true }, undefined)?.includes("tool-capable") === true,
+  "Files Out on a non-tool Model is a capability gap",
+);
+assert(
+  capabilityCompatibilityError(textOnlyModel, { ...baseCapabilities, skills: ["summarise"] }, undefined)?.includes("tool-capable") === true,
+  "a Skill whitelist on a non-tool Model is a capability gap",
+);
+assert(
+  capabilityCompatibilityError(defaultChat!, baseCapabilities, "low") === null,
+  "a compatible Model/Capability pair reports no gap",
+);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

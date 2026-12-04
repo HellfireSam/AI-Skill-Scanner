@@ -32,7 +32,16 @@ export interface JudgeAgentOutput {
 export interface JudgeLlmConfig {
   baseUrl: string;
   apiKey: string;
+  /** The wire model id the Provider expects. */
   model: string;
+  /**
+   * The catalog Model id the judge was resolved from (ADR-0030). The worker
+   * ignores it; the web/worker process uses it to rehydrate a queued request's
+   * Provider credential from the right `apiKeyEnv` without persisting a secret.
+   */
+  modelId?: string;
+  /** Extra Provider headers (e.g. OpenRouter attribution); never a secret. */
+  headers?: Record<string, string>;
   reasoningEffort: string;
   cacheEnabled: boolean;
   cacheDir: string;

@@ -465,6 +465,49 @@ npm run test:provider
 
 Offline contract tests for `src/lib/provider/` drive the streaming adapter against a **local** OpenAI-compatible stub server on `127.0.0.1` (never the public network) and cover: SSE token streaming and usage mapping, the tool loop with a maximum step count, retries on 429/5xx with observable logs, timeouts, terminal HTTP failures, and fixture-mode record/replay determinism (including a `fixture_missing` error for an unmatched request).
 
+## Provider/Model catalog
+
+```bash
+npm run test:config      # boot validation of the catalog + pure capability checks
+npm run test:provider    # catalog resolution through a local stub Provider
+```
+
+`test:config` proves the declarative catalog contract: the default declaration and
+`deepseek-flash`'s vision/tools/reasoning capabilities and pricing, resolution of a Model to its
+Provider base URL/credential/wire id, an OpenRouter-compatible Provider added by
+`PROVIDER_CATALOG_JSON` alone (including per-Provider credentials and attribution headers), the
+masked Platform projection never containing a credential, and boot rejection of a malformed
+catalog, an unknown Provider reference, a duplicate id, a negative price or an
+`LLM_MODEL`/`APPROVED_AGENT_MODELS` entry missing from the catalog. It also proves the pure
+Model/Capability check (Images In needs vision; Files Out/Skills need tools; a reasoning effort
+needs reasoning).
+
+`test:provider` starts a local OpenAI-compatible stub (no public network) and proves that the
+adapter factory, the Agent path and the judge path (including queued-payload sanitising and
+rehydration) resolve the same catalog Model to the same Provider connection, sending the
+Provider's wire model id, credential and attribution headers. The fixture generator builds its
+connection through the same `resolveDefaultModelConnection`/`createProviderFromConfig` functions
+(its provider-key precheck is asserted in the same suite). The
+Platform-record tests (`test:operator-console`) assert the catalog is printed read-only with
+credentials masked, and `test:configuration` asserts a Capability/Model mismatch is an
+`INVALID_CONFIGURATION`. Everything is offline: no provider key, network or token spend.
+
+## Document extraction
+
+```bash
+npm run test:extraction
+```
+
+Offline and deterministic over committed fixtures in `data/extraction-fixtures/` (regenerate with
+`npm run fixtures:extraction`). It proves PDF text with page markers, DOCX text, XLSX per-sheet
+text with sheet names, and CSV/TSV/TXT/MD/JSON pass-through; extractor name/version, page/sheet
+counts, character counts, truncation and duration in the metadata; an image-only PDF rejected as
+`needs_ocr`; corrupt archives, unsupported types (including images, which are never extracted),
+empty text, oversized inputs and timeouts failing with the machine-readable codes (the timeout is proven
+with a waiting adapter and with a synchronous adapter that overruns the budget); and that the
+port never calls `fetch`. The suite is wired into CI and needs no provider key, network, database
+or Python.
+
 ## Auth and tenancy seam
 
 ```bash
@@ -670,7 +713,8 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
-      → G2 test:parity → test:config → test:provider → G5 test:acceptance-fixtures
+      → G2 test:parity → test:config → test:provider → test:extraction
+      → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics

@@ -87,6 +87,10 @@ jobs:
       - name: Provider contract tests
         run: npm run test:provider
 
+      # Document extraction port: committed fixtures, no network, key or database.
+      - name: Document extraction tests
+        run: npm run test:extraction
+
       # G5 contract: the committed acceptance provider fixtures still cover every
       # Turn the Playwright journey makes (offline, no stack needed).
       - name: G5 acceptance fixture contract test

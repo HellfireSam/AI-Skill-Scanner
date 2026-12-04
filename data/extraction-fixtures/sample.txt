@@ -1,0 +1,2 @@
+A plain text document with two lines.
+The second line mentions the renewal.

@@ -8,7 +8,7 @@
  * Seeding then replays those fixtures offline, so `npm run seed` costs nothing.
  */
 
-import { getLlmConfig } from "../src/lib/env";
+import { resolveDefaultModelConnection } from "../src/lib/provider/catalog";
 import { saveFixtures, type AttemptFixture, type ValidationFixture } from "../src/lib/fixtures";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { runOpenEndedTurn } from "../src/lib/open-ended-runner";
@@ -35,9 +35,11 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: nu
 }
 
 async function main(): Promise<void> {
-  const config = getLlmConfig();
-  if (!config.apiKey) {
-    throw new Error("LLM_API_KEY is required to generate fixtures. Add it to .env.local.");
+  const connection = resolveDefaultModelConnection();
+  if (!connection.apiKey) {
+    throw new Error(
+      `${connection.provider.apiKeyEnv} is required to generate fixtures. Add it to .env.local.`,
+    );
   }
   const organizationId = await getDemoOrganizationId();
   const questions = (await listQuestions(organizationId)).filter(
@@ -137,7 +139,7 @@ async function main(): Promise<void> {
 
   saveFixtures({
     generatedAt: new Date().toISOString(),
-    model: config.model,
+    model: connection.providerModelId,
     attempts,
     validations,
   });

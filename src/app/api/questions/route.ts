@@ -5,6 +5,7 @@ import { createQuestion, getFunctionById } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
+import { ProviderCatalogError } from "@/lib/provider/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
     }, { actor: { userId: guarded.identity.userId, name: guarded.identity.name } });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {
+    if (error instanceof ProviderCatalogError) return invalidInput(error.message);
     logger.error("question create failed", { error });
     return internalError();
   }

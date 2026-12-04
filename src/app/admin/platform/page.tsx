@@ -31,7 +31,7 @@ export default async function PlatformPage() {
     <div>
       <PageHeader
         title="Platform record"
-        subtitle="Read-only operational settings for this deployment: the provider, the approved model list, judging, the queue, the HTTP boundary, storage and scanning. Values are not editable here."
+        subtitle="Read-only operational settings for this deployment: the Provider/Model catalog, judging, the queue, the HTTP boundary, storage and scanning. Values are not editable here."
         meta={
           <>
             <Stamp tone={record.console.enabled ? "ready" : "pending"}>
@@ -72,6 +72,43 @@ export default async function PlatformPage() {
             <div className="plate-head">
               <SectionHeading
                 figure="Table 02"
+                title="Provider/Model catalog"
+                subtitle="The deployment's declarative Model list (ADR-0030). Credentials show only their environment-variable name and whether it is configured."
+              />
+            </div>
+            <div className="plate-body">
+              <div className="kv">
+                {record.catalog.providers.map((provider) => (
+                  <Row key={provider.id} label={`Provider · ${provider.id}`}>
+                    {provider.kind} · {provider.baseUrl} · key {provider.apiKeyEnv} (
+                    {provider.credentialConfigured ? "configured" : "not configured"})
+                    {provider.extraHeaderNames.length > 0
+                      ? ` · headers ${provider.extraHeaderNames.join(", ")}`
+                      : ""}
+                  </Row>
+                ))}
+                {record.catalog.models.map((model) => (
+                  <Row key={model.id} label={`Model · ${model.id}`}>
+                    {model.providerId}/{model.providerModelId} ·{" "}
+                    {[
+                      model.capabilities.vision ? "vision" : null,
+                      model.capabilities.tools ? "tools" : null,
+                      model.capabilities.reasoning ? "reasoning" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" + ") || "no declared capability"}{" "}
+                    · {model.contextWindow.toLocaleString("en-US")} tokens · ${(model.pricing.inputPerToken * 1_000_000).toFixed(2)}/
+                    {(model.pricing.outputPerToken * 1_000_000).toFixed(2)} per 1M in/out {model.pricing.currency}
+                  </Row>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Table 03"
                 title="Queue and HTTP boundary"
                 subtitle="Retries and timeouts for the pg-boss jobs; the per-user limit on state-changing requests."
               />
@@ -94,7 +131,7 @@ export default async function PlatformPage() {
           <section className="panel">
             <div className="plate-head">
               <SectionHeading
-                figure="Table 03"
+                figure="Table 04"
                 title="Storage and scanning"
                 subtitle="Where Artifacts live and how they are scanned before anything is recorded."
               />

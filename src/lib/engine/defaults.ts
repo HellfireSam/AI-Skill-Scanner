@@ -13,7 +13,7 @@ export const defaultAgentRunner: AgentRunner = (args) =>
 
 /**
  * The Conversation Agent Under Test: one model call per Turn, with the active
- * path replayed as chat history and the developer-owned system prompt. The
+ * path replayed as chat history and the operator-configured system prompt. The
  * admin-authored Question materials are supplied, falling back to the developer
  * Test Case input for seeded/pre-#20 Questions.
  */

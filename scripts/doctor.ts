@@ -15,7 +15,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { checkDatabase, closeDb } from "../src/lib/db/client";
 import { ConfigError, loadServerConfig } from "../src/lib/db/config";
-import { getFixturesDir, getLlmConfig, loadEnv } from "../src/lib/env";
+import { getFixturesDir, loadEnv } from "../src/lib/env";
+import { resolveDefaultModelConnection } from "../src/lib/provider/catalog";
 import { resolvePython } from "../src/lib/judge/worker";
 import { scanDeveloperMaterial } from "../src/lib/developer-material";
 import { counts } from "../src/lib/repository";
@@ -69,16 +70,33 @@ async function main(): Promise<void> {
     detail: envFile ? `found ${path.basename(envFile)}` : "missing .env.local — copy .env.example and add LLM_API_KEY",
   });
 
-  const llm = getLlmConfig();
-  const apiKey = llm.apiKey.trim();
+  let connection: ReturnType<typeof resolveDefaultModelConnection> | null = null;
+  let catalogError: string | null = null;
+  try {
+    connection = resolveDefaultModelConnection();
+  } catch (error) {
+    catalogError = (error as Error).message.replace(/\n/g, " ");
+  }
+  add({
+    ok: connection !== null,
+    blocking: true,
+    label: "Provider/Model catalog",
+    detail:
+      connection !== null
+        ? `${connection.model.id} → ${connection.provider.id} (${connection.providerModelId} @ ${connection.baseUrl})`
+        : catalogError ?? "the Provider/Model catalog did not resolve",
+  });
+  const apiKey = (connection?.apiKey ?? "").trim();
   add({
     ok: apiKey.length > 0,
     blocking: false,
     label: "Model API key",
     detail:
-      apiKey.length > 0
-        ? `configured (${llm.model} @ ${llm.baseUrl})`
-        : "not configured — live agent calls are unavailable, but the offline demo, seed and tests need no key",
+      connection === null
+        ? "cannot resolve the Model until the catalog is valid"
+        : apiKey.length > 0
+          ? `configured for ${connection.provider.id} (${connection.provider.apiKeyEnv})`
+          : "not configured — live agent calls are unavailable, but the offline demo, seed and tests need no key",
   });
   if (apiKey.length > 0) {
     const fingerprint = crypto.createHash("sha256").update(apiKey).digest("hex");

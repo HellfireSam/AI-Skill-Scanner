@@ -10,7 +10,7 @@
  * parity), and the Harness Profile contributes model, sampling and limits only.
  */
 
-import { createProviderFromConfig } from "./provider";
+import { createProviderForModel } from "./provider";
 import type { Provider } from "./provider";
 import type { HarnessProfile, TokenUsage } from "./types";
 
@@ -64,7 +64,12 @@ export function renderHarnessSystemPrompt(
  */
 export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResult> {
   const { harness } = args;
-  const provider = args.provider ?? createProviderFromConfig();
+  // One call selects fixture replay or builds the live adapter and resolves the
+  // stored catalog Model to the wire model id. An injected Provider (tests, demo
+  // replay) keeps the harness id so fixtures and evidence stay byte-identical.
+  let resolved: ReturnType<typeof createProviderForModel> | null = null;
+  if (!args.provider) resolved = createProviderForModel(harness.model.id);
+  const provider = args.provider ?? resolved!.provider;
   const systemPrompt =
     harness.systemPrompt === null
       ? args.examineePrompt
@@ -78,7 +83,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
   const events = provider.stream({
     systemPrompt,
     messages: [...(args.history ?? []), { role: "user", content: args.testCaseInput }],
-    model: harness.model.id,
+    model: resolved?.providerModelId ?? harness.model.id,
     temperature: harness.model.temperature,
     topP: harness.model.topP,
     maxTokens: Math.min(harness.model.maxTokens, harness.limits.maxTokensPerTurn),

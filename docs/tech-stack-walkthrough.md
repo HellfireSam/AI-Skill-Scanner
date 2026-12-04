@@ -4,8 +4,9 @@
 >
 > This document explains every technology in this repository, what each part does, how the
 > parts talk to each other, and which lines of code to read to see the machinery working.
-> Line references (for example `src/app/page.tsx:4-8`) refer to the current working tree
-> (HEAD `cabf571`, plus any uncommitted local edits). Diagrams are written in
+> Line references (for example `src/app/page.tsx:4-8`) are approximate pointers into the
+> current working tree — they are not pinned to a commit, so a later refactor may shift them;
+> read the file when the exact line matters. Diagrams are written in
 > [Mermaid](https://mermaid.js.org/), which renders on GitHub and in most Markdown viewers.
 >
 > Companion documents: `CONTEXT.md` (domain vocabulary), `README.md` (project overview),
@@ -1112,9 +1113,15 @@ normalises the streamed SSE back into that event union. It also implements:
 Because `fetchImpl`, `sleep` and `logger` are injectable (`:31-52`), contract tests exercise
 retries/timeouts without real waiting or network.
 
-Selection is environment-driven (`src/lib/provider/index.ts:56-97`): `PFE_PROVIDER_MODE=fixture`
+Selection is environment-driven (`src/lib/provider/index.ts`): `PFE_PROVIDER_MODE=fixture`
 replays recorded bundles from `data/provider-fixtures`, making the demo and tests free and
-offline; otherwise a live adapter is built from `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+offline. Otherwise the **Provider/Model catalog** (`src/lib/provider/catalog.ts`, ADR-0030)
+resolves the selected catalog Model to its Provider connection — base URL, the credential named
+by the Provider's `apiKeyEnv`, optional attribution headers and the Provider's wire model id.
+The catalog is declarative data (`PROVIDER_CATALOG_JSON` extends or overrides the built-in
+DeepSeek declaration) and is validated at boot, so an OpenRouter-compatible Provider is a
+configuration change rather than a second adapter. The same resolution function serves the
+judge path and the fixture generator.
 
 ### 9.2 The Harness Profile
 
@@ -1123,9 +1130,12 @@ configuration**: system prompt template, model + sampling, allowed skills, and l
 tokens per turn, session tokens, file bytes, steps, output chars). The TypeScript shape is
 `HarnessProfile` / `HarnessLimits` at `src/lib/types.ts:267-303`.
 
-The harness is **developer-owned** and read-only in the admin UI; the admin edits the question
-content and capabilities, never the harness internals (ADR-0013). `loadDeveloperMaterial`
-loads and hashes it (`src/lib/developer-material.ts:1-19`).
+The harness is **operator-owned**: the workbench's Agent tab edits it in the database, and every
+save appends an immutable configuration version with an actor and requires a replay. ADR-0024
+and ADR-0026 supersede the original developer-owned boundary (ADR-0013); the repository
+`questions/<key>/harness.json` file is only the seed-migration source. The Model field is a
+catalog Model id resolved through ADR-0030, and the catalog rejects a saved Capability the Model
+cannot support.
 
 The execution seam is `runHarnessAgent` (`src/lib/harness.ts:65-110`):
 
@@ -1673,9 +1683,16 @@ made mechanical: the removed architecture cannot silently come back.
 - Short-lived app-signed download URLs; no storage credentials in the browser.
 - Secret redaction in logs; provider API key never stored in queue payloads
   (`sanitizeJudgeRequest` / `hydrateJudgeRequest`, `src/lib/judge/index.ts:66-75`).
-- **Not implemented in this pilot:** custom rate limiting or CSRF tokens on the custom JSON
-  routes (Auth.js handles CSRF for its own endpoints), SSO, per-request budget enforcement at
-  a gateway, data-retention policy. These are documented as deferred in the architecture doc.
+- **Implemented:** every state-changing route passes a CSRF origin check (`Origin` /
+  `Sec-Fetch-Site` against the addressed host, or the configured `AUTH_URL`/`APP_BASE_URL`
+  origin) and a per-user sliding-window rate limit that returns `429 RATE_LIMITED` with
+  `Retry-After` (`src/lib/auth/csrf.ts`, `src/lib/rate-limit.ts`); every non-2xx JSON response
+  follows the one `{ ok, code, error }` contract with a consistent code→status mapping
+  (`src/lib/api-error.ts`, `src/lib/engine/http.ts`). The G4 suite (`npm run test:security`)
+  proves all of it route by route.
+- **Not implemented in this pilot:** SSO, per-request budget enforcement at a gateway, and a
+  retention/deletion policy (ADR-0018: the pilot is internal only and retains data
+  indefinitely). These are documented as deferred in the architecture doc.
 
 ---
 
@@ -1778,8 +1795,10 @@ the engine appends events, the worker judges, and the queue lives in Postgres.**
 | **Event** | immutable, ordered, hash-chained record of something that happened in a Session |
 | **Projection** | a relational read model (`sessions`, `turns`, `attempts`) derived from events and rebuildable |
 | **Strategy** | per-Question-Type behaviour (`start`, `handleUserTurn`, `finalize`) |
-| **Harness Profile** | developer-owned execution config: system prompt, model, limits |
-| **Judging Pipeline** | developer-owned Python `judge.py` scoring rubric fields |
+| **Harness Profile** | operator-owned execution config in the database: system prompt, catalog Model, limits; the repo `harness.json` is the seed source (ADR-0024/0026) |
+| **Provider/Model catalog** | declarative Providers and Models with capabilities, context window and pricing; one resolution function for Agent/judge/fixtures (ADR-0030) |
+| **Document extraction** | local port turning accepted uploads into text with provenance, limits and an explicit needs-OCR failure (ADR-0029) |
+| **Judging Pipeline** | developer-owned Python judging code (`judge.py` when present, otherwise the shared generic engine) scoring rubric fields |
 | **Validation** | queued replay of golden material proving a Question is Ready |
 | **Ready** | derived status: valid material + settled passing Validation for the current fingerprint |
 | **Attempt Policy** | per-question `maxAttempts` + aggregation rule producing the Final Score |

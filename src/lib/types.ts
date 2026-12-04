@@ -44,22 +44,25 @@ export interface AttemptScoreFact {
 }
 
 /**
- * Orthogonal per-Question interaction features (architecture doc §2).
+ * Operator/Admin-owned optional interaction features, enabled per Question
+ * separately from its Question Type (architecture doc §2). Type answers "what
+ * kind of interaction is this"; Capabilities answer "what is enabled".
  *
- * Type answers "what kind of interaction is this"; capabilities answer "what is
- * enabled". In the pilot only `branching` is usable; the rest exist as
- * enforcement seams so later phases can switch them on without domain changes.
+ * A disabled Capability is enforced, not merely hidden: today `branching` is the
+ * only one with an interaction enforcement point, and the catalog rejects a
+ * Capability the selected Model cannot support (ADR-0030). The file Capabilities'
+ * upload/request/tool-loop enforcement lands with Phase 4 (#33–#35).
  */
 export interface QuestionCapabilities {
-  /** Files sent into the conversation as model input (Phase 4; off in the pilot). */
+  /** Files sent into the conversation as model input; documents are extracted to text (Phase 4). */
   filesIn: boolean;
-  /** Images sent into the conversation as model input (Phase 4; off in the pilot). */
+  /** Images sent into the conversation as native model input; needs a vision-capable catalog Model (Phase 4). */
   imagesIn: boolean;
-  /** Files produced by the Agent Under Test (Phase 4; off in the pilot). */
+  /** Files produced by the Agent Under Test through the built-in document Tool (Phase 4). */
   filesOut: boolean;
-  /** Developer-owned Skill packages the agent may invoke (Phase 5; empty in the pilot). */
+  /** Operator-whitelisted, developer-defined Skill packages the agent may invoke (Phase 5). */
   skills: string[];
-  /** Edit and regenerate earlier Turns. The only capability usable in the pilot. */
+  /** Edit and regenerate earlier Turns. The only capability with an interaction enforcement point today. */
   branching: boolean;
 }
 

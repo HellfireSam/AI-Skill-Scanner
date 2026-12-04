@@ -21,6 +21,7 @@ import {
   type QuestionWriteInput,
 } from "./repository";
 import { checkReadiness } from "./readiness";
+import { ProviderCatalogError } from "./provider/catalog";
 import { referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import {
   defaultConfigurationFor,
@@ -128,15 +129,24 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
-  return updateQuestion(
-    organizationId,
-    key,
-    {
-      ...input.shell,
-      configuration,
-    },
-    { actor },
-  );
+  try {
+    return await updateQuestion(
+      organizationId,
+      key,
+      {
+        ...input.shell,
+        configuration,
+      },
+      { actor },
+    );
+  } catch (error) {
+    // A Capability/Model mismatch (ADR-0030) is an invalid configuration, not a
+    // server fault: the workbench prints the catalog's explanation.
+    if (error instanceof ProviderCatalogError) {
+      throw new ConfigurationSaveError("INVALID_CONFIGURATION", error.message);
+    }
+    throw error;
+  }
 }
 
 /** Rollback: restores an old snapshot as a **new** version and therefore revalidates. */
@@ -164,20 +174,27 @@ export async function rollbackQuestionConfiguration(
     configuration = normalised.value;
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
-  const restored = await updateQuestion(
-    organizationId,
-    question.key,
-    {
-      functionId: question.functionId,
-      title: question.title,
-      desiredAnswer: question.desiredAnswer,
-      ...shellRest,
-      options: shellOptions.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
-      configuration,
-    },
-    { actor, forceVersion: true },
-  );
-  return restored;
+  try {
+    const restored = await updateQuestion(
+      organizationId,
+      question.key,
+      {
+        functionId: question.functionId,
+        title: question.title,
+        desiredAnswer: question.desiredAnswer,
+        ...shellRest,
+        options: shellOptions.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+        configuration,
+      },
+      { actor, forceVersion: true },
+    );
+    return restored;
+  } catch (error) {
+    if (error instanceof ProviderCatalogError) {
+      throw new ConfigurationSaveError("INVALID_CONFIGURATION", error.message);
+    }
+    throw error;
+  }
 }
 
 /** The history payload the workbench and the register read. */

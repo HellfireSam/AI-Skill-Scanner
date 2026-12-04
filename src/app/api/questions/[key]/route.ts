@@ -12,6 +12,7 @@ import {
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
+import { ProviderCatalogError } from "@/lib/provider/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     }, { actor: { userId: guarded.identity.userId, name: guarded.identity.name } });
     return NextResponse.json({ ok: true, key: updated.key });
   } catch (error) {
+    if (error instanceof ProviderCatalogError) return invalidInput(error.message);
     logger.error("question write failed", { error });
     return internalError();
   }
@@ -89,6 +91,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ key:
     }
     return NextResponse.json({ ok: true, deletedAttempts: 0 });
   } catch (error) {
+    if (error instanceof ProviderCatalogError) return invalidInput(error.message);
     logger.error("question write failed", { error });
     return internalError();
   }

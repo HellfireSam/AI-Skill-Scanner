@@ -1,5 +1,10 @@
 import { validateWeights } from "./scoring";
 import {
+  capabilityCompatibilityError,
+  findCatalogModel,
+  resolveProviderCatalog,
+} from "./provider/catalog";
+import {
   isValidationInFlight,
   VALIDATION_IN_PROGRESS_REASON,
   type DeveloperMaterial,
@@ -11,6 +16,31 @@ import {
 export type MaterialGate =
   | { ok: true; reason: string; material: DeveloperMaterial }
   | { ok: false; reason: string; material: DeveloperMaterial | null };
+
+/**
+ * The Capability/Model gate (ADR-0030): a Question whose Model cannot support its
+ * enabled Capabilities is not Ready, with the catalog's explanation as the reason.
+ * This is the same pure check the save path uses, so a catalog change cannot make
+ * a saved Question silently takeable.
+ */
+function modelCapabilityGate(
+  question: QuestionRecord,
+  material: DeveloperMaterial,
+): { ok: true } | { ok: false; reason: string } {
+  try {
+    const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
+    if (!model) {
+      return {
+        ok: false,
+        reason: `Harness Profile Model "${material.harness.model.id}" is not declared in the Provider/Model catalog.`,
+      };
+    }
+    const gap = capabilityCompatibilityError(model, question.capabilities, material.harness.model.reasoningEffort);
+    return gap === null ? { ok: true } : { ok: false, reason: gap };
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+}
 
 /**
  * Structural readiness: is the Question configured well enough to execute, and
@@ -63,6 +93,8 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
+    const capabilityGate = modelCapabilityGate(question, material);
+    if (!capabilityGate.ok) return { ok: false, reason: capabilityGate.reason, material };
     return { ok: true, reason: "Conversation configuration gate passed.", material };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");
@@ -77,6 +109,8 @@ export function materialGate(question: QuestionRecord): MaterialGate {
       material,
     };
   }
+  const capabilityGate = modelCapabilityGate(question, material);
+  if (!capabilityGate.ok) return { ok: false, reason: capabilityGate.reason, material };
   return { ok: true, reason: "Open-Ended configuration gate passed.", material };
 }
 

@@ -8,6 +8,7 @@
  */
 
 import { getLlmConfig } from "../env";
+import { resolveModelConnection, resolveProviderCatalog } from "../provider/catalog";
 import type { RubricField } from "../types";
 import {
   JUDGE_PROTOCOL_VERSION,
@@ -47,10 +48,16 @@ function llmConfig(
   includeApiKey: boolean,
 ): JudgeLlmConfig {
   const env = getLlmConfig();
+  // The judge resolves its Model through the same catalog as the Agent Under
+  // Test (ADR-0030): one function decides which Provider serves a Model and what
+  // credential and headers it needs.
+  const connection = resolveModelConnection(resolveProviderCatalog(), env.model);
   const config: JudgeLlmConfig = {
-    baseUrl: env.baseUrl,
-    apiKey: env.apiKey,
-    model: env.model,
+    baseUrl: connection.baseUrl,
+    apiKey: connection.apiKey,
+    model: connection.providerModelId,
+    modelId: connection.model.id,
+    headers: connection.extraHeaders,
     reasoningEffort: env.reasoningEffort,
     cacheEnabled: env.cacheEnabled,
     cacheDir: env.cacheDir,
@@ -71,7 +78,41 @@ export function sanitizeJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRe
 /** Fills a queued request's provider credential from this process's environment. */
 export function hydrateJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRequest {
   if (request.llm.apiKey) return request;
-  return { ...request, llm: { ...request.llm, apiKey: getLlmConfig().apiKey } };
+  // The queued payload names the catalog Model (never a secret), so the worker
+  // rehydrates the credential of the Provider that actually serves it. A
+  // hand-built request that predates the catalog keeps its own connection fields
+  // and only gains the deployment default credential.
+  const catalog = resolveProviderCatalog();
+  let connection: ReturnType<typeof resolveModelConnection> | null = null;
+  if (request.llm.modelId !== undefined) {
+    // A request built by this code names the catalog Model: if that Model has
+    // been removed from the catalog, fail closed rather than judging with a stale
+    // base URL or the wrong Provider's credential.
+    connection = resolveModelConnection(catalog, request.llm.modelId);
+  } else {
+    // A hand-built legacy request has only a wire model id; keep its connection
+    // fields and give it the deployment default credential.
+    try {
+      connection = resolveModelConnection(catalog, request.llm.model);
+    } catch {
+      connection = null;
+    }
+  }
+  return {
+    ...request,
+    llm: {
+      ...request.llm,
+      ...(connection
+        ? {
+            baseUrl: connection.baseUrl,
+            model: connection.providerModelId,
+            modelId: connection.model.id,
+            headers: { ...(request.llm.headers ?? {}), ...connection.extraHeaders },
+          }
+        : {}),
+      apiKey: connection?.apiKey ?? getLlmConfig().apiKey,
+    },
+  };
 }
 
 export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerRequest {
