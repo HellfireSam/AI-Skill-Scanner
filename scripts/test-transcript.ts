@@ -354,6 +354,132 @@ function main(): void {
     [{ id: "call-1", name: "create_document", ok: true }],
     "a replayed user_prompt Turn snapshot carries its recorded Tool calls",
   );
+  console.log("Tool-call snapshot reconciliation (issue #53)");
+  const recordedToolCalls = [
+    { id: "call-1", name: "create_document", ok: true },
+  ];
+  const postResponse = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello"), turn(2, 1, 1, "Use the tool", null, recordedToolCalls)],
+      activePathTurnIds: [1, 2],
+      lastEventSeq: 2,
+    }),
+  });
+  const snapshotWithTools = (turnView: SessionTurnState, tools: unknown[]): Record<string, unknown> => ({
+    turn: {
+      ...(turnPayload(turnView).turn as Record<string, unknown>),
+      toolsJson: JSON.stringify(tools),
+    },
+  });
+  const reconciledWithSnapshot = [
+    { type: "event" as const, event: event(3, "user_prompt", snapshotWithTools(turn(2, 1, 1, "Use the tool"), recordedToolCalls)) },
+    {
+      type: "event" as const,
+      event: event(4, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(5, "tool_result", { turnId: 2, call: { id: "call-1", name: "create_document", ok: true } }),
+    },
+  ].reduce((state, action) => reduceTranscript(state, action), postResponse);
+  equal(
+    reconciledWithSnapshot.turns[2]?.toolCalls,
+    recordedToolCalls,
+    "the snapshot-carrying Turn frame plus its tool_call/tool_result frames leave the list unchanged",
+  );
+
+  // Two recorded calls sharing an id: each keeps its own outcome, in order.
+  const duplicateIdCalls = [
+    { id: "call-1", name: "create_document", ok: false, error: "invalid arguments" },
+    { id: "call-1", name: "create_document", ok: true },
+  ];
+  const duplicateIdPost = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello"), turn(2, 1, 1, "Two tools", null, duplicateIdCalls)],
+      activePathTurnIds: [1, 2],
+      lastEventSeq: 2,
+    }),
+  });
+  const duplicateIdFrames = [
+    { type: "event" as const, event: event(3, "user_prompt", snapshotWithTools(turn(2, 1, 1, "Two tools"), duplicateIdCalls)) },
+    {
+      type: "event" as const,
+      event: event(4, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(5, "tool_result", { turnId: 2, call: { id: "call-1", name: "create_document", ok: false, error: "invalid arguments" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(6, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(7, "tool_result", { turnId: 2, call: { id: "call-1", name: "create_document", ok: true } }),
+    },
+  ].reduce((state, action) => reduceTranscript(state, action), duplicateIdPost);
+  equal(
+    duplicateIdFrames.turns[2]?.toolCalls,
+    duplicateIdCalls,
+    "two recorded calls sharing an id each keep their own outcome and order",
+  );
+
+  // Bare events (a Turn whose snapshot carries no recorded Tools) still append.
+  const bareDuplicateEvents = [
+    { type: "event" as const, event: event(3, "user_prompt", turnPayload(turn(2, 1, 1, "Two tools"))) },
+    {
+      type: "event" as const,
+      event: event(4, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(5, "tool_result", { turnId: 2, call: { id: "call-1", name: "create_document", ok: false } }),
+    },
+    {
+      type: "event" as const,
+      event: event(6, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(7, "tool_result", { turnId: 2, call: { id: "call-1", name: "create_document", ok: true } }),
+    },
+  ].reduce((state, action) => reduceTranscript(state, action), loaded);
+  equal(
+    bareDuplicateEvents.turns[2]?.toolCalls,
+    [
+      { id: "call-1", name: "create_document", ok: false },
+      { id: "call-1", name: "create_document", ok: true },
+    ],
+    "bare tool_call events still append, and duplicate ids each receive their own outcome",
+  );
+
+  // Edit/regenerate: the branch Turn's snapshot reconciles the same way.
+  const branchFrame = reduceTranscript(postResponse, {
+    type: "event",
+    event: event(3, "branch_created", {
+      ...snapshotWithTools(turn(3, 1, 2, "Edited"), recordedToolCalls),
+      activePathTurnIds: [1, 3],
+    }),
+  });
+  const branchFrames = [
+    {
+      type: "event" as const,
+      event: event(4, "tool_call", { turnId: 3, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
+    },
+    {
+      type: "event" as const,
+      event: event(5, "tool_result", { turnId: 3, call: { id: "call-1", name: "create_document", ok: true } }),
+    },
+  ].reduce((state, action) => reduceTranscript(state, action), branchFrame);
+  equal(
+    branchFrames.turns[3]?.toolCalls,
+    recordedToolCalls,
+    "an Edit/Regenerate branch Turn reconciles its recorded Tool calls without duplication",
+  );
+
   const withArtifact = reduceTranscript(wired, {
     type: "event",
     event: event(5, "artifact_added", {

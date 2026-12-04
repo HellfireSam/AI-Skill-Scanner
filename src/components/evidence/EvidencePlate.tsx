@@ -504,7 +504,7 @@ function ConversationEvidenceBody({
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {turn.toolCalls.map((call, callIndex) => (
-                        <li key={call.id ?? callIndex} className="pl-4 font-mono text-[11px] text-muted">
+                        <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 font-mono text-[11px] text-muted">
                           TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
                           {call.error ? ` · ${call.error}` : ""}
                         </li>
@@ -520,7 +520,7 @@ function ConversationEvidenceBody({
                     <ul className="mt-1 space-y-1">
                       {turn.skillInvocations.map((invocation, invocationIndex) => (
                         <li
-                          key={invocation.callId ?? invocationIndex}
+                          key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
                           className="pl-4 font-mono text-[11px] text-muted"
                         >
                           SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}

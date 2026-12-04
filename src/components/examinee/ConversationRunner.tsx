@@ -620,7 +620,7 @@ export function ConversationRunner({
                             <div className="mt-2 space-y-1 border-t border-rule pt-2">
                               {turn.toolCalls.map((call, callIndex) => (
                                 <div
-                                  key={`${call.id ?? callIndex}`}
+                                  key={`tool:${call.id ?? "call"}:${callIndex}`}
                                   className="pl-4 font-mono text-[11px] text-muted"
                                 >
                                   TOOL · {call.name}
@@ -633,7 +633,7 @@ export function ConversationRunner({
                             <div className="mt-2 space-y-1 border-t border-rule pt-2">
                               {turn.skillInvocations.map((invocation, invocationIndex) => (
                                 <div
-                                  key={`${invocation.callId ?? invocationIndex}`}
+                                  key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
                                   className="pl-4 font-mono text-[11px] text-muted"
                                 >
                                   SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}

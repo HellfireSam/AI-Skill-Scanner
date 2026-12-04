@@ -91,6 +91,13 @@ export interface ConversationTranscriptState {
   submission: SubmissionDraft;
   artifacts: SessionArtifactState[];
   hasBranched: boolean;
+  /**
+   * Tool-call Events already reconciled per Turn. The Turn snapshot carried by a
+   * `user_prompt`/`branch_created` frame (or the POST response) already lists the
+   * recorded calls, so applying the following `tool_call` Events must map onto
+   * those rows positionally instead of appending duplicates (issue #53).
+   */
+  appliedToolCallEvents: Record<number, number>;
 }
 
 export const initialTranscriptState: ConversationTranscriptState = {
@@ -112,6 +119,7 @@ export const initialTranscriptState: ConversationTranscriptState = {
   submission: { text: "", artifactIds: [] },
   artifacts: [],
   hasBranched: false,
+  appliedToolCallEvents: {},
 };
 
 export type TranscriptAction =
@@ -343,11 +351,30 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
         ...(typeof raw.id === "string" ? { id: raw.id } : {}),
         name,
       };
+      const recorded = state.turns[turnId].toolCalls;
+      const applied = state.appliedToolCallEvents[turnId] ?? 0;
+      const appliedToolCallEvents = { ...state.appliedToolCallEvents, [turnId]: applied + 1 };
+      // A snapshot-carrying frame already recorded this call (and possibly the
+      // whole Turn): reconcile positionally so two calls sharing an id still map
+      // to their own rows, and never append the duplicate.
+      if (applied < recorded.length) {
+        const toolCalls = recorded.map((existing, index) =>
+          index === applied && existing.id === undefined && call.id !== undefined
+            ? { ...existing, id: call.id }
+            : existing,
+        );
+        return {
+          ...next,
+          appliedToolCallEvents,
+          turns: { ...state.turns, [turnId]: { ...state.turns[turnId], toolCalls } },
+        };
+      }
       return {
         ...next,
+        appliedToolCallEvents,
         turns: {
           ...state.turns,
-          [turnId]: { ...state.turns[turnId], toolCalls: [...state.turns[turnId].toolCalls, call] },
+          [turnId]: { ...state.turns[turnId], toolCalls: [...recorded, call] },
         },
       };
     }
@@ -361,7 +388,10 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       const error = typeof raw.error === "string" ? raw.error : undefined;
       const id = typeof raw.id === "string" ? raw.id : null;
       const calls = state.turns[turnId].toolCalls;
-      const index = id === null ? -1 : calls.findIndex((call) => call.id === id);
+      const index =
+        id === null
+          ? calls.findIndex((call) => call.ok === undefined)
+          : calls.findIndex((call) => call.id === id && call.ok === undefined);
       const updated = calls.map((call, callIndex) =>
         callIndex === index ? { ...call, ok, ...(error ? { error } : {}) } : call,
       );
