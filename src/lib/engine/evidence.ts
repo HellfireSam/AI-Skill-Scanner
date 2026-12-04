@@ -20,9 +20,8 @@ import type {
   SessionState,
   SessionStatus,
 } from "./types";
-import { guardrailVerdictsFromEvents } from "./conversation";
+import { decodeGuardrailVerdict, guardrailVerdictsFromEvents } from "./conversation";
 import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
-import { isGuardrailOutcome } from "./types";
 
 export interface EvidenceEmployee {
   id: number;
@@ -142,16 +141,10 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
     artifactIds: numberArray(parsed.artifactIds),
     submission,
     guardrailVerdicts: Array.isArray(parsed.guardrailVerdicts)
-      ? parsed.guardrailVerdicts.filter(isRecord).flatMap((verdict) => {
-          if (typeof verdict.rule !== "string" || !isGuardrailOutcome(verdict.outcome)) return [];
-          return [
-            {
-              seq: typeof verdict.seq === "number" ? verdict.seq : 0,
-              rule: verdict.rule,
-              outcome: verdict.outcome,
-              reason: typeof verdict.reason === "string" ? verdict.reason : "",
-            },
-          ];
+      ? parsed.guardrailVerdicts.flatMap((verdict) => {
+          if (!isRecord(verdict)) return [];
+          const decoded = decodeGuardrailVerdict(typeof verdict.seq === "number" ? verdict.seq : 0, verdict);
+          return decoded === null ? [] : [decoded];
         })
       : [],
     tokens: { input: readToken("input"), output: readToken("output"), total: readToken("total") },

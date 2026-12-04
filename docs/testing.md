@@ -14,6 +14,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; Files In/Images In Turn inputs; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34), `test:files` (#35) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
+| **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence and the policy's hash exclusion. | **Built** — `test:screening` (#37, ADR-0033) |
 
 ## G1 — unit baseline
 
@@ -579,6 +580,61 @@ Session keeps its pinned flag, and a new start is Not Ready while the flag is of
 The Skills path also joins the G6 build guard: a process spawn or sandbox in a
 Skill handler fails `test:legacy`.
 
+## Screening (G9)
+
+```bash
+npm run test:screening
+```
+
+Offline against real Postgres with an injected deterministic classifier (no network,
+key or token spend). Proves the policy contract (defaults, validation,
+Conversation-only, and the policy excluded from the configuration and material
+hashes so a screening-only save appends no version and keeps Ready); the
+deterministic rules block classic injection/jailbreak/exfiltration phrasings while
+normal business text is not a hit; a blocked Turn records `guardrail_verdict`
+categories/confidence/layer, returns the `GUARDRAIL_BLOCKED` refusal, records no
+Turn and consumes no Attempt, and the Session resumes; the classifier blocks or
+warns by threshold and action; a classifier outage blocks closed with a
+distinguishable `screening_unavailable` reason and an `unavailable` verdict; a
+screening-only save leaves an in-flight Session on its pinned policy; Material
+Items are screened on save with a refusal on a block or outage; Tool arguments are
+screened before the shipped Tool loop executes them; Agent output records an
+advisory warning only and never blocks; duplicate/padding detection is advisory at
+finish and recorded in evidence; the HTTP boundary returns 423; and a G3
+projection rebuild keeps the frozen screening evidence. The suite also joins
+the G4 route contract (the blocked Turn is part of the machine-readable error
+contract).
+
+## Usage and cost (`test:cost`)
+
+```bash
+npm run test:cost
+```
+
+Offline against real Postgres with injected Agent/judge seams (no provider key or
+token spend). Proves the Cost Snapshot (catalog pricing, provider-reported cost
+precedence, an unpriced Model recording zero, and a price change never rewriting
+stored history); the aggregation (totals and breakdowns by Question, Function,
+employee and UTC day, split by Agent/judge/screening/extraction, Preview
+Sessions excluded, another currency excluded and named); the engine write path
+(per-Turn and per-Attempt token/cost totals, screening token attribution, a
+provider-reported cost on a Turn, judge usage landing on the Attempt when the
+judge result is applied, and a G3 rebuild restoring the totals); and the read-only
+API returning the report. It runs in CI but is not a lettered gate: cost reporting
+must never block an employee, and the report itself is documented as reporting-only
+with **no budget caps, alerts or gateway**.
+
+The repeatable fixture-mode load/cost run is manual, not CI:
+
+```bash
+PFE_PROVIDER_MODE=fixture npm run load:cost -- --assessments 10 --turns 3
+```
+
+It re-seeds the demo, runs N finished Conversation assessments through the real
+engine with a deterministic Agent, probes the pg-boss producer path, and compares
+throughput and cost per assessment against the targets in
+[deployment.md](./deployment.md).
+
 ## Files Out (document builders and the Tool loop)
 
 ```bash
@@ -803,7 +859,8 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
       → G2 test:parity → test:config → test:provider → test:extraction
-      → test:materials → test:files → test:tools → G8 test:skills → G5 test:acceptance-fixtures
+      → test:materials → test:files → test:tools → G8 test:skills → G9 test:screening
+      → test:cost → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics
@@ -820,5 +877,5 @@ waits for web and worker health, seeds the offline demo dataset with
 `docker compose --profile demo run --rm seed`, runs `npm run test:e2e`, uploads failure traces
 and tears the stack down.
 
-No provider key or live model call is involved anywhere: G1, G2, G3, G4, G5 and G6 all run in
-CI. See the plan for what each gate proves.
+No provider key or live model call is involved anywhere: G1–G9 all run in CI. See the plan
+for what each gate proves.

@@ -67,8 +67,14 @@ export interface ProviderSettings {
   maxTokens?: number;
 }
 
-/** Reuses the repo's internal token accounting shape. */
-export type ProviderUsage = TokenUsage;
+/**
+ * Token accounting plus the Provider-reported cost when the Provider returns one
+ * (ADR-0034). Most Providers report tokens only; OpenRouter-style Providers can
+ * return a cost, which takes precedence over the catalog price.
+ */
+export interface ProviderUsage extends TokenUsage {
+  cost?: { amount: number; currency: string };
+}
 
 export type ProviderErrorCode =
   | "timeout"

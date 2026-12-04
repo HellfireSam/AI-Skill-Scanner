@@ -155,6 +155,24 @@ it is snapshotted at Session start, so flipping it never changes an in-flight Se
 is recorded as `skill_invoked` plus `tool_call`/`tool_result` Events and frozen in the Turn evidence.
 No Skill handler spawns a process or opens a sandbox; the G6 guard enforces that.
 
+**Screening (ADR-0033).** A per-Question screening policy (`enabled`, `action`, `threshold`, optional catalog
+Screening Model) is authored in the workbench and resolved from `questions.screening_policy`, so enabling it appends
+no configuration version and keeps Ready. When enabled, every Turn's typed text and extracted document text is
+inspected before the model call: deterministic high-confidence rules block, then a catalog-resolved classifier
+blocks or warns above the threshold. A block returns HTTP 423, records a `guardrail_verdict`, consumes no Attempt
+and leaves the Session resumable; a classifier outage fails closed with a distinguishable verdict. Material Items are
+screened when saved and Tool arguments before execution. Screening is **off by default per Question**; enable it on
+every Conversation Question before go-live, bind it to a Model in the catalog, and budget one short classifier call
+per screened source (its tokens appear in the cost report's Screening activity).
+
+**Usage and cost (ADR-0034).** Model prices come from the Provider/Model catalog (`pricing`; override per deployment
+with `PROVIDER_CATALOG_JSON`). Every usage event writes an immutable `usage_records` row with the price in force at
+that moment (a provider-reported cost wins), and token/cost totals are stored on each Turn and Attempt. `/admin/cost`
+and `GET /api/admin/cost` are read-only dashboards by Question, Function, employee and day split by activity (Agent
+Under Test, judge, screening, extraction); Preview Sessions are excluded. **There are no budget caps, alerts or
+gateway**: reporting never blocks an assessment. A price change affects new usage only; historical cost is never
+rewritten. Run the manual fixture-mode load/cost probe before planning more replicas (see below).
+
 **Materials, Files In/Out (ADR-0028/ADR-0031/ADR-0032).** Material Items are authored in the workbench: text
 blocks plus uploaded documents stored as immutable, content-addressed Question Assets. Uploads reuse
 the upload validation, malware scanning (fail closed) and signed-download contract, and extraction
@@ -338,8 +356,13 @@ the app tables, so app migrations never touch queue state. Both the worker (cons
 and the web process (producer, lazily started for transactional judge enqueue)
 create and migrate that schema on first start, so the database role needs
 `CREATE` on the database (or pre-create the `pgboss` schema and its queues) in a
-locked-down deployment. Do not scale beyond one web replica until the queue
-producer path has been load-tested.
+locked-down deployment. Do not scale beyond one web replica until the repeatable
+fixture-mode load/cost run has been executed against this deployment's own catalog
+prices: `PFE_PROVIDER_MODE=fixture npm run load:cost -- --assessments 10 --turns 3`
+(re-run after the demo seed; it writes Sessions/Attempts to the target database and
+probes the queue producer). The documented targets on one replica are **≥ 20
+assessments/minute** and **≤ $0.01 per assessment** at the documented Turn shape
+(3 Turns × 420 recorded tokens); record the run's actual numbers before scaling.
 
 - The demo queue `demo.echo` has `retryLimit: 2`, exponential backoff and a dead
   letter queue `demo.echo.dlq`; `npm run test:queue` proves enqueue → consume →

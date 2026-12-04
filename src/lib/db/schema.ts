@@ -166,6 +166,13 @@ export const questions = pgTable(
     /** Attempt Policy (ADR-0017): admin-editable, excluded from the config hash. */
     maxAttempts: integer("max_attempts").notNull().default(1),
     attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
+    /**
+     * Screening Policy (ADR-0033): JSON {enabled, action, threshold, modelId}.
+     * Stored in the configuration document's shape but resolved from this row, like
+     * the Attempt Policy, so enabling or tuning screening never invalidates the
+     * execution certificate. A Session snapshots the policy at start.
+     */
+    screeningPolicy: text("screening_policy"),
     configHash: text("config_hash").notNull().default(""),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
@@ -469,6 +476,14 @@ export const turns = pgTable(
     /** Model calls the Tool loop used for this Turn. */
     steps: integer("steps"),
     /**
+     * Denormalised usage totals (ADR-0034): the Turn's token total and cost,
+     * written from immutable `usage_records` rows so a dashboard aggregates
+     * without replaying events. A later price change never rewrites them.
+     */
+    tokensTotal: integer("tokens_total").notNull().default(0),
+    costAmount: doublePrecision("cost_amount").notNull().default(0),
+    costCurrency: text("cost_currency").notNull().default("USD"),
+    /**
      * Client request id for idempotent Turn submission: a retried request with the
      * same id must not create a second Turn. Null for Turns recorded before this
      * landed and for engine-internal writes.
@@ -558,6 +573,14 @@ export const attempts = pgTable(
      */
     maxAttempts: integer("max_attempts").notNull().default(1),
     attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
+    /**
+     * Denormalised usage totals (ADR-0034): tokens and cost for the Attempt,
+     * including judge usage that lands after finish. The immutable per-event
+     * evidence lives in `usage_records`.
+     */
+    tokensTotal: integer("tokens_total").notNull().default(0),
+    costAmount: doublePrecision("cost_amount").notNull().default(0),
+    costCurrency: text("cost_currency").notNull().default("USD"),
     /** Null while an Open-Ended Attempt is still in `scoring`. */
     weightedTotal: doublePrecision("weighted_total"),
     outputScore: doublePrecision("output_score"),
@@ -642,6 +665,59 @@ export const artifacts = pgTable(
   ],
 );
 
+/**
+ * Immutable usage evidence (ADR-0034, ticket #38): one row per model usage event,
+ * with the price in force at that moment and the computed cost. Deliberately no
+ * foreign key to `sessions`/`turns`/`attempts`, like `events`: the projections can
+ * be dropped and rebuilt without losing cost evidence.
+ */
+export const usageRecords = pgTable(
+  "usage_records",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    sessionId: integer("session_id").notNull(),
+    questionId: integer("question_id").notNull(),
+    employeeId: integer("employee_id"),
+    /** The Turn the usage belongs to; null for a Session-level judge call. */
+    turnId: integer("turn_id"),
+    /** The Attempt the usage belongs to; null before an Attempt exists. */
+    attemptId: integer("attempt_id"),
+    /** Agent Under Test, judge, screening or extraction. */
+    activity: text("activity").notNull(),
+    /** The catalog Model id (or the provider-reported model when unresolvable). */
+    modelId: text("model_id"),
+    tokensInput: integer("tokens_input").notNull().default(0),
+    tokensOutput: integer("tokens_output").notNull().default(0),
+    tokensTotal: integer("tokens_total").notNull().default(0),
+    /** The catalog price in force at this moment, or null when no price resolved. */
+    pricingJson: text("pricing_json"),
+    /** Provider-reported cost when the Provider returned one; takes precedence. */
+    providerCostAmount: doublePrecision("provider_cost_amount"),
+    providerCostCurrency: text("provider_cost_currency"),
+    costAmount: doublePrecision("cost_amount").notNull().default(0),
+    costCurrency: text("cost_currency").notNull().default("USD"),
+    /** `provider` when the Provider reported the cost, else `pricing`. */
+    costSource: text("cost_source").notNull(),
+    durationMs: integer("duration_ms"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check(
+      "usage_records_activity_check",
+      sql`${table.activity} in ('agent', 'judge', 'screening', 'extraction')`,
+    ),
+    check("usage_records_cost_source_check", sql`${table.costSource} in ('provider', 'pricing')`),
+    index("idx_usage_records_organization").on(table.organizationId),
+    index("idx_usage_records_session").on(table.sessionId),
+    index("idx_usage_records_question").on(table.questionId),
+    index("idx_usage_records_employee").on(table.employeeId),
+    index("idx_usage_records_created").on(table.createdAt),
+  ],
+);
+
 export type OrganizationRow = typeof organizations.$inferSelect;
 export type FunctionRow = typeof functions.$inferSelect;
 export type EmployeeRow = typeof employees.$inferSelect;
@@ -659,3 +735,4 @@ export type UserRow = typeof users.$inferSelect;
 export type MembershipRow = typeof memberships.$inferSelect;
 export type InviteRow = typeof invites.$inferSelect;
 export type ArtifactRow = typeof artifacts.$inferSelect;
+export type UsageRecordRow = typeof usageRecords.$inferSelect;

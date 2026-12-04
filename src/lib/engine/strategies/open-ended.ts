@@ -55,6 +55,7 @@ export const openEndedStrategy: QuestionStrategy = {
           tokens: agent.tokens,
           agentDurationMs: agent.agentDurationMs,
           model: agent.model,
+          ...(agent.providerCost !== undefined ? { providerCost: agent.providerCost } : {}),
         });
       }
     } catch (error) {

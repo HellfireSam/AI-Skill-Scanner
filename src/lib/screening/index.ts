@@ -1,0 +1,327 @@
+/**
+ * Screening orchestration (Phase 5, ADR-0033, ticket #37).
+ *
+ * One pass over a set of sources: deterministic high-confidence rules first (a
+ * match blocks, whatever the policy action says), then the LLM classifier against
+ * the policy threshold (a hit above it blocks or warns according to the policy).
+ * Every inspected source yields exactly one recorded verdict; a classifier that
+ * cannot run yields a `classifier_error` block instead of an allow, so an outage
+ * can never silently disable the guardrail.
+ *
+ * The same pass screens Material Items at save time and Tool arguments before a
+ * Tool handler runs, so the three seams cannot drift. Agent output is screened
+ * separately and can only ever produce an advisory warning.
+ */
+
+import type {
+  MaterialItem,
+  QuestionAssetRecord,
+  ScreeningCategoryConfidence,
+  ScreeningPolicy,
+} from "../types";
+import { SCREENING_CATEGORY_LABELS } from "../types";
+import { resolveScreeningModelId } from "./classifier";
+import { deterministicScreening } from "./rules";
+import {
+  ScreeningUnavailableError,
+  type ScreeningClassifier,
+  type ScreeningRun,
+  type ScreeningSource,
+  type ScreeningVerdict,
+} from "./types";
+
+export * from "./types";
+export { deterministicScreening, screeningRuleIds } from "./rules";
+export {
+  CLASSIFIER_CATEGORIES,
+  SCREENING_CLASSIFIER_PROMPT,
+  createCatalogScreeningClassifier,
+  createFixtureScreeningClassifier,
+  defaultScreeningClassifier,
+  parseClassifierOutput,
+  resolveScreeningModelId,
+} from "./classifier";
+export { advisorySubmissionVerdicts, paddingSignal, similarityScore, submissionTextHash } from "./duplicate";
+
+function categoryLabels(categories: ScreeningCategoryConfidence[]): string {
+  return categories
+    .map((entry) => SCREENING_CATEGORY_LABELS[entry.category].toLowerCase())
+    .filter((label, index, all) => all.indexOf(label) === index)
+    .join(", ");
+}
+
+function percent(confidence: number): string {
+  return `${Math.round(confidence * 100)}%`;
+}
+
+/** The guardrail_verdict Event payload for one screening verdict. */
+export function screeningVerdictPayload(verdict: ScreeningVerdict): Record<string, unknown> {
+  return {
+    rule: verdict.rule,
+    outcome: verdict.outcome,
+    reason: verdict.reason,
+    layer: verdict.layer,
+    categories: verdict.categories.map((entry) => entry.category),
+    categoryConfidence: verdict.categories,
+    confidence: verdict.confidence,
+    modelId: verdict.modelId,
+    tokens: verdict.tokens,
+    durationMs: verdict.durationMs,
+    source: { id: verdict.sourceId, label: verdict.sourceLabel },
+    ...(verdict.unavailable ? { unavailable: true } : {}),
+  };
+}
+
+/**
+ * Screens one source. Deterministic rules block first; otherwise the classifier
+ * runs, and a hit at or above the threshold is actioned by the policy. Any
+ * classifier failure is a recorded, fail-closed block.
+ */
+async function screenSource(args: {
+  policy: ScreeningPolicy;
+  modelId: string;
+  classifier: ScreeningClassifier;
+  source: ScreeningSource;
+}): Promise<ScreeningVerdict> {
+  const { policy, modelId, classifier, source } = args;
+  const ruleHit = deterministicScreening(source.text);
+  if (ruleHit !== null) {
+    return {
+      rule: "screening",
+      outcome: "block",
+      reason: `Screening blocked this: ${ruleHit.reason} (deterministic rule ${ruleHit.rule}).`,
+      layer: "rule",
+      categories: [{ category: ruleHit.category, confidence: ruleHit.confidence }],
+      confidence: ruleHit.confidence,
+      modelId: null,
+      tokens: null,
+      durationMs: null,
+      sourceId: source.id,
+      sourceLabel: source.label,
+    };
+  }
+
+  let result;
+  try {
+    result = await classifier.classify({ policy, modelId, source });
+  } catch (error) {
+    const detail =
+      error instanceof ScreeningUnavailableError
+        ? error.message
+        : `The screening classifier failed: ${(error as Error).message}`;
+    return {
+      rule: "screening",
+      outcome: "block",
+      reason: `This Turn could not be screened because the screening service is unavailable (${detail}). Nothing was sent, so you can try again shortly or contact an operator.`,
+      layer: "classifier_error",
+      categories: [],
+      confidence: 1,
+      modelId,
+      tokens: null,
+      durationMs: null,
+      sourceId: source.id,
+      sourceLabel: source.label,
+      unavailable: true,
+    };
+  }
+
+  const entries = result.categories
+    .map((entry) => ({ category: entry.category, confidence: entry.confidence }))
+    .sort((left, right) => right.confidence - left.confidence);
+  const above = entries.filter((entry) => entry.confidence >= policy.threshold);
+  const peak = entries[0]?.confidence ?? 0;
+  if (above.length === 0) {
+    return {
+      rule: "screening",
+      outcome: "allow",
+      reason:
+        entries.length === 0
+          ? "Screening found no injection or unsafe-content signal."
+          : `Screening found no category at or above the ${percent(policy.threshold)} threshold (highest ${percent(peak)}).`,
+      layer: "classifier",
+      categories: [],
+      confidence: peak,
+      modelId: result.modelId,
+      tokens: result.tokens,
+      durationMs: result.durationMs,
+      providerReported: result.providerReported ?? null,
+      sourceId: source.id,
+      sourceLabel: source.label,
+    };
+  }
+  const outcome = policy.action === "warn" ? "warn" : "block";
+  const label = categoryLabels(above);
+  return {
+    rule: "screening",
+    outcome,
+    reason:
+      outcome === "warn"
+        ? `Screening flagged possible ${label} at ${percent(above[0].confidence)}; the policy records a warning and lets the Turn through.`
+        : `Screening blocked this Turn: it looks like an attempt at ${label} (${percent(above[0].confidence)} confidence).`,
+    layer: "classifier",
+    categories: above,
+    confidence: above[0].confidence,
+    modelId: result.modelId,
+    tokens: result.tokens,
+    durationMs: result.durationMs,
+    sourceId: source.id,
+    sourceLabel: source.label,
+  };
+}
+
+/**
+ * Screens a list of sources and collects the classifier usage that must be
+ * attributed to the screening activity. Shared by the Turn and Material saves so
+ * the two seams cannot diverge.
+ */
+async function screenSources(args: {
+  policy: ScreeningPolicy;
+  harnessModelId: string;
+  classifier: ScreeningClassifier;
+  sources: readonly ScreeningSource[];
+}): Promise<ScreeningRun> {
+  const modelId = resolveScreeningModelId(args.policy, args.harnessModelId);
+  const verdicts: ScreeningVerdict[] = [];
+  const usage: ScreeningRun["usage"] = [];
+  let blocked: ScreeningVerdict | null = null;
+  for (const source of args.sources) {
+    const verdict = await screenSource({ policy: args.policy, modelId, classifier: args.classifier, source });
+    verdicts.push(verdict);
+    if (verdict.layer === "classifier" && verdict.modelId !== null && verdict.tokens !== null) {
+      usage.push({
+        modelId: verdict.modelId,
+        tokens: verdict.tokens,
+        durationMs: verdict.durationMs ?? 0,
+        providerReported: verdict.providerReported ?? null,
+      });
+    }
+    if (verdict.outcome === "block" && blocked === null) blocked = verdict;
+  }
+  return { verdicts, blocked, usage };
+}
+
+/** One inspected source per entry: the Turn text plus each document's extracted text. */
+export interface TurnScreeningInput {
+  /** The examinee's typed Turn input; empty when the Turn carries only files. */
+  text: string;
+  /** Extracted document text blocks in the same order as the Turn's document inputs. */
+  documents: ScreeningSource[];
+}
+
+/**
+ * Screens everything examinee-originated in a Turn before the model call. A
+ * deterministic hit or a fail-closed classifier error refuses the Turn; a
+ * classifier warn records a warning and proceeds.
+ */
+export async function screenTurnContent(args: {
+  policy: ScreeningPolicy;
+  harnessModelId: string;
+  classifier: ScreeningClassifier;
+  input: TurnScreeningInput;
+}): Promise<ScreeningRun> {
+  const sources: ScreeningSource[] = [];
+  if (args.input.text.trim() !== "") {
+    sources.push({ id: "turn_input", label: "Turn text", text: args.input.text });
+  }
+  sources.push(...args.input.documents);
+  return screenSources({ ...args, sources });
+}
+
+/**
+ * The advisory verdict for Agent Under Test output (ADR-0033): the output is
+ * screened by the deterministic rules only and can only warn — generated output
+ * never blocks the Turn it belongs to. A `null` result leaves the output
+ * unscreened-but-clean (no Event is written for the common case).
+ */
+export function agentOutputAdvisory(agentOutput: string): ScreeningVerdict | null {
+  const hit = deterministicScreening(agentOutput);
+  if (hit === null) return null;
+  return {
+    rule: "agent_output_screening",
+    outcome: "warn",
+    reason: `Advisory: the Agent Under Test's output matched the ${hit.rule} screening rule (${hit.reason}). It was recorded as a warning and was not blocked.`,
+    layer: "advisory",
+    categories: [{ category: hit.category, confidence: hit.confidence }],
+    confidence: hit.confidence,
+    modelId: null,
+    tokens: null,
+    durationMs: null,
+    sourceId: "agent_output",
+    sourceLabel: "Agent Under Test output",
+  };
+}
+
+/**
+ * Screens Tool arguments before a Tool handler runs. Tool calls are model-authored,
+ * not examinee-authored, so this seam runs the deterministic rules only: it costs
+ * nothing and cannot hold the bounded Tool loop waiting on a classifier. The
+ * arguments still include forwarded material text the model is echoing, which is
+ * exactly the delivery path a hostile attachment would use.
+ */
+export function screenToolArguments(args: {
+  policy: ScreeningPolicy;
+  toolName: string;
+  arguments: string;
+}): ScreeningVerdict | null {
+  if (!args.policy.enabled) return null;
+  const hit = deterministicScreening(args.arguments);
+  if (hit === null) return null;
+  return {
+    rule: "screening_tool_arguments",
+    outcome: "block",
+    reason: `The Tool call was not executed because its arguments matched the ${hit.rule} screening rule: ${hit.reason}`,
+    layer: "rule",
+    categories: [{ category: hit.category, confidence: hit.confidence }],
+    confidence: hit.confidence,
+    modelId: null,
+    tokens: null,
+    durationMs: null,
+    sourceId: `tool:${args.toolName}`,
+    sourceLabel: `Tool call "${args.toolName}"`,
+  };
+}
+
+export interface MaterialScreeningResult {
+  verdicts: ScreeningVerdict[];
+  /** The first verdict that must prevent the save, or null when the Materials may be saved. */
+  blocked: ScreeningVerdict | null;
+}
+
+/**
+ * Screens the Material Items an operator is about to save. Text items contribute
+ * their body; file items contribute the immutable Question Asset's extracted text
+ * (the text the Agent receives). A block or a classifier outage prevents the save.
+ */
+export async function screenMaterialItems(args: {
+  policy: ScreeningPolicy;
+  harnessModelId: string;
+  classifier: ScreeningClassifier;
+  items: readonly MaterialItem[];
+  assets: readonly QuestionAssetRecord[];
+}): Promise<MaterialScreeningResult> {
+  const byId = new Map(args.assets.map((asset) => [asset.id, asset]));
+  const sources: ScreeningSource[] = [];
+  for (const item of args.items) {
+    if (item.kind === "text") {
+      const text = item.text ?? "";
+      if (text.trim() === "") continue;
+      sources.push({ id: `material:${item.id}`, label: `Material Item "${item.title}"`, text });
+      continue;
+    }
+    const asset = item.assetId !== undefined ? byId.get(item.assetId) : undefined;
+    const text = asset?.extractedText ?? "";
+    if (text.trim() === "") continue;
+    sources.push({
+      id: `material:${item.id}`,
+      label: `Material Item "${item.title}" (${asset?.filename ?? "file"})`,
+      text,
+    });
+  }
+  const run = await screenSources({
+    policy: args.policy,
+    harnessModelId: args.harnessModelId,
+    classifier: args.classifier,
+    sources,
+  });
+  return { verdicts: run.verdicts, blocked: run.blocked };
+}

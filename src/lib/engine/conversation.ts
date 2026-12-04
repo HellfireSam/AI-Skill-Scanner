@@ -7,7 +7,8 @@
  * newest child at each parent is the active one) and never mutate anything.
  */
 
-import type { TokenUsage } from "../types";
+import type { ScreeningCategory, ScreeningCategoryConfidence, TokenUsage } from "../types";
+import { SCREENING_CATEGORIES } from "../types";
 import { decodeAgentRuns, decodeSkillInvocations, decodeToolCalls, decodeTokens, decodeTurnInputs } from "./turn-evidence";
 import { isGuardrailOutcome } from "./types";
 import type {
@@ -131,21 +132,81 @@ function turnEvidence(turn: TurnSnapshot, artifacts: ArtifactSnapshot[]): Conver
   };
 }
 
+/** Decodes one recorded guardrail_verdict payload, including screening detail (ADR-0033). */
+export function decodeGuardrailVerdict(
+  seq: number,
+  payload: Record<string, unknown>,
+): RecordedGuardrailVerdict | null {
+  const outcome = payload.outcome;
+  if (!isGuardrailOutcome(outcome)) return null;
+  const verdict: RecordedGuardrailVerdict = {
+    seq,
+    rule: String(payload.rule ?? "unknown"),
+    outcome,
+    reason: String(payload.reason ?? ""),
+  };
+  // Screening detail is optional so cap verdicts keep their frozen shape.
+  if (Array.isArray(payload.categories)) {
+    const categories = payload.categories.filter(
+      (category): category is ScreeningCategory =>
+        typeof category === "string" && SCREENING_CATEGORIES.includes(category as ScreeningCategory),
+    );
+    if (categories.length > 0) verdict.categories = categories;
+  }
+  if (Array.isArray(payload.categoryConfidence)) {
+    const scores = payload.categoryConfidence.flatMap((entry): ScreeningCategoryConfidence[] => {
+      if (typeof entry !== "object" || entry === null) return [];
+      const record = entry as { category?: unknown; confidence?: unknown };
+      if (typeof record.category !== "string" || !SCREENING_CATEGORIES.includes(record.category as ScreeningCategory)) {
+        return [];
+      }
+      const confidence = typeof record.confidence === "number" && Number.isFinite(record.confidence) ? record.confidence : 0;
+      return [{ category: record.category as ScreeningCategory, confidence }];
+    });
+    if (scores.length > 0) verdict.categoryConfidence = scores;
+  }
+  if (typeof payload.confidence === "number" && Number.isFinite(payload.confidence)) {
+    verdict.confidence = payload.confidence;
+  }
+  if (
+    payload.layer === "rule" ||
+    payload.layer === "classifier" ||
+    payload.layer === "classifier_error" ||
+    payload.layer === "advisory"
+  ) {
+    verdict.layer = payload.layer;
+  }
+  if (payload.modelId === null || typeof payload.modelId === "string") {
+    verdict.modelId = payload.modelId;
+  }
+  if (payload.unavailable === true) verdict.unavailable = true;
+  if (typeof payload.source === "object" && payload.source !== null) {
+    const source = payload.source as { id?: unknown; label?: unknown };
+    if (typeof source.id === "string" && typeof source.label === "string") {
+      verdict.source = { id: source.id, label: source.label };
+    }
+  }
+  if (typeof payload.tokens === "object" && payload.tokens !== null) {
+    const tokens = payload.tokens as { input?: unknown; output?: unknown; total?: unknown };
+    verdict.tokens = {
+      input: typeof tokens.input === "number" ? tokens.input : 0,
+      output: typeof tokens.output === "number" ? tokens.output : 0,
+      total: typeof tokens.total === "number" ? tokens.total : 0,
+    };
+  }
+  if (typeof payload.durationMs === "number" && Number.isFinite(payload.durationMs)) {
+    verdict.durationMs = payload.durationMs;
+  }
+  return verdict;
+}
+
 /** Guardrail verdicts that fired during the Session, in Event order. */
 export function guardrailVerdictsFromEvents(events: SessionEvent[]): RecordedGuardrailVerdict[] {
   return events
     .filter((event) => event.kind === "guardrail_verdict")
     .flatMap((event) => {
-      const outcome = event.payload.outcome;
-      if (!isGuardrailOutcome(outcome)) return [];
-      return [
-        {
-          seq: event.seq,
-          rule: String(event.payload.rule ?? "unknown"),
-          outcome,
-          reason: String(event.payload.reason ?? ""),
-        },
-      ];
+      const verdict = decodeGuardrailVerdict(event.seq, event.payload);
+      return verdict === null ? [] : [verdict];
     });
 }
 

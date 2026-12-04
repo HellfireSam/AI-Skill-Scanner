@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0035, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0036, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -23,6 +23,7 @@
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type: branching Turn tree, active path, caps, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
+| Conversation assessment instrument (configuration-driven rubric, conversation protocol v3, certificate extension) | **Designed** — ADR-0036 and [conversation-scoring-rubric.md](./conversation-scoring-rubric.md); not built |
 | Per-Question Capabilities: typed, stored, hashed, snapshotted, admin-editable through the question API; branching gated | **Built** — #16; Config View capability controls with Conversation authoring (#20) |
 | Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; replay expectations stored on the certificate; admin preview of not-ready Conversations | **Built** — #16, #20 (ADR-0022) |
 | Conversation chat surface: pure transcript reducer, composer, edit/regenerate controls, timer, Standard-harness stamp, guardrail limit messages | **Built** — #17 |
@@ -31,6 +32,8 @@
 | Object storage port, upload pipeline with malware scanning, content-addressed Artifacts, signed download URLs | **Built** — ticket #18 (ADR-0021) |
 | Submission panel: text + scanned Artifact revisions, remove/replace before finish, shared declared-answer/finish-rule predicate, read-only stored Submission evidence | **Built** — #19 |
 | Pilot dashboard analytics: scored vs awaiting-assessment Attempts, Function grouping, derived Final Scores and bands, per-Question counts/Final Score bands/token usage, Preview exclusion | **Built** — #23 |
+| Screening: deterministic rules + catalog classifier, fail-closed verdicts, resumable blocked Turn, Material-save and Tool-argument screening, advisory duplicate/padding | **Built** — Phase 5 (#37, ADR-0033) |
+| Usage/cost: immutable Cost Snapshots, per-Turn/Attempt totals, read-only dashboards by Question/Function/employee/day split by activity | **Built** — Phase 5 (#38, ADR-0034) |
 | Evidence Plate: shared read-only record for Attempts and Preview Sessions (provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads, scored field evidence); admin evidence register separates Attempts from Previews | **Built** — #22 |
 | Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume (one live Session per Question, resumed after reload/reconnect/deployment), take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations | **Built** — #24 |
 | Hardening: CSRF origin verification on every mutating route, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof and the one error contract — the G4 boundary suite | **Built** — #25 |
@@ -186,7 +189,7 @@ Configuration comes from the declarative Provider/Model catalog (ADR-0030): the 
 
 Preserved for existing types: five Scoring Dimensions with per-type applicability, admin-editable weights summing to 100, `fieldScore` semantics, weight renormalisation over surviving dimensions, the Weighted Total formula, Proficiency Bands (60/80), and the multi-select negative-marking rule. These are frozen by a fixture-parity gate; see the plan.
 
-Conversation Questions are **not scored** in the MVP: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The pilot dashboard counts them separately from scored Attempts and never lets them enter a score distribution, band histogram or dimension average (#23). The deferred assessment framework will score from the event log; whether it scores the active path or the whole tree is left open and requires no schema change (`parentTurnId` and the event log carry both).
+Conversation Questions are **not scored in the pilot**: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The pilot dashboard counts them separately from scored Attempts and never lets them enter a score distribution, band histogram or dimension average (#23). **The assessment framework is designed but not built (ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md)):** it scores from the Event log the declared Submission under Output Scoring and the Active-Path Turn inputs under Prompt Scoring, reuses the three computed dimensions, and judges through conversation protocol v3 — so there is no new Scoring Dimension, no new Attempt column or status, and no schema migration beyond two nullable `rubric_fields` authoring columns. Displaced Turns stay evidence and are not judged; a Question with no rubric fields keeps the awaiting-assessment behaviour.
 
 Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. The policy is admin-editable and excluded from the config hash; only finished Attempts count against `maxAttempts` (opening or abandoning a Session consumes nothing, an unscored Conversation Attempt does count), and a start beyond the limit is rejected with `409 ATTEMPT_LIMIT_REACHED`. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt (ADR-0023).
 
@@ -209,8 +212,8 @@ Built (#36, ADR-0035). Developer-defined, versioned Skill packages live in the r
 Every model call passes a guardrail chain whose verdicts are logged. Outcomes: `allow`, `warn`, `throttle`, `block`, configured per Question.
 
 - **Pilot scope (ADR-pending plan detail):** per-turn and per-session token caps, turn cap, file type/size limits, output-size limit, per-employee rate limit, one active Session per employee per Question at a time. Enforced in the engine, not the UI.
-- **Deferred:** LLM-based prompt-injection/jailbreak screening and duplicate/padding detection. The pilot now accepts file input and produces file output, so screening is the next Phase 5 slice (#37); every prompt and Turn input is still in the event log, so screening can be added without losing evidence.
-- A gateway (LiteLLM) is a documented later option for budget enforcement; the event log remains the source of truth for usage.
+- **Built (ADR-0033):** blocking, fail-closed screening of examinee-originated content before the model call — deterministic high-confidence rules then a catalog-resolved classifier — with recorded `guardrail_verdict` detail, a resumable Session on a block, Material-save and Tool-argument screening, and advisory duplicate/padding detection at finish. Screening is opt-in per Question and excluded from the configuration/material hashes (Attempt Policy precedent).
+- **Built (ADR-0034):** immutable Cost Snapshots per usage event (`usage_records`), denormalised token/cost totals on Turns and Attempts, and read-only cost reporting by Question, Function, employee and day split by activity. A gateway (LiteLLM) remains a documented later option for budget enforcement; there are no caps, alerts or gateway at the pilot, and the event log plus usage rows remain the source of truth for usage.
 
 ## 15. Ready and Validation
 
@@ -243,8 +246,8 @@ An admin's Preview Run is a real Session with `origin = preview`: stored, flagge
 
 ## 19. Out of scope and deferred
 
-- Conversation assessment framework (rubric, scores, bands, tree-vs-path decision) — later phase, event-log contract frozen now.
+- Conversation assessment framework (configuration-driven rubric, conversation protocol v3, certificate extension, calibration gate) — designed in ADR-0036 and [conversation-scoring-rubric.md](./conversation-scoring-rubric.md); not built, event-log contract frozen now.
 - Arbitrary code execution sandbox and files generated by code — deferred (ADR-0016).
-- LLM-based injection screening and gateway budget enforcement — later phases (Phase 5, #37/#38).
+- Gateway budget enforcement and retention/deletion — later (retention is a Phase 5 exit condition under ADR-0018; a gateway is not built).
 - Test/cohort entity, per-customer deployments, SSO, data residency, per-Organization retention controls — post-pilot.
 - Workspace-style agentic question type — concept only.

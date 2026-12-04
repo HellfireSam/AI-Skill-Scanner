@@ -20,7 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256 } from "./hash";
-import { HARNESS_LIMIT_DEFAULTS } from "./types";
+import { DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
 import type {
   ConversationGoldenScript,
   ConversationGoldenTurn,
@@ -334,6 +334,10 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
           ? "reference-conversation"
           : null,
     goldenScript,
+    // The seed-migration source predates the database config document; the
+    // seeded configuration pins screening off so its recorded replay stays
+    // byte-identical (ADR-0033).
+    screening: { ...DEFAULT_SCREENING_POLICY },
   };
 }
 

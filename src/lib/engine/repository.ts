@@ -7,8 +7,8 @@
  * and by the projection rebuild.
  */
 
-import { and, asc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
-import { artifacts, attempts, events, questions, sessions, turns } from "../db/schema";
+import { and, asc, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { artifacts, attempts, events, questions, sessions, turns, usageRecords } from "../db/schema";
 import type { ArtifactRow, AttemptRow, SessionRow, TurnRow } from "../db/schema";
 import type { QuestionType } from "../types";
 import { submissionColumns } from "./submission";
@@ -421,6 +421,9 @@ export type AttemptProjectionPatch = Partial<
     | "agentOutput"
     | "resultJson"
     | "error"
+    | "tokensTotal"
+    | "costAmount"
+    | "costCurrency"
     | "weightedTotal"
     | "outputScore"
     | "promptScore"
@@ -491,4 +494,23 @@ export async function deleteSessionRow(
   sessionId: number,
 ): Promise<void> {
   await executor.delete(sessions).where(and(eq(sessions.organizationId, organizationId), eq(sessions.id, sessionId)));
+}
+
+/** Links the Session's pre-Attempt usage rows to the Attempt created at finish. */
+export async function attachUsageToAttempt(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  attemptId: number,
+): Promise<void> {
+  await executor
+    .update(usageRecords)
+    .set({ attemptId })
+    .where(
+      and(
+        eq(usageRecords.organizationId, organizationId),
+        eq(usageRecords.sessionId, sessionId),
+        isNull(usageRecords.attemptId),
+      ),
+    );
 }

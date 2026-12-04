@@ -8,7 +8,7 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
@@ -22,11 +22,13 @@ import {
   rubricFields,
   sessions,
   turns,
+  usageRecords,
   validations,
   type QuestionAssetRow,
   type QuestionConfigurationRow,
   type ValidationRow,
 } from "./db/schema";
+import type { CostSnapshot, UsageActivity, UsageRecordFact } from "./cost";
 import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
@@ -39,6 +41,7 @@ import {
   computeMaterialHash,
   configurationSnapshot,
   defaultConfigurationFor,
+  normaliseScreeningPolicy,
   shellOf,
   upgradeLegacyMaterials,
 } from "./question-configuration";
@@ -61,12 +64,14 @@ import type {
   SettledValidationResult,
   ValidationCaseResult,
   ValidationFingerprint,
+  ScreeningPolicy,
   ValidationRecord,
   ValidationStatus,
 } from "./types";
 import {
   clampMaxAttempts,
   DEFAULT_CAPABILITIES,
+  DEFAULT_SCREENING_POLICY,
   normaliseAttemptAggregation,
   normaliseCapabilities,
 } from "./types";
@@ -305,6 +310,30 @@ export function encodeCapabilities(capabilities: QuestionCapabilities): string {
   return JSON.stringify(normaliseCapabilities(capabilities));
 }
 
+/**
+ * The screening policy row value (ADR-0033). Like the Attempt Policy it is mutable
+ * per Question and excluded from the configuration hash, so it lives on the
+ * Question row while the configuration document carries its authored shape.
+ */
+export function parseScreeningPolicy(raw: string | null, type: QuestionType): ScreeningPolicy {
+  if (!raw) return { ...DEFAULT_SCREENING_POLICY };
+  try {
+    return normaliseScreeningPolicy(JSON.parse(raw) as unknown, type);
+  } catch {
+    return { ...DEFAULT_SCREENING_POLICY };
+  }
+}
+
+/** The canonical JSON stored in `questions.screening_policy`. */
+export function encodeScreeningPolicy(policy: ScreeningPolicy): string {
+  return JSON.stringify({
+    enabled: policy.enabled,
+    action: policy.action,
+    threshold: policy.threshold,
+    modelId: policy.modelId,
+  });
+}
+
 /** A stored Question Asset row shaped for the runtime and the UI. */
 export function questionAssetRowToRecord(row: QuestionAssetRow): QuestionAssetRecord {
   let extraction: QuestionAssetExtraction | null = null;
@@ -374,6 +403,32 @@ async function loadMaterialAssets(
   configuration: QuestionConfigurationDocument | null,
 ): Promise<QuestionAssetRecord[]> {
   const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
+  return rows.map(questionAssetRowToRecord);
+}
+
+/**
+ * Loads specific Question Assets by id, Organization- and Question-scoped. The
+ * configuration-save screening seam needs the extracted text of the Assets the
+ * incoming document references, which may include an Asset uploaded but not yet
+ * referenced by a stored version.
+ */
+export async function getQuestionAssetsByIds(
+  organizationId: number,
+  questionId: number,
+  assetIds: readonly number[],
+): Promise<QuestionAssetRecord[]> {
+  const ids = Array.from(new Set(assetIds.filter((id) => Number.isInteger(id) && id > 0)));
+  if (ids.length === 0) return [];
+  const rows = await getDb()
+    .select()
+    .from(questionAssets)
+    .where(
+      and(
+        eq(questionAssets.organizationId, organizationId),
+        eq(questionAssets.questionId, questionId),
+        inArray(questionAssets.id, ids),
+      ),
+    );
   return rows.map(questionAssetRowToRecord);
 }
 
@@ -490,9 +545,16 @@ async function questionRowToRecord(
     : null;
   const shell = snapshot?.shell ?? null;
   const type = (shell?.type ?? row.type) as QuestionType;
-  const configuration = snapshot?.configuration
+  const versionConfiguration = snapshot?.configuration
     ? upgradeLegacyMaterials(snapshot.configuration, type)
     : null;
+  // Screening is mutable per Question policy (ADR-0033), resolved from the row
+  // like the Attempt Policy: a screening-only save updates this row without a new
+  // version, and every read (workbench, start) sees the current policy.
+  const configuration =
+    versionConfiguration === null
+      ? null
+      : { ...versionConfiguration, screening: parseScreeningPolicy(row.screeningPolicy, type) };
   const fields = shell?.fields ?? (await loadFields(row.id));
   const options = shell?.options ?? (await loadOptions(row.id));
   const materialAssets = await loadMaterialAssets(
@@ -565,6 +627,7 @@ function selectQuestionWithFunction() {
       capabilities: questions.capabilities,
       maxAttempts: questions.maxAttempts,
       attemptAggregation: questions.attemptAggregation,
+      screeningPolicy: questions.screeningPolicy,
       configHash: questions.configHash,
       archived: questions.archived,
       createdAt: questions.createdAt,
@@ -916,6 +979,7 @@ export async function createQuestion(
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
         attemptAggregation,
+        screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
         configHash: hashes.configHash,
         archived: false,
         createdAt: now,
@@ -995,6 +1059,10 @@ export async function updateQuestion(
         modelId: "",
       };
   const instrumentChanged = hashes.configHash !== existing.configHash;
+  // The screening policy is excluded from the configuration hash (ADR-0033) and
+  // from versioning: like the Attempt Policy it is mutable per Question, so a
+  // screening-only save updates the row without invalidating Ready. A Session
+  // snapshots the policy at start, so an in-flight Session keeps its rules.
   const shouldVersion =
     instrumentChanged || existing.configurationVersion === null || options.forceVersion === true;
   const version = shouldVersion ? (existing.configurationVersion ?? 0) + 1 : existing.configurationVersion;
@@ -1016,6 +1084,7 @@ export async function updateQuestion(
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
         attemptAggregation,
+        screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
         configHash: hashes.configHash,
         archived: patch.archived ?? existing.archived,
         updatedAt: now,
@@ -1743,6 +1812,34 @@ function turnTokenTotal(runsJson: string | null, tokensJson: string | null): num
   }
 }
 
+/**
+ * Earlier examinee Conversation Submissions on the same Question, newest first.
+ * The finish-time duplicate advisory compares against these (ADR-0033); only
+ * examinee Sessions are considered, so a Preview cannot pollute the signal.
+ */
+export async function listPriorConversationSubmissions(
+  organizationId: number,
+  questionId: number,
+  excludeSessionId: number,
+  limit = 200,
+): Promise<string[]> {
+  const rows = await getDb()
+    .select({ text: sessions.submissionText })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.organizationId, organizationId),
+        eq(sessions.questionId, questionId),
+        eq(sessions.origin, "examinee"),
+        ne(sessions.id, excludeSessionId),
+        isNotNull(sessions.submissionText),
+      ),
+    )
+    .orderBy(desc(sessions.createdAt))
+    .limit(limit);
+  return rows.map((row) => row.text ?? "").filter((text) => text.trim() !== "");
+}
+
 /** A Preview Session has no Attempt row; its scored result lives in the Session result JSON. */
 function previewWeightedTotal(resultJson: string | null): number | null {
   if (!resultJson) return null;
@@ -1909,4 +2006,120 @@ export async function counts(
     questions: Number(row?.questions ?? 0),
     attempts: Number(row?.attempts ?? 0),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Usage records (ADR-0034, ticket #38)
+// ---------------------------------------------------------------------------
+
+/** One immutable usage event to record inside the caller's transaction. */
+export interface UsageRecordInsert {
+  organizationId: number;
+  sessionId: number;
+  questionId: number;
+  employeeId: number | null;
+  turnId: number | null;
+  attemptId: number | null;
+  activity: UsageActivity;
+  modelId: string | null;
+  tokens: { input: number; output: number; total: number };
+  cost: CostSnapshot;
+  durationMs: number | null;
+  createdAt: string;
+}
+
+/** Writes one usage event's immutable row (ADR-0034). */
+export async function insertUsageRecords(
+  executor: Executor,
+  rows: readonly UsageRecordInsert[],
+): Promise<void> {
+  if (rows.length === 0) return;
+  await executor.insert(usageRecords).values(
+    rows.map((row) => ({
+      organizationId: row.organizationId,
+      sessionId: row.sessionId,
+      questionId: row.questionId,
+      employeeId: row.employeeId,
+      turnId: row.turnId,
+      attemptId: row.attemptId,
+      activity: row.activity,
+      modelId: row.modelId,
+      tokensInput: row.tokens.input,
+      tokensOutput: row.tokens.output,
+      tokensTotal: row.tokens.total,
+      pricingJson: row.cost.pricing === null ? null : JSON.stringify(row.cost.pricing),
+      providerCostAmount: row.cost.providerReported?.amount ?? null,
+      providerCostCurrency: row.cost.providerReported?.currency ?? null,
+      costAmount: row.cost.amount,
+      costCurrency: row.cost.currency,
+      costSource: row.cost.source,
+      durationMs: row.durationMs,
+      createdAt: row.createdAt,
+    })),
+  );
+}
+
+/**
+ * Every usage fact for one Organization, joined to its Question/Function/employee
+ * for the read-only cost report. Preview rows are returned and filtered by the
+ * aggregation so the report can report how many were excluded.
+ */
+export async function listUsageRecords(organizationId: number): Promise<UsageRecordFact[]> {
+  const rows = await getDb()
+    .select({
+      sessionId: usageRecords.sessionId,
+      questionId: usageRecords.questionId,
+      questionKey: questions.key,
+      questionTitle: questions.title,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+      employeeId: usageRecords.employeeId,
+      employeeName: employees.name,
+      turnId: usageRecords.turnId,
+      attemptId: usageRecords.attemptId,
+      activity: usageRecords.activity,
+      modelId: usageRecords.modelId,
+      tokensInput: usageRecords.tokensInput,
+      tokensOutput: usageRecords.tokensOutput,
+      tokensTotal: usageRecords.tokensTotal,
+      costAmount: usageRecords.costAmount,
+      costCurrency: usageRecords.costCurrency,
+      costSource: usageRecords.costSource,
+      durationMs: usageRecords.durationMs,
+      createdAt: usageRecords.createdAt,
+      origin: sessions.origin,
+    })
+    .from(usageRecords)
+    .innerJoin(
+      sessions,
+      and(eq(sessions.id, usageRecords.sessionId), eq(sessions.organizationId, organizationId)),
+    )
+    .innerJoin(questions, eq(questions.id, usageRecords.questionId))
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(employees, eq(employees.id, usageRecords.employeeId))
+    .where(eq(usageRecords.organizationId, organizationId))
+    .orderBy(asc(usageRecords.createdAt), asc(usageRecords.id));
+  return rows.map((row) => ({
+    sessionId: row.sessionId,
+    questionId: row.questionId,
+    questionKey: row.questionKey,
+    questionTitle: row.questionTitle,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
+    employeeId: row.employeeId,
+    employeeName: row.employeeName ?? null,
+    turnId: row.turnId,
+    attemptId: row.attemptId,
+    activity: row.activity as UsageActivity,
+    modelId: row.modelId,
+    tokensInput: row.tokensInput,
+    tokensOutput: row.tokensOutput,
+    tokensTotal: row.tokensTotal,
+    costAmount: row.costAmount,
+    costCurrency: row.costCurrency,
+    costSource: row.costSource as "provider" | "pricing",
+    durationMs: row.durationMs,
+    createdAt: new Date(row.createdAt).toISOString(),
+    origin: row.origin as "examinee" | "preview",
+  }));
 }

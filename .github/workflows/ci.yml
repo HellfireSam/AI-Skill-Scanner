@@ -111,6 +111,18 @@ jobs:
       - name: Skills registry and invocation tests (G8)
         run: npm run test:skills
 
+      # G9: blocking fail-closed screening, material-save screening, Tool-argument
+      # screening and advisory duplicate/padding detection (real Postgres, injected
+      # deterministic classifier; no network, key or token spend).
+      - name: Screening tests (G9)
+        run: npm run test:screening
+
+      # Usage and cost: immutable Cost Snapshots, per-Turn/Attempt totals, the
+      # read-only report and Preview exclusion (real Postgres, injected seams;
+      # offline). A suite, not a lettered gate: reporting must never block a Session.
+      - name: Usage and cost tests
+        run: npm run test:cost
+
       # G5 contract: the committed acceptance provider fixtures still cover every
       # Turn the Playwright journey makes (offline, no stack needed).
       - name: G5 acceptance fixture contract test

@@ -105,6 +105,7 @@ export const conversationStrategy: QuestionStrategy = {
           tokens: run.tokens,
           agentDurationMs: run.agentDurationMs,
           model: run.model,
+          ...(run.providerCost !== undefined ? { providerCost: run.providerCost } : {}),
         },
       ],
       ...(run.toolCalls && run.toolCalls.length > 0 ? { toolCalls: run.toolCalls } : {}),

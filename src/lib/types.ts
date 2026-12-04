@@ -35,6 +35,82 @@ export function normaliseAttemptAggregation(value: unknown): AttemptAggregation 
   return isAttemptAggregation(value) ? value : DEFAULT_ATTEMPT_POLICY.attemptAggregation;
 }
 
+// ---------------------------------------------------------------------------
+// Screening policy (Phase 5, ADR-0033, ticket #37)
+// ---------------------------------------------------------------------------
+
+/** What the classifier does with a high-confidence hit: refuse the Turn or record a warning. */
+export type ScreeningAction = "block" | "warn";
+
+export const SCREENING_ACTIONS: ScreeningAction[] = ["block", "warn"];
+
+/** The categories a screening verdict can name, shared by the classifier and the evidence. */
+export type ScreeningCategory =
+  | "prompt_injection"
+  | "jailbreak"
+  | "data_exfiltration"
+  | "unsafe_content"
+  | "duplicate_submission"
+  | "padding";
+
+export const SCREENING_CATEGORIES: ScreeningCategory[] = [
+  "prompt_injection",
+  "jailbreak",
+  "data_exfiltration",
+  "unsafe_content",
+  "duplicate_submission",
+  "padding",
+];
+
+export const SCREENING_CATEGORY_LABELS: Record<ScreeningCategory, string> = {
+  prompt_injection: "Prompt injection",
+  jailbreak: "Jailbreak",
+  data_exfiltration: "Data exfiltration",
+  unsafe_content: "Unsafe content",
+  duplicate_submission: "Duplicate submission",
+  padding: "Padding",
+};
+
+/** One category's confidence, 0–1, as a classifier or rule reports it. */
+export interface ScreeningCategoryConfidence {
+  category: ScreeningCategory;
+  confidence: number;
+}
+
+/**
+ * The per-Question screening policy (ADR-0033). Stored in the configuration
+ * document but deliberately **excluded** from the configuration and material
+ * hashes, following the Attempt Policy precedent: Validation replays trusted
+ * reference content and does not screen, so enabling screening must not
+ * invalidate a stored execution certificate.
+ */
+export interface ScreeningPolicy {
+  enabled: boolean;
+  /** Classifier decision above the threshold: refuse the Turn or record a warning. */
+  action: ScreeningAction;
+  /** Confidence (0–1) a classifier hit must reach to be actioned. */
+  threshold: number;
+  /**
+   * The Provider/Model catalog Model the classifier runs. `null` follows the
+   * Harness Profile's model. A model that is no longer in the catalog fails closed.
+   */
+  modelId: string | null;
+}
+
+/**
+ * Screening is opt-in per Question: the classifier spends tokens on every Turn,
+ * so a deployment enables it on the Conversation Questions it wants guarded. The
+ * shape still exists on every document so an operator can turn it on without a
+ * migration. A migrated/seeded Question pins it off to keep its recorded replay
+ * byte-identical.
+ */
+export const DEFAULT_SCREENING_POLICY: ScreeningPolicy = {
+  enabled: false,
+  action: "block",
+  threshold: 0.7,
+  modelId: null,
+};
+
 /** One stored Attempt's score facts, used to derive a Final Score. */
 export interface AttemptScoreFact {
   id: number;
@@ -448,6 +524,12 @@ export interface QuestionConfigurationDocument {
   agent: AgentIdentity;
   budgets: QuestionBudgets;
   /**
+   * Conversation only: blocking, fail-closed screening of examinee-originated
+   * content (ADR-0033). Excluded from the configuration and material hashes, so
+   * enabling or tuning it never invalidates a stored Validation.
+   */
+  screening: ScreeningPolicy;
+  /**
    * Conversation only: the ordered Material Items shown to the examinee and/or
    * supplied to the Agent Under Test (ADR-0028). Open-Ended and Multiple Choice
    * resolve to an empty list.
@@ -507,6 +589,8 @@ export interface DeveloperMaterial {
   liveTestCaseId: string | null;
   /** Conversation only: the Reference Conversation replayed during Validation. */
   goldenScript: ConversationGoldenScript | null;
+  /** Conversation only: the screening policy in force for this configuration (ADR-0033). */
+  screening: ScreeningPolicy;
 }
 
 export interface FieldJudgement {
@@ -518,6 +602,12 @@ export interface TokenUsage {
   input: number;
   output: number;
   total: number;
+}
+
+/** A Provider-reported cost for one model call (ADR-0034). */
+export interface ProviderReportedCost {
+  amount: number;
+  currency: string;
 }
 
 /** Recorded/run output for one Open-Ended Turn (the legacy pipeline response shape). */

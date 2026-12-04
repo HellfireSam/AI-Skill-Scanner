@@ -41,14 +41,16 @@ import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
 import {
   countAttemptsForEmployee,
   getEmployeeById,
+  insertUsageRecords,
   getLatestValidation,
   getQuestionAtConfigurationVersion,
   getQuestionByKey,
+  listPriorConversationSubmissions,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
-import { liveTestCase } from "../question-configuration";
+import { liveTestCase, normaliseScreeningPolicy } from "../question-configuration";
 import { bandOf, clamp } from "../scoring";
-import { DEFAULT_CAPABILITIES, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type TokenUsage } from "../types";
+import { DEFAULT_CAPABILITIES, DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type ScreeningPolicy, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
   buildRubricSnapshot,
@@ -85,8 +87,25 @@ import {
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
 import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
+import {
+  addUsageTotals,
+  computeCostSnapshot,
+  judgeUsageModelId,
+  sumUsageTotals,
+  ZERO_USAGE_TOTALS,
+  type UsageTotals,
+} from "../cost";
 import { createSkillToolkit, resolveSkillPackages } from "../skills";
 import type { SkillToolkit } from "../skills";
+import {
+  advisorySubmissionVerdicts,
+  agentOutputAdvisory,
+  defaultScreeningClassifier,
+  screenToolArguments,
+  screenTurnContent,
+  screeningVerdictPayload,
+} from "../screening";
+import type { ScreeningRun, ScreeningSource, ScreeningVerdict } from "../screening";
 import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
@@ -108,6 +127,7 @@ import {
   findSessionWithQuestion,
   artifactRowToSnapshot,
   findArtifactById,
+  attachUsageToAttempt,
   findTurnByClientRequestId,
   insertArtifact,
   insertAttempt,
@@ -437,23 +457,35 @@ interface SessionInteractionRules {
   maxTurns: number;
   /** The Skills deployment flag in force when the Session started (ADR-0035). */
   skillExecutionEnabled: boolean;
+  /** The screening policy in force when the Session started (ADR-0033). */
+  screening: ScreeningPolicy;
 }
 
 function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules {
   // Fail closed: a Session with an unreadable snapshot gets no optional interaction
   // features and a single Turn, rather than an unbounded cap from missing data.
-  const fallback: SessionInteractionRules = { capabilities: DEFAULT_CAPABILITIES, maxTurns: 1, skillExecutionEnabled: false };
+  const fallback: SessionInteractionRules = {
+    capabilities: DEFAULT_CAPABILITIES,
+    maxTurns: 1,
+    skillExecutionEnabled: false,
+    screening: { ...DEFAULT_SCREENING_POLICY },
+  };
   if (!session.rubricSnapshot) return fallback;
   try {
     const parsed = JSON.parse(session.rubricSnapshot) as {
       capabilities?: QuestionRecord["capabilities"];
       maxTurns?: number | null;
       skillExecutionEnabled?: boolean;
+      screening?: unknown;
     };
     return {
       capabilities: parsed.capabilities ?? fallback.capabilities,
       maxTurns: typeof parsed.maxTurns === "number" ? parsed.maxTurns : fallback.maxTurns,
       skillExecutionEnabled: parsed.skillExecutionEnabled === true,
+      screening:
+        parsed.screening === undefined
+          ? fallback.screening
+          : normaliseScreeningPolicy(parsed.screening, "conversation"),
     };
   } catch {
     return fallback;
@@ -462,6 +494,28 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
 
 function sha256Bytes(bytes: Uint8Array): string {
   return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * The extracted document texts a Turn is about to send, as screening sources
+ * (ADR-0033). `plan.textBlocks` is in document order, so the block index tracks
+ * the document inputs exactly; images carry no extracted text to screen.
+ */
+function screeningDocumentsFor(plan: TurnInputPlan | null): ScreeningSource[] {
+  if (!plan) return [];
+  const documents: ScreeningSource[] = [];
+  let blockIndex = 0;
+  for (const input of plan.inputs) {
+    if (input.kind !== "document") continue;
+    const text = plan.textBlocks[blockIndex] ?? "";
+    blockIndex += 1;
+    documents.push({
+      id: `${input.source}:${input.contentHash.slice(0, 12)}`,
+      label: `${input.source === "upload" ? "Attachment" : "Forwarded material"} "${input.filename}"`,
+      text,
+    });
+  }
+  return documents;
 }
 
 /** Content-addressed object key: identical bytes share one object per tenant. */
@@ -572,6 +626,9 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         error: attemptRow.error,
         maxAttempts: attemptRow.maxAttempts,
         attemptAggregation: attemptRow.attemptAggregation as SessionAttemptState["attemptAggregation"],
+        tokensTotal: attemptRow.tokensTotal,
+        costAmount: attemptRow.costAmount,
+        costCurrency: attemptRow.costCurrency,
       }
     : null;
   const turnSnapshots = turnRows.map(turnRowToSnapshot);
@@ -623,6 +680,9 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         skillInvocations: decodeSkillInvocations(turn.skillsJson),
         inputs: decodeTurnInputs(turn.inputsJson),
         steps: turn.steps,
+        tokensTotal: turn.tokensTotal,
+        costAmount: turn.costAmount,
+        costCurrency: turn.costCurrency,
         judgeDurationMs: turn.judgeDurationMs,
         warnings: decodeWarnings(turn.warningsJson),
         createdAt: turn.createdAt,
@@ -901,6 +961,12 @@ export async function submitTurn(
     throw new SessionEngineError("GUARDRAIL_BLOCKED", preflightBlocking.reason, { rule: preflightBlocking.rule });
   }
 
+  // The pinned screening policy (ADR-0033), snapshotted at Session start like the
+  // Attempt Policy. It is enforced engine-side on every Turn input and Tool
+  // argument, not hidden in the UI; a later policy save cannot change it.
+  const screeningPolicy = rules.screening;
+  const toolScreeningVerdicts: ScreeningVerdict[] = [];
+
   // Files Out: the built-in Tool set for this Turn. The toolkit stages the bytes
   // and metadata; the Turn transaction below records the Artifact rows and Events.
   const documentToolkit = filesOutTools(
@@ -922,6 +988,18 @@ export async function submitTurn(
     offeredTools.length === 0
       ? undefined
       : async (call: { id: string; name: string; arguments: string }): Promise<string> => {
+          // Tool arguments can carry forwarded material text the model is echoing,
+          // so they are screened before the handler runs. A block is fed back to
+          // the model as a failed Tool result and never executes (ADR-0033).
+          const argumentVerdict = screenToolArguments({
+            policy: screeningPolicy,
+            toolName: call.name,
+            arguments: call.arguments,
+          });
+          if (argumentVerdict !== null) {
+            toolScreeningVerdicts.push(argumentVerdict);
+            throw new Error("This Tool call was blocked by screening: its arguments matched a prompt-injection rule.");
+          }
           if (documentToolkit && call.name === documentToolkit.tool.name) return documentToolkit.execute(call);
           if (skillToolkit) return skillToolkit.execute(call);
           throw new Error(`Unknown Tool "${call.name}".`);
@@ -951,6 +1029,98 @@ export async function submitTurn(
         "VISION_UNSUPPORTED",
         "Images In requires a vision-capable Model; the Harness Profile's Model does not declare vision.",
       );
+    }
+  }
+
+  // Screening (ADR-0033): examinee-originated content is inspected inline before
+  // the model call — the typed Turn text and every extracted document text. A
+  // block records the verdict, refuses the Turn and leaves the Session resumable:
+  // nothing was recorded and no Attempt was consumed.
+  let screeningRun: ScreeningRun | null = null;
+  let screeningUsage: Array<{
+    activity: "screening";
+    modelId: string;
+    tokens: TokenUsage;
+    durationMs: number;
+    cost: ReturnType<typeof computeCostSnapshot>;
+  }> = [];
+  if (question.type === "conversation" && screeningPolicy.enabled) {
+    screeningRun = await screenTurnContent({
+      policy: screeningPolicy,
+      harnessModelId: material?.harness.model.id ?? "",
+      classifier: options.screeningClassifier ?? defaultScreeningClassifier(),
+      input: {
+        text: input.examineeInput ?? "",
+        documents: screeningDocumentsFor(turnInputPlan),
+      },
+    });
+    screeningUsage = screeningRun.usage.map((entry) => ({
+      activity: "screening" as const,
+      modelId: entry.modelId,
+      tokens: entry.tokens,
+      durationMs: entry.durationMs,
+      cost: computeCostSnapshot({
+        modelId: entry.modelId,
+        tokens: entry.tokens,
+        providerReported: entry.providerReported ?? null,
+      }),
+    }));
+    if (screeningRun.blocked !== null) {
+      const blocked = screeningRun.blocked;
+      await db.transaction(async (tx) => {
+        await lockSessionRow(tx, organizationId, sessionId);
+        const current = await findSession(tx, organizationId, sessionId);
+        if (!current || current.status !== "active") return;
+        // The classifier that produced a block spent real tokens: record them
+        // (with the block's context) even though no Turn exists, so screening
+        // cost is never lost when the guardrail fires.
+        await insertUsageRecords(
+          tx,
+          screeningUsage.map((entry) => ({
+            organizationId,
+            sessionId,
+            questionId: question.id,
+            employeeId: session.employeeId ?? null,
+            turnId: null,
+            attemptId: null,
+            activity: entry.activity,
+            modelId: entry.modelId,
+            tokens: entry.tokens,
+            cost: entry.cost,
+            durationMs: entry.durationMs,
+            createdAt: now,
+          })),
+        );
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: now,
+          events: [
+            ...screeningRun!.verdicts.map((verdict) => ({
+              kind: "guardrail_verdict" as const,
+              payload: screeningVerdictPayload(verdict),
+            })),
+            ...screeningUsage.map((entry) => ({
+              kind: "usage" as const,
+              payload: {
+                activity: "screening",
+                run: null,
+                tokens: entry.tokens,
+                durationMs: entry.durationMs,
+                model: entry.modelId,
+                cost: { amount: entry.cost.amount, currency: entry.cost.currency, source: entry.cost.source },
+              },
+            })),
+          ],
+        });
+      });
+      throw new SessionEngineError("GUARDRAIL_BLOCKED", blocked.reason, {
+        rule: "screening",
+        reason: blocked.unavailable === true ? "screening_unavailable" : "screening_detected",
+        categories: blocked.categories.map((entry) => entry.category),
+        confidence: blocked.confidence,
+      });
     }
   }
 
@@ -997,6 +1167,10 @@ export async function submitTurn(
               kind: "guardrail_verdict" as const,
               payload: { rule, outcome: "block", reason: error.message },
             },
+            ...toolScreeningVerdicts.map((verdict) => ({
+              kind: "guardrail_verdict" as const,
+              payload: screeningVerdictPayload(verdict),
+            })),
           ],
         });
       });
@@ -1008,6 +1182,30 @@ export async function submitTurn(
   const turnInputs = turnResult.inputs ?? [];
   const skillInvocations = skillToolkit?.invocations() ?? [];
   const pendingArtifacts = documentToolkit?.pendingArtifacts() ?? [];
+
+  // Cost snapshots (ADR-0034): one immutable usage row per Agent Under Test run
+  // (screening rows were computed before the model call), priced at the Model in
+  // force now, with any provider-reported cost taking precedence. The Turn's
+  // totals are denormalised so the cost report never replays evidence.
+  const agentUsage = runs.map((run) => ({
+    activity: "agent" as const,
+    modelId: run.model,
+    tokens: run.tokens,
+    durationMs: run.agentDurationMs,
+    cost: computeCostSnapshot({
+      modelId: material?.harness.model.id ?? run.model,
+      tokens: run.tokens,
+      providerReported: run.providerCost ?? null,
+    }),
+  }));
+  let turnUsage: UsageTotals = { ...ZERO_USAGE_TOTALS };
+  for (const entry of [...agentUsage, ...screeningUsage]) {
+    turnUsage = addUsageTotals(turnUsage, entry.tokens, entry.cost);
+  }
+  // Agent output is advisory only (ADR-0033): a deterministic hit records a
+  // warning verdict and never blocks or discards the reply.
+  const agentOutputVerdict =
+    question.type === "conversation" && runs[0] ? agentOutputAdvisory(runs[0].agentOutput) : null;
 
   // Post-call Conversation caps: an oversized reply or over-budget Turn is
   // discarded and the block is recorded, so it can never enter the transcript.
@@ -1095,6 +1293,9 @@ export async function submitTurn(
         skillsJson: skillInvocations.length > 0 ? JSON.stringify(skillInvocations) : null,
         inputsJson: turnInputs.length > 0 ? JSON.stringify(turnInputs) : null,
         steps: turnResult.steps ?? null,
+        tokensTotal: turnUsage.tokensTotal,
+        costAmount: turnUsage.costAmount,
+        costCurrency: turnUsage.costCurrency,
         clientRequestId,
         createdAt: now,
         completedAt: now,
@@ -1204,7 +1405,7 @@ export async function submitTurn(
           },
         },
       ]);
-      const runEvents = runs.flatMap((run) => [
+      const runEvents = runs.flatMap((run, index) => [
         {
           kind: "model_request" as const,
           payload: {
@@ -1220,7 +1421,18 @@ export async function submitTurn(
         },
         {
           kind: "usage" as const,
-          payload: { run: run.run, tokens: run.tokens, agentDurationMs: run.agentDurationMs },
+          payload: {
+            run: run.run,
+            tokens: run.tokens,
+            agentDurationMs: run.agentDurationMs,
+            activity: "agent",
+            model: run.model,
+            cost: {
+              amount: agentUsage[index]?.cost.amount ?? 0,
+              currency: agentUsage[index]?.cost.currency ?? "USD",
+              source: agentUsage[index]?.cost.source ?? "pricing",
+            },
+          },
         },
       ]);
       // A Turn can push the Session across the 80% warning threshold; record it
@@ -1237,6 +1449,49 @@ export async function submitTurn(
             },
           ]
         : [];
+      // Screening verdicts and the screening activity's token usage (ADR-0033).
+      // The verdicts ride in the Event log; the usage Event is attributed to the
+      // screening activity so the cost report can separate it from the Agent.
+      const screeningEvents = [
+        ...(screeningRun?.verdicts ?? []),
+        ...toolScreeningVerdicts,
+        ...(agentOutputVerdict !== null ? [agentOutputVerdict] : []),
+      ].map((verdict) => ({
+        kind: "guardrail_verdict" as const,
+        payload: screeningVerdictPayload(verdict),
+      }));
+      const screeningUsageEvents = screeningUsage.map((usage) => ({
+        kind: "usage" as const,
+        payload: {
+          activity: "screening",
+          run: null,
+          tokens: usage.tokens,
+          durationMs: usage.durationMs,
+          model: usage.modelId,
+          cost: {
+            amount: usage.cost.amount,
+            currency: usage.cost.currency,
+            source: usage.cost.source,
+          },
+        },
+      }));
+      await insertUsageRecords(
+        tx,
+        [...agentUsage, ...screeningUsage].map((entry) => ({
+          organizationId,
+          sessionId,
+          questionId: question.id,
+          employeeId: session.employeeId ?? null,
+          turnId: turnRow.id,
+          attemptId: null,
+          activity: entry.activity,
+          modelId: entry.modelId,
+          tokens: entry.tokens,
+          cost: entry.cost,
+          durationMs: entry.durationMs,
+          createdAt: now,
+        })),
+      );
       await appendSessionEvents(tx, {
         organizationId,
         sessionId,
@@ -1244,6 +1499,8 @@ export async function submitTurn(
         createdAt: now,
         events: [
           ...verdictEvents,
+          ...screeningEvents,
+          ...screeningUsageEvents,
           ...branchEvents,
           {
             kind: "user_prompt",
@@ -1348,6 +1605,34 @@ async function finalizeSession(
           "Write a Submission or attach at least one file before finishing.",
         );
       }
+      // Advisory duplicate/padding detection (ADR-0033): recorded in evidence at
+      // finish, never blocking. The comparison is within the Question, across
+      // earlier examinee Submissions.
+      const priorSubmissions = await listPriorConversationSubmissions(
+        organizationId,
+        question.id,
+        sessionId,
+      );
+      const advisory = advisorySubmissionVerdicts({
+        text: session.submission?.text ?? "",
+        priorSubmissions,
+      });
+      if (advisory.verdicts.length > 0) {
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: now,
+          events: advisory.verdicts.map((verdict) => ({
+            kind: "guardrail_verdict" as const,
+            payload: {
+              ...screeningVerdictPayload(verdict),
+              submissionHash: advisory.textHash,
+              similarity: advisory.similarity,
+            },
+          })),
+        });
+      }
       const events = await listSessionEvents(tx, organizationId, sessionId);
       const artifacts = (await listArtifacts(tx, organizationId, sessionId)).map(artifactRowToSnapshot);
       const evidence = buildConversationEvidence({
@@ -1359,13 +1644,21 @@ async function finalizeSession(
         endedAt: now,
       });
       const evidenceJson = JSON.stringify(evidence);
+      const attemptUsage = sumUsageTotals(
+        turns.map((turn) => ({
+          tokensTotal: turn.tokensTotal,
+          costAmount: turn.costAmount,
+          costCurrency: turn.costCurrency,
+        })),
+      );
       let attemptSnapshot: AttemptSnapshot | null = null;
       if (session.origin === "examinee" && session.employeeId !== null) {
         const attemptRow = await insertAttempt(
           tx,
-          unscoredAttemptInsertValues({ question, session, evidenceJson, now }),
+          unscoredAttemptInsertValues({ question, session, evidenceJson, now, usage: attemptUsage }),
         );
         attemptSnapshot = attemptRowToSnapshot(attemptRow);
+        await attachUsageToAttempt(tx, organizationId, sessionId, attemptRow.id);
       }
       await updateSessionProjection(tx, organizationId, sessionId, {
         status,
@@ -1405,6 +1698,7 @@ async function finalizeSession(
       if (session.origin === "examinee" && session.employeeId !== null) {
         const attemptRow = await insertAttempt(tx, scoringAttemptInsertValues({ question, session, turn, now }));
         attemptSnapshot = attemptRowToSnapshot(attemptRow);
+        await attachUsageToAttempt(tx, organizationId, sessionId, attemptRow.id);
       }
       await updateSessionProjection(tx, organizationId, sessionId, {
         status,
@@ -2037,6 +2331,44 @@ export async function applyJudgeOutcome(
     });
     const resultJson = JSON.stringify(result);
 
+    // Judge usage (ADR-0034): the judge calls are attributed to the Attempt with
+    // the price in force now, and the Attempt's denormalised totals are updated.
+    const judgeTokens = judged.reduce<TokenUsage>(
+      (sum, entry) => ({
+        input: sum.input + (entry.judgeTokens?.input ?? 0),
+        output: sum.output + (entry.judgeTokens?.output ?? 0),
+        total: sum.total + (entry.judgeTokens?.total ?? 0),
+      }),
+      { input: 0, output: 0, total: 0 },
+    );
+    const judgeCost = computeCostSnapshot({ modelId: judgeUsageModelId(), tokens: judgeTokens });
+    if (judgeTokens.total > 0 || judgeDurationMs > 0) {
+      await insertUsageRecords(tx, [
+        {
+          organizationId,
+          sessionId,
+          questionId: question.id,
+          employeeId: session.employeeId ?? null,
+          turnId: turn.id,
+          attemptId: attempt?.id ?? null,
+          activity: "judge",
+          modelId: judgeUsageModelId(),
+          tokens: judgeTokens,
+          cost: judgeCost,
+          durationMs: judgeDurationMs,
+          createdAt: now,
+        },
+      ]);
+    }
+    const judgedUsage = sumUsageTotals([
+      {
+        tokensTotal: attempt?.tokensTotal ?? 0,
+        costAmount: attempt?.costAmount ?? 0,
+        costCurrency: attempt?.costCurrency ?? "USD",
+      },
+      { tokensTotal: judgeTokens.total, costAmount: judgeCost.amount, costCurrency: judgeCost.currency },
+    ]);
+
     let attemptSnapshot: AttemptSnapshot | null = null;
     if (attempt) {
       await updateAttemptProjection(tx, organizationId, attempt.id, {
@@ -2045,6 +2377,9 @@ export async function applyJudgeOutcome(
         agentOutput: response.agentOutput ?? null,
         resultJson,
         error: null,
+        tokensTotal: judgedUsage.tokensTotal,
+        costAmount: judgedUsage.costAmount,
+        costCurrency: judgedUsage.costCurrency,
         ...scoringColumns(result),
       });
       const updated = await findAttemptById(tx, organizationId, attempt.id);

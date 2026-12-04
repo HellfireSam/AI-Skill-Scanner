@@ -127,6 +127,20 @@
       "when": 1796365059196,
       "tag": "0017_concerned_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796369149941,
+      "tag": "0018_perpetual_professor_monster",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796369385937,
+      "tag": "0019_magical_clint_barton",
+      "breakpoints": true
     }
   ]
 }

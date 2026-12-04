@@ -736,7 +736,7 @@ export function getStrategy(type: QuestionType): QuestionStrategy { … }
 |---|---|---|---|
 | `multiple-choice.ts` | 1 | none | `{ kind: "scored" }` — deterministic answer key (`:35-43`) |
 | `open-ended.ts` | 1 | 1–5 runs (Repeat Count) | `{ kind: "deferred" }` — judge request for the queue (`:58-88`) |
-| `conversation.ts` | N (harness limit) | one call per Turn | `{ kind: "unscored" }` — evidence-only Attempt (`:90-95`) |
+| `conversation.ts` | N (harness limit) | one call per Turn | `{ kind: "unscored" }` — evidence-only Attempt (`:90-95`); the scored path is designed in ADR-0036, not built |
 
 Three shapes of `StrategyOutcome` are defined at `src/lib/engine/types.ts:435-438`. That union
 is the whole reason the engine can have one finish path with three scoring behaviours.
@@ -1325,7 +1325,7 @@ Which dimensions apply is one small function (`src/lib/scoring.ts:24-29`):
 ```ts
 export function applicableDimensions(type: QuestionType): Dimension[] {
   if (type === "multiple_choice") return ["output", "time_spent"];
-  if (type === "conversation") return [];              // unscored in the pilot
+  if (type === "conversation") return [];              // unscored until ADR-0036 ships
   return ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
 }
 ```

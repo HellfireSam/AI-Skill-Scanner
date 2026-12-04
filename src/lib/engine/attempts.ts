@@ -7,6 +7,8 @@
  */
 
 import type { attempts } from "../db/schema";
+import { DEFAULT_SCREENING_POLICY } from "../types";
+import type { UsageTotals } from "../cost";
 import type { Dimension, EvaluationResult, QuestionRecord } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
 
@@ -32,6 +34,9 @@ export function buildRubricSnapshot(
     // The Skills deployment flag is snapshotted like the Turn cap: flipping it
     // affects new saves and starts, never an in-flight Session (ADR-0035).
     skillExecutionEnabled: extras.skillExecutionEnabled ?? false,
+    // The screening policy is mutable per Question policy (ADR-0033), so the
+    // Session pins the policy it started under like the Attempt Policy.
+    screening: question.material?.screening ?? DEFAULT_SCREENING_POLICY,
   });
 }
 import { SessionEngineError } from "./types";
@@ -83,8 +88,14 @@ export function scoringAttemptInsertValues(args: {
   session: SessionSnapshot;
   turn: TurnSnapshot;
   now: string;
+  usage?: UsageTotals;
 }): typeof attempts.$inferInsert {
   const { question, session, turn, now } = args;
+  const usage = args.usage ?? {
+    tokensTotal: turn.tokensTotal,
+    costAmount: turn.costAmount,
+    costCurrency: turn.costCurrency,
+  };
   if (session.employeeId === null) {
     throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
   }
@@ -94,6 +105,9 @@ export function scoringAttemptInsertValues(args: {
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "scoring",
+    tokensTotal: usage.tokensTotal,
+    costAmount: usage.costAmount,
+    costCurrency: usage.costCurrency,
     scoredAt: null,
     promptText: turn.examineeInput,
     selectedOptions: null,
@@ -146,6 +160,11 @@ export function attemptInsertValues(args: {
     rubricSnapshot: session.rubricSnapshot,
     maxAttempts: question.maxAttempts,
     attemptAggregation: question.attemptAggregation,
+    // A scored synchronous Attempt (Multiple Choice) makes no model call; an
+    // Open-Ended Attempt is created in `scoring` before judging (ADR-0034).
+    tokensTotal: result.tokens?.total ?? 0,
+    costAmount: 0,
+    costCurrency: "USD",
     ...scoringColumns(result),
     createdAt: now,
   };
@@ -160,8 +179,10 @@ export function unscoredAttemptInsertValues(args: {
   session: SessionSnapshot;
   evidenceJson: string;
   now: string;
+  usage?: UsageTotals;
 }): typeof attempts.$inferInsert {
   const { question, session, evidenceJson, now } = args;
+  const usage = args.usage ?? { tokensTotal: 0, costAmount: 0, costCurrency: "USD" };
   if (session.employeeId === null) {
     throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
   }
@@ -171,6 +192,9 @@ export function unscoredAttemptInsertValues(args: {
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "unscored",
+    tokensTotal: usage.tokensTotal,
+    costAmount: usage.costAmount,
+    costCurrency: usage.costCurrency,
     scoredAt: null,
     promptText: null,
     selectedOptions: null,

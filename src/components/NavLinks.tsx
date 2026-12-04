@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/questions", label: "Question log" },
   { href: "/admin/employees", label: "Employees" },
+  { href: "/admin/cost", label: "Cost" },
 ];
 
 /** Operator-only entries: rendered only when the deployment enables the console. */

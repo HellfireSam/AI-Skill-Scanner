@@ -17,6 +17,8 @@ import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText, materialItemsFromLegacy
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import {
   HARNESS_LIMIT_DEFAULTS,
+  DEFAULT_SCREENING_POLICY,
+  SCREENING_ACTIONS,
   type ConfigurationReferenceConversation,
   type ConfigurationTestCase,
   type ConversationGoldenScript,
@@ -35,6 +37,7 @@ import {
   type QuestionInstrumentShell,
   type QuestionType,
   type RubricField,
+  type ScreeningPolicy,
 } from "./types";
 
 /** The only template variables the runtime supplies to a Conversation system prompt. */
@@ -106,6 +109,9 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
           : "The agent that executes the examinee's prompt.",
     },
     budgets: { tokenBudget: DEFAULT_TOKEN_BUDGET, executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
+    // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
+    // every Turn, so an operator enables it explicitly on the Questions it guards.
+    screening: { ...DEFAULT_SCREENING_POLICY },
     materials: [],
     testCases: [],
     referenceConversation: null,
@@ -292,6 +298,39 @@ function normaliseDisclosure(raw: unknown, label: string): MaterialDisclosure {
 }
 
 /**
+ * Validates the per-Question screening policy (ADR-0033). The policy lives in the
+ * configuration document but never in its fingerprint: Validation replays trusted
+ * reference content, so enabling or tuning screening must not invalidate a stored
+ * certificate (the Attempt Policy precedent). It applies to Conversation only; an
+ * Open-Ended or Multiple Choice document resolves to the default policy and
+ * rejects an attempt to enable screening where it has no enforcement point.
+ */
+export function normaliseScreeningPolicy(raw: unknown, type: QuestionType): ScreeningPolicy {
+  if (type !== "conversation") {
+    if (isPlainObject(raw) && raw.enabled === true) {
+      throw new Error("Screening applies to Conversation Questions only.");
+    }
+    return { ...DEFAULT_SCREENING_POLICY };
+  }
+  if (raw === undefined || raw === null) return { ...DEFAULT_SCREENING_POLICY };
+  if (!isPlainObject(raw)) throw new Error("Screening policy must be an object.");
+  const enabled = booleanValue(raw.enabled, "Screening enabled", DEFAULT_SCREENING_POLICY.enabled);
+  const action = raw.action === undefined || raw.action === null ? DEFAULT_SCREENING_POLICY.action : raw.action;
+  if (typeof action !== "string" || !SCREENING_ACTIONS.includes(action as ScreeningPolicy["action"])) {
+    throw new Error(`Screening action must be one of ${SCREENING_ACTIONS.join(", ")}.`);
+  }
+  const threshold =
+    optionalNumberInRange(raw.threshold, "Screening threshold", 0, 1) ?? DEFAULT_SCREENING_POLICY.threshold;
+  if (threshold <= 0) throw new Error("Screening threshold must be greater than 0.");
+  let modelId: string | null = null;
+  if (raw.modelId !== undefined && raw.modelId !== null) {
+    if (typeof raw.modelId !== "string") throw new Error("Screening Model id must be a string.");
+    modelId = raw.modelId.trim() === "" ? null : raw.modelId.trim();
+  }
+  return { enabled, action: action as ScreeningPolicy["action"], threshold, modelId };
+}
+
+/**
  * Validates the ordered Material Items (ADR-0028). Materials apply to Conversation
  * Questions only; an Open-Ended or Multiple Choice document resolves to an empty
  * list rather than carrying unreachable content.
@@ -331,19 +370,33 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
 }
 
 /**
+ * A configuration document as it may sit in an older immutable snapshot: a
+ * pre-ADR-0028 snapshot carries a Materials string, and a pre-ADR-0033 snapshot
+ * has no screening policy. The upgrade helper is the defensive read path.
+ */
+export type PersistedQuestionConfiguration = Omit<QuestionConfigurationDocument, "screening" | "materials"> & {
+  materials: MaterialItem[] | string;
+  screening?: ScreeningPolicy;
+};
+
+/**
  * Converts a pre-ADR-0028 configuration snapshot's single Materials string into a
- * Material Item list. Used by the migration and as a defensive upgrade for old
- * snapshots read back during rollout.
+ * Material Item list and backfills a missing screening policy. Used by the
+ * migration and as a defensive upgrade for old snapshots read back during rollout.
  */
 export function upgradeLegacyMaterials(
-  configuration: QuestionConfigurationDocument,
+  configuration: PersistedQuestionConfiguration,
   type: QuestionType,
 ): QuestionConfigurationDocument {
-  if (type !== "conversation") return { ...configuration, materials: [] };
-  const legacy = configuration.materials as unknown;
-  if (Array.isArray(legacy)) return configuration;
+  const screening = configuration.screening ?? { ...DEFAULT_SCREENING_POLICY };
+  if (type !== "conversation") {
+    return { ...configuration, screening: { ...DEFAULT_SCREENING_POLICY }, materials: [] };
+  }
+  const legacy = configuration.materials;
+  if (Array.isArray(legacy)) return { ...configuration, screening, materials: legacy };
   return {
     ...configuration,
+    screening,
     materials: materialItemsFromLegacyText(typeof legacy === "string" ? legacy : ""),
   };
 }
@@ -397,7 +450,18 @@ export function normaliseQuestionConfiguration(
     if (context.type === "conversation") {
       const materials = normaliseMaterialItems(raw.materials, context.type);
       const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
-      return { ok: true, value: { harness, agent, budgets, materials, testCases: [], referenceConversation } };
+      return {
+        ok: true,
+        value: {
+          harness,
+          agent,
+          budgets,
+          screening: normaliseScreeningPolicy(raw.screening, context.type),
+          materials,
+          testCases: [],
+          referenceConversation,
+        },
+      };
     }
     return {
       ok: true,
@@ -405,6 +469,7 @@ export function normaliseQuestionConfiguration(
         harness,
         agent,
         budgets,
+        screening: normaliseScreeningPolicy(raw.screening, context.type),
         materials: [],
         testCases: normaliseTestCases(raw.testCases),
         referenceConversation: null,
@@ -468,6 +533,10 @@ export function canonicalConfigurationDocument(
     },
     agent: { ...configuration.agent },
     budgets: { ...configuration.budgets },
+    // `screening` is deliberately absent (ADR-0033): it is mutable policy, not an
+    // instrument input, and Validation replays trusted reference content without
+    // screening it. Excluding it keeps a policy change from invalidating Ready
+    // (the Attempt Policy precedent, ADR-0017).
     // Materials enter the hash by title, Disclosure and content: a text item by
     // its body, a file item by its immutable Asset content hash (ADR-0028), so
     // swapping the bytes behind an id can never leave Ready stale.
@@ -635,6 +704,7 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
           : null,
     goldenScript:
       type === "conversation" ? referenceConversationToScript(configuration.referenceConversation, version) : null,
+    screening: { ...configuration.screening },
   };
 }
 

@@ -89,7 +89,7 @@ The admin-authored worked example attached to a Question and shown to examinees 
 _Avoid_: golden answer, expected output
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable.
+A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a kind, target, weight, dimension, an elicitation declaration and a source reference (ADR-0036).
 _Avoid_: metric, criterion, KPI
 
 ### Sessions and evidence
@@ -173,19 +173,35 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate and prompt-injection screening — and records a verdict when it fires. When screening ships (Phase 5, #37) it will block examinee-originated content on high confidence and fail closed when the screener is unavailable; duplicate detection will be advisory. Token, turn, file and rate limits are built.
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection and prompt-injection screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; duplicate and padding detection is advisory only (ADR-0033).
 _Avoid_: filter, moderation
+
+**Screening Policy**:
+The per-Question choice of whether examinee-originated content is screened, whether a classifier hit blocks or warns, the classifier confidence threshold, and the optional catalog Screening Model. It is stored in the configuration document's shape but resolved from the Question row and deliberately excluded from the configuration and material hashes, like the Attempt Policy; a Session snapshots it at start. Screening is opt-in per Question (ADR-0033).
+_Avoid_: moderation settings, content filter
+
+**Screening Verdict**:
+The recorded `guardrail_verdict` for one screened source: outcome, the deterministic rule or classifier layer, categories and confidence, the catalog Model and the classifier's token usage. A `classifier_error` verdict is a fail-closed block marked unavailable, distinct from a detection.
+_Avoid_: flag, score
 
 **Rate limit**:
 The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, Submission revisions, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.
 _Avoid_: throttle, quota
 
-**Cost Snapshot** (Phase 5 design, #38):
-The money cost recorded with a usage event when it happens, using the Model's price at that moment; later price changes never rewrite it.
+**Usage Record**:
+One immutable row in `usage_records` per model usage event (Agent Under Test, judge, screening or extraction), carrying the Organization, Session, Question, employee, Turn and Attempt links, token counts, duration and its Cost Snapshot. The cost/token/price fields never change (the Attempt link is filled when the Attempt is created), and the Session/Turn/Attempt projections can be rebuilt without touching it (ADR-0034).
+_Avoid_: log entry, meter
+
+**Usage Activity**:
+Where a usage event's tokens and cost came from: Agent Under Test, judge, screening or extraction. The Cost Report splits every total by this dimension (ADR-0034).
+_Avoid_: category, bucket
+
+**Cost Snapshot**:
+The money cost recorded with a usage event when it happens, using the Model's price at that moment (or a provider-reported cost when the Provider returns one); later price changes never rewrite it. Totals are denormalised onto the Turn and Attempt (ADR-0034).
 _Avoid_: spend, billing
 
-**Price Catalog** (Phase 5 design, #38):
-The pricing metadata inside the Provider/Model Catalog, used to compute Cost Snapshots and dashboard totals. Prices are snapshotted when a usage event is recorded, so a later change never rewrites history.
+**Price Catalog**:
+The pricing metadata inside the Provider/Model Catalog, used to compute Cost Snapshots and the read-only Cost Report. Prices are snapshotted when a usage event is recorded, so a later change never rewrites history. There are no budget caps, alerts or gateway.
 _Avoid_: rate card, pricing table
 
 **Standard Harness**:
@@ -199,15 +215,15 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type; Conversation Questions are not yet scored.
+One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type. Conversation applicability is designed (ADR-0036) but not built; until it ships, Conversation Questions are not scored.
 _Avoid_: scoring axis
 
 **Output Scoring**:
-Scoring of the output produced in a run: the Agent Under Test's output for an Open-Ended Prompt, or the examinee's selection for a Multiple Choice Selection.
+Scoring of the output produced in a run: the Agent Under Test's output for an Open-Ended Prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's declared Submission for a Conversation.
 _Avoid_: result scoring
 
 **Prompt Scoring**:
-Scoring of the examinee's prompt itself, independent of any agent output. Currently the presence of key prompt elements, scored 0 or 1 each.
+Scoring of the examinee's prompt itself, independent of any agent output. Currently the presence of key prompt elements, scored 0 or 1 each. For a Conversation Question it is the examinee's Turn inputs across the Active Path, judged against process Rubric Fields (ADR-0036) and displayed as **Conversation**.
 _Avoid_: prompt quality
 
 **Token Efficiency**:
@@ -239,25 +255,37 @@ The label applied to a Weighted Total for dashboard display: Developing below 60
 _Avoid_: grade, level
 
 **Repeat Count**:
-The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the deferred assessment framework.
+The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
 _Avoid_: retries, attempts
 
 **Judge**:
 The LLM-as-judge component that evaluates Rubric Fields for Output Scoring and Prompt Scoring. Multiple Choice Selection Questions use their answer key instead of a Judge.
 _Avoid_: scorer, evaluator
 
+**Judge agreement**:
+The proportion of repeated judge passes that return the same verdict for a Rubric Field on a Conversation Attempt, recorded with the result so a score's stability is visible. It is a reliability signal, not a score.
+_Avoid_: confidence score, certainty
+
 **Assessment**:
-The deferred framework that will score a Conversation from its Session's Event log. Until it exists, Conversation Attempts are unscored.
+The framework that scores a Conversation from its Session's Event log: the Submission under Output Scoring, the Active-Path Turn inputs under Prompt Scoring, and the three computed dimensions. Designed in ADR-0036; not built. Until it ships, Conversation Attempts are unscored and shown as awaiting assessment.
 _Avoid_: grading, review
 
 **Awaiting assessment**:
-The state of a finished Conversation Attempt in the pilot: stored with its frozen evidence and counted, but deliberately unscored until the Assessment framework exists. Awaiting-assessment Attempts are never banded and never enter score distributions, dimension averages or histograms.
+The state of a finished Conversation Attempt that is deliberately unscored: an Attempt stored with its frozen evidence and counted, but never banded — either because the Question has no configured Conversation rubric, or because the Assessment framework has not shipped. Awaiting-assessment Attempts never enter score distributions, dimension averages or histograms.
 _Avoid_: pending score, ungraded, incomplete
+
+**Not elicited**:
+A Conversation Rubric Field's outcome when the task gave no occasion to perform the behaviour. It is recorded with the reason, excluded from the weighted aggregate, and is neither a zero nor a partial score.
+_Avoid_: absent, missed, untested
+
+**Instrument status**:
+The calibration state of a Conversation Question's rubric — draft, calibrating or calibrated — shown beside its scores so an uncalibrated instrument is not read as a certified assessment.
+_Avoid_: maturity, version
 
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. When Conversation assessment ships (ADR-0036), a scored Conversation's Validation also judges the replay, requires every required field to be elicited and records a Reference Score baseline — never a pass threshold. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:
@@ -265,7 +293,7 @@ The status of a Question whose settled Validation has executed for the current c
 _Avoid_: active, complete, certified
 
 **Reference Score**:
-The score a Reference Answer earns during Validation, recorded per Test Case and shown as a baseline with a drift flag. It suggests but never gates.
+The score a Reference Answer or replayed Reference Conversation earns during Validation, recorded per Test Case and shown as a baseline with a drift flag. It suggests but never gates.
 _Avoid_: golden score, pass mark
 
 ### Surfaces
@@ -299,5 +327,5 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Employee View**:
-The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. Conversation Attempts appear as **awaiting assessment**, never as a score or band.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. Until the Assessment framework ships (ADR-0036), Conversation Attempts appear as **awaiting assessment**, never as a score or band.
 _Avoid_: candidate view

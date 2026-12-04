@@ -14,6 +14,7 @@ import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
 import type { ExtractionPort } from "../extraction/types";
 import type { JudgeJobData } from "../queue/judge";
+import type { ScreeningClassifier } from "../screening";
 import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
 import type { Executor } from "./db";
 import type { Clock } from "./types";
@@ -83,4 +84,10 @@ export interface EngineOptions {
   malwareScanner?: MalwareScanner;
   /** Overrides the document extraction port for Turn-input documents (tests). */
   extraction?: ExtractionPort;
+  /**
+   * Overrides the LLM screening classifier (ADR-0033). Production leaves it unset
+   * and the deployment seam resolves the configured catalog Model; the offline
+   * suites inject a deterministic classifier so no network or token is spent.
+   */
+  screeningClassifier?: ScreeningClassifier;
 }

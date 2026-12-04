@@ -159,20 +159,39 @@ function toCount(value: unknown): number {
   return Math.floor(value);
 }
 
-/** Maps OpenAI usage to the internal `{input, output, total}` shape; absent usage is zero. */
+/**
+ * Maps OpenAI usage to the internal shape; absent usage is zero. A
+ * `usage.cost` number (OpenRouter-style Providers) is carried as the
+ * provider-reported cost, which takes precedence over the catalog price
+ * (ADR-0034).
+ */
 function mapUsage(raw: Record<string, unknown>): ProviderUsage {
   const input = toCount(raw.prompt_tokens);
   const output = toCount(raw.completion_tokens);
   const reportedTotal = toCount(raw.total_tokens);
-  return { input, output, total: reportedTotal > 0 ? reportedTotal : input + output };
+  const usage: ProviderUsage = { input, output, total: reportedTotal > 0 ? reportedTotal : input + output };
+  if (typeof raw.cost === "number" && Number.isFinite(raw.cost) && raw.cost >= 0) {
+    usage.cost = {
+      amount: raw.cost,
+      currency: typeof raw.cost_currency === "string" && raw.cost_currency.trim() !== "" ? raw.cost_currency.trim() : "USD",
+    };
+  }
+  return usage;
 }
 
 function addUsage(left: ProviderUsage, right: ProviderUsage): ProviderUsage {
-  return {
+  const merged: ProviderUsage = {
     input: left.input + right.input,
     output: left.output + right.output,
     total: left.total + right.total,
   };
+  if (left.cost || right.cost) {
+    merged.cost = {
+      amount: (left.cost?.amount ?? 0) + (right.cost?.amount ?? 0),
+      currency: left.cost?.currency ?? right.cost?.currency ?? "USD",
+    };
+  }
+  return merged;
 }
 
 function extractText(value: unknown): string {

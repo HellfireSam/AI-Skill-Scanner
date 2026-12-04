@@ -297,11 +297,34 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
               verdicts.map((verdict) => (
                 <tr key={`${verdict.seq}:${verdict.rule}`}>
                   <td className="num font-mono text-[11px] text-faint">{verdict.seq}</td>
-                  <td className="font-mono text-[11px] text-graphite">{verdict.rule}</td>
+                  <td className="font-mono text-[11px] text-graphite">
+                    {verdict.rule}
+                    {verdict.layer ? (
+                      <span className="mt-0.5 block font-sans text-[10.5px] text-faint">{verdict.layer}</span>
+                    ) : null}
+                  </td>
                   <td>
                     <Stamp tone={outcomeTone(verdict.outcome)}>{verdict.outcome}</Stamp>
+                    {verdict.unavailable ? (
+                      <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-pending">
+                        screener unavailable
+                      </span>
+                    ) : null}
                   </td>
-                  <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">{verdict.reason}</td>
+                  <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">
+                    {verdict.reason}
+                    {verdict.source ? (
+                      <span className="mt-0.5 block font-mono text-[10.5px] text-faint">{verdict.source.label}</span>
+                    ) : null}
+                    {verdict.categories && verdict.categories.length > 0 ? (
+                      <span className="mt-0.5 block font-mono text-[10.5px] text-faint">
+                        {verdict.categories.join(", ")}
+                        {verdict.confidence !== undefined
+                          ? ` · ${Math.round(verdict.confidence * 100)}% confidence`
+                          : ""}
+                      </span>
+                    ) : null}
+                  </td>
                 </tr>
               ))
             )}

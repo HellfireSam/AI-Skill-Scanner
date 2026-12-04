@@ -102,6 +102,11 @@ function resolveProviderMode(): "live" | "fixture" {
   return rawMode === "fixture" ? "fixture" : "live";
 }
 
+/** True when the deployment replays recorded provider fixtures (validated loudly). */
+export function isFixtureProviderMode(): boolean {
+  return resolveProviderMode() === "fixture";
+}
+
 /** Loads and merges the recorded bundle; a missing/empty one is a hard error. */
 function createProviderFromFixtureConfig(options: CreateProviderOptions): Provider {
   const dir = options.fixturesDir ?? process.env.PROVIDER_FIXTURES_DIR ?? defaultFixturesDir();

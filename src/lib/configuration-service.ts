@@ -12,6 +12,7 @@
 import {
   getLatestValidation,
   getLatestValidationRun,
+  getQuestionAssetsByIds,
   getQuestionById,
   getQuestionByKey,
   getPreviousValidationAtFingerprint,
@@ -22,12 +23,17 @@ import {
   type QuestionWriteInput,
 } from "./repository";
 import { checkReadiness } from "./readiness";
-import { ProviderCatalogError } from "./provider/catalog";
+import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
 import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
 import { listSkills, skillWhitelistError } from "./skills/registry";
+import {
+  defaultScreeningClassifier,
+  screenMaterialItems,
+  type ScreeningClassifier,
+} from "./screening";
 import type { SkillSummary } from "./skills/types";
 import type {
   ConfigurationReferenceConversation,
@@ -55,6 +61,33 @@ export interface SaveConfigurationInput {
   shell: ConfigurationShellInput;
   /** Raw document from the browser; normalised and validated here. */
   configuration: unknown;
+}
+
+export interface SaveConfigurationOptions {
+  /**
+   * Injected classifier for tests and the offline demo (ADR-0033). Production
+   * leaves it unset and the deployment seam resolves the configured Model.
+   */
+  screeningClassifier?: ScreeningClassifier;
+}
+
+/**
+ * The screening Model must be declared in the Provider/Model catalog before a
+ * policy can reference it; a save that names an unknown Model is refused instead
+ * of failing closed on the first Turn.
+ */
+function assertScreeningModelDeclared(configuration: QuestionConfigurationDocument | null): void {
+  const modelId = configuration?.screening.modelId ?? null;
+  if (modelId === null) return;
+  const catalog = resolveProviderCatalog();
+  if (findCatalogModel(catalog, modelId) === null) {
+    throw new ConfigurationSaveError(
+      "INVALID_CONFIGURATION",
+      `Screening Model "${modelId}" is not declared in the provider catalog (${catalog.models
+        .map((model) => model.id)
+        .join(", ")}).`,
+    );
+  }
 }
 
 /**
@@ -96,6 +129,10 @@ export function configurationFromDeveloperMaterial(
       tokenBudget: material.manifest.tokenBudget,
       executionBudgetMs: material.manifest.executionBudgetMs,
     },
+    // The migration source predates the database document and the seeded
+    // Conversation's recorded replay must stay byte-identical, so screening is
+    // pinned off in the migrated configuration (ADR-0033).
+    screening: { ...material.screening },
     materials: type === "conversation" ? conversationMaterials(question.materials, material) : [],
     testCases:
       type === "open_ended"
@@ -138,6 +175,7 @@ export async function saveQuestionConfiguration(
   key: string,
   actor: ConfigurationActor,
   input: SaveConfigurationInput,
+  options: SaveConfigurationOptions = {},
 ): Promise<QuestionRecord> {
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
@@ -149,6 +187,32 @@ export async function saveQuestionConfiguration(
       "INVALID_CONFIGURATION",
       "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED).",
     );
+  }
+  assertScreeningModelDeclared(configuration);
+  // Material Items are screened when an operator saves them (ADR-0033): hostile
+  // content cannot be planted through authoring by accident, and an unavailable
+  // classifier refuses the save rather than storing unexamined content.
+  if (configuration !== null && configuration.screening.enabled && configuration.materials.length > 0) {
+    const assetIds = configuration.materials
+      .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+      .map((item) => item.assetId as number);
+    const assets = await getQuestionAssetsByIds(organizationId, existing.id, assetIds);
+    const screened = await screenMaterialItems({
+      policy: configuration.screening,
+      harnessModelId: configuration.harness.model.id,
+      classifier: options.screeningClassifier ?? defaultScreeningClassifier(),
+      items: configuration.materials,
+      assets,
+    });
+    if (screened.blocked !== null) {
+      const blocked = screened.blocked;
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        blocked.unavailable === true
+          ? `The Materials could not be screened because the screening service is unavailable: ${blocked.reason}`
+          : `Material Item "${blocked.sourceLabel.replace(/^Material Item "|"$/g, "")}" was blocked by screening: ${blocked.reason}`,
+      );
+    }
   }
   try {
     return await updateQuestion(
@@ -197,6 +261,9 @@ export async function rollbackQuestionConfiguration(
   const { options: shellOptions, ...shellRest } = snapshot.shell;
   const skillError = skillWhitelistError(shellRest.capabilities.skills);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
+  // A restored snapshot may predate a catalog change; refuse a screening Model
+  // the deployment no longer declares instead of failing closed on the next Turn.
+  assertScreeningModelDeclared(configuration);
   try {
     const restored = await updateQuestion(
       organizationId,
@@ -261,6 +328,8 @@ export interface ConfigurationWorkbench {
     availableSkills: SkillSummary[];
     /** Whether Skill whitelisting and execution are enabled for this deployment. */
     skillExecutionEnabled: boolean;
+    /** The read-only catalog Models the screening classifier may select (ADR-0033). */
+    screeningModels: string[];
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
@@ -318,6 +387,7 @@ export async function buildConfigurationWorkbench(
       fileCapabilitiesEnabled: isFileCapabilitiesEnabled(),
       availableSkills: listSkills(),
       skillExecutionEnabled: isSkillExecutionEnabled(),
+      screeningModels: resolveProviderCatalog().models.map((model) => model.id),
       desiredAnswer: question.desiredAnswer,
       timeLimitSeconds: question.timeLimitSeconds,
       nRuns: question.nRuns,

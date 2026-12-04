@@ -11,10 +11,12 @@ import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
   clampMaxAttempts,
+  DEFAULT_SCREENING_POLICY,
   DIMENSION_LABELS,
   EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
+  SCREENING_ACTIONS,
   type AttemptAggregation,
   type DimensionWeights,
   type FieldDimension,
@@ -26,6 +28,7 @@ import {
   type QuestionAssetRecord,
   type QuestionCapabilities,
   type QuestionType,
+  type ScreeningAction,
 } from "@/lib/types";
 import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
@@ -111,6 +114,16 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   });
   const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
+  // Screening policy (ADR-0033): stored in the document but excluded from the
+  // configuration hash, so tuning it never invalidates the execution certificate.
+  const [screeningEnabled, setScreeningEnabled] = useState(configuration?.screening.enabled ?? false);
+  const [screeningAction, setScreeningAction] = useState<ScreeningAction>(
+    configuration?.screening.action ?? DEFAULT_SCREENING_POLICY.action,
+  );
+  const [screeningThreshold, setScreeningThreshold] = useState(
+    String(configuration?.screening.threshold ?? DEFAULT_SCREENING_POLICY.threshold),
+  );
+  const [screeningModelId, setScreeningModelId] = useState(configuration?.screening.modelId ?? "");
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
       key: field.key,
@@ -288,6 +301,15 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         tokenBudget: Math.max(1, Math.round(Number(tokenBudget) || 10000)),
         executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
       },
+      screening:
+        type === "conversation"
+          ? {
+              enabled: screeningEnabled,
+              action: screeningAction,
+              threshold: Math.min(1, Math.max(0.05, Number(screeningThreshold) || DEFAULT_SCREENING_POLICY.threshold)),
+              modelId: screeningModelId === "" ? null : screeningModelId,
+            }
+          : { ...DEFAULT_SCREENING_POLICY },
       materials: type === "conversation" ? materialItems : [],
       testCases:
         type === "open_ended"
@@ -980,6 +1002,100 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
                     </label>
                   );
                 })}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {currentTab === "question" && type === "conversation" ? (
+        <section className="plate scroll-mt-20" id="screening">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 03b"
+              title="Screening"
+              subtitle="Blocking, fail-closed inspection of examinee-originated content before the model call. Excluded from the validation hash, so tuning it never invalidates the certificate."
+            />
+            <Stamp tone={screeningEnabled ? "pending" : "neutral"}>
+              {screeningEnabled ? `${screeningAction} above ${Math.round((Number(screeningThreshold) || 0) * 100)}%` : "off"}
+            </Stamp>
+          </div>
+          <div className="plate-body space-y-4">
+            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
+              <input
+                type="checkbox"
+                className="checkbox mt-0.5"
+                checked={screeningEnabled}
+                onChange={(event) => setScreeningEnabled(event.target.checked)}
+              />
+              <span>
+                <span className="block text-[12.5px] font-medium text-graphite">Screen Turn content and Materials</span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                  Deterministic high-confidence rules block immediately; an LLM classifier resolves the configured
+                  catalog Model and actions a hit at or above the threshold. An unavailable classifier blocks closed,
+                  the Turn consumes no attempt and the Session stays resumable.
+                </span>
+              </span>
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="screening-action">
+                  Action on a classifier hit
+                </label>
+                <select
+                  id="screening-action"
+                  className="select"
+                  value={screeningAction}
+                  disabled={!screeningEnabled}
+                  onChange={(event) => setScreeningAction(event.target.value as ScreeningAction)}
+                >
+                  {SCREENING_ACTIONS.map((value) => (
+                    <option key={value} value={value}>
+                      {value === "block" ? "Block the Turn" : "Record a warning"}
+                    </option>
+                  ))}
+                </select>
+                <p className="hint">A deterministic rule match always blocks, whatever this setting says.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="screening-threshold">
+                  Classifier confidence threshold
+                </label>
+                <input
+                  id="screening-threshold"
+                  className="input"
+                  type="number"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={screeningThreshold}
+                  disabled={!screeningEnabled}
+                  onChange={(event) => setScreeningThreshold(event.target.value)}
+                />
+                <p className="hint">A category below this confidence is recorded as an allow, not actioned.</p>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="screening-model">
+                  Screening Model
+                </label>
+                <select
+                  id="screening-model"
+                  className="select"
+                  value={screeningModelId}
+                  disabled={!screeningEnabled}
+                  onChange={(event) => setScreeningModelId(event.target.value)}
+                >
+                  <option value="">Follow the Harness Profile&apos;s Model</option>
+                  {question.screeningModels.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+                <p className="hint">
+                  The classifier is one short catalog-Model call per screened source, attributed to the screening
+                  activity in the cost report. Material Items are screened when this configuration is saved.
+                </p>
               </div>
             </div>
           </div>

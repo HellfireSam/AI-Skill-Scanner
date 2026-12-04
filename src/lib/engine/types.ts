@@ -16,6 +16,8 @@ import type {
   QuestionAssetExtraction,
   QuestionCapabilities,
   QuestionType,
+  ScreeningCategory,
+  ScreeningCategoryConfidence,
   TokenUsage,
 } from "../types";
 import type { JudgeWorkerRequest } from "../judge/protocol";
@@ -44,6 +46,21 @@ export interface RecordedGuardrailVerdict {
   rule: string;
   outcome: GuardrailOutcome;
   reason: string;
+  /**
+   * Screening verdict detail (ADR-0033): the categories, confidence, producing
+   * layer and classifier Model are recorded so an operator can review the
+   * decision without re-running the classifier. Absent for cap verdicts.
+   */
+  categories?: ScreeningCategory[];
+  categoryConfidence?: ScreeningCategoryConfidence[];
+  confidence?: number;
+  layer?: "rule" | "classifier" | "classifier_error" | "advisory";
+  modelId?: string | null;
+  unavailable?: boolean;
+  source?: { id: string; label: string };
+  /** Classifier token usage and duration, for the screening activity's cost. */
+  tokens?: TokenUsage | null;
+  durationMs?: number | null;
 }
 
 export type EventActor = "employee" | "admin" | "engine" | "system";
@@ -182,6 +199,8 @@ export interface AgentRunEvidence {
   tokens: TokenUsage;
   agentDurationMs: number;
   model: string;
+  /** Provider-reported cost when the Provider returns one (ADR-0034). */
+  providerCost?: { amount: number; currency: string } | null;
 }
 
 export interface TurnSnapshot {
@@ -213,6 +232,10 @@ export interface TurnSnapshot {
   inputsJson: string | null;
   /** Model calls the Tool loop used; null when no Tool was offered. */
   steps: number | null;
+  /** Denormalised usage totals (ADR-0034): tokens and immutable cost snapshot. */
+  tokensTotal: number;
+  costAmount: number;
+  costCurrency: string;
   clientRequestId: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -238,6 +261,10 @@ export interface AttemptSnapshot {
   liveTestCaseId?: string | null;
   /** Frozen evidence contract for a Conversation Attempt; null for scored types. */
   evidenceJson: string | null;
+  /** Denormalised usage totals (ADR-0034). */
+  tokensTotal: number;
+  costAmount: number;
+  costCurrency: string;
   error: string | null;
   rubricSnapshot: string;
   /** Attempt Policy snapshot in force when the Attempt was created (ADR-0017). */
@@ -284,6 +311,10 @@ export interface SessionTurnState {
   /** File inputs the Agent received for this Turn (ADR-0031). */
   inputs: TurnInputEvidence[];
   steps: number | null;
+  /** Denormalised usage totals (ADR-0034): tokens and immutable cost. */
+  tokensTotal: number;
+  costAmount: number;
+  costCurrency: string;
   judgeDurationMs: number | null;
   warnings: string[];
   createdAt: string;
@@ -316,6 +347,10 @@ export interface SessionAttemptState {
   /** Attempt Policy snapshot in force when this Attempt was created. */
   maxAttempts: number;
   attemptAggregation: AttemptAggregation;
+  /** Denormalised usage totals (ADR-0034). */
+  tokensTotal: number;
+  costAmount: number;
+  costCurrency: string;
 }
 
 /** One Turn's frozen evidence in a Conversation Attempt. */
@@ -352,7 +387,7 @@ export interface ConversationEvidence {
   /** Session-level Artifact ids (Submission Artifacts in the pilot). */
   artifactIds: number[];
   submission: SubmissionSnapshot | null;
-  guardrailVerdicts: { seq: number; rule: string; outcome: string; reason: string }[];
+  guardrailVerdicts: RecordedGuardrailVerdict[];
   tokens: TokenUsage;
   harnessVersion: number | null;
   configHash: string;

@@ -44,6 +44,8 @@ export interface AgentRunResult {
   toolCalls?: AgentToolCall[];
   /** True when the Tool loop hit the step cap without a final answer. */
   stepLimitReached?: boolean;
+  /** Provider-reported cost for all model calls in the run, when returned (ADR-0034). */
+  providerCost?: { amount: number; currency: string } | null;
 }
 
 export interface RunAgentArgs {
@@ -134,6 +136,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
   let model = harness.model.id;
   let finishReason: string | null = null;
   let steps = 1;
+  let providerCost: { amount: number; currency: string } | null = null;
   const toolCalls: AgentToolCall[] = [];
   const pendingCalls = new Map<string, AgentToolCall>();
   for await (const event of events) {
@@ -156,6 +159,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     } else if (event.type === "done") {
       output = event.output.length > 0 ? event.output : output;
       usage = event.usage;
+      providerCost = event.usage.cost ?? null;
       model = event.model;
       finishReason = event.finishReason;
       steps = event.steps;
@@ -186,5 +190,6 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     model,
     steps,
     toolCalls,
+    ...(providerCost !== null ? { providerCost } : {}),
   };
 }
