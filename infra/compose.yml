@@ -51,6 +51,9 @@ x-app: &app
     # tools (ADR-0032). The internal demo stack sets this on; a production
     # deployment defaults it off until operations sign off.
     FILE_CAPABILITIES_ENABLED: ${FILE_CAPABILITIES_ENABLED:-true}
+    # Skill execution (ADR-0035). The internal stack can enable it explicitly; the
+    # default stays off until operations sign off on the registered packages.
+    SKILL_EXECUTION_ENABLED: ${SKILL_EXECUTION_ENABLED:-false}
     # Self-hosted Auth.js sessions. AUTH_SECRET is mandatory in production mode;
     # pass it from the host or platform secret store. AUTH_URL drives secure cookies.
     AUTH_SECRET: ${AUTH_SECRET:-}

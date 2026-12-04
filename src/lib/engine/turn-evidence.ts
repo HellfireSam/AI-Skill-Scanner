@@ -119,7 +119,7 @@ export function parseTurnInputs(value: unknown): TurnInputEvidence[] {
         mimeType: input.mimeType,
         sizeBytes: typeof input.sizeBytes === "number" ? input.sizeBytes : 0,
         contentHash: typeof input.contentHash === "string" ? input.contentHash : "",
-        extractedCharacters: typeof input.extractedCharacters === "number" ? input.extractedCharacters : null,
+        extractedCharacterCount: typeof input.extractedCharacterCount === "number" ? input.extractedCharacterCount : null,
       },
     ];
   });

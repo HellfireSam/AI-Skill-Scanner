@@ -870,7 +870,6 @@ export async function createQuestion(
       : (input.configuration ?? defaultConfigurationFor(input.type));
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   assertRegisteredSkills(capabilities.skills);
-  assertRegisteredSkills(configuration?.harness.skills ?? []);
   assertCapabilitiesMatchModel(capabilities, configuration);
   if (configuration && materialAssetIds(configuration).length > 0) {
     throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
@@ -964,7 +963,6 @@ export async function updateQuestion(
         : suppliedConfiguration ?? defaultConfigurationFor(type);
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   assertRegisteredSkills(capabilities.skills);
-  assertRegisteredSkills(configuration?.harness.skills ?? []);
   assertCapabilitiesMatchModel(capabilities, configuration);
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);

@@ -96,6 +96,7 @@ of silently falling back to live network calls.
 | `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Configuration Register, Platform record and per-Question workbench). Off unless set; the internal demo/test stack sets it on. | off |
 | `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
 | `FILE_CAPABILITIES_ENABLED` | Gate for creating file Material Items and accepting Material uploads (the per-Question Capabilities remain the real enablement) | on outside production, off in production |
+| `SKILL_EXECUTION_ENABLED` | Gate for saving a per-Question Skill whitelist, starting a Question with Skills and offering Skill Tools; snapshotted at Session start, so flipping it affects new saves/starts only (ADR-0035) | off |
 | `EXTRACTION_MAX_BYTES` | Uploaded-document size cap checked before extraction parses anything | `10485760` (10 MiB) |
 | `EXTRACTION_MAX_CHARACTERS` | Extracted-text cap; longer text is truncated with a recorded flag | `120000` |
 | `EXTRACTION_TIMEOUT_MS` | Wall-clock budget for one extraction adapter call | `10000` |
@@ -147,15 +148,25 @@ Model does not approve it: put its id in `APPROVED_AGENT_MODELS`. The Platform r
 catalog read-only with credentials masked. There is no catalog-editing UI, no routing and no
 fallback.
 
-**Materials and Files Out (ADR-0028/ADR-0032).** Material Items are authored in the workbench: text
+**Skills (ADR-0035).** Developer-defined Skill packages are registered in the repository and listed
+read-only in the workbench; an operator whitelists registered names per Question. `SKILL_EXECUTION_ENABLED`
+defaults off and gates saving a whitelist, starting a Skills-enabled Question and offering Skill Tools;
+it is snapshotted at Session start, so flipping it never changes an in-flight Session. Every invocation
+is recorded as `skill_invoked` plus `tool_call`/`tool_result` Events and frozen in the Turn evidence.
+No Skill handler spawns a process or opens a sandbox; the G6 guard enforces that.
+
+**Materials, Files In/Out (ADR-0028/ADR-0031/ADR-0032).** Material Items are authored in the workbench: text
 blocks plus uploaded documents stored as immutable, content-addressed Question Assets. Uploads reuse
 the upload validation, malware scanning (fail closed) and signed-download contract, and extraction
 runs at upload. `FILE_CAPABILITIES_ENABLED` gates creating file Materials and accepting uploads; it
 defaults on outside production and off in production until operations sign off, while the
-per-Question Capabilities remain the real enablement. With Files Out enabled, the Agent can call the
+per-Question Capabilities remain the real enablement. With Files In/Images In enabled, an examinee can
+attach documents (extracted to text) or images (native parts on a vision-capable catalog Model) to a
+Turn, or forward a downloadable Material by reference; the Turn caps files with `maxFilesPerTurn` and
+the evidence records exactly what the Agent received. With Files Out enabled, the Agent can call the
 built-in `create_document` Tool; deterministic in-process builders produce DOCX/XLSX/CSV/Markdown
 deliverables as generated Artifacts with Tool-call provenance. PDF output is out of scope and no
-document path spawns a process.
+document or Skill path spawns a process.
 
 **Document extraction (ADR-0029).** Accepted uploads are extracted locally in the worker with no
 network: PDF (page markers; image-only PDFs are rejected as needing OCR), DOCX, XLSX (per-sheet

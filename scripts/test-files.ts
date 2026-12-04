@@ -132,7 +132,7 @@ async function uploadTurnInput(
   mimeType: string,
   bytes: Uint8Array,
   origin = BASE,
-): Promise<{ status: number; payload: { ok?: boolean; code?: string; error?: string; artifacts?: { id: number; filename: string; extractedCharacters: number | null; downloadUrl: string }[] } }> {
+): Promise<{ status: number; payload: { ok?: boolean; code?: string; error?: string; artifacts?: { id: number; filename: string; extractedCharacterCount: number | null; downloadUrl: string }[] } }> {
   const response = await turnInputRoute(
     multipartRequest(cookie, `${BASE}/api/sessions/${sessionId}/turn-inputs`, filename, mimeType, bytes, origin),
     { params: Promise.resolve({ id: String(sessionId) }) },
@@ -265,7 +265,7 @@ function testConfigurationContract(): void {
     mimeType: "text/csv",
     sizeBytes: 3,
     contentHash: "abc",
-    extractedCharacters: 3,
+    extractedCharacterCount: 3,
   };
   assert(turnInputTextBlock(evidence, "a,b").includes("Attachment: brief.csv"), "an uploaded document is labelled an Attachment");
   assert(
@@ -296,12 +296,12 @@ function testConfigurationContract(): void {
   equal(code, "CAPABILITY_DISABLED", "a Question without Images In refuses an image input");
 
   equal(
-    executionCertificateNotes("conversation", { filesIn: true }).length,
+    executionCertificateNotes("conversation", { filesIn: true, skills: [] }).length,
     1,
     "a file-enabled Conversation certificate prints the accepted gap",
   );
-  equal(executionCertificateNotes("conversation", { filesIn: false }), [], "a text-only certificate carries no gap note");
-  equal(executionCertificateNotes("open_ended", { filesIn: true }), [], "non-Conversation certificates carry no gap note");
+  equal(executionCertificateNotes("conversation", { filesIn: false, skills: [] }), [], "a text-only certificate carries no gap note");
+  equal(executionCertificateNotes("open_ended", { filesIn: true, skills: [] }), [], "non-Conversation certificates carry no gap note");
 
   equal(SESSION_ENGINE_ERROR_STATUS.CAPABILITY_DISABLED, 422, "CAPABILITY_DISABLED maps to 422");
   equal(SESSION_ENGINE_ERROR_STATUS.VISION_UNSUPPORTED, 422, "VISION_UNSUPPORTED maps to 422");
@@ -361,10 +361,7 @@ async function configureForFiles(
   return { fileItemId: fileItem.id, textItemId: textItem.id };
 }
 
-async function testDocumentTurn(
-  organizationId: number,
-  adminCookie: string,
-): Promise<number> {
+async function testDocumentTurn(organizationId: number, adminCookie: string): Promise<void> {
   console.log("Document input: extraction, evidence, linking and G3");
   const { runner, captured } = capturedRunner();
   const session = await startSession(
@@ -376,7 +373,7 @@ async function testDocumentTurn(
   assert(uploaded.status === 201 && uploaded.payload.ok === true, "an admin preview Session accepts a Turn-input upload");
   const artifact = uploaded.payload.artifacts?.[0];
   if (!artifact) throw new Error("the upload returned no Artifact");
-  assert(artifact.extractedCharacters !== null && artifact.extractedCharacters > 0, "the document is extracted at upload");
+  assert(artifact.extractedCharacterCount !== null && artifact.extractedCharacterCount > 0, "the document is extracted at upload");
   assert(artifact.downloadUrl.includes("/api/artifacts/"), "the upload returns an app-signed download link");
 
   const afterUpload = await getSession(organizationId, session.id);
@@ -395,7 +392,10 @@ async function testDocumentTurn(
   const text = contentText(last.content);
   assert(text.includes("Please use the attached data"), "the typed Turn text reaches the model");
   assert(text.includes("Attachment: sample.csv"), "the document is inserted as an extracted-text block");
-  assert(text.includes("Region") || text.includes(","), "the extracted CSV body reaches the model");
+  assert(
+    text.includes("licences,12000,renewed") && text.includes("services,8000,pending"),
+    "the extracted CSV body reaches the model",
+  );
 
   const read = await getSession(organizationId, session.id);
   equal(read.turns[0]?.inputs.length, 1, "the Session read model carries the Turn's file inputs");
@@ -430,7 +430,6 @@ async function testDocumentTurn(
     true,
     "the Turn's Artifact ids include the Turn input",
   );
-  return artifact.id;
 }
 
 async function testForwardedMaterial(
@@ -493,7 +492,7 @@ async function testImageTurn(organizationId: number, adminCookie: string): Promi
   assert(uploaded.status === 201, "a vision-capable Question accepts an image Turn input");
   const artifact = uploaded.payload.artifacts?.[0];
   if (!artifact) throw new Error("the image upload returned no Artifact");
-  equal(artifact.extractedCharacters, null, "an image is never extracted");
+  equal(artifact.extractedCharacterCount, null, "an image is never extracted");
 
   await submitTurn(organizationId, session.id, { attachmentIds: [artifact.id] }, { conversationAgentRunner: runner });
   const last = captured[0]?.messages.at(-1);
@@ -503,7 +502,7 @@ async function testImageTurn(organizationId: number, adminCookie: string): Promi
   assert(images[0]?.startsWith("data:image/png;base64,") === true, "the image part is a base64 data URL (offline, no public link)");
   const read = await getSession(organizationId, session.id);
   equal(read.turns[0]?.inputs[0]?.kind, "image", "the transcript records the input as an image");
-  equal(read.turns[0]?.inputs[0]?.extractedCharacters, null, "the image evidence records no extracted text");
+  equal(read.turns[0]?.inputs[0]?.extractedCharacterCount, null, "the image evidence records no extracted text");
 
   const visionCode = await withEnvAsync(
     {
@@ -545,6 +544,7 @@ async function testUploadErrors(organizationId: number, adminCookie: string): Pr
 
   const unsupported = await uploadTurnInput(adminCookie, session.id, "run.exe", "application/octet-stream", new Uint8Array([0x4d, 0x5a]));
   equal(unsupported.status, 422, "an unsupported file type is refused");
+  equal(unsupported.payload.code, "ARTIFACT_TYPE_REJECTED", "the type refusal uses ARTIFACT_TYPE_REJECTED");
 
   // Submission Artifacts are not Turn inputs and cannot be attached to a Turn.
   const submissionUpload = await submissionArtifactRoute(
@@ -599,11 +599,11 @@ async function testUploadErrors(organizationId: number, adminCookie: string): Pr
 
 async function testRouteBoundary(organizationId: number, adminCookie: string): Promise<void> {
   console.log("Turn-input route boundary");
-  const question = await reload(organizationId);
   const session = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
 
   const anonymous = await uploadTurnInput(null, session.id, "sample.csv", "text/csv", fixtureBytes("sample.csv"));
   equal(anonymous.status, 401, "an unauthenticated upload is refused");
+  equal(anonymous.payload.code, "UNAUTHENTICATED", "the authentication refusal uses the shared error contract");
 
   const crossSite = await uploadTurnInput(
     adminCookie,
@@ -628,29 +628,56 @@ async function testRouteBoundary(organizationId: number, adminCookie: string): P
   equal(download.status, 200, "a Turn-input Artifact downloads through the signed Artifact route");
   const bytes = new Uint8Array(await download.arrayBuffer());
   equal(Buffer.from(bytes).toString("utf8").slice(0, 3), "nam", "the download returns the original bytes");
-  void question;
 }
 
-async function testCountCap(organizationId: number, adminCookie: string, assetId: number): Promise<void> {
+async function testCountCap(
+  organizationId: number,
+  adminCookie: string,
+  assetId: number,
+  materialItemId: string,
+): Promise<void> {
   console.log("Per-Turn file cap");
   await configureForFiles(organizationId, assetId, { maxFilesPerTurn: 1 });
   const session = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
   const first = await uploadTurnInput(adminCookie, session.id, "one.csv", "text/csv", fixtureBytes("sample.csv"));
   assert(first.status === 201, "the first pending input is accepted under a one-file cap");
+  const afterFirst = await getSession(organizationId, session.id);
   const second = await uploadTurnInput(adminCookie, session.id, "two.csv", "text/csv", fixtureBytes("sample.tsv"));
   equal(second.status, 422, "a second pending input is refused under a one-file cap");
   equal(second.payload.code, "ARTIFACT_LIMIT_REACHED", "the count refusal uses ARTIFACT_LIMIT_REACHED");
+  const afterSecond = await getSession(organizationId, session.id);
+  equal(
+    afterSecond.artifacts.length,
+    afterFirst.artifacts.length,
+    "the refused upload records nothing, so no orphan Artifact is left behind",
+  );
 
+  // The cap also bounds a Turn that combines an upload and a forwarded Material.
   const { runner } = capturedRunner();
-  const attachTwo = await startSession(
+  const combined = await startSession(
     organizationId,
     { questionKey: QUESTION_KEY, origin: "preview" },
     { conversationAgentRunner: runner },
   );
-  // Two uploads are allowed under the default 3-file cap in a fresh pinned version.
-  const a = await uploadTurnInput(adminCookie, attachTwo.id, "a.csv", "text/csv", fixtureBytes("sample.csv"));
-  if (a.status !== 201) throw new Error("the first input was refused unexpectedly");
-  void first;
+  const upload = await uploadTurnInput(adminCookie, combined.id, "three.csv", "text/csv", fixtureBytes("sample.csv"));
+  const combinedAttachmentId = upload.payload.artifacts?.[0]?.id;
+  if (combinedAttachmentId === undefined) throw new Error("the combined upload returned no Artifact");
+  let code: string | null = null;
+  try {
+    await submitTurn(
+      organizationId,
+      combined.id,
+      {
+        examineeInput: "Use everything",
+        attachmentIds: [combinedAttachmentId],
+        forwardedMaterialIds: [materialItemId],
+      },
+      { conversationAgentRunner: runner },
+    );
+  } catch (error) {
+    code = (error as { code?: string }).code ?? null;
+  }
+  equal(code, "ARTIFACT_LIMIT_REACHED", "the per-Turn cap also bounds uploads plus forwarded Materials");
 }
 
 async function main(): Promise<void> {
@@ -685,13 +712,12 @@ async function main(): Promise<void> {
   const assetId = materialBody.asset.id;
 
   const configured = await configureForFiles(organizationId, assetId);
-  const artifactId = await testDocumentTurn(organizationId, adminCookie);
+  await testDocumentTurn(organizationId, adminCookie);
   await testForwardedMaterial(organizationId, configured.fileItemId, assetId);
   await testImageTurn(organizationId, adminCookie);
   await testUploadErrors(organizationId, adminCookie);
   await testRouteBoundary(organizationId, adminCookie);
-  await testCountCap(organizationId, adminCookie, assetId);
-  void artifactId;
+  await testCountCap(organizationId, adminCookie, assetId, configured.fileItemId);
 
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

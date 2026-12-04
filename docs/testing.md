@@ -549,7 +549,8 @@ the per-Turn file cap; that a document input reaches the model as extracted text
 and an image input as a native base64 image part (only on a vision-capable Model,
 with `VISION_UNSUPPORTED` otherwise); that a downloadable Material can be forwarded
 by reference without a second Artifact and that non-file/non-downloadable Materials
-are refused; that the input Artifacts are linked to the Turn, frozen in
+are refused; that the per-Turn cap is checked before anything is recorded and also
+bounds uploads plus forwarded Materials; that the input Artifacts are linked to the Turn, frozen in
 `turns.inputs_json`, returned by the Session read model, printed by the Evidence
 Plate and restored by the G3 projection rebuild; that a Turn input downloads through
 the same signed Artifact route; and that the execution certificate prints the

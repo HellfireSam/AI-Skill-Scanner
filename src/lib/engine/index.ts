@@ -84,7 +84,7 @@ import {
 } from "./guardrails";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
-import { planTurnInputs, type TurnInputPlan } from "./turn-inputs";
+import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
 import { createSkillToolkit, resolveSkillPackages } from "../skills";
 import type { SkillToolkit } from "../skills";
 import { submissionHasContent } from "../submission-draft";
@@ -298,8 +298,14 @@ function skillTools(
   if (!model?.capabilities.tools) return null;
   try {
     return createSkillToolkit(resolveSkillPackages(rules.capabilities.skills));
-  } catch {
-    return null;
+  } catch (error) {
+    // Fail closed and visibly: a Session pinned to a package the deployment no
+    // longer contains must not silently run without the Tools it was certified
+    // with. The Turn is refused and the Session stays resumable.
+    throw new SessionEngineError(
+      "NOT_READY",
+      `A whitelisted Skill is no longer registered in this deployment: ${(error as Error).message}`,
+    );
   }
 }
 
@@ -336,6 +342,89 @@ async function scanUploadOrThrow(
     });
   }
   return scan.detail ?? null;
+}
+
+/** Validates one upload (type, declared MIME, magic bytes, size cap). */
+function validateUploadOrThrow(input: UploadedArtifactInput, maxBytes: number) {
+  const validation = validateArtifactUpload({
+    filename: input.filename,
+    declaredMimeType: input.declaredMimeType,
+    bytes: input.bytes,
+    maxBytes,
+  });
+  if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
+  return validation;
+}
+
+/** Content-addresses bytes and stores them before any row is written. */
+async function storeArtifactBytes(
+  organizationId: number,
+  bytes: Uint8Array,
+  mimeType: string,
+  options: EngineOptions,
+): Promise<{ contentHash: string; storageKey: string }> {
+  const contentHash = sha256Bytes(bytes);
+  const storageKey = artifactStorageKey(organizationId, contentHash);
+  const storage = options.objectStorage ?? getObjectStorage();
+  try {
+    await storage.putObject(storageKey, bytes, mimeType);
+  } catch (error) {
+    throw new SessionEngineError("STORAGE_FAILED", "The file could not be stored; try again.", {
+      error: (error as Error).message,
+    });
+  }
+  return { contentHash, storageKey };
+}
+
+/** Writes one Artifact row and its artifact_added Event inside a transaction. */
+async function insertRecordedArtifact(
+  tx: Executor,
+  args: {
+    organizationId: number;
+    sessionId: number;
+    questionId: number;
+    employeeId: number | null;
+    kind: ArtifactSnapshot["kind"];
+    turnId: number | null;
+    filename: string;
+    mimeType: string;
+    sizeBytes: number;
+    contentHash: string;
+    storageKey: string;
+    scanDetail: string | null;
+    extractedText?: string | null;
+    extractionJson?: string | null;
+    now: string;
+    actor: "employee" | "admin" | "engine" | "system";
+  },
+): Promise<ArtifactSnapshot> {
+  const row = await insertArtifact(tx, {
+    organizationId: args.organizationId,
+    sessionId: args.sessionId,
+    questionId: args.questionId,
+    employeeId: args.employeeId,
+    kind: args.kind,
+    turnId: args.turnId,
+    filename: args.filename,
+    mimeType: args.mimeType,
+    sizeBytes: args.sizeBytes,
+    contentHash: args.contentHash,
+    storageKey: args.storageKey,
+    scanStatus: "clean",
+    scanDetail: args.scanDetail,
+    ...(args.extractedText !== undefined ? { extractedText: args.extractedText } : {}),
+    ...(args.extractionJson !== undefined ? { extractionJson: args.extractionJson } : {}),
+    createdAt: args.now,
+  });
+  const snapshot = artifactRowToSnapshot(row);
+  await appendSessionEvents(tx, {
+    organizationId: args.organizationId,
+    sessionId: args.sessionId,
+    actor: args.actor,
+    createdAt: args.now,
+    events: [{ kind: "artifact_added", payload: { artifact: snapshot } }],
+  });
+  return snapshot;
 }
 
 /**
@@ -552,6 +641,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
       mimeType: artifact.mimeType,
       sizeBytes: artifact.sizeBytes,
       scanStatus: artifact.scanStatus as SessionArtifactState["scanStatus"],
+      extractedCharacterCount: artifact.extractedText === null ? null : artifact.extractedText.length,
       // The URL is signed per read and never stored in a row. A missing signing
       // secret degrades to no link rather than failing a Session read.
       downloadUrl: artifact.scanStatus === "clean" ? safeArtifactDownloadUrl(artifact.id, artifact.organizationId) : null,
@@ -1575,37 +1665,42 @@ export async function recordTurnInput(
   if (question.type !== "conversation") {
     throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions accept file inputs.");
   }
-  if (!question.capabilities.filesIn) {
-    throw new SessionEngineError("CAPABILITY_DISABLED", "This Question does not accept files in the conversation.");
-  }
   const material = materialFor(question);
   const maxBytes = material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
   const maxFilesPerTurn = material?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn;
-  const validation = validateArtifactUpload({
-    filename: input.filename,
-    declaredMimeType: input.declaredMimeType,
-    bytes: input.bytes,
-    maxBytes,
-  });
-  if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
+  const validation = validateUploadOrThrow(input, maxBytes);
+  assertTurnInputCapability(question, validation.mimeType);
   const image = isImageMimeType(validation.mimeType);
-  if (image) {
-    if (!question.capabilities.imagesIn) {
-      throw new SessionEngineError("CAPABILITY_DISABLED", "This Question accepts documents, not images.");
-    }
-    if (!modelDeclaresVision(material)) {
-      throw new SessionEngineError(
-        "VISION_UNSUPPORTED",
-        "Images In requires a vision-capable Model; the Harness Profile's Model does not declare vision.",
-      );
-    }
+  if (image && !modelDeclaresVision(material)) {
+    throw new SessionEngineError(
+      "VISION_UNSUPPORTED",
+      "Images In requires a vision-capable Model; the Harness Profile's Model does not declare vision.",
+    );
+  }
+
+  // The per-Turn cap is checked before scanning, extracting or storing, so a
+  // refused upload records nothing (and leaves no orphan object bytes). A pending
+  // input is already evidence even before it is sent with a Turn, so it counts.
+  const bytes = Uint8Array.from(input.bytes);
+  const contentHashPreview = sha256Bytes(bytes);
+  const pending = (await listArtifacts(db, organizationId, sessionId))
+    .filter((artifact) => artifact.kind === "turn_input" && artifact.turnId === null)
+    .map(artifactRowToSnapshot);
+  const duplicate = pending.find((artifact) => artifact.contentHash === contentHashPreview);
+  if (duplicate) return duplicate;
+  if (pending.length >= maxFilesPerTurn) {
+    throw new SessionEngineError(
+      "ARTIFACT_LIMIT_REACHED",
+      `A Turn can carry at most ${maxFilesPerTurn} file${maxFilesPerTurn === 1 ? "" : "s"}; this Session already has ${pending.length} uploaded file${pending.length === 1 ? "" : "s"} waiting to be sent. Send them in a Turn first.`,
+      { limit: maxFilesPerTurn },
+    );
   }
 
   const scanner = options.malwareScanner ?? getMalwareScanner();
   const scanDetail = await scanUploadOrThrow(scanner, {
     filename: validation.filename,
     mimeType: validation.mimeType,
-    bytes: input.bytes,
+    bytes,
   });
 
   let extractedText: string | null = null;
@@ -1615,7 +1710,7 @@ export async function recordTurnInput(
     let result;
     try {
       result = await extraction.extract({
-        bytes: input.bytes,
+        bytes,
         mimeType: validation.mimeType,
         filename: validation.filename,
       });
@@ -1632,17 +1727,7 @@ export async function recordTurnInput(
     extractionJson = JSON.stringify(extractionProvenance(result));
   }
 
-  const bytes = Uint8Array.from(input.bytes);
-  const contentHash = sha256Bytes(bytes);
-  const storageKey = artifactStorageKey(organizationId, contentHash);
-  const storage = options.objectStorage ?? getObjectStorage();
-  try {
-    await storage.putObject(storageKey, bytes, validation.mimeType);
-  } catch (error) {
-    throw new SessionEngineError("STORAGE_FAILED", "The file could not be stored; try again.", {
-      error: (error as Error).message,
-    });
-  }
+  const { contentHash, storageKey } = await storeArtifactBytes(organizationId, bytes, validation.mimeType, options);
 
   let recorded: ArtifactSnapshot | null = null;
   await db.transaction(async (tx) => {
@@ -1650,20 +1735,20 @@ export async function recordTurnInput(
     const current = await findSession(tx, organizationId, sessionId);
     if (!current || current.status !== "active") throw inactiveSessionError(current);
     const existing = await listArtifacts(tx, organizationId, sessionId);
-    const pending = existing.filter((artifact) => artifact.kind === "turn_input" && artifact.turnId === null);
-    const duplicate = pending.find((artifact) => artifact.contentHash === contentHash);
-    if (duplicate) {
-      recorded = artifactRowToSnapshot(duplicate);
+    const stillPending = existing.filter((artifact) => artifact.kind === "turn_input" && artifact.turnId === null);
+    const raced = stillPending.find((artifact) => artifact.contentHash === contentHash);
+    if (raced) {
+      recorded = artifactRowToSnapshot(raced);
       return;
     }
-    if (pending.length >= maxFilesPerTurn) {
+    if (stillPending.length >= maxFilesPerTurn) {
       throw new SessionEngineError(
         "ARTIFACT_LIMIT_REACHED",
         `A Turn can carry at most ${maxFilesPerTurn} file${maxFilesPerTurn === 1 ? "" : "s"}.`,
         { limit: maxFilesPerTurn },
       );
     }
-    const row = await insertArtifact(tx, {
+    recorded = await insertRecordedArtifact(tx, {
       organizationId,
       sessionId,
       questionId: question.id,
@@ -1675,21 +1760,12 @@ export async function recordTurnInput(
       sizeBytes: bytes.length,
       contentHash,
       storageKey,
-      scanStatus: "clean",
       scanDetail,
       extractedText,
       extractionJson,
-      createdAt: now,
-    });
-    const snapshot = artifactRowToSnapshot(row);
-    await appendSessionEvents(tx, {
-      organizationId,
-      sessionId,
+      now,
       actor: sessionActor(sessionRowToSnapshot(current)),
-      createdAt: now,
-      events: [{ kind: "artifact_added", payload: { artifact: snapshot } }],
     });
-    recorded = snapshot;
   });
 
   if (!recorded) throw new SessionEngineError("STORAGE_FAILED", "The file could not be recorded.");
@@ -1724,14 +1800,7 @@ export async function recordArtifact(
   const material = materialFor(question);
   const maxBytes = material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
   const maxFiles = material?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission;
-
-  const validation = validateArtifactUpload({
-    filename: input.filename,
-    declaredMimeType: input.declaredMimeType,
-    bytes: input.bytes,
-    maxBytes,
-  });
-  if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
+  const validation = validateUploadOrThrow(input, maxBytes);
 
   const scanner = options.malwareScanner ?? getMalwareScanner();
   const scanDetail = await scanUploadOrThrow(scanner, {
@@ -1741,16 +1810,7 @@ export async function recordArtifact(
   });
 
   const bytes = Uint8Array.from(input.bytes);
-  const contentHash = sha256Bytes(bytes);
-  const storageKey = artifactStorageKey(organizationId, contentHash);
-  const storage = options.objectStorage ?? getObjectStorage();
-  try {
-    await storage.putObject(storageKey, bytes, validation.mimeType);
-  } catch (error) {
-    throw new SessionEngineError("STORAGE_FAILED", "The Artifact could not be stored; try again.", {
-      error: (error as Error).message,
-    });
-  }
+  const { contentHash, storageKey } = await storeArtifactBytes(organizationId, bytes, validation.mimeType, options);
 
   let recorded: ArtifactSnapshot | null = null;
   await db.transaction(async (tx) => {
@@ -1770,30 +1830,22 @@ export async function recordArtifact(
         { limit: maxFiles },
       );
     }
-    const row = await insertArtifact(tx, {
+    recorded = await insertRecordedArtifact(tx, {
       organizationId,
       sessionId,
       questionId: question.id,
       employeeId: current.employeeId,
       kind: "submission",
+      turnId: null,
       filename: validation.filename,
       mimeType: validation.mimeType,
       sizeBytes: bytes.length,
       contentHash,
       storageKey,
-      scanStatus: "clean",
       scanDetail,
-      createdAt: now,
-    });
-    const snapshot = artifactRowToSnapshot(row);
-    await appendSessionEvents(tx, {
-      organizationId,
-      sessionId,
+      now,
       actor: sessionActor(sessionRowToSnapshot(current)),
-      createdAt: now,
-      events: [{ kind: "artifact_added", payload: { artifact: snapshot } }],
     });
-    recorded = snapshot;
   });
 
   if (!recorded) throw new SessionEngineError("STORAGE_FAILED", "The Artifact could not be recorded.");

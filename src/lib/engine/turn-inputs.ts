@@ -14,8 +14,7 @@
  * Question does not allow.
  */
 
-import { isImageMimeType } from "../extraction";
-import { createLocalExtractionPort } from "../extraction";
+import { createLocalExtractionPort, isImageMimeType } from "../extraction";
 import type { ExtractionPort, ExtractionResult } from "../extraction/types";
 import type { ProviderContentPart } from "../provider/types";
 import type { ObjectStorage } from "../storage/types";
@@ -85,9 +84,6 @@ export async function planTurnInputs(args: {
   const forwardedMaterialIds = [...new Set(args.forwardedMaterialIds)];
   const total = attachmentIds.length + forwardedMaterialIds.length;
   if (total === 0) return { inputs: [], textBlocks: [], imageParts: [], artifacts: [] };
-  if (!args.question.capabilities.filesIn) {
-    throw new SessionEngineError("CAPABILITY_DISABLED", "This Question does not accept files in the conversation.");
-  }
   if (total > args.maxFilesPerTurn) {
     throw new SessionEngineError(
       "ARTIFACT_LIMIT_REACHED",
@@ -125,13 +121,13 @@ export async function planTurnInputs(args: {
       mimeType: artifact.mimeType,
       sizeBytes: artifact.sizeBytes,
       contentHash: artifact.contentHash,
-      extractedCharacters: null,
+      extractedCharacterCount: null,
     };
     if (input.kind === "image") {
       plan.imageParts.push({ type: "image_url", imageUrl: await storedImageDataUrl(artifact, args.storage) });
     } else {
       const text = await documentText(artifact.extractedText, artifact, extraction, args.storage);
-      input.extractedCharacters = text.length;
+      input.extractedCharacterCount = text.length;
       plan.textBlocks.push(turnInputTextBlock(input, text));
     }
     plan.inputs.push(input);
@@ -173,7 +169,7 @@ export async function planTurnInputs(args: {
       mimeType: asset.mimeType,
       sizeBytes: asset.sizeBytes,
       contentHash: asset.contentHash,
-      extractedCharacters: null,
+      extractedCharacterCount: null,
     };
     if (input.kind === "image") {
       const object = await args.storage.getObject(asset.storageKey);
@@ -183,7 +179,7 @@ export async function planTurnInputs(args: {
       plan.imageParts.push({ type: "image_url", imageUrl: imageDataUrl(asset.mimeType, object.body) });
     } else {
       const text = asset.extractedText ?? "";
-      input.extractedCharacters = text.length;
+      input.extractedCharacterCount = text.length;
       plan.textBlocks.push(turnInputTextBlock(input, text));
     }
     plan.inputs.push(input);

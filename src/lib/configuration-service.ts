@@ -142,9 +142,7 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
-  const skillError =
-    skillWhitelistError(input.shell.capabilities?.skills ?? []) ??
-    skillWhitelistError(configuration?.harness.skills ?? []);
+  const skillError = skillWhitelistError(input.shell.capabilities?.skills ?? []);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
     throw new ConfigurationSaveError(
@@ -197,8 +195,7 @@ export async function rollbackQuestionConfiguration(
     configuration = normalised.value;
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
-  const skillError =
-    skillWhitelistError(shellRest.capabilities.skills) ?? skillWhitelistError(configuration?.harness.skills ?? []);
+  const skillError = skillWhitelistError(shellRest.capabilities.skills);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   try {
     const restored = await updateQuestion(
@@ -343,7 +340,7 @@ export async function buildConfigurationWorkbench(
     previousValidation,
     referenceScore: referenceScoreOfValidation(validation),
     drift: validation ? referenceDrift(validation, previousValidation) : null,
-    certificateNotes: executionCertificateNotes(question.type, question.capabilities),
+    certificateNotes: executionCertificateNotes(question.type, question.capabilities, listSkills()),
     versions: versions.map((entry) => ({
       version: entry.version,
       actorName: entry.actorName,

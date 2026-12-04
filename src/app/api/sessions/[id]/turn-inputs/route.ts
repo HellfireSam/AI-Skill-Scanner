@@ -52,7 +52,7 @@ export async function POST(
     filename: string;
     mimeType: string;
     sizeBytes: number;
-    extractedCharacters: number | null;
+    extractedCharacterCount: number | null;
     downloadUrl: string;
   }[] = [];
   for (const file of files) {
@@ -68,7 +68,7 @@ export async function POST(
         filename: artifact.filename,
         mimeType: artifact.mimeType,
         sizeBytes: artifact.sizeBytes,
-        extractedCharacters: artifact.extractedText === null ? null : artifact.extractedText.length,
+        extractedCharacterCount: artifact.extractedText === null ? null : artifact.extractedText.length,
         downloadUrl: createArtifactDownloadUrl(artifact.id, artifact.organizationId).url,
       });
     } catch (error) {

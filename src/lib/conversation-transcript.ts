@@ -384,6 +384,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
             mimeType?: unknown;
             sizeBytes?: unknown;
             scanStatus?: unknown;
+            extractedText?: unknown;
             createdAt?: unknown;
           }
         | undefined;
@@ -395,12 +396,19 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
           ...state.artifacts,
           {
             id: artifact.id,
-            kind: artifact.kind === "generated" ? "generated" : "submission",
+            kind:
+              artifact.kind === "generated"
+                ? "generated"
+                : artifact.kind === "turn_input"
+                  ? "turn_input"
+                  : "submission",
             turnId: typeof artifact.turnId === "number" ? artifact.turnId : null,
             filename: typeof artifact.filename === "string" ? artifact.filename : "artifact",
             mimeType: typeof artifact.mimeType === "string" ? artifact.mimeType : "application/octet-stream",
             sizeBytes: typeof artifact.sizeBytes === "number" ? artifact.sizeBytes : 0,
             scanStatus: artifact.scanStatus === "infected" || artifact.scanStatus === "error" ? artifact.scanStatus : "clean",
+            extractedCharacterCount:
+              typeof artifact.extractedText === "string" ? artifact.extractedText.length : null,
             // Signed URLs are minted on the next Session read; the Event payload
             // never contains a capability.
             downloadUrl: null,

@@ -86,7 +86,7 @@ const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
     label: "process spawn in the file/tool path",
     detail: "Document builders and Tool handlers are deterministic in-process code; no child process may run.",
     scope:
-      /^src\/lib\/tools\/|^src\/lib\/skills\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$|^src\/lib\/extraction\//,
+      /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$|^src\/lib\/extraction\//,
   },
   // Skills are developer-defined code packages (ADR-0035). Their handlers are
   // deterministic in-process functions, so a Skill handler may never spawn a

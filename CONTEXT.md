@@ -69,7 +69,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build).`
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build).
 _Avoid_: feature flag, option
 
 **Test Case**:

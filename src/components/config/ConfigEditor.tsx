@@ -99,7 +99,16 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
   const [weights, setWeights] = useState<DimensionWeights>({ ...question.dimensionWeights });
-  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...question.capabilities });
+  // `capabilities.skills` is the authoritative whitelist. A name that is no
+  // longer registered (a package removed between saves) is dropped from the
+  // editable state and called out, so the Question can be saved back to a valid
+  // whitelist instead of being stuck refused forever.
+  const registeredSkillNames = new Set(question.availableSkills.map((skill) => skill.name));
+  const unknownSkills = question.capabilities.skills.filter((name) => !registeredSkillNames.has(name));
+  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({
+    ...question.capabilities,
+    skills: question.capabilities.skills.filter((name) => registeredSkillNames.has(name)),
+  });
   const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
   const [fields, setFields] = useState<EditableField[]>(
@@ -269,7 +278,9 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         systemPrompt: type === "conversation" ? systemPrompt : null,
         templateVariables: type === "conversation" ? templateVariables : [],
         model,
-        skills: type === "conversation" ? capabilities.skills : [],
+        // Legacy Harness Profile field: `capabilities.skills` is the whitelist
+        // (ADR-0035), so the harness copy is left as stored and never authored here.
+        skills: configuration?.harness.skills ?? [],
         limits,
       },
       agent: { name: agentName, description: agentDescription },
@@ -917,6 +928,12 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
                 The read-only Skills registered in this deployment. A whitelisted Skill is offered to the Agent Under
                 Test as Tools, and every invocation is recorded in the Turn evidence.
               </p>
+              {unknownSkills.length > 0 ? (
+                <div className="note note-warn mb-2" role="note">
+                  <span className="note-title">Stored Skill names are no longer registered</span>
+                  {unknownSkills.join(", ")} will be removed from the whitelist when you save this configuration.
+                </div>
+              ) : null}
               {!question.skillExecutionEnabled ? (
                 <div className="note note-warn mb-2" role="note">
                   <span className="note-title">Skill execution is disabled for this deployment</span>

@@ -350,6 +350,14 @@ async function testWhitelistContract(organizationId: number): Promise<void> {
   assert(workbench !== null, "the workbench reads the Question");
   equal(workbench?.question.availableSkills.length, 2, "the workbench exposes the registered Skills read-only");
   equal(workbench?.question.skillExecutionEnabled, true, "the workbench exposes the deployment flag state");
+  assert(
+    (workbench?.certificateNotes ?? []).some((note) => note.includes("Skills in force: policy-reference v1.0.0")),
+    "the execution certificate states the Skills in force",
+  );
+  assert(
+    (workbench?.certificateNotes ?? []).some((note) => note.includes("does not cover Skill invocations")),
+    "the certificate prints the accepted Skill-invocation gap",
+  );
 
   const withFlagOff = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
     Promise.resolve(checkReadiness(saved, validation)),
@@ -481,21 +489,20 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
     "the blocked start names the deployment flag",
   );
 
-  console.log("Model capability: a non-tool Model offers no Skill Tools");
-  await withEnvAsync(
+  console.log("Model capability: a non-tool Model blocks a Skills Question");
+  const nonTool = await withEnvAsync(
     { PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", capabilities: { tools: false } }] }) },
-    async () => {
-      stub.respond([() => textResponse("No Tools today.")]);
-      const noTools = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }).catch((error) => error);
-      // Readiness blocks a new start on a capability mismatch; an existing
-      // in-flight Session would simply offer no Tools. Either way no tool leaks.
-      if (noTools instanceof Error) {
-        assert((noTools as { code?: string }).code === "NOT_READY", "a non-tool Model blocks a new Skills Session at Ready");
-      } else {
-        await submitTurn(organizationId, noTools.id, { examineeInput: "Try a tool." });
-        equal(offeredToolNames(stub.requests[0]?.body ?? {}), [], "no Skill Tool is offered on a non-tool Model");
-      }
-    },
+    () =>
+      startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }).then(
+        () => null,
+        (error: { code?: string; message?: string }) => error,
+      ),
+  );
+  assert(nonTool !== null, "a non-tool Model cannot start a Skills-enabled Question");
+  equal(nonTool?.code, "NOT_READY", "the refusal uses NOT_READY");
+  assert(
+    (nonTool?.message ?? "").includes("Tools") || (nonTool?.message ?? "").includes("tools"),
+    "the refusal explains that the Model does not declare tools",
   );
 }
 

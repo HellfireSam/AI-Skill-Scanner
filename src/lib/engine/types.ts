@@ -172,7 +172,7 @@ export interface TurnInputEvidence {
   sizeBytes: number;
   contentHash: string;
   /** Extracted characters for a document; null for an image. */
-  extractedCharacters: number | null;
+  extractedCharacterCount: number | null;
 }
 
 /** One Agent Under Test execution of an Open-Ended Prompt Turn. */
@@ -299,6 +299,8 @@ export interface SessionArtifactState {
   mimeType: string;
   sizeBytes: number;
   scanStatus: ArtifactScanStatus;
+  /** Documents only: the extracted text length the Agent received (ADR-0031). */
+  extractedCharacterCount: number | null;
   /** A short-lived signed download URL for a clean Artifact. */
   downloadUrl: string | null;
   createdAt: string;

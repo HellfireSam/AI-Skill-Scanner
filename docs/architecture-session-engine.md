@@ -1,12 +1,12 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. Phase 4 has advanced: the declarative Provider/Model catalog (ADR-0030, #31) owns Provider connections, Model capabilities and pricing for the Agent, the judge and the fixture generator; the local document extraction port (ADR-0029, #32) turns accepted uploads into text with provenance and explicit failure; Materials are disclosed Material Items over immutable Question Assets with pinned Session configuration (ADR-0028, #34); and Files Out runs the built-in `create_document` Tool through the bounded Tool loop to produce deterministic generated Artifacts (ADR-0032, #33). The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018); retention hooks are not implemented by the Phase 4 slices. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–4 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. Phase 4 is complete: the declarative Provider/Model catalog (ADR-0030, #31) owns Provider connections, Model capabilities and pricing for the Agent, the judge and the fixture generator; the local document extraction port (ADR-0029, #32) turns accepted uploads into text with provenance and explicit failure; Materials are disclosed Material Items over immutable Question Assets with pinned Session configuration (ADR-0028, #34); Files Out runs the built-in `create_document` Tool through the bounded Tool loop to produce deterministic generated Artifacts (ADR-0032, #33); and Files In/Images In send examinee Turn inputs into the model as extracted text or native image parts with recorded evidence (ADR-0031, #35). Phase 5 has started: developer-defined Skill packages are registered read-only, whitelisted per Question and executed through the same bounded Tool loop with every invocation recorded (ADR-0035, #36). The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018); retention hooks are not implemented by the Phase 4/5 slices. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0030, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0035, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -16,6 +16,8 @@
 | Document extraction port with local adapters and provenance (#32, ADR-0029) | **Built** — offline fixtures for PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON, limits, truncation and explicit needs-OCR failure |
 | Material Items, Question Assets, Material upload/download and Session configuration pinning (#34, ADR-0028) | **Built** — G7 `test:materials`: contract, migration, upload/scan/extract, resource-discriminated signed downloads, Ready invalidation and pinned Turns/evidence |
 | Files Out: bounded Tool loop, `create_document` and deterministic DOCX/XLSX/CSV/Markdown builders (#33, ADR-0032) | **Built** — generated-kind Artifacts with Tool-call provenance, downloads, evidence, G3 rebuild and a recorded step-limit verdict; `test:tools` |
+| Files In/Images In: Turn-input Artifacts, extracted document text, native image parts, forwarded Materials and vision gating (#35, ADR-0031) | **Built** — G7 `test:files`: upload route Capability/flag/type/size/count enforcement, extraction at upload, per-Turn cap, evidence + G3 linking, transcript/Evidence Plate rows and the certificate scope note |
+| Skills: repository-defined versioned packages, read-only registry, per-Question whitelist and recorded Tool invocations (#36, ADR-0035) | **Built** — G8 `test:skills`: content hashes, whitelist and `SKILL_EXECUTION_ENABLED` gates, `skill_invoked`/`tool_call`/`tool_result` Events, Turn projection, G3 rebuild and frozen evidence |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
@@ -190,24 +192,24 @@ Attempt Policy produces the **Final Score** for dashboard aggregation: the per-q
 
 ## 11. Submission
 
-Conversation only. One per Session, text plus optional Artifacts, editable until finish, revisions recorded as events. The examinee surface is the Submission plate beneath the transcript: it uploads through the scanned Artifact pipeline, removes/replaces attachments before finish, refuses to finish with neither text nor a file via a shared predicate, and renders the stored Submission read-only as evidence afterwards (#19). This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission Artifacts are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is off in the pilot. Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
+Conversation only. One per Session, text plus optional Artifacts, editable until finish, revisions recorded as events. The examinee surface is the Submission plate beneath the transcript: it uploads through the scanned Artifact pipeline, removes/replaces attachments before finish, refuses to finish with neither text nor a file via a shared predicate, and renders the stored Submission read-only as evidence afterwards (#19). This is the examinee's declared deliverable: the active turn path is process evidence and the Submission is the outcome claim. Submission Artifacts are always available (subject to type/size limits) and are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, which is enforced by the Turn-input path and evidenced per Turn (ADR-0031). Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
 
 ## 12. Files and artifacts
 
 - **Upload (built, #18):** object storage through a port (in-memory offline, S3-compatible with SigV4 in deployment), multipart upload through the app server, MIME/extension/magic-byte and size validation, malware scanning through a scanner port (deterministic offline, ClamAV in production; scan-before-record, fail closed), content-addressed objects keyed by SHA-256 with per-Session Artifact metadata and an `artifact_added` Event, and short-lived app-signed download URLs (no storage credentials in the browser). Accepted kinds are PDF, DOCX, XLSX, CSV, TXT, MD, JSON, PNG and JPEG. Extraction (PDF/DOCX/XLSX/CSV → text/tables) and image handling are Phase 4.
-- **Files in:** pilot is text-in; documents are extracted and images passed natively (hybrid strategy, recorded in the harness) from Phase 4 onward; `filesIn`/`imagesIn` gate availability.
+- **Files in (built, #35):** a files-enabled Question lets the examinee attach a document or image to a Turn, or forward a downloadable Material by reference. Documents are extracted once at upload and inserted as text; images are never extracted and become native `image_url` data-URL parts only on a vision-capable Model (`VISION_UNSUPPORTED` otherwise). `filesIn`/`imagesIn` are enforced at upload and request build, the per-Turn `maxFilesPerTurn` cap bounds a Turn, and the input Artifacts, evidence and Event-log link are recorded (ADR-0031).
 - **Files out:** Phase 4 produces documents through deterministic builders in a locked-down worker. There is **no arbitrary code execution** and no sandbox in the pilot (ADR-0016); a workspace-style agentic type is out of scope.
 
 ## 13. Skills
 
-Phase 5: versioned skill packages in a registry (instructions plus optional scripts), whitelisted per Question through `skills[]`, every invocation recorded as an event. Not in the pilot.
+Built (#36, ADR-0035). Developer-defined, versioned Skill packages live in the repository (`src/lib/skills/`) with a manifest (name, version, description, operator-readable instructions, Tools with JSON parameter schemas) and deterministic in-process handlers; the package content is hashed over manifest, schemas and handler source. The registry exposes a read-only list and `capabilities.skills` is the per-Question whitelist of registered names, validated at save and Ready and included in the configuration hash. `SKILL_EXECUTION_ENABLED` (default off) gates whitelisting and execution and is snapshotted at Session start. Whitelisted Tools are offered through the provider adapter's bounded Tool loop; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` Events, projected onto the Turn and frozen in evidence, and a handler failure becomes a recorded failed result fed back to the model. No Skill handler executes arbitrary code, spawns a process or opens a sandbox (ADR-0016, re-confirmed).
 
 ## 14. Guardrails
 
 Every model call passes a guardrail chain whose verdicts are logged. Outcomes: `allow`, `warn`, `throttle`, `block`, configured per Question.
 
 - **Pilot scope (ADR-pending plan detail):** per-turn and per-session token caps, turn cap, file type/size limits, output-size limit, per-employee rate limit, one active Session per employee per Question at a time. Enforced in the engine, not the UI.
-- **Deferred:** LLM-based prompt-injection/jailbreak screening and duplicate/padding detection. Impact is bounded in the pilot because there is no code execution, no file input and no file output yet; every prompt is still in the event log, so screening can be added later without losing evidence.
+- **Deferred:** LLM-based prompt-injection/jailbreak screening and duplicate/padding detection. The pilot now accepts file input and produces file output, so screening is the next Phase 5 slice (#37); every prompt and Turn input is still in the event log, so screening can be added without losing evidence.
 - A gateway (LiteLLM) is a documented later option for budget enforcement; the event log remains the source of truth for usage.
 
 ## 15. Ready and Validation
@@ -243,6 +245,6 @@ An admin's Preview Run is a real Session with `origin = preview`: stored, flagge
 
 - Conversation assessment framework (rubric, scores, bands, tree-vs-path decision) — later phase, event-log contract frozen now.
 - Arbitrary code execution sandbox and files generated by code — deferred (ADR-0016).
-- Skills registry, LLM-based injection screening, gateway budget enforcement — later phases.
+- LLM-based injection screening and gateway budget enforcement — later phases (Phase 5, #37/#38).
 - Test/cohort entity, per-customer deployments, SSO, data residency, per-Organization retention controls — post-pilot.
 - Workspace-style agentic question type — concept only.

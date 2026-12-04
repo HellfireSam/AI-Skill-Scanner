@@ -99,6 +99,16 @@ export function getSkillPackage(name: string): SkillPackage | null {
   return PACKAGES_BY_NAME.get(name) ?? null;
 }
 
+/** The one message shape for an unregistered-name refusal. */
+function unregisteredNamesMessage(names: readonly string[]): string {
+  const available = sortedPackages()
+    .map((pack) => pack.name)
+    .join(", ");
+  return `Skill${names.length === 1 ? "" : "s"} ${names.join(", ")} ${names.length === 1 ? "is" : "are"} not registered${
+    names.length === 1 ? "" : ""
+  }. Available: ${available}.`;
+}
+
 /** Why a whitelist cannot be saved or started, or null when it is valid. */
 export function skillWhitelistError(
   names: readonly string[],
@@ -111,9 +121,7 @@ export function skillWhitelistError(
   }
   const unknown = names.filter((name) => getSkillPackage(name) === null);
   if (unknown.length > 0) {
-    return `Skill${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not registered in this deployment. Available: ${sortedPackages()
-      .map((pack) => pack.name)
-      .join(", ")}.`;
+    return `${unregisteredNamesMessage(unknown)} The question cannot be saved or started with a missing Skill.`;
   }
   return null;
 }
@@ -121,13 +129,7 @@ export function skillWhitelistError(
 /** Throws a registry error for an unregistered name (repository- and seed-time guard). */
 export function assertRegisteredSkills(names: readonly string[]): void {
   const unknown = names.filter((name) => getSkillPackage(name) === null);
-  if (unknown.length > 0) {
-    throw new SkillRegistryError(
-      `Skill${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not registered. Available: ${sortedPackages()
-        .map((pack) => pack.name)
-        .join(", ")}.`,
-    );
-  }
+  if (unknown.length > 0) throw new SkillRegistryError(unregisteredNamesMessage(unknown));
 }
 
 /** Resolves whitelisted names to packages, refusing an unregistered name. */
@@ -155,7 +157,12 @@ export function createSkillToolkit(packages: readonly SkillPackage[]): SkillTool
   for (const pack of packages) {
     for (const tool of pack.tools) {
       owners.set(tool.name, pack);
-      tools.push(tool);
+      // The package's instruction text is operator-facing review copy; it also
+      // reaches the model as guidance on the Tool it belongs to.
+      tools.push({
+        ...tool,
+        description: `${tool.description} Skill ${pack.name} v${pack.version}: ${pack.instructions}`,
+      });
     }
   }
   const invocations: RecordedSkillInvocation[] = [];

@@ -159,6 +159,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                 mimeType: uploaded.mimeType,
                 sizeBytes: uploaded.sizeBytes,
                 scanStatus: "clean",
+                extractedCharacterCount: null,
                 createdAt: new Date().toISOString(),
                 downloadUrl: uploaded.downloadUrl,
               },

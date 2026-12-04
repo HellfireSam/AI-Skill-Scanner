@@ -6,6 +6,7 @@ import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { MeasureCell, MeasureStrip, Stamp } from "@/components/ui";
 import { SubmissionPanel } from "@/components/examinee/SubmissionPanel";
 import { requestJson } from "@/lib/client-http";
+import { formatBytes } from "@/lib/format";
 import {
   activeTranscript,
   displacedTurnCount,
@@ -33,14 +34,8 @@ interface UploadedTurnInput {
   filename: string;
   mimeType: string;
   sizeBytes: number;
-  extractedCharacters: number | null;
+  extractedCharacterCount: number | null;
   downloadUrl: string;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 interface Props {
@@ -264,6 +259,32 @@ export function ConversationRunner({
     }
   }, [state.status]);
 
+  // A pending Turn input is recorded evidence before it is sent, so a reload must
+  // show it again instead of losing it: hydrate the composer from the Session read
+  // model whenever it loads a Session or records a Turn.
+  useEffect(() => {
+    if (state.sessionId === null) return;
+    const pending = state.artifacts.filter(
+      (artifact) => artifact.kind === "turn_input" && artifact.turnId === null,
+    );
+    if (pending.length === 0) return;
+    setPendingInputs((current) => {
+      const byId = new Map(current.map((input) => [input.id, input]));
+      for (const artifact of pending) {
+        if (byId.has(artifact.id)) continue;
+        byId.set(artifact.id, {
+          id: artifact.id,
+          filename: artifact.filename,
+          mimeType: artifact.mimeType,
+          sizeBytes: artifact.sizeBytes,
+          extractedCharacterCount: artifact.extractedCharacterCount,
+          downloadUrl: artifact.downloadUrl ?? "",
+        });
+      }
+      return [...byId.values()];
+    });
+  }, [state.artifacts, state.sessionId]);
+
   // Keep the newest record in view as the transcript grows (the page scrolls; the
   // transcript is never a fixed-height pane).
   useEffect(() => {
@@ -337,10 +358,6 @@ export function ConversationRunner({
     },
     [state.sessionId],
   );
-
-  const removePendingInput = (id: number) => {
-    setPendingInputs((current) => current.filter((pending) => pending.id !== id));
-  };
 
   const toggleForwarded = (materialItemId: string) => {
     setForwardedIds((current) =>
@@ -523,12 +540,19 @@ export function ConversationRunner({
                                 input.artifactId !== null
                                   ? state.artifacts.find((candidate) => candidate.id === input.artifactId)
                                   : undefined;
+                              // A forwarded Material has no Artifact of its own; the
+                              // problem screen already resolves its signed Asset URL.
+                              const materialItem =
+                                input.materialItemId !== null
+                                  ? materialItems.find((candidate) => candidate.id === input.materialItemId)
+                                  : undefined;
+                              const downloadUrl = artifact?.downloadUrl ?? materialItem?.downloadUrl;
                               return (
                                 <div key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
-                                  {input.kind === "image" && artifact?.downloadUrl ? (
+                                  {input.kind === "image" && downloadUrl ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
-                                      src={artifact.downloadUrl}
+                                      src={downloadUrl}
                                       alt={input.filename}
                                       className="h-12 w-12 border border-rule object-cover"
                                     />
@@ -536,14 +560,14 @@ export function ConversationRunner({
                                   <span className="font-mono text-[11px] text-muted">
                                     {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} ·{" "}
                                     {input.mimeType} · {formatBytes(input.sizeBytes)}
-                                    {input.extractedCharacters !== null
-                                      ? ` · ${input.extractedCharacters.toLocaleString()} chars extracted`
+                                    {input.extractedCharacterCount !== null
+                                      ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
                                       : ""}
                                   </span>
-                                  {artifact?.downloadUrl ? (
+                                  {downloadUrl ? (
                                     <a
                                       className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-2"
-                                      href={artifact.downloadUrl}
+                                      href={downloadUrl}
                                     >
                                       Download
                                     </a>
@@ -740,7 +764,9 @@ export function ConversationRunner({
                           </button>
                           <span className="hint">
                             Documents are extracted to text for the Agent; images reach a vision-capable model
-                            natively. A forwarded Material is referenced, never re-uploaded.
+                            natively. Uploaded files are recorded Turn evidence and count toward this Turn&apos;s file
+                            cap, so they are sent with your next Turn. A forwarded Material is referenced, never
+                            re-uploaded.
                           </span>
                         </div>
                         {pendingInputs.length > 0 || forwardedIds.length > 0 ? (
@@ -751,14 +777,6 @@ export function ConversationRunner({
                                 className="inline-flex items-center gap-1.5 border border-rule bg-paper px-2 py-1 font-mono text-[11px] text-graphite"
                               >
                                 {pending.mimeType.startsWith("image/") ? "IMAGE" : "FILE"} · {pending.filename}
-                                <button
-                                  type="button"
-                                  className="text-faint hover:text-ink"
-                                  aria-label={`Remove ${pending.filename}`}
-                                  onClick={() => removePendingInput(pending.id)}
-                                >
-                                  ×
-                                </button>
                               </span>
                             ))}
                             {forwardedIds.map((materialItemId) => {

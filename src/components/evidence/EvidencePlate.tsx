@@ -402,8 +402,8 @@ function ConversationEvidenceBody({
                           <span className="font-mono text-[11px] text-muted">
                             {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
                             {formatBytes(input.sizeBytes)}
-                            {input.extractedCharacters !== null
-                              ? ` · ${input.extractedCharacters.toLocaleString()} chars extracted`
+                            {input.extractedCharacterCount !== null
+                              ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
                               : " · native image part"}
                           </span>
                           {url ? (
