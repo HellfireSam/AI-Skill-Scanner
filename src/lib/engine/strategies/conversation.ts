@@ -10,15 +10,17 @@
  */
 
 import { AgentRunError } from "../../harness";
+import type { ConversationMessage } from "../../provider/types";
 import { SessionEngineError } from "../types";
+import { turnUserMessageContent } from "../turn-inputs";
 import type { QuestionStrategy } from "./types";
 
 /** The active path as provider-neutral chat history, ending with the new input. */
 export function conversationMessages(
   activePath: { examineeInput: string | null; agentOutput: string | null }[],
-  nextInput: string,
-): { role: "user" | "assistant"; content: string }[] {
-  const messages: { role: "user" | "assistant"; content: string }[] = [];
+  nextInput: ConversationMessage["content"],
+): ConversationMessage[] {
+  const messages: ConversationMessage[] = [];
   for (const turn of activePath) {
     if (turn.examineeInput !== null && turn.examineeInput.trim() !== "") {
       messages.push({ role: "user", content: turn.examineeInput });
@@ -48,13 +50,25 @@ export const conversationStrategy: QuestionStrategy = {
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },
-  async handleUserTurn({ question, material, input, activePath, turns, conversationRunner, tools, executeTool, maxSteps }) {
+  async handleUserTurn({
+    question,
+    material,
+    input,
+    activePath,
+    turns,
+    conversationRunner,
+    tools,
+    executeTool,
+    maxSteps,
+    turnInputs,
+  }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
     }
     const maxTurnInputChars = material.harness.limits.maxTurnInputChars;
     const text = (input.examineeInput ?? "").trim();
-    if (text.length === 0) {
+    const hasInputs = (turnInputs?.inputs.length ?? 0) > 0;
+    if (text.length === 0 && !hasInputs) {
       throw new SessionEngineError("INVALID_INPUT", "Write your Turn input before sending it.");
     }
     if (text.length > maxTurnInputChars) {
@@ -68,7 +82,7 @@ export const conversationStrategy: QuestionStrategy = {
       run = await conversationRunner({
         question,
         material,
-        messages: conversationMessages(activePath, text),
+        messages: conversationMessages(activePath, turnUserMessageContent(text, turnInputs ?? null)),
         turnIndex: turns.length,
         ...(tools && tools.length > 0 ? { tools } : {}),
         ...(executeTool ? { executeTool } : {}),
@@ -82,7 +96,7 @@ export const conversationStrategy: QuestionStrategy = {
       throw new SessionEngineError("AGENT_FAILED", `The Agent Under Test failed: ${(error as Error).message}`);
     }
     return {
-      examineeInput: text,
+      examineeInput: text.length > 0 ? text : null,
       selectedOptionIds: null,
       runs: [
         {
@@ -95,6 +109,7 @@ export const conversationStrategy: QuestionStrategy = {
       ],
       ...(run.toolCalls && run.toolCalls.length > 0 ? { toolCalls: run.toolCalls } : {}),
       ...(run.steps !== undefined ? { steps: run.steps } : {}),
+      ...(turnInputs && turnInputs.inputs.length > 0 ? { inputs: turnInputs.inputs } : {}),
     };
   },
   async finalize({ activePath }) {

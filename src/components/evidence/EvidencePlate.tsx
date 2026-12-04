@@ -246,6 +246,7 @@ function ArtifactRows({
           <span className="min-w-0">
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
             <span className="font-mono text-[11px] text-faint">
+              {artifact.kind === "turn_input" ? "Turn input · " : ""}
               {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
             </span>
           </span>
@@ -315,9 +316,11 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
 function ConversationEvidenceBody({
   evidence,
   artifactUrls,
+  assetUrls = {},
 }: {
   evidence: SessionEvidence;
   artifactUrls: Record<number, string>;
+  assetUrls?: Record<number, string>;
 }) {
   const conversation = evidence.conversation;
   if (!conversation) {
@@ -375,6 +378,48 @@ function ConversationEvidenceBody({
               <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
                 {turn.examineeInput ?? "—"}
               </p>
+              {turn.inputs.length > 0 ? (
+                <div className="mt-2 border border-rule bg-paper px-3 py-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">File inputs</span>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {turn.inputs.map((input, inputIndex) => {
+                      const url =
+                        input.artifactId !== null
+                          ? artifactUrls[input.artifactId]
+                          : input.questionAssetId !== null
+                            ? assetUrls[input.questionAssetId]
+                            : undefined;
+                      return (
+                        <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
+                          {input.kind === "image" && url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={url}
+                              alt={input.filename}
+                              className="h-12 w-12 border border-rule object-cover"
+                            />
+                          ) : null}
+                          <span className="font-mono text-[11px] text-muted">
+                            {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
+                            {formatBytes(input.sizeBytes)}
+                            {input.extractedCharacters !== null
+                              ? ` · ${input.extractedCharacters.toLocaleString()} chars extracted`
+                              : " · native image part"}
+                          </span>
+                          {url ? (
+                            <a
+                              className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                              href={url}
+                            >
+                              Download
+                            </a>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
               <div className="mt-2 border-t border-rule pt-2">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-graphite">Agent</span>
@@ -493,16 +538,19 @@ function ConversationEvidenceBody({
 export function EvidencePlate({
   evidence,
   artifactUrls,
+  assetUrls = {},
 }: {
   evidence: SessionEvidence;
   /** App-signed short-lived download URL per Artifact id, minted by the page. */
   artifactUrls: Record<number, string>;
+  /** App-signed short-lived download URL per forwarded Question Asset id. */
+  assetUrls?: Record<number, string>;
 }) {
   return (
     <div className="space-y-6">
       <ProvenancePlate evidence={evidence} />
       {evidence.questionType === "conversation" ? (
-        <ConversationEvidenceBody evidence={evidence} artifactUrls={artifactUrls} />
+        <ConversationEvidenceBody evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />
       ) : evidence.result ? (
         <>
           <EvaluationResultView

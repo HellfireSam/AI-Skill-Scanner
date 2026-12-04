@@ -16,12 +16,20 @@ export type ProviderContentPart =
   // `imagesIn` capability stays off for the pilot.
   | { type: "image_url"; imageUrl: string };
 
+export type ProviderMessageContent = string | ProviderContentPart[];
+
 export interface ProviderMessage {
   role: ProviderRole;
-  content: string | ProviderContentPart[];
+  content: ProviderMessageContent;
   /** Correlates a `tool` message with the assistant tool call it answers. */
   toolCallId?: string;
   name?: string;
+}
+
+/** One user/assistant chat-history message (no system or tool roles). */
+export interface ConversationMessage {
+  role: "user" | "assistant";
+  content: ProviderMessageContent;
 }
 
 export interface ProviderTool {

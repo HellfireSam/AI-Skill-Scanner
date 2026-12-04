@@ -11,6 +11,7 @@
  */
 
 import { getDb } from "../db/client";
+import { artifacts } from "../db/schema";
 import type { AttemptRow, SessionRow, TurnRow } from "../db/schema";
 import { listSessionEvents, verifyEventChain } from "./event-store";
 import {
@@ -94,6 +95,7 @@ export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
     judgeDurationMs: row.judgeDurationMs,
     warningsJson: row.warningsJson,
     toolsJson: row.toolsJson,
+    inputsJson: row.inputsJson,
     steps: row.steps,
     clientRequestId: row.clientRequestId,
     createdAt: toIso(row.createdAt) as string,
@@ -160,6 +162,15 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         const turn = event.payload.turn as TurnSnapshot | undefined;
         if (!turn) throw new SessionEngineError("EVENT_LOG_CORRUPT", "user_prompt has no Turn snapshot.");
         turns.push({ ...turn });
+        // A Turn-input Artifact was recorded at upload with no Turn; the Turn's
+        // event carries the linked snapshot so a rebuild restores the same link
+        // (ADR-0031). Upsert by id rather than appending a second copy.
+        const inputArtifacts = event.payload.inputArtifacts as ArtifactSnapshot[] | undefined;
+        for (const artifact of inputArtifacts ?? []) {
+          const index = artifacts.findIndex((existing) => existing.id === artifact.id);
+          if (index >= 0) artifacts[index] = { ...artifact };
+          else artifacts.push({ ...artifact });
+        }
         break;
       }
       case "session_finished":
@@ -268,10 +279,16 @@ export async function rebuildSessionProjections(
     // Turns before Artifacts: a generated Artifact references the Turn that
     // produced it (turn_id FK, ADR-0032), and both keep their recorded ids.
     for (const turn of state.turns) await insertTurn(tx, { ...turn });
-    for (const artifact of state.artifacts) await insertArtifact(tx, { ...artifact });
+    for (const artifact of state.artifacts) await insertArtifact(tx, artifactInsertValues(artifact));
   });
 
   return state;
+}
+
+/** Maps a recorded Artifact snapshot onto the row columns a rebuild writes. */
+function artifactInsertValues(artifact: ArtifactSnapshot): typeof artifacts.$inferInsert {
+  const { extraction, ...rest } = artifact;
+  return { ...rest, extractionJson: extraction === null ? null : JSON.stringify(extraction) };
 }
 
 export interface SessionProjectionSnapshot {

@@ -21,6 +21,7 @@ import type {
   SessionStatus,
 } from "./types";
 import { guardrailVerdictsFromEvents } from "./conversation";
+import { parseTurnInputs } from "./turn-evidence";
 import { isGuardrailOutcome } from "./types";
 
 export interface EvidenceEmployee {
@@ -133,6 +134,7 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
               )
             : [],
           artifactIds: numberArray(turn.artifactIds),
+          inputs: parseTurnInputs(turn.inputs),
         },
       ];
     }),

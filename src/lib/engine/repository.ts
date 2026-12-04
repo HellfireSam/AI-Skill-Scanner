@@ -208,6 +208,19 @@ export async function insertArtifact(
   return row;
 }
 
+/** Links a Turn-input Artifact to the Turn it was sent with (ADR-0031). */
+export async function updateArtifactTurn(
+  executor: Executor,
+  organizationId: number,
+  artifactId: number,
+  turnId: number,
+): Promise<void> {
+  await executor
+    .update(artifacts)
+    .set({ turnId })
+    .where(and(eq(artifacts.organizationId, organizationId), eq(artifacts.id, artifactId)));
+}
+
 export async function findArtifactById(
   executor: Executor,
   organizationId: number,
@@ -238,7 +251,43 @@ export function artifactRowToSnapshot(row: ArtifactRow): ArtifactSnapshot {
     storageKey: row.storageKey,
     scanStatus: row.scanStatus as ArtifactSnapshot["scanStatus"],
     scanDetail: row.scanDetail,
+    extractedText: row.extractedText,
+    extraction: decodeExtraction(row.extractionJson),
     createdAt: new Date(row.createdAt).toISOString(),
+  };
+}
+
+/**
+ * Parses stored extraction provenance into a canonical shape. The projection
+ * rebuild serialises the Event payload (whose keys are sorted) back to JSON, so
+ * the decoder must not expose the stored key order or a G3 rebuild would compare
+ * unequal for identical evidence.
+ */
+function decodeExtraction(json: string | null): ArtifactSnapshot["extraction"] {
+  if (!json) return null;
+  let raw: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return null;
+    raw = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const numberOrNull = (value: unknown): number | null =>
+    typeof value === "number" && Number.isFinite(value) ? value : null;
+  return {
+    extractor: typeof raw.extractor === "string" ? raw.extractor : "",
+    extractorVersion: typeof raw.extractorVersion === "string" ? raw.extractorVersion : "",
+    format: typeof raw.format === "string" ? raw.format : "",
+    pageCount: numberOrNull(raw.pageCount),
+    sheetCount: numberOrNull(raw.sheetCount),
+    characterCount: numberOrNull(raw.characterCount) ?? 0,
+    originalCharacterCount: numberOrNull(raw.originalCharacterCount) ?? 0,
+    truncated: raw.truncated === true,
+    warnings: Array.isArray(raw.warnings)
+      ? raw.warnings.filter((warning): warning is string => typeof warning === "string")
+      : [],
+    durationMs: numberOrNull(raw.durationMs) ?? 0,
   };
 }
 

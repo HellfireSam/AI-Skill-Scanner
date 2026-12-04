@@ -13,6 +13,7 @@ import type {
   EvaluationResult,
   MaterialView,
   ProficiencyBand,
+  QuestionAssetExtraction,
   QuestionCapabilities,
   QuestionType,
   TokenUsage,
@@ -110,7 +111,7 @@ export interface SessionSnapshot {
   createdAt: string;
 }
 
-export type ArtifactKind = "submission" | "generated";
+export type ArtifactKind = "submission" | "generated" | "turn_input";
 export type ArtifactScanStatus = "clean" | "infected" | "error";
 
 /** One recorded Tool call and its result (ADR-0032). */
@@ -143,7 +144,34 @@ export interface ArtifactSnapshot {
   storageKey: string;
   scanStatus: ArtifactScanStatus;
   scanDetail: string | null;
+  /** Documents only: the extracted text the Agent received (ADR-0029/0031). */
+  extractedText: string | null;
+  /** Documents only: extraction provenance (ADR-0029). */
+  extraction: QuestionAssetExtraction | null;
   createdAt: string;
+}
+
+/**
+ * One file input the Agent received for a Turn (ADR-0031): either an uploaded
+ * Turn-input Artifact or a downloadable Material Item forwarded by reference.
+ * Frozen in the Turn evidence; the Event log carries the same snapshot.
+ */
+export interface TurnInputEvidence {
+  source: "upload" | "material";
+  /** The Turn-input Artifact id for an upload; null for a forwarded Material. */
+  artifactId: number | null;
+  /** The immutable Question Asset id for a forwarded Material; null otherwise. */
+  questionAssetId: number | null;
+  /** The Material Item id for a forwarded Material; null otherwise. */
+  materialItemId: string | null;
+  /** How the model received the input: extracted text or a native image part. */
+  kind: "document" | "image";
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  /** Extracted characters for a document; null for an image. */
+  extractedCharacters: number | null;
 }
 
 /** One Agent Under Test execution of an Open-Ended Prompt Turn. */
@@ -178,6 +206,8 @@ export interface TurnSnapshot {
   warningsJson: string | null;
   /** JSON array of recorded Tool calls; null when the Turn used no Tools. */
   toolsJson: string | null;
+  /** JSON array of the Turn's file inputs (ADR-0031). */
+  inputsJson: string | null;
   /** Model calls the Tool loop used; null when no Tool was offered. */
   steps: number | null;
   clientRequestId: string | null;
@@ -246,6 +276,8 @@ export interface SessionTurnState {
   agentDurationMs: number | null;
   modelId: string | null;
   toolCalls: RecordedToolCall[];
+  /** File inputs the Agent received for this Turn (ADR-0031). */
+  inputs: TurnInputEvidence[];
   steps: number | null;
   judgeDurationMs: number | null;
   warnings: string[];
@@ -293,6 +325,8 @@ export interface ConversationTurnEvidence {
   toolCalls: { id?: string; name: string; ok?: boolean; arguments?: string; error?: string }[];
   /** Generated Artifact ids the Turn produced. */
   artifactIds: number[];
+  /** File inputs the Agent received for the Turn (ADR-0031). */
+  inputs: TurnInputEvidence[];
 }
 
 /**
@@ -397,6 +431,16 @@ export interface SubmitTurnInput {
   editTurnId?: number;
   /** Conversation branching only: create a sibling of this Turn with the same input. */
   regenerateTurnId?: number;
+  /**
+   * Files In: uploaded Turn-input Artifact ids to send with this Turn (ADR-0031).
+   * They must be clean, belong to this Session and not yet belong to a Turn.
+   */
+  attachmentIds?: number[];
+  /**
+   * Files In: downloadable Material Item ids to forward into the Agent's context
+   * by reference, without re-uploading (ADR-0031).
+   */
+  forwardedMaterialIds?: string[];
   /** Idempotency key: a retry with the same id must not create a second Turn. */
   clientRequestId?: string | null;
 }
@@ -442,6 +486,11 @@ export type SessionEngineErrorCode =
   | "ARTIFACT_SCAN_BLOCKED"
   | "ARTIFACT_SCAN_FAILED"
   | "ARTIFACT_NOT_FOUND"
+  | "CAPABILITY_DISABLED"
+  | "VISION_UNSUPPORTED"
+  | "EXTRACTION_FAILED"
+  | "QUESTION_ASSET_NOT_FOUND"
+  | "QUESTION_ASSET_NOT_CLEAN"
   | "STORAGE_FAILED"
   | "AGENT_FAILED"
   | "EVENT_LOG_CORRUPT";
@@ -467,6 +516,11 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   ARTIFACT_SCAN_BLOCKED: 422,
   ARTIFACT_SCAN_FAILED: 422,
   ARTIFACT_NOT_FOUND: 404,
+  CAPABILITY_DISABLED: 422,
+  VISION_UNSUPPORTED: 422,
+  EXTRACTION_FAILED: 422,
+  QUESTION_ASSET_NOT_FOUND: 404,
+  QUESTION_ASSET_NOT_CLEAN: 422,
   STORAGE_FAILED: 502,
   AGENT_FAILED: 502,
   EVENT_LOG_CORRUPT: 500,

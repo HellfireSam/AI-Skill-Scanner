@@ -11,7 +11,7 @@
  */
 
 import { createProviderForModel } from "./provider";
-import type { Provider, ProviderTool, ToolExecutor } from "./provider";
+import type { ConversationMessage, Provider, ProviderContentPart, ProviderTool, ToolExecutor } from "./provider";
 import type { HarnessProfile, TokenUsage } from "./types";
 
 export class AgentRunError extends Error {
@@ -50,13 +50,17 @@ export interface RunAgentArgs {
   harness: HarnessProfile;
   /** The examinee's prompt. Open-Ended only: becomes the system message. */
   examineePrompt: string;
-  /** Material the agent receives as its first user message (Open-Ended) or the next user message (Conversation). */
-  testCaseInput: string;
+  /**
+   * Material the agent receives as its first user message (Open-Ended) or the
+   * next user message (Conversation). A Conversation Turn with file inputs passes
+   * provider content parts so images reach a vision-capable model natively.
+   */
+  testCaseInput: string | ProviderContentPart[];
   /**
    * Conversation only: the active-path history that precedes `testCaseInput`,
    * as `user`/`assistant` messages.
    */
-  history?: { role: "user" | "assistant"; content: string }[];
+  history?: ConversationMessage[];
   /** Template values for a Conversation harness system prompt. */
   templateVariables?: Record<string, string>;
   /** Built-in Tools offered to the model for this run (Files Out, later Skills). */
@@ -102,7 +106,9 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
       : renderHarnessSystemPrompt(harness.systemPrompt, {
           ...args.templateVariables,
           questionContext: args.templateVariables?.questionContext ?? "",
-          materials: args.templateVariables?.materials ?? args.testCaseInput,
+          materials:
+            args.templateVariables?.materials ??
+            (typeof args.testCaseInput === "string" ? args.testCaseInput : ""),
         });
 
   const started = Date.now();

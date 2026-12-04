@@ -96,6 +96,11 @@ jobs:
       - name: Materials, Assets and pinning tests (G7)
         run: npm run test:materials
 
+      # G7: Files In / Images In Turn inputs (real Postgres, in-memory storage,
+      # deterministic scanner and extraction; no provider key or token spend).
+      - name: Turn file-input tests (G7)
+        run: npm run test:files
+
       # Files Out: deterministic document builders and the bounded Tool loop
       # against a local OpenAI-compatible stub (no network, key or token spend).
       - name: Files Out Tool loop tests

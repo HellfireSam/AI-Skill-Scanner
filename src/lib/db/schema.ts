@@ -459,6 +459,11 @@ export const turns = pgTable(
     warningsJson: text("warnings_json"),
     /** JSON array of recorded Tool calls and results (Files Out, ADR-0032). */
     toolsJson: text("tools_json"),
+    /**
+     * JSON array of the Turn's file inputs (uploaded Artifacts and forwarded
+     * Material Items, ADR-0031): the exact evidence of what the Agent received.
+     */
+    inputsJson: text("inputs_json"),
     /** Model calls the Tool loop used for this Turn. */
     steps: integer("steps"),
     /**
@@ -592,9 +597,15 @@ export const artifacts = pgTable(
       .references(() => questions.id),
     /** Null for an admin Preview upload. */
     employeeId: integer("employee_id").references(() => employees.id),
-    /** `submission`: an examinee-attached deliverable; `generated`: a Files Out document. */
+    /**
+     * `submission`: an examinee-attached deliverable; `generated`: a Files Out
+     * document; `turn_input`: a file the examinee sent into a Turn (ADR-0031).
+     */
     kind: text("kind").notNull().default("submission"),
-    /** The Conversation Turn that generated this Artifact (null for Submission uploads). */
+    /**
+     * The Conversation Turn this Artifact belongs to: the Turn that generated a
+     * generated Artifact, or the Turn an input file was sent with (ADR-0031).
+     */
     turnId: integer("turn_id").references(() => turns.id, { onDelete: "set null" }),
     /** The Tool call that generated this Artifact, when it came from a Tool. */
     toolCallId: text("tool_call_id"),
@@ -605,10 +616,14 @@ export const artifacts = pgTable(
     storageKey: text("storage_key").notNull(),
     scanStatus: text("scan_status").notNull(),
     scanDetail: text("scan_detail"),
+    /** Documents only: the extracted text the Agent received (ADR-0029/0031). */
+    extractedText: text("extracted_text"),
+    /** Documents only: extraction provenance stored with the input (ADR-0029). */
+    extractionJson: text("extraction_json"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
-    check("artifacts_kind_check", sql`${table.kind} in ('submission', 'generated')`),
+    check("artifacts_kind_check", sql`${table.kind} in ('submission', 'generated', 'turn_input')`),
     check("artifacts_scan_status_check", sql`${table.scanStatus} in ('clean', 'infected', 'error')`),
     check("artifacts_size_check", sql`${table.sizeBytes} > 0`),
     // Submission attachments dedupe by content within a Session; a generated

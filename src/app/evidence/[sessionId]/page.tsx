@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { EvidencePlate } from "@/components/evidence/EvidencePlate";
 import { PageHeader, Stamp, TypeMark } from "@/components/ui";
-import { createArtifactDownloadUrl } from "@/lib/artifact-url";
+import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
 import { getSessionAccess, getSessionEvidence } from "@/lib/engine";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
@@ -21,6 +21,19 @@ function artifactUrlsFor(
   for (const artifact of artifacts) {
     try {
       urls[artifact.id] = createArtifactDownloadUrl(artifact.id, organizationId).url;
+    } catch {
+      // No signing secret configured: render the metadata without a link.
+    }
+  }
+  return urls;
+}
+
+/** Mints app-signed short-lived download URLs for forwarded Material assets. */
+function assetUrlsFor(organizationId: number, assets: { id: number }[]): Record<number, string> {
+  const urls: Record<number, string> = {};
+  for (const asset of assets) {
+    try {
+      urls[asset.id] = createQuestionAssetDownloadUrl(asset.id, organizationId).url;
     } catch {
       // No signing secret configured: render the metadata without a link.
     }
@@ -81,6 +94,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
 
   const evidence = await getSessionEvidence(identity.organizationId, sessionId);
   const artifactUrls = artifactUrlsFor(identity.organizationId, evidence.artifacts);
+  const assetUrls = assetUrlsFor(identity.organizationId, evidence.materialAssets);
   const backHref = admin ? `/admin/questions/${evidence.questionKey}/evidence` : homeHref;
 
   return (
@@ -131,7 +145,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
           }
         />
 
-        <EvidencePlate evidence={evidence} artifactUrls={artifactUrls} />
+        <EvidencePlate evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />
       </main>
       <footer className="footer">
         <div className="footer-inner">

@@ -148,6 +148,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
     maxSubmissionChars: configuration?.harness.limits.maxSubmissionChars ?? HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
     maxFilesPerSubmission:
       configuration?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+    maxFilesPerTurn: configuration?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
   });
   const [showLimits, setShowLimits] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);

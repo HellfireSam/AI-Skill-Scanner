@@ -42,6 +42,7 @@ import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/rout
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
 import { GET as listArtifactsRoute, POST as uploadRoute } from "../src/app/api/sessions/[id]/artifacts/route";
+import { POST as turnInputUploadRoute } from "../src/app/api/sessions/[id]/turn-inputs/route";
 import { GET as readEventsRoute } from "../src/app/api/sessions/[id]/events/route";
 import { GET as downloadRoute } from "../src/app/api/artifacts/[id]/download/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
@@ -152,6 +153,12 @@ const mutatingRoutes: RouteCase[] = [
     invoke: (request) => uploadRoute(request, { params: Promise.resolve({ id: "1" }) }),
   },
   {
+    name: "POST /api/sessions/:id/turn-inputs (upload)",
+    method: "POST",
+    path: "/api/sessions/1/turn-inputs",
+    invoke: (request) => turnInputUploadRoute(request, { params: Promise.resolve({ id: "1" }) }),
+  },
+  {
     name: "POST /api/questions",
     method: "POST",
     path: "/api/questions",
@@ -218,7 +225,7 @@ function mutationRequest(
   if (options.cookie) headers.cookie = options.cookie;
   if (options.origin !== null && options.origin !== undefined) headers.origin = options.origin;
   if (options.fetchSite !== null && options.fetchSite !== undefined) headers["sec-fetch-site"] = options.fetchSite;
-  const isUpload = route.path.endsWith("/artifacts");
+  const isUpload = route.path.endsWith("/artifacts") || route.path.endsWith("/turn-inputs");
   const hasBody = route.method !== "DELETE" && !isUpload;
   if (hasBody) headers["content-type"] = "application/json";
   return new Request(`${BASE}${route.path}`, {

@@ -9,12 +9,14 @@
 import type { ProviderTool, ToolExecutor } from "../../provider/types";
 import type { DeveloperMaterial, QuestionRecord, QuestionType } from "../../types";
 import type { AgentRunner, ConversationAgentRunner } from "../ports";
+import type { TurnInputPlan } from "../turn-inputs";
 import type {
   AgentRunEvidence,
   RecordedToolCall,
   SessionSnapshot,
   StrategyOutcome,
   SubmitTurnInput,
+  TurnInputEvidence,
   TurnSnapshot,
 } from "../types";
 
@@ -46,6 +48,8 @@ export interface StrategyTurnContext {
   executeTool?: ToolExecutor;
   /** Tool-loop step cap from the Harness Profile. */
   maxSteps?: number;
+  /** Files In / Images In: the resolved inputs for this Turn (ADR-0031). */
+  turnInputs?: TurnInputPlan;
 }
 
 export interface StrategyTurnResult {
@@ -57,6 +61,8 @@ export interface StrategyTurnResult {
   toolCalls?: RecordedToolCall[];
   /** Model calls the Tool loop used (null when no Tool was offered). */
   steps?: number;
+  /** File inputs the Agent received for this Turn (ADR-0031). */
+  inputs?: TurnInputEvidence[];
 }
 
 export interface StrategyFinalizeContext {

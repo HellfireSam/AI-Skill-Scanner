@@ -21,12 +21,16 @@
 import { getDb } from "../db/client";
 import crypto from "node:crypto";
 import { validateArtifactUpload } from "../artifact-validation";
+import { isFileCapabilitiesEnabled } from "../feature-flags";
+import { createLocalExtractionPort, isImageMimeType } from "../extraction";
+import { ExtractionError } from "../extraction/types";
 import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
 import { createArtifactDownloadUrl } from "../artifact-url";
 import { materialViews } from "../examinee-view";
 import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
+import { extractionProvenance } from "../question-assets";
 import { createDocumentToolkit } from "../tools/create-document";
 import type { DocumentToolkit } from "../tools/create-document";
 import type { ObjectStorage } from "../storage/types";
@@ -60,7 +64,7 @@ import {
   totalSessionTokens,
 } from "./conversation";
 import { defaultAgentRunner, defaultConversationAgentRunner } from "./defaults";
-import { decodeAgentRuns, decodeToolCalls, decodeTokens, decodeWarnings } from "./turn-evidence";
+import { decodeAgentRuns, decodeToolCalls, decodeTokens, decodeTurnInputs, decodeWarnings } from "./turn-evidence";
 import { appendSessionEvents, listSessionEvents, verifyEventChain } from "./event-store";
 import {
   firstBlockingVerdict,
@@ -73,6 +77,7 @@ import {
 } from "./guardrails";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
+import { planTurnInputs, type TurnInputPlan } from "./turn-inputs";
 import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
@@ -104,6 +109,7 @@ import {
   listTurns,
   listStalePendingSessions,
   lockSessionRow,
+  updateArtifactTurn,
   updateAttemptProjection,
   updateSessionProjection,
   updateTurnProjection,
@@ -130,6 +136,7 @@ import {
   type StrategyOutcome,
   type SubmissionSnapshot,
   type SubmitTurnInput,
+  type TurnInputEvidence,
   type TurnSnapshot,
   type UploadedArtifactInput,
   type UpdateSubmissionInput,
@@ -140,7 +147,13 @@ export { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence 
 export { rebuildSessionProjections, getSessionProjectionSnapshot } from "./projections";
 export { verifyEventChain } from "./event-store";
 export { getStrategy } from "./strategies";
-export type { EngineOptions, AgentRunner, ConversationAgentRunner, JudgeDispatcher } from "./ports";
+export type {
+  EngineOptions,
+  AgentRunner,
+  ConversationAgentRunner,
+  ConversationAgentRunnerArgs,
+  JudgeDispatcher,
+} from "./ports";
 
 interface ResolvedOptions {
   clock: Clock;
@@ -256,6 +269,41 @@ function filesOutTools(
     sessionId,
     storage,
   });
+}
+
+/** True when the Question's catalog Model declares native vision support. */
+function modelDeclaresVision(material: DeveloperMaterial | null): boolean {
+  if (!material) return false;
+  try {
+    const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
+    return model?.capabilities.vision === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Scans one upload; an infected or unscannable file is refused before recording. */
+async function scanUploadOrThrow(
+  scanner: MalwareScanner,
+  input: { filename: string; mimeType: string; bytes: Uint8Array },
+): Promise<string | null> {
+  let scan;
+  try {
+    scan = await scanner.scan(input);
+  } catch (error) {
+    throw new SessionEngineError("ARTIFACT_SCAN_FAILED", `"${input.filename}" could not be scanned; try again.`, {
+      error: (error as Error).message,
+    });
+  }
+  if (scan.status === "infected") {
+    throw new SessionEngineError("ARTIFACT_SCAN_BLOCKED", `"${input.filename}" was blocked by the malware scanner.`);
+  }
+  if (scan.status !== "clean") {
+    throw new SessionEngineError("ARTIFACT_SCAN_FAILED", `"${input.filename}" could not be scanned; try again.`, {
+      ...(scan.detail ? { error: scan.detail } : {}),
+    });
+  }
+  return scan.detail ?? null;
 }
 
 /**
@@ -447,6 +495,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         agentDurationMs: turn.agentDurationMs,
         modelId: turn.modelId,
         toolCalls: decodeToolCalls(turn.toolsJson),
+        inputs: decodeTurnInputs(turn.inputsJson),
         steps: turn.steps,
         judgeDurationMs: turn.judgeDurationMs,
         warnings: decodeWarnings(turn.warningsJson),
@@ -732,6 +781,33 @@ export async function submitTurn(
     options.objectStorage ?? getObjectStorage(),
   );
 
+  // Files In / Images In: resolve uploaded Artifacts and forwarded Materials into
+  // the request content and frozen evidence (ADR-0031). The Session's pinned
+  // configuration decides, so a mid-Session edit cannot enable a capability.
+  const attachmentIds = Array.isArray(input.attachmentIds) ? input.attachmentIds : [];
+  const forwardedMaterialIds = Array.isArray(input.forwardedMaterialIds) ? input.forwardedMaterialIds : [];
+  let turnInputPlan: TurnInputPlan | null = null;
+  if (attachmentIds.length > 0 || forwardedMaterialIds.length > 0) {
+    if (question.type !== "conversation") {
+      throw new SessionEngineError("INVALID_INPUT", "Only Conversation Turns accept file inputs.");
+    }
+    const sessionArtifacts = (await listArtifacts(db, organizationId, sessionId)).map(artifactRowToSnapshot);
+    turnInputPlan = await planTurnInputs({
+      question,
+      artifacts: sessionArtifacts,
+      attachmentIds,
+      forwardedMaterialIds,
+      maxFilesPerTurn: material?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
+      storage: options.objectStorage ?? getObjectStorage(),
+    });
+    if (turnInputPlan.imageParts.length > 0 && !modelDeclaresVision(material)) {
+      throw new SessionEngineError(
+        "VISION_UNSUPPORTED",
+        "Images In requires a vision-capable Model; the Harness Profile's Model does not declare vision.",
+      );
+    }
+  }
+
   // Agent Under Test execution happens OUTSIDE the transaction: provider calls
   // can take seconds and must never hold a row lock or a transaction open.
   let turnResult: StrategyTurnResult;
@@ -754,6 +830,7 @@ export async function submitTurn(
             maxSteps: material?.harness.limits.maxSteps,
           }
         : {}),
+      ...(turnInputPlan ? { turnInputs: turnInputPlan } : {}),
     });
   } catch (error) {
     // A Tool-loop step limit blocks the Turn and is recorded as a guardrail
@@ -782,6 +859,7 @@ export async function submitTurn(
   }
   const runs = turnResult.runs ?? [];
   const toolCalls = turnResult.toolCalls ?? [];
+  const turnInputs = turnResult.inputs ?? [];
   const pendingArtifacts = documentToolkit?.pendingArtifacts() ?? [];
 
   // Post-call Conversation caps: an oversized reply or over-budget Turn is
@@ -867,12 +945,28 @@ export async function submitTurn(
         judgeDurationMs: null,
         warningsJson: null,
         toolsJson: toolCalls.length > 0 ? JSON.stringify(toolCalls) : null,
+        inputsJson: turnInputs.length > 0 ? JSON.stringify(turnInputs) : null,
         steps: turnResult.steps ?? null,
         clientRequestId,
         createdAt: now,
         completedAt: now,
       });
       const turnSnapshot = turnRowToSnapshot(turnRow);
+      // Link the uploaded Turn-input Artifacts now that the Turn id exists. The
+      // linked snapshots ride in the user_prompt Event so a projection rebuild
+      // restores the same Artifact->Turn association (ADR-0031).
+      const linkedInputArtifacts: ArtifactSnapshot[] = [];
+      for (const planned of turnInputPlan?.artifacts ?? []) {
+        const currentArtifact = await findArtifactById(tx, organizationId, planned.id);
+        if (!currentArtifact || currentArtifact.turnId !== null) {
+          throw new SessionEngineError(
+            "TURN_CONFLICT",
+            "Another Turn already used one of these files; send this Turn again.",
+          );
+        }
+        await updateArtifactTurn(tx, organizationId, planned.id, turnRow.id);
+        linkedInputArtifacts.push({ ...planned, turnId: turnRow.id });
+      }
       const branchEvents =
         branch === null
           ? []
@@ -988,7 +1082,13 @@ export async function submitTurn(
         events: [
           ...verdictEvents,
           ...branchEvents,
-          { kind: "user_prompt", payload: { turn: turnSnapshot } },
+          {
+            kind: "user_prompt",
+            payload: {
+              turn: turnSnapshot,
+              ...(linkedInputArtifacts.length > 0 ? { inputArtifacts: linkedInputArtifacts } : {}),
+            },
+          },
           ...runEvents,
           ...toolEvents,
           ...artifactEvents,
@@ -1367,6 +1467,162 @@ export async function getSessionEvidence(
 }
 
 /**
+ * Uploads, scans, extracts, content-addresses and records one Files In / Images In
+ * Turn-input Artifact on an active Conversation Session (ADR-0031).
+ *
+ * The upload path enforces the pinned Question's Capabilities, the deployment
+ * flag, the accepted types, the per-file size cap and the deployment's vision
+ * support for an image before anything is recorded. Documents are extracted once
+ * here (the extraction port, ADR-0029) and the text is stored on the row, so the
+ * Turn request can carry it without a second parse. The Artifact is linked to a
+ * Turn when the Turn is submitted.
+ */
+export async function recordTurnInput(
+  organizationId: number,
+  sessionId: number,
+  input: UploadedArtifactInput,
+  options: EngineOptions = {},
+): Promise<ArtifactSnapshot> {
+  const { clock } = resolveOptions(options);
+  const now = clock();
+  await expireIfDue(organizationId, sessionId, options);
+  if (!isFileCapabilitiesEnabled()) {
+    throw new SessionEngineError(
+      "CAPABILITY_DISABLED",
+      "File inputs are disabled for this deployment (FILE_CAPABILITIES_ENABLED).",
+    );
+  }
+  const db = getDb();
+  const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
+  if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  if (sessionRow.session.status !== "active") throw inactiveSessionError(sessionRow.session);
+  const question = await questionForSessionRow(organizationId, sessionRow);
+  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  if (question.type !== "conversation") {
+    throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions accept file inputs.");
+  }
+  if (!question.capabilities.filesIn) {
+    throw new SessionEngineError("CAPABILITY_DISABLED", "This Question does not accept files in the conversation.");
+  }
+  const material = materialFor(question);
+  const maxBytes = material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
+  const maxFilesPerTurn = material?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn;
+  const validation = validateArtifactUpload({
+    filename: input.filename,
+    declaredMimeType: input.declaredMimeType,
+    bytes: input.bytes,
+    maxBytes,
+  });
+  if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
+  const image = isImageMimeType(validation.mimeType);
+  if (image) {
+    if (!question.capabilities.imagesIn) {
+      throw new SessionEngineError("CAPABILITY_DISABLED", "This Question accepts documents, not images.");
+    }
+    if (!modelDeclaresVision(material)) {
+      throw new SessionEngineError(
+        "VISION_UNSUPPORTED",
+        "Images In requires a vision-capable Model; the Harness Profile's Model does not declare vision.",
+      );
+    }
+  }
+
+  const scanner = options.malwareScanner ?? getMalwareScanner();
+  const scanDetail = await scanUploadOrThrow(scanner, {
+    filename: validation.filename,
+    mimeType: validation.mimeType,
+    bytes: input.bytes,
+  });
+
+  let extractedText: string | null = null;
+  let extractionJson: string | null = null;
+  if (!image) {
+    const extraction = options.extraction ?? createLocalExtractionPort();
+    let result;
+    try {
+      result = await extraction.extract({
+        bytes: input.bytes,
+        mimeType: validation.mimeType,
+        filename: validation.filename,
+      });
+    } catch (error) {
+      throw new SessionEngineError(
+        "EXTRACTION_FAILED",
+        error instanceof ExtractionError ? error.message : "The document could not be read.",
+      );
+    }
+    if (!result.ok) {
+      throw new SessionEngineError("EXTRACTION_FAILED", result.error, { reason: result.code });
+    }
+    extractedText = result.document.text;
+    extractionJson = JSON.stringify(extractionProvenance(result));
+  }
+
+  const bytes = Uint8Array.from(input.bytes);
+  const contentHash = sha256Bytes(bytes);
+  const storageKey = artifactStorageKey(organizationId, contentHash);
+  const storage = options.objectStorage ?? getObjectStorage();
+  try {
+    await storage.putObject(storageKey, bytes, validation.mimeType);
+  } catch (error) {
+    throw new SessionEngineError("STORAGE_FAILED", "The file could not be stored; try again.", {
+      error: (error as Error).message,
+    });
+  }
+
+  let recorded: ArtifactSnapshot | null = null;
+  await db.transaction(async (tx) => {
+    await lockSessionRow(tx, organizationId, sessionId);
+    const current = await findSession(tx, organizationId, sessionId);
+    if (!current || current.status !== "active") throw inactiveSessionError(current);
+    const existing = await listArtifacts(tx, organizationId, sessionId);
+    const pending = existing.filter((artifact) => artifact.kind === "turn_input" && artifact.turnId === null);
+    const duplicate = pending.find((artifact) => artifact.contentHash === contentHash);
+    if (duplicate) {
+      recorded = artifactRowToSnapshot(duplicate);
+      return;
+    }
+    if (pending.length >= maxFilesPerTurn) {
+      throw new SessionEngineError(
+        "ARTIFACT_LIMIT_REACHED",
+        `A Turn can carry at most ${maxFilesPerTurn} file${maxFilesPerTurn === 1 ? "" : "s"}.`,
+        { limit: maxFilesPerTurn },
+      );
+    }
+    const row = await insertArtifact(tx, {
+      organizationId,
+      sessionId,
+      questionId: question.id,
+      employeeId: current.employeeId,
+      kind: "turn_input",
+      turnId: null,
+      filename: validation.filename,
+      mimeType: validation.mimeType,
+      sizeBytes: bytes.length,
+      contentHash,
+      storageKey,
+      scanStatus: "clean",
+      scanDetail,
+      extractedText,
+      extractionJson,
+      createdAt: now,
+    });
+    const snapshot = artifactRowToSnapshot(row);
+    await appendSessionEvents(tx, {
+      organizationId,
+      sessionId,
+      actor: sessionActor(sessionRowToSnapshot(current)),
+      createdAt: now,
+      events: [{ kind: "artifact_added", payload: { artifact: snapshot } }],
+    });
+    recorded = snapshot;
+  });
+
+  if (!recorded) throw new SessionEngineError("STORAGE_FAILED", "The file could not be recorded.");
+  return recorded;
+}
+
+/**
  * Uploads, scans, content-addresses and records one Artifact on an active
  * Conversation Session. The artifact_added Event and the projection are written
  * in one transaction; the object is stored before the row so a recorded Artifact
@@ -1404,33 +1660,11 @@ export async function recordArtifact(
   if (!validation.ok) throw new SessionEngineError(validation.code, validation.message);
 
   const scanner = options.malwareScanner ?? getMalwareScanner();
-  let scan;
-  try {
-    scan = await scanner.scan({
-      filename: validation.filename,
-      mimeType: validation.mimeType,
-      bytes: input.bytes,
-    });
-  } catch (error) {
-    throw new SessionEngineError(
-      "ARTIFACT_SCAN_FAILED",
-      `"${validation.filename}" could not be scanned; try again.`,
-      { error: (error as Error).message },
-    );
-  }
-  if (scan.status === "infected") {
-    throw new SessionEngineError(
-      "ARTIFACT_SCAN_BLOCKED",
-      `"${validation.filename}" was blocked by the malware scanner.`,
-    );
-  }
-  if (scan.status === "error") {
-    throw new SessionEngineError(
-      "ARTIFACT_SCAN_FAILED",
-      `"${validation.filename}" could not be scanned; try again.`,
-      scan.detail ? { error: scan.detail } : {},
-    );
-  }
+  const scanDetail = await scanUploadOrThrow(scanner, {
+    filename: validation.filename,
+    mimeType: validation.mimeType,
+    bytes: input.bytes,
+  });
 
   const bytes = Uint8Array.from(input.bytes);
   const contentHash = sha256Bytes(bytes);
@@ -1474,7 +1708,7 @@ export async function recordArtifact(
       contentHash,
       storageKey,
       scanStatus: "clean",
-      scanDetail: scan.detail,
+      scanDetail,
       createdAt: now,
     });
     const snapshot = artifactRowToSnapshot(row);

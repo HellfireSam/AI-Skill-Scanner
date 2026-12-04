@@ -105,6 +105,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             initialValidation={validation}
             initialPrevious={previousValidation}
             initialRun={latestRun}
+            certificateNotes={workbench.certificateNotes}
           />
 
           <section className="panel">

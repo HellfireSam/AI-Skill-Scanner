@@ -9,9 +9,10 @@
  */
 
 import type { AgentRunResult } from "../harness";
-import type { Provider, ProviderTool, ToolExecutor } from "../provider";
+import type { ConversationMessage, Provider, ProviderTool, ToolExecutor } from "../provider";
 import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
+import type { ExtractionPort } from "../extraction/types";
 import type { JudgeJobData } from "../queue/judge";
 import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
 import type { Executor } from "./db";
@@ -36,7 +37,7 @@ export interface ConversationAgentRunnerArgs {
    * The active-path history the model sees, ending with the examinee's new input:
    * `user`/`assistant` pairs built from completed Turns.
    */
-  messages: { role: "user" | "assistant"; content: string }[];
+  messages: ConversationMessage[];
   /** Zero-based Turn index within the Session (including displaced Turns). */
   turnIndex: number;
   /**
@@ -80,4 +81,6 @@ export interface EngineOptions {
   objectStorage?: ObjectStorage;
   /** Overrides the malware scanner (tests, offline demo). */
   malwareScanner?: MalwareScanner;
+  /** Overrides the document extraction port for Turn-input documents (tests). */
+  extraction?: ExtractionPort;
 }

@@ -183,6 +183,7 @@ function parseHarness(dir: string): { harness: HarnessProfile; raw: string } {
     maxTurnInputChars: limit("maxTurnInputChars", HARNESS_LIMIT_DEFAULTS.maxTurnInputChars),
     maxSubmissionChars: limit("maxSubmissionChars", HARNESS_LIMIT_DEFAULTS.maxSubmissionChars),
     maxFilesPerSubmission: limit("maxFilesPerSubmission", HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission),
+    maxFilesPerTurn: limit("maxFilesPerTurn", HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn),
   };
 
   if (parsed.systemPrompt !== null && parsed.systemPrompt !== undefined && typeof parsed.systemPrompt !== "string") {

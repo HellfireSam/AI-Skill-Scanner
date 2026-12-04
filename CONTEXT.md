@@ -69,7 +69,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching and Files Out are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities), and the Files In/Images In enforcement points land with slice #35.
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build).`
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -257,7 +257,7 @@ _Avoid_: pending score, ungraded, incomplete
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate must state that file turns were not exercised (Phase 4, #35).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:

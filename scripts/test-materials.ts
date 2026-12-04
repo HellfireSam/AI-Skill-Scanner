@@ -285,6 +285,7 @@ function testMaterialContract(): void {
           maxTurnInputChars: 1000,
           maxSubmissionChars: 1000,
           maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
         },
       },
       agent: { name: "Agent", description: "" },

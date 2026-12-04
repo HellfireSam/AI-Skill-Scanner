@@ -15,7 +15,7 @@ import {
   type PendingTurnMode,
   type TranscriptEvent,
 } from "@/lib/conversation-transcript";
-import type { SessionEvent, SessionState } from "@/lib/engine/types";
+import type { SessionEvent, SessionState, TurnInputEvidence } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { MaterialList } from "./MaterialList";
 
@@ -25,6 +25,22 @@ interface ClientConversationQuestion {
   statement: string;
   desiredAnswer: string;
   timeLimitSeconds: number;
+}
+
+/** A file uploaded through the Turn-input route, waiting to be sent with a Turn. */
+interface UploadedTurnInput {
+  id: number;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  extractedCharacters: number | null;
+  downloadUrl: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 interface Props {
@@ -78,6 +94,12 @@ export function ConversationRunner({
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
   const [composer, setComposer] = useState("");
   const [editTurnId, setEditTurnId] = useState<number | null>(null);
+  // Files In / Images In (ADR-0031): uploaded but not yet sent, and Materials the
+  // examinee forwarded by reference. Both clear after the Turn is recorded.
+  const [pendingInputs, setPendingInputs] = useState<UploadedTurnInput[]>([]);
+  const [forwardedIds, setForwardedIds] = useState<string[]>([]);
+  const [uploadingInputs, setUploadingInputs] = useState(false);
+  const inputFileRef = useRef<HTMLInputElement>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(question.timeLimitSeconds);
   const [starting, setStarting] = useState(true);
   const [startError, setStartError] = useState<string | null>(null);
@@ -95,8 +117,15 @@ export function ConversationRunner({
   const terminal = state.status !== "active";
   const canCompose = state.sessionId !== null && state.status === "active" && !streaming && remainingSeconds > 0;
   const branching = state.capabilities.branching;
+  const filesIn = state.capabilities.filesIn;
+  const imagesIn = state.capabilities.imagesIn;
   const displaced = displacedTurnCount(state);
   const recordedTurns = recordedTurnCount(state);
+  // Pending Turn inputs are shown in the composer, not as Session evidence; only
+  // inputs linked to a recorded Turn are evidence.
+  const evidenceArtifacts = state.artifacts.filter(
+    (artifact) => !(artifact.kind === "turn_input" && artifact.turnId === null),
+  );
 
   const loadSession = useCallback(
     async (sessionId: number): Promise<SessionState> => {
@@ -246,7 +275,11 @@ export function ConversationRunner({
       if (!state.sessionId) return;
       const target = targetTurnId === null ? null : state.turns[targetTurnId];
       const input = mode === "regenerate" ? (target?.examineeInput ?? "").trim() : composer.trim();
-      if (input.length === 0) return;
+      // Files In lets a Turn carry only files: the typed text may be empty when
+      // at least one uploaded input or forwarded Material is waiting.
+      const attachmentIds = pendingInputs.map((pending) => pending.id);
+      const forwardedMaterialIds = forwardedIds;
+      if (input.length === 0 && attachmentIds.length === 0 && forwardedMaterialIds.length === 0) return;
       const clientRequestId =
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
@@ -262,9 +295,13 @@ export function ConversationRunner({
             clientRequestId,
             ...(mode === "edit" && targetTurnId !== null ? { editTurnId: targetTurnId } : {}),
             ...(mode === "regenerate" && targetTurnId !== null ? { regenerateTurnId: targetTurnId } : {}),
+            ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+            ...(forwardedMaterialIds.length > 0 ? { forwardedMaterialIds } : {}),
           }),
         });
         dispatch({ type: "turn_succeeded", session: data.session });
+        setPendingInputs([]);
+        setForwardedIds([]);
         setTimeout(() => composerRef.current?.focus(), 0);
       } catch (error) {
         const failure = error as Error & { code?: string };
@@ -272,8 +309,46 @@ export function ConversationRunner({
         setTimeout(() => composerRef.current?.focus(), 0);
       }
     },
-    [composer, state.sessionId, state.turns],
+    [composer, forwardedIds, pendingInputs, state.sessionId, state.turns],
   );
+
+  const uploadTurnInputs = useCallback(
+    async (files: File[]) => {
+      if (!state.sessionId || files.length === 0) return;
+      setUploadingInputs(true);
+      try {
+        for (const file of files) {
+          const form = new FormData();
+          form.append("file", file);
+          const data = await requestJson<{ artifacts: UploadedTurnInput[] }>(
+            `/api/sessions/${state.sessionId}/turn-inputs`,
+            { method: "POST", body: form },
+          );
+          const uploaded = data.artifacts[0];
+          if (uploaded) setPendingInputs((current) => [...current, uploaded]);
+        }
+      } catch (error) {
+        const failure = error as Error & { code?: string };
+        dispatch({ type: "turn_failed", message: failure.message, code: failure.code ?? null });
+      } finally {
+        setUploadingInputs(false);
+        if (inputFileRef.current) inputFileRef.current.value = "";
+      }
+    },
+    [state.sessionId],
+  );
+
+  const removePendingInput = (id: number) => {
+    setPendingInputs((current) => current.filter((pending) => pending.id !== id));
+  };
+
+  const toggleForwarded = (materialItemId: string) => {
+    setForwardedIds((current) =>
+      current.includes(materialItemId)
+        ? current.filter((id) => id !== materialItemId)
+        : [...current, materialItemId],
+    );
+  };
 
   const beginEdit = (turnId: number, input: string) => {
     setEditTurnId(turnId);
@@ -337,7 +412,13 @@ export function ConversationRunner({
               <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
                 {question.statement}
               </p>
-              <MaterialList items={materialItems} compact />
+              <MaterialList
+                items={materialItems}
+                compact
+                forwardable={filesIn}
+                forwardedIds={forwardedIds}
+                onToggleForward={toggleForwarded}
+              />
               {question.desiredAnswer ? (
                 <details className="mt-2 border border-rule bg-paper">
                   <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
@@ -434,6 +515,44 @@ export function ConversationRunner({
                         <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
                           {turn.examineeInput}
                         </p>
+                        {turn.inputs.length > 0 ? (
+                          <div className="mt-2 space-y-1.5 border border-rule bg-paper px-2.5 py-2">
+                            <span className="zone-label">Sent to the Agent</span>
+                            {turn.inputs.map((input, inputIndex) => {
+                              const artifact =
+                                input.artifactId !== null
+                                  ? state.artifacts.find((candidate) => candidate.id === input.artifactId)
+                                  : undefined;
+                              return (
+                                <div key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
+                                  {input.kind === "image" && artifact?.downloadUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={artifact.downloadUrl}
+                                      alt={input.filename}
+                                      className="h-12 w-12 border border-rule object-cover"
+                                    />
+                                  ) : null}
+                                  <span className="font-mono text-[11px] text-muted">
+                                    {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} ·{" "}
+                                    {input.mimeType} · {formatBytes(input.sizeBytes)}
+                                    {input.extractedCharacters !== null
+                                      ? ` · ${input.extractedCharacters.toLocaleString()} chars extracted`
+                                      : ""}
+                                  </span>
+                                  {artifact?.downloadUrl ? (
+                                    <a
+                                      className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-2"
+                                      href={artifact.downloadUrl}
+                                    >
+                                      Download
+                                    </a>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                         {branching && state.status === "active" && !streaming ? (
                           <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.06em]">
                             <button
@@ -507,22 +626,27 @@ export function ConversationRunner({
                   <div ref={transcriptEndRef} />
                 </div>
 
-                {state.artifacts.length > 0 ? (
+                {evidenceArtifacts.length > 0 ? (
                   <div className="mt-3 border border-rule bg-paper px-3 py-2">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="zone-label">Session evidence · Artifacts</span>
                       <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
-                        {state.artifacts.length}
+                        {evidenceArtifacts.length}
                       </span>
                     </div>
                     <div className="mt-1.5 space-y-1">
-                      {state.artifacts.map((artifact) => (
+                      {evidenceArtifacts.map((artifact) => (
                         <div
                           key={artifact.id}
                           className="flex flex-wrap items-center justify-between gap-2 pl-4 font-mono text-[11px] text-muted"
                         >
                           <span>
-                            {artifact.kind === "generated" ? "GENERATED" : "ARTIFACT"} · {artifact.filename} ·{" "}
+                            {artifact.kind === "generated"
+                              ? "GENERATED"
+                              : artifact.kind === "turn_input"
+                                ? "TURN INPUT"
+                                : "ARTIFACT"}{" "}
+                            · {artifact.filename} ·{" "}
                             {artifact.mimeType} · {artifact.sizeBytes.toLocaleString()} B · {artifact.scanStatus}
                             {artifact.turnId !== null ? ` · Turn ${artifact.turnId}` : ""}
                           </span>
@@ -575,6 +699,78 @@ export function ConversationRunner({
                         </button>
                       </div>
                     ) : null}
+                    {filesIn ? (
+                      <div className="mb-2 space-y-2">
+                        <input
+                          ref={inputFileRef}
+                          type="file"
+                          multiple
+                          className="sr-only"
+                          accept={
+                            imagesIn
+                              ? ".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.png,.jpg,.jpeg"
+                              : ".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json"
+                          }
+                          onChange={(event) => {
+                            const list = Array.from(event.target.files ?? []);
+                            void uploadTurnInputs(list);
+                          }}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={!canCompose || uploadingInputs}
+                            onClick={() => inputFileRef.current?.click()}
+                          >
+                            {uploadingInputs ? "Uploading…" : "Attach file"}
+                          </button>
+                          <span className="hint">
+                            Documents are extracted to text for the Agent; images reach a vision-capable model
+                            natively. A forwarded Material is referenced, never re-uploaded.
+                          </span>
+                        </div>
+                        {pendingInputs.length > 0 || forwardedIds.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {pendingInputs.map((pending) => (
+                              <span
+                                key={`pending-${pending.id}`}
+                                className="inline-flex items-center gap-1.5 border border-rule bg-paper px-2 py-1 font-mono text-[11px] text-graphite"
+                              >
+                                {pending.mimeType.startsWith("image/") ? "IMAGE" : "FILE"} · {pending.filename}
+                                <button
+                                  type="button"
+                                  className="text-faint hover:text-ink"
+                                  aria-label={`Remove ${pending.filename}`}
+                                  onClick={() => removePendingInput(pending.id)}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                            {forwardedIds.map((materialItemId) => {
+                              const item = materialItems.find((candidate) => candidate.id === materialItemId);
+                              return (
+                                <span
+                                  key={`forwarded-${materialItemId}`}
+                                  className="inline-flex items-center gap-1.5 border border-measure bg-measure-tint px-2 py-1 font-mono text-[11px] text-graphite"
+                                >
+                                  FORWARDED · {item?.title ?? materialItemId}
+                                  <button
+                                    type="button"
+                                    className="text-faint hover:text-ink"
+                                    aria-label={`Stop forwarding ${item?.title ?? materialItemId}`}
+                                    onClick={() => toggleForwarded(materialItemId)}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <AutoGrowTextarea
                       ref={composerRef}
                       value={composer}
@@ -583,7 +779,9 @@ export function ConversationRunner({
                       placeholder={
                         canCompose
                           ? editTurnId === null
-                            ? "Write your next Turn…"
+                            ? filesIn
+                              ? "Write your next Turn, or send files on their own…"
+                              : "Write your next Turn…"
                             : "Revise this Turn and resend…"
                           : streaming
                             ? "Wait for the agent to finish this Turn…"
@@ -594,7 +792,10 @@ export function ConversationRunner({
                       onKeyDown={(event) => {
                         if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                           event.preventDefault();
-                          if (canCompose && composer.trim().length > 0) {
+                          if (
+                            canCompose &&
+                            (composer.trim().length > 0 || pendingInputs.length > 0 || forwardedIds.length > 0)
+                          ) {
                             void sendTurn(editTurnId === null ? "append" : "edit", editTurnId);
                           }
                         }
@@ -608,7 +809,10 @@ export function ConversationRunner({
                       <button
                         type="submit"
                         className="btn btn-primary"
-                        disabled={!canCompose || composer.trim().length === 0}
+                        disabled={
+                          !canCompose ||
+                          (composer.trim().length === 0 && pendingInputs.length === 0 && forwardedIds.length === 0)
+                        }
                       >
                         {editTurnId === null ? "Send Turn" : "Resend as branch"}
                       </button>

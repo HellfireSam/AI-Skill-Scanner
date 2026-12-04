@@ -78,6 +78,7 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
     maxTurnInputChars: HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
     maxSubmissionChars: HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
     maxFilesPerSubmission: HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+    maxFilesPerTurn: HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
   };
   return {
     version: 1,
@@ -196,6 +197,7 @@ function normaliseHarness(raw: unknown, type: QuestionType, approvedModels: stri
     maxTurnInputChars: limit("maxTurnInputChars", HARNESS_LIMIT_DEFAULTS.maxTurnInputChars),
     maxSubmissionChars: limit("maxSubmissionChars", HARNESS_LIMIT_DEFAULTS.maxSubmissionChars),
     maxFilesPerSubmission: limit("maxFilesPerSubmission", HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission),
+    maxFilesPerTurn: limit("maxFilesPerTurn", HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn),
   };
 
   let systemPrompt: string | null = null;

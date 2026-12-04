@@ -297,6 +297,8 @@ export interface HarnessLimits {
   maxSubmissionChars: number;
   /** Submission attachments: maximum number of files a Submission may carry. */
   maxFilesPerSubmission: number;
+  /** Conversation only: maximum files one examinee Turn may carry (ADR-0031). */
+  maxFilesPerTurn: number;
 }
 
 /** Defaults used when a Harness Profile omits an optional limit. */
@@ -309,6 +311,7 @@ export const HARNESS_LIMIT_DEFAULTS = {
   maxTurnInputChars: 8000,
   maxSubmissionChars: 20000,
   maxFilesPerSubmission: 3,
+  maxFilesPerTurn: 3,
 } as const;
 
 export interface HarnessProfile {

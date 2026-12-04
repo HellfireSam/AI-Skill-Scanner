@@ -21,6 +21,8 @@ interface Props {
   initialPrevious: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
+  /** Standing notes about what the certificate does not cover (ADR-0031). */
+  certificateNotes?: string[];
 }
 
 function elapsedLabel(createdAt: string, nowMs: number): string {
@@ -47,6 +49,7 @@ export function ValidatePanel({
   initialValidation,
   initialPrevious,
   initialRun,
+  certificateNotes = [],
 }: Props) {
   const router = useRouter();
   const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
@@ -158,6 +161,14 @@ export function ValidatePanel({
 
       <div className="plate-body space-y-3">
         <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
+        {certificateNotes.length > 0 ? (
+          <div className="note note-warn" role="note">
+            <span className="note-title">Certificate scope</span>
+            {certificateNotes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+          </div>
+        ) : null}
         {running ? <p className="text-[12px] leading-relaxed text-measure">{VALIDATION_IN_PROGRESS_REASON}</p> : null}
 
         {questionType === "multiple_choice" ? (

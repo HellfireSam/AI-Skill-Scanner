@@ -23,7 +23,7 @@ import {
 } from "./repository";
 import { checkReadiness } from "./readiness";
 import { ProviderCatalogError } from "./provider/catalog";
-import { referenceDrift, referenceScoreOfValidation } from "./validation-report";
+import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
 import { isFileCapabilitiesEnabled } from "./feature-flags";
@@ -270,6 +270,8 @@ export interface ConfigurationWorkbench {
   previousValidation: ValidationRecord | null;
   referenceScore: number | null;
   drift: ReturnType<typeof referenceDrift>;
+  /** Standing notes about what Validation does not cover (ADR-0031). */
+  certificateNotes: string[];
   versions: ConfigurationVersionSummary[];
 }
 
@@ -326,6 +328,7 @@ export async function buildConfigurationWorkbench(
     previousValidation,
     referenceScore: referenceScoreOfValidation(validation),
     drift: validation ? referenceDrift(validation, previousValidation) : null,
+    certificateNotes: executionCertificateNotes(question.type, question.capabilities),
     versions: versions.map((entry) => ({
       version: entry.version,
       actorName: entry.actorName,

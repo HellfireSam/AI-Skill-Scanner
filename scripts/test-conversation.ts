@@ -42,7 +42,7 @@ import {
   updateSubmission,
   verifyEventChain,
 } from "../src/lib/engine";
-import type { ConversationAgentRunner } from "../src/lib/engine";
+import type { ConversationAgentRunner, ConversationAgentRunnerArgs } from "../src/lib/engine";
 import type { SessionEngineError } from "../src/lib/engine/types";
 import { SessionEngineError as EngineError } from "../src/lib/engine/types";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
@@ -232,7 +232,7 @@ async function createExaminee(
 }
 
 function fakeRunner(outputFor: (turnIndex: number) => string, tokens = { input: 100, output: 50, total: 150 }) {
-  const calls: { messages: { role: string; content: string }[]; turnIndex: number }[] = [];
+  const calls: { messages: ConversationAgentRunnerArgs["messages"]; turnIndex: number }[] = [];
   const runner: ConversationAgentRunner = async (args) => {
     calls.push({ messages: args.messages, turnIndex: args.turnIndex });
     return {

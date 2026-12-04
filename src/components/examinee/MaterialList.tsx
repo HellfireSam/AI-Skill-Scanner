@@ -12,7 +12,20 @@ function formatBytes(bytes: number): string {
  * operator flagged them downloadable. Shared by the Conversation and single-Turn
  * runners so the two Examinee View hosts render the same disclosure.
  */
-export function MaterialList({ items, compact = false }: { items: ExamineeMaterialItem[]; compact?: boolean }) {
+export function MaterialList({
+  items,
+  compact = false,
+  forwardable = false,
+  forwardedIds = [],
+  onToggleForward,
+}: {
+  items: ExamineeMaterialItem[];
+  compact?: boolean;
+  /** Files In: offer a downloadable file Material for forwarding into the Turn. */
+  forwardable?: boolean;
+  forwardedIds?: string[];
+  onToggleForward?: (materialItemId: string) => void;
+}) {
   if (items.length === 0) return null;
   return (
     <div className={compact ? "mt-2 space-y-2" : "space-y-3"}>
@@ -36,9 +49,21 @@ export function MaterialList({ items, compact = false }: { items: ExamineeMateri
               </span>
             </div>
             {item.downloadUrl ? (
-              <a className="btn btn-secondary btn-sm mt-2" href={item.downloadUrl}>
-                Download original
-              </a>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <a className="btn btn-secondary btn-sm" href={item.downloadUrl}>
+                  Download original
+                </a>
+                {forwardable && onToggleForward ? (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${forwardedIds.includes(item.id) ? "btn-primary" : "btn-secondary"}`}
+                    aria-pressed={forwardedIds.includes(item.id)}
+                    onClick={() => onToggleForward(item.id)}
+                  >
+                    {forwardedIds.includes(item.id) ? "Forwarded to Agent ✓" : "Forward to Agent"}
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <div className="mt-1 text-[11px] text-muted">Read-only in the Agent&apos;s context; not downloadable.</div>
             )}

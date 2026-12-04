@@ -13,6 +13,10 @@ interface TurnBody {
   editTurnId?: unknown;
   /** Conversation branching: regenerate this Turn with the same input. */
   regenerateTurnId?: unknown;
+  /** Files In: uploaded Turn-input Artifact ids sent with this Turn (ADR-0031). */
+  attachmentIds?: unknown;
+  /** Files In: downloadable Material Item ids forwarded by reference (ADR-0031). */
+  forwardedMaterialIds?: unknown;
   /** Idempotency key; the `Idempotency-Key` header is accepted too. */
   clientRequestId?: unknown;
 }
@@ -48,6 +52,24 @@ export async function POST(
   if (body.editTurnId !== undefined && body.regenerateTurnId !== undefined) {
     return invalidInputResponse("Send either editTurnId or regenerateTurnId, not both.");
   }
+  if (body.attachmentIds !== undefined) {
+    if (
+      !Array.isArray(body.attachmentIds) ||
+      body.attachmentIds.some((value) => !Number.isInteger(value) || value <= 0)
+    ) {
+      return invalidInputResponse("attachmentIds must be an array of positive Artifact ids.");
+    }
+  }
+  if (body.forwardedMaterialIds !== undefined) {
+    if (
+      !Array.isArray(body.forwardedMaterialIds) ||
+      body.forwardedMaterialIds.some((value) => typeof value !== "string" || value.trim() === "")
+    ) {
+      return invalidInputResponse("forwardedMaterialIds must be an array of Material Item ids.");
+    }
+  }
+  const attachmentIds = body.attachmentIds as number[] | undefined;
+  const forwardedMaterialIds = body.forwardedMaterialIds as string[] | undefined;
   const headerRequestId = request.headers.get("idempotency-key");
   const clientRequestId =
     typeof body.clientRequestId === "string" && body.clientRequestId.trim() !== ""
@@ -66,6 +88,8 @@ export async function POST(
       timeSpentMs,
       editTurnId: body.editTurnId as number | undefined,
       regenerateTurnId: body.regenerateTurnId as number | undefined,
+      ...(attachmentIds !== undefined ? { attachmentIds } : {}),
+      ...(forwardedMaterialIds !== undefined ? { forwardedMaterialIds } : {}),
       clientRequestId,
     });
     return NextResponse.json({ ok: true, session });

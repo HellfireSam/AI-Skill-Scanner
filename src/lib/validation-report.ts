@@ -10,7 +10,7 @@
  * a score movement is drift rather than a deliberate edit.
  */
 
-import type { ValidationCaseResult, ValidationRecord } from "./types";
+import type { QuestionCapabilities, QuestionType, ValidationCaseResult, ValidationRecord } from "./types";
 import { aggregateReferenceScore, referenceScoreOf } from "./scoring";
 
 /** One settled Validation's per-Test-Case Reference Scores, in result order. */
@@ -70,6 +70,22 @@ export function referenceDrift(
   const delta = roundOne(currentScore - previousScore);
   if (delta === 0) return null;
   return { previousScore, currentScore, delta };
+}
+
+/**
+ * Standing notes the execution certificate must print about what Validation does
+ * NOT cover. Files In is the accepted gap (ADR-0031): Validation replays the
+ * text-only Reference Conversation, so a file-enabled Question can be Ready
+ * without the certificate ever having exercised an examinee file Turn.
+ */
+export function executionCertificateNotes(
+  questionType: QuestionType,
+  capabilities: Pick<QuestionCapabilities, "filesIn">,
+): string[] {
+  if (questionType !== "conversation" || !capabilities.filesIn) return [];
+  return [
+    "Files In is enabled, but Validation replays the text-only Reference Conversation: the certificate does not cover examinee file Turns. This is the accepted gap recorded in ADR-0031.",
+  ];
 }
 
 /** Human copy for a drift note; short because it sits inside a certificate row. */

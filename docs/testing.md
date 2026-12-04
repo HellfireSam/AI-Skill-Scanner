@@ -12,7 +12,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
-| **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; later files-in/out, vision and seed/fixture compatibility. | **Built for Materials/Assets/pinning** — `test:materials` (#34); Files Out is covered by `test:tools` (#33); files-in/vision extend it in #35 |
+| **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; Files In/Images In Turn inputs; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34), `test:files` (#35) and `test:tools` (#33) |
 
 ## G1 — unit baseline
 
@@ -531,6 +531,29 @@ pinned Materials, the Session read model renders those same pinned items (so a
 resumed problem screen cannot disagree with the Agent), and the Evidence Plate
 prints the pinned version, hashes and items.
 
+## Files In / Images In Turn inputs (G7 extension)
+
+```bash
+npm run test:files
+```
+
+Real Postgres, in-memory object storage, the deterministic scanner and the local
+extraction port; the Conversation runner is injected and captures the request the
+provider adapter would receive, so no provider key, network or token spend is used.
+Proves the new `maxFilesPerTurn` Harness limit in the configuration contract; the
+`POST /api/sessions/<id>/turn-inputs` route's authentication, CSRF, pinned
+Capabilities and `FILE_CAPABILITIES_ENABLED` gate; accepted types/sizes, scan-
+before-record (EICAR), extraction (including the explicit needs-OCR refusal) and
+the per-Turn file cap; that a document input reaches the model as extracted text
+and an image input as a native base64 image part (only on a vision-capable Model,
+with `VISION_UNSUPPORTED` otherwise); that a downloadable Material can be forwarded
+by reference without a second Artifact and that non-file/non-downloadable Materials
+are refused; that the input Artifacts are linked to the Turn, frozen in
+`turns.inputs_json`, returned by the Session read model, printed by the Evidence
+Plate and restored by the G3 projection rebuild; that a Turn input downloads through
+the same signed Artifact route; and that the execution certificate prints the
+accepted Files In scope gap. The route also joins the G4 `test:security` contract.
+
 ## Files Out (document builders and the Tool loop)
 
 ```bash
@@ -755,7 +778,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
       → G2 test:parity → test:config → test:provider → test:extraction
-      → test:materials → test:tools → G5 test:acceptance-fixtures
+      → test:materials → test:files → test:tools → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics

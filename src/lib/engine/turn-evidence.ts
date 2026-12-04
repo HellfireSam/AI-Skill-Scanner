@@ -7,7 +7,7 @@
  */
 
 import type { TokenUsage } from "../types";
-import type { AgentRunEvidence, RecordedToolCall, TurnSnapshot } from "./types";
+import type { AgentRunEvidence, RecordedToolCall, TurnInputEvidence, TurnSnapshot } from "./types";
 
 export function decodeAgentRuns(turn: TurnSnapshot): AgentRunEvidence[] {
   if (!turn.runsJson) return [];
@@ -53,6 +53,42 @@ export function decodeToolCalls(json: string | null): RecordedToolCall[] {
   } catch {
     return [];
   }
+}
+
+/** Decodes the file inputs a Turn recorded; malformed data yields an empty list. */
+export function decodeTurnInputs(json: string | null): TurnInputEvidence[] {
+  if (!json) return [];
+  try {
+    return parseTurnInputs(JSON.parse(json) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+/** Parses a decoded input list (used by the frozen Conversation evidence too). */
+export function parseTurnInputs(value: unknown): TurnInputEvidence[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const input = entry as Record<string, unknown>;
+    if (input.source !== "upload" && input.source !== "material") return [];
+    if (input.kind !== "document" && input.kind !== "image") return [];
+    if (typeof input.filename !== "string" || typeof input.mimeType !== "string") return [];
+    return [
+      {
+        source: input.source,
+        artifactId: typeof input.artifactId === "number" ? input.artifactId : null,
+        questionAssetId: typeof input.questionAssetId === "number" ? input.questionAssetId : null,
+        materialItemId: typeof input.materialItemId === "string" ? input.materialItemId : null,
+        kind: input.kind,
+        filename: input.filename,
+        mimeType: input.mimeType,
+        sizeBytes: typeof input.sizeBytes === "number" ? input.sizeBytes : 0,
+        contentHash: typeof input.contentHash === "string" ? input.contentHash : "",
+        extractedCharacters: typeof input.extractedCharacters === "number" ? input.extractedCharacters : null,
+      },
+    ];
+  });
 }
 
 export function decodeWarnings(json: string | null): string[] {

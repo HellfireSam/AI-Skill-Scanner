@@ -17,7 +17,9 @@ import type {
   SessionState,
   SessionStatus,
   SessionTurnState,
+  TurnInputEvidence,
 } from "./engine/types";
+import { parseTurnInputs } from "./engine/turn-evidence";
 
 /** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
 export type TranscriptEvent = Pick<SessionEvent, "seq" | "kind" | "payload">;
@@ -34,8 +36,10 @@ export interface ConversationTurnView {
   agentDurationMs: number | null;
   modelId: string | null;
   createdAt: string;
-  /** Tool calls recorded for this Turn (empty in the pilot: tools are Phase 4/5). */
+  /** Tool calls recorded for this Turn (Files Out / Skills). */
   toolCalls: { id?: string; name: string; ok?: boolean; error?: string }[];
+  /** File inputs the Agent received for this Turn (ADR-0031). */
+  inputs: TurnInputEvidence[];
 }
 
 export type PendingTurnMode = "append" | "edit" | "regenerate";
@@ -130,6 +134,7 @@ function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
     modelId: turn.modelId,
     createdAt: turn.createdAt,
     toolCalls: turn.toolCalls.map((call) => ({ ...call })),
+    inputs: turn.inputs.map((input) => ({ ...input })),
   };
 }
 
@@ -151,6 +156,7 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
         agentDurationMs?: unknown;
         modelId?: unknown;
         toolsJson?: unknown;
+        inputsJson?: unknown;
         createdAt?: unknown;
       }
     | undefined;
@@ -198,7 +204,18 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
     modelId: typeof raw.modelId === "string" ? raw.modelId : null,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
     toolCalls,
+    inputs: parseInputs(raw.inputsJson),
   };
+}
+
+/** Frozen Turn inputs; malformed JSON is ignored rather than breaking the transcript. */
+function parseInputs(json: unknown): TurnInputEvidence[] {
+  if (typeof json !== "string") return [];
+  try {
+    return parseTurnInputs(JSON.parse(json) as unknown);
+  } catch {
+    return [];
+  }
 }
 
 /**
