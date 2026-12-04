@@ -36,15 +36,15 @@ _Avoid_: task, exercise, test
 The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each text or a file, each with its own Disclosure. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
 _Avoid_: dataset, attachments, assessment data
 
-**Material Item** (Phase 4 design, #34):
+**Material Item**:
 One unit of a Question's Materials: a text block or an uploaded file with a title and its Disclosure. A file Material Item keeps its extracted text so the Agent Under Test can receive it as text while the examinee can download the original.
 _Avoid_: attachment, resource, document
 
-**Disclosure** (Phase 4 design, #34):
+**Disclosure**:
 The per-Material-Item choice of channels — shown to the examinee on the problem screen as text, made downloadable as the original file, and/or included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable. An item may use any combination of channels.
 _Avoid_: visibility, permission
 
-**Question Asset** (Phase 4 design, #34):
+**Question Asset**:
 An uploaded file owned by a Question's configuration rather than by a Session: immutable, content-addressed, carrying its original metadata and its extracted text. Configuration versions reference Question Assets, so history and rollback stay truthful.
 _Avoid_: material file, config file
 
@@ -69,7 +69,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; today only Branching is enforced, and the file Capabilities' enforcement points land with the Phase 4 file slices (#33–#35).
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching and Files Out are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities), and the Files In/Images In enforcement points land with slice #35.
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -169,7 +169,7 @@ A versioned, developer-defined capability package that a Question may make avail
 _Avoid_: tool, plugin
 
 **Tool**:
-One callable operation a Skill exposes to the Agent Under Test, with a JSON parameter schema and a deterministic in-process handler. Tool calls and their results are recorded as Events. Document generation is a built-in Tool, not a Skill.
+One callable operation offered to the Agent Under Test, with a JSON parameter schema and a deterministic in-process handler. Tool calls and their results are recorded as Events. Document generation (`create_document`, with deterministic DOCX/XLSX/CSV/Markdown builders) is a built-in Tool offered by the Files Out Capability, not a Skill.
 _Avoid_: function, action
 
 **Guardrail**:

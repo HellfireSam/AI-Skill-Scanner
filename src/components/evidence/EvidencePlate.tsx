@@ -150,6 +150,40 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             </dd>
           </div>
           <div className="kv-row">
+            <dt className="kv-key">Materials seen</dt>
+            <dd className="kv-val">
+              {evidence.materials.length === 0 ? (
+                "— (no Material Items)"
+              ) : (
+                <ul className="space-y-1">
+                  {evidence.materials.map((item) => {
+                    const asset =
+                      item.assetId !== undefined
+                        ? evidence.materialAssets.find((candidate) => candidate.id === item.assetId)
+                        : undefined;
+                    return (
+                      <li key={item.id} className="text-[11.5px] leading-snug text-graphite">
+                        <span className="font-mono text-[11px] text-ink">{item.title}</span>{" "}
+                        <span className="text-faint">
+                          ({item.kind === "text" ? "text" : `file${asset ? `: ${asset.filename}` : ""}`})
+                        </span>{" "}
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.03em] text-faint">
+                          {[
+                            item.disclosure.shownToExaminee ? "shown" : null,
+                            item.disclosure.downloadable ? "downloadable" : null,
+                            item.disclosure.inAgentContext ? "in agent context" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </dd>
+          </div>
+          <div className="kv-row">
             <dt className="kv-key">Provider model</dt>
             <dd className="kv-val font-mono text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>
           </div>
@@ -356,12 +390,13 @@ function ConversationEvidenceBody({
                 <div className="mt-2 border-t border-rule pt-2">
                   <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Tool calls</span>
                   {turn.toolCalls.length === 0 ? (
-                    <p className="mt-1 text-[12px] text-muted">None recorded in the pilot.</p>
+                    <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {turn.toolCalls.map((call, callIndex) => (
                         <li key={call.id ?? callIndex} className="pl-4 font-mono text-[11px] text-muted">
-                          TOOL · {call.name}
+                          TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
+                          {call.error ? ` · ${call.error}` : ""}
                         </li>
                       ))}
                     </ul>

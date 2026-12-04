@@ -36,5 +36,8 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
     },
     // Offline fixture replay injects the recorded provider; production reads config.
     provider: args.provider,
+    ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
+    ...(args.executeTool ? { executeTool: args.executeTool } : {}),
+    ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
   });
 };

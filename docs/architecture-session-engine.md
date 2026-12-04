@@ -1,6 +1,6 @@
 # Session Engine architecture (design of record)
 
-**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. Phase 4 has begun with two foundations: the declarative Provider/Model catalog (ADR-0030, #31) owns Provider connections, Model capabilities and pricing for the Agent, the judge and the fixture generator; the local document extraction port (ADR-0029, #32) turns accepted uploads into text with provenance and explicit failure. The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018); retention hooks are not implemented by the Phase 4 slices. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
+**Status:** accepted. This document is the design of record for the platform after the multi-turn direction change. Phases 1–3 are complete and the pilot cut is landed: the engine is the only path, the legacy single-turn surface is deleted, the offline demo is produced through the engine, and the G5 acceptance run closes Phase 3. Phase 4 has advanced: the declarative Provider/Model catalog (ADR-0030, #31) owns Provider connections, Model capabilities and pricing for the Agent, the judge and the fixture generator; the local document extraction port (ADR-0029, #32) turns accepted uploads into text with provenance and explicit failure; Materials are disclosed Material Items over immutable Question Assets with pinned Session configuration (ADR-0028, #34); and Files Out runs the built-in `create_document` Tool through the bounded Tool loop to produce deterministic generated Artifacts (ADR-0032, #33). The pilot is internal only and retains all data indefinitely until a retention and deletion policy exists (ADR-0018); retention hooks are not implemented by the Phase 4 slices. Later phases are specified in [implementation-plan.md](./implementation-plan.md). Vocabulary is defined in [CONTEXT.md](../CONTEXT.md); decisions are recorded in [docs/adr/](./adr/).
 
 ## Implementation status
 
@@ -14,6 +14,8 @@
 | Provider adapter (streaming, tool loop, retries/timeouts, offline fixture mode) | **Built** — contract-tested against a local stub |
 | Provider/Model catalog, capability metadata and OpenRouter-compatible seam (#31, ADR-0030) | **Built** — declarative Providers/Models with boot and save validation, one resolution function for Agent/judge/fixtures, masked Platform record |
 | Document extraction port with local adapters and provenance (#32, ADR-0029) | **Built** — offline fixtures for PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON, limits, truncation and explicit needs-OCR failure |
+| Material Items, Question Assets, Material upload/download and Session configuration pinning (#34, ADR-0028) | **Built** — G7 `test:materials`: contract, migration, upload/scan/extract, resource-discriminated signed downloads, Ready invalidation and pinned Turns/evidence |
+| Files Out: bounded Tool loop, `create_document` and deterministic DOCX/XLSX/CSV/Markdown builders (#33, ADR-0032) | **Built** — generated-kind Artifacts with Tool-call provenance, downloads, evidence, G3 rebuild and a recorded step-limit verdict; `test:tools` |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
@@ -75,15 +77,19 @@ Session 0..1 Submission          (Conversation only: text + Artifacts)
 Session 1--* Event               (append-only, ordered, hash-chained)
 Turn 1--* Artifact               (uploaded or generated)
 Question 1--1 Attempt Policy     (maxAttempts + aggregation)
+Question 1--* Material Item      (ordered, inside a configuration version)
+Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 ```
 
 - **Session**: one run at a Question, origin `examinee | preview`, status `active | finished | expired | abandoned`. A Session taken by an employee becomes an Attempt when it finishes; a preview Session never does.
-- **Turn**: one examinee input plus everything the Agent Under Test produces in response to it, including tool calls. The unit of branching.
+- **Turn**: one examinee input plus everything the Agent Under Test produces in response to it, including Tool calls and any generated Artifacts. The unit of branching.
+- **Material Item**: one unit of a Conversation's Materials — a text block or a Question Asset — with its own shown-to-examinee, downloadable and in-Agent-context Disclosure channels (ADR-0028). Materials live only in the configuration document.
+- **Question Asset**: an immutable, content-addressed file owned by a Question's configuration, with its extracted text and extraction provenance; configuration versions reference it by id.
 - **Submission**: the examinee's declared deliverable for a Conversation — text and optional attached Artifacts. At most one per Session, editable until finish.
-- **Artifact**: any file or image stored with a Session, uploaded or generated, identified by content hash.
+- **Artifact**: any file or image stored with a Session, identified by content hash and kind: a Submission attachment or a file the Agent Under Test generated through a Tool (ADR-0032).
 - **Event**: immutable, ordered record of something that happened in a Session; authoritative for replay and assessment.
 - **Attempt**: a finished examinee Session, storing Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it.
-- **Harness Profile**: operator-configured, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits), stored in the database as part of the immutable configuration version.
+- **Harness Profile**: operator-configured, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits), stored in the database as part of the immutable configuration version. A Session pins its configuration version and every Turn resolves from it (ADR-0028).
 - **Attempt Policy**: admin-editable, per question: `maxAttempts` (default 1) and `attemptAggregation` (`first | latest | highest | average`, default `highest`).
 - **Question content**: the operator authors the statement, Materials (the content supplied to a Conversation's Agent Under Test), desired answer, time limit, Capabilities and Attempt Policy, plus the Harness Profile, Test Cases/Reference Answers and Reference Conversation; judging code and scoring constants stay developer-owned.
 

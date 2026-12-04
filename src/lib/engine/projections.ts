@@ -93,6 +93,8 @@ export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
     modelId: row.modelId,
     judgeDurationMs: row.judgeDurationMs,
     warningsJson: row.warningsJson,
+    toolsJson: row.toolsJson,
+    steps: row.steps,
     clientRequestId: row.clientRequestId,
     createdAt: toIso(row.createdAt) as string,
     completedAt: toIso(row.completedAt),
@@ -206,15 +208,15 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         session = { ...submissionSession, submission };
         break;
       }
-      case "artifact_added": {
+      case "artifact_added":
+      case "artifact_created": {
         const artifact = event.payload.artifact as ArtifactSnapshot | undefined;
-        if (!artifact) throw new SessionEngineError("EVENT_LOG_CORRUPT", "artifact_added has no Artifact snapshot.");
+        if (!artifact) throw new SessionEngineError("EVENT_LOG_CORRUPT", `${event.kind} has no Artifact snapshot.`);
         artifacts.push({ ...artifact });
         break;
       }
       case "judging_started":
       case "branch_created":
-      case "artifact_created":
       case "skill_invoked":
       case "model_request":
       case "model_response":
@@ -263,8 +265,10 @@ export async function rebuildSessionProjections(
     await deleteSessionRow(tx, organizationId, sessionId);
     await insertSessionProjection(tx, state.session, state.resultJson);
     if (state.attempt) await insertAttempt(tx, { ...state.attempt });
-    for (const artifact of state.artifacts) await insertArtifact(tx, { ...artifact });
+    // Turns before Artifacts: a generated Artifact references the Turn that
+    // produced it (turn_id FK, ADR-0032), and both keep their recorded ids.
     for (const turn of state.turns) await insertTurn(tx, { ...turn });
+    for (const artifact of state.artifacts) await insertArtifact(tx, { ...artifact });
   });
 
   return state;

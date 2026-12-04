@@ -94,7 +94,6 @@ function shellOf(question: QuestionRecord): ConfigurationShellInput {
     title: question.title,
     type: question.type,
     statement: question.statement,
-    materials: question.materials,
     desiredAnswer: question.desiredAnswer,
     timeLimitSeconds: question.timeLimitSeconds,
     nRuns: question.nRuns,

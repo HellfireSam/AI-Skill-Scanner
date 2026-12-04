@@ -193,7 +193,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The Question has no questions/<key>/ directory: its whole instrument is
       // configured here — Materials, the harness system prompt and the Reference
       // Conversation — then executed as a validation replay.
-      await admin.locator("#materials").fill(CREATED_QUESTION.materials);
+      await admin.getByRole("button", { name: "Add text item" }).click();
+      await admin.getByLabel("Material item 1 text").fill(CREATED_QUESTION.materials);
       await admin.getByRole("tab", { name: "Agent" }).click();
       await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
       await admin.getByRole("tab", { name: "Validation" }).click();

@@ -455,7 +455,6 @@ export async function seedDemoData(): Promise<SeedSummary> {
     const configuration = material
       ? configurationFromDeveloperMaterial({ type: seed.type, materials: "" }, material)
       : undefined;
-    const questionMaterials = configuration?.materials ?? "";
     const record = await createQuestion(
       organization.id,
       {
@@ -464,7 +463,6 @@ export async function seedDemoData(): Promise<SeedSummary> {
         title: seed.title,
         type: seed.type,
         statement: seed.statement,
-        materials: questionMaterials,
         desiredAnswer: seed.desiredAnswer,
         timeLimitSeconds: seed.timeLimitSeconds,
         nRuns: seed.nRuns ?? 1,

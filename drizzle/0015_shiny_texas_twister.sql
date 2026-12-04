@@ -1,0 +1,3 @@
+DROP INDEX "artifacts_session_content_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "artifacts_submission_content_unique" ON "artifacts" USING btree ("session_id","content_hash") WHERE "artifacts"."kind" = 'submission';--> statement-breakpoint
+CREATE UNIQUE INDEX "artifacts_generated_content_unique" ON "artifacts" USING btree ("session_id","content_hash","turn_id") WHERE "artifacts"."kind" = 'generated';

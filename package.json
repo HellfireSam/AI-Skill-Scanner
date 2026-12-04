@@ -44,6 +44,8 @@
     "test:queue": "tsx scripts/test-queue.ts",
     "test:provider": "tsx scripts/test-provider.ts",
     "test:extraction": "tsx scripts/test-extraction.ts",
+    "test:materials": "tsx scripts/test-materials.ts",
+    "test:tools": "tsx scripts/test-tools.ts",
     "test:boot": "tsx scripts/test-boot.ts",
     "pretypecheck": "npm run guard:legacy",
     "typecheck": "tsc --noEmit",

@@ -95,6 +95,7 @@ of silently falling back to live network calls.
 | `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
 | `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Configuration Register, Platform record and per-Question workbench). Off unless set; the internal demo/test stack sets it on. | off |
 | `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
+| `FILE_CAPABILITIES_ENABLED` | Gate for creating file Material Items and accepting Material uploads (the per-Question Capabilities remain the real enablement) | on outside production, off in production |
 | `EXTRACTION_MAX_BYTES` | Uploaded-document size cap checked before extraction parses anything | `10485760` (10 MiB) |
 | `EXTRACTION_MAX_CHARACTERS` | Extracted-text cap; longer text is truncated with a recorded flag | `120000` |
 | `EXTRACTION_TIMEOUT_MS` | Wall-clock budget for one extraction adapter call | `10000` |
@@ -145,6 +146,16 @@ Each Provider's credential is resolved from the environment variable named by it
 Model does not approve it: put its id in `APPROVED_AGENT_MODELS`. The Platform record shows the
 catalog read-only with credentials masked. There is no catalog-editing UI, no routing and no
 fallback.
+
+**Materials and Files Out (ADR-0028/ADR-0032).** Material Items are authored in the workbench: text
+blocks plus uploaded documents stored as immutable, content-addressed Question Assets. Uploads reuse
+the upload validation, malware scanning (fail closed) and signed-download contract, and extraction
+runs at upload. `FILE_CAPABILITIES_ENABLED` gates creating file Materials and accepting uploads; it
+defaults on outside production and off in production until operations sign off, while the
+per-Question Capabilities remain the real enablement. With Files Out enabled, the Agent can call the
+built-in `create_document` Tool; deterministic in-process builders produce DOCX/XLSX/CSV/Markdown
+deliverables as generated Artifacts with Tool-call provenance. PDF output is out of scope and no
+document path spawns a process.
 
 **Document extraction (ADR-0029).** Accepted uploads are extracted locally in the worker with no
 network: PDF (page markers; image-only PDFs are rejected as needing OCR), DOCX, XLSX (per-sheet

@@ -11,6 +11,7 @@
 import type {
   AttemptAggregation,
   EvaluationResult,
+  MaterialView,
   ProficiencyBand,
   QuestionCapabilities,
   QuestionType,
@@ -112,6 +113,17 @@ export interface SessionSnapshot {
 export type ArtifactKind = "submission" | "generated";
 export type ArtifactScanStatus = "clean" | "infected" | "error";
 
+/** One recorded Tool call and its result (ADR-0032). */
+export interface RecordedToolCall {
+  id?: string;
+  name: string;
+  /** The raw JSON argument text the model produced. */
+  arguments?: string;
+  ok?: boolean;
+  result?: string;
+  error?: string;
+}
+
 /** A stored file's metadata; bytes live in object storage, content-addressed. */
 export interface ArtifactSnapshot {
   id: number;
@@ -120,6 +132,10 @@ export interface ArtifactSnapshot {
   questionId: number;
   employeeId: number | null;
   kind: ArtifactKind;
+  /** The Turn that produced a generated Artifact; null for Submission attachments. */
+  turnId: number | null;
+  /** The Tool call that produced a generated Artifact. */
+  toolCallId: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -160,6 +176,10 @@ export interface TurnSnapshot {
   modelId: string | null;
   judgeDurationMs: number | null;
   warningsJson: string | null;
+  /** JSON array of recorded Tool calls; null when the Turn used no Tools. */
+  toolsJson: string | null;
+  /** Model calls the Tool loop used; null when no Tool was offered. */
+  steps: number | null;
   clientRequestId: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -225,6 +245,8 @@ export interface SessionTurnState {
   tokens: TokenUsage | null;
   agentDurationMs: number | null;
   modelId: string | null;
+  toolCalls: RecordedToolCall[];
+  steps: number | null;
   judgeDurationMs: number | null;
   warnings: string[];
   createdAt: string;
@@ -233,10 +255,15 @@ export interface SessionTurnState {
 
 export interface SessionArtifactState {
   id: number;
+  kind: ArtifactKind;
+  /** The Turn that generated the Artifact; null for Submission attachments. */
+  turnId: number | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
   scanStatus: ArtifactScanStatus;
+  /** A short-lived signed download URL for a clean Artifact. */
+  downloadUrl: string | null;
   createdAt: string;
 }
 
@@ -262,9 +289,9 @@ export interface ConversationTurnEvidence {
   tokens: TokenUsage | null;
   latencyMs: number | null;
   modelId: string | null;
-  /** Tool calls recorded for the Turn (empty in the pilot: tools are Phase 4/5). */
-  toolCalls: { id?: string; name: string }[];
-  /** Artifact ids attached to the Turn (empty in the pilot: files out are Phase 4). */
+  /** Tool calls recorded for the Turn, in call order (ADR-0032). */
+  toolCalls: { id?: string; name: string; ok?: boolean; arguments?: string; error?: string }[];
+  /** Generated Artifact ids the Turn produced. */
   artifactIds: number[];
 }
 
@@ -317,6 +344,11 @@ export interface SessionState {
   lastEventSeq: number;
   /** Interaction rules snapshotted when the Session started (ADR-0020). */
   capabilities: QuestionCapabilities;
+  /**
+   * The examinee-visible Material Items of the Session's pinned configuration
+   * version (ADR-0028). A resumed Session renders these, never the latest edit.
+   */
+  materials: MaterialView[];
   turns: SessionTurnState[];
   /** Root-to-active-leaf Turn ids; displaced branches stay in `turns` but not here. */
   activePathTurnIds: number[];

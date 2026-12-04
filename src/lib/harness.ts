@@ -11,7 +11,7 @@
  */
 
 import { createProviderForModel } from "./provider";
-import type { Provider } from "./provider";
+import type { Provider, ProviderTool, ToolExecutor } from "./provider";
 import type { HarnessProfile, TokenUsage } from "./types";
 
 export class AgentRunError extends Error {
@@ -23,11 +23,27 @@ export class AgentRunError extends Error {
   }
 }
 
+/** One Tool call observed during an Agent run, with its result or failure. */
+export interface AgentToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+  ok: boolean;
+  result?: string;
+  error?: string;
+}
+
 export interface AgentRunResult {
   agentOutput: string;
   tokens: TokenUsage;
   agentDurationMs: number;
   model: string;
+  /** Model calls the Tool loop used (1 when no Tool was offered). */
+  steps?: number;
+  /** Tool calls in call order; empty when the Turn used no tools. */
+  toolCalls?: AgentToolCall[];
+  /** True when the Tool loop hit the step cap without a final answer. */
+  stepLimitReached?: boolean;
 }
 
 export interface RunAgentArgs {
@@ -43,6 +59,12 @@ export interface RunAgentArgs {
   history?: { role: "user" | "assistant"; content: string }[];
   /** Template values for a Conversation harness system prompt. */
   templateVariables?: Record<string, string>;
+  /** Built-in Tools offered to the model for this run (Files Out, later Skills). */
+  tools?: ProviderTool[];
+  /** Executes a Tool call; required for the Tool loop to run. */
+  executeTool?: ToolExecutor;
+  /** Tool-loop step cap from the Harness Profile (`limits.maxSteps`). */
+  maxSteps?: number;
   /** Injectable for contract tests; defaults to the configured adapter. */
   provider?: Provider;
 }
@@ -68,7 +90,11 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
   // stored catalog Model to the wire model id. An injected Provider (tests, demo
   // replay) keeps the harness id so fixtures and evidence stay byte-identical.
   let resolved: ReturnType<typeof createProviderForModel> | null = null;
-  if (!args.provider) resolved = createProviderForModel(harness.model.id);
+  if (!args.provider) {
+    resolved = createProviderForModel(harness.model.id, {
+      ...(args.executeTool ? { executeTool: args.executeTool } : {}),
+    });
+  }
   const provider = args.provider ?? resolved!.provider;
   const systemPrompt =
     harness.systemPrompt === null
@@ -91,21 +117,49 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     // Harness Profile's declared effort the provider default can spend the whole
     // Turn budget on hidden reasoning and return no visible text.
     reasoningEffort: harness.model.reasoningEffort,
+    // The Tool loop is the adapter's existing bounded loop; the Harness Profile
+    // supplies the step cap and the engine supplies the executors.
+    ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
+    ...(args.tools && args.tools.length > 0 && args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
   });
 
   let output = "";
   let usage: TokenUsage = { input: 0, output: 0, total: 0 };
   let model = harness.model.id;
   let finishReason: string | null = null;
+  let steps = 1;
+  const toolCalls: AgentToolCall[] = [];
+  const pendingCalls = new Map<string, AgentToolCall>();
   for await (const event of events) {
     if (event.type === "token") {
       output += event.text;
+    } else if (event.type === "tool_call_start") {
+      const call: AgentToolCall = { id: event.id, name: event.name, arguments: "", ok: true };
+      pendingCalls.set(event.id, call);
+      toolCalls.push(call);
+    } else if (event.type === "tool_call_end") {
+      const call = pendingCalls.get(event.id);
+      if (call) call.arguments = event.arguments;
+    } else if (event.type === "tool_result") {
+      const call = pendingCalls.get(event.id);
+      if (call) {
+        call.ok = event.ok;
+        if (event.result !== undefined) call.result = event.result;
+        if (event.error !== undefined) call.error = event.error;
+      }
     } else if (event.type === "done") {
       output = event.output.length > 0 ? event.output : output;
       usage = event.usage;
       model = event.model;
       finishReason = event.finishReason;
+      steps = event.steps;
     } else if (event.type === "error") {
+      if (event.code === "step_limit") {
+        throw new AgentRunError(
+          "step_limit",
+          `The Agent Under Test reached the Tool step limit (${args.maxSteps ?? "configured"}) without a final answer.`,
+        );
+      }
       throw new AgentRunError(event.code, event.message);
     }
   }
@@ -124,5 +178,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     tokens: usage,
     agentDurationMs: Math.max(Date.now() - started, 1),
     model,
+    steps,
+    toolCalls,
   };
 }

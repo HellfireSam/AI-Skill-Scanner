@@ -8,7 +8,7 @@
  */
 
 import type { TokenUsage } from "../types";
-import { decodeAgentRuns, decodeTokens } from "./turn-evidence";
+import { decodeAgentRuns, decodeToolCalls, decodeTokens } from "./turn-evidence";
 import { isGuardrailOutcome } from "./types";
 import type {
   AgentRunEvidence,
@@ -108,7 +108,7 @@ export function conversationTurnSplit(turns: TurnSnapshot[]): {
   };
 }
 
-function turnEvidence(turn: TurnSnapshot): ConversationTurnEvidence {
+function turnEvidence(turn: TurnSnapshot, artifacts: ArtifactSnapshot[]): ConversationTurnEvidence {
   const runs = decodeAgentRuns(turn);
   const latencyCandidates = runs
     .map((run) => run.agentDurationMs)
@@ -122,9 +122,10 @@ function turnEvidence(turn: TurnSnapshot): ConversationTurnEvidence {
     tokens: turnTokens(turn),
     latencyMs: latencyCandidates.length > 0 ? latencyCandidates.reduce((sum, value) => sum + value, 0) : null,
     modelId: turn.modelId ?? runs[0]?.model ?? null,
-    // No tools or files-out in the pilot; the Event log is where they will land.
-    toolCalls: [],
-    artifactIds: [],
+    // Files Out (ADR-0032): the Turn's Tool calls and the generated Artifacts it
+    // produced, both recorded in the Event log and projected onto the Turn.
+    toolCalls: decodeToolCalls(turn.toolsJson),
+    artifactIds: artifacts.filter((artifact) => artifact.turnId === turn.id).map((artifact) => artifact.id),
   };
 }
 
@@ -165,7 +166,7 @@ export function buildConversationEvidence(args: {
     variant: "conversation",
     activePathTurnIds: split.activePathTurnIds,
     displacedTurnIds: split.displacedTurnIds,
-    turns: activePath.map(turnEvidence),
+    turns: activePath.map((turn) => turnEvidence(turn, artifacts)),
     artifactIds: artifacts.map((artifact) => artifact.id),
     submission: session.submission,
     guardrailVerdicts: guardrailVerdictsFromEvents(events),

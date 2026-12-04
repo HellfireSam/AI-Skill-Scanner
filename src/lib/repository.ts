@@ -16,12 +16,14 @@ import {
   events,
   functions,
   mcOptions,
+  questionAssets,
   questionConfigurations,
   questions,
   rubricFields,
   sessions,
   turns,
   validations,
+  type QuestionAssetRow,
   type QuestionConfigurationRow,
   type ValidationRow,
 } from "./db/schema";
@@ -37,6 +39,7 @@ import {
   configurationSnapshot,
   defaultConfigurationFor,
   shellOf,
+  upgradeLegacyMaterials,
 } from "./question-configuration";
 import type {
   AttemptAggregation,
@@ -45,6 +48,8 @@ import type {
   DimensionWeights,
   McOption,
   QuestionCapabilities,
+  QuestionAssetExtraction,
+  QuestionAssetRecord,
   EffectiveQuestionConfiguration,
   QuestionConfigurationDocument,
   QuestionConfigurationSnapshot,
@@ -299,6 +304,102 @@ export function encodeCapabilities(capabilities: QuestionCapabilities): string {
   return JSON.stringify(normaliseCapabilities(capabilities));
 }
 
+/** A stored Question Asset row shaped for the runtime and the UI. */
+export function questionAssetRowToRecord(row: QuestionAssetRow): QuestionAssetRecord {
+  let extraction: QuestionAssetExtraction | null = null;
+  if (row.extractionJson !== null && row.extractionJson !== "") {
+    try {
+      extraction = JSON.parse(row.extractionJson) as QuestionAssetExtraction;
+    } catch {
+      extraction = null;
+    }
+  }
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    questionId: row.questionId,
+    storageKey: row.storageKey,
+    filename: row.filename,
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    contentHash: row.contentHash,
+    scanStatus: row.scanStatus as QuestionAssetRecord["scanStatus"],
+    extractedText: row.extractedText,
+    extraction,
+    createdByUserId: row.createdByUserId,
+    createdByName: row.createdByName,
+    createdAt: row.createdAt,
+  };
+}
+
+/** The Question Asset ids a configuration's file Material Items reference. */
+function materialAssetIds(configuration: QuestionConfigurationDocument | null): number[] {
+  if (!configuration) return [];
+  return Array.from(
+    new Set(
+      configuration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+    ),
+  );
+}
+
+/** Loads the Asset rows a Material list references, Organization- and Question-scoped. */
+async function loadMaterialAssetRows(
+  executor: Executor,
+  organizationId: number,
+  questionId: number,
+  configuration: QuestionConfigurationDocument | null,
+): Promise<QuestionAssetRow[]> {
+  const ids = materialAssetIds(configuration);
+  if (ids.length === 0) return [];
+  return executor
+    .select()
+    .from(questionAssets)
+    .where(
+      and(
+        eq(questionAssets.organizationId, organizationId),
+        eq(questionAssets.questionId, questionId),
+        inArray(questionAssets.id, ids),
+      ),
+    );
+}
+
+/** Loads the Assets a Material list references, shaped for the runtime and the UI. */
+async function loadMaterialAssets(
+  executor: Executor,
+  organizationId: number,
+  questionId: number,
+  configuration: QuestionConfigurationDocument | null,
+): Promise<QuestionAssetRecord[]> {
+  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
+  return rows.map(questionAssetRowToRecord);
+}
+
+/**
+ * Resolves the content hashes for a configuration's file Material Items and
+ * rejects an id that is not a stored Asset of this Question, so a save can never
+ * reference another tenant's file or a draft id that never completed upload.
+ */
+async function materialAssetHashes(
+  executor: Executor,
+  organizationId: number,
+  questionId: number,
+  configuration: QuestionConfigurationDocument | null,
+): Promise<Record<number, string>> {
+  const ids = materialAssetIds(configuration);
+  if (ids.length === 0) return {};
+  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
+  const found = new Map(rows.map((row) => [row.id, row.contentHash]));
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new MaterialAssetError(
+      `Material file Asset ${missing[0]} was not found for this Question; upload the file again before saving.`,
+    );
+  }
+  return Object.fromEntries(rows.map((row) => [row.id, row.contentHash]));
+}
+
 /** The immutable configuration row shaped for the runtime. */
 function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQuestionConfiguration {
   return {
@@ -370,16 +471,36 @@ export async function listQuestionConfigurations(
   return rows.map((row) => configurationRowToEffective(row));
 }
 
+/**
+ * Builds a Question record from a row and, optionally, a specific immutable
+ * configuration version. The default is the latest version; a Session passes the
+ * version it pinned at start, so an in-flight Turn keeps the Materials, Harness
+ * Profile, Capabilities and rubric it began under (ADR-0028).
+ */
 async function questionRowToRecord(
   row: typeof questions.$inferSelect & { functionSlug: string; functionName: string },
+  configurationRowOverride?: QuestionConfigurationRow,
 ): Promise<QuestionRecord> {
-  const fields = await loadFields(row.id);
-  const options = await loadOptions(row.id);
-  const type = row.type as QuestionType;
-  const configurationRow = await loadLatestConfigurationRow(getDb(), row.organizationId, row.id);
-  const configuration = configurationRow
-    ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot).configuration
+  const configurationRow =
+    configurationRowOverride ??
+    (await loadLatestConfigurationRow(getDb(), row.organizationId, row.id));
+  const snapshot = configurationRow
+    ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot)
     : null;
+  const shell = snapshot?.shell ?? null;
+  const type = (shell?.type ?? row.type) as QuestionType;
+  const configuration = snapshot?.configuration
+    ? upgradeLegacyMaterials(snapshot.configuration, type)
+    : null;
+  const fields = shell?.fields ?? (await loadFields(row.id));
+  const options = shell?.options ?? (await loadOptions(row.id));
+  const materialAssets = await loadMaterialAssets(
+    getDb(),
+    row.organizationId,
+    row.id,
+    configuration,
+  );
+  const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const material =
     configurationRow && configuration
       ? buildDeveloperMaterial({
@@ -389,6 +510,8 @@ async function questionRowToRecord(
           configuration,
           version: configurationRow.version,
           customJudge: loadCustomJudge(row.key),
+          assets: materialAssets,
+          assetHashes,
         })
       : null;
   return {
@@ -399,16 +522,20 @@ async function questionRowToRecord(
     functionName: row.functionName,
     title: row.title,
     type,
-    statement: row.statement,
-    materials: row.materials,
+    statement: shell?.statement ?? row.statement,
+    materials: configuration?.materials ?? [],
+    materialAssets,
     desiredAnswer: row.desiredAnswer,
-    timeLimitSeconds: row.timeLimitSeconds,
-    nRuns: row.nRuns,
-    dimensionWeights: JSON.parse(row.dimensionWeights) as DimensionWeights,
-    capabilities: parseCapabilities(row.capabilities),
+    timeLimitSeconds: shell?.timeLimitSeconds ?? row.timeLimitSeconds,
+    nRuns: shell?.nRuns ?? row.nRuns,
+    dimensionWeights: shell?.dimensionWeights ?? (JSON.parse(row.dimensionWeights) as DimensionWeights),
+    capabilities: shell?.capabilities ?? parseCapabilities(row.capabilities),
+    // Attempt Policy is deliberately excluded from the instrument snapshot/hash
+    // (ADR-0017): it is mutable per Question, so the row is authoritative even
+    // when a pinned configuration version is being resolved.
     maxAttempts: row.maxAttempts,
     attemptAggregation: row.attemptAggregation as AttemptAggregation,
-    configHash: row.configHash,
+    configHash: configurationRow?.configHash ?? row.configHash,
     archived: row.archived,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -430,7 +557,6 @@ function selectQuestionWithFunction() {
       title: questions.title,
       type: questions.type,
       statement: questions.statement,
-      materials: questions.materials,
       desiredAnswer: questions.desiredAnswer,
       timeLimitSeconds: questions.timeLimitSeconds,
       nRuns: questions.nRuns,
@@ -457,6 +583,37 @@ export async function getQuestionByKey(organizationId: number, key: string): Pro
   return row ? questionRowToRecord(row) : null;
 }
 
+/**
+ * Resolves a Question at a specific immutable configuration version. A Session
+ * uses this for every Turn after start, so an edit made mid-Session cannot change
+ * the Materials, Harness Profile or Capabilities the examinee already saw (ADR-0028).
+ */
+export async function getQuestionAtConfigurationVersion(
+  organizationId: number,
+  key: string,
+  version: number,
+): Promise<QuestionRecord | null> {
+  const rows = await selectQuestionWithFunction()
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.key, key)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const configurationRows = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(
+      and(
+        eq(questionConfigurations.organizationId, organizationId),
+        eq(questionConfigurations.questionId, row.id),
+        eq(questionConfigurations.version, version),
+      ),
+    )
+    .limit(1);
+  const configurationRow = configurationRows[0];
+  if (!configurationRow) return null;
+  return questionRowToRecord(row, configurationRow);
+}
+
 /** Scoped by Organization, like every repository read (ADR-0010). */
 export async function getQuestionById(organizationId: number, questionId: number): Promise<QuestionRecord | null> {
   return loadScopedQuestion(organizationId, questionId);
@@ -466,7 +623,7 @@ export async function listQuestions(organizationId: number): Promise<QuestionRec
   const rows = await selectQuestionWithFunction()
     .where(eq(questions.organizationId, organizationId))
     .orderBy(asc(functions.sortOrder), asc(questions.createdAt));
-  return Promise.all(rows.map(questionRowToRecord));
+  return Promise.all(rows.map((row) => questionRowToRecord(row)));
 }
 
 export async function listQuestionSummaries(organizationId: number): Promise<QuestionSummaryRow[]> {
@@ -599,12 +756,13 @@ function configurationHashes(
   questionKey: string,
   shell: ReturnType<typeof shellOf>,
   configuration: QuestionConfigurationDocument,
+  assetHashes: Readonly<Record<number, string>> = {},
 ) {
   const customJudge = loadCustomJudge(questionKey);
   return {
-    configHash: computeConfigurationHash(shell, shell.type, configuration),
+    configHash: computeConfigurationHash(shell, shell.type, configuration, assetHashes),
     harnessHash: computeHarnessHash(configuration.harness),
-    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge"),
+    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge", assetHashes),
     modelId: configuration.harness.model.id,
   };
 }
@@ -615,7 +773,6 @@ export interface QuestionWriteInput {
   title: string;
   type: QuestionType;
   statement: string;
-  materials?: string;
   desiredAnswer: string;
   timeLimitSeconds: number;
   nRuns: number;
@@ -653,11 +810,18 @@ function assertCapabilitiesMatchModel(
   );
 }
 
+/** Raised when a saved configuration references a Material Asset it does not own. */
+export class MaterialAssetError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MaterialAssetError";
+  }
+}
+
 /** The instrument shell used for hashing and snapshots; options carry synthetic ids. */
 function shellFromValues(values: {
   type: QuestionType;
   statement: string;
-  materials: string;
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
@@ -670,7 +834,6 @@ function shellFromValues(values: {
   return {
     type: values.type,
     statement: values.statement,
-    materials: values.materials,
     timeLimitSeconds: values.timeLimitSeconds,
     nRuns: values.nRuns,
     dimensionWeights: values.dimensionWeights,
@@ -706,12 +869,14 @@ export async function createQuestion(
       : (input.configuration ?? defaultConfigurationFor(input.type));
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   assertCapabilitiesMatchModel(capabilities, configuration);
+  if (configuration && materialAssetIds(configuration).length > 0) {
+    throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+  }
   const maxAttempts = clampMaxAttempts(input.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
   const shell = shellFromValues({
     type: input.type,
     statement: input.statement,
-    materials: input.materials ?? "",
     timeLimitSeconds: input.timeLimitSeconds,
     nRuns: input.nRuns,
     dimensionWeights: input.dimensionWeights,
@@ -742,7 +907,6 @@ export async function createQuestion(
         title: input.title,
         type: input.type,
         statement: input.statement,
-        materials: input.materials ?? "",
         desiredAnswer: input.desiredAnswer,
         timeLimitSeconds: input.timeLimitSeconds,
         nRuns: input.nRuns,
@@ -800,7 +964,6 @@ export async function updateQuestion(
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);
   const statement = patch.statement ?? existing.statement;
-  const materials = patch.materials ?? existing.materials;
   const timeLimitSeconds = patch.timeLimitSeconds ?? existing.timeLimitSeconds;
   const nRuns = patch.nRuns ?? existing.nRuns;
   const dimensionWeights = patch.dimensionWeights ?? existing.dimensionWeights;
@@ -808,7 +971,6 @@ export async function updateQuestion(
   const shell = shellFromValues({
     type,
     statement,
-    materials,
     timeLimitSeconds,
     nRuns,
     dimensionWeights,
@@ -818,8 +980,11 @@ export async function updateQuestion(
     fields,
     options: optionsForShell,
   });
+  const assetHashes = configuration
+    ? await materialAssetHashes(getDb(), organizationId, existing.id, configuration)
+    : {};
   const hashes = configuration
-    ? configurationHashes(key, shell, configuration)
+    ? configurationHashes(key, shell, configuration, assetHashes)
     : {
         configHash: computeConfigurationHash(shell, type, null),
         harnessHash: "",
@@ -841,7 +1006,6 @@ export async function updateQuestion(
         title: patch.title ?? existing.title,
         type,
         statement,
-        materials,
         desiredAnswer: patch.desiredAnswer ?? existing.desiredAnswer,
         timeLimitSeconds,
         nRuns,
@@ -876,6 +1040,84 @@ export async function updateQuestion(
   const updated = await getQuestionByKey(organizationId, key);
   if (!updated) throw new Error("Failed to update question");
   return updated;
+}
+
+export interface QuestionAssetInsert {
+  organizationId: number;
+  questionId: number;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  scanStatus: "clean" | "infected" | "error";
+  extractedText: string | null;
+  extraction: QuestionAssetExtraction | null;
+  createdByUserId: number | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+/** Records one immutable Question Asset (ADR-0028). Never updates an existing row. */
+export async function insertQuestionAsset(input: QuestionAssetInsert): Promise<QuestionAssetRecord> {
+  const [row] = await getDb()
+    .insert(questionAssets)
+    .values({
+      organizationId: input.organizationId,
+      questionId: input.questionId,
+      storageKey: input.storageKey,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      contentHash: input.contentHash,
+      scanStatus: input.scanStatus,
+      extractedText: input.extractedText,
+      extractionJson: input.extraction === null ? null : JSON.stringify(input.extraction),
+      createdByUserId: input.createdByUserId,
+      createdByName: input.createdByName,
+      createdAt: input.createdAt,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (row) return questionAssetRowToRecord(row);
+  // Content-addressed within a Question: an identical upload reuses the immutable
+  // Asset instead of creating a second row.
+  const existing = await findQuestionAssetByHash(input.organizationId, input.questionId, input.contentHash);
+  if (!existing) throw new Error("The Question Asset could not be recorded.");
+  return existing;
+}
+
+/** One Question Asset, Organization-scoped (cross-tenant ids are simply absent). */
+export async function getQuestionAsset(
+  organizationId: number,
+  assetId: number,
+): Promise<QuestionAssetRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(questionAssets)
+    .where(and(eq(questionAssets.organizationId, organizationId), eq(questionAssets.id, assetId)))
+    .limit(1);
+  return rows[0] ? questionAssetRowToRecord(rows[0]) : null;
+}
+
+/** Content-addressed lookup within one Question. */
+export async function findQuestionAssetByHash(
+  organizationId: number,
+  questionId: number,
+  contentHash: string,
+): Promise<QuestionAssetRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(questionAssets)
+    .where(
+      and(
+        eq(questionAssets.organizationId, organizationId),
+        eq(questionAssets.questionId, questionId),
+        eq(questionAssets.contentHash, contentHash),
+      ),
+    )
+    .limit(1);
+  return rows[0] ? questionAssetRowToRecord(rows[0]) : null;
 }
 
 export async function countSessionsForQuestion(organizationId: number, questionId: number): Promise<number> {

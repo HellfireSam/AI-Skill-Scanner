@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { EvaluationResult, QuestionType } from "@/lib/types";
+import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
+import { MaterialList } from "./MaterialList";
 import { Stamp } from "@/components/ui";
 
 interface ClientQuestion {
@@ -18,7 +20,7 @@ interface ClientQuestion {
 
 interface Props {
   question: ClientQuestion;
-  materials: string | null;
+  materialItems: ExamineeMaterialItem[];
   multiSelect: boolean;
   /** Preview runs never become Attempts and are labelled accordingly. */
   preview?: boolean;
@@ -110,7 +112,7 @@ function formatClock(seconds: number): string {
 
 export function ExamineeRunner({
   question,
-  materials,
+  materialItems,
   multiSelect,
   preview = false,
   resumeSession = null,
@@ -377,12 +379,7 @@ export function ExamineeRunner({
           </div>
           <div className="max-h-[620px] space-y-4 overflow-auto p-4 sm:p-5">
             <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-graphite">{question.statement}</div>
-            {materials ? (
-              <div>
-                <div className="label">Assessment data supplied to the agent</div>
-                <pre className="mono-block max-h-[320px] scroll-thin">{materials}</pre>
-              </div>
-            ) : null}
+            <MaterialList items={materialItems} />
             {question.desiredAnswer ? (
               <details className="border border-rule bg-paper">
                 <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">

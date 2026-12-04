@@ -22,12 +22,15 @@ import {
   type ConfigurationReferenceTurn,
   type ConfigurationTestCase,
   type HarnessLimits,
+  type MaterialItem,
+  type QuestionAssetRecord,
   type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
 import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
+import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 
 interface EditableField {
   key?: string;
@@ -88,7 +91,10 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   const [functionId, setFunctionId] = useState(question.functionId);
   const [type, setType] = useState<QuestionType>(question.type);
   const [statement, setStatement] = useState(question.statement);
-  const [materials, setMaterials] = useState(configuration?.materials ?? question.materials);
+  const [materialItems, setMaterialItems] = useState<MaterialItem[]>(
+    configuration?.materials ?? question.materials,
+  );
+  const [materialAssets, setMaterialAssets] = useState<QuestionAssetRecord[]>(question.materialAssets);
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
@@ -270,7 +276,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         tokenBudget: Math.max(1, Math.round(Number(tokenBudget) || 10000)),
         executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
       },
-      materials: type === "conversation" ? materials : "",
+      materials: type === "conversation" ? materialItems : [],
       testCases:
         type === "open_ended"
           ? testCases.map((testCase, index) => ({
@@ -298,7 +304,6 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
     functionId,
     type,
     statement,
-    materials: type === "conversation" ? materials : "",
     desiredAnswer,
     timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
     nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
@@ -592,21 +597,17 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
             />
           </div>
           {type === "conversation" ? (
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="materials">
-                Materials — supplied to the Agent Under Test
-              </label>
-              <p className="hint mb-1.5">
-                Conversation only. This is the background the agent receives with the statement; an Open-Ended Prompt gets
-                the selected Test Case input instead.
-              </p>
-              <textarea
-                id="materials"
-                className="textarea min-h-[160px] font-mono text-[12.5px]"
-                value={materials}
-                onChange={(event) => setMaterials(event.target.value)}
-              />
-            </div>
+            <MaterialsEditor
+              questionKey={question.key}
+              items={materialItems}
+              assets={materialAssets}
+              fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
+              systemPrompt={systemPrompt}
+              questionContext={statement}
+              onChange={setMaterialItems}
+              onAssetUploaded={(asset) => setMaterialAssets((current) => [...current, asset])}
+              onError={(text) => setMessage({ kind: "error", text })}
+            />
           ) : null}
           <div className="sm:col-span-2">
             <label className="label" htmlFor="desired">

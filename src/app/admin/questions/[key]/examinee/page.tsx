@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness, materialGate } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { agentMaterials, isMultiSelect } from "@/lib/examinee-view";
+import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib/examinee-view";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -18,7 +18,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
 
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
-  const materials = agentMaterials(question, readiness.material);
+  const materialItems = materialItemsOrFallback(examineeMaterials(question, organizationId), readiness.material);
   const multiSelect = isMultiSelect(question);
   // A Conversation preview runs its real harness, so an admin may preview even
   // while Validation is stale: only employees are gated by Ready.
@@ -94,7 +94,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
             desiredAnswer: question.desiredAnswer,
             timeLimitSeconds: question.timeLimitSeconds,
           }}
-            materials={materials}
+            materialItems={materialItems}
             preview
           />
         </>
@@ -109,7 +109,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
             timeLimitSeconds: question.timeLimitSeconds,
             options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
           }}
-          materials={materials}
+          materialItems={materialItems}
           multiSelect={multiSelect}
           preview
         />

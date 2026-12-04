@@ -35,7 +35,7 @@ export interface ConversationTurnView {
   modelId: string | null;
   createdAt: string;
   /** Tool calls recorded for this Turn (empty in the pilot: tools are Phase 4/5). */
-  toolCalls: { id?: string; name: string }[];
+  toolCalls: { id?: string; name: string; ok?: boolean; error?: string }[];
 }
 
 export type PendingTurnMode = "append" | "edit" | "regenerate";
@@ -129,7 +129,7 @@ function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
     agentDurationMs: turn.agentDurationMs,
     modelId: turn.modelId,
     createdAt: turn.createdAt,
-    toolCalls: [],
+    toolCalls: turn.toolCalls.map((call) => ({ ...call })),
   };
 }
 
@@ -150,10 +150,34 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
         tokensJson?: unknown;
         agentDurationMs?: unknown;
         modelId?: unknown;
+        toolsJson?: unknown;
         createdAt?: unknown;
       }
     | undefined;
   if (!raw || typeof raw.id !== "number") return null;
+  let toolCalls: { id?: string; name: string; ok?: boolean; error?: string }[] = [];
+  if (typeof raw.toolsJson === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw.toolsJson);
+      toolCalls = Array.isArray(parsed)
+        ? parsed.flatMap((entry) => {
+            if (typeof entry !== "object" || entry === null) return [];
+            const call = entry as Record<string, unknown>;
+            if (typeof call.name !== "string") return [];
+            return [
+              {
+                ...(typeof call.id === "string" ? { id: call.id } : {}),
+                name: call.name,
+                ...(typeof call.ok === "boolean" ? { ok: call.ok } : {}),
+                ...(typeof call.error === "string" ? { error: call.error } : {}),
+              },
+            ];
+          })
+        : [];
+    } catch {
+      toolCalls = [];
+    }
+  }
   let tokens: TokenUsage | null = null;
   if (typeof raw.tokensJson === "string") {
     try {
@@ -173,7 +197,7 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
     agentDurationMs: typeof raw.agentDurationMs === "number" ? raw.agentDurationMs : null,
     modelId: typeof raw.modelId === "string" ? raw.modelId : null,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
-    toolCalls: [],
+    toolCalls,
   };
 }
 
@@ -276,9 +300,14 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
     case "tool_call": {
       const turnId = activeTurnId(state);
       if (turnId === null || !state.turns[turnId]) return next;
-      const name = typeof event.payload.name === "string" ? event.payload.name : "tool";
+      // The engine records `{ turnId, call: { id, name, arguments } }`; a flat
+      // payload is tolerated for old events.
+      const raw = typeof event.payload.call === "object" && event.payload.call !== null
+        ? (event.payload.call as Record<string, unknown>)
+        : event.payload;
+      const name = typeof raw.name === "string" ? raw.name : "tool";
       const call = {
-        ...(typeof event.payload.id === "string" ? { id: event.payload.id } : {}),
+        ...(typeof raw.id === "string" ? { id: raw.id } : {}),
         name,
       };
       return {
@@ -289,9 +318,41 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
         },
       };
     }
-    case "artifact_added": {
+    case "tool_result": {
+      const turnId = activeTurnId(state);
+      if (turnId === null || !state.turns[turnId]) return next;
+      const raw = typeof event.payload.call === "object" && event.payload.call !== null
+        ? (event.payload.call as Record<string, unknown>)
+        : event.payload;
+      const ok = typeof raw.ok === "boolean" ? raw.ok : true;
+      const error = typeof raw.error === "string" ? raw.error : undefined;
+      const id = typeof raw.id === "string" ? raw.id : null;
+      const calls = state.turns[turnId].toolCalls;
+      const index = id === null ? -1 : calls.findIndex((call) => call.id === id);
+      const updated = calls.map((call, callIndex) =>
+        callIndex === index ? { ...call, ok, ...(error ? { error } : {}) } : call,
+      );
+      return {
+        ...next,
+        turns: {
+          ...state.turns,
+          [turnId]: { ...state.turns[turnId], toolCalls: index >= 0 ? updated : calls },
+        },
+      };
+    }
+    case "artifact_added":
+    case "artifact_created": {
       const artifact = event.payload.artifact as
-        | { id?: unknown; filename?: unknown; mimeType?: unknown; sizeBytes?: unknown; scanStatus?: unknown; createdAt?: unknown }
+        | {
+            id?: unknown;
+            kind?: unknown;
+            turnId?: unknown;
+            filename?: unknown;
+            mimeType?: unknown;
+            sizeBytes?: unknown;
+            scanStatus?: unknown;
+            createdAt?: unknown;
+          }
         | undefined;
       if (!artifact || typeof artifact.id !== "number") return next;
       if (state.artifacts.some((existing) => existing.id === artifact.id)) return next;
@@ -301,10 +362,15 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
           ...state.artifacts,
           {
             id: artifact.id,
+            kind: artifact.kind === "generated" ? "generated" : "submission",
+            turnId: typeof artifact.turnId === "number" ? artifact.turnId : null,
             filename: typeof artifact.filename === "string" ? artifact.filename : "artifact",
             mimeType: typeof artifact.mimeType === "string" ? artifact.mimeType : "application/octet-stream",
             sizeBytes: typeof artifact.sizeBytes === "number" ? artifact.sizeBytes : 0,
             scanStatus: artifact.scanStatus === "infected" || artifact.scanStatus === "error" ? artifact.scanStatus : "clean",
+            // Signed URLs are minted on the next Session read; the Event payload
+            // never contains a capability.
+            downloadUrl: null,
             createdAt: typeof artifact.createdAt === "string" ? artifact.createdAt : "",
           },
         ],
@@ -438,4 +504,15 @@ export function activeTranscript(state: ConversationTranscriptState): Conversati
 export function displacedTurnCount(state: ConversationTranscriptState): number {
   const active = new Set(state.activePathTurnIds);
   return Object.values(state.turns).filter((turn) => !active.has(turn.id)).length;
+}
+
+/**
+ * Every Turn the engine has recorded for this Session: the Active Path plus the
+ * Turns a branch displaced. This is the number the Turn-cap guardrail enforces
+ * (`turns.length` in `src/lib/engine/guardrails.ts`), so the header must show it
+ * rather than the visible transcript length; an Edit or Regenerate adds a
+ * recorded Turn without growing the Active Path.
+ */
+export function recordedTurnCount(state: ConversationTranscriptState): number {
+  return state.activePathTurnIds.length + displacedTurnCount(state);
 }

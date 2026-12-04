@@ -198,8 +198,10 @@ export interface QuestionRecord {
   title: string;
   type: QuestionType;
   statement: string;
-  /** Admin-authored materials supplied to the Agent Under Test. */
-  materials: string;
+  /** The Material Items the current (or pinned) configuration version resolves. */
+  materials: MaterialItem[];
+  /** The immutable Question Assets the resolved Material Items reference. */
+  materialAssets: QuestionAssetRecord[];
   desiredAnswer: string;
   timeLimitSeconds: number;
   nRuns: number;
@@ -356,6 +358,81 @@ export interface QuestionBudgets {
   executionBudgetMs: number;
 }
 
+/** The per-Material-Item channel choices (ADR-0028). */
+export interface MaterialDisclosure {
+  /** Render as text on the examinee's problem screen. */
+  shownToExaminee: boolean;
+  /** Expose the original file through a signed download link. */
+  downloadable: boolean;
+  /** Contribute to the rendered `{{materials}}` variable the Agent receives. */
+  inAgentContext: boolean;
+}
+
+/**
+ * One unit of a Conversation's Materials (ADR-0028): a text block or an uploaded
+ * Question Asset, with its own Disclosure. The id is stable within a
+ * configuration version so it can key the editor and participate in hashes.
+ */
+export interface MaterialItem {
+  id: string;
+  kind: "text" | "file";
+  title: string;
+  /** `kind: "text"`: the authored text body. */
+  text?: string;
+  /** `kind: "file"`: the immutable Question Asset this item references. */
+  assetId?: number;
+  disclosure: MaterialDisclosure;
+}
+
+/** One Material Item as a read model renders it (problem screen, Session read). */
+export interface MaterialView {
+  id: string;
+  title: string;
+  kind: "text" | "file";
+  text?: string;
+  filename?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  /** A short-lived signed URL, present only when the item is flagged downloadable. */
+  downloadUrl?: string;
+}
+
+/** Extraction provenance stored with a Question Asset (ADR-0029). */
+export interface QuestionAssetExtraction {
+  extractor: string;
+  extractorVersion: string;
+  format: string;
+  pageCount: number | null;
+  sheetCount: number | null;
+  characterCount: number;
+  originalCharacterCount: number;
+  truncated: boolean;
+  warnings: string[];
+  durationMs: number;
+}
+
+/**
+ * An immutable, content-addressed file owned by a Question's configuration
+ * (ADR-0028). Assets are never edited: a replacement is a new asset, so old
+ * configuration versions, rollbacks and Session evidence stay truthful.
+ */
+export interface QuestionAssetRecord {
+  id: number;
+  organizationId: number;
+  questionId: number;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  scanStatus: "clean" | "infected" | "error";
+  extractedText: string | null;
+  extraction: QuestionAssetExtraction | null;
+  createdByUserId: number | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
 /**
  * The database-backed per-Question instrument configuration (ADR-0026).
  *
@@ -367,8 +444,12 @@ export interface QuestionConfigurationDocument {
   harness: HarnessProfile;
   agent: AgentIdentity;
   budgets: QuestionBudgets;
-  /** Conversation only: the background the Agent Under Test receives. */
-  materials: string;
+  /**
+   * Conversation only: the ordered Material Items shown to the examinee and/or
+   * supplied to the Agent Under Test (ADR-0028). Open-Ended and Multiple Choice
+   * resolve to an empty list.
+   */
+  materials: MaterialItem[];
   /** Open-Ended only: the scenarios Validation replays. */
   testCases: ConfigurationTestCase[];
   /** Conversation only: the ordered replay that gates Ready. */
@@ -379,7 +460,6 @@ export interface QuestionConfigurationDocument {
 export interface QuestionInstrumentShell {
   type: QuestionType;
   statement: string;
-  materials: string;
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;

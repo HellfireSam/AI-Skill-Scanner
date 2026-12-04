@@ -27,6 +27,8 @@ interface ForbiddenPattern {
   pattern: RegExp;
   label: string;
   detail: string;
+  /** Optional path scope: only files whose relative path matches are checked. */
+  scope?: RegExp;
 }
 
 const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
@@ -75,6 +77,28 @@ const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
     label: "local-disk artifact storage",
     detail: "Artifacts belong behind the ObjectStorage port, not local disk.",
   },
+  // G6 extension for Phase 4 Files Out/skills (ADR-0032): the document builders
+  // and the Tool loop must never execute arbitrary code, spawn a process or open
+  // a sandbox. The judge worker legitimately spawns Python, so the scope is the
+  // file/tool path only.
+  {
+    pattern: /node:child_process|from\s+["'`]child_process["'`]|require\s*\(\s*["'`]child_process["'`]/,
+    label: "process spawn in the file/tool path",
+    detail: "Document builders and Tool handlers are deterministic in-process code; no child process may run.",
+    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$|^src\/lib\/extraction\//,
+  },
+  {
+    pattern: /node:vm\b|node:worker_threads|new\s+Worker\s*\(/,
+    label: "sandbox/worker execution in the file/tool path",
+    detail: "The pilot has no code-execution sandbox (ADR-0016); Tool handlers stay in-process.",
+    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
+  },
+  {
+    pattern: /\bexecSync\s*\(|\bspawnSync\s*\(|\bexecFileSync\s*\(/,
+    label: "synchronous process execution in the file/tool path",
+    detail: "No Tool or document-builder path may spawn a process.",
+    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
+  },
 ];
 
 /** Deleted files/directories that must never reappear in the runtime tree. */
@@ -119,6 +143,7 @@ export function scanLegacy(root: string): LegacyViolation[] {
       const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
       for (const [index, text] of lines.entries()) {
         for (const forbidden of FORBIDDEN_PATTERNS) {
+          if (forbidden.scope && !forbidden.scope.test(relative)) continue;
           if (!forbidden.pattern.test(text)) continue;
           violations.push({ file: relative, line: index + 1, label: forbidden.label, detail: forbidden.detail });
         }

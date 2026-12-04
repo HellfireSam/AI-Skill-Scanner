@@ -11,7 +11,8 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
-| **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15) |
+| **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
+| **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; later files-in/out, vision and seed/fixture compatibility. | **Built for Materials/Assets/pinning** — `test:materials` (#34); Files Out is covered by `test:tools` (#33); files-in/vision extend it in #35 |
 
 ## G1 — unit baseline
 
@@ -508,6 +509,46 @@ with a waiting adapter and with a synchronous adapter that overruns the budget);
 port never calls `fetch`. The suite is wired into CI and needs no provider key, network, database
 or Python.
 
+## Materials, Question Assets and Session pinning (G7)
+
+```bash
+npm run test:materials
+```
+
+Real Postgres, in-memory object storage and the deterministic scanner; no provider
+key, network, Python or token spend. Proves the Material Item contract (ordered
+items, three Disclosure channels, per-type normalisation, order/content/disclosure
+hash participation); the seeded Conversation's migration to one text item with a
+byte-identical rendered `{{materials}}` and a still-Ready certificate; the admin
+upload route's authentication, CSRF, role, `FILE_CAPABILITIES_ENABLED` flag,
+validation, scan-before-record (including EICAR), extraction (including the
+needs-OCR rejection) and content-addressed immutable Asset row; short-lived signed
+downloads with the resource-type discriminator and the clean-scan rule; the
+workbench save workflow (file items, missing-Asset rejection, Ready invalidation
+whose reason prints both material hashes, rollback); the problem-screen derivation;
+and Session configuration pinning — a Turn after a mid-Session edit still runs the
+pinned Materials, the Session read model renders those same pinned items (so a
+resumed problem screen cannot disagree with the Agent), and the Evidence Plate
+prints the pinned version, hashes and items.
+
+## Files Out (document builders and the Tool loop)
+
+```bash
+npm run test:tools
+```
+
+Offline: a local OpenAI-compatible stub on `127.0.0.1` stands in for the provider
+(no public network, key or token spend), plus real Postgres for the engine. Proves
+the shared document Tool schema; that the same arguments always produce the same
+DOCX/XLSX/CSV/Markdown bytes and that the generated Office files parse back through
+the extraction port; that `create_document` is offered only when the Files Out
+Capability and the Model's declared tools both allow it and is absent otherwise;
+that a generated file becomes a generated-kind Artifact through an
+`artifact_created` Event with `tool_call`/`tool_result` Events, the Turn's Tool-call
+provenance, a signed download and G3 rebuild coverage; that Tool failures are
+recorded as failed results and fed back to the model; and that the Harness step
+limit blocks the Turn with a recorded `tool_step_limit` verdict.
+
 ## Auth and tenancy seam
 
 ```bash
@@ -714,7 +755,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
       → G2 test:parity → test:config → test:provider → test:extraction
-      → G5 test:acceptance-fixtures
+      → test:materials → test:tools → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics

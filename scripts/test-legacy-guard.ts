@@ -59,6 +59,11 @@ function main(): void {
     );
     writeFile(fixtureRoot, "workers/judge/main.py", "PROTOCOL_VERSION = 1\n");
     writeFile(fixtureRoot, "workers/judge/call.ts", "const request = { protocolVersion: 1 };\n");
+    // G6 extension (ADR-0032): the file/Tool path must not spawn a process or
+    // open a sandbox. The judge worker's legitimate Python spawn is out of scope.
+    writeFile(fixtureRoot, "src/lib/tools/spawn.ts", 'import { exec } from "node:child_process";\nexport {};\n');
+    writeFile(fixtureRoot, "src/lib/tools/vm.ts", 'const worker = new Worker("x");\nexport {};\n');
+    writeFile(fixtureRoot, "src/lib/tools/sync.ts", 'import { execSync } from "node:child_process";\nexecSync("echo x");\n');
 
     const violations = scanLegacy(fixtureRoot);
     const labels = new Set(violations.map((violation) => violation.label));
@@ -75,6 +80,9 @@ function main(): void {
       ["SQLite persistence", "the guard catches a node:sqlite import"],
       ["judge protocol v1 constant", "the guard catches a protocol-v1 Python constant"],
       ["judge protocol v1 call", "the guard catches a protocol-v1 request"],
+      ["process spawn in the file/tool path", "the guard catches a child process in the Tool path"],
+      ["sandbox/worker execution in the file/tool path", "the guard catches a worker/sandbox in the Tool path"],
+      ["synchronous process execution in the file/tool path", "the guard catches synchronous process execution"],
     ];
     for (const [label, message] of expectedLabels) {
       assert(labels.has(label), message);

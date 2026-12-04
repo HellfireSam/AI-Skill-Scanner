@@ -9,12 +9,15 @@ import { requestJson } from "@/lib/client-http";
 import {
   activeTranscript,
   displacedTurnCount,
+  recordedTurnCount,
   initialTranscriptState,
   reduceTranscript,
   type PendingTurnMode,
   type TranscriptEvent,
 } from "@/lib/conversation-transcript";
 import type { SessionEvent, SessionState } from "@/lib/engine/types";
+import type { ExamineeMaterialItem } from "@/lib/examinee-view";
+import { MaterialList } from "./MaterialList";
 
 interface ClientConversationQuestion {
   key: string;
@@ -26,7 +29,7 @@ interface ClientConversationQuestion {
 
 interface Props {
   question: ClientConversationQuestion;
-  materials: string | null;
+  materialItems: ExamineeMaterialItem[];
   /** Preview runs are flagged in the header and never become Attempts. */
   preview?: boolean;
   /**
@@ -67,7 +70,7 @@ function formatClock(seconds: number): string {
 
 export function ConversationRunner({
   question,
-  materials,
+  materialItems,
   preview = false,
   resumeSessionId = null,
   homeHref,
@@ -93,6 +96,7 @@ export function ConversationRunner({
   const canCompose = state.sessionId !== null && state.status === "active" && !streaming && remainingSeconds > 0;
   const branching = state.capabilities.branching;
   const displaced = displacedTurnCount(state);
+  const recordedTurns = recordedTurnCount(state);
 
   const loadSession = useCallback(
     async (sessionId: number): Promise<SessionState> => {
@@ -321,8 +325,8 @@ export function ConversationRunner({
           />
           <MeasureCell
             label="Turn"
-            value={`${transcript.length} / ${state.maxTurns}`}
-            hint="Turn cap comes from the Standard harness."
+            value={`${recordedTurns} / ${state.maxTurns}`}
+            hint="Every recorded Turn counts, including Turns displaced by a branch. Cap from the Standard harness."
           />
           <MeasureCell label="Connection" value={state.connection} hint={`Event ${state.lastEventSeq} · resumable`} />
         </MeasureStrip>
@@ -333,9 +337,7 @@ export function ConversationRunner({
               <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
                 {question.statement}
               </p>
-              {materials ? (
-                <pre className="mono-block mt-2 max-h-[260px] scroll-thin whitespace-pre-wrap">{materials}</pre>
-              ) : null}
+              <MaterialList items={materialItems} compact />
               {question.desiredAnswer ? (
                 <details className="mt-2 border border-rule bg-paper">
                   <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
@@ -479,6 +481,7 @@ export function ConversationRunner({
                                   className="pl-4 font-mono text-[11px] text-muted"
                                 >
                                   TOOL · {call.name}
+                                  {call.ok === false ? ` · failed${call.error ? `: ${call.error}` : ""}` : call.ok === true ? " · ok" : ""}
                                 </div>
                               ))}
                             </div>
@@ -514,9 +517,20 @@ export function ConversationRunner({
                     </div>
                     <div className="mt-1.5 space-y-1">
                       {state.artifacts.map((artifact) => (
-                        <div key={artifact.id} className="pl-4 font-mono text-[11px] text-muted">
-                          ARTIFACT · {artifact.filename} · {artifact.mimeType} ·{" "}
-                          {artifact.sizeBytes.toLocaleString()} B · {artifact.scanStatus}
+                        <div
+                          key={artifact.id}
+                          className="flex flex-wrap items-center justify-between gap-2 pl-4 font-mono text-[11px] text-muted"
+                        >
+                          <span>
+                            {artifact.kind === "generated" ? "GENERATED" : "ARTIFACT"} · {artifact.filename} ·{" "}
+                            {artifact.mimeType} · {artifact.sizeBytes.toLocaleString()} B · {artifact.scanStatus}
+                            {artifact.turnId !== null ? ` · Turn ${artifact.turnId}` : ""}
+                          </span>
+                          {artifact.downloadUrl ? (
+                            <a className="text-measure underline decoration-measure/40 underline-offset-2" href={artifact.downloadUrl}>
+                              Download
+                            </a>
+                          ) : null}
                         </div>
                       ))}
                     </div>

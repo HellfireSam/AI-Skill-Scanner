@@ -1,0 +1,38 @@
+# ADR-0028: Disclosed Material Items, immutable Question Assets and pinned Sessions
+
+**Status:** accepted (Phase 4, ticket #34)
+**Complements:** ADR-0021 (uploads, scanning and signed downloads), ADR-0026 (database-owned configuration), ADR-0029 (document extraction), ADR-0030 (Provider/Model catalog), ADR-0031 (file capability enforcement, reserved for #35).
+
+## Context
+
+A Conversation's Materials were one plain-text value stored twice — on the `questions` row and inside the configuration document — and the examinee screen and the Agent could read different copies. An operator could not attach a document to a problem statement, choose whether a given piece of background was visible to the examinee, downloadable, or fed to the Agent, and a Session did not pin its configuration: an edit made mid-conversation changed the context the Agent received. Phase 4 needs Materials to become a first-class, disclosed, ordered instrument input without breaking the byte-identical replay of existing text-only Questions, and it needs every stored Session to stay explainable after later edits.
+
+## Decision
+
+**Materials are an ordered list of Material Items.** `QuestionConfigurationDocument.materials` is `MaterialItem[]`:
+
+```
+MaterialItem = { id, kind: "text" | "file", title, text?, assetId?, disclosure: { shownToExaminee, downloadable, inAgentContext } }
+```
+
+Materials apply to Conversation Questions only; Open-Ended and Multiple Choice documents resolve to `[]`. The id is stable inside a configuration version, the order is authored and significant, and the three Disclosure channels are independent. `src/lib/question-configuration.ts` owns normalisation and validation; `src/lib/material-items.ts` is the client-safe renderer shared by the engine, the console and the problem screen. `{{materials}}` is exactly the `inAgentContext` items in order: a text item contributes its body, a file item its extracted text under a `--- File: name (mime) ---` header with the extraction's page/sheet markers. An existing single Materials string migrates to one text item flagged visible/in-context, so a text-only Question renders byte-identically (proven by `test:acceptance-fixtures`, whose recorded requests still replay).
+
+**File items reference immutable Question Assets.** A new `question_assets` table holds the Organization- and Question-scoped, content-addressed record: storage key, filename, MIME type, size, SHA-256 content hash, scan status, extracted text, extraction provenance and creator. Assets are never edited; a replacement is a new row, so configuration versions, rollback and Session evidence always resolve the exact bytes they referenced. The admin upload route (`POST /api/admin/questions/<key>/materials/assets`) reuses the existing authentication, Admin role, CSRF, rate-limit, upload validation and scan-before-record contract, then extracts through the extraction port (ADR-0029) before recording. Documents only in this slice; image Material Items need the native image request build that lands with Files In (#35). Downloads use the existing app-signed short-lived URL scheme with a **resource-type discriminator** in the HMAC payload, so an Artifact signature cannot verify for a Question Asset with the same numeric id; the download route also enforces the clean-scan rule.
+
+**One source of truth.** `questions.materials` is backfilled into the configuration document by migration `0013` and dropped; the question-input/PATCH contract rejects a `materials` field instead of silently ignoring it. The workbench's Materials editor adds/edits/reorders/removes items, toggles each channel, uploads files immediately and previews the rendered system prompt. The problem screen renders text items as reading plates and file items as filename/MIME/size rows with a signed link when downloadable. The workbench read model carries the items, the Assets and the rendered Agent materials.
+
+**Hashes and Ready.** Material items, their text, their file content hashes and their Disclosure flags enter the configuration and material hashes (order included), so adding, reordering, retitling or re-disclosing an item drops Ready. The Ready reason prints the old and current short material/config hashes. The extractor version is provenance only: an extractor upgrade does not by itself invalidate a certificate.
+
+**Sessions pin their configuration version.** Every Turn, finish, upload and evidence read resolves the Question at the Session's pinned configuration version (`getQuestionAtConfigurationVersion`), not the latest. A mid-flight edit therefore cannot change the Materials, Harness Profile or Capabilities the Agent sees, and the Evidence Plate prints the pinned version, hashes and the Material Items the Session saw. Sessions that predate pinning fall back to the latest version.
+
+**The file pipeline has a deployment flag.** `FILE_CAPABILITIES_ENABLED` gates creating file Material Items and accepting Material uploads; it defaults on outside production and off in production until operations sign off. The per-Question Capabilities remain the real enablement, and the flag affects new saves/uploads only, never an in-flight Session.
+
+**Retention is untouched.** Uploads happen immediately and abandoned draft Assets are tolerated; there is no deletion, retention window or object lifecycle in this batch (ADR-0018).
+
+## Consequences
+
+- `test:materials` (the G7 file-pipeline gate for this slice) proves the contract, migration, upload/download security (including the signature discriminator and clean-scan rule), Ready invalidation, the problem-screen derivation and configuration pinning, offline against real Postgres.
+- The seeded material and committed provider fixtures stay byte-identical; a text-only Question's rendered prompt is unchanged.
+- A file Material Item's content hash is what enters Ready, so swapping the bytes behind an id is impossible by construction — assets are immutable and referenced, not copied into the document.
+- The upload route is admin-only and operator-flagged like the rest of the console; images and file-bearing examinee Turns remain out of scope until #35.
+- Exactly-once extraction is a property of this upload path: extraction runs when the file is uploaded, and saving a configuration never depends on a third-party call.

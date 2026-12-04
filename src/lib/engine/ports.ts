@@ -9,7 +9,7 @@
  */
 
 import type { AgentRunResult } from "../harness";
-import type { Provider } from "../provider";
+import type { Provider, ProviderTool, ToolExecutor } from "../provider";
 import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
 import type { JudgeJobData } from "../queue/judge";
@@ -45,6 +45,10 @@ export interface ConversationAgentRunnerArgs {
    * it unset and the adapter is created from configuration.
    */
   provider?: Provider;
+  /** Built-in Tools offered to the model for this Turn (Files Out). */
+  tools?: ProviderTool[];
+  executeTool?: ToolExecutor;
+  maxSteps?: number;
 }
 
 /**

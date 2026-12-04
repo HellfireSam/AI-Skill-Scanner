@@ -16,6 +16,7 @@ import {
   getQuestionByKey,
   getPreviousValidationAtFingerprint,
   listQuestionConfigurations,
+  MaterialAssetError,
   updateQuestion,
   type ConfigurationActor,
   type QuestionWriteInput,
@@ -23,13 +24,14 @@ import {
 import { checkReadiness } from "./readiness";
 import { ProviderCatalogError } from "./provider/catalog";
 import { referenceDrift, referenceScoreOfValidation } from "./validation-report";
-import {
-  defaultConfigurationFor,
-  normaliseQuestionConfiguration,
-} from "./question-configuration";
+import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
+import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
+import { isFileCapabilitiesEnabled } from "./feature-flags";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
+  MaterialItem,
+  QuestionAssetRecord,
   QuestionConfigurationDocument,
   QuestionRecord,
   ValidationRecord,
@@ -51,6 +53,16 @@ export interface SaveConfigurationInput {
   shell: ConfigurationShellInput;
   /** Raw document from the browser; normalised and validated here. */
   configuration: unknown;
+}
+
+/**
+ * The seed's single Materials string as one text Material Item (ADR-0028). The
+ * text is preserved exactly so a migrated Question renders (and replays) the same
+ * `{{materials}}` value.
+ */
+function conversationMaterials(materials: string, material: DeveloperMaterial): MaterialItem[] {
+  const text = materials.trim() !== "" ? materials : (material.manifest.testCases[0]?.input ?? "");
+  return materialItemsFromLegacyText(text, "material-1");
 }
 
 /**
@@ -82,8 +94,7 @@ export function configurationFromDeveloperMaterial(
       tokenBudget: material.manifest.tokenBudget,
       executionBudgetMs: material.manifest.executionBudgetMs,
     },
-    materials:
-      type === "conversation" ? question.materials.trim() || material.manifest.testCases[0]?.input || "" : "",
+    materials: type === "conversation" ? conversationMaterials(question.materials, material) : [],
     testCases:
       type === "open_ended"
         ? material.manifest.testCases.map((testCase, index) => ({
@@ -129,6 +140,12 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
+    throw new ConfigurationSaveError(
+      "INVALID_CONFIGURATION",
+      "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED).",
+    );
+  }
   try {
     return await updateQuestion(
       organizationId,
@@ -142,7 +159,7 @@ export async function saveQuestionConfiguration(
   } catch (error) {
     // A Capability/Model mismatch (ADR-0030) is an invalid configuration, not a
     // server fault: the workbench prints the catalog's explanation.
-    if (error instanceof ProviderCatalogError) {
+    if (error instanceof ProviderCatalogError || error instanceof MaterialAssetError) {
       throw new ConfigurationSaveError("INVALID_CONFIGURATION", error.message);
     }
     throw error;
@@ -190,7 +207,7 @@ export async function rollbackQuestionConfiguration(
     );
     return restored;
   } catch (error) {
-    if (error instanceof ProviderCatalogError) {
+    if (error instanceof ProviderCatalogError || error instanceof MaterialAssetError) {
       throw new ConfigurationSaveError("INVALID_CONFIGURATION", error.message);
     }
     throw error;
@@ -226,7 +243,14 @@ export interface ConfigurationWorkbench {
     functionId: number;
     functionName: string;
     statement: string;
-    materials: string;
+    /** The Material Items the current configuration version resolves (ADR-0028). */
+    materials: MaterialItem[];
+    /** The immutable Question Assets the Material Items reference. */
+    materialAssets: QuestionAssetRecord[];
+    /** The exact `{{materials}}` text the Agent Under Test will receive. */
+    agentMaterials: string;
+    /** Whether file Material uploads/saves are enabled for this deployment. */
+    fileCapabilitiesEnabled: boolean;
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
@@ -274,6 +298,12 @@ export async function buildConfigurationWorkbench(
       functionName: question.functionName,
       statement: question.statement,
       materials: question.materials,
+      materialAssets: question.materialAssets,
+      agentMaterials: agentMaterialText(
+        question.configuration?.materials ?? [],
+        question.materialAssets,
+      ),
+      fileCapabilitiesEnabled: isFileCapabilitiesEnabled(),
       desiredAnswer: question.desiredAnswer,
       timeLimitSeconds: question.timeLimitSeconds,
       nRuns: question.nRuns,

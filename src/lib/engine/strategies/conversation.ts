@@ -4,10 +4,12 @@
  *
  * The engine owns the tree (parent links, active path, displaced branches) and
  * the Submission; the strategy owns the Agent Under Test call: it replays the
- * active path as chat history and asks the provider for the next reply. The
- * pilot has no tools or files-in, so a Turn is exactly one model call.
+ * active path as chat history and asks the provider for the next reply. When the
+ * Files Out Capability is enabled and the Model declares tools, one Turn may make
+ * several bounded model calls through the adapter's Tool loop (ADR-0032).
  */
 
+import { AgentRunError } from "../../harness";
 import { SessionEngineError } from "../types";
 import type { QuestionStrategy } from "./types";
 
@@ -46,7 +48,7 @@ export const conversationStrategy: QuestionStrategy = {
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },
-  async handleUserTurn({ question, material, input, activePath, turns, conversationRunner }) {
+  async handleUserTurn({ question, material, input, activePath, turns, conversationRunner, tools, executeTool, maxSteps }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
     }
@@ -68,9 +70,15 @@ export const conversationStrategy: QuestionStrategy = {
         material,
         messages: conversationMessages(activePath, text),
         turnIndex: turns.length,
+        ...(tools && tools.length > 0 ? { tools } : {}),
+        ...(executeTool ? { executeTool } : {}),
+        ...(maxSteps !== undefined ? { maxSteps } : {}),
       });
     } catch (error) {
       if (error instanceof SessionEngineError) throw error;
+      if (error instanceof AgentRunError && error.code === "step_limit") {
+        throw new SessionEngineError("GUARDRAIL_BLOCKED", error.message, { rule: "tool_step_limit" });
+      }
       throw new SessionEngineError("AGENT_FAILED", `The Agent Under Test failed: ${(error as Error).message}`);
     }
     return {
@@ -85,6 +93,8 @@ export const conversationStrategy: QuestionStrategy = {
           model: run.model,
         },
       ],
+      ...(run.toolCalls && run.toolCalls.length > 0 ? { toolCalls: run.toolCalls } : {}),
+      ...(run.steps !== undefined ? { steps: run.steps } : {}),
     };
   },
   async finalize({ activePath }) {

@@ -9,7 +9,7 @@
  * server-rendered plate share one shape.
  */
 
-import type { EvaluationResult, QuestionType } from "../types";
+import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType } from "../types";
 import type {
   ConversationEvidence,
   RecordedGuardrailVerdict,
@@ -52,6 +52,10 @@ export interface SessionEvidence {
   modelId: string | null;
   configurationVersion: number | null;
   harnessHash: string | null;
+  /** The Material Items the Session's pinned configuration version saw (ADR-0028). */
+  materials: MaterialItem[];
+  /** The immutable Question Assets those Material Items reference. */
+  materialAssets: QuestionAssetRecord[];
   effectivePrompt: string | null;
   liveTestCaseId: string | null;
   startedAt: string;
@@ -168,6 +172,9 @@ export function buildSessionEvidence(args: {
   employee: EvidenceEmployee | null;
   /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
   conversation: ConversationEvidence | null;
+  /** The pinned configuration version's Materials, resolved by the loader. */
+  materials?: MaterialItem[];
+  materialAssets?: QuestionAssetRecord[];
 }): SessionEvidence {
   const { session, events, functionName, employee, conversation } = args;
   const preview = session.origin === "preview";
@@ -188,6 +195,8 @@ export function buildSessionEvidence(args: {
     modelId: session.modelId,
     configurationVersion: session.configurationVersion,
     harnessHash: session.harnessHash,
+    materials: args.materials ?? [],
+    materialAssets: args.materialAssets ?? [],
     effectivePrompt: session.effectivePrompt,
     liveTestCaseId: session.liveTestCaseId,
     startedAt: session.startedAt,

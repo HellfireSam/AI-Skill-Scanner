@@ -32,9 +32,8 @@ interface Props {
   onFinished: (session: SessionState) => void;
 }
 
-interface ArtifactView extends SessionArtifactState {
-  downloadUrl?: string;
-}
+/** A Session Artifact plus the signed URL the listing/upload response mints. */
+type ArtifactView = SessionArtifactState;
 
 /** The upload route returns the Artifact metadata plus a signed download URL. */
 type UploadedArtifact = Pick<ArtifactView, "id" | "filename" | "mimeType" | "sizeBytes"> & { downloadUrl: string };
@@ -154,6 +153,8 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
               ...without,
               {
                 id: uploaded.id,
+                kind: "submission",
+                turnId: null,
                 filename: uploaded.filename,
                 mimeType: uploaded.mimeType,
                 sizeBytes: uploaded.sizeBytes,

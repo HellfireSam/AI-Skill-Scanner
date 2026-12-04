@@ -15,6 +15,8 @@ import path from "node:path";
 import { zipSync, strToU8 } from "fflate";
 
 const OUT_DIR = path.join(process.cwd(), "data", "extraction-fixtures");
+/** A fixed in-range zip mtime keeps the committed fixtures byte-reproducible. */
+const FIXED_ZIP_MTIME = Date.UTC(2000, 0, 1);
 
 // ---------------------------------------------------------------------------
 // PDF
@@ -131,7 +133,7 @@ function makeDocx(paragraphs: string[]): Uint8Array {
       "_rels/.rels": strToU8(DOCX_RELS),
       "word/document.xml": strToU8(documentXml),
     },
-    { mtime: 0 },
+    { mtime: FIXED_ZIP_MTIME },
   );
 }
 
@@ -223,7 +225,7 @@ function makeXlsx(sheets: SheetFixture[]): Uint8Array {
   sheetXml.forEach((xml, index) => {
     files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(xml);
   });
-  return zipSync(files, { mtime: 0 });
+  return zipSync(files, { mtime: FIXED_ZIP_MTIME });
 }
 
 // ---------------------------------------------------------------------------

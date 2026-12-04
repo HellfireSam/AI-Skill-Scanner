@@ -91,6 +91,16 @@ jobs:
       - name: Document extraction tests
         run: npm run test:extraction
 
+      # G7: Materials, Question Assets, disclosed downloads and Session pinning
+      # (real Postgres, in-memory storage, deterministic scanner).
+      - name: Materials, Assets and pinning tests (G7)
+        run: npm run test:materials
+
+      # Files Out: deterministic document builders and the bounded Tool loop
+      # against a local OpenAI-compatible stub (no network, key or token spend).
+      - name: Files Out Tool loop tests
+        run: npm run test:tools
+
       # G5 contract: the committed acceptance provider fixtures still cover every
       # Turn the Playwright journey makes (offline, no stack needed).
       - name: G5 acceptance fixture contract test

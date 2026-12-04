@@ -229,6 +229,8 @@ export function artifactRowToSnapshot(row: ArtifactRow): ArtifactSnapshot {
     questionId: row.questionId,
     employeeId: row.employeeId,
     kind: row.kind as ArtifactSnapshot["kind"],
+    turnId: row.turnId,
+    toolCallId: row.toolCallId,
     filename: row.filename,
     mimeType: row.mimeType,
     sizeBytes: row.sizeBytes,

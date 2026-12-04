@@ -13,6 +13,11 @@ import {
   type ValidationRecord,
 } from "./types";
 
+/** The first 8 characters of a hash, enough to compare in a Ready reason. */
+function shortHash(hash: string | null | undefined): string {
+  return hash === null || hash === undefined || hash === "" ? "—" : hash.slice(0, 8);
+}
+
 export type MaterialGate =
   | { ok: true; reason: string; material: DeveloperMaterial }
   | { ok: false; reason: string; material: DeveloperMaterial | null };
@@ -182,7 +187,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
   if (validation.materialHash !== material.materialHash) {
     return {
       status: "not_ready",
-      reason: "Needs revalidation — the configured material changed since the last validation.",
+      reason: `Needs revalidation — the configured material changed (certificate ${shortHash(validation.materialHash)}, current ${shortHash(material.materialHash)}).`,
       material,
       validation,
     };
@@ -190,7 +195,7 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
   if (validation.configHash !== question.configHash) {
     return {
       status: "not_ready",
-      reason: "Needs revalidation — the question configuration changed since the last validation.",
+      reason: `Needs revalidation — the question configuration changed (certificate ${shortHash(validation.configHash)}, current ${shortHash(question.configHash)}).`,
       material,
       validation,
     };

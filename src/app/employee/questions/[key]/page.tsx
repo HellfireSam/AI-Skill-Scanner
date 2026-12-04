@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
-import { agentMaterials, isMultiSelect } from "@/lib/examinee-view";
+import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib/examinee-view";
 import { getEmployeeQuestionAccess } from "@/lib/employee-workspace";
+import { getSession } from "@/lib/engine";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { PageHeader, Stamp, TypeMark } from "@/components/ui";
 
@@ -52,7 +53,11 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
     );
   }
 
-  const materials = agentMaterials(question, readiness.material);
+  // A resumed Session renders the pinned configuration version's Materials, not
+  // the latest edit: the screen and the Agent must never disagree (ADR-0028).
+  const materialItems = activeSession
+    ? (await getSession(identity.organizationId, activeSession.sessionId)).materials
+    : materialItemsOrFallback(examineeMaterials(question, identity.organizationId), readiness.material);
   const multiSelect = isMultiSelect(question);
   const attemptNumber = attemptsUsed + 1;
 
@@ -111,7 +116,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
               desiredAnswer: question.desiredAnswer,
               timeLimitSeconds: question.timeLimitSeconds,
             }}
-            materials={materials}
+            materialItems={materialItems}
             resumeSessionId={activeSession?.sessionId ?? null}
             homeHref="/employee"
           />
@@ -126,7 +131,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
               timeLimitSeconds: question.timeLimitSeconds,
               options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
             }}
-            materials={materials}
+            materialItems={materialItems}
             multiSelect={multiSelect}
             resumeSession={
               activeSession

@@ -13,6 +13,7 @@
  */
 
 import { sha256, stableStringify } from "./hash";
+import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText, materialItemsFromLegacyText } from "./material-items";
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import {
   HARNESS_LIMIT_DEFAULTS,
@@ -24,7 +25,10 @@ import {
   type HarnessLimits,
   type HarnessModel,
   type HarnessProfile,
+  type MaterialDisclosure,
+  type MaterialItem,
   type McOption,
+  type QuestionAssetRecord,
   type QuestionCapabilities,
   type QuestionConfigurationDocument,
   type QuestionConfigurationSnapshot,
@@ -101,7 +105,7 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
           : "The agent that executes the examinee's prompt.",
     },
     budgets: { tokenBudget: DEFAULT_TOKEN_BUDGET, executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
-    materials: "",
+    materials: [],
     testCases: [],
     referenceConversation: null,
   };
@@ -269,6 +273,79 @@ function normaliseTestCases(raw: unknown): ConfigurationTestCase[] {
   return cases;
 }
 
+function booleanValue(value: unknown, label: string, fallback: boolean): boolean {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== "boolean") throw new Error(`${label} must be true or false.`);
+  return value;
+}
+
+function normaliseDisclosure(raw: unknown, label: string): MaterialDisclosure {
+  if (raw === undefined || raw === null) return { ...DEFAULT_MATERIAL_DISCLOSURE };
+  if (!isPlainObject(raw)) throw new Error(`${label} must be an object with the three Disclosure flags.`);
+  return {
+    shownToExaminee: booleanValue(raw.shownToExaminee, `${label} shown-to-examinee`, DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee),
+    downloadable: booleanValue(raw.downloadable, `${label} downloadable`, DEFAULT_MATERIAL_DISCLOSURE.downloadable),
+    inAgentContext: booleanValue(raw.inAgentContext, `${label} in-agent-context`, DEFAULT_MATERIAL_DISCLOSURE.inAgentContext),
+  };
+}
+
+/**
+ * Validates the ordered Material Items (ADR-0028). Materials apply to Conversation
+ * Questions only; an Open-Ended or Multiple Choice document resolves to an empty
+ * list rather than carrying unreachable content.
+ */
+export function normaliseMaterialItems(raw: unknown, type: QuestionType): MaterialItem[] {
+  if (raw === undefined || raw === null) return [];
+  if (type !== "conversation") {
+    if (Array.isArray(raw) && raw.length > 0) throw new Error("Materials apply to Conversation Questions only.");
+    return [];
+  }
+  if (!Array.isArray(raw)) throw new Error("Materials must be an ordered array of Material Items.");
+  const ids = new Set<string>();
+  return raw.map((entry, index) => {
+    const label = `Material Item ${index + 1}`;
+    if (!isPlainObject(entry)) throw new Error(`${label} must be an object.`);
+    const id = (typeof entry.id === "string" ? entry.id : "").trim() || `material-${index + 1}`;
+    if (ids.has(id)) throw new Error(`Material Item ids must be unique ("${id}" is repeated).`);
+    ids.add(id);
+    const title = stringValue(entry.title, `${label} title`).trim();
+    if (entry.kind !== "text" && entry.kind !== "file") {
+      throw new Error(`${label} kind must be "text" or "file".`);
+    }
+    const disclosure = normaliseDisclosure(entry.disclosure, label);
+    if (entry.kind === "text") {
+      const text = typeof entry.text === "string" ? entry.text : "";
+      if (text.trim() === "") throw new Error(`${label} (text) needs a text body.`);
+      // Keep the authored body byte-for-byte (including surrounding whitespace):
+      // a migrated Question must render exactly what it rendered before ADR-0028.
+      return { id, kind: "text" as const, title, text, disclosure };
+    }
+    const assetId = Number(entry.assetId);
+    if (!Number.isInteger(assetId) || assetId <= 0) {
+      throw new Error(`${label} (file) needs a Question Asset id.`);
+    }
+    return { id, kind: "file" as const, title, assetId, disclosure };
+  });
+}
+
+/**
+ * Converts a pre-ADR-0028 configuration snapshot's single Materials string into a
+ * Material Item list. Used by the migration and as a defensive upgrade for old
+ * snapshots read back during rollout.
+ */
+export function upgradeLegacyMaterials(
+  configuration: QuestionConfigurationDocument,
+  type: QuestionType,
+): QuestionConfigurationDocument {
+  if (type !== "conversation") return { ...configuration, materials: [] };
+  const legacy = configuration.materials as unknown;
+  if (Array.isArray(legacy)) return configuration;
+  return {
+    ...configuration,
+    materials: materialItemsFromLegacyText(typeof legacy === "string" ? legacy : ""),
+  };
+}
+
 function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceConversation | null {
   if (raw === undefined || raw === null) return null;
   if (!isPlainObject(raw)) throw new Error("Reference Conversation must be an object.");
@@ -316,7 +393,7 @@ export function normaliseQuestionConfiguration(
       }),
     };
     if (context.type === "conversation") {
-      const materials = raw.materials === undefined || raw.materials === null ? "" : String(raw.materials);
+      const materials = normaliseMaterialItems(raw.materials, context.type);
       const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
       return { ok: true, value: { harness, agent, budgets, materials, testCases: [], referenceConversation } };
     }
@@ -326,7 +403,7 @@ export function normaliseQuestionConfiguration(
         harness,
         agent,
         budgets,
-        materials: "",
+        materials: [],
         testCases: normaliseTestCases(raw.testCases),
         referenceConversation: null,
       },
@@ -345,9 +422,6 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
   return {
     type,
     statement: shell.statement,
-    // Materials apply to Conversation Questions only; an Open-Ended Question's
-    // live material always comes from its selected Test Case.
-    materials: type === "conversation" ? shell.materials : "",
     timeLimitSeconds: shell.timeLimitSeconds,
     nRuns: shell.nRuns,
     dimensionWeights: shell.dimensionWeights,
@@ -378,7 +452,10 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
  * is derived from the configuration version and `templateVariables` from the
  * system prompt, so neither belongs in a content hash.
  */
-export function canonicalConfigurationDocument(configuration: QuestionConfigurationDocument): Record<string, unknown> {
+export function canonicalConfigurationDocument(
+  configuration: QuestionConfigurationDocument,
+  assetHashes: Readonly<Record<number, string>> = {},
+): Record<string, unknown> {
   return {
     harness: {
       systemPrompt: configuration.harness.systemPrompt,
@@ -389,7 +466,20 @@ export function canonicalConfigurationDocument(configuration: QuestionConfigurat
     },
     agent: { ...configuration.agent },
     budgets: { ...configuration.budgets },
-    materials: configuration.materials,
+    // Materials enter the hash by title, Disclosure and content: a text item by
+    // its body, a file item by its immutable Asset content hash (ADR-0028), so
+    // swapping the bytes behind an id can never leave Ready stale.
+    // The authored order is significant (it is the order the examinee reads and
+    // the Agent receives), so reordering a Material Item changes the hash too.
+    materials: configuration.materials.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      title: item.title,
+      ...(item.kind === "text"
+        ? { text: item.text ?? "" }
+        : { assetId: item.assetId ?? null, contentHash: assetHashes[item.assetId ?? -1] ?? "" }),
+      disclosure: { ...item.disclosure },
+    })),
     testCases: configuration.testCases.map((testCase) => ({
       id: testCase.id,
       label: testCase.label,
@@ -414,11 +504,12 @@ export function computeConfigurationHash(
   shell: QuestionInstrumentShell,
   type: QuestionType,
   configuration: QuestionConfigurationDocument | null,
+  assetHashes: Readonly<Record<number, string>> = {},
 ): string {
   return sha256(
     stableStringify({
       shell: instrumentShell(type, shell),
-      configuration: configuration ? canonicalConfigurationDocument(configuration) : null,
+      configuration: configuration ? canonicalConfigurationDocument(configuration, assetHashes) : null,
     }),
   );
 }
@@ -436,10 +527,11 @@ export function computeHarnessHash(harness: HarnessProfile): string {
 export function computeMaterialHash(
   configuration: QuestionConfigurationDocument | null,
   customJudgeHash: string,
+  assetHashes: Readonly<Record<number, string>> = {},
 ): string {
   return sha256(
     stableStringify({
-      configuration: configuration ? canonicalConfigurationDocument(configuration) : null,
+      configuration: configuration ? canonicalConfigurationDocument(configuration, assetHashes) : null,
       customJudge: customJudgeHash,
     }),
   );
@@ -484,7 +576,12 @@ export interface BuildMaterialArgs {
   configuration: QuestionConfigurationDocument;
   version: number;
   customJudge: { path: string; hash: string } | null;
+  /** The immutable Question Assets the configuration's file Material Items reference. */
+  assets?: readonly QuestionAssetRecord[];
+  /** Asset content hashes by asset id, for the material fingerprint. */
+  assetHashes?: Readonly<Record<number, string>>;
 }
+
 
 /**
  * Resolves the `DeveloperMaterial` shape the engine, validation and scoring
@@ -494,6 +591,8 @@ export interface BuildMaterialArgs {
  */
 export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMaterial {
   const { questionKey, type, fields, configuration, version, customJudge } = args;
+  const assetHashes = args.assetHashes ?? {};
+  const agentMaterials = agentMaterialText(configuration.materials, args.assets ?? []);
   const harness: HarnessProfile = { ...configuration.harness, version };
   const supportedFields = fields.filter((field) => field.dimension === "output").map((field) => field.key);
   const testCases = (type === "open_ended" ? configuration.testCases : [])
@@ -508,8 +607,8 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
   // manifest keeps a synthetic Test Case so the Agent Under Test runner and the
   // committed provider fixtures resolve the same material they did when the
   // material lived in the repository (byte-identical migration).
-  if (type === "conversation" && configuration.materials.trim() !== "") {
-    testCases.push({ id: "live-case", label: "Live case", input: configuration.materials, goldenAnswer: "" });
+  if (type === "conversation" && agentMaterials.trim() !== "") {
+    testCases.push({ id: "live-case", label: "Live case", input: agentMaterials, goldenAnswer: "" });
   }
   return {
     manifest: {
@@ -523,7 +622,7 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
     },
     harness,
     harnessHash: computeHarnessHash(configuration.harness),
-    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge"),
+    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge", assetHashes),
     dir: `questions/${questionKey}`,
     judgePath: customJudge?.path ?? "",
     liveTestCaseId:
@@ -558,7 +657,6 @@ export function configurationSnapshot(
 export function shellOf(question: {
   type: QuestionType;
   statement: string;
-  materials: string;
   timeLimitSeconds: number;
   nRuns: number;
   dimensionWeights: DimensionWeights;
@@ -571,7 +669,6 @@ export function shellOf(question: {
   return {
     type: question.type,
     statement: question.statement,
-    materials: question.materials,
     timeLimitSeconds: question.timeLimitSeconds,
     nRuns: question.nRuns,
     dimensionWeights: question.dimensionWeights,

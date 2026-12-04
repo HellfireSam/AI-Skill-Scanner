@@ -40,7 +40,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
       title: parsed.value.title,
       type: parsed.value.type,
       statement: parsed.value.statement,
-      materials: parsed.value.materials,
       desiredAnswer: parsed.value.desiredAnswer,
       timeLimitSeconds: parsed.value.timeLimitSeconds,
       nRuns: parsed.value.nRuns,

@@ -23,8 +23,14 @@ import crypto from "node:crypto";
 import { validateArtifactUpload } from "../artifact-validation";
 import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
+import { createArtifactDownloadUrl } from "../artifact-url";
+import { materialViews } from "../examinee-view";
+import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
+import { createDocumentToolkit } from "../tools/create-document";
+import type { DocumentToolkit } from "../tools/create-document";
 import type { ObjectStorage } from "../storage/types";
+import type { MaterialView } from "../types";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobData, JudgeJobMetadata } from "../queue/judge";
 import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
@@ -32,6 +38,7 @@ import {
   countAttemptsForEmployee,
   getEmployeeById,
   getLatestValidation,
+  getQuestionAtConfigurationVersion,
   getQuestionByKey,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
@@ -53,7 +60,7 @@ import {
   totalSessionTokens,
 } from "./conversation";
 import { defaultAgentRunner, defaultConversationAgentRunner } from "./defaults";
-import { decodeAgentRuns, decodeTokens, decodeWarnings } from "./turn-evidence";
+import { decodeAgentRuns, decodeToolCalls, decodeTokens, decodeWarnings } from "./turn-evidence";
 import { appendSessionEvents, listSessionEvents, verifyEventChain } from "./event-store";
 import {
   firstBlockingVerdict,
@@ -102,6 +109,7 @@ import {
   updateTurnProjection,
 } from "./repository";
 import { getStrategy } from "./strategies";
+import type { StrategyTurnResult } from "./strategies/types";
 import {
   defaultClock,
   SessionEngineError,
@@ -170,6 +178,50 @@ function inactiveSessionError(session: { status: string } | null): SessionEngine
   return new SessionEngineError("SESSION_FINISHED", `The Session is already ${session.status}.`);
 }
 
+/**
+ * Resolves the Question at the configuration version a Session pinned at start
+ * (ADR-0028). Every Turn, finish, upload and evidence read uses this, so an edit
+ * made while an employee is mid-conversation cannot change the Materials, Harness
+ * Profile or Capabilities the Session runs against. A missing pinned version falls
+ * back to the latest configuration (only possible for pre-pinning Sessions).
+ */
+/** The examinee-visible Materials of the Session's pinned configuration version. */
+async function pinnedMaterialViews(
+  organizationId: number,
+  session: { questionKey: string; configurationVersion: number | null },
+): Promise<MaterialView[]> {
+  const question = await questionForSessionVersion(organizationId, session.questionKey, session.configurationVersion);
+  return question ? materialViews(question.materials, question.materialAssets, organizationId) : [];
+}
+
+async function questionForSessionVersion(
+  organizationId: number,
+  key: string,
+  configurationVersion: number | null | undefined,
+): Promise<QuestionRecord | null> {
+  if (configurationVersion !== null && configurationVersion !== undefined) {
+    const pinned = await getQuestionAtConfigurationVersion(organizationId, key, configurationVersion);
+    if (pinned) return pinned;
+  }
+  return getQuestionByKey(organizationId, key);
+}
+
+async function questionForSessionRow(
+  organizationId: number,
+  sessionRow: { questionKey: string; session: { configurationVersion: number | null } },
+): Promise<QuestionRecord | null> {
+  return questionForSessionVersion(organizationId, sessionRow.questionKey, sessionRow.session.configurationVersion);
+}
+
+function safeArtifactDownloadUrl(artifactId: number, organizationId: number): string | null {
+  try {
+    return createArtifactDownloadUrl(artifactId, organizationId).url;
+  } catch {
+    // No signing secret configured: the Session read still works, without links.
+    return null;
+  }
+}
+
 function materialFor(question: QuestionRecord): DeveloperMaterial | null {
   // Multiple Choice Selection has no agent and no material.
   if (question.type === "multiple_choice") return null;
@@ -180,6 +232,30 @@ function materialFor(question: QuestionRecord): DeveloperMaterial | null {
     );
   }
   return question.material;
+}
+
+/**
+ * The Files Out Tool set for one Turn (ADR-0032): offered only when the Question
+ * enables the Capability and the selected catalog Model declares tools. The
+ * Harness Profile's `maxSteps` bounds the adapter's existing Tool loop, and the
+ * toolkit stages generated documents for the Turn transaction to record.
+ */
+function filesOutTools(
+  organizationId: number,
+  question: QuestionRecord,
+  material: DeveloperMaterial | null,
+  sessionId: number,
+  storage: ReturnType<typeof getObjectStorage>,
+): DocumentToolkit | null {
+  if (!material || question.type !== "conversation" || !question.capabilities.filesOut) return null;
+  const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
+  if (!model?.capabilities.tools) return null;
+  return createDocumentToolkit({
+    organizationId,
+    questionId: question.id,
+    sessionId,
+    storage,
+  });
 }
 
 /**
@@ -353,6 +429,10 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     endedAt: toIso(row.session.endedAt),
     lastEventSeq: row.session.lastEventSeq,
     capabilities: rules.capabilities,
+    materials: await pinnedMaterialViews(organizationId, {
+      questionKey: row.questionKey,
+      configurationVersion: row.session.configurationVersion,
+    }),
     turns: turnSnapshots.map(
       (turn): SessionTurnState => ({
         id: turn.id,
@@ -366,6 +446,8 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         tokens: decodeTokens(turn.tokensJson),
         agentDurationMs: turn.agentDurationMs,
         modelId: turn.modelId,
+        toolCalls: decodeToolCalls(turn.toolsJson),
+        steps: turn.steps,
         judgeDurationMs: turn.judgeDurationMs,
         warnings: decodeWarnings(turn.warningsJson),
         createdAt: turn.createdAt,
@@ -378,10 +460,15 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     submission: sessionSnapshot.submission,
     artifacts: artifactRows.map((artifact) => ({
       id: artifact.id,
+      kind: artifact.kind as SessionArtifactState["kind"],
+      turnId: artifact.turnId,
       filename: artifact.filename,
       mimeType: artifact.mimeType,
       sizeBytes: artifact.sizeBytes,
       scanStatus: artifact.scanStatus as SessionArtifactState["scanStatus"],
+      // The URL is signed per read and never stored in a row. A missing signing
+      // secret degrades to no link rather than failing a Session read.
+      downloadUrl: artifact.scanStatus === "clean" ? safeArtifactDownloadUrl(artifact.id, artifact.organizationId) : null,
       createdAt: toIso(artifact.createdAt) as string,
     })),
     result,
@@ -549,7 +636,7 @@ export async function submitTurn(
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
   if (sessionRow.session.status !== "active") throw inactiveSessionError(sessionRow.session);
-  const question = await getQuestionByKey(organizationId, sessionRow.questionKey);
+  const question = await questionForSessionRow(organizationId, sessionRow);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   const strategy = getStrategy(question.type);
   const material = materialFor(question);
@@ -635,21 +722,67 @@ export async function submitTurn(
     throw new SessionEngineError("GUARDRAIL_BLOCKED", preflightBlocking.reason, { rule: preflightBlocking.rule });
   }
 
-  // Agent Under Test execution happens OUTSIDE the transaction: provider calls
-  // can take seconds and must never hold a row lock or a transaction open.
-  const turnResult = await strategy.handleUserTurn({
+  // Files Out: the built-in Tool set for this Turn. The toolkit stages the bytes
+  // and metadata; the Turn transaction below records the Artifact rows and Events.
+  const documentToolkit = filesOutTools(
+    organizationId,
     question,
     material,
-    session,
-    turns,
-    activePath: history,
-    input,
-    now,
-    timeSpentMs,
-    agentRunner,
-    conversationRunner,
-  });
+    sessionId,
+    options.objectStorage ?? getObjectStorage(),
+  );
+
+  // Agent Under Test execution happens OUTSIDE the transaction: provider calls
+  // can take seconds and must never hold a row lock or a transaction open.
+  let turnResult: StrategyTurnResult;
+  try {
+    turnResult = await strategy.handleUserTurn({
+      question,
+      material,
+      session,
+      turns,
+      activePath: history,
+      input,
+      now,
+      timeSpentMs,
+      agentRunner,
+      conversationRunner,
+      ...(documentToolkit
+        ? {
+            tools: [documentToolkit.tool],
+            executeTool: documentToolkit.execute,
+            maxSteps: material?.harness.limits.maxSteps,
+          }
+        : {}),
+    });
+  } catch (error) {
+    // A Tool-loop step limit blocks the Turn and is recorded as a guardrail
+    // verdict, exactly like the other engine-side caps (ADR-0032).
+    if (error instanceof SessionEngineError && error.code === "GUARDRAIL_BLOCKED") {
+      const rule = typeof error.details.rule === "string" ? error.details.rule : "guardrail";
+      await db.transaction(async (tx) => {
+        await lockSessionRow(tx, organizationId, sessionId);
+        const current = await findSession(tx, organizationId, sessionId);
+        if (!current || current.status !== "active") return;
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: now,
+          events: [
+            {
+              kind: "guardrail_verdict" as const,
+              payload: { rule, outcome: "block", reason: error.message },
+            },
+          ],
+        });
+      });
+    }
+    throw error;
+  }
   const runs = turnResult.runs ?? [];
+  const toolCalls = turnResult.toolCalls ?? [];
+  const pendingArtifacts = documentToolkit?.pendingArtifacts() ?? [];
 
   // Post-call Conversation caps: an oversized reply or over-budget Turn is
   // discarded and the block is recorded, so it can never enter the transcript.
@@ -733,6 +866,8 @@ export async function submitTurn(
         modelId: firstRun?.model ?? null,
         judgeDurationMs: null,
         warningsJson: null,
+        toolsJson: toolCalls.length > 0 ? JSON.stringify(toolCalls) : null,
+        steps: turnResult.steps ?? null,
         clientRequestId,
         createdAt: now,
         completedAt: now,
@@ -752,6 +887,66 @@ export async function submitTurn(
                 },
               },
             ];
+      // Generated Artifacts: bytes were stored by the Tool executor; the row and
+      // its artifact_created Event are written inside this Turn transaction, with
+      // the Turn and Tool-call provenance attached.
+      const artifactEvents: Array<{ kind: "artifact_created"; payload: Record<string, unknown> }> = [];
+      const generatedContentHashes = new Set<string>();
+      for (const pending of pendingArtifacts) {
+        // The same Tool arguments produce identical bytes: a Turn that generates
+        // the same document twice keeps one Artifact (the per-Turn limit permits
+        // several files, but content addressing must not abort the Turn).
+        if (generatedContentHashes.has(pending.contentHash)) continue;
+        generatedContentHashes.add(pending.contentHash);
+        const artifactRow = await insertArtifact(tx, {
+          organizationId,
+          sessionId,
+          questionId: question.id,
+          employeeId: session.employeeId ?? null,
+          kind: "generated",
+          turnId: turnRow.id,
+          toolCallId: pending.toolCallId,
+          filename: pending.filename,
+          mimeType: pending.mimeType,
+          sizeBytes: pending.sizeBytes,
+          contentHash: pending.contentHash,
+          storageKey: pending.storageKey,
+          scanStatus: pending.scanStatus,
+          scanDetail: null,
+          createdAt: now,
+        });
+        artifactEvents.push({
+          kind: "artifact_created",
+          payload: {
+            artifact: artifactRowToSnapshot(artifactRow),
+            turnId: turnRow.id,
+            toolCallId: pending.toolCallId,
+            toolName: pending.toolName,
+          },
+        });
+      }
+      const toolEvents = toolCalls.flatMap((call) => [
+        {
+          kind: "tool_call" as const,
+          payload: {
+            turnId: turnRow.id,
+            call: { id: call.id ?? null, name: call.name, arguments: call.arguments ?? "" },
+          },
+        },
+        {
+          kind: "tool_result" as const,
+          payload: {
+            turnId: turnRow.id,
+            call: {
+              id: call.id ?? null,
+              name: call.name,
+              ok: call.ok ?? true,
+              result: call.result ?? null,
+              error: call.error ?? null,
+            },
+          },
+        },
+      ]);
       const runEvents = runs.flatMap((run) => [
         {
           kind: "model_request" as const,
@@ -795,6 +990,8 @@ export async function submitTurn(
           ...branchEvents,
           { kind: "user_prompt", payload: { turn: turnSnapshot } },
           ...runEvents,
+          ...toolEvents,
+          ...artifactEvents,
           ...budgetWarning,
         ],
       });
@@ -826,7 +1023,7 @@ async function finalizeSession(
   const db = getDb();
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const question = await getQuestionByKey(organizationId, sessionRow.questionKey);
+  const question = await questionForSessionRow(organizationId, sessionRow);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   const strategy = getStrategy(question.type);
   const material = materialFor(question);
@@ -1136,7 +1333,7 @@ export async function getSessionEvidence(
   }
   const [events, question, employee, projection] = await Promise.all([
     getSessionEvents(organizationId, sessionId),
-    getQuestionByKey(organizationId, session.questionKey),
+    questionForSessionVersion(organizationId, session.questionKey, session.configurationVersion),
     session.employeeId !== null ? getEmployeeById(organizationId, session.employeeId) : Promise.resolve(null),
     getSessionProjectionSnapshot(organizationId, sessionId),
   ]);
@@ -1162,6 +1359,10 @@ export async function getSessionEvidence(
     functionName: question.functionName,
     employee: employee ? { id: employee.id, name: employee.name } : null,
     conversation,
+    // The pinned version's Materials, exactly as the Session resolved them: a
+    // later edit or rollback cannot rewrite what this evidence prints.
+    materials: question.type === "conversation" ? question.materials : [],
+    materialAssets: question.type === "conversation" ? question.materialAssets : [],
   });
 }
 
@@ -1185,7 +1386,7 @@ export async function recordArtifact(
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
   if (sessionRow.session.status !== "active") throw inactiveSessionError(sessionRow.session);
-  const question = await getQuestionByKey(organizationId, sessionRow.questionKey);
+  const question = await questionForSessionRow(organizationId, sessionRow);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   if (question.type !== "conversation") {
     throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions accept Submission Artifacts.");
@@ -1331,7 +1532,7 @@ export async function updateSubmission(
   const row = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
   if (row.session.status !== "active") throw inactiveSessionError(row.session);
-  const question = await getQuestionByKey(organizationId, row.questionKey);
+  const question = await questionForSessionRow(organizationId, row);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   if (question.type !== "conversation") {
     throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions have a Submission.");
@@ -1444,7 +1645,7 @@ export async function applyJudgeOutcome(
     if (current.judgeStatus !== "pending") {
       throw new SessionEngineError("SESSION_NOT_ACTIVE", "This Session is not awaiting a judge result.");
     }
-    const question = await getQuestionByKey(organizationId, sessionRow.questionKey);
+    const question = await questionForSessionRow(organizationId, sessionRow);
     if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
     const session = sessionRowToSnapshot(current);
     const turnRows = await listTurns(tx, organizationId, sessionId);

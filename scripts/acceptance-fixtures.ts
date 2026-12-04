@@ -22,6 +22,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import {
@@ -89,7 +90,15 @@ function createdQuestionScenario(): { question: QuestionRecord; material: Develo
   if (!configuration) throw new Error("A Conversation must have a default configuration.");
   configuration.harness.systemPrompt = CREATED_QUESTION.systemPrompt;
   configuration.harness.templateVariables = deriveTemplateVariables(CREATED_QUESTION.systemPrompt);
-  configuration.materials = CREATED_QUESTION.materials;
+  configuration.materials = [
+    {
+      id: "material-1",
+      kind: "text",
+      title: "Materials",
+      text: CREATED_QUESTION.materials,
+      disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+    },
+  ];
   configuration.referenceConversation = {
     turns: [{ input: CREATED_QUESTION.referenceTurnInput }],
     submission: CREATED_QUESTION.referenceSubmission,
@@ -111,7 +120,8 @@ function createdQuestionScenario(): { question: QuestionRecord; material: Develo
     title: CREATED_QUESTION.title,
     type: "conversation",
     statement: CREATED_QUESTION.statement,
-    materials: CREATED_QUESTION.materials,
+    materials: configuration.materials,
+    materialAssets: [],
     desiredAnswer: "",
     timeLimitSeconds: 900,
     nRuns: 1,
@@ -172,7 +182,8 @@ function acceptanceQuestion(): QuestionRecord {
     statement: seed.statement,
     // The seed authors no materials, so the harness falls back to the developer
     // Test Case input — exactly the fallback `defaultConversationAgentRunner` uses.
-    materials: "",
+    materials: [],
+    materialAssets: [],
     desiredAnswer: seed.desiredAnswer,
     timeLimitSeconds: seed.timeLimitSeconds,
     nRuns: seed.nRuns ?? 1,

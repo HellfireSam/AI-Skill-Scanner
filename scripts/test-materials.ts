@@ -1,0 +1,760 @@
+/**
+ * Materials, Question Assets and Session configuration pinning (ADR-0028, ticket #34).
+ *
+ * The G7 file-pipeline gate for this batch, proving offline against real Postgres:
+ *
+ * - the configuration contract: ordered Material Items with three Disclosure
+ *   channels, per-type normalisation, validation and hash participation (order,
+ *   text, disclosure and file content hashes);
+ * - the seeded Conversation migrates to one text item whose rendered
+ *   `{{materials}}` is byte-identical to the pre-migration string;
+ * - the admin Material upload route: authentication, CSRF, Admin role, the
+ *   deployment flag, validation, malware scanning (fail closed), extraction
+ *   (including the needs-OCR rejection), content-addressed storage and the
+ *   immutable Question Asset row;
+ * - short-lived signed downloads with a resource-type discriminator (an Artifact
+ *   signature cannot verify for an Asset with the same id) and the clean-scan rule;
+ * - the workbench save workflow: file items, missing-asset rejection, Ready
+ *   invalidation with the material hashes in the reason, and rollback;
+ * - Session configuration pinning: Turns after an edit still run the pinned
+ *   Materials, and the Evidence Plate prints the version, hashes and items seen;
+ * - the problem-screen derivation and the deployment flag defaults.
+ *
+ * No provider key, network, Python, Docker or token spend is needed. The database
+ * is reset with `DROP SCHEMA public CASCADE`, so the target must end in `_test`.
+ *
+ * Run with: npm run test:materials
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { closeDb, getDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
+import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
+import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
+import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
+import {
+  authenticateUser,
+  createEmployeeAccount,
+  exchangeInvite,
+  type AuthIdentity,
+} from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import { buildConfigurationWorkbench, saveQuestionConfiguration } from "../src/lib/configuration-service";
+import { examineeMaterials } from "../src/lib/examinee-view";
+import {
+  finishSession,
+  getSession,
+  getSessionEvidence,
+  startSession,
+  submitTurn,
+  updateSubmission,
+} from "../src/lib/engine";
+import type { ConversationAgentRunner } from "../src/lib/engine/ports";
+import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText } from "../src/lib/material-items";
+import { isFileCapabilitiesEnabled } from "../src/lib/feature-flags";
+import { normaliseMaterialItems, upgradeLegacyMaterials } from "../src/lib/question-configuration";
+import { parseQuestionBody } from "../src/lib/question-input";
+import { checkReadiness } from "../src/lib/readiness";
+import {
+  findQuestionAssetByHash,
+  getLatestValidation,
+  getQuestionAsset,
+  getQuestionByKey,
+  listFunctions,
+  updateQuestion,
+} from "../src/lib/repository";
+import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import type { MaterialItem, QuestionConfigurationDocument, QuestionRecord } from "../src/lib/types";
+import { resetTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
+import { questionAssets } from "../src/lib/db/schema";
+import { createQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  const same = JSON.stringify(actual) === JSON.stringify(expected);
+  assert(same, message);
+  if (!same) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+const BASE = "http://127.0.0.1:3100";
+const EVIL_ORIGIN = "https://evil.example";
+const FIXTURES = path.join(process.cwd(), "data", "extraction-fixtures");
+
+async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+function getRequest(cookie: string | null, url: string, origin: string | null = null): Request {
+  const headers: Record<string, string> = {};
+  if (cookie) headers.cookie = cookie;
+  if (origin) headers.origin = origin;
+  const target = url.startsWith("http") ? url : `${BASE}${url}`;
+  return new Request(target, { method: "GET", headers });
+}
+
+function fixtureBytes(name: string): Uint8Array {
+  return new Uint8Array(fs.readFileSync(path.join(FIXTURES, name)));
+}
+
+/** A multipart upload request as the browser would send it. */
+function uploadRequest(cookie: string | null, key: string, filename: string, mimeType: string, bytes: Uint8Array, origin = BASE): Request {
+  const form = new FormData();
+  const copy = new Uint8Array(bytes);
+  form.append("file", new File([copy.buffer], filename, { type: mimeType }));
+  const headers: Record<string, string> = { origin };
+  if (cookie) headers.cookie = cookie;
+  return new Request(`${BASE}/api/admin/questions/${key}/materials/assets`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+}
+
+async function uploadMaterial(
+  cookie: string,
+  key: string,
+  filename: string,
+  mimeType: string,
+  bytes: Uint8Array,
+): Promise<Response> {
+  return materialUploadRoute(uploadRequest(cookie, key, filename, mimeType, bytes), {
+    params: Promise.resolve({ key }),
+  });
+}
+
+function textItem(id: string, text: string, overrides: Partial<MaterialItem> = {}): MaterialItem {
+  return {
+    id,
+    kind: "text",
+    title: "Materials",
+    text,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+    ...overrides,
+  };
+}
+
+/** A shell from a record, as the workbench route parses it. */
+function workbenchShell(question: QuestionRecord): Record<string, unknown> {
+  return {
+    functionId: question.functionId,
+    title: question.title,
+    type: question.type,
+    statement: question.statement,
+    desiredAnswer: question.desiredAnswer,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    archived: question.archived,
+  };
+}
+
+function configurationOf(question: QuestionRecord): QuestionConfigurationDocument {
+  if (!question.configuration) throw new Error(`Question ${question.key} has no configuration.`);
+  return structuredClone(question.configuration);
+}
+
+async function reload(organizationId: number, key: string): Promise<QuestionRecord> {
+  const question = await getQuestionByKey(organizationId, key);
+  if (!question) throw new Error(`Question ${key} disappeared.`);
+  return question;
+}
+
+async function putConfiguration(
+  cookie: string,
+  key: string,
+  shell: Record<string, unknown>,
+  configuration: QuestionConfigurationDocument,
+): Promise<{ status: number; payload: { ok?: boolean; code?: string; error?: string; question?: { configurationVersion: number } } }> {
+  const request = new Request(`${BASE}/api/admin/questions/${key}/configuration`, {
+    method: "PUT",
+    headers: { cookie, origin: BASE, "content-type": "application/json" },
+    body: JSON.stringify({ question: shell, configuration }),
+  });
+  const response = await configurationRoute(request, { params: Promise.resolve({ key }) });
+  return { status: response.status, payload: await body(response) };
+}
+
+function testMaterialContract(): void {
+  console.log("Material Item contract");
+  const items = normaliseMaterialItems(
+    [
+      { id: "b", kind: "text", title: "Second", text: "Second body" },
+      { id: "a", kind: "file", title: "File", assetId: 7, disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: false } },
+    ],
+    "conversation",
+  );
+  equal(items.map((item) => item.id), ["b", "a"], "Material Items keep the authored order");
+  equal(items[0]?.disclosure, DEFAULT_MATERIAL_DISCLOSURE, "an omitted Disclosure gets the visible/in-context default");
+  equal(items[1]?.disclosure.downloadable, true, "a file item can be downloadable without being in the Agent context");
+  equal(normaliseMaterialItems(items, "conversation").length, 2, "normalising an already-normal list is a no-op");
+  equal(normaliseMaterialItems(undefined, "open_ended"), [], "an Open-Ended document without Materials resolves to an empty list");
+  equal(normaliseMaterialItems(undefined, "conversation"), [], "a missing Materials value resolves to an empty list");
+
+  const invalid: [unknown, string][] = [
+    [[{ kind: "text", title: "No body" }], "a text item needs a body"],
+    [[{ id: "x", kind: "file", title: "No asset" }], "a file item needs an asset"],
+    [[{ id: "x", kind: "text", title: "A", text: "1" }, { id: "x", kind: "text", title: "B", text: "2" }], "Material Item ids are unique"],
+    [[{ id: "x", kind: "other", title: "A", text: "1" }], "the kind is text or file"],
+  ];
+  for (const [raw, label] of invalid) {
+    let threw = false;
+    try {
+      normaliseMaterialItems(raw, "conversation");
+    } catch {
+      threw = true;
+    }
+    assert(threw, `rejects invalid Materials: ${label}`);
+  }
+  let nonConversationThrew = false;
+  try {
+    normaliseMaterialItems([{ id: "x", kind: "text", title: "A", text: "1" }], "open_ended");
+  } catch {
+    nonConversationThrew = true;
+  }
+  assert(nonConversationThrew, "a non-Conversation document cannot carry Materials");
+
+  console.log("Rendered {{materials}}");
+  const assets = [
+    {
+      id: 7,
+      organizationId: 1,
+      questionId: 1,
+      storageKey: "org/1/question-assets/abc",
+      filename: "brief.txt",
+      mimeType: "text/plain",
+      sizeBytes: 10,
+      contentHash: "abc",
+      scanStatus: "clean" as const,
+      extractedText: "Extracted file body",
+      extraction: null,
+      createdByUserId: null,
+      createdByName: null,
+      createdAt: "2026-03-01T09:00:00.000Z",
+    },
+  ];
+  const mixed = [textItem("1", "Text body"), { ...textItem("2", ""), kind: "file" as const, assetId: 7, text: undefined }];
+  equal(
+    agentMaterialText([items[0]!, { ...items[1]!, disclosure: { ...items[1]!.disclosure, inAgentContext: true } }], assets),
+    `Second body\n\n--- File: brief.txt (text/plain) ---\nExtracted file body`,
+    "the Agent context is exactly the in-context items, text first and files with a filename header",
+  );
+  equal(
+    agentMaterialText(mixed.filter((item) => item.disclosure.inAgentContext), []),
+    "Text body",
+    "an unresolvable file item contributes nothing rather than inventing text",
+  );
+
+  console.log("Legacy Materials upgrade and the single source of truth");
+  const legacy = upgradeLegacyMaterials(
+    {
+      harness: {
+        version: 1,
+        systemPrompt: "Use the notes: {{materials}}",
+        templateVariables: ["materials"],
+        model: { id: "deepseek-flash", temperature: 0, maxTokens: 100, reasoningEffort: "low" },
+        skills: [],
+        limits: {
+          maxTurns: 2,
+          maxTokensPerTurn: 100,
+          maxSessionTokens: 1000,
+          maxFileBytes: 1000,
+          maxSteps: 2,
+          maxOutputChars: 1000,
+          maxTurnInputChars: 1000,
+          maxSubmissionChars: 1000,
+          maxFilesPerSubmission: 1,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      budgets: { tokenBudget: 1000, executionBudgetMs: 1000 },
+      // A pre-ADR-0028 snapshot really carried a string here; the upgrade helper
+      // is the defensive read path for it.
+      materials: "Legacy account notes" as unknown as MaterialItem[],
+      testCases: [],
+      referenceConversation: null,
+    },
+    "conversation",
+  );
+  equal(
+    legacy.materials.map((item) => (item.kind === "text" ? item.text : null)),
+    ["Legacy account notes"],
+    "a pre-ADR-0028 snapshot's Materials string upgrades to one text item on read",
+  );
+  equal(
+    upgradeLegacyMaterials({ ...legacy, materials: [] }, "conversation").materials,
+    [],
+    "an already-upgraded document is left alone",
+  );
+  const shellWithMaterials = parseQuestionBody({
+    type: "open_ended",
+    title: "A valid title",
+    functionId: 1,
+    statement: "A sufficiently long problem statement.",
+    materials: "duplicate storage",
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    fields: [],
+  });
+  assert(
+    shellWithMaterials.ok === false && shellWithMaterials.error.includes("configuration document"),
+    "the question shell contract rejects a duplicate Materials value",
+  );
+}
+
+async function testSeedMigration(organizationId: number): Promise<void> {
+  console.log("Seeded Conversation migrates to Material Items");
+  const question = await reload(organizationId, "sales-northwind-client-brief");
+  assert(question.materials.length === 1, "the seeded Conversation has one Material Item");
+  const item = question.materials[0];
+  assert(item?.kind === "text" && (item.text ?? "").length > 0, "the item is a text block with the authored body");
+  assert(
+    item?.disclosure.shownToExaminee === true &&
+      item?.disclosure.inAgentContext === true &&
+      item?.disclosure.downloadable === false,
+    "the migrated item is visible and in the Agent context but not downloadable",
+  );
+  const validation = await getLatestValidation(organizationId, question.id);
+  equal(
+    question.material?.materialHash,
+    validation?.materialHash,
+    "the seeded certificate still matches the material hash (Ready survives the representation change)",
+  );
+  equal(
+    question.material?.manifest.testCases.find((testCase) => testCase.id === "live-case")?.input,
+    item?.text,
+    "the Agent receives the same text the single migrated string carried (byte-identical)",
+  );
+  const readiness = checkReadiness(question, validation);
+  assert(readiness.status === "ready", `the seeded Conversation stays Ready (${readiness.reason})`);
+}
+
+async function testUploadAndDownload(
+  organizationId: number,
+  admin: AuthIdentity,
+  adminCookie: string,
+): Promise<{ assetId: number; contentHash: string }> {
+  console.log("Material upload route");
+  const key = "sales-northwind-client-brief";
+  const anonymous = await materialUploadRoute(uploadRequest(null, key, "notes.txt", "text/plain", fixtureBytes("sample.txt")), {
+    params: Promise.resolve({ key }),
+  });
+  assert(anonymous.status === 401, "the Material upload requires an authenticated session");
+  const functions = await listFunctions(organizationId);
+  const employeeEmail = `materials-employee-${Date.now()}@example.com`;
+  const employee = await createEmployeeAccount(
+    {
+      organizationId,
+      createdByUserId: admin.userId,
+      name: "Materials Employee",
+      email: employeeEmail,
+      functionId: functions[0]?.id ?? 0,
+    },
+    BASE,
+    72,
+  );
+  const exchanged = await exchangeInvite(employee.inviteToken, "employee-password-1");
+  if (!exchanged.ok) throw new Error(`Could not exchange the invite: ${exchanged.code}`);
+  const employeeIdentity = await authenticateUser(employeeEmail, "employee-password-1");
+  if (!employeeIdentity) throw new Error("the employee could not sign in");
+  const employeeCookie = (await createSessionCookie(employeeIdentity as AuthIdentity)).header;
+  const forbidden = await materialUploadRoute(
+    uploadRequest(employeeCookie, key, "notes.txt", "text/plain", fixtureBytes("sample.txt")),
+    { params: Promise.resolve({ key }) },
+  );
+  assert(forbidden.status === 403, "an employee role cannot upload Material files");
+  const crossSite = await materialUploadRoute(
+    uploadRequest(adminCookie, key, "notes.txt", "text/plain", fixtureBytes("sample.txt"), EVIL_ORIGIN),
+    { params: Promise.resolve({ key }) },
+  );
+  assert(crossSite.status === 403, "the Material upload refuses a cross-site request (CSRF)");
+
+  const uploaded = await uploadMaterial(adminCookie, key, "notes.txt", "text/plain", fixtureBytes("sample.txt"));
+  const uploadedBody = await body<{
+    ok: boolean;
+    asset: {
+      id: number;
+      filename: string;
+      mimeType: string;
+      contentHash: string;
+      sizeBytes: number;
+      scanStatus: string;
+      extractedText: string;
+      extraction: { extractor: string; characterCount: number } | null;
+    };
+    downloadUrl: string;
+  }>(uploaded);
+  assert(uploaded.status === 201 && uploadedBody.ok, "an Admin uploads a Material file");
+  assert(uploadedBody.asset.filename === "notes.txt", "the Asset keeps the original filename");
+  assert(uploadedBody.asset.mimeType === "text/plain", "the Asset records the validated MIME type");
+  assert(/^[a-f0-9]{64}$/.test(uploadedBody.asset.contentHash), "the Asset is content-addressed by SHA-256");
+  assert(uploadedBody.asset.scanStatus === "clean", "the Asset records a clean scan status");
+  assert(
+    uploadedBody.asset.extraction?.extractor === "utf8-passthrough" &&
+      (uploadedBody.asset.extractedText ?? "").includes("A plain text document"),
+    "the Asset stores the extracted text and its extractor provenance",
+  );
+  assert(uploadedBody.downloadUrl.includes("/api/question-assets/"), "the response carries a signed Asset download URL");
+  const storedAsset = await getQuestionAsset(organizationId, uploadedBody.asset.id);
+  assert(storedAsset?.scanStatus === "clean", "the immutable Asset row is readable Organization-scoped");
+  const byHash = await findQuestionAssetByHash(organizationId, storedAsset?.questionId ?? 0, uploadedBody.asset.contentHash);
+  equal(byHash?.id, uploadedBody.asset.id, "the content-addressed lookup finds the stored Asset");
+
+  const duplicate = await uploadMaterial(adminCookie, key, "notes.txt", "text/plain", fixtureBytes("sample.txt"));
+  const duplicateBody = await body<{ asset: { id: number } }>(duplicate);
+  equal(duplicateBody.asset.id, uploadedBody.asset.id, "an identical upload reuses the immutable Asset");
+
+  const blocked = await uploadMaterial(
+    adminCookie,
+    key,
+    "eicar.txt",
+    "text/plain",
+    new TextEncoder().encode("harmless preamble X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"),
+  );
+  const blockedBody = await body<{ ok: boolean; code: string }>(blocked);
+  assert(blocked.status === 422 && blockedBody.code === "MATERIAL_SCAN_BLOCKED", "an infected file is refused before it is recorded");
+
+  const scannerError = await uploadMaterial(adminCookie, key, "scanner-error.txt", "text/plain", fixtureBytes("sample.txt"));
+  const scannerErrorBody = await body<{ code: string }>(scannerError);
+  assert(
+    scannerError.status === 422 && scannerErrorBody.code === "MATERIAL_SCAN_FAILED",
+    "an unavailable scanner fails closed instead of storing the file",
+  );
+
+  const scanned = await uploadMaterial(adminCookie, key, "scanned.pdf", "application/pdf", fixtureBytes("scanned.pdf"));
+  const scannedBody = await body<{ ok: boolean; code: string; error: string }>(scanned);
+  assert(
+    scanned.status === 422 && scannedBody.code === "MATERIAL_NEEDS_OCR" && scannedBody.error.includes("needs OCR"),
+    "an image-only PDF is refused as needing OCR, not silently stored empty",
+  );
+
+  const imageBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const image = await uploadMaterial(adminCookie, key, "photo.png", "image/png", imageBytes);
+  const imageBody = await body<{ ok: boolean; code: string; error: string }>(image);
+  assert(
+    image.status === 422 && imageBody.code === "MATERIAL_TYPE_REJECTED" && imageBody.error.includes("image"),
+    "an image Material Item is refused in this slice (vision request build is #35)",
+  );
+
+  const unsupported = await uploadMaterial(adminCookie, key, "notes.xyz", "application/x-unknown", fixtureBytes("sample.txt"));
+  assert(unsupported.status === 422, "an unsupported Material type is refused");
+
+  const disabled = await withEnvAsync({ FILE_CAPABILITIES_ENABLED: "false" }, () =>
+    uploadMaterial(adminCookie, key, "feature-flag.txt", "text/plain", fixtureBytes("sample.txt")),
+  );
+  const disabledBody = await body<{ code: string }>(disabled);
+  assert(
+    disabled.status === 422 && disabledBody.code === "FILE_CAPABILITIES_DISABLED",
+    "the FILE_CAPABILITIES_ENABLED flag gates uploads",
+  );
+
+  console.log("Signed Asset downloads");
+  const assetUrl = uploadedBody.downloadUrl;
+  const download = await assetDownloadRoute(getRequest(null, assetUrl), {
+    params: Promise.resolve({ id: String(uploadedBody.asset.id) }),
+  });
+  const downloaded = new Uint8Array(await download.arrayBuffer());
+  assert(download.status === 200, "a signed Asset link streams the original file");
+  equal(Array.from(downloaded), Array.from(fixtureBytes("sample.txt")), "the download returns the exact uploaded bytes");
+  assert(
+    download.headers.get("content-disposition")?.includes("notes.txt") === true,
+    "the download names the original filename",
+  );
+  assert(
+    download.headers.get("x-content-type-options") === "nosniff",
+    "the download sets anti-sniffing headers",
+  );
+
+  const tampered = assetUrl.replace(/sig=([a-f0-9]{6})/, (_match, prefix: string) => `sig=${prefix === "000000" ? "111111" : "000000"}`);
+  const badSignature = await assetDownloadRoute(getRequest(null, tampered), {
+    params: Promise.resolve({ id: String(uploadedBody.asset.id) }),
+  });
+  assert(badSignature.status === 403, "a tampered Asset signature is refused");
+
+  const artifactStyleUrl = createArtifactDownloadUrl(uploadedBody.asset.id, organizationId).url;
+  const discriminator = await assetDownloadRoute(getRequest(null, artifactStyleUrl), {
+    params: Promise.resolve({ id: String(uploadedBody.asset.id) }),
+  });
+  const discriminatorBody = await body<{ code: string }>(discriminator);
+  assert(
+    discriminator.status === 403 && discriminatorBody.code === "BAD_SIGNATURE",
+    "an Artifact signature cannot verify for a Question Asset with the same numeric id",
+  );
+
+  // The clean-scan rule is enforced by the download route even if a non-clean row
+  // somehow exists: insert one directly and prove it is never served.
+  const [infectedRow] = await getDb()
+    .insert(questionAssets)
+    .values({
+      organizationId,
+      questionId: storedAsset?.questionId ?? 0,
+      storageKey: "org/1/question-assets/infected",
+      filename: "infected.txt",
+      mimeType: "text/plain",
+      sizeBytes: 1,
+      contentHash: "infected-hash",
+      scanStatus: "infected",
+      extractedText: null,
+      extractionJson: null,
+      createdByUserId: null,
+      createdByName: "test",
+      createdAt: new Date().toISOString(),
+    })
+    .returning({ id: questionAssets.id });
+  const blockedUrl = createQuestionAssetDownloadUrl(infectedRow.id, organizationId).url;
+  const blockedDownload = await assetDownloadRoute(getRequest(null, blockedUrl), {
+    params: Promise.resolve({ id: String(infectedRow.id) }),
+  });
+  assert(blockedDownload.status === 403, "a non-clean Asset is never served, even with a valid link");
+
+  return { assetId: uploadedBody.asset.id, contentHash: uploadedBody.asset.contentHash };
+}
+
+async function testSaveWorkflowAndReadiness(
+  organizationId: number,
+  adminCookie: string,
+  assetId: number,
+): Promise<void> {
+  console.log("Workbench Materials editing and Ready invalidation");
+  const key = "sales-northwind-client-brief";
+  const question = await reload(organizationId, key);
+  const workbench = await buildConfigurationWorkbench(organizationId, key);
+  assert(workbench?.question.fileCapabilitiesEnabled === true, "the workbench exposes the file-capabilities flag state");
+  const originalItem = question.materials[0];
+  if (!originalItem) throw new Error("the seeded Conversation has no Material Item");
+  const baseConfiguration = configurationOf(question);
+  const shell = workbenchShell(question);
+  const originalMaterialHash = question.material?.materialHash ?? "";
+
+  const textAndFile: MaterialItem[] = [
+    textItem("material-1", originalItem.text ?? "", { title: "Account notes" }),
+    {
+      id: "material-2",
+      kind: "file",
+      title: "Brief",
+      assetId,
+      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+    },
+  ];
+  const first = await putConfiguration(adminCookie, key, shell, { ...baseConfiguration, materials: textAndFile });
+  assert(first.status === 200 && first.payload.ok === true, "the workbench saves text and file Material Items");
+  const saved = await reload(organizationId, key);
+  equal(saved.materials.map((item) => item.kind), ["text", "file"], "the saved Material Items are stored in order");
+  assert(
+    saved.materialAssets.some((asset) => asset.id === assetId),
+    "the resolved Question carries the immutable Asset the file item references",
+  );
+  assert(saved.material?.materialHash !== originalMaterialHash, "adding a file item changes the material hash");
+  const validation = await getLatestValidation(organizationId, saved.id);
+  const readiness = checkReadiness(saved, validation);
+  assert(
+    readiness.status === "not_ready" &&
+      readiness.reason.includes("material changed") &&
+      readiness.reason.includes(originalMaterialHash.slice(0, 8)),
+    `the Ready reason surfaces the material hashes (${readiness.reason})`,
+  );
+
+  // Reordering the same items changes the hash (order is authored and significant).
+  const reordered = await putConfiguration(adminCookie, key, shell, {
+    ...baseConfiguration,
+    materials: [textAndFile[1], textAndFile[0]],
+  });
+  assert(reordered.status === 200, "the workbench saves a reordered Material list");
+  const afterReorder = await reload(organizationId, key);
+  assert(
+    afterReorder.material?.materialHash !== saved.material?.materialHash,
+    "reordering Material Items drops Ready by changing the material hash",
+  );
+
+  // Toggling a Disclosure channel changes the hash too.
+  const hidden = await putConfiguration(adminCookie, key, shell, {
+    ...baseConfiguration,
+    materials: [{ ...afterReorder.materials[1]!, disclosure: { ...afterReorder.materials[1]!.disclosure, shownToExaminee: false } }, afterReorder.materials[0]!],
+  });
+  assert(hidden.status === 200, "the workbench saves a Disclosure change");
+  const afterDisclosure = await reload(organizationId, key);
+  assert(
+    afterDisclosure.material?.materialHash !== afterReorder.material?.materialHash,
+    "a Disclosure change drops Ready by changing the material hash",
+  );
+
+  const missing = await putConfiguration(adminCookie, key, shell, {
+    ...baseConfiguration,
+    materials: [
+      {
+        id: "missing-asset",
+        kind: "file",
+        title: "Missing",
+        assetId: 999_999,
+        disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+      },
+    ],
+  });
+  assert(
+    missing.status === 422 && (missing.payload.error ?? "").includes("not found"),
+    "a file item referencing an Asset of another Question is rejected",
+  );
+
+  const disabledSave = await withEnvAsync({ FILE_CAPABILITIES_ENABLED: "false" }, () =>
+    putConfiguration(adminCookie, key, shell, { ...baseConfiguration, materials: textAndFile }),
+  );
+  assert(
+    disabledSave.status === 422 && (disabledSave.payload.error ?? "").includes("FILE_CAPABILITIES_ENABLED"),
+    "the deployment flag gates file Material saves",
+  );
+
+  // Rollback restores an earlier version's Materials as a new version.
+  const rollbackTarget = (await reload(organizationId, key)).configurationVersion ?? 1;
+  const rollbackRequest = new Request(`${BASE}/api/admin/questions/${key}/configuration/rollback`, {
+    method: "POST",
+    headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+    // Roll back to the seeded version: its single text Material must come back.
+    body: JSON.stringify({ version: 1 }),
+  });
+  const rollbackResponse = await rollbackRoute(rollbackRequest, { params: Promise.resolve({ key }) });
+  const rollbackBody = (await rollbackResponse.json().catch(() => ({}))) as { ok?: boolean };
+  assert(rollbackResponse.status === 200 && rollbackBody.ok === true, "a previous version with its Materials can be rolled back to");
+  const rolledBack = await reload(organizationId, key);
+  equal(rolledBack.materials.length, 1, "the rollback restores the earlier Material list");
+  assert(rolledBack.materials[0]?.kind === "text", "the restored item is the seeded text Material");
+  assert(rolledBack.configurationVersion === rollbackTarget + 1, "rollback appends a new version, not rewrite history");
+}
+
+async function testProblemScreen(organizationId: number, key: string): Promise<void> {
+  console.log("Problem-screen Material derivation");
+  const question = await reload(organizationId, key);
+  const visible = examineeMaterials(question, organizationId);
+  assert(
+    visible.length === question.materials.filter((item) => item.disclosure.shownToExaminee).length,
+    "only items flagged shown-to-examinee reach the problem screen",
+  );
+  const text = visible.find((item) => item.kind === "text");
+  assert(text?.text !== undefined && text.text.length > 0, "a text item renders its body");
+  const downloadable = visible.find((item) => item.downloadUrl !== undefined);
+  if (downloadable) {
+    assert(downloadable.downloadUrl?.includes("/api/question-assets/") === true, "a downloadable item carries a signed link");
+  }
+}
+
+async function testPinning(organizationId: number, adminCookie: string): Promise<void> {
+  console.log("Session configuration pinning");
+  const key = "sales-northwind-client-brief";
+  const before = await reload(organizationId, key);
+  const pinnedItem = before.materials.find((item) => item.kind === "text");
+  if (!pinnedItem) throw new Error("the Conversation has no text Material to pin");
+  const pinnedText = pinnedItem.text ?? "";
+  const pinnedVersion = before.configurationVersion;
+
+  const captured: string[] = [];
+  const runner: ConversationAgentRunner = async (args) => {
+    captured.push(args.material.manifest.testCases.find((testCase) => testCase.id === "live-case")?.input ?? "");
+    return {
+      agentOutput: "Pinned reply",
+      tokens: { input: 10, output: 5, total: 15 },
+      agentDurationMs: 2,
+      model: "deepseek-flash",
+    };
+  };
+  const session = await startSession(organizationId, { questionKey: key, origin: "preview" }, {
+    conversationAgentRunner: runner,
+  });
+  await submitTurn(organizationId, session.id, { examineeInput: "First turn" }, { conversationAgentRunner: runner });
+  equal(captured[0], pinnedText, "the first Turn runs the current Materials");
+
+  // An operator edits the Materials while the Session is in flight.
+  const current = await reload(organizationId, key);
+  const configuration = configurationOf(current);
+  await saveQuestionConfiguration(organizationId, key, { userId: null, name: "operator" }, {
+    shell: workbenchShell(current) as never,
+    configuration: { ...configuration, materials: [textItem("edited", "Edited while the Session was open")] },
+  });
+  const edited = await reload(organizationId, key);
+  assert(edited.material?.materialHash !== before.material?.materialHash, "the edit created a new configuration version");
+  await submitTurn(organizationId, session.id, { examineeInput: "Second turn" }, { conversationAgentRunner: runner });
+  equal(captured[1], pinnedText, "the second Turn still runs the Materials the Session pinned at start");
+  assert((edited.configurationVersion ?? 0) > (pinnedVersion ?? 0), "the edit is a later configuration version");
+  const resumedRead = await getSession(organizationId, session.id);
+  equal(
+    resumedRead.materials.map((item) => (item.kind === "text" ? item.text : null)),
+    [pinnedText],
+    "the Session read model renders the pinned Materials, so a resumed screen cannot disagree with the Agent",
+  );
+
+  await updateSubmission(organizationId, session.id, { text: "Pinned submission" }, {});
+  await finishSession(organizationId, session.id, {});
+  const evidence = await getSessionEvidence(organizationId, session.id);
+  equal(evidence.configurationVersion, pinnedVersion, "the evidence prints the pinned configuration version");
+  equal(evidence.materialHash, before.material?.materialHash, "the evidence prints the pinned material hash");
+  equal(
+    evidence.materials.map((item) => (item.kind === "text" ? item.text : null)),
+    [pinnedText],
+    "the evidence prints the Material Items the Session saw, not the edited ones",
+  );
+}
+
+function testFlagDefaults(): void {
+  console.log("Deployment flag");
+  withEnv({ NODE_ENV: "production", FILE_CAPABILITIES_ENABLED: undefined }, () => {
+    assert(isFileCapabilitiesEnabled() === false, "file Material capabilities default off in production");
+  });
+  withEnv({ NODE_ENV: "test", FILE_CAPABILITIES_ENABLED: undefined }, () => {
+    assert(isFileCapabilitiesEnabled() === true, "file Material capabilities default on for the demo/test stacks");
+  });
+  withEnv({ NODE_ENV: "production", FILE_CAPABILITIES_ENABLED: "1" }, () => {
+    assert(isFileCapabilitiesEnabled() === true, "a production deployment can explicitly enable the file pipeline");
+  });
+}
+
+async function main(): Promise<void> {
+  console.log("Materials, Question Assets and configuration pinning (ticket #34)\n");
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  process.env.ARTIFACT_URL_SECRET = "materials-test-signing-secret";
+  delete process.env.FILE_CAPABILITIES_ENABLED;
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Test database "${databaseName}"\n`);
+  await runMigrations();
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
+  const adminCookie = (await createSessionCookie(admin)).header;
+
+  testMaterialContract();
+  testFlagDefaults();
+  await testSeedMigration(organizationId);
+  const { assetId } = await testUploadAndDownload(organizationId, admin, adminCookie);
+  await testSaveWorkflowAndReadiness(organizationId, adminCookie, assetId);
+  await testProblemScreen(organizationId, "sales-northwind-client-brief");
+  await testPinning(organizationId, adminCookie);
+
+  await closeDb();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch(async (error) => {
+  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+  await closeDb().catch(() => undefined);
+  process.exit(1);
+});

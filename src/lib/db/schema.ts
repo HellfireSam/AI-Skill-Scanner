@@ -157,8 +157,6 @@ export const questions = pgTable(
     title: text("title").notNull(),
     type: text("type").notNull(),
     statement: text("statement").notNull().default(""),
-    /** Admin-authored materials supplied to the Agent Under Test for a Conversation. */
-    materials: text("materials").notNull().default(""),
     desiredAnswer: text("desired_answer").notNull().default(""),
     timeLimitSeconds: integer("time_limit_seconds").notNull().default(600),
     nRuns: integer("n_runs").notNull().default(1),
@@ -319,6 +317,47 @@ export const questionConfigurations = pgTable(
 );
 
 /**
+ * Question Assets (ADR-0028): immutable, content-addressed files owned by a
+ * Question's configuration rather than by a Session. A configuration version's
+ * Material Items reference these by id, so history, rollback and Session evidence
+ * stay truthful; the object bytes live in object storage and the extracted text
+ * lives here with its provenance. Assets are never edited — a replacement is a
+ * new row — and uploads are scanned before anything is recorded.
+ */
+export const questionAssets = pgTable(
+  "question_assets",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    storageKey: text("storage_key").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    contentHash: text("content_hash").notNull(),
+    scanStatus: text("scan_status").notNull(),
+    /** The Agent-usable text, produced once at upload by the extraction port. */
+    extractedText: text("extracted_text"),
+    /** JSON QuestionAssetExtraction: extractor provenance and limits metadata. */
+    extractionJson: text("extraction_json"),
+    createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("question_assets_scan_status_check", sql`${table.scanStatus} in ('clean', 'infected', 'error')`),
+    check("question_assets_size_check", sql`${table.sizeBytes} > 0`),
+    uniqueIndex("question_assets_question_content_unique").on(table.questionId, table.contentHash),
+    index("idx_question_assets_question").on(table.questionId),
+    index("idx_question_assets_organization").on(table.organizationId),
+  ],
+);
+
+/**
  * Session Engine projections and the authoritative Event log (ADR-0008).
  *
  * A Session is one run at a Question; a Turn is one examinee input (the tree is
@@ -418,6 +457,10 @@ export const turns = pgTable(
     modelId: text("model_id"),
     judgeDurationMs: integer("judge_duration_ms"),
     warningsJson: text("warnings_json"),
+    /** JSON array of recorded Tool calls and results (Files Out, ADR-0032). */
+    toolsJson: text("tools_json"),
+    /** Model calls the Tool loop used for this Turn. */
+    steps: integer("steps"),
     /**
      * Client request id for idempotent Turn submission: a retried request with the
      * same id must not create a second Turn. Null for Turns recorded before this
@@ -549,8 +592,12 @@ export const artifacts = pgTable(
       .references(() => questions.id),
     /** Null for an admin Preview upload. */
     employeeId: integer("employee_id").references(() => employees.id),
-    /** `submission`: an examinee-attached deliverable; other kinds are later phases. */
+    /** `submission`: an examinee-attached deliverable; `generated`: a Files Out document. */
     kind: text("kind").notNull().default("submission"),
+    /** The Conversation Turn that generated this Artifact (null for Submission uploads). */
+    turnId: integer("turn_id").references(() => turns.id, { onDelete: "set null" }),
+    /** The Tool call that generated this Artifact, when it came from a Tool. */
+    toolCallId: text("tool_call_id"),
     filename: text("filename").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
@@ -564,7 +611,15 @@ export const artifacts = pgTable(
     check("artifacts_kind_check", sql`${table.kind} in ('submission', 'generated')`),
     check("artifacts_scan_status_check", sql`${table.scanStatus} in ('clean', 'infected', 'error')`),
     check("artifacts_size_check", sql`${table.sizeBytes} > 0`),
-    uniqueIndex("artifacts_session_content_unique").on(table.sessionId, table.contentHash),
+    // Submission attachments dedupe by content within a Session; a generated
+    // document is unique per content *and* Turn, so the same deliverable can be
+    // produced in two Turns without violating provenance (ADR-0032).
+    uniqueIndex("artifacts_submission_content_unique")
+      .on(table.sessionId, table.contentHash)
+      .where(sql`${table.kind} = 'submission'`),
+    uniqueIndex("artifacts_generated_content_unique")
+      .on(table.sessionId, table.contentHash, table.turnId)
+      .where(sql`${table.kind} = 'generated'`),
     index("idx_artifacts_session").on(table.sessionId),
     index("idx_artifacts_organization").on(table.organizationId),
   ],
@@ -578,6 +633,7 @@ export type McOptionRow = typeof mcOptions.$inferSelect;
 export type RubricFieldRow = typeof rubricFields.$inferSelect;
 export type ValidationRow = typeof validations.$inferSelect;
 export type QuestionConfigurationRow = typeof questionConfigurations.$inferSelect;
+export type QuestionAssetRow = typeof questionAssets.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;

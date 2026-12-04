@@ -14,6 +14,7 @@ import {
   activeTranscript,
   deriveActivePath,
   displacedTurnCount,
+  recordedTurnCount,
   initialTranscriptState,
   reduceTranscript,
   type ConversationTranscriptState,
@@ -56,6 +57,7 @@ function turn(
   seq: number,
   examineeInput: string,
   agentOutput: string | null = null,
+  toolCalls: SessionTurnState["toolCalls"] = [],
 ): SessionTurnState {
   return {
     id,
@@ -69,6 +71,8 @@ function turn(
     tokens: null,
     agentDurationMs: null,
     modelId: null,
+    toolCalls,
+    steps: toolCalls.length > 0 ? 2 : null,
     judgeDurationMs: null,
     warnings: [],
     createdAt: `2026-03-01T09:00:0${seq}.000Z`,
@@ -107,6 +111,7 @@ function sessionState(args: {
     endedAt: null,
     lastEventSeq: args.lastEventSeq ?? args.turns.length + 1,
     capabilities: CAPABILITIES,
+    materials: [],
     turns: args.turns,
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
@@ -213,6 +218,39 @@ function main(): void {
   equal(branchPrompt.activePathTurnIds, [3], "the user_prompt after branch_created does not duplicate the Turn");
   equal(Object.keys(branchPrompt.turns).length, 3, "the branched transcript keeps every recorded Turn");
 
+  console.log("Recorded-Turn measure (ticket #39)");
+  equal(recordedTurnCount(loaded), 1, "a freshly loaded single-Turn Session records one Turn");
+  equal(recordedTurnCount(appended), 2, "an appended Turn increments the recorded count");
+  equal(recordedTurnCount(branchPrompt), 3, "an Edit increments the recorded count while the Active Path stays at one");
+  equal(activeTranscript(branchPrompt).length, 1, "the visible transcript does not grow when an Edit forks");
+  const regenerated = reduceTranscript(branchPrompt, {
+    type: "event",
+    event: event(6, "branch_created", {
+      ...turnPayload(turn(4, 1, 3, "Regenerated turn")),
+      reason: "regenerate",
+      activePathTurnIds: [4],
+    }),
+  });
+  equal(regenerated.activePathTurnIds, [4], "a Regenerate moves the Active Path to the new sibling");
+  equal(recordedTurnCount(regenerated), 4, "a Regenerate increments the recorded count while the visible transcript stays at one");
+  equal(activeTranscript(regenerated).length, 1, "the visible transcript does not grow when a Turn is regenerated");
+
+  const resumed = load(
+    [turn(1, null, 0, "Hello"), turn(2, 1, 1, "Next"), turn(3, 1, 2, "Regenerated")],
+    [1, 3],
+    9,
+  );
+  equal(recordedTurnCount(resumed), 3, "a resumed Session counts Turns displaced before the reload");
+  equal(activeTranscript(resumed).length, 2, "a resumed Session renders only its Active Path");
+  const atCap = load(
+    [turn(1, null, 0, "One"), turn(2, 1, 1, "Two"), turn(3, null, 2, "Edited")],
+    [3],
+    9,
+  );
+  equal(recordedTurnCount(atCap), 3, "the recorded count is the value the Turn cap compares against");
+  const capped = { ...atCap, maxTurns: 3 };
+  equal(recordedTurnCount(capped), capped.maxTurns, "the header shows max / max when the engine Turn cap is reached");
+
   console.log("Streaming lifecycle");
   const startedTurn = reduceTranscript(loaded, {
     type: "turn_started",
@@ -273,9 +311,44 @@ function main(): void {
   console.log("Tool calls and Artifacts evidence rows");
   const withToolCall = reduceTranscript(wired, {
     type: "event",
-    event: event(4, "tool_call", { id: "call-1", name: "lookup_account" }),
+    // The engine records `{ turnId, call: { id, name, arguments } }` (ADR-0032).
+    event: event(4, "tool_call", { turnId: 2, call: { id: "call-1", name: "create_document", arguments: "{}" } }),
   });
-  equal(withToolCall.turns[2]?.toolCalls, [{ id: "call-1", name: "lookup_account" }], "a tool_call Event becomes an evidence row on the active Turn");
+  equal(
+    withToolCall.turns[2]?.toolCalls,
+    [{ id: "call-1", name: "create_document" }],
+    "a tool_call Event becomes an evidence row on the active Turn",
+  );
+  const withToolResult = reduceTranscript(withToolCall, {
+    type: "event",
+    event: event(5, "tool_result", {
+      turnId: 2,
+      call: { id: "call-1", name: "create_document", ok: false, error: "invalid arguments" },
+    }),
+  });
+  equal(
+    withToolResult.turns[2]?.toolCalls,
+    [{ id: "call-1", name: "create_document", ok: false, error: "invalid arguments" }],
+    "a tool_result Event records success or failure on the matching Tool row",
+  );
+  const resumedWithTools = load([turn(1, null, 0, "Hello", null, [{ id: "call-1", name: "create_document", ok: true }])], [1], 4);
+  equal(
+    resumedWithTools.turns[1]?.toolCalls,
+    [{ id: "call-1", name: "create_document", ok: true }],
+    "a resumed Session keeps the recorded Tool calls from the Session read model",
+  );
+  const toolSnapshot = turnPayload(turn(2, 1, 1, "Use the tool")).turn as Record<string, unknown>;
+  const replayedWithTools = reduceTranscript(loaded, {
+    type: "event",
+    event: event(3, "user_prompt", {
+      turn: { ...toolSnapshot, toolsJson: JSON.stringify([{ id: "call-1", name: "create_document", ok: true }]) },
+    }),
+  });
+  equal(
+    replayedWithTools.turns[2]?.toolCalls,
+    [{ id: "call-1", name: "create_document", ok: true }],
+    "a replayed user_prompt Turn snapshot carries its recorded Tool calls",
+  );
   const withArtifact = reduceTranscript(wired, {
     type: "event",
     event: event(5, "artifact_added", {

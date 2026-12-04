@@ -6,10 +6,12 @@
  * behaviour. Selection by Question Type through the registry.
  */
 
+import type { ProviderTool, ToolExecutor } from "../../provider/types";
 import type { DeveloperMaterial, QuestionRecord, QuestionType } from "../../types";
 import type { AgentRunner, ConversationAgentRunner } from "../ports";
 import type {
   AgentRunEvidence,
+  RecordedToolCall,
   SessionSnapshot,
   StrategyOutcome,
   SubmitTurnInput,
@@ -39,6 +41,11 @@ export interface StrategyTurnContext {
   timeSpentMs: number;
   agentRunner: AgentRunner;
   conversationRunner: ConversationAgentRunner;
+  /** Built-in Tools offered for this Turn (Files Out); absent when not enabled. */
+  tools?: ProviderTool[];
+  executeTool?: ToolExecutor;
+  /** Tool-loop step cap from the Harness Profile. */
+  maxSteps?: number;
 }
 
 export interface StrategyTurnResult {
@@ -46,6 +53,10 @@ export interface StrategyTurnResult {
   selectedOptionIds: number[] | null;
   /** Recorded Agent Under Test evidence (Open-Ended runs, or one Conversation Turn). */
   runs?: AgentRunEvidence[];
+  /** Tool calls the Turn's Agent run recorded, in call order. */
+  toolCalls?: RecordedToolCall[];
+  /** Model calls the Tool loop used (null when no Tool was offered). */
+  steps?: number;
 }
 
 export interface StrategyFinalizeContext {

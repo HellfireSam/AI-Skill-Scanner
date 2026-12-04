@@ -64,7 +64,6 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   const [functionId, setFunctionId] = useState(functions[0]?.id ?? 0);
   const [type, setType] = useState<QuestionType>("open_ended");
   const [statement, setStatement] = useState("");
-  const [materials, setMaterials] = useState("");
   const [desiredAnswer, setDesiredAnswer] = useState("");
   const [timeMinutes, setTimeMinutes] = useState("10");
   const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
@@ -112,7 +111,6 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
           functionId,
           type,
           statement,
-          materials: type === "conversation" ? materials : "",
           desiredAnswer,
           timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
           dimensionWeights: weights,

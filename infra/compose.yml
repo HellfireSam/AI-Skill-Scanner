@@ -46,6 +46,11 @@ x-app: &app
     # and the register, Platform record and workbench then 404 server-side.
     OPERATOR_CONSOLE_ENABLED: ${OPERATOR_CONSOLE_ENABLED:-true}
     APPROVED_AGENT_MODELS: ${APPROVED_AGENT_MODELS:-deepseek-flash,deepseek-chat}
+    # File Material Items and Material uploads (ADR-0028). The Files Out document
+    # builder is gated by the per-Question Capability and the Model's declared
+    # tools (ADR-0032). The internal demo stack sets this on; a production
+    # deployment defaults it off until operations sign off.
+    FILE_CAPABILITIES_ENABLED: ${FILE_CAPABILITIES_ENABLED:-true}
     # Self-hosted Auth.js sessions. AUTH_SECRET is mandatory in production mode;
     # pass it from the host or platform secret store. AUTH_URL drives secure cookies.
     AUTH_SECRET: ${AUTH_SECRET:-}

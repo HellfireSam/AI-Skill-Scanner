@@ -36,7 +36,6 @@ export interface ParsedQuestion {
   functionId: number;
   type: QuestionType;
   statement: string;
-  materials: string;
   desiredAnswer: string;
   timeLimitSeconds: number;
   nRuns: number;
@@ -144,7 +143,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
 
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number; statement: string; materials: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
   if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
@@ -161,7 +160,13 @@ export function parseQuestionBody(
   const statement = asTrimmed(body.statement) ?? existing?.statement ?? "";
   if (statement.length < 10) return { ok: false, error: "Problem statement must be at least 10 characters." };
 
-  const materials = asTrimmed(body.materials) ?? existing?.materials ?? "";
+  // ADR-0028: Materials live only in the configuration document. Rejecting the
+  // old shell field explicitly keeps one source of truth instead of silently
+  // ignoring a value the caller believes it saved.
+  if (body.materials !== undefined) {
+    return { ok: false, error: "Materials are edited in the configuration document, not on the question shell." };
+  }
+
   const desiredAnswer = asTrimmed(body.desiredAnswer) ?? existing?.desiredAnswer ?? "";
 
   const timeLimitSeconds = Math.round(
@@ -219,7 +224,6 @@ export function parseQuestionBody(
       functionId,
       type,
       statement,
-      materials,
       desiredAnswer,
       timeLimitSeconds,
       nRuns,

@@ -52,6 +52,7 @@ import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/
 import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
 import { EMPTY_WEIGHTS } from "../src/lib/types";
+import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import {
@@ -560,7 +561,6 @@ async function main(): Promise<void> {
       functionId: salesFunctionId,
       type: "conversation",
       statement: "Work with the agent across several Turns to produce a brief.",
-      materials: "Northwind renewal notes supplied by the admin.",
       desiredAnswer: "",
       timeLimitSeconds: 600,
       nRuns: 1,
@@ -573,10 +573,26 @@ async function main(): Promise<void> {
   assert(createdConversation.status === 200 && createdBody.ok, "an admin can author a Conversation Question with capabilities");
   const authored = await getQuestionByKey(organizationId, createdBody.key);
   assert(authored?.capabilities.branching === true, "the authored branching capability is stored and read back");
+  if (!authored?.configuration) throw new Error("the authored Conversation has no configuration");
+  await updateQuestion(organizationId, createdBody.key, {
+    configuration: {
+      ...authored.configuration,
+      materials: [
+        {
+          id: "material-1",
+          kind: "text",
+          title: "Materials",
+          text: "Northwind renewal notes supplied by the admin.",
+          disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+        },
+      ],
+    },
+  });
+  const authoredWithMaterials = await getQuestionByKey(organizationId, createdBody.key);
   equal(
-    authored?.materials,
-    "Northwind renewal notes supplied by the admin.",
-    "the admin-authored materials are stored and read back for the Conversation",
+    authoredWithMaterials?.materials.map((item) => (item.kind === "text" ? item.text : null)),
+    ["Northwind renewal notes supplied by the admin."],
+    "the admin-authored Material Items are stored and read back for the Conversation",
   );
 
   console.log("Submission and unscored Attempt");
