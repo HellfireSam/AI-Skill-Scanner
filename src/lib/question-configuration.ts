@@ -12,8 +12,18 @@
  * are developer-owned code, never data entered through a web form.
  */
 
+import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  conversationTemplateVariables,
+} from "./conversation-template";
 import { sha256, stableStringify } from "./hash";
-import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText, materialItemsFromLegacyText } from "./material-items";
+import {
+  DEFAULT_MATERIAL_DISCLOSURE,
+  agentMaterialText,
+  availableMaterialIdentifiers,
+  materialItemsFromLegacyText,
+} from "./material-items";
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import {
   HARNESS_LIMIT_DEFAULTS,
@@ -39,9 +49,6 @@ import {
   type RubricField,
   type ScreeningPolicy,
 } from "./types";
-
-/** The only template variables the runtime supplies to a Conversation system prompt. */
-export const CONVERSATION_TEMPLATE_VARIABLES = ["questionContext", "materials"] as const;
 
 export interface ConfigurationContext {
   type: QuestionType;
@@ -88,7 +95,7 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
     // A Conversation needs a system prompt; Open-Ended leaves it null so the
     // examinee's prompt stays in the system role (score parity).
     systemPrompt: type === "conversation" ? "You are a helpful assistant working on the task the user brings." : null,
-    templateVariables: type === "conversation" ? ["questionContext", "materials"] : [],
+    templateVariables: type === "conversation" ? conversationTemplateVariables() : [],
     model,
     skills: [],
     limits,
@@ -162,16 +169,12 @@ function stringValue(value: unknown, label: string, { allowEmpty = false } = {})
   return value;
 }
 
-/** Derives the `{{template}}` names a system prompt uses, in first-seen order. */
-export function deriveTemplateVariables(systemPrompt: string): string[] {
-  const names: string[] = [];
-  for (const match of systemPrompt.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)) {
-    if (!names.includes(match[1])) names.push(match[1]);
-  }
-  return names;
-}
-
-function normaliseHarness(raw: unknown, type: QuestionType, approvedModels: string[]): HarnessProfile {
+function normaliseHarness(
+  raw: unknown,
+  type: QuestionType,
+  approvedModels: string[],
+  availableMaterials: readonly string[] = [],
+): HarnessProfile {
   if (!isPlainObject(raw)) throw new Error("Harness Profile is required.");
   const modelRaw = raw.model;
   if (!isPlainObject(modelRaw)) throw new Error("Harness Profile model is required.");
@@ -209,21 +212,17 @@ function normaliseHarness(raw: unknown, type: QuestionType, approvedModels: stri
   let systemPrompt: string | null = null;
   if (type === "conversation") {
     systemPrompt = stringValue(raw.systemPrompt, "System prompt");
-    const templateVariables = deriveTemplateVariables(systemPrompt);
-    const unsupported = templateVariables.filter(
-      (name) => !(CONVERSATION_TEMPLATE_VARIABLES as readonly string[]).includes(name),
-    );
-    if (unsupported.length > 0) {
-      throw new Error(
-        `Unknown template variable${unsupported.length === 1 ? "" : "s"} ${unsupported
-          .map((name) => `{{${name}}}`)
-          .join(", ")}. Supported: ${CONVERSATION_TEMPLATE_VARIABLES.map((name) => `{{${name}}}`).join(", ")}.`,
-      );
-    }
+    // One derived contract feeds save validation, Ready and runtime rendering.
+    // The available Material identifiers come from the same document's items
+    // (#40–#41), so a `{{material_N}}` reference is validated against the list
+    // the author can see.
+    const templateContract = conversationTemplateContract(systemPrompt, availableMaterials);
+    const templateError = conversationTemplateError(templateContract);
+    if (templateError !== null) throw new Error(templateError);
     return {
       version: 1,
       systemPrompt,
-      templateVariables,
+      templateVariables: templateContract.used,
       model,
       skills: normaliseSkills(raw.skills, type),
       limits,
@@ -434,7 +433,16 @@ export function normaliseQuestionConfiguration(
   try {
     if (!isPlainObject(raw)) throw new Error("Configuration is required.");
     const approvedModels = context.approvedModels ?? approvedAgentModels();
-    const harness = normaliseHarness(raw.harness, context.type, approvedModels);
+    // Materials normalise first: the Harness Profile's system prompt references
+    // their identifiers (`{{material_N}}`), so save validation checks one document
+    // contract against the same items the author authored (#40–#41).
+    const materials = context.type === "conversation" ? normaliseMaterialItems(raw.materials, context.type) : [];
+    const harness = normaliseHarness(
+      raw.harness,
+      context.type,
+      approvedModels,
+      context.type === "conversation" ? availableMaterialIdentifiers(materials) : [],
+    );
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
     const agent = {
       name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
@@ -448,7 +456,6 @@ export function normaliseQuestionConfiguration(
       }),
     };
     if (context.type === "conversation") {
-      const materials = normaliseMaterialItems(raw.materials, context.type);
       const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
       return {
         ok: true,

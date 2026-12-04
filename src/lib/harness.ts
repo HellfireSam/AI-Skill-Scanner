@@ -10,6 +10,7 @@
  * parity), and the Harness Profile contributes model, sampling and limits only.
  */
 
+import { renderConversationSystemPrompt } from "./conversation-template";
 import { createProviderForModel } from "./provider";
 import type { ConversationMessage, Provider, ProviderContentPart, ProviderTool, ToolExecutor } from "./provider";
 import type { HarnessProfile, TokenUsage } from "./types";
@@ -75,15 +76,16 @@ export interface RunAgentArgs {
   provider?: Provider;
 }
 
-/** Renders a harness system prompt template; `{{name}}` placeholders are replaced. */
+/**
+ * Renders a harness system prompt template through the one Conversation template
+ * contract (#40): `{{name}}` placeholders are replaced and unsupported names are
+ * left untouched (save and Ready refuse them before a Session runs).
+ */
 export function renderHarnessSystemPrompt(
   template: string,
   templateVariables: Record<string, string>,
 ): string {
-  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, name: string) => {
-    const value = templateVariables[name];
-    return value === undefined ? match : value;
-  });
+  return renderConversationSystemPrompt(template, templateVariables);
 }
 
 /**

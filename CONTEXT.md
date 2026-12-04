@@ -42,6 +42,9 @@ _Avoid_: attachment, resource, document
 
 **Disclosure**:
 The per-Material-Item choice of channels — shown to the examinee on the problem screen as text, made downloadable as the original file, and/or included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable. An item may use any combination of channels.
+
+**Material identifier**:
+The per-Material-Item system-prompt variable `{{material_1}}`, `{{material_2}}`, … assigned by authored 1-based position and available only while that item's Disclosure includes the Agent Under Test's context. Substituting one equals that item's exact contribution to `{{materials}}`, so an author can place specific context precisely; an identifier is validated by the same template contract at save and Ready, and the workbench shows the available identifiers as insertable chips.
 _Avoid_: visibility, permission
 
 **Question Asset**:

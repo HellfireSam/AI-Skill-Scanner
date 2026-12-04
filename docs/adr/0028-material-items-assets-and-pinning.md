@@ -36,3 +36,9 @@ Materials apply to Conversation Questions only; Open-Ended and Multiple Choice d
 - A file Material Item's content hash is what enters Ready, so swapping the bytes behind an id is impossible by construction — assets are immutable and referenced, not copied into the document.
 - The upload route is admin-only and operator-flagged like the rest of the console; images and file-bearing examinee Turns remain out of scope until #35.
 - Exactly-once extraction is a property of this upload path: extraction runs when the file is uploaded, and saving a configuration never depends on a third-party call.
+
+## Addendum (#41–#42): per-Material prompt identifiers
+
+This ADR is **additive**, not superseded. §"Disclosure" gives the Agent context as the combined `{{materials}}` variable; a system prompt may also reference a single disclosed item by authored 1-based position — `{{material_1}}`, `{{material_2}}`, … — and each substitution is that item's exact contribution to `{{materials}}` (a text body, or a file's extracted text under its filename header). The combined variable keeps its existing rendering byte-for-byte, so committed fixtures replay unchanged.
+
+Availability follows the authored position: an item toggled out of the Agent context loses its identifier without renaming later items. Save, the Ready gate and the runtime harness all consume one pure template contract (`src/lib/conversation-template.ts`), which refuses an unknown, out-of-range or not-in-context reference and lists the identifiers the author can use. The workbench labels each Material row with its identifier, offers click-to-insert chips at the textarea cursor and previews the exact rendered prompt; the backend rule remains the enforcement point. No schema or migration change is involved.

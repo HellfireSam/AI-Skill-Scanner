@@ -531,7 +531,14 @@ whose reason prints both material hashes, rollback); the problem-screen derivati
 and Session configuration pinning — a Turn after a mid-Session edit still runs the
 pinned Materials, the Session read model renders those same pinned items (so a
 resumed problem screen cannot disagree with the Agent), and the Evidence Plate
-prints the pinned version, hashes and items.
+prints the pinned version, hashes and items. It also covers the shared
+Conversation template contract (#40–#41): the reserved variables plus one
+`{{material_N}}` per item disclosed in the Agent's context, authoring-position
+identifier availability, the request-capture proof that a `{{material_2}}`
+reference reaches the production Conversation runner as exactly that item's block
+(and no other item's content), the byte-identical seeded fixture regression, save
+refusals that list the available identifiers, and the Ready gate enforcing the same
+rule from a stored prompt after an item leaves the Agent's context.
 
 ## Files In / Images In Turn inputs (G7 extension)
 
@@ -578,7 +585,20 @@ and failures fed back to the model rather than crashing the Session); and the
 flag/capability boundaries (a non-tool Model offers no Skills, an in-flight
 Session keeps its pinned flag, and a new start is Not Ready while the flag is off).
 The Skills path also joins the G6 build guard: a process spawn or sandbox in a
-Skill handler fails `test:legacy`.
+Skill handler fails `test:legacy`. The sample packages (#46–#48) are covered
+through the same registry and Toolkit: `analyse_table` (summary, group-by/sum,
+top-N, two-table comparison), `add_business_days` / `business_days_between` /
+`period_boundary` (leap year, month-end, quarter/year boundaries, negative and
+zero offsets, supplied/empty holiday lists) and `parse_csv` / `parse_json` /
+`extract_regex` / `format_markdown_table` (quoted CSV, compact JSON, bounded
+matches, malformed input, invalid and catastrophic regex refusals, deterministic
+output). Each operation is asserted against a hand-computed expected value, not a
+recomputation of the handler, and one sample package also travels the real engine
+path (offered Tool, `skill_invoked`/`tool_call`/`tool_result` Events, Turn
+projection, G3 rebuild and frozen evidence), proving the shared Skill machinery is
+not special-cased for the original packages. The suite also asserts every sample
+package declares its shared behaviour sources and that editing them changes the
+content hash.
 
 ## Screening (G9)
 

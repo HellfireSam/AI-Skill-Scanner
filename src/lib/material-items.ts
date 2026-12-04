@@ -1,11 +1,12 @@
 /**
- * Client-safe Material Item helpers (ADR-0028).
+ * Client-safe Material Item helpers (ADR-0028, tickets #41–#42).
  *
  * These functions carry no database, filesystem or Next.js dependency, so the
- * console's Materials editor, the problem screen and the engine all render the
- * `{{materials}}` value from the same code.
+ * console's Materials editor, the problem screen, the engine and the harness all
+ * render the `{{materials}}` and `{{material_N}}` values from the same code.
  */
 
+import { materialVariable } from "./conversation-template";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord } from "./types";
 
 /**
@@ -37,36 +38,81 @@ export function materialItemsFromLegacyText(text: string, id = "legacy-materials
 }
 
 /**
+ * One item's exact contribution to the Agent's context, or the empty string when
+ * the item contributes nothing (a file item whose Asset is missing). A text item
+ * contributes its body; a file item contributes its extracted text under a
+ * filename/MIME header. Page and sheet markers, when the file has them, come from
+ * extraction provenance.
+ */
+export function agentMaterialBlock(
+  item: MaterialItem,
+  assets: readonly QuestionAssetRecord[] = [],
+): string {
+  if (item.kind === "text") return item.text ?? "";
+  const asset = item.assetId !== undefined ? assets.find((candidate) => candidate.id === item.assetId) : undefined;
+  if (!asset) return "";
+  return `--- File: ${asset.filename} (${asset.mimeType}) ---\n${asset.extractedText ?? ""}`.trim();
+}
+
+/**
  * Renders the `{{materials}}` value the Agent Under Test receives: exactly the
- * items flagged `inAgentContext`, in authored order. A text item contributes its
- * body; a file item contributes its extracted text under a filename/MIME header.
- * Page and sheet markers, when the file has them, come from extraction provenance.
+ * items flagged `inAgentContext`, in authored order, joined by a blank line.
  */
 export function agentMaterialText(
   materials: readonly MaterialItem[],
   assets: readonly QuestionAssetRecord[] = [],
 ): string {
-  const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  return materials
-    .filter((item) => item.disclosure.inAgentContext)
-    .map((item) => {
-      if (item.kind === "text") return item.text ?? "";
-      const asset = item.assetId !== undefined ? byId.get(item.assetId) : undefined;
-      if (!asset) return "";
-      return `--- File: ${asset.filename} (${asset.mimeType}) ---\n${asset.extractedText ?? ""}`.trim();
-    })
-    .filter((block) => block.trim() !== "")
-    .join("\n\n");
+  return materialTemplateValues(materials, assets).materials;
 }
 
-/** Renders a system-prompt template for the console's live preview. */
-export function previewSystemPrompt(
-  template: string | null,
-  variables: { questionContext: string; materials: string },
-): string {
-  if (template === null) return "";
-  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, name: string) => {
-    const value = variables[name as keyof typeof variables];
-    return value === undefined ? match : value;
+/**
+ * The identifiers a Conversation system prompt may reference: one per Material
+ * Item disclosed in the Agent's context, by authored 1-based position. An item
+ * toggled out of the Agent's context loses its identifier (save and Ready refuse
+ * a reference to it), while a later item keeps its position-based name.
+ */
+export function availableMaterialIdentifiers(materials: readonly MaterialItem[]): string[] {
+  return Object.keys(materialTemplateValues(materials).byIdentifier);
+}
+
+export interface MaterialTemplateValues {
+  /** The `{{materials}}` value, byte-identical to `agentMaterialText`. */
+  materials: string;
+  /** The `{{material_N}}` value for every item disclosed in the Agent's context. */
+  byIdentifier: Record<string, string>;
+}
+
+/**
+ * The variable values a Conversation runtime supplies for its Material Items.
+ * `materials` joins the in-context per-item blocks, so a `{{material_N}}`
+ * substitution is exactly that item's contribution to `{{materials}}`.
+ */
+export function materialTemplateValues(
+  materials: readonly MaterialItem[],
+  assets: readonly QuestionAssetRecord[] = [],
+): MaterialTemplateValues {
+  const byIdentifier: Record<string, string> = {};
+  const contributing: string[] = [];
+  materials.forEach((item, index) => {
+    if (!item.disclosure.inAgentContext) return;
+    const block = agentMaterialBlock(item, assets);
+    byIdentifier[materialVariable(index + 1)] = block;
+    if (block.trim() !== "") contributing.push(block);
   });
+  return { materials: contributing.join("\n\n"), byIdentifier };
+}
+
+/**
+ * The complete template-value map for a Conversation call: `questionContext`,
+ * the combined `materials` and every available per-Material identifier. This is
+ * the one function save validation, Ready, the workbench preview and the runtime
+ * harness share (tickets #40–#42).
+ */
+export function conversationTemplateValues(
+  questionContext: string,
+  materials: readonly MaterialItem[],
+  assets: readonly QuestionAssetRecord[] = [],
+): Record<string, string> {
+  const values = materialTemplateValues(materials, assets);
+  return { questionContext, materials: values.materials, ...values.byIdentifier };
 }

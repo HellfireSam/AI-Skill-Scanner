@@ -33,6 +33,17 @@ import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/conf
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  conversationTemplateVariables,
+  deriveTemplateVariables,
+  renderConversationSystemPrompt,
+} from "../src/lib/conversation-template";
+import {
+  canonicalConfigurationDocument,
+  defaultQuestionConfiguration,
+} from "../src/lib/question-configuration";
+import {
   buildConfigurationWorkbench,
   configurationHistory,
   rollbackQuestionConfiguration,
@@ -534,9 +545,65 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   );
 }
 
+/**
+ * The one Conversation template-variable contract (#40): save validation, the
+ * Ready gate, the workbench preview and the runtime harness all consume it, so
+ * adding a variable is one edit rather than three that can drift.
+ */
+function testTemplateContract(): void {
+  console.log("Conversation template-variable contract (#40)");
+  equal(
+    conversationTemplateVariables(),
+    ["questionContext", "materials"],
+    "the reserved variables are the runtime-supplied set",
+  );
+  const valid = conversationTemplateContract("Use {{questionContext}} then {{materials}}.");
+  equal(valid.used, ["questionContext", "materials"], "the contract derives the used variables in first-seen order");
+  equal(conversationTemplateError(valid), null, "a reserved variable validates");
+  const unknown = conversationTemplateContract("Use {{questionContext}} and {{mystery}}.");
+  equal(unknown.unknown, ["mystery"], "an unknown variable is the only refusal");
+  equal(
+    conversationTemplateError(unknown),
+    "Unknown template variable {{mystery}}. Supported: {{questionContext}}, {{materials}}.",
+    "the refusal lists the supported variables",
+  );
+  equal(
+    conversationTemplateContract("Ref {{material_1}}", ["material_1"]).unknown,
+    [],
+    "a disclosed Material identifier validates",
+  );
+  const unavailable = conversationTemplateContract("Ref {{material_2}}", ["material_1"]);
+  assert(
+    (conversationTemplateError(unavailable) ?? "").includes("Available: {{material_1}}."),
+    "an unavailable Material identifier lists what is available",
+  );
+  equal(
+    renderConversationSystemPrompt("A {{materials}} B {{unknown}}", { materials: "notes" }),
+    "A notes B {{unknown}}",
+    "rendering substitutes supplied values and leaves unsupported placeholders untouched",
+  );
+  equal(
+    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}}"),
+    ["questionContext", "materials"],
+    "derived variables are unique and keep first-seen order",
+  );
+
+  // The derived variable list stays in the fingerprint, so a prompt edit that
+  // adds or removes a variable still appends a configuration version.
+  const configuration = defaultQuestionConfiguration({ type: "conversation" });
+  if (!configuration) throw new Error("A Conversation must have a default configuration.");
+  const canonical = canonicalConfigurationDocument(configuration);
+  equal(
+    (canonical.harness as { templateVariables?: string[] }).templateVariables,
+    ["materials", "questionContext"],
+    "the derived variable list is part of the configuration fingerprint",
+  );
+}
+
 async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  testTemplateContract();
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();

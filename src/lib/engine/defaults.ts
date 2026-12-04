@@ -1,6 +1,7 @@
 /** Production defaults for the injectable engine seams. */
 
 import { runHarnessAgent } from "../harness";
+import { conversationTemplateValues } from "../material-items";
 import type { AgentRunner, ConversationAgentRunner } from "./ports";
 
 /** The Agent Under Test runs through the provider adapter from the Harness Profile. */
@@ -13,16 +14,28 @@ export const defaultAgentRunner: AgentRunner = (args) =>
 
 /**
  * The Conversation Agent Under Test: one model call per Turn, with the active
- * path replayed as chat history and the operator-configured system prompt. The
- * admin-authored Question materials are supplied, falling back to the developer
- * Test Case input for seeded/pre-#20 Questions.
+ * path replayed as chat history and the operator-configured system prompt.
+ *
+ * The per-Material values come from the Session's pinned Question record (#41):
+ * one `{{material_N}}` per item disclosed in the Agent's context. The combined
+ * `{{materials}}` value keeps its existing source — the resolved live Test Case
+ * when there is one, otherwise the pinned items — so committed fixtures replay
+ * byte-identically while the identifiers stay available.
  */
 export const defaultConversationAgentRunner: ConversationAgentRunner = (args) => {
   const last = args.messages[args.messages.length - 1];
   const history = args.messages.slice(0, -1);
-  // The configuration document's Materials are the live Question content; the
-  // manifest's synthetic live case is the resolved fallback.
-  const materials = args.material.manifest.testCases[0]?.input ?? args.question.materials;
+  const materialValues = conversationTemplateValues(
+    args.question.statement,
+    args.question.materials,
+    args.question.materialAssets,
+  );
+  // The manifest's live Test Case is the resolved render for configured/seeded
+  // Questions (it is derived from the same Material Items), so it keeps winning
+  // as before; the pinned items are the fallback when there is no live case.
+  const fixtureMaterials = args.material.manifest.testCases[0]?.input;
+  const materials =
+    fixtureMaterials !== undefined && fixtureMaterials !== "" ? fixtureMaterials : materialValues.materials;
   return runHarnessAgent({
     harness: args.material.harness,
     // A Conversation harness always has its own system prompt; the examinee's
@@ -31,7 +44,7 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
     testCaseInput: last?.content ?? "",
     history,
     templateVariables: {
-      questionContext: args.question.statement,
+      ...materialValues,
       materials,
     },
     // Offline fixture replay injects the recorded provider; production reads config.

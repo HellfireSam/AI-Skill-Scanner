@@ -485,6 +485,8 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 
 ---
 
+6. Post-Phase-5 operator batch landed (#40–#42, #46–#48): the Conversation system prompt now has one pure template-variable contract shared by save validation, the Ready gate, the workbench preview and the runtime harness, and it exposes a per-Material `{{material_N}}` identifier for every item disclosed in the Agent's context (authored position, so later items keep their names when an earlier one leaves the context); the workbench labels each Material row with its identifier, inserts identifiers at the cursor, previews the rendered prompt and flags an unavailable reference before save. Three deterministic sample Skill packages are registered read-only: `table-analysis` (summary/group-by/top-N/compare over JSON rows), `business-dates` (working-day offsets and counts, week/month/quarter/year boundaries on UTC dates with holidays) and `data-extraction` (CSV/JSON parsing, bounded regex extraction and Markdown tables). Next: the image-Material chain (#43 → #44/#45, with the native-delivery decision record), and the governed-egress decision record (#49, human-owned) which blocks the Skill egress contract and web-research packages (#50–#52). Conversation assessment remains Phase 6 (ADR-0036), designed not built.
+
 ## 20. Reference index
 
 | Topic | Where |

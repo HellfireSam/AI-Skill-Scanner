@@ -41,10 +41,10 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | G5 acceptance (Playwright over the fixture-mode stack), all gates wired into CI, pilot release docs and the internal-only retention statement | **Built** — Phase 3 (#26) |
 | Provider/Model catalog: declarative Providers and Models with capabilities, context window and pricing; one resolution function for the Agent, judge and fixture generator; boot and save validation; masked Platform record | **Built** — Phase 4 (#31, ADR-0030) |
 | Document extraction port: local PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON adapters with extractor provenance, limits, truncation and needs-OCR failure | **Built** — Phase 4 (#32, ADR-0029) |
-| Material Items, Question Assets, Material upload/download and Session configuration pinning | **Built** — Phase 4 (#34, ADR-0028; G7 `test:materials`) |
+| Material Items, Question Assets, Material upload/download, Session configuration pinning and per-Material `{{material_N}}` prompt identifiers | **Built** — Phase 4 (#34, ADR-0028) and Phase 5 (#41–#42; G7 `test:materials`) |
 | Files Out: bounded Tool loop, deterministic DOCX/XLSX/CSV/Markdown builders and generated Artifacts | **Built** — Phase 4 (#33, ADR-0032; `test:tools`) |
 | Files In/Images In Turn inputs (documents as text, images as native parts, forwarded Materials, evidence, G7) | **Built** — Phase 4 (#35, ADR-0031; `test:files`) |
-| Skills: registered packages, per-Question whitelist, recorded Tool invocations, G8 | **Built** — Phase 5 (#36, ADR-0035; `test:skills`) |
+| Skills: registered packages, per-Question whitelist, recorded Tool invocations, G8; sample `table-analysis`, `business-dates` and `data-extraction` packages | **Built** — Phase 5 (#36, ADR-0035; #46–#48; `test:skills`) |
 | Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding, G9 | **Built** — Phase 5 (#37, ADR-0033; `test:screening`) |
 | Usage/cost snapshots, denormalised totals and read-only cost dashboards | **Built** — Phase 5 (#38, ADR-0034; `test:cost`, manual `load:cost`) |
 | Retention and deletion | **Deferred** — ADR-0018; the pilot stays internal only |

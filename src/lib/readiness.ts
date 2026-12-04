@@ -1,4 +1,6 @@
 import { validateWeights } from "./scoring";
+import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
+import { availableMaterialIdentifiers } from "./material-items";
 import { skillWhitelistError } from "./skills/registry";
 import {
   capabilityCompatibilityError,
@@ -90,14 +92,17 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
-    const supported = new Set(["questionContext", "materials"]);
-    const unknown = material.harness.templateVariables.filter((name) => !supported.has(name));
-    if (unknown.length > 0) {
-      return {
-        ok: false,
-        reason: `Harness Profile template variables unsupported for Conversation: ${unknown.join(", ")}.`,
-        material,
-      };
+    // The same pure template contract the save path and the runtime use (#40–#41):
+    // the reserved variables plus one identifier per Material Item disclosed in
+    // the Agent's context, so a stored reference that no longer resolves cannot
+    // stay Ready after an item is toggled out.
+    const templateContract = conversationTemplateContract(
+      material.harness.systemPrompt,
+      availableMaterialIdentifiers(question.materials),
+    );
+    const templateError = conversationTemplateError(templateContract);
+    if (templateError !== null) {
+      return { ok: false, reason: templateError, material };
     }
     const skillGate = skillWhitelistError(question.capabilities.skills);
     if (skillGate !== null) return { ok: false, reason: skillGate, material };

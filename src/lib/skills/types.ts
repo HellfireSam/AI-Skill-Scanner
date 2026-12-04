@@ -32,7 +32,18 @@ export interface SkillPackage {
   tools: SkillToolDefinition[];
   /** One handler per tool name; a missing handler is a registry error. */
   handlers: Record<string, SkillToolHandler>;
+  /**
+   * Shared behaviour a handler reads but that lives outside its own source: a
+   * module-scope helper function or a constant's evaluated value. The content
+   * hash folds these in, so editing shared behaviour changes the package
+   * identity even though `handler.toString()` is unchanged (ADR-0035 addendum).
+   * Every module-scope helper or constant a handler calls must be declared here.
+   */
+  behaviourSources?: readonly SkillBehaviourSource[];
 }
+
+/** One shared behaviour source: a helper function (hashed by source) or literal text. */
+export type SkillBehaviourSource = string | ((...args: never[]) => unknown);
 
 /** The read-only list an operator sees (never includes handler code). */
 export interface SkillSummary {

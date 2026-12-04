@@ -57,3 +57,21 @@ A per-Organization operator capability (the deployment flag is the seam), a cust
 | Two sources of truth during migration | Repository material is removed from runtime in the same release that seeds the database; no permanent override layer |
 | Self-certification weakens governance | Execution certificate, drift flag, immutable versions, actor, rollback and the read-only Platform page carry the governance claim the full-marks gate used to carry |
 | Operator powers leak to future tenants | Console flag checked server-side on every operator route |
+
+## Material identifiers in the system prompt (tickets #41–#42)
+
+A Conversation system prompt may reference the reserved runtime variables (`{{questionContext}}`, `{{materials}}`) and one identifier per Material Item disclosed in the Agent's context, by authored 1-based position: `{{material_1}}`, `{{material_2}}`, … A `{{material_N}}` substitution is exactly that item's contribution to `{{materials}}` (a text body, or a file's extracted text under its filename header), so citing one item does not duplicate or reorder the combined context.
+
+The allowed set is one pure contract (`src/lib/conversation-template.ts`) consumed by save validation (`src/lib/question-configuration.ts`), the Ready gate (`src/lib/readiness.ts`), the workbench preview (`src/components/config/`) and the runtime harness (`src/lib/engine/defaults.ts`). Identifier availability follows the authored position: toggling an item out of the Agent's context removes its identifier without renaming later items. Save and Ready refuse an unknown, out-of-range or not-in-context reference and list the identifiers the author can use; an invalid prompt is therefore never stored as Ready.
+
+The workbench surfaces the identifiers without memorising them: each Material row shows its `{{material_N}}`, the Agent tab offers click-to-insert chips at the textarea cursor, the live preview renders exactly what the Agent will receive, and a reference to an item outside the Agent's context is flagged before save (the backend rule still refuses it).
+
+### Manual verification steps
+
+1. Open an Admin → Configuration → a Conversation Question → **Question** tab. Add two text Material Items.
+2. Confirm each row shows its identifier (`{{material_1}}`, `{{material_2}}`); reorder or delete items and confirm the labels renumber immediately.
+3. Toggle **In Agent context** off on the second item; confirm its row is marked *not in Agent context* and its chip disappears from the Agent tab.
+4. Open the **Agent** tab. Click `{{material_1}}` and confirm it inserts at the textarea cursor; move the cursor and click again. With the textarea unfocused, a chip click appends at the end.
+5. Open **Preview what the Agent receives** and confirm `{{materials}}` and `{{material_1}}` render with the item's exact text.
+6. Type `{{material_3}}` (or reference the item toggled out in step 3) and confirm the inline warning lists the available identifiers; press **Save** and confirm the backend refuses with the same list.
+7. Restore a valid prompt (`{{material_1}}`), press **Save & validate** and confirm the Question returns to Ready after the replay; `npm run test:materials` and `npm run test:configuration` cover the same rules offline.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
@@ -31,6 +31,14 @@ import {
   type ScreeningAction,
 } from "@/lib/types";
 import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
+import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  conversationTemplateVariables,
+  deriveTemplateVariables,
+  renderConversationSystemPrompt,
+} from "@/lib/conversation-template";
+import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
@@ -153,6 +161,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   );
   const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
   const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
+  const systemPromptRef = useRef<HTMLTextAreaElement>(null);
   const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
   const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
   const [tokenBudget, setTokenBudget] = useState(String(configuration?.budgets.tokenBudget ?? 10000));
@@ -183,6 +192,31 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   const [referenceSubmission, setReferenceSubmission] = useState(
     configuration?.referenceConversation?.submission ?? "",
   );
+
+  // The Agent tab's template-variable chips, live preview and pre-save warning all
+  // come from the same contract the backend validates with (#40–#42).
+  const materialIdentifiers = availableMaterialIdentifiers(materialItems);
+  const templateChips = conversationTemplateVariables(materialIdentifiers);
+  const systemPromptContract = conversationTemplateContract(systemPrompt, materialIdentifiers);
+  const systemPromptError = conversationTemplateError(systemPromptContract);
+  const previewTemplateValues = conversationTemplateValues(statement, materialItems, materialAssets);
+  const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, previewTemplateValues);
+  const insertTemplateVariable = (name: string) => {
+    const snippet = `{{${name}}}`;
+    const textarea = systemPromptRef.current;
+    // Append when the field has not been focused (there is no cursor to insert at).
+    if (!textarea || document.activeElement !== textarea) {
+      setSystemPrompt((current) => `${current}${snippet}`);
+      return;
+    }
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    setSystemPrompt(`${systemPrompt.slice(0, start)}${snippet}${systemPrompt.slice(end)}`);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + snippet.length, start + snippet.length);
+    });
+  };
 
   const applicable = applicableDimensions(type);
   const weightSum = useMemo(
@@ -269,9 +303,8 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
 
   const buildConfiguration = (): unknown => {
     if (type === "multiple_choice") return null;
-    const templateVariables = Array.from(systemPrompt.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)).map(
-      (match) => match[1],
-    );
+    // The one derived contract the save path and the runtime share (#40).
+    const templateVariables = deriveTemplateVariables(systemPrompt);
     const model: {
       id: string;
       temperature: number;
@@ -1293,24 +1326,61 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
 
               {type === "conversation" ? (
                 <div className="sm:col-span-2 border-t border-rule pt-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <label className="label" htmlFor="agent-system-prompt">
                       System prompt
                     </label>
-                    <span className="stamp stamp-neutral">
-                      supported: {"{{questionContext}}"} {"{{materials}}"}
+                    <span className="stamp stamp-neutral">{systemPromptContract.availableMaterials.length} material identifier
+                      {systemPromptContract.availableMaterials.length === 1 ? "" : "s"}
                     </span>
                   </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.07em] text-faint">insert</span>
+                    {templateChips.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className="btn btn-secondary btn-sm font-mono text-[11px]"
+                        onClick={() => insertTemplateVariable(name)}
+                        title={`Insert {{${name}}} at the cursor`}
+                      >
+                        {`{{${name}}}`}
+                      </button>
+                    ))}
+                  </div>
+                  {materialIdentifiers.length === 0 ? (
+                    <p className="hint mt-1.5">
+                      No Material Item is disclosed in the Agent&apos;s context, so no <code>{"{{material_N}}"}</code>{" "}
+                      identifier is available. Toggle <span className="text-graphite">In Agent context</span> on a Material
+                      item to make its identifier usable.
+                    </p>
+                  ) : null}
                   <textarea
                     id="agent-system-prompt"
-                    className="textarea min-h-[160px] font-mono text-[12.5px]"
+                    ref={systemPromptRef}
+                    className="textarea mt-2 min-h-[160px] font-mono text-[12.5px]"
                     value={systemPrompt}
                     onChange={(event) => setSystemPrompt(event.target.value)}
                   />
-                  <p className="hint">
-                    Unknown {"{{variables}}"} are rejected on save. Conversation only: an Open-Ended Prompt&apos;s system
-                    role is the examinee&apos;s own prompt.
-                  </p>
+                  {systemPromptError ? (
+                    <p className="mt-1.5 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">
+                      {systemPromptError}
+                    </p>
+                  ) : (
+                    <p className="hint mt-1.5">
+                      Unknown {"{{variables}}"} and unavailable Material identifiers are rejected on save and report
+                      Not Ready. Conversation only: an Open-Ended Prompt&apos;s system role is the examinee&apos;s own
+                      prompt.
+                    </p>
+                  )}
+                  <details className="mt-2 border border-rule bg-paper">
+                    <summary className="disclosure cursor-pointer px-2 py-1.5 text-[12px] font-medium text-graphite">
+                      Preview what the Agent receives
+                    </summary>
+                    <pre className="mono-block max-h-[240px] scroll-thin whitespace-pre-wrap border-t border-rule px-2 py-2 text-[11.5px]">
+                      {renderedSystemPrompt.trim() === "" ? "(no system prompt yet)" : renderedSystemPrompt}
+                    </pre>
+                  </details>
                 </div>
               ) : null}
             </div>

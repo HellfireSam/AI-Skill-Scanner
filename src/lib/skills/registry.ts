@@ -57,11 +57,15 @@ for (const pack of SKILL_PACKAGES) {
 }
 
 /**
- * Content hash over the package manifest, Tool schemas and handler source. A
- * handler edit therefore changes the package identity even when the version
- * string was not bumped, so configuration provenance stays truthful.
+ * Content hash over the package manifest, Tool schemas, handler source and any
+ * declared shared behaviour source. A handler or shared-helper edit therefore
+ * changes the package identity even when the version string was not bumped, so
+ * configuration provenance stays truthful (ADR-0035 addendum).
  */
 export function skillContentHash(pack: SkillPackage): string {
+  const behaviourSources = (pack.behaviourSources ?? [])
+    .map((source) => (typeof source === "string" ? source : source.toString()))
+    .sort();
   return sha256(
     stableStringify({
       name: pack.name,
@@ -72,6 +76,7 @@ export function skillContentHash(pack: SkillPackage): string {
       handlers: Object.entries(pack.handlers)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([name, handler]) => [name, handler.toString()]),
+      ...(behaviourSources.length > 0 ? { behaviourSources } : {}),
     }),
   );
 }

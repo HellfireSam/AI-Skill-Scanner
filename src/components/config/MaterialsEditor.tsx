@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
-import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText, previewSystemPrompt } from "@/lib/material-items";
+import {
+  DEFAULT_MATERIAL_DISCLOSURE,
+  availableMaterialIdentifiers,
+  conversationTemplateValues,
+} from "@/lib/material-items";
+import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  materialVariable,
+  renderConversationSystemPrompt,
+} from "@/lib/conversation-template";
 
 interface Props {
   questionKey: string;
@@ -147,11 +157,13 @@ export function MaterialsEditor({
     }
   };
 
-  const renderedMaterials = agentMaterialText(items, assets);
-  const renderedPrompt = previewSystemPrompt(systemPrompt, {
-    questionContext,
-    materials: renderedMaterials,
-  });
+  // The preview renders through the same contract and values as the runtime
+  // (#40–#42): `{{materials}}`, `{{questionContext}}` and `{{material_N}}`.
+  const templateValues = conversationTemplateValues(questionContext, items, assets);
+  const renderedMaterials = templateValues.materials;
+  const renderedPrompt = renderConversationSystemPrompt(systemPrompt, templateValues);
+  const templateContract = conversationTemplateContract(systemPrompt, availableMaterialIdentifiers(items));
+  const templateWarning = conversationTemplateError(templateContract);
 
   return (
     <div className="sm:col-span-2 border-t border-rule pt-4">
@@ -181,6 +193,21 @@ export function MaterialsEditor({
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-faint">
                   {String(index + 1).padStart(2, "0")} · {item.kind === "text" ? "text" : "file"}
                 </span>
+                <span
+                  className="stamp stamp-neutral"
+                  title={
+                    item.disclosure.inAgentContext
+                      ? "Reference this item from the system prompt"
+                      : "Not in the Agent's context, so this identifier is unavailable"
+                  }
+                >
+                  {`{{${materialVariable(index + 1)}}}`}
+                </span>
+                {item.disclosure.inAgentContext ? null : (
+                  <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-faint">
+                    not in Agent context
+                  </span>
+                )}
                 <input
                   className="input h-8 min-w-0 flex-1 text-[12.5px]"
                   aria-label={`Material item ${index + 1} title`}
@@ -302,10 +329,25 @@ export function MaterialsEditor({
           Preview the rendered system prompt
         </summary>
         <div className="border-t border-rule px-3 py-2.5">
+          {templateWarning ? (
+            <p className="mb-2 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">{templateWarning}</p>
+          ) : null}
           <div className="label">Agent context ({"{{materials}}"})</div>
           <pre className="mono-block mt-1 max-h-[240px] scroll-thin whitespace-pre-wrap text-[11.5px]">
             {renderedMaterials || "(no item is flagged for the Agent context)"}
           </pre>
+          {availableMaterialIdentifiers(items).length > 0 ? (
+            <>
+              <div className="label mt-3">Material identifiers</div>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {availableMaterialIdentifiers(items).map((identifier) => (
+                  <code key={identifier} className="border border-rule bg-paper px-1.5 py-0.5 text-[11px]">
+                    {`{{${identifier}}}`}
+                  </code>
+                ))}
+              </div>
+            </>
+          ) : null}
           <div className="label mt-3">Rendered system prompt</div>
           <pre className="mono-block mt-1 max-h-[260px] scroll-thin whitespace-pre-wrap text-[11.5px]">
             {systemPrompt.trim() === "" ? "(this Harness Profile has no system prompt yet)" : renderedPrompt}

@@ -53,11 +53,32 @@ import {
   updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine/ports";
-import { DEFAULT_MATERIAL_DISCLOSURE, agentMaterialText } from "../src/lib/material-items";
+import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
+import {
+  DEFAULT_MATERIAL_DISCLOSURE,
+  agentMaterialBlock,
+  agentMaterialText,
+  availableMaterialIdentifiers,
+  conversationTemplateValues,
+  materialTemplateValues,
+} from "../src/lib/material-items";
+import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  deriveTemplateVariables,
+  materialVariable,
+  renderConversationSystemPrompt,
+} from "../src/lib/conversation-template";
 import { isFileCapabilitiesEnabled } from "../src/lib/feature-flags";
-import { normaliseMaterialItems, upgradeLegacyMaterials } from "../src/lib/question-configuration";
+import {
+  buildDeveloperMaterial,
+  defaultQuestionConfiguration,
+  normaliseMaterialItems,
+  upgradeLegacyMaterials,
+} from "../src/lib/question-configuration";
 import { parseQuestionBody } from "../src/lib/question-input";
 import { checkReadiness } from "../src/lib/readiness";
+import type { Provider, ProviderRequest } from "../src/lib/provider";
 import {
   findQuestionAssetByHash,
   getLatestValidation,
@@ -67,7 +88,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import type { MaterialItem, QuestionConfigurationDocument, QuestionRecord } from "../src/lib/types";
+import { EMPTY_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
 import { resetTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
 import { questionAssets } from "../src/lib/db/schema";
 import { createQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
@@ -264,6 +285,86 @@ function testMaterialContract(): void {
     agentMaterialText(mixed.filter((item) => item.disclosure.inAgentContext), []),
     "Text body",
     "an unresolvable file item contributes nothing rather than inventing text",
+  );
+
+  console.log("Material identifiers and per-item values (#41, #42)");
+  const threeItems: MaterialItem[] = [
+    textItem("one", "First body"),
+    { ...textItem("two", "Second body"), disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false } },
+    textItem("three", "Third body"),
+  ];
+  equal(
+    availableMaterialIdentifiers(threeItems),
+    ["material_1", "material_3"],
+    "identifiers follow authored position and skip items outside the Agent context",
+  );
+  equal(materialVariable(2), "material_2", "a material variable is derived from its 1-based authored position");
+  const threeValues = materialTemplateValues(threeItems);
+  equal(
+    threeValues.materials,
+    agentMaterialText(threeItems),
+    "the template values' materials are byte-identical to the rendered Agent context",
+  );
+  equal(
+    threeValues.byIdentifier,
+    { material_1: "First body", material_3: "Third body" },
+    "one value exists per in-context item, keyed by its authored identifier",
+  );
+  equal(
+    renderConversationSystemPrompt(
+      "A: {{material_1}}\nB: {{materials}}",
+      conversationTemplateValues("Context", threeItems),
+    ),
+    "A: First body\nB: First body\n\nThird body",
+    "a material reference substitutes exactly that item's contribution to {{materials}}",
+  );
+  equal(
+    agentMaterialBlock(threeItems[0]!, []),
+    "First body",
+    "one item's contribution is the block the combined variable joins",
+  );
+
+  console.log("Conversation template contract (#40)");
+  equal(
+    conversationTemplateContract("Use {{questionContext}} and {{materials}}").unknown,
+    [],
+    "the reserved template variables validate",
+  );
+  equal(
+    conversationTemplateError(conversationTemplateContract("Use {{nope}}")),
+    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}.",
+    "an unknown variable is refused with the supported-variable list",
+  );
+  const materialContract = conversationTemplateContract("Use {{material_2}}", ["material_1"]);
+  equal(
+    materialContract.unavailableMaterials,
+    ["material_2"],
+    "an out-of-range material reference is reported separately from an unknown variable",
+  );
+  assert(
+    (conversationTemplateError(materialContract) ?? "").includes("Available: {{material_1}}."),
+    "an unavailable material reference lists the identifiers the author can use",
+  );
+  assert(
+    (conversationTemplateError(conversationTemplateContract("Use {{material_1}}")) ?? "").includes(
+      "no Material Item is disclosed in the Agent's context",
+    ),
+    "a material reference with no in-context item says so explicitly",
+  );
+  equal(
+    conversationTemplateContract("Only {{material_1}}", ["material_1"]).unknown,
+    [],
+    "an available material reference validates",
+  );
+  equal(
+    renderConversationSystemPrompt("{{unknown}}", {}),
+    "{{unknown}}",
+    "the renderer leaves an unsupported placeholder untouched",
+  );
+  equal(
+    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}}"),
+    ["questionContext", "materials"],
+    "derived variables keep first-seen order without duplicates",
   );
 
   console.log("Legacy Materials upgrade and the single source of truth");
@@ -643,6 +744,220 @@ async function testSaveWorkflowAndReadiness(
   assert(rolledBack.configurationVersion === rollbackTarget + 1, "rollback appends a new version, not rewrite history");
 }
 
+/**
+ * Request capture for the per-Material identifiers (#41): the production
+ * Conversation runner renders the system prompt from the pinned Question's
+ * Material Items, so `{{material_2}}` reaches the model as exactly that item's
+ * block and no other item's content leaks in.
+ */
+async function testTemplateRequestCapture(): Promise<void> {
+  console.log("Conversation request capture (#41)");
+  const configuration = defaultQuestionConfiguration({ type: "conversation" });
+  if (!configuration) throw new Error("A Conversation must have a default configuration.");
+  configuration.materials = [
+    textItem("first", "First item body that must not reach the model."),
+    textItem("second", "Second item body."),
+  ];
+  configuration.harness.systemPrompt = "Context: {{material_2}}";
+  configuration.harness.templateVariables = deriveTemplateVariables(configuration.harness.systemPrompt);
+  const material = buildDeveloperMaterial({
+    questionKey: "capture-question",
+    type: "conversation",
+    fields: [],
+    configuration,
+    version: 1,
+    customJudge: null,
+  });
+  const question: QuestionRecord = {
+    id: 0,
+    key: "capture-question",
+    functionId: 0,
+    functionSlug: "sales",
+    functionName: "Sales",
+    title: "Capture",
+    type: "conversation",
+    statement: "The question context.",
+    materials: configuration.materials,
+    materialAssets: [],
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: EMPTY_WEIGHTS,
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
+    maxAttempts: 1,
+    attemptAggregation: "highest",
+    configHash: "",
+    archived: false,
+    createdAt: "",
+    updatedAt: "",
+    fields: [],
+    options: [],
+    configuration,
+    configurationVersion: 1,
+    material,
+  };
+  const captured: ProviderRequest[] = [];
+  const provider: Provider = {
+    async *stream(request) {
+      captured.push(request);
+      yield {
+        type: "done",
+        output: "Captured reply.",
+        usage: { input: 1, output: 1, total: 2 },
+        model: "deepseek-flash",
+        steps: 1,
+        finishReason: "stop",
+      };
+    },
+  };
+  await defaultConversationAgentRunner({
+    question,
+    material,
+    messages: [{ role: "user", content: "Answer the question." }],
+    turnIndex: 0,
+    provider,
+  });
+  equal(captured.length, 1, "the Conversation Turn makes exactly one model call");
+  equal(
+    captured[0]?.systemPrompt,
+    "Context: Second item body.",
+    "the model call receives only the referenced item's block",
+  );
+  assert(
+    !(captured[0]?.systemPrompt ?? "").includes("First item body"),
+    "the other Material Item's content never reaches the model",
+  );
+}
+
+/**
+ * Regression: the seeded Conversation's prompt uses only `{{materials}}`, so its
+ * committed provider fixtures must keep replaying byte-identically (#41).
+ */
+async function testSeededFixtureRegression(organizationId: number): Promise<void> {
+  console.log("Seeded Conversation fixture regression (#41)");
+  const question = await reload(organizationId, "sales-northwind-client-brief");
+  const material = question.material;
+  if (!material?.harness.systemPrompt) throw new Error("the seeded Conversation has no system prompt");
+  equal(
+    agentMaterialText(question.materials, question.materialAssets),
+    material.manifest.testCases[0]?.input ?? "",
+    "the pinned Material Items render byte-identically to the resolved live case",
+  );
+  const bundle = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "data", "provider-fixtures", "acceptance.json"), "utf8"),
+  ) as { exchanges: { request: { systemPrompt: string } }[] };
+  const rendered = renderConversationSystemPrompt(
+    material.harness.systemPrompt,
+    conversationTemplateValues(question.statement, question.materials, question.materialAssets),
+  );
+  assert(
+    bundle.exchanges.some((exchange) => exchange.request.systemPrompt === rendered),
+    "the seeded Conversation's committed provider fixtures are unchanged by the template contract",
+  );
+}
+
+/**
+ * Save, Ready and reversion semantics for per-Material references (#41): a save
+ * accepts only identifiers of Material Items disclosed in the Agent's context,
+ * lists the usable identifiers on refusal, and Ready enforces the same rule from
+ * the stored prompt.
+ */
+async function testMaterialReferences(organizationId: number): Promise<void> {
+  console.log("System-prompt Material references (#41)");
+  const key = "sales-northwind-client-brief";
+  const actor = { userId: null, name: "template-test" };
+  const question = await reload(organizationId, key);
+  const shell = workbenchShell(question) as never;
+  const materials: MaterialItem[] = [
+    textItem("material-1", "Notes one", { title: "One" }),
+    textItem("material-2", "Notes two", { title: "Two" }),
+  ];
+  const base = configurationOf(question);
+
+  const accepted = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell,
+    configuration: {
+      ...base,
+      harness: { ...base.harness, systemPrompt: "Use {{material_2}} then {{materials}}." },
+      materials,
+    },
+  });
+  equal(
+    accepted.configuration?.harness.templateVariables,
+    ["material_2", "materials"],
+    "a save accepts an in-range Material reference and derives the template variables",
+  );
+
+  const outOfRange = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell,
+    configuration: {
+      ...base,
+      harness: { ...base.harness, systemPrompt: "Use {{material_3}}." },
+      materials,
+    },
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  const outOfRangeMessage = (outOfRange as Error | null)?.message ?? "";
+  assert(
+    outOfRangeMessage.includes("{{material_3}}") && outOfRangeMessage.includes("Available: {{material_1}}, {{material_2}}"),
+    "an out-of-range reference is refused with the available identifiers",
+  );
+
+  const hidden = [
+    materials[0]!,
+    { ...materials[1]!, disclosure: { ...materials[1]!.disclosure, inAgentContext: false } },
+  ];
+  const unavailable = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell,
+    configuration: {
+      ...base,
+      harness: { ...base.harness, systemPrompt: "Use {{material_2}}." },
+      materials: hidden,
+    },
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    ((unavailable as Error | null)?.message ?? "").includes("not available"),
+    "a reference to an item outside the Agent's context is refused",
+  );
+
+  const unknownVariable = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell,
+    configuration: {
+      ...base,
+      harness: { ...base.harness, systemPrompt: "Use {{nope}}." },
+      materials,
+    },
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    ((unknownVariable as Error | null)?.message ?? "").includes("Unknown template variable"),
+    "an unknown non-material variable is still refused",
+  );
+
+  // Ready enforces the same rule from the *stored* prompt: if an item is toggled
+  // out of the Agent's context, a stored reference to it cannot stay Ready.
+  const saved = await reload(organizationId, key);
+  const notReadyQuestion: QuestionRecord = {
+    ...saved,
+    materials: [
+      saved.materials[0]!,
+      { ...saved.materials[1]!, disclosure: { ...saved.materials[1]!.disclosure, inAgentContext: false } },
+    ],
+  };
+  const readiness = checkReadiness(notReadyQuestion, null);
+  assert(
+    readiness.status === "not_ready" && readiness.reason.includes("not available"),
+    `the Ready gate refuses a stored reference to an item outside the Agent context (${readiness.reason})`,
+  );
+}
+
 async function testProblemScreen(organizationId: number, key: string): Promise<void> {
   console.log("Problem-screen Material derivation");
   const question = await reload(organizationId, key);
@@ -743,11 +1058,14 @@ async function main(): Promise<void> {
 
   testMaterialContract();
   testFlagDefaults();
+  await testTemplateRequestCapture();
   await testSeedMigration(organizationId);
+  await testSeededFixtureRegression(organizationId);
   const { assetId } = await testUploadAndDownload(organizationId, admin, adminCookie);
   await testSaveWorkflowAndReadiness(organizationId, adminCookie, assetId);
   await testProblemScreen(organizationId, "sales-northwind-client-brief");
   await testPinning(organizationId, adminCookie);
+  await testMaterialReferences(organizationId);
 
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

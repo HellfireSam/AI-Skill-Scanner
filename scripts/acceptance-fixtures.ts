@@ -23,12 +23,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
+import { deriveTemplateVariables } from "../src/lib/conversation-template";
 import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import {
   buildDeveloperMaterial,
   defaultQuestionConfiguration,
-  deriveTemplateVariables,
 } from "../src/lib/question-configuration";
 import { createFixtureProvider, loadFixtureBundle, recordProvider } from "../src/lib/provider";
 import type { FixtureBundle, Provider, ProviderEvent } from "../src/lib/provider";
