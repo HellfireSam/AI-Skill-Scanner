@@ -19,6 +19,7 @@ import type {
   TokenUsage,
 } from "../types";
 import type { JudgeWorkerRequest } from "../judge/protocol";
+import type { RecordedSkillInvocation } from "../skills/types";
 
 export type SessionOrigin = "examinee" | "preview";
 
@@ -206,6 +207,8 @@ export interface TurnSnapshot {
   warningsJson: string | null;
   /** JSON array of recorded Tool calls; null when the Turn used no Tools. */
   toolsJson: string | null;
+  /** JSON array of recorded Skill invocations; null when none ran (ADR-0035). */
+  skillsJson: string | null;
   /** JSON array of the Turn's file inputs (ADR-0031). */
   inputsJson: string | null;
   /** Model calls the Tool loop used; null when no Tool was offered. */
@@ -276,6 +279,8 @@ export interface SessionTurnState {
   agentDurationMs: number | null;
   modelId: string | null;
   toolCalls: RecordedToolCall[];
+  /** Skill invocations recorded for this Turn, in call order (ADR-0035). */
+  skillInvocations: RecordedSkillInvocation[];
   /** File inputs the Agent received for this Turn (ADR-0031). */
   inputs: TurnInputEvidence[];
   steps: number | null;
@@ -323,6 +328,8 @@ export interface ConversationTurnEvidence {
   modelId: string | null;
   /** Tool calls recorded for the Turn, in call order (ADR-0032). */
   toolCalls: { id?: string; name: string; ok?: boolean; arguments?: string; error?: string }[];
+  /** Skill invocations recorded for the Turn, in call order (ADR-0035). */
+  skillInvocations: RecordedSkillInvocation[];
   /** Generated Artifact ids the Turn produced. */
   artifactIds: number[];
   /** File inputs the Agent received for the Turn (ADR-0031). */

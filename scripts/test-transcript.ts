@@ -72,6 +72,7 @@ function turn(
     agentDurationMs: null,
     modelId: null,
     toolCalls,
+    skillInvocations: [],
     inputs: [],
     steps: toolCalls.length > 0 ? 2 : null,
     judgeDurationMs: null,

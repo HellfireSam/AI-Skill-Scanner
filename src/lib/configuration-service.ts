@@ -26,7 +26,9 @@ import { ProviderCatalogError } from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
-import { isFileCapabilitiesEnabled } from "./feature-flags";
+import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
+import { listSkills, skillWhitelistError } from "./skills/registry";
+import type { SkillSummary } from "./skills/types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -140,6 +142,10 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  const skillError =
+    skillWhitelistError(input.shell.capabilities?.skills ?? []) ??
+    skillWhitelistError(configuration?.harness.skills ?? []);
+  if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
@@ -191,6 +197,9 @@ export async function rollbackQuestionConfiguration(
     configuration = normalised.value;
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
+  const skillError =
+    skillWhitelistError(shellRest.capabilities.skills) ?? skillWhitelistError(configuration?.harness.skills ?? []);
+  if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   try {
     const restored = await updateQuestion(
       organizationId,
@@ -251,6 +260,10 @@ export interface ConfigurationWorkbench {
     agentMaterials: string;
     /** Whether file Material uploads/saves are enabled for this deployment. */
     fileCapabilitiesEnabled: boolean;
+    /** The read-only Skill packages this deployment registers (ADR-0035). */
+    availableSkills: SkillSummary[];
+    /** Whether Skill whitelisting and execution are enabled for this deployment. */
+    skillExecutionEnabled: boolean;
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
@@ -306,6 +319,8 @@ export async function buildConfigurationWorkbench(
         question.materialAssets,
       ),
       fileCapabilitiesEnabled: isFileCapabilitiesEnabled(),
+      availableSkills: listSkills(),
+      skillExecutionEnabled: isSkillExecutionEnabled(),
       desiredAnswer: question.desiredAnswer,
       timeLimitSeconds: question.timeLimitSeconds,
       nRuns: question.nRuns,

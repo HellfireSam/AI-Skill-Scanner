@@ -1,4 +1,5 @@
 import { validateWeights } from "./scoring";
+import { skillWhitelistError } from "./skills/registry";
 import {
   capabilityCompatibilityError,
   findCatalogModel,
@@ -98,6 +99,8 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
+    const skillGate = skillWhitelistError(question.capabilities.skills);
+    if (skillGate !== null) return { ok: false, reason: skillGate, material };
     const capabilityGate = modelCapabilityGate(question, material);
     if (!capabilityGate.ok) return { ok: false, reason: capabilityGate.reason, material };
     return { ok: true, reason: "Conversation configuration gate passed.", material };

@@ -1,0 +1,582 @@
+/**
+ * Skills: registry, per-Question whitelist and recorded Tool invocations
+ * (ADR-0035, ticket #36; the G8 gate).
+ *
+ * Offline and deterministic against real Postgres: a local OpenAI-compatible stub
+ * on 127.0.0.1 stands in for the provider (no public network, no key, no token
+ * spend), and the engine runs the real adapter Tool loop.
+ *
+ * Proves:
+ * - the repository-defined package contract: unique names and Tools, a stable
+ *   content hash, read-only summaries, deterministic handlers and argument
+ *   validation;
+ * - the per-Question whitelist: an unregistered name is refused on save, the
+ *   SKILL_EXECUTION_ENABLED flag gates saving/starting, the whitelist enters the
+ *   configuration hash and Ready, and the workbench lists the registered packages
+ *   read-only;
+ * - the engine: whitelisted Tools are offered through the bounded loop, the
+ *   invocation is recorded as skill_invoked plus tool_call/tool_result, projected
+ *   onto the Turn (skillsJson), restored by the G3 rebuild and printed in the
+ *   Conversation evidence; a handler failure is a recorded failed result fed back
+ *   to the model rather than a crash;
+ * - the flag is snapshotted at start, so flipping it does not change an in-flight
+ *   Session.
+ *
+ * Run with: npm run test:skills
+ */
+
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { closeDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import {
+  finishSession,
+  getSession,
+  getSessionEvidence,
+  getSessionEvents,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+  updateSubmission,
+} from "../src/lib/engine";
+import { buildConfigurationWorkbench, ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
+import { getLatestValidation, getQuestionByKey, updateQuestion } from "../src/lib/repository";
+import { checkReadiness } from "../src/lib/readiness";
+import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
+import { parseQuestionBody } from "../src/lib/question-input";
+import { seedDemoData } from "../src/lib/seed";
+import {
+  createSkillToolkit,
+  getSkillPackage,
+  listSkills,
+  policyReferenceSkill,
+  resolveSkillPackages,
+  skillContentHash,
+  skillWhitelistError,
+} from "../src/lib/skills";
+import type { RecordedSkillInvocation } from "../src/lib/skills";
+import { isSkillExecutionEnabled } from "../src/lib/feature-flags";
+import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+
+const QUESTION_KEY = "sales-northwind-client-brief";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  const same = JSON.stringify(actual) === JSON.stringify(expected);
+  assert(same, message);
+  if (!same) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+interface StubRequest {
+  body: Record<string, unknown>;
+}
+
+interface StubServer {
+  baseUrl: string;
+  requests: StubRequest[];
+  respond(responses: Array<(body: Record<string, unknown>) => Record<string, unknown>>): void;
+  close(): Promise<void>;
+}
+
+function completion(
+  message: Record<string, unknown>,
+  finishReason: "stop" | "tool_calls",
+  usage = { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 },
+): Record<string, unknown> {
+  return {
+    model: "deepseek-flash",
+    choices: [{ index: 0, message, finish_reason: finishReason }],
+    usage,
+  };
+}
+
+function toolCallResponse(name: string, rawArguments: string, id = "call-1"): Record<string, unknown> {
+  return completion(
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [{ id, type: "function", function: { name, arguments: rawArguments } }],
+    },
+    "tool_calls",
+  );
+}
+
+function textResponse(text: string): Record<string, unknown> {
+  return completion({ role: "assistant", content: text }, "stop");
+}
+
+async function startStubServer(): Promise<StubServer> {
+  const requests: StubRequest[] = [];
+  let responses: Array<(body: Record<string, unknown>) => Record<string, unknown>> = [() => textResponse("ok")];
+  let cursor = 0;
+  const server = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      let body: Record<string, unknown> = {};
+      try {
+        body = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+      requests.push({ body });
+      const scripted = responses[Math.min(cursor, responses.length - 1)];
+      cursor += 1;
+      const payload = scripted ? scripted(body) : textResponse("ok");
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(payload));
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("stub did not bind");
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    requests,
+    respond(next) {
+      responses = next;
+      cursor = 0;
+      requests.length = 0;
+    },
+    close() {
+      return new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    },
+  };
+}
+
+async function invoke(
+  toolkit: ReturnType<typeof createSkillToolkit>,
+  name: string,
+  args: unknown,
+  id = "call-1",
+): Promise<{ result?: string; code?: string }> {
+  try {
+    const result = await toolkit.execute({ id, name, arguments: JSON.stringify(args) });
+    return { result };
+  } catch (error) {
+    return { code: (error as { code?: string }).code ?? "UNKNOWN" };
+  }
+}
+
+function testRegistryContract(): void {
+  console.log("Skill registry contract");
+  const skills = listSkills();
+  equal(
+    skills.map((skill) => skill.name),
+    ["policy-reference", "renewal-math"],
+    "the registered Skill list is stable and read-only",
+  );
+  const names = new Set(skills.map((skill) => skill.name));
+  equal(names.size, skills.length, "Skill names are unique");
+  const toolNames = skills.flatMap((skill) => skill.tools);
+  equal(new Set(toolNames).size, toolNames.length, "Skill Tool names are unique across packages");
+  for (const skill of skills) {
+    assert(/^[0-9a-f]{64}$/.test(skill.contentHash), `${skill.name} exposes a SHA-256 content hash`);
+    assert(skill.version.length > 0 && skill.description.length > 0, `${skill.name} declares a version and description`);
+    assert(skill.tools.length > 0, `${skill.name} declares at least one Tool`);
+  }
+  equal(
+    skillContentHash(policyReferenceSkill),
+    listSkills().find((skill) => skill.name === "policy-reference")?.contentHash,
+    "the content hash is deterministic",
+  );
+  const changed = {
+    ...policyReferenceSkill,
+    version: "1.0.1",
+  };
+  assert(skillContentHash(changed) !== skillContentHash(policyReferenceSkill), "changing the package content changes its hash");
+  assert(getSkillPackage("policy-reference") !== null, "a registered package resolves");
+  equal(getSkillPackage("does-not-exist"), null, "an unknown package does not resolve");
+  equal(resolveSkillPackages(["renewal-math"]).length, 1, "whitelisted names resolve to packages");
+
+  equal(skillWhitelistError([]), null, "an empty whitelist is always valid");
+  equal(
+    skillWhitelistError(["policy-reference"], { skillExecutionEnabled: true }),
+    null,
+    "a registered name is valid when Skill execution is enabled",
+  );
+  assert(
+    (skillWhitelistError(["policy-reference"], { skillExecutionEnabled: false }) ?? "").includes("SKILL_EXECUTION_ENABLED"),
+    "a whitelist is refused while the deployment flag is off",
+  );
+  assert(
+    (skillWhitelistError(["ghost-skill"], { skillExecutionEnabled: true }) ?? "").includes("not registered"),
+    "an unregistered name is refused with the available list",
+  );
+}
+
+async function testHandlers(): Promise<void> {
+  console.log("Deterministic handlers and argument validation");
+  const toolkit = createSkillToolkit(resolveSkillPackages(["policy-reference", "renewal-math"]));
+  equal(toolkit.tools.length, 2, "the toolkit offers every Tool of the whitelisted packages");
+
+  const first = await invoke(toolkit, "lookup_policy", { topic: "discounts" });
+  const second = await invoke(toolkit, "lookup_policy", { topic: "discounts" }, "call-2");
+  equal(first.result, second.result, "the same arguments always produce the same handler result");
+  assert(first.result?.includes("Discounts above 15%") === true, "the policy handler returns the approved position");
+
+  const math = await invoke(toolkit, "calculate_renewal_delta", {
+    currentAnnualValue: 100,
+    proposedAnnualValue: 110,
+  });
+  const mathResult = JSON.parse(math.result ?? "{}") as { delta?: number; percentChange?: number };
+  equal(mathResult.delta, 10, "the renewal handler computes the delta");
+  equal(mathResult.percentChange, 10, "the renewal handler computes the percentage change");
+
+  const invalidArgs = await invoke(toolkit, "lookup_policy", { topic: 42 });
+  equal(invalidArgs.code, "SKILL_INVOCATION_FAILED", "invalid handler arguments throw a Skill invocation error");
+  const malformed = await invoke(toolkit, "calculate_renewal_delta", "not-an-object");
+  equal(malformed.code, "SKILL_INVOCATION_FAILED", "malformed Tool arguments throw a Skill invocation error");
+  const unknown = await invoke(toolkit, "not_a_tool", {});
+  equal(unknown.code, "SKILL_INVOCATION_FAILED", "an unknown Tool name is refused");
+
+  const invocations = toolkit.invocations();
+  equal(invocations.length, 5, "every attempted invocation is recorded, including failures");
+  equal(
+    invocations.map((entry) => entry.ok),
+    [true, true, true, false, false],
+    "successes and failures are both recorded with their outcome",
+  );
+  assert(
+    invocations.every((entry) => entry.skill === "policy-reference" || entry.skill === "renewal-math"),
+    "each invocation names the package that owns the Tool",
+  );
+}
+
+function shellFrom(question: Awaited<ReturnType<typeof getQuestionByKey>>): Record<string, unknown> {
+  if (!question) throw new Error(`Question ${QUESTION_KEY} is missing`);
+  return {
+    functionId: question.functionId,
+    title: question.title,
+    type: question.type,
+    statement: question.statement,
+    desiredAnswer: question.desiredAnswer,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    options: question.options,
+    archived: question.archived,
+  };
+}
+
+async function reload(organizationId: number) {
+  const question = await getQuestionByKey(organizationId, QUESTION_KEY);
+  if (!question) throw new Error(`Question ${QUESTION_KEY} disappeared.`);
+  return question;
+}
+
+async function testWhitelistContract(organizationId: number): Promise<void> {
+  console.log("Per-Question whitelist contract and readiness");
+  const before = await reload(organizationId);
+  const configuration = before.configuration;
+  if (!configuration) throw new Error("the seeded Conversation has no configuration");
+
+  const saveWith = (skills: string[], enabled: boolean) =>
+    withEnvAsync({ SKILL_EXECUTION_ENABLED: enabled ? "true" : undefined }, () =>
+      saveQuestionConfiguration(
+        organizationId,
+        QUESTION_KEY,
+        { userId: null, name: "operator" },
+        {
+          shell: { ...shellFrom(before), capabilities: { ...before.capabilities, skills } } as never,
+          configuration: { ...configuration, harness: { ...configuration.harness, skills } },
+        },
+      ),
+    );
+
+  const unregistered = await saveWith(["ghost-skill"], true).then(
+    () => null,
+    (error: ConfigurationSaveError) => error,
+  );
+  assert(unregistered instanceof ConfigurationSaveError, "saving an unregistered Skill name is refused");
+  equal(unregistered?.code, "INVALID_CONFIGURATION", "the refusal uses INVALID_CONFIGURATION");
+  assert((unregistered?.message ?? "").includes("not registered"), "the refusal lists what is available");
+
+  const disabled = await saveWith(["policy-reference"], false).then(
+    () => null,
+    (error: ConfigurationSaveError) => error,
+  );
+  assert(disabled instanceof ConfigurationSaveError, "saving a whitelist while the flag is off is refused");
+  assert((disabled?.message ?? "").includes("SKILL_EXECUTION_ENABLED"), "the refusal explains the deployment flag");
+
+  const parsed = parseQuestionBody({
+    title: before.title,
+    functionId: before.functionId,
+    statement: before.statement,
+    type: "conversation",
+    capabilities: { ...before.capabilities, skills: ["ghost-skill"] },
+  });
+  equal(parsed.ok, false, "the question API's parser refuses an unregistered Skill name");
+
+  const saved = await saveWith(["policy-reference"], true);
+  assert(saved.configHash !== before.configHash, "the Skill whitelist enters the configuration hash");
+  equal(saved.capabilities.skills, ["policy-reference"], "the whitelist is stored on the Question");
+  const validation = await getLatestValidation(organizationId, saved.id);
+  const readiness = checkReadiness(saved, validation);
+  equal(readiness.status, "not_ready", "a Skill whitelist change drops Ready");
+  assert(readiness.reason.includes("revalidation"), "the Ready reason explains the certificate is stale");
+
+  const workbench = await buildConfigurationWorkbench(organizationId, QUESTION_KEY);
+  assert(workbench !== null, "the workbench reads the Question");
+  equal(workbench?.question.availableSkills.length, 2, "the workbench exposes the registered Skills read-only");
+  equal(workbench?.question.skillExecutionEnabled, true, "the workbench exposes the deployment flag state");
+
+  const withFlagOff = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
+    Promise.resolve(checkReadiness(saved, validation)),
+  );
+  equal(withFlagOff.status, "not_ready", "a Question with Skills is not ready while the flag is off");
+  assert(
+    withFlagOff.reason.includes("SKILL_EXECUTION_ENABLED"),
+    "the Not-Ready reason names the deployment flag when Skills are configured",
+  );
+
+  const repositoryRefused = await updateQuestion(organizationId, QUESTION_KEY, {
+    capabilities: { ...saved.capabilities, skills: ["ghost-skill"] },
+  }).then(
+    () => null,
+    (error: Error) => error,
+  );
+  assert(repositoryRefused !== null, "the repository refuses an unregistered Skill name on any write path");
+}
+
+async function configureSkills(organizationId: number, skills: string[]): Promise<void> {
+  const question = await reload(organizationId);
+  await updateQuestion(
+    organizationId,
+    QUESTION_KEY,
+    {
+      capabilities: { ...question.capabilities, skills },
+      ...(question.configuration
+        ? { configuration: { ...question.configuration, harness: { ...question.configuration.harness, skills } } }
+        : {}),
+    },
+    { actor: { userId: null, name: "operator" } },
+  );
+}
+
+function offeredToolNames(body: Record<string, unknown>): string[] {
+  const tools = body.tools as Array<{ function?: { name?: string } }> | undefined;
+  return Array.isArray(tools) ? tools.flatMap((tool) => (tool.function?.name ? [tool.function.name] : [])) : [];
+}
+
+async function testEngineInvocation(organizationId: number, stub: StubServer): Promise<void> {
+  console.log("Engine: whitelisted Tools, recorded invocations, G3 and evidence");
+  await configureSkills(organizationId, ["policy-reference"]);
+
+  stub.respond([
+    () => toolCallResponse("lookup_policy", JSON.stringify({ topic: "renewal" })),
+    () => textResponse("The renewal policy is 60 days before renewal."),
+  ]);
+  const session = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
+  const afterTurn = await submitTurn(organizationId, session.id, { examineeInput: "When is renewal outreach due?" });
+
+  equal(stub.requests.length, 2, "the adapter made one model call per Tool-loop step");
+  const offered = offeredToolNames(stub.requests[0]?.body ?? {});
+  assert(offered.includes("lookup_policy"), "the whitelisted Skill Tool is offered to the model");
+  assert(!offered.includes("create_document"), "a Skill does not offer the Files Out builder");
+  assert(
+    (stub.requests[1]?.body.messages as Array<{ role?: string }> | undefined)?.some((message) => message.role === "tool") ===
+      true,
+    "the Skill result is fed back to the model as a tool-role message",
+  );
+
+  const turn = afterTurn.turns[0];
+  if (!turn) throw new Error("the Turn was not recorded");
+  equal(turn.skillInvocations.length, 1, "the Turn projects one Skill invocation");
+  const invocation: RecordedSkillInvocation | undefined = turn.skillInvocations[0];
+  equal(invocation?.skill, "policy-reference", "the invocation records the Skill package");
+  equal(invocation?.skillVersion, "1.0.0", "the invocation records the package version");
+  assert(/^[0-9a-f]{64}$/.test(invocation?.skillHash ?? ""), "the invocation records the package content hash");
+  equal(invocation?.tool, "lookup_policy", "the invocation records the Tool name");
+  equal(invocation?.ok, true, "a successful invocation is recorded as ok");
+  assert(invocation?.result?.includes("60 days") === true, "the invocation records the handler result");
+  equal(turn.toolCalls.length, 1, "the Tool call is recorded on the Turn as well");
+  equal(turn.steps, 2, "the Turn records how many model steps the Tool loop used");
+
+  const events = await getSessionEvents(organizationId, session.id);
+  const skillEvents = events.filter((event) => event.kind === "skill_invoked");
+  equal(skillEvents.length, 1, "one skill_invoked Event is appended");
+  equal(skillEvents[0]?.payload.skill, "policy-reference", "the Event payload names the Skill");
+  equal(skillEvents[0]?.payload.tool, "lookup_policy", "the Event payload names the Tool");
+  assert(
+    events.some((event) => event.kind === "tool_call") && events.some((event) => event.kind === "tool_result"),
+    "tool_call and tool_result Events accompany the invocation",
+  );
+
+  console.log("Projection rebuild (G3)");
+  const before = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
+  await rebuildSessionProjections(organizationId, session.id);
+  const after = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
+  equal(after, before, "the G3 rebuild restores the Turn's Skill invocations from the Event log");
+
+  await updateSubmission(organizationId, session.id, { text: "Renewal brief submitted" });
+  await finishSession(organizationId, session.id, {});
+  const evidence = await getSessionEvidence(organizationId, session.id);
+  equal(evidence.conversation?.turns[0]?.skillInvocations.length, 1, "the frozen evidence carries the invocation");
+
+  console.log("Failure handling and the pinned deployment flag");
+  // A handler failure is a recorded failed result fed back to the model; the Turn
+  // still completes on the next step instead of crashing the Session.
+  stub.respond([
+    () => toolCallResponse("lookup_policy", JSON.stringify({}), "call-bad"),
+    () => textResponse("I could not look that up; here is the brief."),
+  ]);
+  const failing = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
+  const failingState = await submitTurn(organizationId, failing.id, { examineeInput: "Draft the brief." });
+  const failingTurn = failingState.turns[0];
+  equal(failingTurn?.skillInvocations[0]?.ok, false, "a handler failure is recorded as a failed invocation");
+  assert((failingTurn?.skillInvocations[0]?.error ?? "").length > 0, "the recorded failure carries its reason");
+  equal(failingTurn?.toolCalls[0]?.ok, false, "the Tool call is recorded as failed for the model");
+  equal(failingTurn?.agentOutput, "I could not look that up; here is the brief.", "the Turn still completes");
+
+  // The flag is snapshotted at start: flipping it off does not remove Tools from
+  // an in-flight Session (ADR-0035: it affects new saves and starts).
+  stub.respond([() => textResponse("Pinned reply.")]);
+  const pinned = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
+  await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
+    submitTurn(organizationId, pinned.id, { examineeInput: "Continue with the pinned Skills." }),
+  );
+  assert(offeredToolNames(stub.requests[0]?.body ?? {}).includes("lookup_policy"), "an in-flight Session keeps its pinned Skill tools after the flag flips");
+
+  const blockedStart = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
+    startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }).then(
+      () => null,
+      (error: { code?: string; message?: string }) => error,
+    ),
+  );
+  assert(blockedStart !== null, "a new Session cannot start while the flag is off and Skills are configured");
+  equal(blockedStart?.code, "NOT_READY", "the blocked start uses NOT_READY");
+  assert(
+    (blockedStart?.message ?? "").includes("SKILL_EXECUTION_ENABLED"),
+    "the blocked start names the deployment flag",
+  );
+
+  console.log("Model capability: a non-tool Model offers no Skill Tools");
+  await withEnvAsync(
+    { PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", capabilities: { tools: false } }] }) },
+    async () => {
+      stub.respond([() => textResponse("No Tools today.")]);
+      const noTools = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }).catch((error) => error);
+      // Readiness blocks a new start on a capability mismatch; an existing
+      // in-flight Session would simply offer no Tools. Either way no tool leaks.
+      if (noTools instanceof Error) {
+        assert((noTools as { code?: string }).code === "NOT_READY", "a non-tool Model blocks a new Skills Session at Ready");
+      } else {
+        await submitTurn(organizationId, noTools.id, { examineeInput: "Try a tool." });
+        equal(offeredToolNames(stub.requests[0]?.body ?? {}), [], "no Skill Tool is offered on a non-tool Model");
+      }
+    },
+  );
+}
+
+function testFlagDefault(): void {
+  console.log("Deployment flag default");
+  withEnvAsyncSync({ SKILL_EXECUTION_ENABLED: undefined, NODE_ENV: "production" }, () => {
+    assert(isSkillExecutionEnabled() === false, "Skill execution defaults off");
+  });
+  withEnvAsyncSync({ SKILL_EXECUTION_ENABLED: "true" }, () => {
+    assert(isSkillExecutionEnabled() === true, "a deployment can explicitly enable Skill execution");
+  });
+}
+
+/** Synchronous env override for the flag-default assertions. */
+function withEnvAsyncSync<T>(vars: Record<string, string | undefined>, run: () => T): T {
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(vars)) {
+    previous.set(key, process.env[key]);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+function testStaticSurface(): void {
+  console.log("Deployment flag default (static)");
+  testFlagDefault();
+  // The registry's packages are repository files, not authored through the web:
+  // the handler sources contain no process, network or filesystem access.
+  for (const skill of ["packages.ts", "registry.ts"]) {
+    const source = fs.readFileSync(path.join(process.cwd(), "src", "lib", "skills", skill), "utf8");
+    assert(
+      !/child_process|node:fs|node:net|fetch\s*\(/.test(source),
+      `${skill} contains no process, filesystem or network access`,
+    );
+  }
+}
+
+async function main(): Promise<void> {
+  console.log("Skills: registry, whitelist and recorded invocations (ticket #36, ADR-0035)\n");
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  process.env.ARTIFACT_URL_SECRET = "skills-test-signing-secret";
+  process.env.LLM_API_KEY = "skills-test-provider-key";
+  process.env.PFE_PROVIDER_MODE = "live";
+  process.env.SKILL_EXECUTION_ENABLED = "true";
+  delete process.env.FILE_CAPABILITIES_ENABLED;
+  const stub = await startStubServer();
+  process.env.LLM_BASE_URL = stub.baseUrl;
+  process.env.LLM_MODEL = "deepseek-flash";
+  resetProviderCatalogCache();
+
+  try {
+    testRegistryContract();
+    await testHandlers();
+    testStaticSurface();
+
+    const { databaseName } = await resetTestDatabase();
+    console.log(`\nTest database "${databaseName}"\n`);
+    await runMigrations();
+    const summary = await seedDemoData();
+    const organizationId = summary.organization.id;
+    await testWhitelistContract(organizationId);
+    await testEngineInvocation(organizationId, stub);
+  } finally {
+    await stub.close();
+  }
+
+  await closeDb();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch(async (error) => {
+  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+  await closeDb().catch(() => undefined);
+  process.exit(1);
+});

@@ -95,6 +95,7 @@ export function turnRowToSnapshot(row: TurnRow): TurnSnapshot {
     judgeDurationMs: row.judgeDurationMs,
     warningsJson: row.warningsJson,
     toolsJson: row.toolsJson,
+    skillsJson: row.skillsJson,
     inputsJson: row.inputsJson,
     steps: row.steps,
     clientRequestId: row.clientRequestId,

@@ -21,7 +21,7 @@
 import { getDb } from "../db/client";
 import crypto from "node:crypto";
 import { validateArtifactUpload } from "../artifact-validation";
-import { isFileCapabilitiesEnabled } from "../feature-flags";
+import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "../feature-flags";
 import { createLocalExtractionPort, isImageMimeType } from "../extraction";
 import { ExtractionError } from "../extraction/types";
 import { getMalwareScanner } from "../scanner";
@@ -64,7 +64,14 @@ import {
   totalSessionTokens,
 } from "./conversation";
 import { defaultAgentRunner, defaultConversationAgentRunner } from "./defaults";
-import { decodeAgentRuns, decodeToolCalls, decodeTokens, decodeTurnInputs, decodeWarnings } from "./turn-evidence";
+import {
+  decodeAgentRuns,
+  decodeSkillInvocations,
+  decodeToolCalls,
+  decodeTokens,
+  decodeTurnInputs,
+  decodeWarnings,
+} from "./turn-evidence";
 import { appendSessionEvents, listSessionEvents, verifyEventChain } from "./event-store";
 import {
   firstBlockingVerdict,
@@ -78,6 +85,8 @@ import {
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
 import { planTurnInputs, type TurnInputPlan } from "./turn-inputs";
+import { createSkillToolkit, resolveSkillPackages } from "../skills";
+import type { SkillToolkit } from "../skills";
 import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
@@ -271,6 +280,29 @@ function filesOutTools(
   });
 }
 
+/**
+ * The Skill Tool set for one Turn (ADR-0035): offered only when the Question is a
+ * Conversation, the Session pinned Skill execution enabled, the pinned
+ * capabilities whitelist registered packages, and the catalog Model declares
+ * tools. A package that disappeared after the Session pinned it fails closed: no
+ * Tools are offered rather than an unrelated capability leaking.
+ */
+function skillTools(
+  question: QuestionRecord,
+  material: DeveloperMaterial | null,
+  rules: SessionInteractionRules,
+): SkillToolkit | null {
+  if (!material || question.type !== "conversation") return null;
+  if (!rules.skillExecutionEnabled || rules.capabilities.skills.length === 0) return null;
+  const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
+  if (!model?.capabilities.tools) return null;
+  try {
+    return createSkillToolkit(resolveSkillPackages(rules.capabilities.skills));
+  } catch {
+    return null;
+  }
+}
+
 /** True when the Question's catalog Model declares native vision support. */
 function modelDeclaresVision(material: DeveloperMaterial | null): boolean {
   if (!material) return false;
@@ -314,21 +346,25 @@ async function scanUploadOrThrow(
 interface SessionInteractionRules {
   capabilities: QuestionRecord["capabilities"];
   maxTurns: number;
+  /** The Skills deployment flag in force when the Session started (ADR-0035). */
+  skillExecutionEnabled: boolean;
 }
 
 function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules {
   // Fail closed: a Session with an unreadable snapshot gets no optional interaction
   // features and a single Turn, rather than an unbounded cap from missing data.
-  const fallback: SessionInteractionRules = { capabilities: DEFAULT_CAPABILITIES, maxTurns: 1 };
+  const fallback: SessionInteractionRules = { capabilities: DEFAULT_CAPABILITIES, maxTurns: 1, skillExecutionEnabled: false };
   if (!session.rubricSnapshot) return fallback;
   try {
     const parsed = JSON.parse(session.rubricSnapshot) as {
       capabilities?: QuestionRecord["capabilities"];
       maxTurns?: number | null;
+      skillExecutionEnabled?: boolean;
     };
     return {
       capabilities: parsed.capabilities ?? fallback.capabilities,
       maxTurns: typeof parsed.maxTurns === "number" ? parsed.maxTurns : fallback.maxTurns,
+      skillExecutionEnabled: parsed.skillExecutionEnabled === true,
     };
   } catch {
     return fallback;
@@ -495,6 +531,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         agentDurationMs: turn.agentDurationMs,
         modelId: turn.modelId,
         toolCalls: decodeToolCalls(turn.toolsJson),
+        skillInvocations: decodeSkillInvocations(turn.skillsJson),
         inputs: decodeTurnInputs(turn.inputsJson),
         steps: turn.steps,
         judgeDurationMs: turn.judgeDurationMs,
@@ -608,7 +645,10 @@ export async function startSession(
       harnessVersion: start.harnessVersion,
       modelId: start.modelId,
     },
-    { maxTurns: strategy.maxTurns({ question, material }) },
+    {
+      maxTurns: strategy.maxTurns({ question, material }),
+      skillExecutionEnabled: isSkillExecutionEnabled(),
+    },
   );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");
   let createdId: number;
@@ -781,6 +821,22 @@ export async function submitTurn(
     options.objectStorage ?? getObjectStorage(),
   );
 
+  // Skills: whitelisted developer-defined Tools share the adapter's bounded Tool
+  // loop with the Files Out builder. One flat Tool list is offered per Turn.
+  const skillToolkit = skillTools(question, material, rules);
+  const offeredTools = [
+    ...(documentToolkit ? [documentToolkit.tool] : []),
+    ...(skillToolkit?.tools ?? []),
+  ];
+  const executeTool =
+    offeredTools.length === 0
+      ? undefined
+      : async (call: { id: string; name: string; arguments: string }): Promise<string> => {
+          if (documentToolkit && call.name === documentToolkit.tool.name) return documentToolkit.execute(call);
+          if (skillToolkit) return skillToolkit.execute(call);
+          throw new Error(`Unknown Tool "${call.name}".`);
+        };
+
   // Files In / Images In: resolve uploaded Artifacts and forwarded Materials into
   // the request content and frozen evidence (ADR-0031). The Session's pinned
   // configuration decides, so a mid-Session edit cannot enable a capability.
@@ -823,10 +879,10 @@ export async function submitTurn(
       timeSpentMs,
       agentRunner,
       conversationRunner,
-      ...(documentToolkit
+      ...(offeredTools.length > 0
         ? {
-            tools: [documentToolkit.tool],
-            executeTool: documentToolkit.execute,
+            tools: offeredTools,
+            executeTool: executeTool!,
             maxSteps: material?.harness.limits.maxSteps,
           }
         : {}),
@@ -860,6 +916,7 @@ export async function submitTurn(
   const runs = turnResult.runs ?? [];
   const toolCalls = turnResult.toolCalls ?? [];
   const turnInputs = turnResult.inputs ?? [];
+  const skillInvocations = skillToolkit?.invocations() ?? [];
   const pendingArtifacts = documentToolkit?.pendingArtifacts() ?? [];
 
   // Post-call Conversation caps: an oversized reply or over-budget Turn is
@@ -945,6 +1002,7 @@ export async function submitTurn(
         judgeDurationMs: null,
         warningsJson: null,
         toolsJson: toolCalls.length > 0 ? JSON.stringify(toolCalls) : null,
+        skillsJson: skillInvocations.length > 0 ? JSON.stringify(skillInvocations) : null,
         inputsJson: turnInputs.length > 0 ? JSON.stringify(turnInputs) : null,
         steps: turnResult.steps ?? null,
         clientRequestId,
@@ -1019,6 +1077,21 @@ export async function submitTurn(
           },
         });
       }
+      const skillEvents = skillInvocations.map((invocation) => ({
+        kind: "skill_invoked" as const,
+        payload: {
+          turnId: turnRow.id,
+          skill: invocation.skill,
+          skillVersion: invocation.skillVersion,
+          skillHash: invocation.skillHash,
+          tool: invocation.tool,
+          callId: invocation.callId,
+          arguments: invocation.arguments,
+          ok: invocation.ok,
+          result: invocation.result,
+          error: invocation.error,
+        },
+      }));
       const toolEvents = toolCalls.flatMap((call) => [
         {
           kind: "tool_call" as const,
@@ -1091,6 +1164,7 @@ export async function submitTurn(
           },
           ...runEvents,
           ...toolEvents,
+          ...skillEvents,
           ...artifactEvents,
           ...budgetWarning,
         ],

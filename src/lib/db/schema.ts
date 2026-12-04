@@ -459,6 +459,8 @@ export const turns = pgTable(
     warningsJson: text("warnings_json"),
     /** JSON array of recorded Tool calls and results (Files Out, ADR-0032). */
     toolsJson: text("tools_json"),
+    /** JSON array of recorded Skill invocations (Phase 5, ADR-0035). */
+    skillsJson: text("skills_json"),
     /**
      * JSON array of the Turn's file inputs (uploaded Artifacts and forwarded
      * Material Items, ADR-0031): the exact evidence of what the Agent received.

@@ -31,6 +31,7 @@ import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
+import { assertRegisteredSkills } from "./skills/registry";
 import {
   buildDeveloperMaterial,
   computeConfigurationHash,
@@ -868,6 +869,8 @@ export async function createQuestion(
       ? null
       : (input.configuration ?? defaultConfigurationFor(input.type));
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
+  assertRegisteredSkills(capabilities.skills);
+  assertRegisteredSkills(configuration?.harness.skills ?? []);
   assertCapabilitiesMatchModel(capabilities, configuration);
   if (configuration && materialAssetIds(configuration).length > 0) {
     throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
@@ -960,6 +963,8 @@ export async function updateQuestion(
         ? defaultConfigurationFor(type)
         : suppliedConfiguration ?? defaultConfigurationFor(type);
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
+  assertRegisteredSkills(capabilities.skills);
+  assertRegisteredSkills(configuration?.harness.skills ?? []);
   assertCapabilitiesMatchModel(capabilities, configuration);
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);

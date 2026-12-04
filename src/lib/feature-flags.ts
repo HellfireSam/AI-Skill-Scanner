@@ -15,6 +15,20 @@
 import { loadEnv } from "./env";
 import { flagEnabled } from "./operator-console";
 
+/**
+ * True when this deployment may save a Skill whitelist and execute Skills.
+ *
+ * A new deployment defaults **off**: developer-defined packages are code, and the
+ * pilot deliberately keeps them behind an explicit operational sign-off. The
+ * per-Question Skills Capability remains the real enablement (ADR-0035).
+ */
+export function isSkillExecutionEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  loadEnv();
+  const raw = env.SKILL_EXECUTION_ENABLED;
+  if (raw === undefined || raw.trim() === "") return false;
+  return flagEnabled(raw);
+}
+
 /** True when this deployment may create file Materials and accept uploads. */
 export function isFileCapabilitiesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   loadEnv();

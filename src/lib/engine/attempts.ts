@@ -14,7 +14,7 @@ import type { SessionSnapshot, TurnSnapshot } from "./types";
 export function buildRubricSnapshot(
   question: QuestionRecord,
   session: Pick<SessionSnapshot, "materialHash" | "harnessVersion" | "modelId">,
-  extras: { maxTurns?: number } = {},
+  extras: { maxTurns?: number; skillExecutionEnabled?: boolean } = {},
 ): string {
   return JSON.stringify({
     configHash: question.configHash,
@@ -29,6 +29,9 @@ export function buildRubricSnapshot(
     // admin edit cannot change how this Session is read or enforced.
     capabilities: question.capabilities,
     maxTurns: extras.maxTurns ?? null,
+    // The Skills deployment flag is snapshotted like the Turn cap: flipping it
+    // affects new saves and starts, never an in-flight Session (ADR-0035).
+    skillExecutionEnabled: extras.skillExecutionEnabled ?? false,
   });
 }
 import { SessionEngineError } from "./types";

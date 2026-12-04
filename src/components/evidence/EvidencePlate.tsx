@@ -447,6 +447,26 @@ function ConversationEvidenceBody({
                     </ul>
                   )}
                 </div>
+                <div className="mt-2 border-t border-rule pt-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Skill invocations</span>
+                  {turn.skillInvocations.length === 0 ? (
+                    <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
+                  ) : (
+                    <ul className="mt-1 space-y-1">
+                      {turn.skillInvocations.map((invocation, invocationIndex) => (
+                        <li
+                          key={invocation.callId ?? invocationIndex}
+                          className="pl-4 font-mono text-[11px] text-muted"
+                        >
+                          SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
+                          {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`} · hash{" "}
+                          {invocation.skillHash.slice(0, 8)}
+                          {invocation.arguments ? ` · args ${invocation.arguments}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 {turn.artifactIds.length > 0 ? (
                   <div className="mt-2 border-t border-rule pt-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Turn Artifacts</span>

@@ -7,6 +7,7 @@
  */
 
 import type { TokenUsage } from "../types";
+import type { RecordedSkillInvocation } from "../skills/types";
 import type { AgentRunEvidence, RecordedToolCall, TurnInputEvidence, TurnSnapshot } from "./types";
 
 export function decodeAgentRuns(turn: TurnSnapshot): AgentRunEvidence[] {
@@ -53,6 +54,39 @@ export function decodeToolCalls(json: string | null): RecordedToolCall[] {
   } catch {
     return [];
   }
+}
+
+/** Decodes the Skill invocations a Turn recorded; malformed data yields an empty list. */
+export function decodeSkillInvocations(json: string | null): RecordedSkillInvocation[] {
+  if (!json) return [];
+  try {
+    return parseSkillInvocations(JSON.parse(json) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+/** Parses a decoded invocation list (shared with the frozen evidence decoder). */
+export function parseSkillInvocations(value: unknown): RecordedSkillInvocation[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const call = entry as Record<string, unknown>;
+    if (typeof call.skill !== "string" || typeof call.tool !== "string") return [];
+    return [
+      {
+        skill: call.skill,
+        skillVersion: typeof call.skillVersion === "string" ? call.skillVersion : "",
+        skillHash: typeof call.skillHash === "string" ? call.skillHash : "",
+        tool: call.tool,
+        callId: typeof call.callId === "string" ? call.callId : null,
+        arguments: typeof call.arguments === "string" ? call.arguments : "",
+        ok: call.ok === true,
+        result: typeof call.result === "string" ? call.result : null,
+        error: typeof call.error === "string" ? call.error : null,
+      },
+    ];
+  });
 }
 
 /** Decodes the file inputs a Turn recorded; malformed data yields an empty list. */

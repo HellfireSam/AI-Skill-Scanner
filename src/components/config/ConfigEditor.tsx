@@ -269,7 +269,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         systemPrompt: type === "conversation" ? systemPrompt : null,
         templateVariables: type === "conversation" ? templateVariables : [],
         model,
-        skills: configuration?.harness.skills ?? [],
+        skills: type === "conversation" ? capabilities.skills : [],
         limits,
       },
       agent: { name: agentName, description: agentDescription },
@@ -869,7 +869,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
             <SectionHeading
               figure="Form 03"
               title="Capabilities"
-              subtitle="Orthogonal interaction features. Only branching is usable in the pilot; the others are stored enforcement seams for later phases."
+              subtitle="Orthogonal interaction features. Each is enforced by the engine and the upload path; the catalog rejects a Capability the selected Model cannot support."
             />
             <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
           </div>
@@ -891,9 +891,9 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
             </label>
             {(
               [
-                ["filesIn", "Files in", "Files sent into the conversation as model input. Phase 4; off in the pilot."],
-                ["imagesIn", "Images in", "Images passed natively to the model. Phase 4; off in the pilot."],
-                ["filesOut", "Files out", "Documents produced by the Agent Under Test. Phase 4; off in the pilot."],
+                ["filesIn", "Files in", "Lets the examinee attach documents to a Turn; text is extracted and sent to the Agent. Requires the file-capabilities deployment flag."],
+                ["imagesIn", "Images in", "Lets the examinee attach images to a Turn; they are sent natively to a vision-capable Model."],
+                ["filesOut", "Files out", "Lets the Agent Under Test produce downloadable DOCX/XLSX/CSV/Markdown documents."],
               ] as const
             ).map(([key, label, description]) => (
               <label key={key} className="flex items-start gap-3 border border-rule bg-paper p-3">
@@ -912,24 +912,58 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
               </label>
             ))}
             <div>
-              <label className="label" htmlFor="skills">
-                Skills (comma separated, Phase 5)
-              </label>
-              <input
-                id="skills"
-                className="input font-mono text-[12px]"
-                placeholder="none"
-                value={capabilities.skills.join(", ")}
-                onChange={(event) =>
-                  setCapabilities((current) => ({
-                    ...current,
-                    skills: event.target.value
-                      .split(",")
-                      .map((skill) => skill.trim())
-                      .filter((skill) => skill.length > 0),
-                  }))
-                }
-              />
+              <label className="label">Skills</label>
+              <p className="hint mb-1.5">
+                The read-only Skills registered in this deployment. A whitelisted Skill is offered to the Agent Under
+                Test as Tools, and every invocation is recorded in the Turn evidence.
+              </p>
+              {!question.skillExecutionEnabled ? (
+                <div className="note note-warn mb-2" role="note">
+                  <span className="note-title">Skill execution is disabled for this deployment</span>
+                  Set <code className="font-mono">SKILL_EXECUTION_ENABLED</code> to enable whitelisting and execution;
+                  a Question with Skills configured cannot be saved or started while it is off.
+                </div>
+              ) : null}
+              <div className="space-y-2">
+                {question.availableSkills.length === 0 ? (
+                  <p className="text-[12px] text-muted">No Skill packages are registered in this build.</p>
+                ) : null}
+                {question.availableSkills.map((skill) => {
+                  const checked = capabilities.skills.includes(skill.name);
+                  return (
+                    <label
+                      key={skill.name}
+                      className="flex items-start gap-3 border border-rule bg-paper p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        className="checkbox mt-0.5"
+                        checked={checked}
+                        disabled={!question.skillExecutionEnabled}
+                        onChange={(event) =>
+                          setCapabilities((current) => ({
+                            ...current,
+                            skills: event.target.checked
+                              ? [...current.skills, skill.name]
+                              : current.skills.filter((name) => name !== skill.name),
+                          }))
+                        }
+                      />
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-baseline gap-2">
+                          <span className="block font-mono text-[12px] font-medium text-graphite">{skill.name}</span>
+                          <Stamp tone="neutral">v{skill.version}</Stamp>
+                          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-faint">
+                            {skill.tools.join(", ")}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{skill.description}</span>
+                        <span className="mt-1 block text-[11px] leading-relaxed text-faint">{skill.instructions}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>

@@ -8,7 +8,7 @@
  */
 
 import type { TokenUsage } from "../types";
-import { decodeAgentRuns, decodeToolCalls, decodeTokens, decodeTurnInputs } from "./turn-evidence";
+import { decodeAgentRuns, decodeSkillInvocations, decodeToolCalls, decodeTokens, decodeTurnInputs } from "./turn-evidence";
 import { isGuardrailOutcome } from "./types";
 import type {
   AgentRunEvidence,
@@ -125,6 +125,7 @@ function turnEvidence(turn: TurnSnapshot, artifacts: ArtifactSnapshot[]): Conver
     // Files Out (ADR-0032): the Turn's Tool calls and the generated Artifacts it
     // produced, both recorded in the Event log and projected onto the Turn.
     toolCalls: decodeToolCalls(turn.toolsJson),
+    skillInvocations: decodeSkillInvocations(turn.skillsJson),
     artifactIds: artifacts.filter((artifact) => artifact.turnId === turn.id).map((artifact) => artifact.id),
     inputs: decodeTurnInputs(turn.inputsJson),
   };

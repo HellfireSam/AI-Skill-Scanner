@@ -165,7 +165,7 @@ One immutable, numbered snapshot of a Question's instrument — its shell and sc
 _Avoid_: revision, draft, diff
 
 **Skill**:
-A versioned, developer-defined capability package that a Question may make available to the Agent Under Test: instructions plus one or more Tools with deterministic handlers. A Question's allowed Skills form its Skill whitelist; every invocation is recorded. No Skill executes arbitrary code at the pilot.
+A versioned, developer-defined capability package registered in the repository: instructions plus one or more Tools with deterministic in-process handlers and a content hash. A Question's allowed Skills form its Skill whitelist (`capabilities.skills`), validated against the read-only registry at save and Ready; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` and projected onto the Turn. `SKILL_EXECUTION_ENABLED` gates whitelisting and execution and is snapshotted at Session start. No Skill executes arbitrary code at the pilot (ADR-0016, re-confirmed by ADR-0035).
 _Avoid_: tool, plugin
 
 **Tool**:

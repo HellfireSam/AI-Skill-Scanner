@@ -605,6 +605,19 @@ export function ConversationRunner({
                               ))}
                             </div>
                           ) : null}
+                          {turn.skillInvocations.length > 0 ? (
+                            <div className="mt-2 space-y-1 border-t border-rule pt-2">
+                              {turn.skillInvocations.map((invocation, invocationIndex) => (
+                                <div
+                                  key={`${invocation.callId ?? invocationIndex}`}
+                                  className="pl-4 font-mono text-[11px] text-muted"
+                                >
+                                  SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
+                                  {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`}
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     );

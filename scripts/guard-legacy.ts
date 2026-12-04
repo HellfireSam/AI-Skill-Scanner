@@ -85,19 +85,29 @@ const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
     pattern: /node:child_process|from\s+["'`]child_process["'`]|require\s*\(\s*["'`]child_process["'`]/,
     label: "process spawn in the file/tool path",
     detail: "Document builders and Tool handlers are deterministic in-process code; no child process may run.",
-    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$|^src\/lib\/extraction\//,
+    scope:
+      /^src\/lib\/tools\/|^src\/lib\/skills\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$|^src\/lib\/extraction\//,
+  },
+  // Skills are developer-defined code packages (ADR-0035). Their handlers are
+  // deterministic in-process functions, so a Skill handler may never spawn a
+  // process either; the label is distinct so a violation names the offending path.
+  {
+    pattern: /node:child_process|from\s+["'`]child_process["'`]|require\s*\(\s*["'`]child_process["'`]/,
+    label: "process spawn in a Skill handler",
+    detail: "Skill handlers are deterministic in-process code; no child process may run (ADR-0035).",
+    scope: /^src\/lib\/skills\//,
   },
   {
     pattern: /node:vm\b|node:worker_threads|new\s+Worker\s*\(/,
     label: "sandbox/worker execution in the file/tool path",
-    detail: "The pilot has no code-execution sandbox (ADR-0016); Tool handlers stay in-process.",
-    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
+    detail: "The pilot has no code-execution sandbox (ADR-0016); Tool and Skill handlers stay in-process.",
+    scope: /^src\/lib\/tools\/|^src\/lib\/skills\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
   },
   {
     pattern: /\bexecSync\s*\(|\bspawnSync\s*\(|\bexecFileSync\s*\(/,
     label: "synchronous process execution in the file/tool path",
-    detail: "No Tool or document-builder path may spawn a process.",
-    scope: /^src\/lib\/tools\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
+    detail: "No Tool, Skill or document-builder path may spawn a process.",
+    scope: /^src\/lib\/tools\/|^src\/lib\/skills\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
   },
 ];
 

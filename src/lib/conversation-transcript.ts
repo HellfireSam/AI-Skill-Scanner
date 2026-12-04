@@ -19,7 +19,8 @@ import type {
   SessionTurnState,
   TurnInputEvidence,
 } from "./engine/types";
-import { parseTurnInputs } from "./engine/turn-evidence";
+import { parseSkillInvocations, parseTurnInputs } from "./engine/turn-evidence";
+import type { RecordedSkillInvocation } from "./skills/types";
 
 /** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
 export type TranscriptEvent = Pick<SessionEvent, "seq" | "kind" | "payload">;
@@ -38,6 +39,8 @@ export interface ConversationTurnView {
   createdAt: string;
   /** Tool calls recorded for this Turn (Files Out / Skills). */
   toolCalls: { id?: string; name: string; ok?: boolean; error?: string }[];
+  /** Skill invocations recorded for this Turn (ADR-0035). */
+  skillInvocations: RecordedSkillInvocation[];
   /** File inputs the Agent received for this Turn (ADR-0031). */
   inputs: TurnInputEvidence[];
 }
@@ -134,6 +137,7 @@ function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
     modelId: turn.modelId,
     createdAt: turn.createdAt,
     toolCalls: turn.toolCalls.map((call) => ({ ...call })),
+    skillInvocations: turn.skillInvocations.map((invocation) => ({ ...invocation })),
     inputs: turn.inputs.map((input) => ({ ...input })),
   };
 }
@@ -156,6 +160,7 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
         agentDurationMs?: unknown;
         modelId?: unknown;
         toolsJson?: unknown;
+        skillsJson?: unknown;
         inputsJson?: unknown;
         createdAt?: unknown;
       }
@@ -204,8 +209,19 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
     modelId: typeof raw.modelId === "string" ? raw.modelId : null,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
     toolCalls,
+    skillInvocations: parseSkills(raw.skillsJson),
     inputs: parseInputs(raw.inputsJson),
   };
+}
+
+/** Frozen Skill invocations; malformed JSON is ignored rather than breaking the transcript. */
+function parseSkills(json: unknown): RecordedSkillInvocation[] {
+  if (typeof json !== "string") return [];
+  try {
+    return parseSkillInvocations(JSON.parse(json) as unknown);
+  } catch {
+    return [];
+  }
 }
 
 /** Frozen Turn inputs; malformed JSON is ignored rather than breaking the transcript. */

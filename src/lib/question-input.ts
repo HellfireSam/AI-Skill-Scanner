@@ -14,6 +14,7 @@ import {
 } from "./types";
 import { validateWeights } from "./scoring";
 import { slugify } from "./question-config";
+import { skillWhitelistError } from "./skills/registry";
 
 export interface ParsedField {
   key: string;
@@ -207,6 +208,12 @@ export function parseQuestionBody(
       : existing
         ? normaliseCapabilities(existing.capabilities)
         : normaliseCapabilities(DEFAULT_CAPABILITIES);
+
+  // Skills are a whitelist of registered, developer-defined packages: a name the
+  // deployment does not contain (or a deployment with Skill execution disabled)
+  // is refused instead of being stored as an unenforceable promise (ADR-0035).
+  const skillError = skillWhitelistError(capabilities.skills);
+  if (skillError !== null) return { ok: false, error: skillError };
 
   // Attempt Policy is admin-editable and deliberately excluded from the config
   // hash, so changing it does not invalidate the validation certificate.

@@ -13,6 +13,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; Files In/Images In Turn inputs; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34), `test:files` (#35) and `test:tools` (#33) |
+| **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 
 ## G1 — unit baseline
 
@@ -554,6 +555,29 @@ Plate and restored by the G3 projection rebuild; that a Turn input downloads thr
 the same signed Artifact route; and that the execution certificate prints the
 accepted Files In scope gap. The route also joins the G4 `test:security` contract.
 
+## Skills (G8)
+
+```bash
+npm run test:skills
+```
+
+Offline against a local OpenAI-compatible stub and real Postgres, with no provider
+key, network or token spend. Proves the repository-defined package contract
+(unique names and Tool names, a deterministic SHA-256 content hash over the
+manifest, schemas and handler source, read-only summaries); deterministic handlers
+with argument validation and recorded success/failure invocations; the per-Question
+whitelist (unregistered names refused at the parser, service, rollback and
+repository; the `SKILL_EXECUTION_ENABLED` flag gates saving and starting; the
+whitelist enters the configuration hash and drops Ready; the workbench lists the
+packages read-only); the engine path (only whitelisted Tools offered, the
+invocation recorded as `skill_invoked` plus `tool_call`/`tool_result`, projected
+onto the Turn, restored by the G3 rebuild, frozen in the Conversation evidence,
+and failures fed back to the model rather than crashing the Session); and the
+flag/capability boundaries (a non-tool Model offers no Skills, an in-flight
+Session keeps its pinned flag, and a new start is Not Ready while the flag is off).
+The Skills path also joins the G6 build guard: a process spawn or sandbox in a
+Skill handler fails `test:legacy`.
+
 ## Files Out (document builders and the Tool loop)
 
 ```bash
@@ -778,7 +802,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
       → G2 test:parity → test:config → test:provider → test:extraction
-      → test:materials → test:files → test:tools → G5 test:acceptance-fixtures
+      → test:materials → test:files → test:tools → G8 test:skills → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics

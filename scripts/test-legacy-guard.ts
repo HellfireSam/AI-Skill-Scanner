@@ -64,6 +64,12 @@ function main(): void {
     writeFile(fixtureRoot, "src/lib/tools/spawn.ts", 'import { exec } from "node:child_process";\nexport {};\n');
     writeFile(fixtureRoot, "src/lib/tools/vm.ts", 'const worker = new Worker("x");\nexport {};\n');
     writeFile(fixtureRoot, "src/lib/tools/sync.ts", 'import { execSync } from "node:child_process";\nexecSync("echo x");\n');
+    // G6 extension (ADR-0035): Skill handlers are in-process code too.
+    writeFile(
+      fixtureRoot,
+      "src/lib/skills/spawn.ts",
+      'import { spawn } from "node:child_process";\nspawn("sh");\nexport {};\n',
+    );
 
     const violations = scanLegacy(fixtureRoot);
     const labels = new Set(violations.map((violation) => violation.label));
@@ -83,6 +89,7 @@ function main(): void {
       ["process spawn in the file/tool path", "the guard catches a child process in the Tool path"],
       ["sandbox/worker execution in the file/tool path", "the guard catches a worker/sandbox in the Tool path"],
       ["synchronous process execution in the file/tool path", "the guard catches synchronous process execution"],
+      ["process spawn in a Skill handler", "the guard catches a child process in a Skill handler"],
     ];
     for (const [label, message] of expectedLabels) {
       assert(labels.has(label), message);
