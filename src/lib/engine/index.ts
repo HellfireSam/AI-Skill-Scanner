@@ -28,6 +28,8 @@ import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
 import { createArtifactDownloadUrl } from "../artifact-url";
 import { materialViews } from "../examinee-view";
+import { inAgentContextImageMaterials } from "../material-images";
+import { safeQuestionAssetDownloadUrl } from "../artifact-url";
 import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
@@ -86,6 +88,7 @@ import {
 } from "./guardrails";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import { submissionColumns } from "./submission";
+import { loadMaterialImages } from "./material-images";
 import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
 import {
   addUsageTotals,
@@ -1124,6 +1127,33 @@ export async function submitTurn(
     }
   }
 
+  // In-Agent-context image Materials (ticket #44): the provider is stateless, so
+  // every Turn rebuilds their native parts from the Session's pinned configuration.
+  // An image this Turn forwards is sent once as a Turn input, not again as content.
+  const forwardedImageAssetIds = new Set(
+    (turnInputPlan?.inputs ?? [])
+      .filter((input) => input.kind === "image" && input.questionAssetId !== null)
+      .map((input) => input.questionAssetId as number),
+  );
+  const materialImages =
+    question.type === "conversation"
+      ? await loadMaterialImages(
+          question.materials,
+          question.materialAssets,
+          options.objectStorage ?? getObjectStorage(),
+          forwardedImageAssetIds,
+        )
+      : [];
+  // The catalog gate refuses at save/Ready/start, but a pinned Session whose
+  // catalog entry stopped declaring vision must not post image bytes either:
+  // re-check at the request boundary, exactly like the Images In Turn inputs.
+  if (materialImages.length > 0 && !modelDeclaresVision(material)) {
+    throw new SessionEngineError(
+      "VISION_UNSUPPORTED",
+      "Image Materials in the Agent context require a vision-capable Model; the Harness Profile's Model does not declare vision.",
+    );
+  }
+
   // Agent Under Test execution happens OUTSIDE the transaction: provider calls
   // can take seconds and must never hold a row lock or a transaction open.
   let turnResult: StrategyTurnResult;
@@ -1147,6 +1177,7 @@ export async function submitTurn(
           }
         : {}),
       ...(turnInputPlan ? { turnInputs: turnInputPlan } : {}),
+      materialImages,
     });
   } catch (error) {
     // A Tool-loop step limit blocks the Turn and is recorded as a guardrail
@@ -1911,6 +1942,20 @@ export async function getSessionEvidence(
         endedAt: session.endedAt ?? session.startedAt,
       });
   }
+  const deliveredImages =
+    question.type === "conversation"
+      ? inAgentContextImageMaterials(question.materials, question.materialAssets)
+          .filter(({ asset }) => asset.scanStatus === "clean")
+          .map(({ item, asset }) => ({
+          materialItemId: item.id,
+          questionAssetId: asset.id,
+          filename: asset.filename,
+          mimeType: asset.mimeType,
+          sizeBytes: asset.sizeBytes,
+          contentHash: asset.contentHash,
+          downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId),
+        }))
+      : [];
   return buildSessionEvidence({
     session,
     events,
@@ -1921,6 +1966,7 @@ export async function getSessionEvidence(
     // later edit or rollback cannot rewrite what this evidence prints.
     materials: question.type === "conversation" ? question.materials : [],
     materialAssets: question.type === "conversation" ? question.materialAssets : [],
+    deliveredImages,
   });
 }
 

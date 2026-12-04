@@ -786,6 +786,14 @@ export function ConversationRunner({
                                   key={`forwarded-${materialItemId}`}
                                   className="inline-flex items-center gap-1.5 border border-measure bg-measure-tint px-2 py-1 font-mono text-[11px] text-graphite"
                                 >
+                                  {item?.previewUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={item.previewUrl}
+                                      alt={item.filename ?? item.title}
+                                      className="h-7 w-7 border border-rule object-cover"
+                                    />
+                                  ) : null}
                                   FORWARDED · {item?.title ?? materialItemId}
                                   <button
                                     type="button"

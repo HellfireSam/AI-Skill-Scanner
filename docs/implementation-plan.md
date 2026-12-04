@@ -164,9 +164,9 @@ Tree-wide versus active-path assessment (resolved: Active Path plus declared Sub
 | Database-backed configuration: versions + actor, DB-resolved material, workbench, history/rollback, provenance (#27 Phase 3) | Yes | Yes (`test:configuration`, `test:persistence`, `test:engine-parity`) |
 | Provider/Model catalog, capability metadata and OpenRouter-compatible seam (#31, ADR-0030) | Yes | Yes (Phase 4) |
 | Document extraction port with local adapters and provenance (#32, ADR-0029) | Yes | Yes (Phase 4) |
-| Material Items, Question Assets, Material upload/download and Session configuration pinning (#34, ADR-0028) | Yes | Yes (Phase 4, G7 `test:materials`) |
+| Material Items, Question Assets (documents and PNG/JPEG images), Material upload/download and Session configuration pinning (#34/#43, ADR-0028) | Yes | Yes (Phase 4/5, G7 `test:materials`) |
 | Files Out: bounded Tool loop, `create_document`, deterministic DOCX/XLSX/CSV/Markdown builders and generated Artifacts (#33, ADR-0032) | Yes | Yes (Phase 4, `test:tools`) |
-| Files In/Images In Turn inputs (#35, ADR-0031) | Yes | Yes (Phase 4, G7 `test:files`) |
+| Files In/Images In Turn inputs and in-context/forwarded image Materials (#35/#44/#45, ADR-0031) | Yes | Yes (Phase 4/5, G7 `test:files`) |
 | Skills: registry, per-Question whitelist and recorded invocations (#36, ADR-0035) | Yes | Yes (Phase 5, G8 `test:skills`) |
 | Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding (#37, ADR-0033) | Yes | Yes (Phase 5, G9 `test:screening`) |
 | Usage/cost snapshots, denormalised totals and read-only cost dashboards (#38, ADR-0034) | Yes | Yes (Phase 5, `test:cost`, manual `load:cost`) |

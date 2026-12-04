@@ -7,7 +7,8 @@
  * is multi-select — live here rather than being copied into each page.
  */
 
-import { createQuestionAssetDownloadUrl } from "./artifact-url";
+import { safeQuestionAssetDownloadUrl } from "./artifact-url";
+import { isImageMimeType } from "./extraction/formats";
 import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** One Material Item as the problem screen renders it. */
@@ -27,6 +28,7 @@ export function materialViews(
         return { id: item.id, title: item.title, kind: "text" as const, text: item.text ?? "" };
       }
       const asset = item.assetId !== undefined ? byId.get(item.assetId) : undefined;
+      const clean = asset?.scanStatus === "clean";
       return {
         id: item.id,
         title: item.title,
@@ -36,8 +38,14 @@ export function materialViews(
               filename: asset.filename,
               mimeType: asset.mimeType,
               sizeBytes: asset.sizeBytes,
-              ...(item.disclosure.downloadable && asset.scanStatus === "clean"
-                ? { downloadUrl: safeQuestionAssetUrl(asset.id, organizationId) }
+              // Showing an image needs its bytes, so a shown image gets a
+              // short-lived preview URL; the download affordance stays governed by
+              // the downloadable channel (ticket #43).
+              ...(clean && isImageMimeType(asset.mimeType)
+                ? { previewUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId) ?? undefined }
+                : {}),
+              ...(item.disclosure.downloadable && clean
+                ? { downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId) ?? undefined }
                 : {}),
             }
           : {}),
@@ -56,15 +64,6 @@ export function examineeMaterials(
   organizationId: number,
 ): ExamineeMaterialItem[] {
   return materialViews(question.materials, question.materialAssets, organizationId);
-}
-
-/** A signed Asset URL, or undefined when the deployment has no signing secret. */
-function safeQuestionAssetUrl(assetId: number, organizationId: number): string | undefined {
-  try {
-    return createQuestionAssetDownloadUrl(assetId, organizationId).url;
-  } catch {
-    return undefined;
-  }
 }
 
 /** The Agent-context Material text the problem screen shows for older Questions. */

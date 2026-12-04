@@ -106,6 +106,9 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
     configuration?.materials ?? question.materials,
   );
   const [materialAssets, setMaterialAssets] = useState<QuestionAssetRecord[]>(question.materialAssets);
+  const [materialAssetUrls, setMaterialAssetUrls] = useState<Record<number, string>>(
+    question.materialAssetUrls ?? {},
+  );
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
   const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
@@ -668,11 +671,17 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
               questionKey={question.key}
               items={materialItems}
               assets={materialAssets}
+              assetUrls={materialAssetUrls}
               fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
               systemPrompt={systemPrompt}
               questionContext={statement}
               onChange={setMaterialItems}
-              onAssetUploaded={(asset) => setMaterialAssets((current) => [...current, asset])}
+              onAssetUploaded={(asset, downloadUrl) => {
+                setMaterialAssets((current) => [...current, asset]);
+                if (downloadUrl) {
+                  setMaterialAssetUrls((current) => ({ ...current, [asset.id]: downloadUrl }));
+                }
+              }}
               onError={(text) => setMessage({ kind: "error", text })}
             />
           ) : null}

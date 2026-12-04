@@ -33,6 +33,7 @@ import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
+import { hasImageInAgentContext } from "./material-images";
 import { assertRegisteredSkills } from "./skills/registry";
 import {
   buildDeveloperMaterial,
@@ -437,23 +438,23 @@ export async function getQuestionAssetsByIds(
  * rejects an id that is not a stored Asset of this Question, so a save can never
  * reference another tenant's file or a draft id that never completed upload.
  */
-async function materialAssetHashes(
+async function materialAssetRecords(
   executor: Executor,
   organizationId: number,
   questionId: number,
   configuration: QuestionConfigurationDocument | null,
-): Promise<Record<number, string>> {
+): Promise<QuestionAssetRecord[]> {
   const ids = materialAssetIds(configuration);
-  if (ids.length === 0) return {};
+  if (ids.length === 0) return [];
   const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
-  const found = new Map(rows.map((row) => [row.id, row.contentHash]));
+  const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     throw new MaterialAssetError(
       `Material file Asset ${missing[0]} was not found for this Question; upload the file again before saving.`,
     );
   }
-  return Object.fromEntries(rows.map((row) => [row.id, row.contentHash]));
+  return rows.map(questionAssetRowToRecord);
 }
 
 /** The immutable configuration row shaped for the runtime. */
@@ -865,12 +866,14 @@ export interface QuestionWriteOptions {
 function assertCapabilitiesMatchModel(
   capabilities: QuestionCapabilities,
   configuration: QuestionConfigurationDocument | null,
+  imageMaterialInContext = false,
 ): void {
   if (!configuration) return;
   assertModelSupportsCapabilities(
     capabilities,
     configuration.harness.model.id,
     configuration.harness.model.reasoningEffort,
+    imageMaterialInContext,
   );
 }
 
@@ -1027,7 +1030,14 @@ export async function updateQuestion(
         : suppliedConfiguration ?? defaultConfigurationFor(type);
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   assertRegisteredSkills(capabilities.skills);
-  assertCapabilitiesMatchModel(capabilities, configuration);
+  const materialAssets = configuration
+    ? await materialAssetRecords(getDb(), organizationId, existing.id, configuration)
+    : [];
+  assertCapabilitiesMatchModel(
+    capabilities,
+    configuration,
+    hasImageInAgentContext(configuration?.materials ?? [], materialAssets),
+  );
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);
   const statement = patch.statement ?? existing.statement;
@@ -1047,9 +1057,7 @@ export async function updateQuestion(
     fields,
     options: optionsForShell,
   });
-  const assetHashes = configuration
-    ? await materialAssetHashes(getDb(), organizationId, existing.id, configuration)
-    : {};
+  const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const hashes = configuration
     ? configurationHashes(key, shell, configuration, assetHashes)
     : {

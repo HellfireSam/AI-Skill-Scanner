@@ -7,6 +7,7 @@
  */
 
 import { materialVariable } from "./conversation-template";
+import { isImageQuestionAsset } from "./material-images";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord } from "./types";
 
 /**
@@ -40,9 +41,10 @@ export function materialItemsFromLegacyText(text: string, id = "legacy-materials
 /**
  * One item's exact contribution to the Agent's context, or the empty string when
  * the item contributes nothing (a file item whose Asset is missing). A text item
- * contributes its body; a file item contributes its extracted text under a
- * filename/MIME header. Page and sheet markers, when the file has them, come from
- * extraction provenance.
+ * contributes its body; a document contributes its extracted text under a
+ * filename/MIME header (page and sheet markers come from extraction provenance);
+ * an image contributes a short human-readable note, because its bytes travel to
+ * the model as a native image part rather than as prompt text (ticket #44).
  */
 export function agentMaterialBlock(
   item: MaterialItem,
@@ -51,6 +53,9 @@ export function agentMaterialBlock(
   if (item.kind === "text") return item.text ?? "";
   const asset = item.assetId !== undefined ? assets.find((candidate) => candidate.id === item.assetId) : undefined;
   if (!asset) return "";
+  if (isImageQuestionAsset(asset)) {
+    return `--- Image: ${asset.filename} (${asset.mimeType}) ---\nDelivered to the Agent as a native image attachment.`;
+  }
   return `--- File: ${asset.filename} (${asset.mimeType}) ---\n${asset.extractedText ?? ""}`.trim();
 }
 

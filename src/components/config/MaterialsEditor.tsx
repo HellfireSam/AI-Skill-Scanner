@@ -13,17 +13,20 @@ import {
   materialVariable,
   renderConversationSystemPrompt,
 } from "@/lib/conversation-template";
+import { isImageMimeType } from "@/lib/extraction/formats";
 
 interface Props {
   questionKey: string;
   items: MaterialItem[];
   assets: QuestionAssetRecord[];
+  /** Short-lived signed URLs per Asset, so an image item can show a thumbnail. */
+  assetUrls: Record<number, string>;
   /** False when the deployment disabled file Material Items (FILE_CAPABILITIES_ENABLED). */
   fileCapabilitiesEnabled: boolean;
   systemPrompt: string;
   questionContext: string;
   onChange: (items: MaterialItem[]) => void;
-  onAssetUploaded: (asset: QuestionAssetRecord) => void;
+  onAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
   onError: (message: string) => void;
 }
 
@@ -78,6 +81,7 @@ export function MaterialsEditor({
   questionKey,
   items,
   assets,
+  assetUrls,
   fileCapabilitiesEnabled,
   systemPrompt,
   questionContext,
@@ -134,11 +138,12 @@ export function MaterialsEditor({
         ok?: boolean;
         error?: string;
         asset?: QuestionAssetRecord;
+        downloadUrl?: string;
       };
       if (!response.ok || !body.ok || !body.asset) {
         throw new Error(body.error ?? "The file could not be uploaded.");
       }
-      onAssetUploaded(body.asset);
+      onAssetUploaded(body.asset, body.downloadUrl);
       onChange([
         ...items,
         {
@@ -172,8 +177,9 @@ export function MaterialsEditor({
           <div className="label">Materials — ordered, disclosed items</div>
           <p className="hint">
             Conversation only. Each item independently chooses its channels: shown on the problem screen, downloadable
-            as the original file, and/or included in the Agent&apos;s <code>{"{{materials}}"}</code> context. Text-only
-            Questions render exactly as before.
+            as the original file, and/or included in the Agent&apos;s <code>{"{{materials}}"}</code> context. A PNG/JPEG
+            image joins those channels too: an image in the Agent context is delivered natively by a vision-capable
+            Model. Text-only Questions render exactly as before.
           </p>
         </div>
         <span className="stamp stamp-neutral">{items.length} item{items.length === 1 ? "" : "s"}</span>
@@ -182,7 +188,7 @@ export function MaterialsEditor({
       <div className="mt-3 space-y-3">
         {items.length === 0 ? (
           <p className="border border-dashed border-rule px-3 py-4 text-[12px] text-muted">
-            No Material Items yet. Add authored background or upload a document.
+            No Material Items yet. Add authored background or upload a document or image.
           </p>
         ) : null}
         {items.map((item, index) => {
@@ -245,23 +251,44 @@ export function MaterialsEditor({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-mono text-[11.5px] text-ink">{asset.filename}</span>
                           <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-faint">
-                            {asset.mimeType} · {formatBytes(asset.sizeBytes)} · {asset.extraction?.characterCount ?? 0}{" "}
-                            chars extracted
+                            {asset.mimeType} · {formatBytes(asset.sizeBytes)}
+                            {isImageMimeType(asset.mimeType)
+                              ? " · image"
+                              : ` · ${asset.extraction?.characterCount ?? 0} chars extracted`}
                           </span>
                         </div>
-                        {asset.extraction?.truncated ? (
-                          <p className="mt-1 text-[11px] text-signal">
-                            Extraction truncated this file at the configured character limit.
-                          </p>
-                        ) : null}
-                        <details className="mt-1">
-                          <summary className="disclosure cursor-pointer text-[11.5px] text-muted">
-                            Extracted text the Agent receives
-                          </summary>
-                          <pre className="mono-block mt-1 max-h-[180px] scroll-thin whitespace-pre-wrap text-[11.5px]">
-                            {asset.extractedText ?? ""}
-                          </pre>
-                        </details>
+                        {isImageMimeType(asset.mimeType) ? (
+                          <>
+                            {assetUrls[asset.id] ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={assetUrls[asset.id]}
+                                alt={asset.filename}
+                                className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
+                              />
+                            ) : null}
+                            <p className="mt-1 text-[11px] text-muted">
+                              Image Asset · no text extraction. An image in the Agent context is delivered natively on
+                              every model call and requires a vision-capable Model.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            {asset.extraction?.truncated ? (
+                              <p className="mt-1 text-[11px] text-signal">
+                                Extraction truncated this file at the configured character limit.
+                              </p>
+                            ) : null}
+                            <details className="mt-1">
+                              <summary className="disclosure cursor-pointer text-[11.5px] text-muted">
+                                Extracted text the Agent receives
+                              </summary>
+                              <pre className="mono-block mt-1 max-h-[180px] scroll-thin whitespace-pre-wrap text-[11.5px]">
+                                {asset.extractedText ?? ""}
+                              </pre>
+                            </details>
+                          </>
+                        )}
                       </>
                     ) : (
                       <p className="text-[11.5px] text-signal">
@@ -286,7 +313,11 @@ export function MaterialsEditor({
                   />
                   <Toggle
                     label="In Agent context"
-                    hint="Include this item in the rendered {{materials}} context."
+                    hint={
+                      asset && isImageMimeType(asset.mimeType)
+                        ? "Deliver this image natively to a vision-capable Model on every Turn."
+                        : "Include this item in the rendered {{materials}} context."
+                    }
                     checked={item.disclosure.inAgentContext}
                     onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
                   />
@@ -304,7 +335,7 @@ export function MaterialsEditor({
         <label
           className={`btn btn-secondary btn-sm cursor-pointer ${fileCapabilitiesEnabled ? "" : "cursor-not-allowed opacity-60"}`}
         >
-          {uploading ? "Uploading…" : "Upload file item"}
+          {uploading ? "Uploading…" : "Upload file or image"}
           <input
             type="file"
             className="sr-only"

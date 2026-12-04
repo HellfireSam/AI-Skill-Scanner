@@ -472,6 +472,13 @@ export interface MaterialView {
   filename?: string;
   mimeType?: string;
   sizeBytes?: number;
+  /**
+   * A short-lived signed URL for an image Material Item the operator flagged
+   * shown-to-examinee (ticket #43). Displaying an image requires reading its
+   * bytes, so a shown image gets a capability URL even when it is not offered as
+   * a download; the download affordance is still governed by `downloadable`.
+   */
+  previewUrl?: string;
   /** A short-lived signed URL, present only when the item is flagged downloadable. */
   downloadUrl?: string;
 }

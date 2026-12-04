@@ -37,7 +37,7 @@ The ordered, admin-authored content a Conversation supplies on its problem scree
 _Avoid_: dataset, attachments, assessment data
 
 **Material Item**:
-One unit of a Question's Materials: a text block or an uploaded file with a title and its Disclosure. A file Material Item keeps its extracted text so the Agent Under Test can receive it as text while the examinee can download the original.
+One unit of a Question's Materials: a text block or an uploaded file with a title and its Disclosure. A document Material Item keeps its extracted text so the Agent Under Test can receive it as text while the examinee can download the original; a PNG/JPEG **image Material Item** is never extracted and, when disclosed in the Agent's context, is delivered natively to a vision-capable Model on every model call (the rendered `{{materials}}` carries only a short note naming it).
 _Avoid_: attachment, resource, document
 
 **Disclosure**:

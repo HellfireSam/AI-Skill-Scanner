@@ -3,9 +3,10 @@
  *
  * A Material file upload is validated like a Submission Artifact (extension +
  * declared MIME + magic bytes + Harness size cap), scanned before anything is
- * recorded (fail closed), extracted once through the extraction port (ADR-0029),
- * stored content-addressed in the object store and recorded as an immutable
- * Question Asset. It is owned by a Question's configuration rather than a Session,
+ * recorded (fail closed), stored content-addressed in the object store and
+ * recorded as an immutable Question Asset. A document is extracted once through
+ * the extraction port (ADR-0029); a PNG/JPEG image is never extracted — it
+ * reaches a vision-capable Model natively from its immutable bytes (ticket #43). It is owned by a Question's configuration rather than a Session,
  * so configuration versions, rollback and Session evidence can reference it by id
  * forever. The upload route is admin-only and reuses the CSRF and rate-limit
  * boundary through `requireAdmin`.
@@ -14,6 +15,7 @@
 import { validateArtifactUpload } from "./artifact-validation";
 import { sha256Bytes } from "./hash";
 import { createLocalExtractionPort } from "./extraction";
+import { isImageMimeType } from "./extraction/formats";
 import { isFileCapabilitiesEnabled } from "./feature-flags";
 import { getMalwareScanner } from "./scanner";
 import type { MalwareScanner } from "./scanner";
@@ -119,15 +121,10 @@ export async function uploadQuestionAsset(
     const isSize = validation.code === "ARTIFACT_TOO_LARGE";
     throw new QuestionAssetError(isSize ? "MATERIAL_TOO_LARGE" : "MATERIAL_TYPE_REJECTED", validation.message);
   }
-  // A Material file must be a document the extraction port can turn into text;
-  // an image Material Item needs the Files In/vision request build (#35).
-  const extractionPort = options.extraction ?? createLocalExtractionPort();
-  if (validation.mimeType.startsWith("image/")) {
-    throw new QuestionAssetError(
-      "MATERIAL_TYPE_REJECTED",
-      `"${validation.filename}" is an image. Image Material Items require a vision-capable Model and the Files In slice; this upload accepts documents only.`,
-    );
-  }
+  // Images (PNG/JPEG) are immutable Question Assets too, but they are never
+  // extracted: an image Material reaches a vision-capable Model natively, so the
+  // Asset records `extractedText: null` and `extraction: null` (ticket #43).
+  const image = isImageMimeType(validation.mimeType);
 
   const scanner = options.scanner ?? getMalwareScanner();
   let scan;
@@ -153,22 +150,27 @@ export async function uploadQuestionAsset(
     );
   }
 
-  let extraction;
-  try {
-    extraction = await extractionPort.extract({
-      bytes: input.bytes,
-      mimeType: validation.mimeType,
-      filename: validation.filename,
-    });
-  } catch (error) {
-    const message = error instanceof ExtractionError ? error.message : "The document could not be read.";
-    throw new QuestionAssetError("MATERIAL_EXTRACTION_FAILED", message);
-  }
-  if (!extraction.ok) {
-    throw new QuestionAssetError(
-      extraction.code === "needs_ocr" ? "MATERIAL_NEEDS_OCR" : "MATERIAL_EXTRACTION_FAILED",
-      extraction.error,
-    );
+  let extraction: Extract<ExtractionResult, { ok: true }> | null = null;
+  if (!image) {
+    const extractionPort = options.extraction ?? createLocalExtractionPort();
+    let result: ExtractionResult;
+    try {
+      result = await extractionPort.extract({
+        bytes: input.bytes,
+        mimeType: validation.mimeType,
+        filename: validation.filename,
+      });
+    } catch (error) {
+      const message = error instanceof ExtractionError ? error.message : "The document could not be read.";
+      throw new QuestionAssetError("MATERIAL_EXTRACTION_FAILED", message);
+    }
+    if (!result.ok) {
+      throw new QuestionAssetError(
+        result.code === "needs_ocr" ? "MATERIAL_NEEDS_OCR" : "MATERIAL_EXTRACTION_FAILED",
+        result.error,
+      );
+    }
+    extraction = result;
   }
 
   const bytes = Uint8Array.from(input.bytes);
@@ -190,8 +192,9 @@ export async function uploadQuestionAsset(
     sizeBytes: bytes.byteLength,
     contentHash,
     scanStatus: "clean",
-    extractedText: extraction.document.text,
-    extraction: extractionProvenance(extraction),
+    // An image stores no extracted text; null extraction records "not performed".
+    extractedText: extraction === null ? null : extraction.document.text,
+    extraction: extraction === null ? null : extractionProvenance(extraction),
     createdByUserId: options.actor?.userId ?? null,
     createdByName: options.actor?.name ?? null,
     createdAt: new Date(now()).toISOString(),

@@ -26,6 +26,7 @@
  */
 
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
@@ -64,7 +65,8 @@ import {
   turnInputTextBlock,
   turnUserMessageContent,
 } from "../src/lib/engine/turn-inputs";
-import { getQuestionByKey } from "../src/lib/repository";
+import { getQuestionByKey, insertQuestionAsset } from "../src/lib/repository";
+import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
@@ -213,6 +215,103 @@ function contentText(content: ConversationAgentRunnerArgs["messages"][number]["c
 function contentImages(content: ConversationAgentRunnerArgs["messages"][number]["content"]): string[] {
   if (typeof content === "string") return [];
   return content.flatMap((part) => (part.type === "image_url" ? [part.imageUrl] : []));
+}
+
+interface StubRequest {
+  body: Record<string, unknown>;
+}
+
+interface StubServer {
+  baseUrl: string;
+  requests: StubRequest[];
+  respond(responses: Array<(body: Record<string, unknown>) => Record<string, unknown>>): void;
+  close(): Promise<void>;
+}
+
+function textCompletion(text: string): Record<string, unknown> {
+  return {
+    model: "deepseek-flash",
+    choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 },
+  };
+}
+
+/** A minimal local OpenAI-compatible stub: records the exact request body. */
+async function startStubServer(): Promise<StubServer> {
+  const requests: StubRequest[] = [];
+  let responses: Array<(body: Record<string, unknown>) => Record<string, unknown>> = [() => textCompletion("ok")];
+  let cursor = 0;
+  const server = http.createServer((request, response) => {
+    let raw = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      let body: Record<string, unknown> = {};
+      try {
+        body = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+      requests.push({ body });
+      const scripted = responses[Math.min(cursor, responses.length - 1)];
+      cursor += 1;
+      const payload = scripted ? scripted(body) : textCompletion("ok");
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(payload));
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("stub did not bind");
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    requests,
+    respond(next) {
+      responses = next;
+      cursor = 0;
+      requests.length = 0;
+    },
+    close() {
+      return new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    },
+  };
+}
+
+/** Saves one image Material Item on the Question with the given Disclosure. */
+async function configureImageMaterial(
+  organizationId: number,
+  imageAssetId: number,
+  disclosure: { downloadable?: boolean; inAgentContext?: boolean } = {},
+): Promise<string> {
+  const question = await reload(organizationId);
+  const base = withCapabilities(question, true, true);
+  const imageItem: MaterialItem = {
+    id: "chart-image",
+    kind: "file",
+    title: "Renewal chart",
+    assetId: imageAssetId,
+    disclosure: {
+      ...DEFAULT_MATERIAL_DISCLOSURE,
+      inAgentContext: disclosure.inAgentContext ?? true,
+      downloadable: disclosure.downloadable ?? true,
+    },
+  };
+  base.configuration.materials = [imageItem];
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: base.shell as never, configuration: base.configuration },
+  );
+  return imageItem.id;
 }
 
 function testConfigurationContract(): void {
@@ -680,6 +779,382 @@ async function testCountCap(
   equal(code, "ARTIFACT_LIMIT_REACHED", "the per-Turn cap also bounds uploads plus forwarded Materials");
 }
 
+/** In-Agent-context image Materials: native parts on every model call (#44). */
+async function testInContextImageDelivery(organizationId: number, imageAssetId: number): Promise<void> {
+  console.log("In-Agent-context image Materials: native delivery (#44)");
+  await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: true,
+    downloadable: false,
+  });
+  const { runner, captured } = capturedRunner();
+  const session = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  await submitTurn(organizationId, session.id, { examineeInput: "What does the chart show?" }, { conversationAgentRunner: runner });
+  await submitTurn(organizationId, session.id, { examineeInput: "And the biggest risk?" }, { conversationAgentRunner: runner });
+  equal(captured.length, 2, "each Conversation Turn makes one model call");
+  for (const [index, args] of captured.entries()) {
+    const parts = args.materialImages ?? [];
+    equal(parts.length, 2, `Turn ${index + 1} delivers one label and one image part`);
+    equal(parts[0], { type: "text", text: "--- Image: chart.png (image/png) ---" }, "the image part is labelled with its filename");
+    assert(
+      parts[1]?.type === "image_url" && parts[1].imageUrl.startsWith("data:image/png;base64,"),
+      `Turn ${index + 1} delivers the image as a native base64 data URL`,
+    );
+  }
+
+  // A pinned Session whose catalog entry stops declaring vision must not post the
+  // bytes, even though the configuration was saved while vision was declared.
+  const pinnedVision = await withEnvAsync(
+    { PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", capabilities: { vision: false } }] }) },
+    async () => {
+      resetProviderCatalogCache();
+      return submitTurn(
+        organizationId,
+        session.id,
+        { examineeInput: "Any update?" },
+        { conversationAgentRunner: runner },
+      ).then(
+        () => null,
+        (error: { code?: string }) => error.code ?? null,
+      );
+    },
+  );
+  resetProviderCatalogCache();
+  equal(
+    pinnedVision,
+    "VISION_UNSUPPORTED",
+    "the request boundary re-checks vision for a pinned Session whose catalog entry changed",
+  );
+
+  await updateSubmission(organizationId, session.id, { text: "The chart shows renewal risk." });
+  await finishSession(organizationId, session.id, {});
+  const evidence = await getSessionEvidence(organizationId, session.id);
+  equal(evidence.deliveredImages.length, 1, "the Evidence Plate read model records the delivered image");
+  equal(evidence.deliveredImages[0]?.questionAssetId, imageAssetId, "the evidence names the pinned Asset");
+  assert(
+    (evidence.deliveredImages[0]?.downloadUrl ?? "").includes("/api/question-assets/"),
+    "the evidence carries a signed download URL for the image",
+  );
+  equal(
+    evidence.deliveredImages[0]?.materialItemId,
+    "chart-image",
+    "the evidence names the Material Item the image was disclosed through",
+  );
+}
+
+/** The real provider payload: one image part in a leading user message (#44). */
+async function testProviderPayloadForImageContext(organizationId: number, imageAssetId: number): Promise<void> {
+  console.log("Provider payload: native image part on the real model call (#44)");
+  await configureImageMaterial(organizationId, imageAssetId, { inAgentContext: true });
+  const stub = await startStubServer();
+  try {
+    await withEnvAsync(
+      {
+        PFE_PROVIDER_MODE: "live",
+        LLM_BASE_URL: stub.baseUrl,
+        LLM_API_KEY: "turn-inputs-test-provider-key",
+        LLM_MODEL: "deepseek-flash",
+      },
+      async () => {
+        resetProviderCatalogCache();
+        stub.respond([() => textCompletion("The chart shows renewal risk.")]);
+        const session = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
+        await submitTurn(organizationId, session.id, { examineeInput: "Summarise the chart." });
+        equal(stub.requests.length, 1, "the Turn makes exactly one model call");
+        const body = stub.requests[0]?.body ?? {};
+        const messages = (body.messages as { role?: string; content?: unknown }[] | undefined) ?? [];
+        const system = messages.find((message) => message.role === "system");
+        assert(
+          typeof system?.content === "string" && system.content.includes("--- Image: chart.png (image/png) ---"),
+          "the system prompt carries the image note in {{materials}}",
+        );
+        const imageParts = messages.flatMap((message) =>
+          Array.isArray(message.content)
+            ? message.content.filter((part) => (part as { type?: string }).type === "image_url")
+            : [],
+        );
+        equal(imageParts.length, 1, "exactly one native image part is sent per model call");
+        assert(
+          ((imageParts[0] as { image_url?: { url?: string } }).image_url?.url ?? "").startsWith("data:image/png;base64,"),
+          "the provider receives the image as a base64 data URL (offline, no public link)",
+        );
+        const flattened = JSON.stringify(messages);
+        equal(
+          (flattened.match(/data:image\/png;base64,/g) ?? []).length,
+          1,
+          "the image bytes are not duplicated across the request",
+        );
+      },
+    );
+  } finally {
+    resetProviderCatalogCache();
+    await stub.close();
+  }
+}
+
+/** An image-free Question keeps the pre-#44 message list (fixture regression). */
+async function testNoImageRegression(organizationId: number): Promise<void> {
+  console.log("Image-free Question: no extra message (#44 regression)");
+  const question = await reload(organizationId);
+  const base = withCapabilities(question, true, true);
+  base.configuration.materials = [
+    { id: "notes-only", kind: "text", title: "Notes", text: "Authored notes only.", disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE } },
+  ];
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: base.shell as never, configuration: base.configuration },
+  );
+  const { runner, captured } = capturedRunner();
+  const session = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  await submitTurn(organizationId, session.id, { examineeInput: "Use the notes." }, { conversationAgentRunner: runner });
+  equal((captured[0]?.materialImages ?? []).length, 0, "an image-free Question passes no image parts");
+  const read = await getSession(organizationId, session.id);
+  equal(read.turns.length, 1, "the image-free Turn is unchanged");
+}
+
+/** In-context + forwarded image: one request carries it exactly once (#44 AC1). */
+async function testForwardedInContextDedupe(organizationId: number, imageAssetId: number): Promise<void> {
+  console.log("Forwarded image that is also in context is sent once (#44/#45)");
+  const itemId = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: true,
+    downloadable: true,
+  });
+  const { runner, captured } = capturedRunner();
+  const session = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: "", forwardedMaterialIds: [itemId] },
+    { conversationAgentRunner: runner },
+  );
+  equal(
+    (captured[0]?.materialImages ?? []).length,
+    0,
+    "the standing image parts are suppressed when the same image is forwarded this Turn",
+  );
+  const last = captured[0]?.messages.at(-1);
+  equal(last ? contentImages(last.content).length : 0, 1, "the request carries the forwarded image exactly once");
+}
+
+/** Forwarding a downloadable image Material by reference (#45). */
+async function testForwardedImage(organizationId: number, imageAssetId: number): Promise<void> {
+  console.log("Forwarding a downloadable image Material by reference (#45)");
+  const itemId = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: false,
+    downloadable: true,
+  });
+  const { runner, captured } = capturedRunner();
+  const session = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  const question = await reload(organizationId);
+  const asset = question.materialAssets.find((candidate) => candidate.id === imageAssetId);
+  if (!asset) throw new Error("the configured image Asset is missing");
+
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: "", forwardedMaterialIds: [itemId] },
+    { conversationAgentRunner: runner },
+  );
+  const last = captured[0]?.messages.at(-1);
+  if (!last) throw new Error("the runner captured no messages");
+  const images = contentImages(last.content);
+  equal(images.length, 1, "the forwarded image becomes one native image part in the user message");
+  assert(images[0]?.startsWith("data:image/png;base64,") === true, "the forwarded image is sent as a base64 data URL");
+
+  const read = await getSession(organizationId, session.id);
+  equal(read.turns[0]?.inputs[0]?.source, "material", "the input evidence records a forwarded Material");
+  equal(read.turns[0]?.inputs[0]?.questionAssetId, imageAssetId, "the evidence records the Question Asset id");
+  equal(read.turns[0]?.inputs[0]?.materialItemId, itemId, "the evidence records the Material Item id");
+  equal(read.turns[0]?.inputs[0]?.kind, "image", "the forwarded input is an image");
+  equal(read.turns[0]?.inputs[0]?.extractedCharacterCount, null, "an image input carries no extracted text");
+  equal(read.artifacts.length, 0, "forwarding by reference does not duplicate the bytes as an Artifact");
+
+  console.log("Projection rebuild (G3)");
+  const before = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
+  await rebuildSessionProjections(organizationId, session.id);
+  const after = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
+  equal(after, before, "the G3 rebuild restores the forwarded image evidence");
+
+  await updateSubmission(organizationId, session.id, { text: "Chart submitted." });
+  await finishSession(organizationId, session.id, {});
+  const evidence = await getSessionEvidence(organizationId, session.id);
+  equal(
+    evidence.conversation?.turns[0]?.inputs[0]?.questionAssetId,
+    imageAssetId,
+    "the Evidence Plate prints the forwarded image's Asset provenance",
+  );
+  equal(
+    evidence.conversation?.turns[0]?.inputs[0]?.materialItemId,
+    itemId,
+    "the Evidence Plate prints the forwarded image's Material Item provenance",
+  );
+
+  console.log("Forwarded image refusals (#45)");
+  const forward = async (target: number): Promise<string | null> =>
+    submitTurn(
+      organizationId,
+      target,
+      { examineeInput: "", forwardedMaterialIds: [itemId] },
+      { conversationAgentRunner: runner },
+    ).then(
+      () => null,
+      (error: { code?: string }) => error.code ?? null,
+    );
+
+  // A non-downloadable image cannot be forwarded; a refused forward records no Turn.
+  const noDownload = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: false,
+    downloadable: false,
+  });
+  const noDownloadSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  equal(await forward(noDownloadSession.id), "CAPABILITY_DISABLED", "a non-downloadable image Material cannot be forwarded");
+  equal((await getSession(organizationId, noDownloadSession.id)).turns.length, 0, "a refused forward records no Turn");
+  void noDownload;
+
+  // Images In off.
+  const noImagesIn = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: false,
+    downloadable: true,
+  });
+  const questionWithoutImages = await reload(organizationId);
+  const noImagesBase = withCapabilities(questionWithoutImages, true, false);
+  noImagesBase.configuration.materials = [{ ...questionWithoutImages.materials[0]!, id: noImagesIn }];
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: noImagesBase.shell as never, configuration: noImagesBase.configuration },
+  );
+  const noImagesSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  equal(await forward(noImagesSession.id), "CAPABILITY_DISABLED", "an image cannot be forwarded when Images In is off");
+
+  // Files In off.
+  const noFilesQuestion = await reload(organizationId);
+  const noFilesBase = withCapabilities(noFilesQuestion, false, true);
+  noFilesBase.configuration.materials = [{ ...noFilesQuestion.materials[0]! }];
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: noFilesBase.shell as never, configuration: noFilesBase.configuration },
+  );
+  const noFilesSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  equal(await forward(noFilesSession.id), "CAPABILITY_DISABLED", "an image cannot be forwarded when Files In is off");
+
+  // Deployment flag off.
+  await configureImageMaterial(organizationId, imageAssetId, { inAgentContext: false, downloadable: true });
+  const flagOffSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  const flagOffCode = await withEnvAsync({ FILE_CAPABILITIES_ENABLED: "false" }, () => forward(flagOffSession.id));
+  equal(flagOffCode, "CAPABILITY_DISABLED", "the FILE_CAPABILITIES_ENABLED flag refuses a forwarded Material");
+
+  // An infected Asset cannot be forwarded.
+  const infectedQuestion = await reload(organizationId);
+  const infectedAsset = await insertQuestionAsset({
+    organizationId,
+    questionId: infectedQuestion.id,
+    storageKey: `org/${organizationId}/question-assets/infected-image`,
+    filename: "infected.png",
+    mimeType: "image/png",
+    sizeBytes: PNG_1X1.byteLength,
+    contentHash: "infected-image-content-hash",
+    scanStatus: "infected",
+    extractedText: null,
+    extraction: null,
+    createdByUserId: null,
+    createdByName: "test",
+    createdAt: new Date().toISOString(),
+  });
+  const infectedBase = withCapabilities(infectedQuestion, true, true);
+  const infectedItem: MaterialItem = {
+    id: "infected-image",
+    kind: "file",
+    title: "Infected image",
+    assetId: infectedAsset.id,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, downloadable: true },
+  };
+  infectedBase.configuration.materials = [infectedItem];
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: infectedBase.shell as never, configuration: infectedBase.configuration },
+  );
+  const infectedSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  const infectedCode = await submitTurn(
+    organizationId,
+    infectedSession.id,
+    { examineeInput: "", forwardedMaterialIds: [infectedItem.id] },
+    { conversationAgentRunner: runner },
+  ).then(
+    () => null,
+    (error: { code?: string }) => error.code ?? null,
+  );
+  equal(infectedCode, "QUESTION_ASSET_NOT_CLEAN", "a non-clean image Asset cannot be forwarded");
+
+  // A non-vision Model refuses the native image part at the engine boundary.
+  await configureImageMaterial(organizationId, imageAssetId, { inAgentContext: false, downloadable: true });
+  const visionSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  const visionCode = await withEnvAsync(
+    { PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", capabilities: { vision: false } }] }) },
+    async () => {
+      resetProviderCatalogCache();
+      return submitTurn(
+        organizationId,
+        visionSession.id,
+        { examineeInput: "", forwardedMaterialIds: [itemId] },
+        { conversationAgentRunner: runner },
+      ).then(
+        () => null,
+        (error: { code?: string }) => error.code ?? null,
+      );
+    },
+  );
+  resetProviderCatalogCache();
+  equal(visionCode, "VISION_UNSUPPORTED", "a non-vision Model refuses a forwarded image");
+  void asset;
+}
+
 async function main(): Promise<void> {
   console.log("Files In / Images In Turn inputs (ticket #35, ADR-0031)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -711,6 +1186,23 @@ async function main(): Promise<void> {
   if (!materialBody.asset) throw new Error(`the Material upload failed: ${materialBody.error ?? materialUpload.status}`);
   const assetId = materialBody.asset.id;
 
+  // A downloadable image Material for the native-delivery and forwarding paths.
+  const imageMaterialUpload = await materialAssetRoute(
+    multipartRequest(
+      adminCookie,
+      `${BASE}/api/admin/questions/${QUESTION_KEY}/materials/assets`,
+      "chart.png",
+      "image/png",
+      PNG_1X1,
+    ),
+    { params: Promise.resolve({ key: QUESTION_KEY }) },
+  );
+  const imageMaterialBody = await body<{ asset?: { id: number }; code?: string; error?: string }>(imageMaterialUpload);
+  if (!imageMaterialBody.asset) {
+    throw new Error(`the image Material upload failed: ${imageMaterialBody.error ?? imageMaterialUpload.status}`);
+  }
+  const imageAssetId = imageMaterialBody.asset.id;
+
   const configured = await configureForFiles(organizationId, assetId);
   await testDocumentTurn(organizationId, adminCookie);
   await testForwardedMaterial(organizationId, configured.fileItemId, assetId);
@@ -718,6 +1210,11 @@ async function main(): Promise<void> {
   await testUploadErrors(organizationId, adminCookie);
   await testRouteBoundary(organizationId, adminCookie);
   await testCountCap(organizationId, adminCookie, assetId, configured.fileItemId);
+  await testInContextImageDelivery(organizationId, imageAssetId);
+  await testNoImageRegression(organizationId);
+  await testProviderPayloadForImageContext(organizationId, imageAssetId);
+  await testForwardedInContextDedupe(organizationId, imageAssetId);
+  await testForwardedImage(organizationId, imageAssetId);
 
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

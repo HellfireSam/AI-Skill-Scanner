@@ -42,7 +42,11 @@ import {
   type AuthIdentity,
 } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
-import { buildConfigurationWorkbench, saveQuestionConfiguration } from "../src/lib/configuration-service";
+import {
+  buildConfigurationWorkbench,
+  rollbackQuestionConfiguration,
+  saveQuestionConfiguration,
+} from "../src/lib/configuration-service";
 import { examineeMaterials } from "../src/lib/examinee-view";
 import {
   finishSession,
@@ -62,6 +66,7 @@ import {
   conversationTemplateValues,
   materialTemplateValues,
 } from "../src/lib/material-items";
+import { inAgentContextImageMaterials } from "../src/lib/material-images";
 import {
   conversationTemplateContract,
   conversationTemplateError,
@@ -90,6 +95,8 @@ import {
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { EMPTY_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
 import { resetTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
+import { sha256Bytes } from "../src/lib/hash";
+import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { questionAssets } from "../src/lib/db/schema";
 import { createQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
 
@@ -118,6 +125,14 @@ function equal(actual: unknown, expected: unknown, message: string): void {
 const BASE = "http://127.0.0.1:3100";
 const EVIL_ORIGIN = "https://evil.example";
 const FIXTURES = path.join(process.cwd(), "data", "extraction-fixtures");
+// A real 1x1 PNG (signature + IHDR/IDAT/IEND) and a JPEG start-of-image marker.
+const PNG_1X1 = new Uint8Array(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
+const JPEG_MINIMAL = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01]);
 
 async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
   return (await response.json().catch(() => ({}))) as T;
@@ -457,7 +472,7 @@ async function testUploadAndDownload(
   organizationId: number,
   admin: AuthIdentity,
   adminCookie: string,
-): Promise<{ assetId: number; contentHash: string }> {
+): Promise<{ assetId: number; contentHash: string; imageAssetId: number }> {
   console.log("Material upload route");
   const key = "sales-northwind-client-brief";
   const anonymous = await materialUploadRoute(uploadRequest(null, key, "notes.txt", "text/plain", fixtureBytes("sample.txt")), {
@@ -552,12 +567,70 @@ async function testUploadAndDownload(
     "an image-only PDF is refused as needing OCR, not silently stored empty",
   );
 
-  const imageBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-  const image = await uploadMaterial(adminCookie, key, "photo.png", "image/png", imageBytes);
-  const imageBody = await body<{ ok: boolean; code: string; error: string }>(image);
+  console.log("Image Question Assets (#43)");
+  const image = await uploadMaterial(adminCookie, key, "chart.png", "image/png", PNG_1X1);
+  const imageBody = await body<{
+    ok: boolean;
+    asset: {
+      id: number;
+      filename: string;
+      mimeType: string;
+      extractedText: string | null;
+      extraction: unknown;
+      scanStatus: string;
+      contentHash: string;
+      sizeBytes: number;
+    };
+    downloadUrl: string;
+  }>(image);
+  assert(image.status === 201 && imageBody.ok === true, "an Admin uploads a PNG image Material Item");
+  assert(imageBody.asset.mimeType === "image/png", "the image Asset records the validated MIME type");
+  assert(imageBody.asset.sizeBytes === PNG_1X1.byteLength, "the image Asset records its exact byte size");
+  assert(imageBody.asset.scanStatus === "clean", "the image Asset is scanned before it is recorded");
+  assert(imageBody.asset.extractedText === null, "an image Asset stores no extracted text");
+  assert(imageBody.asset.extraction === null, "an image Asset records that extraction was not performed");
+  assert(imageBody.downloadUrl.includes("/api/question-assets/"), "the upload returns a signed Asset link");
+  const storedImage = await getQuestionAsset(organizationId, imageBody.asset.id);
+  equal(storedImage?.contentHash, imageBody.asset.contentHash, "the image Asset is immutable and content-addressed");
+
+  const jpeg = await uploadMaterial(adminCookie, key, "photo.jpg", "image/jpeg", JPEG_MINIMAL);
+  const jpegBody = await body<{ ok: boolean; asset: { mimeType: string } }>(jpeg);
+  assert(jpeg.status === 201 && jpegBody.asset.mimeType === "image/jpeg", "a JPEG image Material Item is accepted");
+
+  console.log("Image upload refusals (#43)");
+  const extensionMismatch = await uploadMaterial(adminCookie, key, "photo.jpg", "image/png", PNG_1X1);
+  equal(extensionMismatch.status, 422, "an image whose extension and declared MIME disagree is refused");
+  const magicMismatch = await uploadMaterial(adminCookie, key, "photo.png", "image/png", JPEG_MINIMAL);
+  const magicBody = await body<{ code: string; error: string }>(magicMismatch);
   assert(
-    image.status === 422 && imageBody.code === "MATERIAL_TYPE_REJECTED" && imageBody.error.includes("image"),
-    "an image Material Item is refused in this slice (vision request build is #35)",
+    magicMismatch.status === 422 && magicBody.code === "MATERIAL_TYPE_REJECTED" && magicBody.error.includes("valid PNG"),
+    "an image whose magic bytes disagree with its declared type is refused",
+  );
+  const declaredMismatch = await uploadMaterial(adminCookie, key, "photo.png", "text/plain", PNG_1X1);
+  equal(declaredMismatch.status, 422, "an image declared as a document is refused");
+  const unsupportedImage = await uploadMaterial(adminCookie, key, "photo.gif", "image/gif", PNG_1X1);
+  equal(unsupportedImage.status, 422, "an unsupported image type is refused");
+  // Distinct bytes: the earlier successful upload shares PNG_1X1's content hash.
+  const unscanableBytes = new Uint8Array([...PNG_1X1, 0x00]);
+  const unscanableImage = await uploadMaterial(adminCookie, key, "scanner-error.png", "image/png", unscanableBytes);
+  const unscanableImageBody = await body<{ code: string }>(unscanableImage);
+  assert(
+    unscanableImage.status === 422 && unscanableImageBody.code === "MATERIAL_SCAN_FAILED",
+    "an image that cannot be scanned fails closed before it is recorded",
+  );
+  const imageQuestion = await reload(organizationId, key);
+  equal(
+    await findQuestionAssetByHash(organizationId, imageQuestion.id, sha256Bytes(unscanableBytes)),
+    null,
+    "no image Asset row is recorded when the scan does not complete",
+  );
+  const oversizedBytes = new Uint8Array((imageQuestion.material?.harness.limits.maxFileBytes ?? 5_242_880) + 1);
+  oversizedBytes.set(PNG_1X1.subarray(0, 8));
+  const oversizedImage = await uploadMaterial(adminCookie, key, "huge.png", "image/png", oversizedBytes);
+  const oversizedBody = await body<{ code: string }>(oversizedImage);
+  assert(
+    oversizedImage.status === 422 && oversizedBody.code === "MATERIAL_TOO_LARGE",
+    "an image over the Harness size cap is refused",
   );
 
   const unsupported = await uploadMaterial(adminCookie, key, "notes.xyz", "application/x-unknown", fixtureBytes("sample.txt"));
@@ -631,7 +704,11 @@ async function testUploadAndDownload(
   });
   assert(blockedDownload.status === 403, "a non-clean Asset is never served, even with a valid link");
 
-  return { assetId: uploadedBody.asset.id, contentHash: uploadedBody.asset.contentHash };
+  return {
+    assetId: uploadedBody.asset.id,
+    contentHash: uploadedBody.asset.contentHash,
+    imageAssetId: imageBody.asset.id,
+  };
 }
 
 async function testSaveWorkflowAndReadiness(
@@ -846,6 +923,11 @@ async function testSeededFixtureRegression(organizationId: number): Promise<void
   const bundle = JSON.parse(
     fs.readFileSync(path.join(process.cwd(), "data", "provider-fixtures", "acceptance.json"), "utf8"),
   ) as { exchanges: { request: { systemPrompt: string } }[] };
+  equal(
+    inAgentContextImageMaterials(question.materials, question.materialAssets).length,
+    0,
+    "the seeded Conversation has no in-context image Materials, so no native parts are added",
+  );
   const rendered = renderConversationSystemPrompt(
     material.harness.systemPrompt,
     conversationTemplateValues(question.statement, question.materials, question.materialAssets),
@@ -958,6 +1040,129 @@ async function testMaterialReferences(organizationId: number): Promise<void> {
   );
 }
 
+/**
+ * Image Materials in the Agent context (#43/#44): the rendered note, the signed
+ * read-model URLs, the save/Ready/start vision gate and rollback of the
+ * configuration to a version that predates the image.
+ */
+async function testImageMaterialsAndVisionGate(
+  organizationId: number,
+  adminCookie: string,
+  imageAssetId: number,
+): Promise<void> {
+  console.log("Image Materials in the Agent context and the vision gate (#43, #44)");
+  const key = "sales-northwind-client-brief";
+  const actor = { userId: null, name: "image-test" };
+  const question = await reload(organizationId, key);
+  const shell = workbenchShell(question) as never;
+  const base = configurationOf(question);
+  const previousVersion = question.configurationVersion ?? 1;
+  const notes = textItem("material-1", "Authored notes.", { title: "Notes" });
+  const imageItem: MaterialItem = {
+    id: "image-material",
+    kind: "file",
+    title: "Renewal chart",
+    assetId: imageAssetId,
+    disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+  };
+  const saved = await saveQuestionConfiguration(organizationId, key, actor, {
+    shell,
+    configuration: { ...base, materials: [notes, imageItem] },
+  });
+  const imageMaterials = inAgentContextImageMaterials(saved.materials, saved.materialAssets);
+  equal(imageMaterials.length, 1, "the saved image Material is disclosed in the Agent context");
+  equal(imageMaterials[0]?.asset.id, imageAssetId, "the delivered image resolves the immutable Asset");
+  const materialsText = agentMaterialText(saved.materials, saved.materialAssets);
+  assert(
+    materialsText.includes("--- Image: chart.png (image/png) ---"),
+    "{{materials}} gains a human-readable note for the disclosed image",
+  );
+  assert(
+    materialsText.includes("native image attachment"),
+    "the note says the image is delivered natively rather than as text",
+  );
+  assert(
+    !materialsText.includes("base64") && !materialsText.includes("iVBOR"),
+    "the rendered prompt never carries the image bytes",
+  );
+  assert(materialsText.includes("Authored notes."), "the text Material keeps its rendering beside the image note");
+
+  const workbench = await buildConfigurationWorkbench(organizationId, key);
+  assert(
+    (workbench?.question.materialAssetUrls[imageAssetId] ?? "").includes("/api/question-assets/"),
+    "the workbench read model signs the image Asset for its thumbnail",
+  );
+  const examinee = examineeMaterials(saved, organizationId);
+  const imageView = examinee.find((item) => item.id === "image-material");
+  assert(
+    (imageView?.previewUrl ?? "").includes("/api/question-assets/"),
+    "the problem screen signs a preview URL for a shown image",
+  );
+  assert(
+    (imageView?.downloadUrl ?? "").includes("/api/question-assets/"),
+    "a downloadable image also carries a download URL",
+  );
+  const download = await assetDownloadRoute(getRequest(null, imageView?.downloadUrl ?? ""), {
+    params: Promise.resolve({ id: String(imageAssetId) }),
+  });
+  const downloadedImage = new Uint8Array(await download.arrayBuffer());
+  assert(
+    download.status === 200 && download.headers.get("content-type") === "image/png",
+    "the signed route serves the image with its own content type",
+  );
+  equal(Array.from(downloadedImage), Array.from(PNG_1X1), "the signed route serves the original image bytes");
+
+  const nonVisionCatalog = {
+    PROVIDER_CATALOG_JSON: JSON.stringify({ models: [{ id: "deepseek-flash", capabilities: { vision: false } }] }),
+  };
+  const nonVisionSave = await withEnvAsync(nonVisionCatalog, () => {
+    resetProviderCatalogCache();
+    return saveQuestionConfiguration(organizationId, key, actor, {
+      shell,
+      configuration: { ...base, materials: [notes, imageItem] },
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+  });
+  resetProviderCatalogCache();
+  assert(
+    ((nonVisionSave as Error | null)?.message ?? "").includes("vision-capable"),
+    "save refuses an in-context image on a Model that does not declare vision",
+  );
+
+  const notReady = await withEnvAsync(nonVisionCatalog, async () => {
+    resetProviderCatalogCache();
+    return checkReadiness(saved, null);
+  });
+  resetProviderCatalogCache();
+  assert(
+    notReady.status === "not_ready" && notReady.reason.includes("vision-capable"),
+    `Ready refuses an in-context image on a Model that does not declare vision (${notReady.reason})`,
+  );
+
+  const refusedStart = await withEnvAsync(nonVisionCatalog, () => {
+    resetProviderCatalogCache();
+    return startSession(organizationId, { questionKey: key, origin: "preview" }).then(
+      () => null,
+      (error: { code?: string; message?: string }) => error,
+    );
+  });
+  resetProviderCatalogCache();
+  assert(
+    (refusedStart?.code ?? "") === "NOT_READY" && (refusedStart?.message ?? "").includes("vision-capable"),
+    "a Session start refuses an in-context image on a Model that does not declare vision",
+  );
+
+  const rolledBack = await rollbackQuestionConfiguration(organizationId, question.id, previousVersion, actor);
+  assert(
+    rolledBack.configuration?.materials.every((item) => item.kind === "text") === true,
+    "rollback restores the earlier Materials without the image",
+  );
+  const stillStored = await getQuestionAsset(organizationId, imageAssetId);
+  assert(stillStored !== null, "the immutable image Asset survives the configuration rollback");
+}
+
 async function testProblemScreen(organizationId: number, key: string): Promise<void> {
   console.log("Problem-screen Material derivation");
   const question = await reload(organizationId, key);
@@ -1061,11 +1266,12 @@ async function main(): Promise<void> {
   await testTemplateRequestCapture();
   await testSeedMigration(organizationId);
   await testSeededFixtureRegression(organizationId);
-  const { assetId } = await testUploadAndDownload(organizationId, admin, adminCookie);
+  const { assetId, imageAssetId } = await testUploadAndDownload(organizationId, admin, adminCookie);
   await testSaveWorkflowAndReadiness(organizationId, adminCookie, assetId);
   await testProblemScreen(organizationId, "sales-northwind-client-brief");
   await testPinning(organizationId, adminCookie);
   await testMaterialReferences(organizationId);
+  await testImageMaterialsAndVisionGate(organizationId, adminCookie, imageAssetId);
 
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

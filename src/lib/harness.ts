@@ -66,6 +66,12 @@ export interface RunAgentArgs {
   history?: ConversationMessage[];
   /** Template values for a Conversation harness system prompt. */
   templateVariables?: Record<string, string>;
+  /**
+   * Conversation only: in-Agent-context image Material parts (ticket #44). Sent as
+   * one leading user message on every model call of this run, before the active
+   * path, so a stateless provider always sees the same disclosed images.
+   */
+  materialImages?: ProviderContentPart[];
   /** Built-in Tools offered to the model for this run (Files Out, later Skills). */
   tools?: ProviderTool[];
   /** Executes a Tool call; required for the Tool loop to run. */
@@ -116,9 +122,18 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
         });
 
   const started = Date.now();
+  // The image materials ride in one leading user message; an image-free Question
+  // keeps the exact message list it had before, so recorded fixtures replay.
+  const messages = [
+    ...(args.materialImages && args.materialImages.length > 0
+      ? [{ role: "user" as const, content: args.materialImages }]
+      : []),
+    ...(args.history ?? []),
+    { role: "user" as const, content: args.testCaseInput },
+  ];
   const events = provider.stream({
     systemPrompt,
-    messages: [...(args.history ?? []), { role: "user", content: args.testCaseInput }],
+    messages,
     model: resolved?.providerModelId ?? harness.model.id,
     temperature: harness.model.temperature,
     topP: harness.model.topP,

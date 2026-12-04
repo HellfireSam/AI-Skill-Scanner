@@ -1,6 +1,7 @@
 import { validateWeights } from "./scoring";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
 import { availableMaterialIdentifiers } from "./material-items";
+import { hasImageInAgentContext } from "./material-images";
 import { skillWhitelistError } from "./skills/registry";
 import {
   capabilityCompatibilityError,
@@ -43,7 +44,14 @@ function modelCapabilityGate(
         reason: `Harness Profile Model "${material.harness.model.id}" is not declared in the Provider/Model catalog.`,
       };
     }
-    const gap = capabilityCompatibilityError(model, question.capabilities, material.harness.model.reasoningEffort);
+    const gap = capabilityCompatibilityError(
+      model,
+      question.capabilities,
+      material.harness.model.reasoningEffort,
+      // Delivering an in-context image Material needs a vision-capable Model even
+      // when the Images In Capability is off (ticket #44).
+      hasImageInAgentContext(question.materials, question.materialAssets),
+    );
     return gap === null ? { ok: true } : { ok: false, reason: gap };
   } catch (error) {
     return { ok: false, reason: (error as Error).message };

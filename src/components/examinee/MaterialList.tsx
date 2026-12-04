@@ -40,6 +40,14 @@ export function MaterialList({
         ) : (
           <div key={item.id} className="border border-rule bg-paper px-2.5 py-2">
             <div className="label">{item.title}</div>
+            {item.previewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={item.previewUrl}
+                alt={item.filename ?? item.title}
+                className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
+              />
+            ) : null}
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11.5px] text-ink">{item.filename ?? "file"}</span>
               <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-faint">

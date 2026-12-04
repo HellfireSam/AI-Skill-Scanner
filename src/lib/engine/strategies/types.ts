@@ -6,7 +6,7 @@
  * behaviour. Selection by Question Type through the registry.
  */
 
-import type { ProviderTool, ToolExecutor } from "../../provider/types";
+import type { ProviderContentPart, ProviderTool, ToolExecutor } from "../../provider/types";
 import type { DeveloperMaterial, QuestionRecord, QuestionType } from "../../types";
 import type { AgentRunner, ConversationAgentRunner } from "../ports";
 import type { TurnInputPlan } from "../turn-inputs";
@@ -50,6 +50,8 @@ export interface StrategyTurnContext {
   maxSteps?: number;
   /** Files In / Images In: the resolved inputs for this Turn (ADR-0031). */
   turnInputs?: TurnInputPlan;
+  /** In-Agent-context image Materials as native parts (ticket #44). */
+  materialImages?: ProviderContentPart[];
 }
 
 export interface StrategyTurnResult {

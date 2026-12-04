@@ -15,6 +15,7 @@
  */
 
 import { createLocalExtractionPort, isImageMimeType } from "../extraction";
+import { isFileCapabilitiesEnabled } from "../feature-flags";
 import type { ExtractionPort, ExtractionResult } from "../extraction/types";
 import type { ProviderContentPart } from "../provider/types";
 import type { ObjectStorage } from "../storage/types";
@@ -82,6 +83,14 @@ export async function planTurnInputs(args: {
 }): Promise<TurnInputPlan> {
   const attachmentIds = [...new Set(args.attachmentIds)];
   const forwardedMaterialIds = [...new Set(args.forwardedMaterialIds)];
+  // Forwarding a Material Item reuses the file Capability, so the deployment flag
+  // that gates file Materials also refuses a forward (ticket #45).
+  if (forwardedMaterialIds.length > 0 && !isFileCapabilitiesEnabled()) {
+    throw new SessionEngineError(
+      "CAPABILITY_DISABLED",
+      "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so a Material cannot be forwarded.",
+    );
+  }
   const total = attachmentIds.length + forwardedMaterialIds.length;
   if (total === 0) return { inputs: [], textBlocks: [], imageParts: [], artifacts: [] };
   if (total > args.maxFilesPerTurn) {

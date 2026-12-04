@@ -52,5 +52,6 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
     ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
     ...(args.executeTool ? { executeTool: args.executeTool } : {}),
     ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
+    materialImages: args.materialImages,
   });
 };

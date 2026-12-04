@@ -77,6 +77,18 @@ export function createQuestionAssetDownloadUrl(
   return createDownloadUrl("question-asset", assetId, organizationId, "/api/question-assets", options);
 }
 
+/**
+ * A signed Question Asset URL, or null when the deployment has no signing secret
+ * (a read model then renders metadata without a link rather than failing).
+ */
+export function safeQuestionAssetDownloadUrl(assetId: number, organizationId: number): string | null {
+  try {
+    return createQuestionAssetDownloadUrl(assetId, organizationId).url;
+  } catch {
+    return null;
+  }
+}
+
 export type ArtifactUrlVerification =
   | { ok: true; artifactId: number; organizationId: number }
   | { ok: false; code: "MALFORMED" | "EXPIRED" | "BAD_SIGNATURE"; message: string };

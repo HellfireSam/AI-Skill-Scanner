@@ -634,10 +634,18 @@ export function capabilityCompatibilityError(
   model: ModelDefinition,
   capabilities: QuestionCapabilities,
   reasoningEffort?: string | null,
+  /** True when a Material Item disclosed in the Agent's context is an image (#44). */
+  imageMaterialInContext = false,
 ): string | null {
   const gaps: string[] = [];
-  if (capabilities.imagesIn && !model.capabilities.vision) {
-    gaps.push(`Images In requires a vision-capable Model; "${model.id}" does not declare vision.`);
+  const visionRequiredBy = [
+    capabilities.imagesIn ? "Images In" : null,
+    imageMaterialInContext ? "Image Materials in the Agent context" : null,
+  ].filter((label): label is string => label !== null);
+  if (visionRequiredBy.length > 0 && !model.capabilities.vision) {
+    gaps.push(
+      `${visionRequiredBy.join(" and ")} ${visionRequiredBy.length === 1 ? "requires" : "require"} a vision-capable Model; "${model.id}" does not declare vision.`,
+    );
   }
   if (capabilities.filesOut && !model.capabilities.tools) {
     gaps.push(`Files Out requires a tool-capable Model; "${model.id}" does not declare tools.`);
@@ -661,12 +669,13 @@ export function assertModelSupportsCapabilities(
   capabilities: QuestionCapabilities,
   modelId: string,
   reasoningEffort?: string | null,
+  imageMaterialInContext = false,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const catalog = resolveProviderCatalog(env);
   const model = findCatalogModel(catalog, modelId);
   if (!model) throw missingCatalogModelError(catalog, modelId);
-  const gap = capabilityCompatibilityError(model, capabilities, reasoningEffort);
+  const gap = capabilityCompatibilityError(model, capabilities, reasoningEffort, imageMaterialInContext);
   if (gap !== null) throw new ProviderCatalogError(gap, [gap]);
 }
 

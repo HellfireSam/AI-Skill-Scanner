@@ -22,6 +22,9 @@ import { validations } from "./db/schema";
 import { insertValidation } from "./repository";
 import { runOpenEndedTurn } from "./open-ended-runner";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
+import { loadMaterialImages } from "./engine/material-images";
+import { getObjectStorage } from "./storage";
+import type { ObjectStorage } from "./storage/types";
 import { defaultConversationAgentRunner } from "./engine/defaults";
 import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
@@ -44,6 +47,8 @@ export interface ValidationRunOptions {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Conversation only: the Agent Under Test seam used to replay the Reference Conversation. */
   conversationRunner?: ConversationAgentRunner;
+  /** Object storage for in-context image Materials; defaults to the process adapter. */
+  objectStorage?: ObjectStorage;
   /** The Admin (or seed) whose identity the certificate records. */
   actor?: { userId: number | null; name: string };
 }
@@ -72,8 +77,18 @@ export async function evaluateQuestionPipeline(
   if (question.type === "conversation") {
     // The Conversation ready check is a Reference Conversation replay, not a
     // Reference Answer judge run: same queue/job/fingerprint, different pipeline.
+    // In-context image Materials are delivered natively, exactly as a Session
+    // would send them (ticket #44): the certificate covers the same instrument a
+    // real Turn runs, and a storage failure surfaces as a recorded failed
+    // Validation instead of a silently different replay.
+    const materialImages = await loadMaterialImages(
+      question.materials,
+      question.materialAssets,
+      options.objectStorage ?? getObjectStorage(),
+    );
     const outcome = await evaluateConversationGoldenScript(question, material, {
       conversationRunner: options.conversationRunner ?? defaultConversationAgentRunner,
+      materialImages,
     });
     return {
       passed: outcome.passed,

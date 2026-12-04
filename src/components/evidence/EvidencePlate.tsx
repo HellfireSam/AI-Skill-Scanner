@@ -183,6 +183,48 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
               )}
             </dd>
           </div>
+          {evidence.deliveredImages.length > 0 ? (
+            <div className="kv-row">
+              <dt className="kv-key">Image Materials delivered</dt>
+              <dd className="kv-val">
+                <ul className="space-y-1.5">
+                  {evidence.deliveredImages.map((image) => (
+                    <li
+                      key={`${image.materialItemId}:${image.questionAssetId}`}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      {image.downloadUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={image.downloadUrl}
+                          alt={image.filename}
+                          className="h-12 w-12 border border-rule object-cover"
+                        />
+                      ) : null}
+                      <span className="font-mono text-[11px] text-ink">{image.filename}</span>
+                      <span className="font-mono text-[10.5px] uppercase tracking-[0.03em] text-faint">
+                        {image.mimeType} · {formatBytes(image.sizeBytes)}
+                      </span>
+                      <span className="font-mono text-[10.5px] text-faint" title={image.contentHash}>
+                        sha256 {shortHash(image.contentHash)}
+                      </span>
+                      {image.downloadUrl ? (
+                        <a
+                          className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                          href={image.downloadUrl}
+                        >
+                          Download
+                        </a>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-[11px] leading-snug text-muted">
+                  Delivered natively as image parts on every model call, from the immutable pinned Assets.
+                </p>
+              </dd>
+            </div>
+          ) : null}
           <div className="kv-row">
             <dt className="kv-key">Provider model</dt>
             <dd className="kv-val font-mono text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>

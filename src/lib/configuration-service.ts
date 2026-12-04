@@ -23,6 +23,7 @@ import {
   type QuestionWriteInput,
 } from "./repository";
 import { checkReadiness } from "./readiness";
+import { safeQuestionAssetDownloadUrl } from "./artifact-url";
 import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
@@ -320,6 +321,11 @@ export interface ConfigurationWorkbench {
     materials: MaterialItem[];
     /** The immutable Question Assets the Material Items reference. */
     materialAssets: QuestionAssetRecord[];
+    /**
+     * Short-lived signed URLs for the Assets, so the workbench can show an image
+     * thumbnail; absent when the deployment has no signing secret (ticket #43).
+     */
+    materialAssetUrls: Record<number, string>;
     /** The exact `{{materials}}` text the Agent Under Test will receive. */
     agentMaterials: string;
     /** Whether file Material uploads/saves are enabled for this deployment. */
@@ -354,6 +360,20 @@ export interface ConfigurationWorkbench {
   versions: ConfigurationVersionSummary[];
 }
 
+/** Short-lived signed URLs for the Question Assets; a missing secret degrades to none. */
+function signedMaterialAssetUrls(
+  assets: readonly QuestionAssetRecord[],
+  organizationId: number,
+): Record<number, string> {
+  const urls: Record<number, string> = {};
+  for (const asset of assets) {
+    // No signing secret in this deployment: the editor renders metadata only.
+    const url = safeQuestionAssetDownloadUrl(asset.id, organizationId);
+    if (url !== null) urls[asset.id] = url;
+  }
+  return urls;
+}
+
 /** Assembles the workbench read model for one Question, Organization-scoped. */
 export async function buildConfigurationWorkbench(
   organizationId: number,
@@ -380,6 +400,7 @@ export async function buildConfigurationWorkbench(
       statement: question.statement,
       materials: question.materials,
       materialAssets: question.materialAssets,
+      materialAssetUrls: signedMaterialAssetUrls(question.materialAssets, organizationId),
       agentMaterials: agentMaterialText(
         question.configuration?.materials ?? [],
         question.materialAssets,

@@ -12,7 +12,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
-| **G7 — file pipeline** | Disclosed Materials, Question Assets, signed downloads, Ready invalidation and Session pinning; Files In/Images In Turn inputs; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34), `test:files` (#35) and `test:tools` (#33) |
+| **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence and the policy's hash exclusion. | **Built** — `test:screening` (#37, ADR-0033) |
 
@@ -531,8 +531,16 @@ whose reason prints both material hashes, rollback); the problem-screen derivati
 and Session configuration pinning — a Turn after a mid-Session edit still runs the
 pinned Materials, the Session read model renders those same pinned items (so a
 resumed problem screen cannot disagree with the Agent), and the Evidence Plate
-prints the pinned version, hashes and items. It also covers the shared
-Conversation template contract (#40–#41): the reserved variables plus one
+prints the pinned version, hashes and items. Image Question Assets (#43–#44) are
+covered too: the PNG/JPEG round-trip through the same validation/scan contract, an
+image over the size cap, extension/MIME/magic-byte mismatch refusals,
+scan-before-record for an image (no Asset row when the scan does not complete),
+the absence of extraction (`extractedText`/`extraction` are null), the signed
+image download with its content type, the workbench thumbnail URL and the
+problem-screen preview URL, the `{{materials}}` image note without bytes, the
+save/Ready/start vision gate with the catalog override, and rollback to a
+configuration that predates the image. It also covers the shared Conversation
+template contract (#40–#41): the reserved variables plus one
 `{{material_N}}` per item disclosed in the Agent's context, authoring-position
 identifier availability, the request-capture proof that a `{{material_2}}`
 reference reaches the production Conversation runner as exactly that item's block
@@ -563,6 +571,23 @@ bounds uploads plus forwarded Materials; that the input Artifacts are linked to 
 Plate and restored by the G3 projection rebuild; that a Turn input downloads through
 the same signed Artifact route; and that the execution certificate prints the
 accepted Files In scope gap. The route also joins the G4 `test:security` contract.
+
+The image-Material delivery and forwarding slices (#44–#45) add: in-Agent-context
+image Materials rebuilt as native parts on every captured model call (a label
+part plus one `image_url` base64 data URL, and no image on an image-free Question,
+keeping the committed fixtures byte-identical); the same payload proven against a
+local OpenAI-compatible stub through the real provider adapter (the system prompt
+carries only the `{{materials}}` note, exactly one image part is present, and the
+bytes are not duplicated); an image-free Question passing no image parts (the
+fixture-replay regression); the request-boundary re-check that refuses the bytes
+when a pinned Session's catalog entry stops declaring vision; one request carrying
+a forwarded-and-in-context image exactly once; the save/Ready/start vision refusal
+for an in-context image on a non-vision Model; the Evidence Plate's delivered-image
+read model (filename, MIME type, size, content hash and a signed download); and
+forwarding a downloadable image Material by reference —
+native part, Asset/Material ids in the evidence, no duplicated Artifact, G3 rebuild
+and the explicit refusals (non-downloadable, Images In off, Files In off,
+`FILE_CAPABILITIES_ENABLED` off, non-clean Asset, non-vision Model).
 
 ## Skills (G8)
 

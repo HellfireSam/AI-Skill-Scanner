@@ -12,6 +12,7 @@
  */
 
 import type { ConversationAgentRunner } from "./engine/ports";
+import type { ProviderContentPart } from "./provider/types";
 import type {
   DeveloperMaterial,
   QuestionRecord,
@@ -24,6 +25,12 @@ export class ConversationValidationError extends Error {}
 export interface ConversationReplayOptions {
   /** The Agent Under Test seam; production uses the provider, the seed a recorded seam. */
   conversationRunner: ConversationAgentRunner;
+  /**
+   * In-Agent-context image Materials as native parts (ticket #44). The live
+   * validation replay sends the same disclosed images a real Session would; a
+   * recorded seam ignores them.
+   */
+  materialImages?: ProviderContentPart[];
 }
 
 /**
@@ -60,6 +67,7 @@ export async function evaluateConversationGoldenScript(
         material,
         messages: [...messages],
         turnIndex: index,
+        materialImages: options.materialImages,
       });
       reportedModel = run.model;
       totalTokens += run.tokens.total;

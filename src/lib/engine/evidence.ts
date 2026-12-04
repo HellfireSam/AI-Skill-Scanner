@@ -29,6 +29,22 @@ export interface EvidenceEmployee {
 }
 
 /**
+ * One in-Agent-context image Material the Agent received natively (ticket #44).
+ * The delivery is rebuilt from the pinned configuration, so the plate can always
+ * print what every model call carried without storing per-call copies.
+ */
+export interface DeliveredMaterialImageEvidence {
+  materialItemId: string;
+  questionAssetId: number;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  /** App-signed short-lived download URL, or null when signing is unavailable. */
+  downloadUrl: string | null;
+}
+
+/**
  * Everything the Evidence Plate prints for one stored Session:
  * - provenance shared by every Question Type;
  * - the frozen Conversation evidence or the scored EvaluationResult;
@@ -56,6 +72,8 @@ export interface SessionEvidence {
   materials: MaterialItem[];
   /** The immutable Question Assets those Material Items reference. */
   materialAssets: QuestionAssetRecord[];
+  /** Image Materials delivered natively to the Agent on every model call (#44). */
+  deliveredImages: DeliveredMaterialImageEvidence[];
   effectivePrompt: string | null;
   liveTestCaseId: string | null;
   startedAt: string;
@@ -171,6 +189,8 @@ export function buildSessionEvidence(args: {
   /** The pinned configuration version's Materials, resolved by the loader. */
   materials?: MaterialItem[];
   materialAssets?: QuestionAssetRecord[];
+  /** The in-Agent-context image Materials the loader resolved for delivery (#44). */
+  deliveredImages?: DeliveredMaterialImageEvidence[];
 }): SessionEvidence {
   const { session, events, functionName, employee, conversation } = args;
   const preview = session.origin === "preview";
@@ -193,6 +213,7 @@ export function buildSessionEvidence(args: {
     harnessHash: session.harnessHash,
     materials: args.materials ?? [],
     materialAssets: args.materialAssets ?? [],
+    deliveredImages: args.deliveredImages ?? [],
     effectivePrompt: session.effectivePrompt,
     liveTestCaseId: session.liveTestCaseId,
     startedAt: session.startedAt,

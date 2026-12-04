@@ -9,7 +9,7 @@
  */
 
 import type { AgentRunResult } from "../harness";
-import type { ConversationMessage, Provider, ProviderTool, ToolExecutor } from "../provider";
+import type { ConversationMessage, Provider, ProviderContentPart, ProviderTool, ToolExecutor } from "../provider";
 import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
 import type { ExtractionPort } from "../extraction/types";
@@ -51,6 +51,12 @@ export interface ConversationAgentRunnerArgs {
   tools?: ProviderTool[];
   executeTool?: ToolExecutor;
   maxSteps?: number;
+  /**
+   * In-Agent-context image Materials as native provider parts (ticket #44). The
+   * provider is stateless, so the engine rebuilds them from the pinned
+   * configuration on every Turn; an image-free Question passes none.
+   */
+  materialImages?: ProviderContentPart[];
 }
 
 /**

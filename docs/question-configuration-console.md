@@ -75,3 +75,17 @@ The workbench surfaces the identifiers without memorising them: each Material ro
 5. Open **Preview what the Agent receives** and confirm `{{materials}}` and `{{material_1}}` render with the item's exact text.
 6. Type `{{material_3}}` (or reference the item toggled out in step 3) and confirm the inline warning lists the available identifiers; press **Save** and confirm the backend refuses with the same list.
 7. Restore a valid prompt (`{{material_1}}`), press **Save & validate** and confirm the Question returns to Ready after the replay; `npm run test:materials` and `npm run test:configuration` cover the same rules offline.
+
+## Image Material Items (tickets #43–#44)
+
+A Conversation Material Item may be a PNG or JPEG image. It uploads through the same route, validation (extension + declared MIME + magic bytes + size cap) and scan-before-record contract as a document, and is stored as the same immutable content-addressed Question Asset — but no text is extracted (`extractedText`/`extraction` stay null). The Materials editor shows a thumbnail from a signed Asset URL; the problem screen shows it when **Shown on screen** is on (displaying an image mints a short-lived capability URL; the explicit download stays governed by **Downloadable**), and the signed download route serves the original bytes under the clean-scan rule.
+
+When **In Agent context** is on, the image is delivered to the Agent natively on every model call from the Session's pinned configuration: the rendered `{{materials}}` gains a one-line note naming the file, and the bytes travel as base64 image parts in one leading user message. This requires the Question's Model to declare vision — save, Ready and Session start refuse the configuration otherwise with a clear reason. Text and document Materials render exactly as before.
+
+### Manual verification steps
+
+1. Open a Conversation Question → **Question** tab → **Upload file or image** and choose a PNG. Confirm the row shows a thumbnail, filename, MIME type and size, and that no "extracted text" disclosure is offered.
+2. Toggle **In Agent context** on, leave **Shown on screen** and **Downloadable** on, and save. Confirm the save succeeds on the vision-capable default Model and the preview shows the image note inside `{{materials}}`.
+3. Switch the Model to a non-vision catalog entry and save. Confirm the save is refused with a message naming the vision requirement.
+4. In an Examinee View (admin preview), confirm the image appears on the problem screen and downloads through the signed link; send a Turn and confirm the transcript shows it was delivered.
+5. With **Files In** and **Images In** enabled, forward the downloadable image into the Turn and confirm the composer lists it before sending, the Agent replies, and the Evidence Plate prints the forwarded image's Asset/Material provenance. If the image is also **In Agent context**, confirm the request carries it once (the standing image delivery is suppressed for that Turn).
