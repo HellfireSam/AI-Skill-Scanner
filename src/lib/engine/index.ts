@@ -1996,7 +1996,7 @@ async function finalizeSession(
           for (const row of artifactRows) {
             if (row.extractedText) attachmentTexts[row.id] = row.extractedText;
           }
-          const budgetToken = session.tokenBudget ?? question.configuration?.budgets.tokenBudget ?? 0;
+          const budgetToken = session.tokenBudget ?? question.configuration?.harness.limits.maxSessionTokens ?? 0;
           const budgetExecution = session.executionBudgetMs ?? question.configuration?.budgets.executionBudgetMs ?? 0;
           const payload = prepareConversationJudgePayload({
             question,

@@ -41,12 +41,14 @@ import {
   calibrationDecision,
   cohensKappa,
   fieldAgreementAcrossPasses,
+  KAPPA_THRESHOLD,
   worksheetCsv,
   type AgreementVerdict,
   type RaterWorksheetRow,
 } from "../src/lib/calibration";
 import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
 import { getQuestionAtConfigurationVersion } from "../src/lib/repository";
+import { getSessionEvidence } from "../src/lib/engine";
 import { getDemoOrganization } from "../src/lib/tenancy";
 
 interface Args {
@@ -186,7 +188,7 @@ async function liveAgreement(args: Args): Promise<{ agreements: ReturnType<typeo
     const sessionRow = await db
       .select()
       .from(sessions)
-      .where(eq(sessions.id, attemptRow.sessionId))
+      .where(and(eq(sessions.organizationId, organization.id), eq(sessions.id, attemptRow.sessionId)))
       .limit(1);
     const session = sessionRow[0];
     if (!session) continue;
@@ -198,7 +200,7 @@ async function liveAgreement(args: Args): Promise<{ agreements: ReturnType<typeo
     const evidenceRows = await db
       .select({ id: artifacts.id, kind: artifacts.kind, filename: artifacts.filename, mimeType: artifacts.mimeType, extractedText: artifacts.extractedText })
       .from(artifacts)
-      .where(eq(artifacts.sessionId, attemptRow.sessionId));
+      .where(and(eq(artifacts.organizationId, organization.id), eq(artifacts.sessionId, attemptRow.sessionId)));
     const fieldResults = JSON.parse(attemptRow.resultJson ?? "{}") as {
       promptFieldResults?: Array<{ key: string; value: number | boolean | null; elicited?: boolean }>;
       fieldResults?: Array<{ key: string; value: number | boolean | null; elicited?: boolean }>;
@@ -232,7 +234,6 @@ async function liveAgreement(args: Args): Promise<{ agreements: ReturnType<typeo
     // A stored Attempt's transcript is in its frozen evidence; the CLI live mode
     // re-judges the same pinned instrument. The `northwind` fixture drives the
     // offline path, so a live run rebuilds the Active Path from the projection.
-    const { getSessionEvidence } = await import("../src/lib/engine");
     const evidence = await getSessionEvidence(organization.id, attemptRow.sessionId);
     const livePayload = prepareConversationJudgePayload({
       question,
@@ -355,7 +356,7 @@ async function main(): Promise<void> {
   console.log(`\nWrote ${agreementFile}`);
   console.log(`Wrote ${worksheetFile} (rater1/rater2 blank: fill them independently, then run --kappa <file>).`);
   console.log(
-    `Starting bar: per-field Cohen's κ ≥ ${0.6}; below it rewrite or drop the field. The instrument stays "not calibrated" until a study record says otherwise.`,
+    `Starting bar: per-field Cohen's κ ≥ ${KAPPA_THRESHOLD}; below it rewrite or drop the field. The instrument stays "not calibrated" until a study record says otherwise.`,
   );
   await closeDb();
 }

@@ -14,7 +14,7 @@
 import { JUDGE_PROTOCOL_VERSION } from "./judge/protocol";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
 import { getObjectStorageConfig } from "./storage";
-import { loadEnv } from "./env";
+import { configuredJudgeModelIdFrom, judgeModelIdFrom, loadEnv } from "./env";
 import { approvedAgentModels, defaultAgentModel, isOperatorConsoleEnabled } from "./operator-console";
 import { resolveRateLimitSettings } from "./db/config";
 import { resolveEgressConfig } from "./egress/config";
@@ -210,8 +210,8 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       judgeProtocolVersion: JUDGE_PROTOCOL_VERSION,
       // Conversation (v3) resolves its own judge Model; unset falls back to the
       // harness Model. Only the id is reported, never a credential.
-      conversationJudgeModel: (env.JUDGE_MODEL ?? "").trim() || (env.LLM_MODEL ?? "deepseek-flash").trim(),
-      conversationJudgeModelConfigured: (env.JUDGE_MODEL ?? "").trim() !== "",
+      conversationJudgeModel: judgeModelIdFrom(env),
+      conversationJudgeModelConfigured: configuredJudgeModelIdFrom(env) !== null,
       conversationJudgeProtocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
     },
     catalog: maskProviderCatalog(catalog, env),

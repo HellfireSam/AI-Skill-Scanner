@@ -51,7 +51,6 @@ export interface ConversationScoringTurn {
 
 /** One configured field's stored evidence; a missing verdict is a warning, not a zero. */
 export function conversationFieldResult(
-  question: QuestionRecord,
   field: QuestionRecord["fields"][number],
   verdict: ConversationVerdict | undefined,
   warnings: string[],
@@ -85,8 +84,6 @@ export function conversationFieldResult(
   if (verdict.turnId !== undefined) result.turnId = verdict.turnId;
   if (verdict.quote !== undefined) result.quote = verdict.quote;
   if (verdict.agreement !== undefined) result.agreement = verdict.agreement;
-  // The judge sees field wording; the stored result keeps the pinned description.
-  void question;
   return result;
 }
 
@@ -98,7 +95,7 @@ export function buildConversationFieldResults(
   const output: FieldResult[] = [];
   const prompt: FieldResult[] = [];
   for (const field of question.fields) {
-    const result = conversationFieldResult(question, field, verdicts[field.key], warnings);
+    const result = conversationFieldResult(field, verdicts[field.key], warnings);
     if (field.dimension === "output") output.push(result);
     else prompt.push(result);
   }
@@ -120,14 +117,6 @@ export interface ScoreConversationAttemptArgs {
   now: string;
   /** The judge identity that judged this Attempt (ADR-0036, #57). */
   judge?: ConversationJudgeIdentity | null;
-}
-
-function averageAgreement(fields: FieldResult[]): number | null {
-  const judged = fields.filter((field) => field.agreement !== undefined);
-  if (judged.length === 0) return null;
-  return (
-    Math.round((judged.reduce((sum, field) => sum + (field.agreement ?? 0), 0) / judged.length) * 100) / 100
-  );
 }
 
 /**

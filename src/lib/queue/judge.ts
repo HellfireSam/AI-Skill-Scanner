@@ -189,7 +189,7 @@ export async function registerJudgeHandler(
     options.runner ??
     ((request) => {
       const timeoutMs = (options.expireInSeconds ?? config.judgeTimeoutSeconds) * 1000;
-      return request.protocolVersion === 3
+      return request.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION
         ? runConversationJudgeWorker(request, { timeoutMs })
         : runJudgeWorker(request, { timeoutMs });
     });

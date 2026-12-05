@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { EvidencePlate } from "@/components/evidence/EvidencePlate";
-import { PageHeader, Stamp, TypeMark } from "@/components/ui";
+import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
+import { PageHeader, Stamp, TypeMark, BandStamp } from "@/components/ui";
 import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
 import { getSessionAccess, getSessionEvidence } from "@/lib/engine";
@@ -134,7 +135,18 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
               <Stamp tone={evidence.status === "finished" ? "ready" : "pending"}>{evidence.status}</Stamp>
               {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
               {evidence.questionType === "conversation" && !evidence.preview ? (
-                <Stamp tone="pending">Awaiting assessment</Stamp>
+                evidence.result?.band ? (
+                  <>
+                    <BandStamp band={evidence.result.band} />
+                    <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
+                  </>
+                ) : evidence.attempt?.status === "scoring" ? (
+                  <Stamp tone="pending">Scoring</Stamp>
+                ) : evidence.attempt?.status === "failed" ? (
+                  <Stamp tone="danger">Judging failed</Stamp>
+                ) : (
+                  <Stamp tone="pending">Not assessed</Stamp>
+                )
               ) : null}
             </>
           }

@@ -277,8 +277,6 @@ export const FIELD_KIND_LABELS: Record<FieldKind, string> = {
  */
 export type RubricElicitation = "required" | "conditional";
 
-export const RUBRIC_ELICITATIONS: RubricElicitation[] = ["required", "conditional"];
-
 export const RUBRIC_ELICITATION_LABELS: Record<RubricElicitation, string> = {
   required: "Required",
   conditional: "Conditional",

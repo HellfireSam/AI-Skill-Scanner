@@ -848,7 +848,7 @@ export function ConfigEditor({
             {fields.length === 0 ? (
               <p className="text-[12px] text-muted">
                 {type === "conversation"
-                  ? "No rubric fields yet. Without fields the Question keeps the pilot's awaiting-assessment behaviour; adding one enables scoring."
+                  ? "No rubric fields yet. Without fields the Question keeps the not-assessed behaviour (Attempts stay unscored); adding one enables scoring."
                   : "No rubric fields yet. Add one to start scoring."}
               </p>
             ) : null}

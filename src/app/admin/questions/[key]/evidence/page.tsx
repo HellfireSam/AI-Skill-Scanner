@@ -67,7 +67,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
         <div className="group-head">
           <span className="group-label">Employee Attempts</span>
           <span className="group-rule" />
-          <span className="group-note">stored, scored or awaiting assessment</span>
+          <span className="group-note">stored, scored, scoring or not assessed</span>
         </div>
         <div className="plate-focus">
           <div className="plate-head">
@@ -105,7 +105,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.attemptStatus === "unscored" ? (
-                          <Stamp tone="pending">Awaiting assessment</Stamp>
+                          <Stamp tone="pending">Not assessed</Stamp>
                         ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
@@ -132,8 +132,9 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
           </div>
           <div className="plate-foot">
             <p className="text-[12px] leading-relaxed text-muted">
-              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · Conversation Attempts are stored unscored as
-              awaiting assessment and never banded. Employees can open their own evidence read-only.
+              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · An instrumented Conversation Attempt is scored
+              behind the not-calibrated label; a Conversation with no instrument stays not assessed and is never banded.
+              Employees can open their own evidence read-only.
             </p>
           </div>
         </div>

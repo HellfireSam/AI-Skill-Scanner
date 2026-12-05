@@ -236,7 +236,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
     status === "finished"
       ? preview
         ? "Preview · not recorded as an Attempt"
-        : "Awaiting assessment"
+        : "Finished"
       : status === "expired"
         ? "Expired"
         : "Abandoned";

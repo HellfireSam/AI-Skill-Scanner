@@ -246,7 +246,7 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type. Conversation applicability is designed (ADR-0036) but not built; until it ships, Conversation Questions are not scored.
+One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type. Conversation applies to all five dimensions under the assessment instrument (ADR-0036): the Submission under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`), and the three computed dimensions.
 _Avoid_: scoring axis
 
 **Output Scoring**:
@@ -316,7 +316,7 @@ _Avoid_: maturity, version
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. When Conversation assessment ships (ADR-0036), a scored Conversation's Validation also judges the replay, requires every required field to be elicited and records a Reference Score baseline — never a pass threshold. A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:

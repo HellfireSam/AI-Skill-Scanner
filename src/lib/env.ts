@@ -63,14 +63,22 @@ export function getLlmConfig(): LlmConfig {
  */
 export function getJudgeModelId(): string {
   loadEnv();
-  const configured = (process.env.JUDGE_MODEL ?? "").trim();
-  return configured !== "" ? configured : getLlmConfig().model;
+  return judgeModelIdFrom(process.env);
 }
 
 /** The dedicated judge Model when one is configured, else null (harness fallback). */
 export function getConfiguredJudgeModelId(): string | null {
   loadEnv();
-  const configured = (process.env.JUDGE_MODEL ?? "").trim();
+  return configuredJudgeModelIdFrom(process.env);
+}
+
+/** Env-parameterised resolution so the Platform record and boot checks agree. */
+export function judgeModelIdFrom(env: NodeJS.ProcessEnv): string {
+  return configuredJudgeModelIdFrom(env) ?? (env.LLM_MODEL ?? "deepseek-flash").trim();
+}
+
+export function configuredJudgeModelIdFrom(env: NodeJS.ProcessEnv): string | null {
+  const configured = (env.JUDGE_MODEL ?? "").trim();
   return configured !== "" ? configured : null;
 }
 

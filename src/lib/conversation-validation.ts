@@ -18,6 +18,7 @@ import {
   buildConversationJudgeRequest,
   prepareConversationJudgePayload,
   runConversationJudgeWorker,
+  unelicitedRequiredFields,
   validateConversationJudgeResponse,
   type ConversationJudgeRequest,
   type ConversationJudgeWorkerRun,
@@ -234,7 +235,10 @@ async function assessReferenceConversation(
     referenceScore: null,
     judge: identity,
   };
-  // The replay is linear: every scripted Turn is on the Active Path.
+  // The replay is linear: every scripted Turn is on the Active Path. The Turn ids
+  // here are replay-local (1..N) and match the certificate's per-case Turn
+  // results; they are not Session Turn ids, because Validation replays a reference
+  // conversation rather than reading a stored Session.
   const replayTurns = replayResults
     .filter((result) => result.testCaseId.startsWith("turn-"))
     .map((result, index) => ({
@@ -294,9 +298,17 @@ async function assessReferenceConversation(
   const warnings: string[] = [...run.warnings];
   const fieldResults = buildConversationFieldResults(question, verdicts, warnings);
   const missing = question.fields.filter((field) => verdicts[field.key] === undefined);
-  const unelicited = question.fields.filter(
-    (field) => field.elicitation === "required" && verdicts[field.key]?.elicited !== true,
-  );
+  const unelicited = unelicitedRequiredFields(question.fields.map((field) => ({
+    key: field.key,
+    label: field.label,
+    description: field.description,
+    kind: field.kind,
+    target: field.target,
+    weight: field.weight,
+    dimension: field.dimension,
+    elicitation: field.elicitation ?? "required",
+    sourceRef: field.sourceRef ?? null,
+  })), verdicts);
   const agreements = fieldResults.prompt
     .concat(fieldResults.output)
     .filter((field) => field.agreement !== undefined);

@@ -29,7 +29,7 @@ import {
  *   → admin replays the Golden Script validation and Ready returns
  *   → employee takes the Conversation: streamed replies, branching by editing an
  *     earlier Turn, an attachment upload and a text-plus-files Submission, then finishes
- *   → the Attempt is stored unscored ("awaiting assessment") with its evidence
+ *   → the Attempt is stored unscored and shown as "Not assessed" with its evidence
  *   → admin opens the stored Attempt's evidence.
  *
  * No provider key, public network or token spend: the Standard harness replays the
@@ -263,10 +263,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
     });
 
-    await test.step("the Attempt is stored unscored as awaiting assessment", async () => {
+    await test.step("the Attempt is stored unscored and shown as Not assessed", async () => {
       await employee.goto("/employee");
       await expect(employee.getByRole("heading", { name: "Your Attempts" })).toBeVisible();
-      await expect(employee.getByText("Awaiting assessment").first()).toBeVisible();
+      await expect(employee.getByText("Not assessed").first()).toBeVisible();
       await employee.getByRole("link", { name: "Evidence" }).first().click();
       await expect(employee).toHaveURL(/\/evidence\/\d+$/);
       employeeSessionId = employee.url().match(/\/evidence\/(\d+)/)?.[1] ?? null;

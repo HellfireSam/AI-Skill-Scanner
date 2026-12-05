@@ -447,16 +447,6 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
   return { instrumentVersion, dimensionWeights, fields };
 }
 
-/** Reads a Question's optional data-only instrument catalogue; null when absent. */
-export function loadConversationRubricCatalogue(
-  questionKey: string,
-  questionsDir: string = getQuestionsDir(),
-): ConversationRubricCatalogue | null {
-  const file = path.join(questionsDir, questionKey, "rubric.json");
-  if (!fs.existsSync(file)) return null;
-  return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
-}
-
 /** The committed default instrument catalogue (`data/instruments/`), parsed and validated. */
 export function loadDefaultConversationRubricCatalogue(): ConversationRubricCatalogue {
   const file = path.join(process.cwd(), "data", "instruments", "conversation-default.json");

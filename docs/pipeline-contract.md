@@ -185,9 +185,9 @@ Validation is triggered explicitly from the workbench and runs as a queued job. 
 4. Conversation questions need `harness.json` and `golden-script.json` seed material; the operator creates the question shell and Capabilities in the workbench (Phase 3), and edits the harness/Reference Conversation there afterwards (ADR-0026).
 5. The `llm` block's credential is rehydrated from the worker's environment through the Provider/Model catalog; the queue payload never stores it (ADR-0030).
 
-## Conversation instrument and protocol version 3 (planned, ADR-0036 — not built)
+## Conversation instrument and protocol version 3 (built, ADR-0036 — calibration pending)
 
-This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-assessment-instrument.md); nothing below is implemented yet. The full instrument — dimensions and verbatim fields — is [conversation-scoring-rubric.md](./conversation-scoring-rubric.md).
+This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-assessment-instrument.md); the shape below is what the built worker consumes and returns. The full instrument — dimensions and verbatim fields — is [conversation-scoring-rubric.md](./conversation-scoring-rubric.md).
 
 **The rubric is configuration, not code.** Conversation Rubric Fields are ordinary `rubric_fields` rows with `dimension = output | prompt`, using the existing `boolean | count_at_least | count_at_most` kinds, plus two nullable authoring columns:
 
