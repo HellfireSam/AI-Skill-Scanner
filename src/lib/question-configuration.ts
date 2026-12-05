@@ -25,6 +25,8 @@ import {
   materialItemsFromLegacyText,
 } from "./material-items";
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
+import { conversationJudgeUsageModelId } from "./cost";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
 import {
   HARNESS_LIMIT_DEFAULTS,
   DEFAULT_SCREENING_POLICY,
@@ -689,13 +691,24 @@ export function computeMaterialHash(
   configuration: QuestionConfigurationDocument | null,
   customJudgeHash: string,
   assetHashes: Readonly<Record<number, string>> = {},
+  conversationJudge: { modelId: string; protocolVersion: number } | null = null,
 ): string {
   return sha256(
     stableStringify({
       configuration: configuration ? canonicalConfigurationDocument(configuration, assetHashes) : null,
       customJudge: customJudgeHash,
+      // The Conversation judge identity enters the fingerprint (ADR-0036): a
+      // shared-judge change re-baselines the certificate honestly instead of
+      // silently retaining Ready. Null for Open-Ended/answer-key Questions, whose
+      // stored certificates are therefore byte-identical to before.
+      ...(conversationJudge ? { conversationJudge } : {}),
     }),
   );
+}
+
+/** The judge identity the Conversation certificate covers (ADR-0036, #60). */
+export function conversationJudgeIdentity(): { modelId: string; protocolVersion: number } {
+  return { modelId: conversationJudgeUsageModelId(), protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION };
 }
 
 // ---------------------------------------------------------------------------
@@ -783,7 +796,12 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
     },
     harness,
     harnessHash: computeHarnessHash(configuration.harness),
-    materialHash: computeMaterialHash(configuration, customJudge?.hash ?? "generic-judge", assetHashes),
+    materialHash: computeMaterialHash(
+      configuration,
+      customJudge?.hash ?? "generic-judge",
+      assetHashes,
+      type === "conversation" && fields.length > 0 ? conversationJudgeIdentity() : null,
+    ),
     dir: `questions/${questionKey}`,
     judgePath: customJudge?.path ?? "",
     liveTestCaseId:

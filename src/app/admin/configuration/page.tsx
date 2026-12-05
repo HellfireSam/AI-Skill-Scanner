@@ -148,11 +148,12 @@ export default async function ConfigurationRegisterPage({
         ) : (
           <>
             <div className="table-wrap hidden lg:block">
-              <table className="data-table min-w-[1080px]">
+              <table className="data-table min-w-[1180px]">
                 <thead>
                   <tr>
                     <th>Question</th>
                     <th>Readiness</th>
+                    <th>Instrument</th>
                     <th>Agent</th>
                     <th>Budgets</th>
                     <th className="text-right">Test cases</th>
@@ -183,6 +184,30 @@ export default async function ConfigurationRegisterPage({
                             {row.readiness.reason}
                           </p>
                         ) : null}
+                      </td>
+                      <td className="max-w-[200px]">
+                        {row.instrument ? (
+                          row.instrument.instrumented ? (
+                            <>
+                              <div className="font-mono text-[11.5px] text-ink">
+                                {row.instrument.fieldCount} fields
+                              </div>
+                              <div className="mt-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-faint">
+                                {row.instrument.requiredCount} required ·{" "}
+                                {row.instrument.conditionalCount} conditional
+                              </div>
+                              <div className="mt-1 max-w-[170px] text-[11px] leading-snug text-muted">
+                                {row.instrument.label}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-[12px] text-muted">
+                              Not instrumented — Attempts stay not assessed.
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-[12px] text-faint">—</span>
+                        )}
                       </td>
                       <td className="max-w-[240px]">
                         {row.agent.model ? (

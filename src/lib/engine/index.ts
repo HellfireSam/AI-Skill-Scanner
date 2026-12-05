@@ -39,6 +39,13 @@ import type { ObjectStorage } from "../storage/types";
 import type { MaterialView } from "../types";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobData, JudgeJobMetadata } from "../queue/judge";
+import {
+  buildConversationJudgeRequest,
+  prepareConversationJudgePayload,
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  type ConversationJudgeWorkerRun,
+} from "../judge";
+import type { ConversationFieldVerdict } from "../judge";
 import { defaultJudgeDispatcher } from "../queue/judge-dispatch";
 import {
   countAttemptsForEmployee,
@@ -64,8 +71,10 @@ import {
   decodeSelectedOptionIds,
   scoringAttemptInsertValues,
   scoringColumns,
+  scoringConversationAttemptInsertValues,
   unscoredAttemptInsertValues,
 } from "./attempts";
+import { scoreConversationAttempt, conversationScoringTurns, conversationTimeSpentMs } from "./conversation-scoring";
 import {
   activePathTurns,
   buildConversationEvidence,
@@ -100,6 +109,7 @@ import {
   catalogCostCurrency,
   computeCostSnapshot,
   computeEgressCostSnapshot,
+  conversationJudgeUsageModelId,
   judgeUsageModelId,
   sumUsageTotals,
   ZERO_USAGE_TOTALS,
@@ -1859,10 +1869,13 @@ async function finalizeSession(
   const material = materialFor(question);
   const { judgeDispatcher } = resolveOptions(options);
   // Start the queue client before the transaction: the judge INSERT runs inside
-  // the transaction, but queue startup must not hold the Session lock. Only an
-  // Open-Ended finish with a recorded Turn will enqueue judging; Conversation
-  // finishes are unscored and must never start the producer queue.
-  if (question.type === "open_ended") {
+  // the transaction, but queue startup must not hold the Session lock. An
+  // Open-Ended finish with a Turn always judges; a Conversation finish judges
+  // only when its pinned instrument has rubric fields (ADR-0036). A Conversation
+  // with no rubric fields keeps the unscored evidence path and never starts the
+  // producer queue.
+  const conversationWillJudge = question.type === "conversation" && question.fields.length > 0;
+  if (question.type === "open_ended" || conversationWillJudge) {
     const pendingTurns = await listTurns(db, organizationId, sessionId);
     if (pendingTurns.length > 0) await judgeDispatcher.warm?.();
   }
@@ -1943,7 +1956,8 @@ async function finalizeSession(
         });
       }
       const events = await listSessionEvents(tx, organizationId, sessionId);
-      const artifacts = (await listArtifacts(tx, organizationId, sessionId)).map(artifactRowToSnapshot);
+      const artifactRows = await listArtifacts(tx, organizationId, sessionId);
+      const artifacts = artifactRows.map(artifactRowToSnapshot);
       const evidence = buildConversationEvidence({
         session,
         turns,
@@ -1960,20 +1974,73 @@ async function finalizeSession(
           costCurrency: turn.costCurrency,
         })),
       );
+      // A pinned instrument with rubric fields scores the Attempt (ADR-0036,
+      // #58): it is created in `scoring` and the protocol v3 job is enqueued in
+      // this same transaction, so a crash cannot leave an Attempt with no
+      // consumer or a job with no Attempt. A Question with no rubric fields keeps
+      // the pilot's unscored evidence Attempt exactly.
+      const instrumented = question.fields.length > 0;
       let attemptSnapshot: AttemptSnapshot | null = null;
+      let judgeJob: JudgeJobData | null = null;
       if (session.origin === "examinee" && session.employeeId !== null) {
         const attemptRow = await insertAttempt(
           tx,
-          unscoredAttemptInsertValues({ question, session, evidenceJson, now, usage: attemptUsage }),
+          instrumented
+            ? scoringConversationAttemptInsertValues({ question, session, evidenceJson, now, usage: attemptUsage })
+            : unscoredAttemptInsertValues({ question, session, evidenceJson, now, usage: attemptUsage }),
         );
         attemptSnapshot = attemptRowToSnapshot(attemptRow);
         await attachUsageToAttempt(tx, organizationId, sessionId, attemptRow.id);
+        if (instrumented) {
+          const attachmentTexts: Record<number, string> = {};
+          for (const row of artifactRows) {
+            if (row.extractedText) attachmentTexts[row.id] = row.extractedText;
+          }
+          const budgetToken = session.tokenBudget ?? question.configuration?.budgets.tokenBudget ?? 0;
+          const budgetExecution = session.executionBudgetMs ?? question.configuration?.budgets.executionBudgetMs ?? 0;
+          const payload = prepareConversationJudgePayload({
+            question,
+            turns: turns.map((turn) => ({
+              id: turn.id,
+              examineeInput: turn.examineeInput,
+              agentOutput: turn.agentOutput,
+              tokensTotal: turn.tokensTotal,
+              agentDurationMs: turn.agentDurationMs,
+            })),
+            activePathTurnIds: activePath.map((turn) => turn.id),
+            submission: session.submission,
+            artifacts: artifactRows.map((artifact) => ({
+              id: artifact.id,
+              kind: artifact.kind,
+              turnId: artifact.turnId,
+              filename: artifact.filename,
+              mimeType: artifact.mimeType,
+            })),
+            attachmentTexts,
+            startedAt: session.startedAt,
+            endedAt: now,
+            tokenBudget: budgetToken,
+            executionBudgetMs: budgetExecution,
+          });
+          if (payload) {
+            judgeJob = {
+              request: buildConversationJudgeRequest({ ...payload, passes: 1 }),
+              metadata: {
+                organizationId,
+                questionKey: question.key,
+                sessionId,
+                attemptId: attemptSnapshot.id,
+              },
+            };
+          }
+        }
       }
+      if (judgeJob) await judgeDispatcher.enqueue(tx, judgeJob);
       await updateSessionProjection(tx, organizationId, sessionId, {
         status,
         endedAt: now,
         resultJson: null,
-        judgeStatus: null,
+        judgeStatus: judgeJob ? "pending" : null,
         judgeError: null,
       });
       await appendSessionEvents(tx, {
@@ -1990,7 +2057,7 @@ async function finalizeSession(
               resultJson: null,
               attempt: attemptSnapshot,
               evidence,
-              judgeStatus: null,
+              judgeStatus: judgeJob ? "pending" : null,
               ...(terminal === "expired" ? { reason: "time_limit" } : {}),
             },
           },
@@ -2586,6 +2653,12 @@ interface JudgeTarget {
   sessionId: number;
 }
 
+function isConversationJudgeRun(
+  run: JudgeWorkerRun | ConversationJudgeWorkerRun,
+): run is ConversationJudgeWorkerRun {
+  return run.response.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION;
+}
+
 function judgeTarget(metadata: JudgeJobMetadata): JudgeTarget | null {
   const sessionId = Number(metadata.sessionId);
   const organizationId = Number(metadata.organizationId);
@@ -2602,12 +2675,18 @@ function judgeTarget(metadata: JudgeJobMetadata): JudgeTarget | null {
  * Applies a successful judge result to the owning Session/Attempt — or to the
  * Preview Session when there is no Attempt. Idempotent: a duplicate or replayed
  * job for an already-judged Session is a no-op.
+ *
+ * Protocol v3 (Conversation) applies through the Conversation scoring path; v2
+ * (Open-Ended) through the existing Repeat Count aggregation, byte-identically.
  */
 export async function applyJudgeOutcome(
   metadata: JudgeJobMetadata,
-  run: JudgeWorkerRun,
+  run: JudgeWorkerRun | ConversationJudgeWorkerRun,
   options: EngineOptions = {},
 ): Promise<SessionState | null> {
+  if (isConversationJudgeRun(run)) {
+    return applyConversationJudgeOutcome(metadata, run, options);
+  }
   const target = judgeTarget(metadata);
   if (!target) return null;
   const { organizationId, sessionId } = target;
@@ -2751,6 +2830,148 @@ export async function applyJudgeOutcome(
             turn: judgedTurn,
             error: null,
             judgeDurationMs,
+          },
+        },
+      ],
+    });
+  });
+
+  return loadSessionState(organizationId, sessionId);
+}
+
+/**
+ * Applies a protocol v3 (Conversation) judge result: per-field verdicts are
+ * scored through the existing arithmetic, the Attempt moves `scoring` → `scored`
+ * with its frozen field evidence, the judge usage is attributed to the v3 judge
+ * Model, and idempotency reuses the Session's `judge_status = 'pending'` gate so
+ * a retried or replayed job never double-scores. No result is fabricated.
+ */
+async function applyConversationJudgeOutcome(
+  metadata: JudgeJobMetadata,
+  run: ConversationJudgeWorkerRun,
+  options: EngineOptions = {},
+): Promise<SessionState | null> {
+  const target = judgeTarget(metadata);
+  if (!target) return null;
+  const { organizationId, sessionId } = target;
+  const now = resolveOptions(options).clock();
+  const db = getDb();
+
+  await db.transaction(async (tx) => {
+    await lockSessionRow(tx, organizationId, sessionId);
+    const sessionRow = await findSessionWithQuestion(tx, organizationId, sessionId);
+    if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+    const current = sessionRow.session;
+    if (current.judgeStatus === "completed" || current.judgeStatus === "failed") return;
+    if (current.judgeStatus !== "pending") {
+      throw new SessionEngineError("SESSION_NOT_ACTIVE", "This Session is not awaiting a judge result.");
+    }
+    const question = await questionForSessionRow(organizationId, sessionRow);
+    if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+    const session = sessionRowToSnapshot(current);
+    const turnRows = await listTurns(tx, organizationId, sessionId);
+    const turns = turnRows.map(turnRowToSnapshot);
+    if (turns.length === 0) {
+      throw new SessionEngineError("EVENT_LOG_CORRUPT", "A judged Conversation has no Turns.");
+    }
+    const attempt = await findAttemptBySession(tx, organizationId, sessionId);
+    if (!attempt) {
+      throw new SessionEngineError("EVENT_LOG_CORRUPT", "A judged Conversation has no Attempt.");
+    }
+    const scoringQuestion = questionForScoring(question, session, attempt.rubricSnapshot ?? null);
+    if (scoringQuestion.fields.length === 0) {
+      throw new SessionEngineError("EVENT_LOG_CORRUPT", "An instrumented Conversation Attempt has no rubric fields.");
+    }
+    const verdicts = (run.response.fields ?? {}) as Record<string, ConversationFieldVerdict>;
+    const budgetToken = session.tokenBudget ?? scoringQuestion.configuration?.harness.limits.maxSessionTokens ?? 0;
+    const budgetExecution =
+      session.executionBudgetMs ?? scoringQuestion.configuration?.budgets.executionBudgetMs ?? 0;
+    const result = scoreConversationAttempt({
+      question: scoringQuestion,
+      session,
+      turns: conversationScoringTurns(turns),
+      verdicts,
+      judgeWarnings: run.warnings,
+      judgeDurationMs: run.response.judgeDurationMs,
+      timeSpentMs: conversationTimeSpentMs(session.startedAt, now),
+      tokenBudget: budgetToken,
+      executionBudgetMs: budgetExecution,
+      now,
+      judge: {
+        modelId: conversationJudgeUsageModelId(),
+        protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+        passes: run.response.passes ?? 1,
+        model: run.response.judgeModel ?? null,
+      },
+    });
+    const resultJson = JSON.stringify(result);
+    const judgeModelId = conversationJudgeUsageModelId();
+    const judgeTokens = run.response.judgeTokens ?? { input: 0, output: 0, total: 0 };
+    const judgeDurationMs = run.response.judgeDurationMs ?? 0;
+    const judgeCost = computeCostSnapshot({ modelId: judgeModelId, tokens: judgeTokens });
+    if (judgeTokens.total > 0 || judgeDurationMs > 0) {
+      await insertUsageRecords(tx, [
+        {
+          organizationId,
+          sessionId,
+          questionId: question.id,
+          employeeId: session.employeeId ?? null,
+          turnId: null,
+          attemptId: attempt.id,
+          activity: "judge",
+          modelId: judgeModelId,
+          tokens: judgeTokens,
+          cost: judgeCost,
+          durationMs: judgeDurationMs,
+          createdAt: now,
+        },
+      ]);
+    }
+    const judgedUsage = sumUsageTotals([
+      {
+        tokensTotal: attempt.tokensTotal,
+        costAmount: attempt.costAmount,
+        costCurrency: attempt.costCurrency,
+      },
+      { tokensTotal: judgeTokens.total, costAmount: judgeCost.amount, costCurrency: judgeCost.currency },
+    ]);
+    await updateAttemptProjection(tx, organizationId, attempt.id, {
+      status: "scored",
+      scoredAt: now,
+      resultJson,
+      error: null,
+      tokensTotal: judgedUsage.tokensTotal,
+      costAmount: judgedUsage.costAmount,
+      costCurrency: judgedUsage.costCurrency,
+      ...scoringColumns(result),
+    });
+    const updatedAttempt = await findAttemptById(tx, organizationId, attempt.id);
+    const attemptSnapshot = updatedAttempt ? attemptRowToSnapshot(updatedAttempt) : null;
+    await updateSessionProjection(tx, organizationId, sessionId, {
+      resultJson,
+      judgeStatus: "completed",
+      judgeError: null,
+    });
+    await appendSessionEvents(tx, {
+      organizationId,
+      sessionId,
+      actor: "system",
+      createdAt: now,
+      events: [
+        {
+          kind: "judging_completed",
+          payload: {
+            status: "completed",
+            resultJson,
+            attempt: attemptSnapshot,
+            error: null,
+            judgeDurationMs,
+            judge: {
+              protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+              modelId: judgeModelId,
+              passes: run.response.passes ?? 1,
+              warnings: run.warnings,
+            },
           },
         },
       ],

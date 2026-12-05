@@ -20,6 +20,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { finishSession, startSession, submitTurn, updateSubmission } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
@@ -267,4 +268,7 @@ main()
     console.error(error);
     await closeDb();
     process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeQueueClient().catch(() => undefined);
   });

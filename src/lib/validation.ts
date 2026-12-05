@@ -29,7 +29,7 @@ import { defaultConversationAgentRunner } from "./engine/defaults";
 import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
 import { allFieldsJudged, fieldResultsFor, referenceScoreOf } from "./scoring";
-import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
+import type { ConversationJudgeRequest, ConversationJudgeWorkerRun, JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
 import type {
   FieldResult,
@@ -47,6 +47,8 @@ export interface ValidationRunOptions {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Conversation only: the Agent Under Test seam used to replay the Reference Conversation. */
   conversationRunner?: ConversationAgentRunner;
+  /** Conversation only: the protocol v3 judge seam (production spawns the Python worker). */
+  conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
   /** Object storage for in-context image Materials; defaults to the process adapter. */
   objectStorage?: ObjectStorage;
   /** The Admin (or seed) whose identity the certificate records. */
@@ -89,6 +91,7 @@ export async function evaluateQuestionPipeline(
     const outcome = await evaluateConversationGoldenScript(question, material, {
       conversationRunner: options.conversationRunner ?? defaultConversationAgentRunner,
       materialImages,
+      conversationJudgeRunner: options.conversationJudgeRunner,
     });
     return {
       passed: outcome.passed,

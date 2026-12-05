@@ -1,10 +1,10 @@
 # Conversation scoring rubric: dimensions and verbatim fields
 
-**Status:** **adopted as the default instrument design for Conversation Questions (ADR-0036)** — design of record, not built and not calibrated. Fields and thresholds are a starting set; the instrument must pass the human-agreement gate described in [research/conversation-assessment.md §11.10](research/conversation-assessment.md#L856) before the platform calls its bands calibrated. This document is the canonical catalogue of **what is scored and the exact wording the judge applies**. It deliberately contains no integration or pipeline detail; the decision record is [ADR-0036](adr/0036-conversation-assessment-instrument.md).
+**Status:** **adopted as the default instrument for Conversation Questions (ADR-0036)** — built and **not calibrated**. The catalogue below is now the data-only default (`data/instruments/conversation-default.json`), migrated into `rubric_fields`; the runtime scores from the pinned database configuration, never from this file. Fields and thresholds are a starting set; the instrument must pass the human-agreement gate described in [research/conversation-assessment.md §11.10](research/conversation-assessment.md#L856) before the platform calls its bands calibrated. This document is the canonical catalogue of **what is scored and the exact wording the judge applies**. It deliberately contains no integration or pipeline detail; the decision record is [ADR-0036](adr/0036-conversation-assessment-instrument.md).
 
 **How to read this.** Every row is a **Rubric Field** as the judge receives it: a stable key, a verbatim label, a verbatim description (the decision rule), a field kind and target, an elicitation status, and the source it took inspiration from. *Inspiration* is provenance, not copied text: each field's wording is written for this platform; the source column names the published indicator, evidence rule or design pattern it was derived from. Where no external source exists the row is marked **self-designed**.
 
-**Tuning model.** The instrument is **configuration, not code**. Field wording, targets, weights, elicitation and ordering are per-Question configuration data authored through the Assessment tab and recorded as an immutable Configuration Version; the default catalogue below is a data-only seed. §9 defines exactly which tuning actions need no code and which structural changes do.
+**Tuning model.** The instrument is **configuration, not code**. Field wording, targets, weights, elicitation and ordering are per-Question configuration data authored through the Scoring tab and recorded as an immutable Configuration Version; the default catalogue below is a data-only seed. §9 defines exactly which tuning actions need no code and which structural changes do.
 
 ---
 
@@ -199,23 +199,23 @@ Not a judged rubric: a deterministic measurement of real consumption. **Conversa
 
 The design goal is that the instrument can be **tuned without modifying a lot of the code**. That is achieved by making the whole rubric *configuration data* under the existing configuration-version machinery, and keeping only the scoring *mechanism* in code.
 
-**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the five dimensions, expose the Assessment tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Evidence Plate with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
+**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the five dimensions, expose the Scoring tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Evidence Plate with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
 
 ### 9.1 Tuning surface
 
 | Tuning action | Where it is edited | Code change? | What happens on save |
 | --- | --- | --- | --- |
-| Reword a field label or description | Assessment tab (per Question) or the seed catalogue | **No** — data | new Configuration Version; Ready drops; revalidation required |
-| Change a field's target, weight or ordering | Assessment tab | **No** — data | same |
-| Add, remove or swap a field within `output`/`prompt` | Assessment tab | **No** — data | same; the judge gets the new field on the next Attempt |
-| Switch a field between `required` and `conditional` | Assessment tab | **No** — data | same |
-| Add or change the `source_ref` provenance | Assessment tab | **No** — data | same |
-| Change dimension weights | Assessment tab | **No** — data | same |
+| Reword a field label or description | Scoring tab (per Question) or the seed catalogue | **No** — data | new Configuration Version; Ready drops; revalidation required |
+| Change a field's target, weight or ordering | Scoring tab | **No** — data | same |
+| Add, remove or swap a field within `output`/`prompt` | Scoring tab | **No** — data | same; the judge gets the new field on the next Attempt |
+| Switch a field between `required` and `conditional` | Scoring tab | **No** — data | same |
+| Add or change the `source_ref` provenance | Scoring tab | **No** — data | same |
+| Change dimension weights | Scoring tab | **No** — data | same |
 | Change token/time/execution budgets | Agent/Question configuration | **No** — data | same |
 | Change a case's facts, required sections, Materials or Reference Conversation | Config View | **No** — data | same |
-| Copy the default instrument to a new Question | Seed catalogue / Assessment tab | **No** — data | a new Question's configuration; no code |
-| Add a new construct group inside `output`/`prompt` | Assessment tab (new fields) | **No** — data | new fields only |
-| Add a new locale's field wording | Assessment tab | **No** — field data; judge prompt template is currently English | wording can be data, but multilingual judging needs a later look |
+| Copy the default instrument to a new Question | Seed catalogue / Scoring tab | **No** — data | a new Question's configuration; no code |
+| Add a new construct group inside `output`/`prompt` | Scoring tab (new fields) | **No** — data | new fields only |
+| Add a new locale's field wording | Scoring tab | **No** — field data; judge prompt template is currently English | wording can be data, but multilingual judging needs a later look |
 | Add a **new field kind** (e.g. a machine-checkable expression) | code | **Yes** — code + schema/UI + protocol | one-time structural change; versioned |
 | Add a **new scoring dimension** | code | **Yes** — code, schema and weights | one-time structural change; versioned |
 | Change the band boundaries or the scoring curves | code + product decision | **Yes** — code constant | product decision, not a rubric tune |
@@ -224,7 +224,7 @@ The design goal is that the instrument can be **tuned without modifying a lot of
 
 ### 9.2 Configuration contract (design shape)
 
-The runtime reads rubric fields from the database; the JSON below is the **seed/config shape**, not a runtime file. The same shape is what the operator edits through the Assessment tab, one row per field.
+The runtime reads rubric fields from the database; the JSON below is the **seed/config shape**, not a runtime file. The same shape is what the operator edits through the Scoring tab, one row per field. The committed default lives at `data/instruments/conversation-default.json`; a per-Question `questions/<key>/rubric.json` may override it at migration time.
 
 ```json
 {
@@ -283,7 +283,7 @@ Rules that keep tuning safe:
 
 ## 11. Appendix: default catalogue (seed data)
 
-This is the full default catalogue in the shape §9.2 describes — one object per field, ready to become the data-only `questions/<key>/rubric.json` seed (or to be entered through the Assessment tab). **Editing this appendix is a documentation change today; after Phase 6 it is a seed/config change, not a code change.** Keys are stable; wording, targets, weights, ordering and elicitation are tunable per Question.
+This is the full default catalogue in the shape §9.2 describes — one object per field, ready to become the data-only `questions/<key>/rubric.json` seed (or to be entered through the Scoring tab). **Editing this appendix is a documentation change today; after Phase 6 it is a seed/config change, not a code change.** Keys are stable; wording, targets, weights, ordering and elicitation are tunable per Question.
 
 ```json
 {
@@ -321,4 +321,4 @@ This is the full default catalogue in the shape §9.2 describes — one object p
 }
 ```
 
-**What an operator changes here versus in the app.** The appendix is the reference copy of the default instrument; in the running system the same rows are edited through the Assessment tab and stored as a Configuration Version. Changing this appendix alone does not change a live Question — the runtime reads the database, never the seed (§9.2).
+**What an operator changes here versus in the app.** The appendix is the reference copy of the default instrument; in the running system the same rows are edited through the Scoring tab and stored as a Configuration Version. Changing this appendix alone does not change a live Question — the runtime reads the database, never the seed (§9.2).

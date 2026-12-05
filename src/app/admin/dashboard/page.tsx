@@ -282,9 +282,9 @@ export default async function DashboardPage({
         <MeasureStrip variant="five">
           <MeasureCell label="Attempts analysed" value={data.kpis.attempts} hint="scored attempts only" />
           <MeasureCell
-            label="Awaiting assessment"
+            label="Not assessed"
             value={data.kpis.awaitingAssessment}
-            hint="Conversation Attempts · unscored by design"
+            hint="no-instrument Conversation Attempts · unscored by design"
           />
           <MeasureCell
             label="Average weighted total"
@@ -395,8 +395,9 @@ export default async function DashboardPage({
           <div className="plate-foot">
             <p className="figure-caption !mt-0 max-w-[64ch]">
               {data.kpis.attempts} scored Attempts across {inScope} function{inScope === 1 ? "" : "s"} ·{" "}
-              {data.kpis.awaitingAssessment} Conversation Attempt{data.kpis.awaitingAssessment === 1 ? "" : "s"} awaiting
-              assessment and excluded from every band and score distribution.
+              {data.kpis.awaitingAssessment} no-instrument Conversation Attempt
+              {data.kpis.awaitingAssessment === 1 ? "" : "s"} not assessed and excluded from every band and score
+              distribution.
             </p>
           </div>
           {data.functions.length === 0 ? (
@@ -413,7 +414,7 @@ export default async function DashboardPage({
             <SectionHeading
               figure="Table 02"
               title="Question record"
-              subtitle="Attempt counts, derived Final Scores, proficiency bands and recorded Agent Under Test tokens per Question. Conversation Attempts are counted as awaiting assessment and never banded."
+              subtitle="Attempt counts, derived Final Scores, proficiency bands and recorded Agent Under Test tokens per Question. Instrumented Conversations join the scored analytics; a Question with no instrument stays not assessed and is never banded."
             />
           </div>
           <div className="table-wrap">
@@ -424,7 +425,9 @@ export default async function DashboardPage({
                   <th className="hidden lg:table-cell">Function</th>
                   <th className="text-right">Attempts</th>
                   <th className="hidden text-right sm:table-cell">Scored</th>
-                  <th className="text-right">Awaiting</th>
+                  <th className="hidden text-right sm:table-cell" title="instrumented Conversations awaiting the judge">Scoring</th>
+                  <th className="hidden text-right sm:table-cell" title="judging terminally failed">Failed</th>
+                  <th className="text-right" title="no-instrument Conversation Attempts, unscored by design">Not assessed</th>
                   <th className="hidden text-right md:table-cell">Avg final score</th>
                   <th className="hidden w-[220px] md:table-cell">Final-score bands</th>
                   <th className="hidden text-right lg:table-cell">Agent tokens</th>
@@ -446,6 +449,12 @@ export default async function DashboardPage({
                     <td className="hidden text-[12px] text-muted lg:table-cell">{row.functionName}</td>
                     <td className="num text-right">{row.attempts}</td>
                     <td className="num hidden text-right sm:table-cell">{row.scoredAttempts}</td>
+                    <td className="num hidden text-right sm:table-cell">
+                      {row.scoringAttempts > 0 ? row.scoringAttempts : <span className="text-faint">—</span>}
+                    </td>
+                    <td className="num hidden text-right sm:table-cell">
+                      {row.failedAttempts > 0 ? row.failedAttempts : <span className="text-faint">—</span>}
+                    </td>
                     <td className="num text-right">
                       {row.awaitingAttempts > 0 ? row.awaitingAttempts : <span className="text-faint">—</span>}
                     </td>
@@ -468,7 +477,7 @@ export default async function DashboardPage({
           </div>
           <div className="plate-foot">
             <p className="figure-caption !mt-0 max-w-[68ch]">
-              n = {data.kpis.attempts} scored Attempts · {data.kpis.awaitingAssessment} awaiting assessment · token usage
+              n = {data.kpis.attempts} scored Attempts · {data.kpis.awaitingAssessment} not assessed · token usage
               counts recorded Agent Under Test tokens for examinee Sessions only, so Preview Sessions are
               excluded and abandoned examinee work still counts.
             </p>

@@ -61,7 +61,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { loadConversationReplays } from "../src/lib/fixtures";
+import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
 import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
@@ -263,6 +263,17 @@ async function main(): Promise<void> {
     (replay) => replay.questionKey === conversationQuestion.key,
   );
   if (!conversationMaterial || !conversationReplay) throw new Error("The seeded Conversation replay is missing.");
+  const conversationAssessment = loadConversationAssessmentFixtures().find(
+    (fixture) => fixture.questionKey === conversationQuestion.key && fixture.response !== undefined,
+  );
+  const conversationAssessmentResponse = conversationAssessment?.response;
+  if (!conversationAssessmentResponse) throw new Error("The committed Conversation assessment fixture is missing.");
+  const recordedConversationJudge = async () => ({
+    response: conversationAssessmentResponse,
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
   const recordedConversationRunner: ConversationAgentRunner = async ({ turnIndex }) => ({
     agentOutput: conversationReplay.turns[turnIndex] ?? "",
     tokens: { input: 40, output: 20, total: 60 },
@@ -429,7 +440,12 @@ async function main(): Promise<void> {
       questionKey: financeQuestion.key,
     });
     await registerValidationHandler(boss, logger, {
-      runOptions: { provider: scriptedProvider(), judgeRunner: perfectJudge, conversationRunner: recordedConversationRunner },
+      runOptions: {
+        provider: scriptedProvider(),
+        judgeRunner: perfectJudge,
+        conversationRunner: recordedConversationRunner,
+        conversationJudgeRunner: recordedConversationJudge,
+      },
     });
     const settled = await waitFor(async () => {
       const run = await getValidationById(organizationId, queuedRun.id);
@@ -521,19 +537,24 @@ async function main(): Promise<void> {
       return run && (run.status === "passed" || run.status === "failed") ? run : null;
     }, 60_000);
     assert(conversationSettled?.status === "passed", "the worker replays the Golden Script and the run passes");
+    const replayTurns = conversationSettled?.results.filter((result) => result.testCaseId.startsWith("turn-")) ?? [];
     equal(
-      conversationSettled?.results.length,
+      replayTurns.length,
       conversationMaterial.goldenScript?.turns.length ?? -1,
       "every Golden Script Turn is recorded as a replay case",
     );
     assert(
-      conversationSettled?.results.every((result) => Boolean(result.model)) === true,
+      replayTurns.every((result) => Boolean(result.model)) === true,
       "the replay records the provider model per Turn",
     );
     assert(
-      conversationSettled?.harnessVersion === conversationMaterial.harness.version &&
+      conversationSettled?.harnessVersion === conversationQuestion.material?.harness.version &&
         conversationSettled?.modelId === conversationMaterial.harness.model.id,
       "the Conversation certificate stores the harness version and model string",
+    );
+    assert(
+      (conversationSettled?.results.some((result) => result.testCaseId === "reference-assessment") ?? false),
+      "the certificate stores the Reference Conversation assessment case",
     );
     assert(
       conversationSettled?.expectations !== null &&
@@ -543,7 +564,7 @@ async function main(): Promise<void> {
       "the certificate stores the declared Golden Script expectations",
     );
     equal(
-      conversationSettled?.results.every((result) => typeof result.agentOutput === "string") === true,
+      replayTurns.every((result) => typeof result.agentOutput === "string") === true,
       true,
       "every replay Turn records its agent output",
     );

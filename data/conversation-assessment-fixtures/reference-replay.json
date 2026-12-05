@@ -1,0 +1,87 @@
+{
+  "description": "The committed protocol v3 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use.",
+  "questionKey": "sales-northwind-client-brief",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "for the account team"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "a short executive summary"
+      },
+      "conv_iterates": {
+        "value": 2,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Turn that into a short executive summary for the account team"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "What are the three highest-priority risks, and why?"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "from these account notes"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "separating confirmed facts from inference"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "separating confirmed facts from inference"
+      },
+      "del_required_facts": {
+        "value": 3,
+        "elicited": true
+      },
+      "del_no_invented_claims": {
+        "value": 0,
+        "elicited": true
+      },
+      "del_requested_sections": {
+        "value": 3,
+        "elicited": true
+      },
+      "del_fact_vs_inference": {
+        "value": true,
+        "elicited": true
+      },
+      "del_owned_next_steps": {
+        "value": 3,
+        "elicited": true
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2100,
+      "output": 700,
+      "total": 2800
+    },
+    "judgeDurationMs": 1500,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

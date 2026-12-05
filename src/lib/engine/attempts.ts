@@ -235,3 +235,53 @@ export function unscoredAttemptInsertValues(args: {
     createdAt: now,
   };
 }
+
+/**
+ * The Attempt row for a finished Conversation whose pinned instrument has rubric
+ * fields (ADR-0036, #58): it exists in `scoring` with the frozen evidence and the
+ * rubric snapshot, and no result is fabricated before the queued v3 judge lands.
+ * A Conversation with no rubric fields keeps `unscoredAttemptInsertValues`.
+ */
+export function scoringConversationAttemptInsertValues(args: {
+  question: QuestionRecord;
+  session: SessionSnapshot;
+  evidenceJson: string;
+  now: string;
+  usage?: UsageTotals;
+}): typeof attempts.$inferInsert {
+  const { question, session, evidenceJson, now } = args;
+  const usage = args.usage ?? { tokensTotal: 0, costAmount: 0, costCurrency: "USD" };
+  if (session.employeeId === null) {
+    throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
+  }
+  return {
+    organizationId: session.organizationId,
+    questionId: question.id,
+    employeeId: session.employeeId,
+    sessionId: session.id,
+    status: "scoring",
+    tokensTotal: usage.tokensTotal,
+    costAmount: usage.costAmount,
+    costCurrency: usage.costCurrency,
+    scoredAt: null,
+    promptText: null,
+    selectedOptions: null,
+    agentOutput: null,
+    resultJson: null,
+    evidenceJson,
+    configurationVersion: session.configurationVersion,
+    harnessHash: session.harnessHash,
+    effectivePrompt: session.effectivePrompt,
+    liveTestCaseId: session.liveTestCaseId,
+    rubricSnapshot: session.rubricSnapshot,
+    maxAttempts: question.maxAttempts,
+    attemptAggregation: question.attemptAggregation,
+    weightedTotal: null,
+    outputScore: null,
+    promptScore: null,
+    tokenScore: null,
+    timeScore: null,
+    executionScore: null,
+    createdAt: now,
+  };
+}

@@ -70,7 +70,7 @@ export interface JudgeJudgementEntry {
 }
 
 export interface JudgeWorkerResponse {
-  protocolVersion: number;
+  protocolVersion: typeof JUDGE_PROTOCOL_VERSION;
   ok: boolean;
   error?: string;
   judged?: JudgeJudgementEntry[];

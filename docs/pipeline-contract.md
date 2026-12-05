@@ -4,7 +4,7 @@
 
 Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 (async judging), ADR-0013 (superseded by ADR-0024/ADR-0026), ADR-0029 (document extraction) and ADR-0030 (Provider/Model catalog).
 
-**Status:** the contract is built. The runtime resolves configuration from the database; the seeded repository material was migrated byte-identically into configuration version 1. The Provider/Model catalog (ADR-0030) resolves the Harness Profile's catalog Model id to its Provider connection for agent runs and judging. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both Open-Ended questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. **Conversation material (#16)** adds `questions/sales-northwind-client-brief/` with a system-prompt harness, a Golden Script and `cases/` notes: the loader validates and hashes it, the Conversation strategy replays the active Turn path as chat history through the harness, and the seam for the queued Golden Script replay is in place for #20. **Conversation assessment is designed but not built (ADR-0036)**: the planned instrument configuration and conversation protocol v3 are specified at the end of this file. No route runs Python in-request.
+**Status:** the contract is built. The runtime resolves configuration from the database; the seeded repository material was migrated byte-identically into configuration version 1. The Provider/Model catalog (ADR-0030) resolves the Harness Profile's catalog Model id to its Provider connection for agent runs and judging. Agent execution runs in TypeScript through the provider adapter; the Python 3 worker in `workers/judge/` is judge-only protocol version 2 and is registered behind the pg-boss `judge.run` queue. Both Open-Ended questions are migrated to `questions/<key>/`, and `npm run test:judge` exercises the real worker offline. The **Open-Ended Turn path is the producer** (ticket #12): the engine records the agent runs, finishes into a `scoring` Attempt and enqueues the judge in the same transaction; the worker applies the result through the engine's scoring math. Queued Validation (#14) is the second producer: the Config View publishes a `validation.run` job, the worker replays every Golden Answer through the harness and judge, and the stored run records per-case results plus the config hash, material hash, Harness Profile version and model string. **Conversation material (#16)** adds `questions/sales-northwind-client-brief/` with a system-prompt harness, a Golden Script and `cases/` notes: the loader validates and hashes it, the Conversation strategy replays the active Turn path as chat history through the harness, and the seam for the queued Golden Script replay is in place for #20. **Conversation assessment is built (ADR-0036, calibration pending)**: the instrument configuration and conversation protocol v3 are specified at the end of this file, and `npm run test:conversation-assessment` exercises the real worker offline. No route runs Python in-request.
 
 ## Directory layout
 
@@ -196,31 +196,27 @@ This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-a
 | `elicitation` | `required` — the Question claims to assess the field, so the Reference Conversation must occasion it; `conditional` — scored only when the occasion naturally arises. |
 | `source_ref` | The field's provenance, e.g. `4d-indicators@2025#9`, `scan-spec@0.7#R6`, `case-specific`, `self-designed`. |
 
-The default catalogue is a **data-only seed** (`questions/<key>/rubric.json`), migrated into `rubric_fields` like the rest of the repository material; the runtime never reads the seed. Dimension weights are per-Question configuration (default Conversation 35/35/10/10/10: `output` = Submission, `prompt` = Active-Path Turn inputs, plus `token_efficiency`, `time_spent`, `execution_time` computed by the engine). There is **no new Scoring Dimension** and no new Attempt column or status: Conversation uses the five existing dimensions and the existing `scoringColumns` mapping. Field wording, targets, weights, ordering, elicitation and provenance are tuned through the Assessment tab and append a Configuration Version; see the tuning surface in [conversation-scoring-rubric.md §9](./conversation-scoring-rubric.md#9-tuning-and-scaling-what-is-data-what-is-code).
+The default catalogue is **data-only** (`data/instruments/conversation-default.json`, optionally overridden per Question by `questions/<key>/rubric.json`) and is migrated into `rubric_fields`; the runtime never reads the catalogue to score. The enabled default is the 13 required fields (8 `prompt` + 5 `output`); the 8 conditional fields are explicit Admin opt-in. Dimension weights are per-Question configuration (default Conversation 35/35/10/10/10: `output` = Submission, `prompt` = Active-Path Turn inputs, plus `token_efficiency`, `time_spent`, `execution_time` computed by the engine). There is **no new Scoring Dimension** and no new Attempt column or status: Conversation uses the five existing dimensions and the existing `scoringColumns` mapping. Field wording, targets, weights, ordering, elicitation and provenance are tuned through the **Scoring** tab and append a Configuration Version; see the tuning surface in [conversation-scoring-rubric.md §9](./conversation-scoring-rubric.md#9-tuning-and-scaling-what-is-data-what-is-code).
 
-**Protocol version 3 (conversation), a superset of v2.** The worker stays judge-only and standard-library-only. The engine assembles the request from the Event log (the frozen `evidence_json` is only a convenience cross-check) and dispatches it on `session_finished` through the existing `judge.run` queue and transaction join.
+**Protocol version 3 (conversation), a superset of v2.** The worker stays judge-only and standard-library-only. The engine assembles the request from the pinned configuration and the recorded Turns (the frozen `evidence_json` cross-checks it) and dispatches it on `session_finished` through the existing `judge.run` queue and transaction join.
 
 ```json
 {
   "protocolVersion": 3,
   "questionKey": "sales-northwind-client-brief",
-  "context": {
+  "configuration": {
     "statement": "<question statement>",
-    "materialsText": "<disclosed Material Item text, pinned configuration>",
-    "capabilities": ["branching"],
+    "materials": [{ "id": "material-1", "kind": "text", "title": "…", "text": "…", "deliveredToExaminee": true, "deliveredToAgent": true }],
+    "capabilities": { "branching": true, "filesIn": false, "filesOut": false, "imagesIn": false, "skills": [] },
     "limits": { "maxTurns": 8, "maxSessionTokens": 12000, "maxSubmissionChars": 20000 },
-    "provenance": { "configurationVersion": 3, "harnessHash": "…", "configHash": "…", "materialHash": "…", "modelId": "deepseek-flash" }
+    "fields": [{ "key": "conv_goal_before_work", "label": "…", "description": "…", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "elicitation": "required", "sourceRef": "4d-indicators@2025#9" }]
   },
-  "conversation": {
-    "turns": [{ "turnId": 42, "seq": 3, "examineeInput": "…", "agentOutput": "…", "tokens": { "input": 0, "output": 0, "total": 0 }, "latencyMs": 0, "toolCalls": [], "artifactIds": [] }],
-    "branchActivity": { "edits": 1, "regenerations": 0, "displacedTurns": 2 },
-    "submission": { "text": "…", "artifactTexts": [{ "name": "brief.md", "text": "…" }] },
-    "guardrailVerdicts": []
-  },
-  "promptFields": [{ "key": "conv_goal_before_work", "label": "…", "description": "…", "kind": "boolean", "target": 1, "weight": 1 }],
-  "outputFields": [{ "key": "del_required_facts", "label": "…", "description": "…", "kind": "count_at_least", "target": 3, "weight": 1 }],
-  "judgePasses": 1,
-  "llm": { "…": "as protocol v2; credential rehydrated by the worker" }
+  "activePath": [{ "turnId": 42, "examineeInput": "…", "agentOutput": "…" }],
+  "submission": { "text": "…", "attachments": [{ "artifactId": 7, "filename": "brief.md", "mimeType": "text/markdown", "text": "…" }] },
+  "branchCounts": { "recordedTurns": 6, "activePathTurns": 4, "displacedTurns": 2 },
+  "evidence": { "tokens": { "input": 0, "output": 0, "total": 0 }, "timeSpentMs": 0, "timeLimitSeconds": 900, "agentDurationMs": 0, "executionBudgetMs": 30000 },
+  "passes": 1,
+  "llm": { "…": "as protocol v2; credential rehydrated by the worker (JUDGE_MODEL for v3)" }
 }
 ```
 
@@ -228,20 +224,21 @@ The default catalogue is a **data-only seed** (`questions/<key>/rubric.json`), m
 {
   "protocolVersion": 3,
   "ok": true,
-  "judged": [{
-    "promptValues": { "conv_goal_before_work": { "value": true, "evidence": "…", "elicited": true, "turnIds": [42], "quote": "…" } },
-    "outputValues": { "del_required_facts": { "value": 3, "evidence": "…", "elicited": true } },
-    "agreement": { "conv_goal_before_work": "2/2" },
-    "judgeTokens": { "input": 0, "output": 0, "total": 0 },
-    "judgeDurationMs": 0
-  }],
-  "warnings": []
+  "fields": {
+    "conv_goal_before_work": { "value": true, "elicited": true, "turnId": 42, "quote": "…", "agreement": 1 },
+    "conv_final_check": { "value": false, "elicited": false, "elicitReason": "no occasion", "agreement": 1 }
+  },
+  "warnings": [],
+  "judgeTokens": { "input": 0, "output": 0, "total": 0 },
+  "judgeDurationMs": 0,
+  "judgeModel": "deepseek-flash",
+  "passes": 1
 }
 ```
 
-Rules: one judged entry per Conversation; binary or counted values only; every verdict carries a Turn anchor and a verbatim quote; `elicited: false` with a reason replaces a zero when the task never occasioned the behaviour; `agreement` is recorded when more than one judge pass ran. The engine creates the Attempt in `scoring` with its rubric snapshot, applies the outcome through the existing scoring math (status `scored`; terminal failure `failed`), and never re-scores a stored Attempt. v2 is unchanged for Open-Ended.
+Rules: one verdict per requested field; binary or counted values only; a positive `prompt` verdict carries an Active-Path `turnId` and a verbatim examinee quote; `elicited: false` with a reason replaces a zero when the task never occasioned the behaviour; `agreement` is recorded when more than one judge pass ran. Displaced branch Turns, the Reference Conversation and other examinees' data never enter the payload. The engine creates the Attempt in `scoring` with its rubric snapshot, applies the outcome through the existing scoring math (status `scored`; terminal failure `failed`), and never re-scores a stored Attempt. v2 is unchanged for Open-Ended, and **v3 resolves its judge Model from `JUDGE_MODEL`** (Provider/Model catalog, boot-validated, masked in the Platform record; unset falls back to the harness Model).
 
-**Validation and certificate.** The Conversation `validation.run` branch replays the Reference Conversation through the harness, then runs the same v3 assessment on the replayed transcript and declared Submission. Ready requires the replay to complete, every field to be judged, and every **required** field to be elicited; the certificate stores the field judgements, the **Reference Score** with the existing drift flag (a baseline, **never a threshold gate**), the judge model, protocol version and judge agreement. The judge identity enters the existing `pipelineHash` and is compared by the Ready derivation, so a change to the shared conversation judge re-baselines honestly. A Question with no rubric fields keeps the current structural-validation-only behaviour and its Attempts stay unscored.
+**Validation and certificate.** The Conversation `validation.run` branch replays the Reference Conversation through the harness, then runs the same v3 assessment on the replayed transcript and declared Submission. Ready requires the replay to complete, every field to be judged, and every **required** field to be elicited; the certificate stores the field judgements, the **Reference Score** with the existing drift flag (a baseline, **never a threshold gate**), the judge model, protocol version and judge agreement. The judge identity (`JUDGE_MODEL` catalog id + protocol version) enters the material/`pipelineHash` fingerprint and is compared by the Ready derivation, so a change to the shared conversation judge re-baselines honestly with a named revalidation reason. A Question with no rubric fields keeps the current structural-validation-only behaviour and its Attempts stay unscored.
 
 ## Governed network egress (Skills, ADR-0037; #50–#54)
 

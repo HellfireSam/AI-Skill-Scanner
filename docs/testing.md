@@ -15,7 +15,8 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence and the policy's hash exclusion. | **Built** — `test:screening` (#37, ADR-0033) |
-| **Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
+| **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
+| **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, ADR-0036); calibration pending |
 
 ## G1 — unit baseline
 
@@ -396,6 +397,42 @@ The queue integration test runs the real pg-boss client against the `_test` Post
 - log records are JSON objects with `time`/`level`, and credential-shaped fields (including nested ones) are redacted.
 
 The worker process itself is started with `npm run worker`; it exposes `GET /health` on `WORKER_HEALTH_PORT`, logs one JSON object per line, and shuts down gracefully on `SIGTERM`/`SIGINT`.
+
+## Conversation assessment (G11)
+
+```bash
+npm run test:conversation-assessment     # G11: protocol v3 + the scoring path
+npm run calibration:agreement            # per-field judge self-agreement + rater worksheet
+```
+
+`test:conversation-assessment` is the offline phase gate (ADR-0036, #56–#62). It drives the
+real judge-only Python worker over protocol v3 against a loopback OpenAI-compatible stub and
+proves, with no provider key, network or token spend:
+
+- the payload carries the **pinned** configuration, the Active Path with Turn ids, the declared
+  Submission/attachment text, the branch counts and the computed inputs — and never a displaced
+  branch Turn, the Reference Conversation or another examinee's data;
+- the worker returns one validated verdict per field with value, `elicited` state/reason, Turn
+  anchor and verbatim quote, and judge agreement across repeat passes; missing fields are warned,
+  malformed verdicts are rejected, and an embedded injection attempt cannot change the schema;
+- the Reference Conversation certificate requires every field judged and every **required** field
+  elicited, records the Reference Score (never a Ready threshold) with drift, and re-baselines when
+  the judge Model or protocol changes;
+- finishing an instrumented Conversation creates a `scoring` Attempt and enqueues v3 in the same
+  transaction (a dispatch failure rolls both back), the judge result scores the five dimensions and
+  stores per-field evidence with Turn anchors, judge usage is attributed to the judge Model, a
+  replayed job never double-scores, a terminal failure records `failed` with no fabricated score,
+  the stale sweep fails a lost job, Preview Sessions stay unscored, and the scored Attempt rebuilds
+  byte-identically from its Event log (G3);
+- `JUDGE_MODEL` resolves through the catalog, is boot-validated, masked in the Platform record and
+  drives v3 only, while v2 keeps the harness Model (G2 parity is untouched).
+
+`calibration:agreement` re-judges the committed fixture (or `--live` stored scored Attempts with
+two passes), writes `judge-agreement.csv` and the blank `rater-worksheet.csv`, and its `--kappa
+<filled.csv>` mode computes per-field Cohen's κ with the documented keep/rewrite/drop decision. It
+is operator tooling, **not a CI gate**: the κ study runs on the first real pilot's Attempts and
+only a completed study record can advance the instrument status beyond `draft` / “Not calibrated —
+evidence attached”.
 
 ## Judge worker and judging queue
 
@@ -935,7 +972,7 @@ npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:submission → test:policy → test:analytics
       → test:evidence → test:validation → test:queue → test:auth → test:workspace
-      → G4 test:security → test:judge
+      → G4 test:security → test:judge → G11 test:conversation-assessment
 ```
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
@@ -947,5 +984,5 @@ waits for web and worker health, seeds the offline demo dataset with
 `docker compose --profile demo run --rm seed`, runs `npm run test:e2e`, uploads failure traces
 and tears the stack down.
 
-No provider key or live model call is involved anywhere: G1–G9 all run in CI. See the plan
+No provider key or live model call is involved anywhere: G1–G11 all run in CI. See the plan
 for what each gate proves.

@@ -237,10 +237,23 @@ export const DIMENSION_LABELS: Record<Dimension, string> = {
   execution_time: "Execution Time",
 };
 
+/**
+ * Conversation dimension display names (ADR-0036): the judged `prompt` dimension
+ * is the examinee's **Conversation** behaviour and the judged `output` dimension
+ * is the declared **Deliverable** (the Submission). Stored on the result so a
+ * later label edit does not rewrite evidence.
+ */
+export const CONVERSATION_DIMENSION_LABELS: Record<Dimension, string> = {
+  output: "Deliverable",
+  prompt: "Conversation",
+  token_efficiency: "Token Efficiency",
+  time_spent: "Time Spent",
+  execution_time: "Execution Time",
+};
+
 export const DIMENSION_SHORT: Record<Dimension, string> = {
   output: "Output",
-  prompt: "Prompt",
-  token_efficiency: "Tokens",
+  prompt: "Prompt",  token_efficiency: "Tokens",
   time_spent: "Write time",
   execution_time: "Exec time",
 };
@@ -720,6 +733,20 @@ export interface FieldResult {
   value: number | boolean | null;
   evidence: string;
   score: number | null;
+  /**
+   * Conversation instrument evidence (ADR-0036, #57): whether the task
+   * occasioned the behaviour. A field that was not elicited carries no score —
+   * it is excluded from its dimension aggregate rather than scored as zero.
+   */
+  elicited?: boolean;
+  /** Why the task did not occasion the behaviour (when `elicited` is false). */
+  elicitReason?: string;
+  /** The Active-Path Turn the evidence is anchored to (positive prompt verdicts). */
+  turnId?: number;
+  /** The examinee's verbatim words that satisfy the field. */
+  quote?: string;
+  /** Share of judge passes that agreed on the value (when more than one ran). */
+  agreement?: number;
 }
 
 export interface DimensionScore {
@@ -761,6 +788,8 @@ export interface EvaluationResult {
   warnings: string[];
   preview: boolean;
   evaluatedAt: string;
+  /** Conversation only: the judge identity that produced the field judgements (ADR-0036). */
+  judge?: ConversationJudgeIdentity | null;
 }
 
 export interface ValidationCaseResult {
@@ -780,6 +809,35 @@ export interface ValidationCaseResult {
    * A suggestive baseline, never a pass line; null when nothing was judged.
    */
   referenceScore?: number | null;
+  /**
+   * Conversation only: the judge identity that produced this case's field
+   * judgements (ADR-0036). Recorded with the certificate so a score is traceable
+   * to the instrument that produced it.
+   */
+  judge?: ConversationJudgeIdentity;
+}
+
+/**
+ * The Conversation instrument's status label (ADR-0036, #60). It is a documented
+ * label, not a computed state: the two-rater calibration study can advance it
+ * (draft → calibrating → calibrated) only on our own Attempts, and no code path
+ * in this phase may claim calibration.
+ */
+export const CONVERSATION_INSTRUMENT_STATUS = "draft";
+export const CONVERSATION_INSTRUMENT_LABEL = "Not calibrated — evidence attached";
+export const CONVERSATION_DIMENSION_NOTE =
+  "The Deliverable dimension scores the declared Submission; the Conversation dimension scores the examinee's Turn inputs on the active path.";
+
+/** The Conversation judge identity recorded with a certificate (ADR-0036). */
+export interface ConversationJudgeIdentity {
+  /** The Provider/Model catalog Model id the v3 judge ran. */
+  modelId: string;
+  protocolVersion: number;
+  passes: number;
+  /** Detected provider-reported model string, when the worker reported one. */
+  model?: string | null;
+  /** Share of judge passes that agreed (when more than one ran). */
+  agreement?: number | null;
 }
 
 export type ValidationStatus = "queued" | "running" | "passed" | "failed";

@@ -28,6 +28,9 @@
  */
 
 import { closeDb, getDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
+import type { JudgeDispatcher } from "../src/lib/engine/ports";
+import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
 import { runMigrations } from "../src/lib/db/migrate";
 import { functions } from "../src/lib/db/schema";
 import {
@@ -345,6 +348,7 @@ async function main(): Promise<void> {
     if (!runtimeMaterial) throw new Error("The seeded Conversation configuration is missing.");
     const outcome = await evaluateConversationGoldenScript(current, runtimeMaterial, {
       conversationRunner: runner,
+      conversationJudgeRunner: recordedConversationJudgeRunner(),
     });
     await insertValidation(organizationId, {
       questionId: current.id,
@@ -359,6 +363,23 @@ async function main(): Promise<void> {
       error: outcome.error ?? null,
     });
   };
+  // The seeded Question is instrumented (ADR-0036): finishing scores the
+  // Attempt and enqueues protocol v3 in the same transaction. The test captures
+  // the queued job instead of starting the producer queue.
+  const capturedJobs: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];
+  const captureDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      capturedJobs.push(data);
+    },
+  };
+  const recordedConversationJudgeRunner = () => {
+    const fixture = loadConversationAssessmentFixtures().find(
+      (entry) => entry.questionKey === question.key && entry.response !== undefined,
+    );
+    const response = fixture?.response;
+    if (!response) throw new Error("The committed reference-replay fixture is missing.");
+    return async () => ({ response, warnings: [], wallMs: 1, stderr: "" });
+  };
   const started = await startSession(
     organizationId,
     { questionKey: question.key, origin: "examinee", employeeId: employee.id },
@@ -367,9 +388,9 @@ async function main(): Promise<void> {
   assert(started.status === "active", "a Conversation Session starts active");
   assert(started.questionType === "conversation", "the Session reports the Conversation type");
   assert(started.capabilities.branching === true, "the Session exposes the Question capabilities");
-  assert(started.harnessVersion === material?.harness.version, "the Harness Profile version is snapshotted");
-  assert(started.modelId === material?.harness.model.id, "the provider model id is snapshotted");
-  assert(started.maxTurns === material?.harness.limits.maxTurns, "the effective Turn cap comes from the Harness Profile");
+  assert(started.harnessVersion === question.material?.harness.version, "the Harness Profile version is snapshotted");
+  assert(started.modelId === question.material?.harness.model.id, "the provider model id is snapshotted");
+  assert(started.maxTurns === question.material?.harness.limits.maxTurns, "the effective Turn cap comes from the Harness Profile");
   assert(started.activePathTurnIds.length === 0 && started.activeTurnId === null, "a new Session has no active Turn");
   assert(started.submission === null, "a new Conversation has no Submission");
 
@@ -598,7 +619,11 @@ async function main(): Promise<void> {
   console.log("Submission and unscored Attempt");
   await expectEngineError(
     "SUBMISSION_REQUIRED",
-    () => finishSession(organizationId, started.id, { clock: clock.clock }),
+    () =>
+      finishSession(organizationId, started.id, {
+        clock: clock.clock,
+        judgeDispatcher: captureDispatcher,
+      }),
     "finishing without a Submission is rejected",
   );
   clock.advance(20_000);
@@ -622,11 +647,16 @@ async function main(): Promise<void> {
   );
   equal(submissionEvents.length, 2, "every Submission revision is an Event");
   clock.advance(10_000);
-  const finished = await finishSession(organizationId, started.id, { clock: clock.clock });
+  const finished = await finishSession(organizationId, started.id, {
+    clock: clock.clock,
+    judgeDispatcher: captureDispatcher,
+  });
   assert(finished.status === "finished", "the Conversation finishes");
   assert(finished.attempt !== null, "a finished examinee Conversation creates an Attempt");
-  assert(finished.attempt?.status === "unscored", "the Conversation Attempt is unscored");
-  assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band");
+  assert(finished.attempt?.status === "scoring", "the instrumented Conversation Attempt is created in scoring");
+  assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
+  assert(capturedJobs.length === 1, "finishing enqueues exactly one v3 judge job");
+  assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band before the judge lands");
 
   const projection = await getSessionProjectionSnapshot(organizationId, started.id);
   const evidence = JSON.parse(projection.attempt?.evidenceJson ?? "null") as {
@@ -649,9 +679,9 @@ async function main(): Promise<void> {
   assert(evidence?.submission?.text.startsWith("Final brief") === true, "evidence records the stored Submission");
   equal(evidence?.artifactIds, [], "evidence records the Session's Artifact ids (none in this Session)");
   assert((evidence?.guardrailVerdicts.length ?? 0) > 0, "evidence records the guardrail verdicts");
-  assert(evidence?.harnessVersion === material?.harness.version, "evidence records the harness version");
+  assert(evidence?.harnessVersion === question.material?.harness.version, "evidence records the harness version");
   assert((evidence?.configHash.length ?? 0) === 64, "evidence records the config hash");
-  assert(evidence?.modelId === material?.harness.model.id, "evidence records the provider model id");
+  assert(evidence?.modelId === question.material?.harness.model.id, "evidence records the provider model id");
   assert(
     typeof evidence?.startedAt === "string" && typeof evidence?.endedAt === "string",
     "evidence records Session start and end timestamps",
@@ -680,7 +710,10 @@ async function main(): Promise<void> {
     { clock: clock.clock, conversationAgentRunner: previewMaterial.runner },
   );
   await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: clock.clock });
-  const previewFinished = await finishSession(organizationId, preview.id, { clock: clock.clock });
+  const previewFinished = await finishSession(organizationId, preview.id, {
+    clock: clock.clock,
+    judgeDispatcher: captureDispatcher,
+  });
   assert(previewFinished.status === "finished", "the Preview Session finishes");
   assert(previewFinished.origin === "preview", "the Preview origin is persisted");
   assert(previewFinished.attempt === null, "a Preview Session never becomes an Attempt");
@@ -855,9 +888,12 @@ async function main(): Promise<void> {
   );
   await updateSubmission(organizationId, expired.id, { text: "Expiry submission." }, { clock: expiryClock.clock });
   expiryClock.advance(question.timeLimitSeconds * 1000 + 1);
-  const expiredState = await getSession(organizationId, expired.id, { clock: expiryClock.clock });
+  const expiredState = await getSession(organizationId, expired.id, {
+    clock: expiryClock.clock,
+    judgeDispatcher: captureDispatcher,
+  });
   assert(expiredState.status === "expired", "a Conversation past its time limit expires");
-  assert(expiredState.attempt?.status === "unscored", "an expired Conversation with Turns and a Submission is an unscored Attempt");
+  assert(expiredState.attempt?.status === "scoring", "an expired Conversation with Turns and a Submission creates a scoring Attempt");
 
   const abandonedEmployee = salesEmployees[5];
   const abandoned = await startSession(
@@ -1023,7 +1059,7 @@ async function main(): Promise<void> {
     finishResponse,
   );
   assert(finishResponse.status === 200 && finishBody.ok, "HTTP: the finish route closes the Conversation");
-  assert(finishBody.session.attempt?.status === "unscored", "HTTP: the finished Attempt is unscored");
+  assert(finishBody.session.attempt?.status === "scoring", "HTTP: the finished instrumented Attempt is scoring");
 
   const terminalAbort = new AbortController();
   const terminalStream = await eventsRoute(
@@ -1118,6 +1154,9 @@ async function main(): Promise<void> {
   // Cancelled SSE readers stop their server-side poll loop within one poll
   // interval; let them finish before the pool closes so no late query recreates it.
   await new Promise((resolve) => setTimeout(resolve, 1_000));
+  // The HTTP finish route uses the producer-side queue client for the same-
+  // transaction enqueue; drain it so the process can exit.
+  await closeQueueClient();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
 }

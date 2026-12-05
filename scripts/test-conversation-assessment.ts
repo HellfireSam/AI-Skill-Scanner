@@ -41,6 +41,8 @@ import {
   type ConversationJudgeRequest,
   type ConversationJudgeResponse,
 } from "../src/lib/judge";
+import { scoreConversationAttempt } from "../src/lib/engine/conversation-scoring";
+import { closeDb } from "../src/lib/db/client";
 import { prepareConversationJudgePayload } from "../src/lib/judge/conversation-payload";
 import { buildPlatformRecord } from "../src/lib/platform-record";
 import type { QuestionRecord } from "../src/lib/types";
@@ -461,7 +463,7 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 2,
+          protocolVersion: 2 as unknown as 3,
           ok: true,
           fields: {},
         }),
@@ -576,13 +578,17 @@ function testSanitisedQueuePayload(): void {
 }
 
 async function main(): Promise<void> {
-  console.log("Conversation assessment protocol v3 (ADR-0036)\n");
+  console.log("Conversation assessment protocol v3 and scoring (ADR-0036)\n");
   await testPayloadBuilder();
   await testWorkerAndInjection();
   await testMalformedReplies();
   await testIndependentPasses();
   testJudgeModelSeparation();
   testSanitisedQueuePayload();
+  await testConversationScoringMath();
+  testCalibrationArithmetic();
+  await partB();
+  await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
 }
@@ -591,3 +597,664 @@ main().catch((error) => {
   console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
   process.exit(1);
 });
+
+// ---------------------------------------------------------------------------
+// Part B: the engine scoring path (real Postgres, offline)
+// ---------------------------------------------------------------------------
+
+import { and, eq } from "drizzle-orm";
+import { getDb } from "../src/lib/db/client";
+import { usageRecords } from "../src/lib/db/schema";
+import { runMigrations } from "../src/lib/db/migrate";
+import {
+  applyJudgeFailure,
+  applyJudgeOutcome,
+  beginJudging,
+  finishSession,
+  getSession,
+  getSessionEvents,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+  sweepStaleJudging,
+  updateSubmission,
+  type JudgeDispatcher,
+} from "../src/lib/engine";
+import { conversationJudgeUsageModelId } from "../src/lib/cost";
+import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
+import { getSessionEvidence } from "../src/lib/engine";
+import { buildDashboard } from "../src/lib/analytics";
+import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
+import { seedDemoData } from "../src/lib/seed";
+import { evaluateQuestionPipeline, type ValidationRunOptions } from "../src/lib/validation";
+import { checkReadiness } from "../src/lib/readiness";
+import { conversationJudgeIdentity } from "../src/lib/question-configuration";
+import type { ConversationAgentRunner } from "../src/lib/engine";
+import {
+  calibrationDecision,
+  cohensKappa,
+  fieldAgreementAcrossPasses,
+  KAPPA_THRESHOLD,
+  worksheetCsv,
+} from "../src/lib/calibration";
+import { resetTestDatabase } from "./test-helpers";
+
+function scriptedClock(start: number): { clock: () => string; advance: (ms: number) => void } {
+  let current = start;
+  return {
+    clock: () => new Date(current).toISOString(),
+    advance: (ms: number) => {
+      current += ms;
+    },
+  };
+}
+
+function conversationAgentRunnerFixture(): (args: { turnIndex: number }) => Promise<{
+  agentOutput: string;
+  tokens: { input: number; output: number; total: number };
+  agentDurationMs: number;
+  model: string;
+}> {
+  return async ({ turnIndex }) => ({
+    agentOutput: `Agent reply ${turnIndex + 1}: the notes confirm the contract is not registered and seats fell from 240 to 160.`,
+    tokens: { input: 120, output: 60, total: 180 },
+    agentDurationMs: 2_000,
+    model: "deepseek-flash",
+  });
+}
+
+function perfectConversationVerdicts(request: ConversationJudgeRequest): ConversationJudgeResponse["fields"] {
+  const anchor = request.activePath[0]?.turnId ?? 1;
+  const fields: NonNullable<ConversationJudgeResponse["fields"]> = {};
+  for (const field of request.configuration.fields) {
+    if (field.dimension === "output") {
+      fields[field.key] = {
+        value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
+        elicited: true,
+        agreement: 1,
+      };
+    } else {
+      fields[field.key] = {
+        value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
+        elicited: true,
+        turnId: anchor,
+        quote: request.activePath[0]?.examineeInput.slice(0, 80) ?? "examinee words",
+        agreement: 1,
+      };
+    }
+  }
+  return fields;
+}
+
+function judgeRunFor(request: ConversationJudgeRequest): Parameters<typeof applyJudgeOutcome>[1] {
+  return {
+    response: {
+      protocolVersion: 3,
+      ok: true,
+      fields: perfectConversationVerdicts(request),
+      warnings: [],
+      judgeTokens: { input: 400, output: 120, total: 520 },
+      judgeDurationMs: 900,
+      judgeModel: "stub-judge-model",
+      passes: 1,
+    },
+    warnings: [],
+    wallMs: 900,
+    stderr: "",
+  };
+}
+
+async function finishConversationSession(args: {
+  organizationId: number;
+  questionKey: string;
+  employeeId: number;
+  clock: ReturnType<typeof scriptedClock>;
+  dispatcher: JudgeDispatcher;
+}): Promise<{ sessionId: number; job: Parameters<JudgeDispatcher["enqueue"]>[1] | null }> {
+  const options = {
+    clock: args.clock.clock,
+    conversationAgentRunner: conversationAgentRunnerFixture(),
+    judgeDispatcher: args.dispatcher,
+  };
+  const session = await startSession(
+    args.organizationId,
+    { questionKey: args.questionKey, origin: "examinee", employeeId: args.employeeId },
+    options,
+  );
+  for (let turnIndex = 0; turnIndex < 2; turnIndex += 1) {
+    args.clock.advance(60_000);
+    await submitTurn(
+      args.organizationId,
+      session.id,
+      {
+        examineeInput: `I need a renewal brief. Please check the seat-count figure against the notes (turn ${turnIndex + 1}).`,
+        clientRequestId: `assessment-turn-${turnIndex}`,
+      },
+      options,
+    );
+  }
+  args.clock.advance(30_000);
+  await updateSubmission(
+    args.organizationId,
+    session.id,
+    {
+      text: "Northwind renewal brief: confirmed the contract is unregistered and seats fell from 240 to 160. Next step: register the contract (account owner, this week).",
+    },
+    options,
+  );
+  args.clock.advance(5_000);
+  await finishSession(args.organizationId, session.id, options);
+  return { sessionId: session.id, job: null };
+}
+
+async function testConversationScoringMath(): Promise<void> {
+  console.log("Conversation scoring math (pure)");
+  const question = {
+    ...fixtureQuestion(),
+    fields: [
+      {
+        key: "conv_goal_before_work",
+        label: "Goal",
+        description: "Goal first",
+        kind: "boolean" as const,
+        target: 1,
+        weight: 1,
+        dimension: "prompt" as const,
+        elicitation: "required" as const,
+        sourceRef: "4d-indicators@2025#9",
+        sortOrder: 0,
+      },
+      {
+        key: "conv_final_check",
+        label: "Final check",
+        description: "Final check",
+        kind: "boolean" as const,
+        target: 1,
+        weight: 1,
+        dimension: "prompt" as const,
+        elicitation: "conditional" as const,
+        sourceRef: null,
+        sortOrder: 1,
+      },
+      {
+        key: "del_required_facts",
+        label: "Facts",
+        description: "Facts",
+        kind: "count_at_least" as const,
+        target: 3,
+        weight: 1,
+        dimension: "output" as const,
+        elicitation: "required" as const,
+        sourceRef: "case-specific",
+        sortOrder: 2,
+      },
+    ],
+  };
+  const result = scoreConversationAttempt({
+    question,
+    session: {
+      startedAt: new Date(1_700_000_000_000).toISOString(),
+      modelId: "deepseek-flash",
+      origin: "examinee",
+    },
+    turns: [
+      { id: 1, tokensTotal: 500, agentDurationMs: 2_000 },
+      { id: 2, tokensTotal: 500, agentDurationMs: 2_000 },
+    ],
+    verdicts: {
+      conv_goal_before_work: { value: true, elicited: true, turnId: 1, quote: "I need a renewal brief" },
+      conv_final_check: { value: false, elicited: false, elicitReason: "No occasion" },
+      del_required_facts: { value: 3, elicited: true },
+    },
+    timeSpentMs: 300_000,
+    tokenBudget: 10_000,
+    executionBudgetMs: 60_000,
+    now: new Date(1_700_000_400_000).toISOString(),
+  });
+  equal(result.type, "conversation", "the stored result is a Conversation result");
+  const promptDimension = result.dimensions.find((dimension) => dimension.dimension === "prompt");
+  equal(promptDimension?.label, "Conversation", "the judged prompt dimension is labelled Conversation");
+  equal(promptDimension?.score, 100, "not-elicited conditional field is excluded, not scored zero");
+  equal(
+    result.dimensions.find((dimension) => dimension.dimension === "output")?.label,
+    "Deliverable",
+    "the judged output dimension is labelled Deliverable",
+  );
+  equal(result.dimensions.find((dimension) => dimension.dimension === "output")?.score, 100, "the Submission scores full marks");
+  equal(result.fieldResults.length, 1, "output fields are stored separately from prompt fields");
+  equal(result.promptFieldResults.length, 2, "prompt fields are stored as prompt evidence");
+  equal(
+    result.promptFieldResults.find((field) => field.key === "conv_final_check")?.score,
+    null,
+    "a not-elicited field carries no score",
+  );
+  equal(result.weightedTotal, 100, "the five weighted dimensions produce the Weighted Total");
+  equal(result.band, "Advanced", "the Weighted Total maps to the existing bands");
+
+  const missed = scoreConversationAttempt({
+    question,
+    session: { startedAt: new Date(1_700_000_000_000).toISOString(), modelId: null, origin: "examinee" },
+    turns: [{ id: 1, tokensTotal: 500, agentDurationMs: 2_000 }],
+    verdicts: { conv_goal_before_work: { value: false, elicited: true } },
+    timeSpentMs: 300_000,
+    tokenBudget: 10_000,
+    executionBudgetMs: 60_000,
+    now: new Date(1_700_000_400_000).toISOString(),
+  });
+  assert(
+    missed.warnings.some((warning) => warning.includes("del_required_facts")),
+    "a missing field is warned by key",
+  );
+  equal(
+    missed.promptFieldResults.find((field) => field.key === "conv_final_check")?.score,
+    null,
+    "a missing verdict is never silently scored",
+  );
+}
+
+function recordedAgentRunner(): ConversationAgentRunner {
+  return async ({ turnIndex }) => {
+    const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === "sales-northwind-client-brief");
+    const agentOutput = replay?.turns[turnIndex] ?? `Recorded reply ${turnIndex + 1}`;
+    return {
+      agentOutput,
+      tokens: { input: 40, output: 20, total: 60 },
+      agentDurationMs: 100,
+      model: "deepseek-flash",
+    };
+  };
+}
+
+function recordedJudgeRun(
+  fixtureResponse: NonNullable<ReturnType<typeof loadConversationAssessmentFixtures>[number]["response"]>,
+): NonNullable<ValidationRunOptions["conversationJudgeRunner"]> {
+  return async () => ({ response: fixtureResponse, warnings: [], wallMs: 1, stderr: "" });
+}
+
+function certificationFixture(): NonNullable<ReturnType<typeof loadConversationAssessmentFixtures>[number]["response"]> {
+  const fixture = loadConversationAssessmentFixtures().find((entry) => entry.questionKey === "sales-northwind-client-brief");
+  if (!fixture?.response) throw new Error("The committed reference-replay fixture is missing.");
+  return fixture.response;
+}
+
+async function testCertificate(organizationId: number, question: QuestionRecord): Promise<void> {
+  console.log("Conversation execution certificate (ADR-0036, #60)");
+  const replay = recordedAgentRunner();
+
+  // A passing certificate: every field judged, every required field elicited,
+  // the Reference Score recorded, never a threshold.
+  const passing = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun(certificationFixture()),
+  });
+  assert(passing.passed, "a reference replay that elicits every required field passes");
+  equal(passing.error, null, "a passing certificate carries no error");
+  const assessment = passing.results.find((result) => result.testCaseId === "reference-assessment");
+  assert(assessment !== undefined, "the certificate stores a Reference Conversation assessment case");
+  equal(assessment?.passed, true, "the assessment case passes");
+  equal(assessment?.judge?.modelId, conversationJudgeIdentity().modelId, "the judge identity is recorded with the certificate");
+  equal(assessment?.judge?.protocolVersion, 3, "the judge protocol version is recorded");
+  equal(assessment?.referenceScore, 100, "the Reference Score is recorded");
+  equal(assessment?.fields.length, 5, "the judge's output field judgements are stored");
+  equal(assessment?.promptFields.length, 8, "the judge's prompt field judgements are stored");
+  assert(
+    (assessment?.promptFields ?? []).every((field) => field.elicited === true),
+    "the reference elicits every required prompt field",
+  );
+  // The Reference Score is a recorded baseline, never a Ready threshold: a low
+  // score still passes as long as execution and elicitation hold.
+  const lowScore = certificationFixture();
+  const lowFields: NonNullable<typeof lowScore.fields> = {};
+  for (const [key, verdict] of Object.entries(lowScore.fields ?? {})) {
+    lowFields[key] = {
+      ...verdict,
+      value: verdict.value === true ? false : 0,
+    };
+  }
+  const low = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun({ ...lowScore, fields: lowFields }),
+  });
+  assert(low.passed, "a low Reference Score does not gate Ready");
+  assert(
+    (low.results.find((result) => result.testCaseId === "reference-assessment")?.referenceScore ?? 100) < 100,
+    "the low Reference Score is still recorded",
+  );
+
+  // A required field the reference never elicits is a named Not-Ready reason.
+  const unelicited = certificationFixture();
+  const blockedFields: NonNullable<typeof unelicited.fields> = {};
+  for (const [key, verdict] of Object.entries(unelicited.fields ?? {})) {
+    blockedFields[key] = key === "conv_corrects_error"
+      ? { value: false, elicited: false, elicitReason: "The reference never corrects an error." }
+      : verdict;
+  }
+  const rejected = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun({ ...unelicited, fields: blockedFields }),
+  });
+  assert(!rejected.passed, "a required field the reference does not elicit fails the certificate");
+  assert(
+    (rejected.error ?? "").includes("does not elicit required field") &&
+      (rejected.error ?? "").includes("Corrects a planted error"),
+    "the failure names the required field it could not elicit",
+  );
+
+  // A missing judgement fails the certificate per field, never silently scored.
+  const missing = certificationFixture();
+  const missingFields: NonNullable<typeof missing.fields> = { ...missing.fields };
+  delete missingFields.conv_audience;
+  const incomplete = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun({ ...missing, fields: missingFields }),
+  });
+  assert(!incomplete.passed, "a missing field judgement fails the certificate");
+  assert(
+    (incomplete.error ?? "").includes("No judgement returned") &&
+      (incomplete.error ?? "").includes("Defines the audience"),
+    "the failure names the field with no judgement",
+  );
+
+  // The judge identity is inside the fingerprint: changing the judge Model
+  // re-baselines the material hash and returns the Question to Not Ready with a
+  // revalidation reason.
+  const previous = process.env.JUDGE_MODEL;
+  const baselineHash = question.material?.materialHash ?? "";
+  try {
+    process.env.JUDGE_MODEL = "deepseek-chat";
+    const { getQuestionByKey: reloadQuestion } = await import("../src/lib/repository");
+    const reloaded = await reloadQuestion(organizationId, question.key);
+    if (!reloaded) throw new Error("The seeded Conversation Question disappeared.");
+    assert(reloaded.material?.materialHash !== baselineHash, "changing the judge Model re-baselines the material hash");
+    const latest = await getLatestValidation(organizationId, reloaded.id);
+    const readiness = checkReadiness(reloaded, latest);
+    equal(readiness.status, "not_ready", "a shared-judge change returns the Question to Not Ready");
+    assert(
+      readiness.reason.includes("Conversation judge changed"),
+      "the Not-Ready reason names the Conversation judge change",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.JUDGE_MODEL;
+    else process.env.JUDGE_MODEL = previous;
+  }
+}
+
+function testCalibrationArithmetic(): void {
+  console.log("calibration tooling (ADR-0036, #62)");
+  const agreements = fieldAgreementAcrossPasses([
+    {
+      conv_goal_before_work: { value: true, elicited: true },
+      conv_iterates: { value: 2, elicited: true },
+    },
+    {
+      conv_goal_before_work: { value: true, elicited: true },
+      conv_iterates: { value: 1, elicited: true },
+    },
+    {
+      conv_goal_before_work: { value: false, elicited: true },
+      conv_iterates: { value: 2, elicited: true },
+    },
+  ]);
+  equal(
+    agreements.find((entry) => entry.fieldKey === "conv_goal_before_work")?.agreement,
+    0.67,
+    "judge self-agreement is the share of passes matching the majority",
+  );
+  equal(
+    agreements.find((entry) => entry.fieldKey === "conv_iterates")?.finalValue,
+    2,
+    "a counted field's majority value is the median",
+  );
+  equal(
+    cohensKappa([1, 1, 1, 1, 1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]),
+    1,
+    "identical raters produce κ = 1",
+  );
+  // po = 3/4, pA = 1/2, pB = 1/4 → pe = 1/2, κ = 1/2.
+  equal(cohensKappa([1, 1, 0, 0], [1, 0, 0, 0]), 0.5, "Cohen's κ is computed from two raters' binary labels");
+  equal(cohensKappa([1], [1]), null, "κ is not over-read from a tiny sample");
+  equal(cohensKappa([1, 1, 1], [1, 1, 1]), null, "κ is not over-read when a rater has no variance");
+  equal(calibrationDecision(KAPPA_THRESHOLD), "keep", "κ at the bar keeps the field");
+  equal(calibrationDecision(0.5), "rewrite", "κ below the bar rewrites the field");
+  equal(calibrationDecision(0.2), "drop", "low κ drops the field");
+  const csv = worksheetCsv([
+    {
+      attemptId: 1,
+      employeeName: 'Rater, "one"',
+      questionKey: "q",
+      fieldKey: "conv_goal_before_work",
+      fieldLabel: "Goal",
+      dimension: "prompt",
+      kind: "boolean",
+      judgeValue: "true",
+      judgeElicited: true,
+      rater1: "",
+      rater2: "",
+      kappa: null,
+      decision: null,
+    },
+  ]);
+  assert(csv.includes('"Rater, ""one"""'), "the worksheet CSV escapes commas and quotes");
+  assert(csv.split("\n")[0].startsWith("attemptId,employee,questionKey"), "the worksheet has a header row");
+}
+
+async function partB(): Promise<void> {
+  console.log("\nConversation scoring path (real Postgres)");
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Assessment test against database "${databaseName}"`);
+  await runMigrations();
+  const summary = await seedDemoData();
+  const organizationId = summary.organization.id;
+  const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
+  if (!question) throw new Error("The seeded Conversation Question is missing.");
+  assert(question.fields.length === 13, "the seeded Question resolves the 13 enabled instrument fields");
+  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  await testCertificate(organizationId, question);
+
+  const clock = scriptedClock(Date.now());
+  const captured: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      captured.push(data);
+    },
+  };
+
+  // 1. Finish creates a `scoring` Attempt and enqueues v3 in the transaction.
+  const first = await finishConversationSession({
+    organizationId,
+    questionKey: question.key,
+    employeeId: employees[0].id,
+    clock,
+    dispatcher,
+  });
+  const finished = await getSession(organizationId, first.sessionId, { clock: clock.clock });
+  assert(finished.attempt?.status === "scoring", "finishing an instrumented Conversation creates a scoring Attempt");
+  assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
+  assert(finished.result === null, "no score is fabricated before the judge lands");
+  assert(captured.length === 1, "exactly one v3 judge job is dispatched");
+  const request = captured[0].request as ConversationJudgeRequest;
+  equal(request.protocolVersion, 3, "the dispatched job speaks protocol v3");
+  equal(request.activePath.length, 2, "the payload carries the Active Path");
+  equal(request.configuration.fields.length, 13, "the payload carries every configured field");
+  assert(request.activePath.every((turn) => turn.examineeInput.includes("renewal brief")), "the payload carries examinee inputs");
+  assert(request.submission.text.startsWith("Northwind renewal brief"), "the payload carries the declared Submission");
+  assert(
+    captured[0].metadata.sessionId === first.sessionId && typeof captured[0].metadata.attemptId === "number",
+    "the job is keyed by the Session and Attempt",
+  );
+
+  // 2. The v3 verdicts score the Attempt through the existing math.
+  await beginJudging(captured[0].metadata, { clock: clock.clock });
+  clock.advance(20_000);
+  const judged = await applyJudgeOutcome(captured[0].metadata, judgeRunFor(request), { clock: clock.clock });
+  assert(judged?.attempt?.status === "scored", "applying the v3 judge scores the Attempt");
+  assert(judged?.judgeStatus === "completed", "the Session completes judging");
+  const judgedResult = judged?.result ?? null;
+  assert(judgedResult?.type === "conversation", "the stored result is a Conversation result");
+  assert(typeof judgedResult?.weightedTotal === "number", "the Attempt carries a Weighted Total");
+  assert(judgedResult?.band !== null && judgedResult?.band !== undefined, "the Attempt carries a Proficiency Band");
+  const storedPrompt = judgedResult?.promptFieldResults ?? [];
+  assert(
+    storedPrompt.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),
+    "per-field evidence keeps its Turn anchor and verbatim quote",
+  );
+  const eventsAfterJudge = await getSessionEvents(organizationId, first.sessionId);
+  assert(eventsAfterJudge.some((event) => event.kind === "judging_started"), "judging_started is recorded");
+  assert(eventsAfterJudge.some((event) => event.kind === "judging_completed"), "judging_completed is recorded");
+
+  // 3. Judge usage is attributed to the v3 judge Model.
+  const judgeUsage = await getDb()
+    .select()
+    .from(usageRecords)
+    .where(and(eq(usageRecords.organizationId, organizationId), eq(usageRecords.sessionId, first.sessionId), eq(usageRecords.activity, "judge")));
+  equal(judgeUsage.length, 1, "one judge usage row is recorded on completion");
+  equal(judgeUsage[0]?.modelId, conversationJudgeUsageModelId(), "judge usage is attributed to the v3 judge Model");
+  equal(judgeUsage[0]?.tokensTotal, 520, "judge token usage is stored");
+
+  // 4. A duplicate/replayed application never double-scores.
+  const eventsBeforeReplay = (await getSessionEvents(organizationId, first.sessionId)).length;
+  const replayed = await applyJudgeOutcome(captured[0].metadata, judgeRunFor(request), { clock: clock.clock });
+  equal(replayed?.attempt?.weightedTotal, judgedResult?.weightedTotal, "a replayed job keeps the stored score");
+  equal(
+    (await getSessionEvents(organizationId, first.sessionId)).length,
+    eventsBeforeReplay,
+    "a replayed job appends no events",
+  );
+
+  // 4b. The EvaluationResult read model carries the per-field evidence and judge
+  // identity the Evidence Plate prints.
+  const evidenceAfterJudge = await getSessionEvidence(organizationId, first.sessionId);
+  assert(evidenceAfterJudge.result?.type === "conversation", "the Evidence Plate read model exposes the scored result");
+  assert(
+    (evidenceAfterJudge.result?.promptFieldResults ?? []).some(
+      (field) => field.turnId !== undefined && (field.quote ?? "").length > 0,
+    ),
+    "the read model keeps each prompt field's Turn anchor and quote",
+  );
+  equal(
+    evidenceAfterJudge.result?.judge?.modelId,
+    conversationJudgeUsageModelId(),
+    "the read model records the judge identity",
+  );
+
+  // 4c. A scored Conversation joins the dashboard analytics while a no-instrument
+  // Attempt stays not assessed (ADR-0036, #61).
+  const dashboard = await buildDashboard(organizationId, "sales");
+  const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === question.key);
+  equal(conversationUsage?.scoredAttempts, 1, "the dashboard counts the scored Conversation Attempt");
+  equal(conversationUsage?.awaitingAttempts, 8, "the pre-instrument Attempts stay not assessed");
+  assert(
+    dashboard.finalScores.some((row) => row.questionKey === question.key && row.scoredAttemptCount === 1),
+    "the dashboard derives a Final Score row for the scored Conversation",
+  );
+  // The sales Function: 20 scored Open-Ended Attempts + this scored Conversation.
+  assert(
+    dashboard.kpis.attempts >= 21,
+    "the scored Conversation joins the dashboard's analysed Attempt count",
+  );
+
+  // 5. The G3 projection rebuild restores the rubric snapshot and field judgements.
+  const beforeRebuild = await getSessionProjectionSnapshot(organizationId, first.sessionId);
+  await rebuildSessionProjections(organizationId, first.sessionId);
+  equal(await getSessionProjectionSnapshot(organizationId, first.sessionId), beforeRebuild, "the scored Conversation rebuilds byte-identically from its Event log");
+
+  // 6. A terminal judge failure records `failed` and no score.
+  const failing = await finishConversationSession({
+    organizationId,
+    questionKey: question.key,
+    employeeId: employees[1].id,
+    clock,
+    dispatcher,
+  });
+  const failingJob = captured[captured.length - 1];
+  if (!failingJob) throw new Error("The failing Session dispatched no judge job.");
+  await applyJudgeFailure(failingJob.metadata, new Error("judge model unavailable"), { clock: clock.clock });
+  const failed = await getSession(organizationId, failing.sessionId, { clock: clock.clock });
+  equal(failed.attempt?.status, "failed", "a terminal judge failure moves the Attempt to failed");
+  assert(failed.attempt?.error?.includes("judge model unavailable") === true, "the failure records its error");
+  equal(failed.result, null, "a failed Attempt has no fabricated score");
+  equal(failed.judgeStatus, "failed", "the Session records the terminal failure");
+
+  // 7. The stale sweep fails a Session whose job was lost.
+  const lost = await finishConversationSession({
+    organizationId,
+    questionKey: question.key,
+    employeeId: employees[2].id,
+    clock,
+    dispatcher,
+  });
+  clock.advance(120_000);
+  const swept = await sweepStaleJudging(1_000, { clock: clock.clock });
+  assert(swept >= 1, "the stale judging sweep finds the lost Conversation job");
+  const sweptState = await getSession(organizationId, lost.sessionId, { clock: clock.clock });
+  equal(sweptState.attempt?.status, "failed", "the sweep records a terminal failure");
+  equal(sweptState.result, null, "the swept Attempt has no fabricated score");
+
+  // 8. A Preview Session is never scored and never enqueues a judge job.
+  const jobsBeforePreview = captured.length;
+  const previewOptions = {
+    clock: clock.clock,
+    conversationAgentRunner: conversationAgentRunnerFixture(),
+    judgeDispatcher: dispatcher,
+  };
+  const preview = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "preview" },
+    previewOptions,
+  );
+  clock.advance(60_000);
+  await submitTurn(organizationId, preview.id, { examineeInput: "A preview turn", clientRequestId: "preview-1" }, previewOptions);
+  clock.advance(10_000);
+  await updateSubmission(organizationId, preview.id, { text: "A preview submission." }, previewOptions);
+  await finishSession(organizationId, preview.id, previewOptions);
+  const previewState = await getSession(organizationId, preview.id, { clock: clock.clock });
+  equal(previewState.attempt, null, "a Preview Session creates no Attempt");
+  equal(captured.length, jobsBeforePreview, "a Preview Session enqueues no judge job");
+  equal(previewState.result, null, "a Preview Session is never scored");
+
+  // 9. Dispatch failure rolls the finish back: no Attempt, no job, Session active.
+  let failDispatch = true;
+  const throwingDispatcher: JudgeDispatcher = {
+    async enqueue() {
+      if (failDispatch) throw new Error("queue unavailable");
+    },
+  };
+  const rollbackClock = scriptedClock(Date.now());
+  const rollbackSession = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: employees[3].id },
+    { clock: rollbackClock.clock, conversationAgentRunner: conversationAgentRunnerFixture(), judgeDispatcher: throwingDispatcher },
+  );
+  rollbackClock.advance(60_000);
+  await submitTurn(
+    organizationId,
+    rollbackSession.id,
+    { examineeInput: "Please check the seat count.", clientRequestId: "rollback-1" },
+    { clock: rollbackClock.clock, conversationAgentRunner: conversationAgentRunnerFixture(), judgeDispatcher: throwingDispatcher },
+  );
+  rollbackClock.advance(10_000);
+  await updateSubmission(
+    organizationId,
+    rollbackSession.id,
+    { text: "Rollback submission." },
+    { clock: rollbackClock.clock, conversationAgentRunner: conversationAgentRunnerFixture(), judgeDispatcher: throwingDispatcher },
+  );
+  let dispatchError = "";
+  try {
+    await finishSession(organizationId, rollbackSession.id, {
+      clock: rollbackClock.clock,
+      conversationAgentRunner: conversationAgentRunnerFixture(),
+      judgeDispatcher: throwingDispatcher,
+    });
+  } catch (error) {
+    dispatchError = (error as Error).message;
+  }
+  assert(dispatchError.includes("queue unavailable"), "a dispatch failure surfaces from the finish");
+  const rolledBack = await getSession(organizationId, rollbackSession.id, { clock: rollbackClock.clock });
+  equal(rolledBack.status, "active", "a dispatch failure leaves the Session active");
+  equal(rolledBack.attempt, null, "a dispatch failure leaves no Attempt");
+  equal(rolledBack.judgeStatus, null, "a dispatch failure leaves no pending judge state");
+  void failDispatch;
+}
+

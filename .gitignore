@@ -48,3 +48,6 @@ __pycache__/
 **/.impeccable/live/annotations/
 **/.impeccable/live/cache/
 **/.impeccable/live/*.png
+
+# Generated calibration output (operator tooling)
+data/calibration/

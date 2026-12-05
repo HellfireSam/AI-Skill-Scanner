@@ -24,7 +24,7 @@
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type: branching Turn tree, active path, caps, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
-| Conversation assessment instrument (configuration-driven rubric, conversation protocol v3, certificate extension) | **Designed** — ADR-0036 and [conversation-scoring-rubric.md](./conversation-scoring-rubric.md); not built |
+| Conversation assessment instrument (configuration-driven rubric, conversation protocol v3, separate judge Model, certificate extension) | **Built (calibration pending)** — ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md), G11 `test:conversation-assessment` |
 | Per-Question Capabilities: typed, stored, hashed, snapshotted, admin-editable through the question API; branching gated | **Built** — #16; Config View capability controls with Conversation authoring (#20) |
 | Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; replay expectations stored on the certificate; admin preview of not-ready Conversations | **Built** — #16, #20 (ADR-0022) |
 | Conversation chat surface: pure transcript reducer, composer, edit/regenerate controls, timer, Standard-harness stamp, guardrail limit messages | **Built** — #17 |
@@ -108,7 +108,7 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 5. **Finish**: explicit finish (Submission required for Conversation: text or at least one file) or automatic on the time limit (`expired`).
    - Finished examinee Session with at least one real Turn → **Attempt**. Expired with zero Turns → `abandoned`, no Attempt.
    - Finished preview Session → persisted, flagged, never an Attempt.
-6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot and stops.
+6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot when the pinned instrument has no rubric fields; with rubric fields it creates a `scoring` Attempt, enqueues the protocol v3 judge in the same transaction, and stores the field evidence, Weighted Total and Band when the result lands (ADR-0036).
 7. **Abandoned**: a Session left active past its window becomes `abandoned`; no Attempt; does not consume an attempt under the Attempt Policy.
 
 ## 5. Event log
@@ -150,7 +150,7 @@ or a judge request and never needs a database handle. The streaming form
 |---|---|
 | `multiple_choice` | One Turn, deterministic answer-key scoring, no model call, synchronous result. |
 | `open_ended` | One Turn; the examinee's prompt is the system prompt (parity with today); agent runs through the engine; judging is asynchronous through the queue; Repeat Count applies. |
-| `conversation` | N Turns, branching, tools and skills per capabilities, Submission; unscored in MVP; `finalize` stores evidence and stops. |
+| `conversation` | N Turns, branching, tools and skills per capabilities, Submission; `finalize` stores the evidence and, when the pinned instrument has rubric fields, dispatches the async v3 judge. |
 
 `evaluateQuestion` and the `/api/evaluate` route are deleted; a strategy registry resolves the type. The 39 scoring and 16 question-input unit tests remain the functional baseline, extended by engine, API and e2e tests.
 
@@ -176,7 +176,7 @@ One provider-specific component, a thin adapter over the OpenAI-compatible chat-
 5. runs the tool loop with a maximum step count;
 6. applies retries, timeouts and rate-limit handling, logging each failure.
 
-Configuration comes from the declarative Provider/Model catalog (ADR-0030): the default deployment declares one OpenAI-compatible DeepSeek Provider and the approved Models, each with declared vision/tools/reasoning capabilities, a context window and per-token pricing. The catalog resolves a Model id to its Provider connection (base URL, credential from the named environment variable, optional attribution headers) through one function shared by the Agent Under Test, the judge path and the fixture generator. An OpenRouter-compatible Provider is configuration alone — a base URL and optional attribution headers — proven by a stub second Provider in the provider contract tests; no routing or fallback is introduced. The Model a Question's Harness Profile selects must support that Question's Capabilities (Images In needs vision, Files Out/Skills need tools). Separating the judge model for Open-Ended v2 remains a documented post-pilot improvement because it re-baselines every validation; Phase 6 separates the judge Model for Conversation protocol v3 only (spec #55). A local OpenAI-compatible endpoint (vLLM/Ollama) is a catalog entry.
+Configuration comes from the declarative Provider/Model catalog (ADR-0030): the default deployment declares one OpenAI-compatible DeepSeek Provider and the approved Models, each with declared vision/tools/reasoning capabilities, a context window and per-token pricing. The catalog resolves a Model id to its Provider connection (base URL, credential from the named environment variable, optional attribution headers) through one function shared by the Agent Under Test, the judge path and the fixture generator. An OpenRouter-compatible Provider is configuration alone — a base URL and optional attribution headers — proven by a stub second Provider in the provider contract tests; no routing or fallback is introduced. The Model a Question's Harness Profile selects must support that Question's Capabilities (Images In needs vision, Files Out/Skills need tools). Separating the judge model for Open-Ended v2 remains a documented post-pilot improvement because it re-baselines every validation; Conversation protocol v3 resolves its own `JUDGE_MODEL` through the catalog (boot-validated, masked, cost-attributed), so an instrumented Conversation is not self-graded while v2 and its stored certificates stay untouched. A local OpenAI-compatible endpoint (vLLM/Ollama) is a catalog entry.
 
 ## 9. Judging worker and Repeat Count
 
@@ -190,7 +190,7 @@ Configuration comes from the declarative Provider/Model catalog (ADR-0030): the 
 
 Preserved for existing types: five Scoring Dimensions with per-type applicability, admin-editable weights summing to 100, `fieldScore` semantics, weight renormalisation over surviving dimensions, the Weighted Total formula, Proficiency Bands (60/80), and the multi-select negative-marking rule. These are frozen by a fixture-parity gate; see the plan.
 
-Conversation Questions are **not scored in the pilot**: no Dimension Scores, no Weighted Total, no Proficiency Band, excluded from band analytics, shown as "awaiting assessment". The pilot dashboard counts them separately from scored Attempts and never lets them enter a score distribution, band histogram or dimension average (#23). **The assessment framework is designed but not built (ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md)):** it scores from the Event log the declared Submission under Output Scoring and the Active-Path Turn inputs under Prompt Scoring, reuses the three computed dimensions, and judges through conversation protocol v3 — so there is no new Scoring Dimension, no new Attempt column or status, and no schema migration beyond two nullable `rubric_fields` authoring columns. Displaced Turns stay evidence and are not judged; a Question with no rubric fields keeps the awaiting-assessment behaviour.
+Conversation Questions are scored by the **assessment instrument** (ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md)): the declared Submission under the Deliverable (`output`) dimension, the Active-Path Turn inputs under the Conversation (`prompt`) dimension, and the three computed dimensions, judged asynchronously through conversation protocol v3 by a separate judge Model. There is no new Scoring Dimension, Attempt column or Attempt status: the Attempt is created in `scoring`, moves to `scored` when the result lands (or `failed` on a terminal error — never a fabricated score), and the stored `EvaluationResult` carries per-field evidence with Turn anchors/quotes and the judge identity. A Question with no rubric fields keeps the older behaviour: an unscored evidence Attempt shown as **Not assessed**, excluded from score distributions; the pilot dashboard counts scored and not-assessed Conversation Attempts separately (#23, #61). Displaced Turns stay evidence and are not judged.
 
 Attempt Policy produces the **Final Score** for dashboard aggregation: the per-question rule (`first | latest | highest | average`, default `highest`) applied across an employee's Attempts. The policy is admin-editable and excluded from the config hash; only finished Attempts count against `maxAttempts` (opening or abandoning a Session consumes nothing, an unscored Conversation Attempt does count), and a start beyond the limit is rejected with `409 ATTEMPT_LIMIT_REACHED`. Stored Attempt scores are never rewritten; the Final Score is a derived view and the policy in force is snapshotted on each Attempt (ADR-0023).
 
@@ -257,7 +257,7 @@ An admin's Preview Run is a real Session with `origin = preview`: stored, flagge
 
 ## 19. Out of scope and deferred
 
-- Conversation assessment framework (configuration-driven rubric, conversation protocol v3, certificate extension, calibration gate) — designed in ADR-0036 and [conversation-scoring-rubric.md](./conversation-scoring-rubric.md); not built, event-log contract frozen now.
+- Conversation assessment calibration (two-rater κ ≥ 0.6 study on the first real pilot's Attempts; the instrument ships labelled not calibrated) — designed in ADR-0036 and [conversation-scoring-rubric.md](./conversation-scoring-rubric.md); the instrument itself is built.
 - Arbitrary code execution sandbox and files generated by code — deferred (ADR-0016).
 - Gateway budget enforcement and retention/deletion — later (retention is a Phase 5 exit condition under ADR-0018; a gateway is not built).
 - Test/cohort entity, per-customer deployments, SSO, data residency, per-Organization retention controls — post-pilot.

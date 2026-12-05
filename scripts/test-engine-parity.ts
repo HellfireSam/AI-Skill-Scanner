@@ -42,6 +42,7 @@ import {
   verifyEventChain,
 } from "../src/lib/engine";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine";
+import type { JudgeWorkerRequest } from "../src/lib/judge/protocol";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
 import { allFieldsFullMarks } from "../src/lib/scoring";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -253,10 +254,10 @@ async function main(): Promise<void> {
     assert(finished.attempt?.status === "scoring", `${label}: finish creates a scoring Attempt`);
     assert(finished.result === null, `${label}: no result is fabricated while scoring`);
     assert(captured.length === 1, `${label}: the judge job is dispatched exactly once`);
-    assert(captured[0]?.request.agentOutputs.length === callLog.count, `${label}: every run is judged`);
+    assert((captured[0]?.request as JudgeWorkerRequest).agentOutputs.length === callLog.count, `${label}: every run is judged`);
 
     await beginJudging(captured[0].metadata, { clock: laterClock });
-    const judgedState = await applyJudgeOutcome(captured[0].metadata, recordedJudgeRun(fixture, captured[0].request.agentOutputs), {
+    const judgedState = await applyJudgeOutcome(captured[0].metadata, recordedJudgeRun(fixture, (captured[0].request as JudgeWorkerRequest).agentOutputs), {
       clock: laterClock,
     });
     assert(judgedState?.judgeStatus === "completed", `${label}: judging completes the Attempt`);
@@ -320,7 +321,7 @@ async function main(): Promise<void> {
   await beginJudging(previewCaptured[0].metadata, { clock: laterClock });
   await applyJudgeOutcome(
     previewCaptured[0].metadata,
-    recordedJudgeRun(previewFixture, previewCaptured[0].request.agentOutputs),
+    recordedJudgeRun(previewFixture, (previewCaptured[0].request as JudgeWorkerRequest).agentOutputs),
     { clock: laterClock },
   );
   const previewState = await getSession(organizationId, preview.id);

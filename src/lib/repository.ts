@@ -914,6 +914,13 @@ export interface QuestionWriteOptions {
   actor?: ConfigurationActor;
   /** Rollback appends a version even when the restored instrument is identical. */
   forceVersion?: boolean;
+  /**
+   * Seed-only: create the pre-instrument version of a Conversation Question with
+   * no default rubric fields. The demo needs the historical configuration version
+   * so its pre-instrument Attempts stay unscored (no backfill, ADR-0036); the
+   * instrument is authored as the next version after those Attempts exist.
+   */
+  skipConversationInstrument?: boolean;
 }
 
 /**
@@ -1004,7 +1011,7 @@ export async function createQuestion(
   // catalogue is data; an explicit field list (the seed, a rollback) wins.
   let fields = input.fields;
   let dimensionWeights = input.dimensionWeights;
-  if (input.type === "conversation" && fields.length === 0) {
+  if (input.type === "conversation" && fields.length === 0 && options.skipConversationInstrument !== true) {
     const defaults = conversationInstrumentDefaults();
     fields = defaults.fields;
     const suppliedTotal = Object.values(dimensionWeights).reduce((sum, value) => sum + (Number(value) || 0), 0);

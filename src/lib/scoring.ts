@@ -153,10 +153,11 @@ export function dimensionEntry(
   weight: number,
   score: number | null,
   basis: string,
+  label: string = DIMENSION_LABELS[dimension],
 ): DimensionScore {
   return {
     dimension,
-    label: DIMENSION_LABELS[dimension],
+    label,
     score,
     weight,
     applicable: score !== null && weight > 0,

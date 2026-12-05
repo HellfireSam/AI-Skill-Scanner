@@ -6,6 +6,7 @@ import { listEvidenceSessions } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark, formatScore } from "@/components/ui";
+import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Employee home" };
@@ -102,7 +103,7 @@ export default async function EmployeePage() {
                             {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                             {row.awaitingAssessment > 0 ? (
                               <Stamp tone="pending">
-                                {row.awaitingAssessment} awaiting assessment
+                                {row.awaitingAssessment} not assessed
                               </Stamp>
                             ) : null}
                           </span>
@@ -126,7 +127,7 @@ export default async function EmployeePage() {
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
-                              Awaiting assessment
+                              Not assessed
                             </span>
                           ) : (
                             <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">—</span>
@@ -174,7 +175,7 @@ export default async function EmployeePage() {
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
-                              Awaiting assessment
+                              Not assessed
                             </span>
                           ) : null}
                         </div>
@@ -197,7 +198,7 @@ export default async function EmployeePage() {
                       {row.activeSessionId !== null ? <Stamp tone="pending">In progress</Stamp> : null}
                       {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                       {!row.canStart && row.activeSessionId === null ? <span>Limit reached</span> : null}
-                      {row.awaitingAssessment > 0 ? <span>{row.awaitingAssessment} awaiting assessment</span> : null}
+                      {row.awaitingAssessment > 0 ? <span>{row.awaitingAssessment} not assessed</span> : null}
                     </div>
                   </div>
                 ))}
@@ -219,7 +220,7 @@ export default async function EmployeePage() {
               <SectionHeading
                 figure="Table 02"
                 title="Your Attempts"
-                subtitle="Every finished Attempt, read-only. A Conversation Attempt is stored unscored and printed as awaiting assessment rather than given a fabricated score."
+                subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score."
               />
               <Stamp tone="neutral">{evidenceRows.length} recorded</Stamp>
             </div>
@@ -253,11 +254,18 @@ export default async function EmployeePage() {
                         </td>
                         <td className="hidden sm:table-cell">
                           {row.attemptStatus === "unscored" ? (
-                            <Stamp tone="pending">Awaiting assessment</Stamp>
+                            <Stamp tone="pending">Not assessed</Stamp>
+                          ) : row.attemptStatus === "scoring" ? (
+                            <Stamp tone="pending">Scoring</Stamp>
+                          ) : row.attemptStatus === "failed" ? (
+                            <Stamp tone="danger">Judging failed</Stamp>
                           ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                             <span className="inline-flex flex-wrap items-center gap-2">
                               <span className="num font-medium">{formatScore(row.resultScore)}</span>
                               <BandStamp band={bandOf(row.resultScore)} />
+                              {row.type === "conversation" ? (
+                                <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
+                              ) : null}
                             </span>
                           ) : (
                             <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
@@ -303,13 +311,14 @@ export default async function EmployeePage() {
                   rate limit is hit, the Session says what happened and what to do instead of failing silently.
                 </p>
                 <p>
-                  <span className="font-medium text-graphite">Conversations are awaiting assessment.</span> The pilots
-                  stores the full evidence contract but does not score Conversations yet, so no band is shown.
+                  <span className="font-medium text-graphite">Conversations are assessed behind a label.</span> An
+                  instrumented Conversation is judged asynchronously and scored with its field evidence attached; the
+                  label says the instrument is not calibrated yet. A Conversation with no instrument stays not assessed.
                 </p>
               </div>
               <div className="plate-foot">
                 <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
-                  {awaiting > 0 ? `${awaiting} conversation attempt${awaiting === 1 ? "" : "s"} awaiting assessment` : "Evidence is frozen at finish"}
+                  {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Evidence is frozen at finish"}
                 </span>
               </div>
             </section>

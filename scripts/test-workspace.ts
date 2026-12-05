@@ -21,7 +21,7 @@
  *   listed as resume-only, so revalidation or a deployment cannot strand work,
  *   while a brand-new start stays gated by Ready;
  * - a Conversation Session survives a reload (resume), an expired Conversation
- *   with Turns and a Submission becomes an awaiting-assessment Attempt with no
+ *   with Turns and a Submission becomes a scoring Attempt with no
  *   fabricated score, and an expired Session with no Turns is abandoned without
  *   consuming an attempt.
  *
@@ -32,6 +32,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -360,14 +361,18 @@ async function main(): Promise<void> {
   const expired = await getSession(organizationId, conversation.id, { clock: conversationClock.clock });
   equal(expired.status, "expired", "a Conversation past its time limit expires on read");
   assert(expired.attempt !== null, "an expired Conversation with Turns and a Submission becomes an Attempt");
-  equal(expired.attempt?.status, "unscored", "the expired Conversation Attempt is awaiting assessment");
+  equal(expired.attempt?.status, "scoring", "the expired instrumented Conversation Attempt is created in scoring");
   equal(expired.result, null, "no score is fabricated for a Conversation Attempt");
   const conversationWorkspace = await buildEmployeeWorkspace(conversationEmployee);
   const conversationRow = conversationWorkspace.readyQuestions.find((row) => row.questionKey === conversationQuestion.key);
   assert(conversationRow !== undefined, "the Conversation remains in the employee's workspace after finishing");
   equal(conversationRow?.attemptsUsed, 1, "the expired Conversation consumes one Attempt");
-  equal(conversationRow?.awaitingAssessment, 1, "the workspace counts the Conversation Attempt as awaiting assessment");
-  equal(conversationRow?.finalScore, null, "the workspace derives no Final Score for an unscored Conversation");
+  equal(
+    conversationRow?.awaitingAssessment,
+    0,
+    "an instrumented Conversation Attempt is scoring, not awaiting assessment",
+  );
+  equal(conversationRow?.finalScore, null, "the workspace derives no Final Score before the judge lands");
   equal(conversationRow?.activeSessionId, null, "the expired Session is no longer offered for resume");
 
   console.log("A reload between the Turn and Finish resumes to a completed Attempt");
@@ -493,7 +498,7 @@ async function main(): Promise<void> {
       },
     );
     equal(resumedFinish.status, "finished", "the paused Session can still be finished after revalidation started");
-    equal(resumedFinish.attempt?.status, "unscored", "finishing the paused Session stores the awaiting-assessment Attempt");
+    equal(resumedFinish.attempt?.status, "scoring", "finishing the paused Session creates the scoring Attempt");
   } finally {
     await updateQuestion(organizationId, conversationQuestion.key, { title: "Northwind renewal client brief" });
   }
@@ -548,5 +553,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    await closeQueueClient().catch(() => undefined);
     await closeDb();
   });

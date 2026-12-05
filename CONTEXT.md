@@ -22,6 +22,14 @@ _Avoid_: candidate, user, learner
 A member of an Organization who authors and monitors Questions; an admin never takes an assessment as an Employee.
 _Avoid_: superuser, owner, tenant admin
 
+**Examinee**:
+The person taking a Session: always an Employee in an examinee Session, or an Admin doing a Preview Run. _Examinee_ names the role in the interaction; _Employee_ names the Organization membership.
+_Avoid_: candidate, test taker, user
+
+**Operator**:
+The platform-side role that owns the deployment and the operator-owned surfaces (the operator console, the Platform record, the Provider/Model catalog). It is a power, not a customer-Organization Admin role.
+_Avoid_: platform admin, superuser, tenant admin
+
 **Invite**:
 A one-time, expiring credential an Admin creates for an Employee account. The platform sends no email; the Admin passes the link on out of band and the Employee exchanges it for a password.
 _Avoid_: invitation email, signup, magic link
@@ -80,22 +88,26 @@ An admin-authored Open-Ended Prompt scenario: its input material and the Referen
 _Avoid_: fixture, sample
 
 **Reference Answer**:
-The admin-authored, per-Test-Case answer replayed during Validation. It is a suggestive baseline, never shown to examinees and never required to score full marks.
-_Avoid_: golden answer, golden prompt, expected output
+The admin-authored, per-Test-Case answer replayed during Validation. It is a suggestive baseline, never shown to examinees and never required to score full marks. The legacy code name `goldenAnswer` refers to this value (the column and fixture names predate the vocabulary).
+_Avoid_: golden prompt, expected output
 
 **Reference Conversation**:
-The admin-authored ordered sequence of examinee Turn inputs and the Submission declared for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation.
-_Avoid_: golden script, golden conversation, test script
+The admin-authored ordered sequence of examinee Turn inputs and the Submission declared for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary).
+_Avoid_: golden conversation, test script
 
 **Desired Answer**:
 The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed.
-_Avoid_: golden answer, expected output
+_Avoid_: expected output
 
 **Rubric Field**:
 A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a kind, target, weight, dimension, an elicitation declaration and a source reference (ADR-0036).
 _Avoid_: metric, criterion, KPI
 
 ### Sessions and evidence
+
+**Session Engine**:
+The server-side component that owns Session lifecycle: it starts, accepts Turns, expires and finishes Sessions, appends the Event log with its projections in one transaction, and queues judging. It is the only writer of Sessions/Turns/Attempts, never a route handler.
+_Avoid_: runner, orchestrator, backend
 
 **Session**:
 One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against.
@@ -126,7 +138,7 @@ One examinee's finished Session of one Question, storing its Dimension Scores an
 _Avoid_: submission, record, run
 
 **Preview Run**:
-An admin's Session of a Question through the Examinee View. It is flagged as a preview and persisted, but never becomes an Attempt.
+An admin's Session of a Question through the Examinee View. It is flagged as a preview and persisted, but never becomes an Attempt. _Preview Run_ is the preferred term; _Preview Session_ names the persisted Session row it creates (the Session-model term, not a second concept).
 _Avoid_: test run, admin attempt
 
 **Evidence Plate**:
@@ -286,19 +298,19 @@ The proportion of repeated judge passes that return the same verdict for a Rubri
 _Avoid_: confidence score, certainty
 
 **Assessment**:
-The framework that scores a Conversation from its Session's Event log: the Submission under Output Scoring, the Active-Path Turn inputs under Prompt Scoring, and the three computed dimensions. Designed in ADR-0036; not built. Until it ships, Conversation Attempts are unscored and shown as awaiting assessment.
-_Avoid_: grading, review
+The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the declared Submission scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and the three computed dimensions, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
+_Avoid_: grading, review, scoring tab
 
-**Awaiting assessment**:
-The state of a finished Conversation Attempt that is deliberately unscored: an Attempt stored with its frozen evidence and counted, but never banded — either because the Question has no configured Conversation rubric, or because the Assessment framework has not shipped. Awaiting-assessment Attempts never enter score distributions, dimension averages or histograms.
-_Avoid_: pending score, ungraded, incomplete
+**Not assessed**:
+The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never banded, and its DB status stays `unscored` (the API contract does not change). Not-assessed Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Scoring** while the v3 judge runs, and as a failed result (never a zero) if judging fails.
+_Avoid_: awaiting assessment, pending score, ungraded, incomplete
 
 **Not elicited**:
 A Conversation Rubric Field's outcome when the task gave no occasion to perform the behaviour. It is recorded with the reason, excluded from the weighted aggregate, and is neither a zero nor a partial score.
 _Avoid_: absent, missed, untested
 
 **Instrument status**:
-The calibration state of a Conversation Question's rubric — draft, calibrating or calibrated — shown beside its scores so an uncalibrated instrument is not read as a certified assessment.
+The calibration state of a Conversation Question's rubric — draft, calibrating or calibrated — shown beside its scores so an uncalibrated instrument is not read as a certified assessment. It is a **documented label, not a computed state**: the phase ships `draft`/“Not calibrated — evidence attached”, and only a completed two-rater study record can advance it. Calibration is a claim-level gate (per-field Cohen's κ ≥ 0.6), never a Ready gate.
 _Avoid_: maturity, version
 
 ### Readiness and validation
@@ -322,11 +334,15 @@ The per-Function catalog of Questions in the Admin View, showing each Question's
 _Avoid_: question bank, question list
 
 **Admin View**:
-The Function-grouped dashboard, Question Log, per-Question Config View, read-only Question configuration register and read-only Platform record used by administrators.
+The Function-grouped dashboard, Question Log, People, per-Question Config View, read-only Question configuration register and read-only Platform record used by administrators.
 _Avoid_: back office
 
+**People**:
+The Admin View surface for Employee accounts: creating an Invite, assigning a Function and reading login status next to the Organization's employee directory.
+_Avoid_: employees tab, user management, HR directory
+
 **Config View**:
-The tabbed admin workbench for one Question: Question, Assessment, Agent and Validation, with the execution certificate in a fixed aside.
+The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the execution certificate in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields.
 _Avoid_: edit screen
 
 **Configuration Register**:
@@ -338,7 +354,7 @@ The read-only view of a deployment's operational settings — provider, approved
 _Avoid_: environment page, admin settings
 
 **Operator Console**:
-The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, Employees, evidence) stays available to the role.
+The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, evidence) stays available to the role.
 _Avoid_: admin panel, back office
 
 **Examinee View**:
@@ -346,5 +362,5 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Employee View**:
-The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. Until the Assessment framework ships (ADR-0036), Conversation Attempts appear as **awaiting assessment**, never as a score or band.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.
 _Avoid_: candidate view

@@ -1,4 +1,5 @@
 import { conversationInstrumentError, validateWeights } from "./scoring";
+import { conversationJudgeIdentity } from "./question-configuration";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
 import { availableMaterialIdentifiers } from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
@@ -206,6 +207,31 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       material,
       validation,
     };
+  }
+  // The Conversation certificate covers a judge identity (ADR-0036, #60): a
+  // change to the shared judge re-baselines honestly instead of silently
+  // retaining Ready. The identity is also folded into the material hash, so this
+  // check only exists to name the actual reason.
+  if (question.type === "conversation" && question.fields.length > 0) {
+    const recorded = validation.results.find((result) => result.judge !== undefined)?.judge;
+    const current = conversationJudgeIdentity();
+    if (!recorded) {
+      return {
+        status: "not_ready",
+        reason:
+          "Needs revalidation — this certificate has no Conversation judge identity recorded.",
+        material,
+        validation,
+      };
+    }
+    if (recorded.modelId !== current.modelId || recorded.protocolVersion !== current.protocolVersion) {
+      return {
+        status: "not_ready",
+        reason: `Needs revalidation — the Conversation judge changed (certificate ${recorded.modelId} v${recorded.protocolVersion}, current ${current.modelId} v${current.protocolVersion}).`,
+        material,
+        validation,
+      };
+    }
   }
   if (validation.materialHash !== material.materialHash) {
     return {

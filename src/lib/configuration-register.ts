@@ -21,7 +21,13 @@ import {
 } from "./repository";
 import { checkReadiness } from "./readiness";
 import { driftNote, referenceDrift, referenceScoreOfValidation, type ReferenceDrift } from "./validation-report";
-import type { HarnessProfile, QuestionRecord, QuestionType } from "./types";
+import {
+  CONVERSATION_INSTRUMENT_LABEL,
+  CONVERSATION_INSTRUMENT_STATUS,
+  type HarnessProfile,
+  type QuestionRecord,
+  type QuestionType,
+} from "./types";
 
 export interface ConfigurationRegisterFilters {
   /** Function slug; null/undefined means every Function. */
@@ -58,6 +64,19 @@ export interface ConfigurationRegisterRow {
   };
   /** Conversation only: Turns in the Reference Conversation (Conversations have no Test Cases). */
   referenceConversation: { turnCount: number } | null;
+  /**
+   * Conversation only: the assessment instrument's authoring state and status
+   * label (ADR-0036). A Question with no fields keeps the pilot's unscored
+   * behaviour, so `instrumented` is false and no score will ever appear.
+   */
+  instrument: {
+    instrumented: boolean;
+    status: string;
+    label: string;
+    fieldCount: number;
+    requiredCount: number;
+    conditionalCount: number;
+  } | null;
   certificate: {
     /** Lifecycle of the latest run of any status (`queued`/`running`/`passed`/`failed`). */
     status: string | null;
@@ -194,6 +213,17 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
     referenceConversation: agent?.referenceTurnCount
       ? { turnCount: agent.referenceTurnCount }
       : null,
+    instrument:
+      question.type === "conversation"
+        ? {
+            instrumented: question.fields.length > 0,
+            status: CONVERSATION_INSTRUMENT_STATUS,
+            label: CONVERSATION_INSTRUMENT_LABEL,
+            fieldCount: question.fields.length,
+            requiredCount: question.fields.filter((field) => field.elicitation === "required").length,
+            conditionalCount: question.fields.filter((field) => field.elicitation === "conditional").length,
+          }
+        : null,
     certificate: {
       status: run?.status ?? null,
       completedAt: settled?.completedAt ?? null,

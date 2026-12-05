@@ -40,17 +40,25 @@ import {
   listEmployees,
   listQuestions,
   SEED_CONFIGURATION_ACTOR,
+  updateQuestion,
 } from "./repository";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
+import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
-import { loadConversationReplays, loadFixtures, type ConversationReplayFixture } from "./fixtures";
+import {
+  loadConversationAssessmentFixtures,
+  loadConversationReplays,
+  loadFixtures,
+  type ConversationReplayFixture,
+} from "./fixtures";
 import type { AttemptFixture, ValidationFixture } from "./fixtures";
 import { loadDeveloperMaterial } from "./developer-material";
 import { checkReadiness } from "./readiness";
 import { validateQuestionPipeline } from "./validation";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
 import type { ConversationAgentRunner } from "./engine";
+import type { ConversationJudgeRequest, ConversationJudgeWorkerRun } from "./judge";
 import { createRecordedValidationSeams, recordedAgentRunner, recordedJudgeRun } from "./fixture-replay";
 import {
   applyJudgeOutcome,
@@ -62,6 +70,7 @@ import {
   type JudgeDispatcher,
 } from "./engine";
 import type { JudgeJobData } from "./queue/judge";
+import type { JudgeWorkerRequest } from "./judge/protocol";
 import { defaultWeights } from "./question-config";
 import {
   ANSWER_PATTERNS,
@@ -225,7 +234,11 @@ async function seedAttemptThroughEngine(args: {
   const job = captured[0];
   if (!job) throw new Error(`Finishing ${question.key} did not dispatch a judge job.`);
   await beginJudging(job.metadata, options);
-  await applyJudgeOutcome(job.metadata, recordedJudgeRun(turn.fixture, job.request.agentOutputs), options);
+  await applyJudgeOutcome(
+    job.metadata,
+    recordedJudgeRun(turn.fixture, (job.request as JudgeWorkerRequest).agentOutputs),
+    options,
+  );
 }
 
 /** Replays every committed Validation through the validation pipeline. */
@@ -233,10 +246,13 @@ async function seedValidations(args: {
   organizationId: number;
   questions: Map<string, QuestionRecord>;
   fixtures: ValidationFixture[];
+  /** Restrict the run to these Question keys (the post-instrument revalidation). */
+  keys?: string[];
 }): Promise<number> {
-  const { organizationId, questions, fixtures } = args;
+  const { organizationId, questions, fixtures, keys } = args;
   let count = 0;
   for (const seed of SEED_QUESTIONS) {
+    if (keys !== undefined && !keys.includes(seed.key)) continue;
     if (seed.type !== "open_ended" && seed.type !== "conversation") continue;
     const question = questions.get(seed.key);
     if (!question) continue;
@@ -254,6 +270,7 @@ async function seedValidations(args: {
       if (!replay) continue;
       const outcome = await evaluateConversationGoldenScript(question, material, {
         conversationRunner: createRecordedConversationRunner(material, replay),
+        conversationJudgeRunner: recordedConversationJudgeRun(seed.key),
       });
       await insertValidation(organizationId, {
         questionId: question.id,
@@ -282,6 +299,29 @@ async function seedValidations(args: {
     count += 1;
   }
   return count;
+}
+
+/**
+ * The recorded protocol v3 judge for the offline demo's Reference Conversation
+ * certificate (ADR-0036, #60): committed verdicts replay instead of a model call,
+ * so seeding stays offline and free.
+ */
+function recordedConversationJudgeRun(
+  questionKey: string,
+): (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun> {
+  const fixture = loadConversationAssessmentFixtures().find(
+    (entry) => entry.questionKey === questionKey && entry.response !== undefined,
+  );
+  const response = fixture?.response;
+  if (!response) {
+    throw new Error(`No committed Conversation assessment fixture for ${questionKey}.`);
+  }
+  return async () => ({
+    response,
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
 }
 
 /** The recorded-shape Agent Under Test for an offline Conversation replay. */
@@ -472,7 +512,14 @@ export async function seedDemoData(): Promise<SeedSummary> {
         options: seed.options,
         configuration,
       },
-      { actor: SEED_CONFIGURATION_ACTOR },
+      {
+        actor: SEED_CONFIGURATION_ACTOR,
+        // The demo's historical Conversation Attempts were taken before the
+        // instrument existed, so the seeded Question starts with the
+        // pre-instrument configuration version (ADR-0036, no backfill). The
+        // instrument is authored as version 2 after those Attempts are stored.
+        skipConversationInstrument: seed.type === "conversation",
+      },
     );
     created.set(seed.key, record);
   }
@@ -532,6 +579,35 @@ export async function seedDemoData(): Promise<SeedSummary> {
     });
   }
 
+  // Author the Conversation instrument as the next configuration version, after
+  // the historical Attempts are stored: the demo shows a Question that became
+  // scoreable mid-pilot, with its earlier Attempts honestly left unscored and no
+  // backfill (ADR-0036). The v2 certificate is then replayed against the
+  // instrumented configuration so the seeded Question is Ready.
+  const instrumentedKeys: string[] = [];
+  for (const seed of SEED_QUESTIONS) {
+    if (seed.type !== "conversation") continue;
+    const question = created.get(seed.key);
+    if (!question) continue;
+    const defaults = conversationInstrumentDefaults();
+    const instrumented = await updateQuestion(
+      organization.id,
+      seed.key,
+      { fields: defaults.fields, dimensionWeights: defaults.dimensionWeights },
+      { actor: SEED_CONFIGURATION_ACTOR },
+    );
+    created.set(seed.key, instrumented);
+    instrumentedKeys.push(seed.key);
+  }
+  const instrumentedValidationCount = instrumentedKeys.length
+    ? await seedValidations({
+        organizationId: organization.id,
+        questions: created,
+        fixtures: fixtures.validations,
+        keys: instrumentedKeys,
+      })
+    : 0;
+
   const readiness: SeedSummary["readiness"] = [];
   for (const question of await listQuestions(organization.id)) {
     const validation = await getLatestValidation(organization.id, question.id);
@@ -548,7 +624,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
     employees: employees.length,
     questions: created.size,
     attempts: attemptTotal,
-    validations: validationCount,
+    validations: validationCount + instrumentedValidationCount,
     adminEmail,
     readiness,
   };

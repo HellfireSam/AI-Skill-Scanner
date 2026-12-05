@@ -24,7 +24,14 @@ import type { Executor } from "../engine/db";
 import { createLogger, type Logger } from "../logging";
 import { hydrateJudgeRequest, sanitizeJudgeRequest } from "../judge";
 import type { JudgeWorkerRequest } from "../judge/protocol";
-import { runJudgeWorker, type JudgeWorkerRun } from "../judge/worker";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../judge/protocol-v3";
+import type { ConversationJudgeRequest } from "../judge/protocol-v3";
+import {
+  runConversationJudgeWorker,
+  runJudgeWorker,
+  type ConversationJudgeWorkerRun,
+  type JudgeWorkerRun,
+} from "../judge/worker";
 
 const logger = createLogger({ component: "web", queue: "judge" });
 
@@ -45,10 +52,16 @@ export interface JudgeJobMetadata {
   source?: string;
 }
 
+/** A recorded judge request: Open-Ended (protocol v2) or Conversation (v3). */
+export type JudgeJobRequest = JudgeWorkerRequest | ConversationJudgeRequest;
+
 export interface JudgeJobData {
-  request: JudgeWorkerRequest;
+  request: JudgeJobRequest;
   metadata: JudgeJobMetadata;
 }
+
+/** A judge-client run: v2 per-run judgements or v3 per-field verdicts. */
+export type JudgeJobRun = JudgeWorkerRun | ConversationJudgeWorkerRun;
 
 /** Stable idempotency key: one judging job per Session/Turn (per run if split). */
 export function judgeJobKey(metadata: JudgeJobMetadata): string {
@@ -149,13 +162,13 @@ export async function sendJudgeJobInTransaction(
   );
 }
 
-export type JudgeRunner = (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
+export type JudgeRunner = (request: JudgeJobRequest) => Promise<JudgeJobRun>;
 
 export interface JudgeHandlerHooks {
   /** Called before the judge runs so `judging_started` exists while it runs. */
   onStarted?: (metadata: JudgeJobMetadata) => Promise<void> | void;
   /** Applies a successful judge result to the owning Session/Attempt (engine). */
-  onOutcome?: (metadata: JudgeJobMetadata, request: JudgeWorkerRequest, run: JudgeWorkerRun) => Promise<void> | void;
+  onOutcome?: (metadata: JudgeJobMetadata, request: JudgeJobRequest, run: JudgeJobRun) => Promise<void> | void;
   /** Records a terminal failure after the retries are exhausted. */
   onTerminalFailure?: (metadata: JudgeJobMetadata, error: Error) => Promise<void> | void;
 }
@@ -174,8 +187,12 @@ export async function registerJudgeHandler(
   const retryLimit = options.retryLimit ?? queue?.retryLimit ?? config.judgeRetryLimit;
   const runner: JudgeRunner =
     options.runner ??
-    ((request) =>
-      runJudgeWorker(request, { timeoutMs: (options.expireInSeconds ?? config.judgeTimeoutSeconds) * 1000 }));
+    ((request) => {
+      const timeoutMs = (options.expireInSeconds ?? config.judgeTimeoutSeconds) * 1000;
+      return request.protocolVersion === 3
+        ? runConversationJudgeWorker(request, { timeoutMs })
+        : runJudgeWorker(request, { timeoutMs });
+    });
   await boss.work<JudgeJobData>(
     JUDGE_JOB,
     { batchSize: 1, pollingIntervalSeconds: 1 },
@@ -196,12 +213,17 @@ export async function registerJudgeHandler(
         const request = hydrateJudgeRequest(job.data.request);
         const result = await runner(request);
         if (options.onOutcome) await options.onOutcome(metadata, request, result);
+        const judgedCount =
+          result.response.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION
+            ? Object.keys(result.response.fields ?? {}).length
+            : (result.response.judged?.length ?? 0);
         logger.info("judge job completed", {
           jobId: job.id,
           questionKey: metadata.questionKey,
           sessionId: metadata.sessionId ?? null,
           turnId: metadata.turnId ?? null,
-          judged: result.response.judged?.length ?? 0,
+          protocolVersion: result.response.protocolVersion,
+          judged: judgedCount,
           warnings: result.warnings.length,
           durationMs: Date.now() - started,
         });
@@ -261,7 +283,7 @@ export interface ReplayJudgeJobOptions {
 export interface ReplayJudgeJobResult {
   source: StoredJudgeJob;
   replayedJobId?: string;
-  run?: JudgeWorkerRun;
+  run?: JudgeJobRun;
 }
 
 /**
@@ -276,7 +298,12 @@ export async function replayJudgeJob(
   const source = await findJudgeJob(boss, options.jobId);
   if (!source) throw new Error(`No judge job with id "${options.jobId}" in ${JUDGE_JOB} or ${JUDGE_DEAD_LETTER_QUEUE}.`);
   if (options.runNow) {
-    const runner = options.runner ?? ((request) => runJudgeWorker(request));
+    const runner: JudgeRunner =
+      options.runner ??
+      ((request) =>
+        request.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION
+          ? runConversationJudgeWorker(request)
+          : runJudgeWorker(request));
     options.logger?.info("judge job replayed in-process", { jobId: source.id, state: source.state });
     return { source, run: await runner(hydrateJudgeRequest(source.data.request)) };
   }

@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { events, functions, organizations, sessions } from "../src/lib/db/schema";
 import {
@@ -42,6 +43,7 @@ import {
   verifyEventChain,
 } from "../src/lib/engine";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine";
+import type { JudgeWorkerRequest } from "../src/lib/judge/protocol";
 import type { JudgeWorkerRun } from "../src/lib/judge/worker";
 import type { JudgeJobData } from "../src/lib/queue/judge";
 import { deleteSessionRow } from "../src/lib/engine/repository";
@@ -863,8 +865,8 @@ async function main(): Promise<void> {
   const oeJob = oeJobs[0];
   assert(oeJob.metadata.sessionId === oeSession.id, "the judge job is keyed by the Session");
   assert(typeof oeJob.metadata.attemptId === "number", "the judge job is keyed by the Attempt");
-  assert(oeJob.request.agentOutputs.length === salesQuestion.nRuns, "the judge receives every recorded run");
-  assert(oeJob.request.testCase.id === salesMaterials.material.manifest.testCases[0].id, "the judge receives the Test Case");
+  assert((oeJob.request as JudgeWorkerRequest).agentOutputs.length === salesQuestion.nRuns, "the judge receives every recorded run");
+  assert((oeJob.request as JudgeWorkerRequest).testCase.id === salesMaterials.material.manifest.testCases[0].id, "the judge receives the Test Case");
   assert(oeJob.request.llm.apiKey === "", "the queued judge payload never stores the provider credential");
   const judgingEventsBefore = oeEventsAfterTurn.length;
 
@@ -876,7 +878,7 @@ async function main(): Promise<void> {
     oeStartedEvents.some((event) => event.kind === "judging_started"),
     "judging_started is recorded before the judge result lands",
   );
-  const oeJudgeRun = perfectJudgeRun(salesQuestion, oeJob.request.agentOutputs);
+  const oeJudgeRun = perfectJudgeRun(salesQuestion, (oeJob.request as JudgeWorkerRequest).agentOutputs);
   const oeJudged = await applyJudgeOutcome(oeJob.metadata, oeJudgeRun, { clock: oeClock.clock });
   assert(oeJudged?.judgeStatus === "completed", "applying the judge result completes judging");
   assert(oeJudged?.attempt?.status === "scored", "the Attempt becomes scored");
@@ -934,7 +936,7 @@ async function main(): Promise<void> {
   assert(oePreviewFinished.scoring, "the Preview Session is in the scoring state");
   await applyJudgeOutcome(
     oePreviewJobs[0].metadata,
-    perfectJudgeRun(salesQuestion, oePreviewJobs[0].request.agentOutputs),
+    perfectJudgeRun(salesQuestion, (oePreviewJobs[0].request as JudgeWorkerRequest).agentOutputs),
     { clock: oeClock.clock },
   );
   const oePreviewState = await getSession(organizationId, oePreview.id);
@@ -983,10 +985,10 @@ async function main(): Promise<void> {
     agentRunner: repeatRunner,
     judgeDispatcher: repeatDispatcher,
   });
-  assert(repeatJobs[0].request.agentOutputs.length === 2, "the judge worker is asked to judge every run");
+  assert((repeatJobs[0].request as JudgeWorkerRequest).agentOutputs.length === 2, "the judge worker is asked to judge every run");
   const repeatJudged = await applyJudgeOutcome(
     repeatJobs[0].metadata,
-    perfectJudgeRun(financeQuestion, repeatJobs[0].request.agentOutputs),
+    perfectJudgeRun(financeQuestion, (repeatJobs[0].request as JudgeWorkerRequest).agentOutputs),
     { clock: repeatClock.clock },
   );
   assert(repeatJudged?.turns[0]?.tokens?.total === 300, "Repeat Count Token Efficiency sums the run tokens");
@@ -1034,7 +1036,7 @@ async function main(): Promise<void> {
   );
   await applyJudgeOutcome(
     failureJobs[0].metadata,
-    perfectJudgeRun(salesQuestion, failureJobs[0].request.agentOutputs),
+    perfectJudgeRun(salesQuestion, (failureJobs[0].request as JudgeWorkerRequest).agentOutputs),
     { clock: failureClock.clock },
   );
   assert(
@@ -1234,5 +1236,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    await closeQueueClient().catch(() => undefined);
     await closeDb();
   });

@@ -13,7 +13,19 @@
 
 import type { ConversationAgentRunner } from "./engine/ports";
 import type { ProviderContentPart } from "./provider/types";
+import { buildConversationFieldResults } from "./engine/conversation-scoring";
+import {
+  buildConversationJudgeRequest,
+  prepareConversationJudgePayload,
+  runConversationJudgeWorker,
+  validateConversationJudgeResponse,
+  type ConversationJudgeRequest,
+  type ConversationJudgeWorkerRun,
+} from "./judge";
+import { referenceScoreOf } from "./scoring";
+import { conversationJudgeIdentity } from "./question-configuration";
 import type {
+  ConversationJudgeIdentity,
   DeveloperMaterial,
   QuestionRecord,
   SettledValidationResult,
@@ -31,7 +43,16 @@ export interface ConversationReplayOptions {
    * recorded seam ignores them.
    */
   materialImages?: ProviderContentPart[];
+  /**
+   * The protocol v3 judge seam (ADR-0036, #60). Production spawns the judge-only
+   * Python worker; the seed and tests inject a recorded seam so no provider key,
+   * network or token spend is needed.
+   */
+  conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
 }
+
+/** The certificate-assessment case result id (stable; drift/read helpers read it). */
+export const CONVERSATION_ASSESSMENT_CASE_ID = "reference-assessment";
 
 /**
  * Replays the Golden Script and returns the settled Validation outcome. It does
@@ -131,7 +152,30 @@ export async function evaluateConversationGoldenScript(
     blockedReason = "The Golden Script hit a guardrail block.";
   }
 
-  const passed = blockedReason === null && results.every((result) => result.passed);
+  // The execution certificate covers the instrument (ADR-0036, #60): after the
+  // replay completes, judge the replayed Active Path and declared Submission with
+  // the same v3 path a live Attempt uses. Ready requires a judgement for every
+  // field and every *required* field to be elicited by the reference; the
+  // Reference Score is recorded and drift-tracked, never gated on.
+  let assessmentPassed = true;
+  let assessmentError: string | null = blockedReason;
+  let judgeIdentity: ConversationJudgeIdentity | null = null;
+  if (blockedReason === null && question.fields.length > 0) {
+    const judged = await assessReferenceConversation(question, material, options, results, submission);
+    assessmentPassed = judged.passed;
+    assessmentError = blockedReason ?? judged.error;
+    judgeIdentity = judged.identity;
+    results.push(judged.caseResult);
+  } else if (blockedReason === null && question.fields.length === 0) {
+    // A Question with no rubric fields keeps structural-validation-only behaviour.
+    assessmentPassed = true;
+    assessmentError = null;
+  }
+
+  const passed =
+    blockedReason === null &&
+    results.every((result) => result.passed) &&
+    assessmentPassed;
   if (!passed && results.length === 0) {
     results.push({
       testCaseId: "golden-script",
@@ -154,7 +198,150 @@ export async function evaluateConversationGoldenScript(
     modelId: material.harness.model.id,
     configurationVersion: question.configurationVersion,
     harnessHash: material.harnessHash,
-    error: blockedReason,
+    error: blockedReason ?? (assessmentPassed ? null : assessmentError),
     expectations,
+  };
+}
+
+/**
+ * Judges the replayed Reference Conversation and returns the certificate's
+ * assessment case result. The Reference Score is recorded, never a Ready
+ * threshold; the elicitation proof is the gate (ADR-0036).
+ */
+async function assessReferenceConversation(
+  question: QuestionRecord,
+  material: DeveloperMaterial,
+  options: ConversationReplayOptions,
+  replayResults: ValidationCaseResult[],
+  submission: string,
+): Promise<{
+  passed: boolean;
+  error: string | null;
+  identity: ConversationJudgeIdentity | null;
+  caseResult: ValidationCaseResult;
+}> {
+  const identity = { ...conversationJudgeIdentity(), passes: 1 };
+  const base: ValidationCaseResult = {
+    testCaseId: CONVERSATION_ASSESSMENT_CASE_ID,
+    label: "Reference Conversation assessment",
+    passed: false,
+    agentOutput: null,
+    fields: [],
+    promptFields: [],
+    tokens: null,
+    model: null,
+    error: null,
+    referenceScore: null,
+    judge: identity,
+  };
+  // The replay is linear: every scripted Turn is on the Active Path.
+  const replayTurns = replayResults
+    .filter((result) => result.testCaseId.startsWith("turn-"))
+    .map((result, index) => ({
+      id: index + 1,
+      examineeInput: material.goldenScript?.turns[index]?.input ?? "",
+      agentOutput: result.agentOutput,
+      tokensTotal: result.tokens?.total ?? 0,
+      agentDurationMs: null,
+    }));
+  const payload = prepareConversationJudgePayload({
+    question,
+    turns: replayTurns,
+    activePathTurnIds: replayTurns.map((turn) => turn.id),
+    submission: { text: submission, artifactIds: [] },
+    artifacts: [],
+    attachmentTexts: {},
+    startedAt: new Date().toISOString(),
+    endedAt: new Date().toISOString(),
+    timeSpentMs: 0,
+    tokenBudget: material.manifest.tokenBudget,
+    executionBudgetMs: material.manifest.executionBudgetMs,
+  });
+  if (!payload) {
+    return {
+      passed: false,
+      error: "The Conversation instrument could not be assembled from the pinned configuration.",
+      identity,
+      caseResult: { ...base, error: "The Conversation instrument could not be assembled." },
+    };
+  }
+  const request = buildConversationJudgeRequest({ ...payload, passes: 1 });
+  let run: ConversationJudgeWorkerRun;
+  try {
+    const runner = options.conversationJudgeRunner ?? ((judgeRequest: ConversationJudgeRequest) => runConversationJudgeWorker(judgeRequest));
+    run = await runner(request);
+  } catch (error) {
+    const message = `The Reference Conversation could not be judged: ${(error as Error).message}`;
+    return {
+      passed: false,
+      error: message,
+      identity,
+      caseResult: { ...base, error: message },
+    };
+  }
+  let verdicts: ReturnType<typeof validateConversationJudgeResponse>["verdicts"];
+  try {
+    verdicts = validateConversationJudgeResponse(request, run.response).verdicts;
+  } catch (error) {
+    const message = `The Reference Conversation judgement is invalid: ${(error as Error).message}`;
+    return {
+      passed: false,
+      error: message,
+      identity,
+      caseResult: { ...base, error: message },
+    };
+  }
+  const warnings: string[] = [...run.warnings];
+  const fieldResults = buildConversationFieldResults(question, verdicts, warnings);
+  const missing = question.fields.filter((field) => verdicts[field.key] === undefined);
+  const unelicited = question.fields.filter(
+    (field) => field.elicitation === "required" && verdicts[field.key]?.elicited !== true,
+  );
+  const agreements = fieldResults.prompt
+    .concat(fieldResults.output)
+    .filter((field) => field.agreement !== undefined);
+  const identityWithModel: ConversationJudgeIdentity = {
+    ...identity,
+    model: run.response.judgeModel ?? null,
+    passes: run.response.passes ?? request.passes,
+    agreement:
+      agreements.length === 0
+        ? null
+        : Math.round(
+            (agreements.reduce((sum, field) => sum + (field.agreement ?? 0), 0) / agreements.length) * 100,
+          ) / 100,
+  };
+  const referenceScore = referenceScoreOf(fieldResults.output, fieldResults.prompt);
+  const missingLabels = missing.map((field) => `"${field.label}"`);
+  const unelicitedLabels = unelicited.map((field) => `"${field.label}" (${field.key})`);
+  const reasons: string[] = [];
+  if (missingLabels.length > 0) {
+    reasons.push(
+      `No judgement returned for Conversation field${missingLabels.length === 1 ? "" : "s"} ${missingLabels.join(", ")}.`,
+    );
+  }
+  if (unelicitedLabels.length > 0) {
+    reasons.push(
+      `The Reference Conversation does not elicit required field${unelicitedLabels.length === 1 ? "" : "s"} ${unelicitedLabels.join(", ")}.`,
+    );
+  }
+  const passed = reasons.length === 0;
+  return {
+    passed,
+    error: passed ? null : reasons.join(" "),
+    identity: identityWithModel,
+    caseResult: {
+      testCaseId: CONVERSATION_ASSESSMENT_CASE_ID,
+      label: "Reference Conversation assessment",
+      passed,
+      agentOutput: null,
+      fields: fieldResults.output,
+      promptFields: fieldResults.prompt,
+      tokens: run.response.judgeTokens ?? null,
+      model: run.response.judgeModel ?? null,
+      error: passed ? null : reasons.join(" "),
+      referenceScore,
+      judge: identityWithModel,
+    },
   };
 }

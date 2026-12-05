@@ -461,7 +461,7 @@ function jobData(source: string, mode: string, sessionId = 1, turnId = 1, baseUr
     },
   };
   // The scripted runner reads the Test Case id to decide its behaviour.
-  data.request.testCase = { id: mode, label: "Scripted", input: "scripted material" };
+  (data.request as JudgeWorkerRequest).testCase = { id: mode, label: "Scripted", input: "scripted material" };
   return data;
 }
 
@@ -483,14 +483,14 @@ async function partB(): Promise<void> {
 
   const flakyAttempts = new Map<string, number>();
   const runner: JudgeRunner = async (request) => {
-    const mode = request.testCase.id;
+    const mode = (request as JudgeWorkerRequest).testCase.id;
     if (mode === "poison") throw new Error("poison judging job");
     if (mode === "retry") {
       const attempt = (flakyAttempts.get(mode) ?? 0) + 1;
       flakyAttempts.set(mode, attempt);
       if (attempt < 2) throw new Error("judge model temporarily unavailable");
     }
-    return { response: fakeResponse(request), warnings: [], wallMs: 1, stderr: "" };
+    return { response: fakeResponse(request as JudgeWorkerRequest), warnings: [], wallMs: 1, stderr: "" };
   };
 
   try {
@@ -585,7 +585,7 @@ async function partB(): Promise<void> {
     assert(original?.state === "failed", "the original judge job is marked failed after its retries");
 
     const replayRunner: JudgeRunner = async (request) => ({
-      response: fakeResponse(request),
+      response: fakeResponse(request as JudgeWorkerRequest),
       warnings: [],
       wallMs: 1,
       stderr: "",

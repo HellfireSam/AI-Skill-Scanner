@@ -77,7 +77,10 @@ async function main(): Promise<void> {
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === 5, "the seed creates 5 Questions");
   assert(summary.attempts === 66, "the seed replays 66 offline Attempts (58 scored + 8 awaiting assessment)");
-  assert(summary.validations === 3, "the seed stores 3 Validation records");
+  assert(
+    summary.validations === 4,
+    "the seed stores 4 Validation records (the Conversation is validated before and after the instrument is authored)",
+  );
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
     "the Multiple Choice Question is Ready from its answer key",
@@ -136,7 +139,7 @@ async function main(): Promise<void> {
     .select()
     .from(validations)
     .where(eq(validations.organizationId, summary.organization.id));
-  assert(validationRows.length === 3, "the seed stores 3 Validation runs");
+  assert(validationRows.length === 4, "the seed stores 4 Validation runs");
   assert(
     validationRows.every(
       (row) => row.status === "passed" && row.harnessVersion !== null && row.modelId !== null,

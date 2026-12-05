@@ -20,6 +20,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   applyJudgeOutcome,
@@ -545,12 +546,14 @@ async function main(): Promise<void> {
   );
 
   console.log(`\n${passed} passed, ${failed} failed`);
+  await closeQueueClient().catch(() => undefined);
   await closeDb();
   if (failed > 0) process.exit(1);
 }
 
 main().catch(async (error) => {
   console.error(error);
+  await closeQueueClient().catch(() => undefined);
   await closeDb();
   process.exit(1);
 });

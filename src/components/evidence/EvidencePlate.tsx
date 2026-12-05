@@ -18,7 +18,12 @@ import type { SessionEvidence } from "@/lib/engine/evidence";
 import type { GuardrailOutcome, SessionStatus } from "@/lib/engine/types";
 import { formatBytes, formatUtcTimestamp } from "@/lib/format";
 import { formatDuration } from "@/lib/scoring";
-import { QUESTION_TYPE_LABELS } from "@/lib/types";
+import {
+  CONVERSATION_DIMENSION_NOTE,
+  CONVERSATION_INSTRUMENT_LABEL,
+  QUESTION_TYPE_LABELS,
+  type ProficiencyBand,
+} from "@/lib/types";
 
 function outcomeTone(outcome: GuardrailOutcome): "neutral" | "pending" | "danger" {
   if (outcome === "block") return "danger";
@@ -55,7 +60,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
           <Stamp tone={statusStampTone(evidence.status)}>{evidence.status}</Stamp>
           {evidence.questionType === "conversation" && !evidence.preview ? (
-            <Stamp tone="pending">Awaiting assessment</Stamp>
+            <ConversationStatusStamp evidence={evidence} band={band} />
           ) : null}
           {evidence.questionType !== "conversation" && band ? <BandStamp band={band} /> : null}
         </div>
@@ -377,6 +382,127 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
   );
 }
 
+/** The Conversation Attempt's assessment state, never a fabricated score. */
+function ConversationStatusStamp({
+  evidence,
+  band,
+}: {
+  evidence: SessionEvidence;
+  band: ProficiencyBand | null;
+}) {
+  const status = evidence.attempt?.status ?? null;
+  const scored = evidence.result?.weightedTotal !== null && evidence.result !== null;
+  if (scored && band) {
+    return (
+      <>
+        <BandStamp band={band} />
+        <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
+      </>
+    );
+  }
+  if (status === "scoring") return <Stamp tone="pending">Scoring — no result yet</Stamp>;
+  if (status === "failed") return <Stamp tone="danger">Judging failed — no result fabricated</Stamp>;
+  return <Stamp tone="pending">Not assessed</Stamp>;
+}
+
+/** Per-field Conversation evidence with Turn anchors (ADR-0036, #61). */
+function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }) {
+  const result = evidence.result;
+  if (!result) return null;
+  const judged = [...result.promptFieldResults, ...result.fieldResults];
+  const fieldsFor = (dimension: "prompt" | "output") =>
+    dimension === "prompt" ? result.promptFieldResults : result.fieldResults;
+  const judge = result.judge ?? null;
+  return (
+    <section className="plate scroll-mt-20" id="assessment" aria-label="Conversation assessment evidence">
+      <div className="plate-head">
+        <SectionHeading
+          figure="Assessment"
+          title="Conversation instrument"
+          subtitle={CONVERSATION_DIMENSION_NOTE}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <BandStamp band={result.band} />
+          <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
+          {judge ? (
+            <Stamp tone="neutral">
+              {judge.modelId} · v{judge.protocolVersion} · {judge.passes} pass{judge.passes === 1 ? "" : "es"}
+              {typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : ""}
+            </Stamp>
+          ) : null}
+        </div>
+      </div>
+      <div className="plate-body space-y-5">
+        <MeasureStrip>
+          {result.dimensions.map((dimension) => (
+            <MeasureCell
+              key={dimension.dimension}
+              label={dimension.label}
+              value={dimension.score === null ? "—" : dimension.score}
+              hint={`${dimension.weight}% weight · ${dimension.basis}`}
+            />
+          ))}
+        </MeasureStrip>
+        {(["prompt", "output"] as const).map((dimension) => (
+          <div key={dimension}>
+            <div className="group-head">
+              <span className="group-label">{dimension === "prompt" ? "Conversation" : "Deliverable"} fields</span>
+              <span className="group-rule" />
+            </div>
+            {fieldsFor(dimension).length === 0 ? (
+              <p className="text-[12.5px] text-muted">No fields configured for this dimension.</p>
+            ) : (
+              <div className="divide-y divide-rule border border-rule bg-paper">
+                {fieldsFor(dimension).map((field) => (
+                  <div key={field.key} className="px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-[13px] font-medium text-ink">{field.label}</span>
+                      <span className="font-mono text-[11px] text-faint">
+                        {field.kind === "boolean"
+                          ? field.value === null
+                            ? "—"
+                            : field.value === true
+                              ? "true"
+                              : "false"
+                          : String(field.value ?? "—")}{" "}
+                        · {field.score === null ? "not scored" : `${field.score}`}
+                      </span>
+                    </div>
+                    {field.elicited === false ? (
+                      <p className="mt-1 border border-pending bg-pending-tint px-2 py-1 text-[12px] text-graphite">
+                        <span className="note-title">Not elicited</span>
+                        {field.elicitReason ?? "The task did not occasion this behaviour."}
+                      </p>
+                    ) : field.quote ? (
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                        {field.turnId !== undefined ? `Turn #${field.turnId} · ` : ""}“{field.quote}”
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[12.5px] text-muted">{field.evidence}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {result.warnings.length > 0 ? (
+          <div className="note note-warn">
+            <span className="note-title">Judge warnings</span>
+            <ul className="mt-1 space-y-1">
+              {result.warnings.map((warning) => (
+                <li key={warning} className="text-[12px]">
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 /** Conversation evidence: the active path, per-Turn evidence and the Submission. */
 function ConversationEvidenceBody({
   evidence,
@@ -616,6 +742,7 @@ function ConversationEvidenceBody({
           </div>
         </section>
       </div>
+      {evidence.result ? <ConversationAssessmentPlate evidence={evidence} /> : null}
     </div>
   );
 }

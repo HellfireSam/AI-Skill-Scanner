@@ -122,7 +122,7 @@ export interface ConversationFieldVerdict {
 }
 
 export interface ConversationJudgeResponse {
-  protocolVersion: number;
+  protocolVersion: ConversationJudgeProtocolVersion;
   ok: boolean;
   error?: string;
   fields?: Record<string, ConversationFieldVerdict>;

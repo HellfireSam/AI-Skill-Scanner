@@ -238,6 +238,13 @@ jobs:
       - name: Judge worker and queue contract test
         run: npm run test:judge
 
+      # G11: Conversation assessment (ADR-0036) — protocol v3 against the real
+      # judge-only Python worker (loopback stub), the payload builder, the
+      # required-elicited certificate rule, the scoring path, judge-Model
+      # separation and G3 rebuild; fully offline (real Postgres, no key/network).
+      - name: Conversation assessment tests (G11)
+        run: npm run test:conversation-assessment
+
   acceptance:
     # G5: the pilot acceptance run against the real compose stack in fixture mode.
     # No provider key, public network or token spend is involved: the Conversation

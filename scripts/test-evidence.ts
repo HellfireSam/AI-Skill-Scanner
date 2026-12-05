@@ -24,6 +24,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   decodeConversationEvidence,
@@ -427,4 +428,7 @@ main()
     console.error(error);
     await closeDb();
     process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeQueueClient().catch(() => undefined);
   });

@@ -71,6 +71,11 @@ export interface QuestionUsageRow {
   archived: boolean;
   attempts: number;
   scoredAttempts: number;
+  /** Instrumented Conversation Attempts still waiting for the queued v3 judge. */
+  scoringAttempts: number;
+  /** Attempts whose judging terminally failed; never a fabricated score. */
+  failedAttempts: number;
+  /** Finished Attempts with no score by design (no-rubric Conversation, i.e. not assessed). */
   awaitingAttempts: number;
   avgFinalScore: number | null;
   finalScoreBands: Record<ProficiencyBand, number>;
@@ -241,6 +246,8 @@ export async function buildDashboard(
         questionAttempts.filter((fact) => fact.status === "scored").length +
         questionAttempts.filter(isAwaitingAssessment).length,
       scoredAttempts: questionAttempts.filter((fact) => fact.status === "scored").length,
+      scoringAttempts: questionAttempts.filter((fact) => fact.status === "scoring").length,
+      failedAttempts: questionAttempts.filter((fact) => fact.status === "failed").length,
       awaitingAttempts: questionAttempts.filter(isAwaitingAssessment).length,
       avgFinalScore: average(scoredFinals),
       finalScoreBands,
