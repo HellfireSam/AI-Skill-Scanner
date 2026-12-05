@@ -1142,15 +1142,23 @@ async function partB(): Promise<void> {
   // Attempt stays not assessed (ADR-0036, #61).
   const dashboard = await buildDashboard(organizationId, "sales");
   const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === question.key);
-  equal(conversationUsage?.scoredAttempts, 1, "the dashboard counts the scored Conversation Attempt");
-  equal(conversationUsage?.awaitingAttempts, 8, "the pre-instrument Attempts stay not assessed");
-  assert(
-    dashboard.finalScores.some((row) => row.questionKey === question.key && row.scoredAttemptCount === 1),
-    "the dashboard derives a Final Score row for the scored Conversation",
+  equal(
+    conversationUsage?.scoredAttempts,
+    5,
+    "the dashboard counts the four seeded scored Conversation Attempts plus this one",
   );
-  // The sales Function: 20 scored Open-Ended Attempts + this scored Conversation.
+  equal(conversationUsage?.awaitingAttempts, 8, "the pre-instrument Attempts stay not assessed");
+  equal(
+    dashboard.finalScores.filter(
+      (row) => row.questionKey === question.key && row.scoredAttemptCount > 0,
+    ).length,
+    5,
+    "the dashboard derives a scored Final Score row for each scored Conversation Attempt",
+  );
+  // The sales Function: 20 scored Open-Ended Attempts + the four seeded scored
+  // Conversations + this scored Conversation.
   assert(
-    dashboard.kpis.attempts >= 21,
+    dashboard.kpis.attempts >= 25,
     "the scored Conversation joins the dashboard's analysed Attempt count",
   );
 

@@ -29,6 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { closeDb, getDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
 import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
@@ -804,13 +805,16 @@ async function testSaveWorkflowAndReadiness(
     "the deployment flag gates file Material saves",
   );
 
-  // Rollback restores an earlier version's Materials as a new version.
-  const rollbackTarget = (await reload(organizationId, key)).configurationVersion ?? 1;
+  // Rollback restores an earlier version's Materials as a new version. Version 2
+  // is the seeded instrumented version: it carries the current rubric fields
+  // (which the scored demo Attempts were judged under, so they cannot be dropped)
+  // and the single seeded text Material.
+  const rollbackTarget = (await reload(organizationId, key)).configurationVersion ?? 2;
   const rollbackRequest = new Request(`${BASE}/api/admin/questions/${key}/configuration/rollback`, {
     method: "POST",
     headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
-    // Roll back to the seeded version: its single text Material must come back.
-    body: JSON.stringify({ version: 1 }),
+    // Roll back to the instrumented seeded version: its single text Material must come back.
+    body: JSON.stringify({ version: 2 }),
   });
   const rollbackResponse = await rollbackRoute(rollbackRequest, { params: Promise.resolve({ key }) });
   const rollbackBody = (await rollbackResponse.json().catch(() => ({}))) as { ok?: boolean };
@@ -1273,6 +1277,9 @@ async function main(): Promise<void> {
   await testMaterialReferences(organizationId);
   await testImageMaterialsAndVisionGate(organizationId, adminCookie, imageAssetId);
 
+  // A Preview Conversation finish warms the producer queue client (the engine
+  // starts it before the transaction); drain it or the suite's process never exits.
+  await closeQueueClient().catch(() => undefined);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
@@ -1280,6 +1287,7 @@ async function main(): Promise<void> {
 
 main().catch(async (error) => {
   console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+  await closeQueueClient().catch(() => undefined);
   await closeDb().catch(() => undefined);
   process.exit(1);
 });

@@ -4,6 +4,10 @@
  * Proves, against real Postgres with the offline seed and an injected Agent Under
  * Test (no provider key, network, Python or sleeping):
  *
+ * - a stored scored Conversation Attempt exposes the instrument's per-field
+ *   evidence (value, elicited, Turn anchor and verbatim quote) with its judge
+ *   identity, while a pre-instrument Attempt stays unscored with its frozen
+ *   evidence (no backfill);
  * - a stored Conversation Attempt exposes its frozen evidence: active path,
  *   displaced Turns, per-Turn tokens/latency/model, tool calls, Artifacts,
  *   guardrail verdicts, the Submission and provenance (harness version, config
@@ -137,9 +141,14 @@ async function main(): Promise<void> {
   console.log("Conversation Attempt evidence is frozen and complete");
   const conferenceRows = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
   const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
-  equal(conversationAttemptRows.length, 8, "the evidence register lists the 8 seeded Conversation Attempts");
+  equal(
+    conversationAttemptRows.length,
+    12,
+    "the evidence register lists the 8 pre-instrument and 4 scored seeded Conversation Attempts",
+  );
   equal(conferenceRows.filter((row) => row.origin === "preview").length, 0, "no Preview Session exists for the seeded Conversation yet");
-  const conversationAttempt = conversationAttemptRows[0];
+  const conversationAttempt = conversationAttemptRows.find((row) => row.attemptStatus === "unscored");
+  if (!conversationAttempt) throw new Error("The seeded pre-instrument Conversation Attempt is missing.");
   assert(conversationAttempt.attemptId !== null, "a Conversation evidence row carries its Attempt id");
   const conversationEvidence = await getSessionEvidence(organizationId, conversationAttempt.sessionId);
   assert(conversationEvidence.preview === false, "an employee Attempt is not flagged as a Preview");
@@ -175,6 +184,59 @@ async function main(): Promise<void> {
   assert(
     typeof conversationEvidence.startedAt === "string" && typeof conversationEvidence.endedAt === "string",
     "the evidence records Session start and finish timestamps",
+  );
+
+  console.log("Scored Conversation Attempt evidence explains the instrument");
+  const scoredConversationRow = conversationAttemptRows.find((row) => row.attemptStatus === "scored");
+  if (!scoredConversationRow) throw new Error("A seeded scored Conversation Attempt is missing.");
+  const scoredConversationEvidence = await getSessionEvidence(organizationId, scoredConversationRow.sessionId);
+  equal(scoredConversationEvidence.attempt?.status, "scored", "a seeded instrumented Conversation Attempt is scored");
+  assert(
+    typeof scoredConversationEvidence.attempt?.weightedTotal === "number" &&
+      typeof scoredConversationEvidence.attempt?.band === "string",
+    "the scored Conversation Attempt carries its Weighted Total and Proficiency Band",
+  );
+  assert(
+    scoredConversationEvidence.result?.type === "conversation",
+    "the scored Conversation Attempt stores its EvaluationResult",
+  );
+  const scoredPromptFields = scoredConversationEvidence.result?.promptFieldResults ?? [];
+  const scoredOutputFields = scoredConversationEvidence.result?.fieldResults ?? [];
+  equal(scoredPromptFields.length, 8, "the stored prompt evidence covers the instrument's prompt fields");
+  equal(scoredOutputFields.length, 5, "the stored output evidence covers the instrument's output fields");
+  assert(
+    scoredPromptFields.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),
+    "a positive prompt field keeps its Active-Path Turn anchor and verbatim quote",
+  );
+  assert(
+    scoredPromptFields.every((field) => field.elicited !== undefined),
+    "every prompt field records whether the task elicited it",
+  );
+  const anchoredPromptFields = scoredPromptFields.filter((field) => field.turnId !== undefined);
+  assert(anchoredPromptFields.length > 0, "the scored evidence anchors at least one prompt field to a Turn");
+  assert(
+    anchoredPromptFields.every((field) => {
+      const turn = scoredConversationEvidence.conversation?.turns.find(
+        (entry) => entry.turnId === field.turnId,
+      );
+      const quote = field.quote ?? "";
+      return quote.length > 0 && (turn?.examineeInput ?? "").includes(quote);
+    }),
+    "every anchored prompt quote is verbatim examinee text on its Turn",
+  );
+  equal(
+    scoredConversationEvidence.result?.judge?.protocolVersion,
+    3,
+    "the stored result records the protocol v3 judge identity",
+  );
+  assert(
+    typeof scoredConversationEvidence.result?.judge?.modelId === "string" &&
+      (scoredConversationEvidence.result?.judge?.modelId.length ?? 0) > 0,
+    "the stored result records which judge Model scored the Attempt",
+  );
+  assert(
+    (scoredConversationEvidence.result?.dimensions.length ?? 0) === 5,
+    "the scored Conversation reuses the five frozen dimensions",
   );
 
   console.log("Scored Attempt evidence explains the score");

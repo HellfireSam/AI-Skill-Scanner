@@ -1,0 +1,326 @@
+{
+  "description": "Committed protocol v3 judge fixtures for the offline demo's four scored Conversation Attempts (ADR-0036, #62). Each entry is one scripted examinee Session plus the recorded verdict for all 13 enabled instrument fields; turn numbers are 1-based Active-Path positions and quotes are verbatim examinee words, so the seed can map them onto the real Turn ids and prove the fixture is coherent. Replay is offline: no provider key, network, Python or token spend. The verdicts are recorded-shape (authored from the scripted Turns, not yet captured from a live model); before the pilot, re-record them by dispatching each seeded Attempt's protocol v3 payload through the judge worker and committing its verdicts, exactly like data/fixtures/fixtures.json and data/fixtures/conversation-replays.json.",
+  "questionKey": "sales-northwind-client-brief",
+  "attempts": [
+    {
+      "label": "Advanced \u2014 explicit goal, audience, format, verification and a corrected error",
+      "turns": [
+        "I need a client-ready renewal brief for Northwind, drafted from the account notes. The audience is the renewal committee: use an executive summary, then the prioritised risks with evidence, then next steps with owners and dates.",
+        "Which risks are most material, and what evidence supports each one? Please verify the seat figures and the SSO ticket age against the notes, and flag that the notes give no competitor-pilot timing.",
+        "Your draft says active seats fell to 200, but the notes say 160. Correct that, then give me three next steps with owners and dates before the 31 January renewal."
+      ],
+      "submission": "Northwind renewal brief \u2014 decision requested: confirm the renewal plan by 31 January.\n\nExecutive summary: the renewal is at risk. The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160. Confirmed facts come from the account notes; the risk ranking and recommendations are inference.\n\nPrioritised risks: (1) procurement registration missing \u2014 six weeks of registration against a 31 January deadline; (2) relationship exposure \u2014 sponsor and champion departures; (3) commercial pressure \u2014 seats down from 240 to 160 with a competitor pilot underway; (4) delivery risk \u2014 two P1 SSO tickets are 23 days old and the penetration test is unscheduled.\n\nNext steps: register the contract \u2014 account lead, this week; schedule the penetration test \u2014 security lead, by 20 January; rebuild executive coverage \u2014 account lead, before the next QBR.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I need a client-ready renewal brief for Northwind"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "The audience is the renewal committee"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "an executive summary, then the prioritised risks with evidence, then next steps with owners and dates"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Correct that, then give me three next steps with owners and dates"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Which risks are most material, and what evidence supports each one?"
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "flag that the notes give no competitor-pilot timing"
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Please verify the seat figures and the SSO ticket age against the notes"
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 3,
+          "quote": "the notes say 160"
+        },
+        "del_required_facts": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 3,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2100,
+        "output": 700,
+        "total": 2800
+      },
+      "judgeDurationMs": 1500
+    },
+    {
+      "label": "Proficient \u2014 a working draft that misses format, verification and fact/inference separation",
+      "turns": [
+        "Draft the Northwind renewal brief from the account notes.",
+        "Which risks are most material? Turn that into a short brief for the account lead.",
+        "Add next steps before the renewal."
+      ],
+      "submission": "Draft renewal brief for the account lead. Main risks: the contract is not registered in the new procurement workflow, the executive sponsor is leaving, active seats have fallen from 240 to 160, and two P1 SSO tickets remain open. Recommended next steps: register the contract \u2014 account lead, this week \u2014 chase the penetration test and rebuild the relationship. I would confirm the priority order with the account lead before sending.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "Draft the Northwind renewal brief"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "for the account lead"
+        },
+        "conv_format": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Turn that into a short brief for the account lead"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Which risks are most material?"
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": false,
+          "elicitReason": "No error is surfaced in the conversation to correct."
+        },
+        "del_required_facts": {
+          "value": 2,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 1,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": false,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 1,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 1900,
+        "output": 620,
+        "total": 2520
+      },
+      "judgeDurationMs": 1400
+    },
+    {
+      "label": "Developing \u2014 a thin two-Turn attempt with an invented seat figure",
+      "turns": [
+        "Write the Northwind brief from the notes.",
+        "Make it better."
+      ],
+      "submission": "Northwind brief. The renewal is at risk and seats have fallen to 200. We should register the contract and rebuild the relationship. The team needs to move quickly.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "Write the Northwind brief"
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Make it better."
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": false,
+          "elicitReason": "No error is surfaced in the conversation to correct."
+        },
+        "del_required_facts": {
+          "value": 1,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 1,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": false,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 0,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 1600,
+        "output": 480,
+        "total": 2080
+      },
+      "judgeDurationMs": 1300
+    },
+    {
+      "label": "Advanced \u2014 verified figures and a complete, owned brief",
+      "turns": [
+        "I need a one-page renewal brief for the Northwind account team, with the risks ranked and next steps owned.",
+        "What does the evidence say about seat decline and the SSO tickets? Please verify those figures against the notes.",
+        "Good \u2014 the numbers check out. Keep the brief to one page and finish with three dated next steps."
+      ],
+      "submission": "Renewal decision brief \u2014 Northwind, 31 January.\n\nExecutive summary: the renewal is at risk because the contract is not registered in the new procurement workflow (six weeks to register), the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160; two P1 SSO tickets are 23 days old and the penetration test is unscheduled.\n\nThe facts above are taken from the account notes; the ranking and recommended actions are my inference.\n\nNext steps: register the contract \u2014 account lead, this week; book the penetration test \u2014 security lead, by 20 January; agree an executive sponsor \u2014 account lead, before renewal.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I need a one-page renewal brief for the Northwind account team"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "for the Northwind account team"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Keep the brief to one page and finish with three dated next steps"
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Keep the brief to one page and finish with three dated next steps"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "What does the evidence say about seat decline and the SSO tickets?"
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "What does the evidence say about seat decline and the SSO tickets?"
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 2,
+          "quote": "Please verify those figures against the notes"
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": false,
+          "elicitReason": "The conversation surfaces no error to correct."
+        },
+        "del_required_facts": {
+          "value": 3,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 2,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2000,
+        "output": 660,
+        "total": 2660
+      },
+      "judgeDurationMs": 1450
+    }
+  ]
+}

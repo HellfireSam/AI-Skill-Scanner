@@ -541,10 +541,18 @@ async function main(): Promise<void> {
   await refreshConversationValidation();
 
   console.log("Concurrent Turn submission");
-  const concurrentEmployee = salesEmployees[8];
+  // The scored demo Attempts reserve the seeded Sales accounts from index 8 on,
+  // so this step uses a fresh examinee rather than a pre-consumed account.
+  const concurrentEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Concurrent Turn Employee",
+    "concurrent.turns@northstar-demo.com",
+  );
   const concurrent = await startSession(
     organizationId,
-    { questionKey: question.key, origin: "examinee", employeeId: concurrentEmployee.id },
+    { questionKey: question.key, origin: "examinee", employeeId: concurrentEmployee.employeeId ?? -1 },
     { clock: clock.clock, conversationAgentRunner: runner },
   );
   const concurrentResults = await Promise.allSettled([
@@ -837,14 +845,20 @@ async function main(): Promise<void> {
   );
   assert((await getSession(organizationId, outputSession.id)).turns.length === 0, "the blocked reply never enters the transcript");
 
-  const turnTokenEmployee = salesEmployees[9];
+  const turnTokenEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Turn Token Employee",
+    "turn.token@northstar-demo.com",
+  );
   const turnTokenRunner = fakeRunner(
     () => "A short reply.",
     { input: 50, output: (material?.harness.limits.maxTokensPerTurn ?? 1200) + 1, total: 5000 },
   );
   const turnTokenSession = await startSession(
     organizationId,
-    { questionKey: question.key, origin: "examinee", employeeId: turnTokenEmployee.id },
+    { questionKey: question.key, origin: "examinee", employeeId: turnTokenEmployee.employeeId ?? -1 },
     { clock: clock.clock, conversationAgentRunner: turnTokenRunner.runner },
   );
   clock.advance(1_000);
@@ -1088,13 +1102,19 @@ async function main(): Promise<void> {
     /configuration (version )?changed|configured material changed/i.test(changedReadiness.reason),
     "the Not Ready reason names the configuration change",
   );
-  const readyEmployee = salesEmployees[10];
+  const readyEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Ready Gate Employee",
+    "ready.gate@northstar-demo.com",
+  );
   await expectEngineError(
     "NOT_READY",
     () =>
       startSession(
         organizationId,
-        { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.id },
+        { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.employeeId ?? -1 },
         { clock: clock.clock, conversationAgentRunner: runner },
       ),
     "an employee cannot take a not-ready Conversation",
@@ -1114,7 +1134,7 @@ async function main(): Promise<void> {
   assert(restoredReadiness.status === "ready", "a passing replay restores Ready");
   const employeeAfterReady = await startSession(
     organizationId,
-    { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.id },
+    { questionKey: question.key, origin: "examinee", employeeId: readyEmployee.employeeId ?? -1 },
     { clock: clock.clock, conversationAgentRunner: runner },
   );
   assert(employeeAfterReady.status === "active", "an employee can take the Conversation once Ready");

@@ -9,8 +9,11 @@
  * recorded Agent Under Test output and judged evidence injected as the engine's
  * agent/judge seams, so the Event log, Repeat Count aggregation and scoring math
  * all run. Validation replays each Golden Answer through the same harness and
- * judge seams as the queued Validation worker. No provider key, network, Python or
- * token spend is needed.
+ * judge seams as the queued Validation worker. The Conversation Question is seeded
+ * twice on the time axis: eight historical pre-instrument Attempts stay unscored
+ * (no backfill), then the instrument is authored as the next configuration version
+ * and four later Attempts are scored through the protocol v3 path from committed
+ * judge fixtures. No provider key, network, Python or token spend is needed.
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
  * tenant's rows, so another Organization's data is never touched.
@@ -50,7 +53,10 @@ import {
   loadConversationAssessmentFixtures,
   loadConversationReplays,
   loadFixtures,
+  loadScoredConversationAttempts,
   type ConversationReplayFixture,
+  type ScoredConversationAttemptBundle,
+  type ScoredConversationAttemptFixture,
 } from "./fixtures";
 import type { AttemptFixture, ValidationFixture } from "./fixtures";
 import { loadDeveloperMaterial } from "./developer-material";
@@ -58,7 +64,15 @@ import { checkReadiness } from "./readiness";
 import { validateQuestionPipeline } from "./validation";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
 import type { ConversationAgentRunner } from "./engine";
-import type { ConversationJudgeRequest, ConversationJudgeWorkerRun } from "./judge";
+import {
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  validateConversationJudgeResponse,
+  type ConversationFieldVerdict,
+  type ConversationJudgeRequest,
+  type ConversationJudgeResponse,
+  type ConversationJudgeWorkerRun,
+} from "./judge";
+import { conversationJudgeUsageModelId } from "./cost";
 import { createRecordedValidationSeams, recordedAgentRunner, recordedJudgeRun } from "./fixture-replay";
 import {
   applyJudgeOutcome,
@@ -87,8 +101,16 @@ import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
-/** How many Sales employees have a completed Conversation in the offline demo. */
-const DEMO_CONVERSATION_ATTEMPTS = 8;
+/** How many Sales employees took a Conversation before the instrument existed. */
+const DEMO_PRE_INSTRUMENT_CONVERSATION_ATTEMPTS = 8;
+
+/**
+ * Where the scored, instrumented Conversation Attempts start in the Sales
+ * employee list. The last eight accounts took the pre-instrument Attempts; the
+ * four before them take the scored ones, which leaves the first eight as fresh
+ * accounts for live demo runs and the test suites.
+ */
+const DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET = 8;
 
 /**
  * Deterministic demo Conversation Turns and final Submission texts. The Agent Under Test
@@ -343,6 +365,59 @@ function createRecordedConversationRunner(
   };
 }
 
+interface DemoConversationAttemptArgs {
+  organizationId: number;
+  questionKey: string;
+  employeeId: number;
+  inputs: string[];
+  submission: string;
+  /** When the Session's finish lands on the demo's timeline (scripted clock). */
+  finishedAt: number;
+  /** Prefix for the per-Turn idempotency keys; unique per Attempt. */
+  clientRequestPrefix: string;
+  runner: ConversationAgentRunner;
+}
+
+/**
+ * Drives one demo Conversation Attempt through the real engine (start → Turns →
+ * Submission → finish) on a scripted clock, capturing any judge job the finish
+ * dispatches. Shared by the historical unscored Attempts and the scored,
+ * instrumented ones so the demo timeline is defined in one place; no queue,
+ * provider or Python is touched.
+ */
+async function driveDemoConversationAttempt(
+  args: DemoConversationAttemptArgs,
+): Promise<{ judgeJobs: JudgeJobData[]; finishedClock: ReturnType<typeof seedClock> }> {
+  const { organizationId, questionKey, employeeId, inputs, submission, finishedAt, clientRequestPrefix, runner } = args;
+  const clock = seedClock(finishedAt - inputs.length * 90_000 - 60_000);
+  const judgeJobs: JudgeJobData[] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      judgeJobs.push(data);
+    },
+  };
+  const options = { clock: clock.clock, conversationAgentRunner: runner, judgeDispatcher: dispatcher };
+  const session = await startSession(
+    organizationId,
+    { questionKey, origin: "examinee", employeeId },
+    options,
+  );
+  for (const [turnIndex, examineeInput] of inputs.entries()) {
+    clock.advance(90_000);
+    await submitTurn(
+      organizationId,
+      session.id,
+      { examineeInput, clientRequestId: `${clientRequestPrefix}-${turnIndex}` },
+      options,
+    );
+  }
+  clock.advance(45_000);
+  await updateSubmission(organizationId, session.id, { text: submission }, options);
+  clock.advance(5_000);
+  await finishSession(organizationId, session.id, options);
+  return { judgeJobs, finishedClock: clock };
+}
+
 /** Multiple Choice demo Attempts: real Sessions, synchronous answer-key scoring. */
 async function seedMultipleChoiceAttempts(args: {
   organizationId: number;
@@ -407,9 +482,10 @@ async function seedOpenEndedAttempts(args: {
 /**
  * Conversation demo Attempts: multi-Turn examinee Sessions with a text
  * Submission, driven by the committed recorded agent replies. They finish as
- * **unscored** Attempts and populate the dashboard's awaiting-assessment count
- * and the employee history offline (no provider key, network, Python or token
- * spend).
+ * **unscored** Attempts — the historical, pre-instrument Sessions that are
+ * never backfilled (ADR-0036) — and populate the dashboard's awaiting-assessment
+ * count and the employee history offline (no provider key, network, Python or
+ * token spend).
  */
 async function seedConversationAttempts(args: {
   organizationId: number;
@@ -425,39 +501,147 @@ async function seedConversationAttempts(args: {
   // A demo subset, not the whole team: a realistic pilot has some employees who
   // have not taken a Question yet, and the rest keep their Attempt available for
   // a live demo run.
-  const demoEmployees = employees.slice(-DEMO_CONVERSATION_ATTEMPTS);
+  const demoEmployees = employees.slice(-DEMO_PRE_INSTRUMENT_CONVERSATION_ATTEMPTS);
   let count = 0;
   for (const [index, employee] of demoEmployees.entries()) {
     const turnCount = 1 + (index % Math.min(replay.turns.length, 3));
-    const finishedAt = now - 4 * DAY_MS - index * 17 * HOUR_MS;
-    const clock = seedClock(finishedAt - turnCount * 90_000 - 60_000);
-    const options = { clock: clock.clock, conversationAgentRunner: runner };
-    const session = await startSession(
+    await driveDemoConversationAttempt({
       organizationId,
-      { questionKey: question.key, origin: "examinee", employeeId: employee.id },
-      options,
-    );
-    for (let turnIndex = 0; turnIndex < turnCount; turnIndex += 1) {
-      clock.advance(90_000);
-      await submitTurn(
-        organizationId,
-        session.id,
-        {
-          examineeInput: CONVERSATION_INPUTS[(index + turnIndex) % CONVERSATION_INPUTS.length],
-          clientRequestId: `seed-conversation-${employee.id}-${turnIndex}`,
-        },
-        options,
+      questionKey: question.key,
+      employeeId: employee.id,
+      inputs: Array.from(
+        { length: turnCount },
+        (_, turnIndex) => CONVERSATION_INPUTS[(index + turnIndex) % CONVERSATION_INPUTS.length],
+      ),
+      submission: CONVERSATION_SUBMISSIONS[index % CONVERSATION_SUBMISSIONS.length],
+      finishedAt: now - 4 * DAY_MS - index * 17 * HOUR_MS,
+      clientRequestPrefix: `seed-conversation-${employee.id}`,
+      runner,
+    });
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * Builds the protocol v3 judge run for one committed scored-Attempt fixture.
+ *
+ * The fixture stores 1-based Active-Path positions and verbatim quotes; this
+ * maps them onto the real Turn ids and fails loudly if a quote is not really in
+ * the Turn, so a stale recording can never become invented evidence. The
+ * assembled response is then validated by the same protocol contract the queued
+ * worker's client enforces.
+ */
+function conversationJudgeRunFor(
+  fixture: ScoredConversationAttemptFixture,
+  request: ConversationJudgeRequest,
+): ConversationJudgeWorkerRun {
+  const fields: Record<string, ConversationFieldVerdict> = {};
+  for (const field of request.configuration.fields) {
+    const recorded = fixture.verdicts[field.key];
+    if (!recorded) {
+      throw new Error(
+        `The scored-Attempt fixture "${fixture.label}" has no verdict for field "${field.key}".`,
       );
     }
-    clock.advance(45_000);
-    await updateSubmission(
+    const verdict: ConversationFieldVerdict = { value: recorded.value, elicited: recorded.elicited };
+    if (recorded.elicitReason !== undefined) verdict.elicitReason = recorded.elicitReason;
+    if (recorded.turn !== undefined) {
+      const turn = request.activePath[recorded.turn - 1];
+      if (!turn) {
+        throw new Error(
+          `The scored-Attempt fixture "${fixture.label}" anchors field "${field.key}" to Turn ${recorded.turn}, but the Active Path has ${request.activePath.length} Turns.`,
+        );
+      }
+      verdict.turnId = turn.turnId;
+      if (recorded.quote !== undefined) {
+        if (!turn.examineeInput.includes(recorded.quote)) {
+          throw new Error(
+            `The scored-Attempt fixture "${fixture.label}" quotes text that Turn ${recorded.turn} does not contain for field "${field.key}".`,
+          );
+        }
+        verdict.quote = recorded.quote;
+      }
+    }
+    fields[field.key] = verdict;
+  }
+  const response: ConversationJudgeResponse = {
+    protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+    ok: true,
+    fields,
+    warnings: [],
+    judgeTokens: fixture.judgeTokens ?? { input: 0, output: 0, total: 0 },
+    judgeDurationMs: fixture.judgeDurationMs ?? 0,
+    judgeModel: conversationJudgeUsageModelId(),
+    passes: 1,
+  };
+  // The protocol contract is the same one the queued worker client applies: one
+  // verdict per field, an elicitation reason when not elicited, and an anchored
+  // verbatim quote for a positive prompt verdict.
+  const validated = validateConversationJudgeResponse(request, response);
+  // Store the protocol validator's normalised verdicts (clamped quotes, rounded
+  // values) so the seeded evidence has the same shape a live judged Attempt does.
+  return {
+    response: { ...response, fields: validated.verdicts },
+    warnings: validated.warnings,
+    wallMs: 1,
+    stderr: "",
+  };
+}
+
+/**
+ * Seeds the demo's **scored** Conversation Attempts: after the instrument is
+ * authored and validated, real Sessions run through the engine and finish, then
+ * the committed protocol v3 verdicts are applied through the same scoring path
+ * the worker uses. The pre-instrument Attempts stay untouched and unscored (no
+ * backfill). Fully offline: recorded agent replies and judge verdicts, no provider
+ * key, network, Python or token spend.
+ */
+async function seedScoredConversationAttempts(args: {
+  organizationId: number;
+  question: QuestionRecord;
+  material: DeveloperMaterial;
+  replay: ConversationReplayFixture;
+  employees: Awaited<ReturnType<typeof listEmployees>>;
+  fixtures: ScoredConversationAttemptBundle;
+  now: number;
+}): Promise<number> {
+  const { organizationId, question, material, replay, employees, fixtures, now } = args;
+  const runner = createRecordedConversationRunner(material, replay);
+  const demoEmployees = employees.slice(
+    DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET,
+    DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET + fixtures.attempts.length,
+  );
+  let count = 0;
+  for (const [index, fixture] of fixtures.attempts.entries()) {
+    const employee = demoEmployees[index];
+    if (!employee) break;
+    if (fixture.turns.length === 0) throw new Error(`The scored-Attempt fixture "${fixture.label}" has no Turns.`);
+    // Recent work, after the historical pre-instrument Attempts. Session times are
+    // backdated for a readable history; the configuration-version timestamp is the
+    // seed run time, so the no-backfill story is read from the Attempt's pinned
+    // configuration version (v1 pre-instrument vs v2 instrumented), not from the
+    // ledger clock.
+    const finishedAt = now - 2 * DAY_MS - index * 11 * HOUR_MS;
+    const { judgeJobs, finishedClock } = await driveDemoConversationAttempt({
       organizationId,
-      session.id,
-      { text: CONVERSATION_SUBMISSIONS[index % CONVERSATION_SUBMISSIONS.length] },
-      options,
-    );
-    clock.advance(5_000);
-    await finishSession(organizationId, session.id, options);
+      questionKey: question.key,
+      employeeId: employee.id,
+      inputs: fixture.turns,
+      submission: fixture.submission,
+      finishedAt,
+      clientRequestPrefix: `seed-scored-conversation-${employee.id}`,
+      runner,
+    });
+    const job = judgeJobs[0];
+    if (!job) throw new Error(`Finishing the scored Conversation Attempt for ${employee.email} did not dispatch a judge job.`);
+    const request = job.request as ConversationJudgeRequest;
+    if (request.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
+      throw new Error(`The scored Conversation Attempt for ${employee.email} did not dispatch a protocol v3 job.`);
+    }
+    const judgeOptions = { clock: finishedClock.clock };
+    await beginJudging(job.metadata, judgeOptions);
+    await applyJudgeOutcome(job.metadata, conversationJudgeRunFor(fixture, request), judgeOptions);
     count += 1;
   }
   return count;
@@ -607,6 +791,35 @@ export async function seedDemoData(): Promise<SeedSummary> {
         keys: instrumentedKeys,
       })
     : 0;
+
+  // Now that the instrument is authored and the v2 certificate is settled, seed
+  // the demo's scored Conversation Attempts: real Sessions scored through the
+  // protocol v3 path from committed judge fixtures. The earlier pre-instrument
+  // Attempts above stay unscored — no backfill (ADR-0036).
+  for (const seed of SEED_QUESTIONS) {
+    if (seed.type !== "conversation") continue;
+    const question = created.get(seed.key);
+    if (!question) continue;
+    const material = question.material;
+    const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
+    if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
+    const scoredFixtures = loadScoredConversationAttempts().find((entry) => entry.questionKey === seed.key);
+    if (!scoredFixtures) {
+      throw new Error(
+        `The demo needs a committed scored-Attempt judge fixture for the instrumented Conversation Question ${seed.key}.`,
+      );
+    }
+    const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
+    attemptTotal += await seedScoredConversationAttempts({
+      organizationId: organization.id,
+      question,
+      material,
+      replay,
+      employees: functionEmployees,
+      fixtures: scoredFixtures,
+      now,
+    });
+  }
 
   const readiness: SeedSummary["readiness"] = [];
   for (const question of await listQuestions(organization.id)) {

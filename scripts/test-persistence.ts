@@ -76,7 +76,7 @@ async function main(): Promise<void> {
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === 5, "the seed creates 5 Questions");
-  assert(summary.attempts === 66, "the seed replays 66 offline Attempts (58 scored + 8 awaiting assessment)");
+  assert(summary.attempts === 70, "the seed replays 70 offline Attempts (62 scored + 8 awaiting assessment)");
   assert(
     summary.validations === 4,
     "the seed stores 4 Validation records (the Conversation is validated before and after the instrument is authored)",
@@ -98,21 +98,43 @@ async function main(): Promise<void> {
   console.log("demo evidence is produced through the Session Engine");
   const db = getDb();
   const sessionRows = await db.select().from(sessions).where(eq(sessions.organizationId, summary.organization.id));
-  assert(sessionRows.length === 66, "the seed creates one Session per demo Attempt");
+  assert(sessionRows.length === 70, "the seed creates one Session per demo Attempt");
   assert(
     sessionRows.every((row) => row.origin === "examinee" && row.status === "finished"),
     "every demo Session is a finished examinee Session",
   );
   const attemptRows = await db.select().from(attempts).where(eq(attempts.organizationId, summary.organization.id));
-  assert(attemptRows.length === 66, "the seed creates 66 Attempt projections");
+  assert(attemptRows.length === 70, "the seed creates 70 Attempt projections");
+  const conversationQuestion = await getQuestionByKey(summary.organization.id, "sales-northwind-client-brief");
+  if (!conversationQuestion) throw new Error("The seeded Conversation Question is missing.");
   const scoredAttempts = attemptRows.filter((row) => row.status === "scored");
   const unscoredAttempts = attemptRows.filter((row) => row.status === "unscored");
-  assert(scoredAttempts.length === 58, "the seed creates 58 scored Attempts");
+  assert(scoredAttempts.length === 62, "the seed creates 62 scored Attempts");
   assert(
     scoredAttempts.every((row) => row.sessionId !== null && row.resultJson !== null && row.scoredAt !== null),
     "every scored demo Attempt is scored and linked to its Session",
   );
-  assert(unscoredAttempts.length === 8, "the seed creates 8 unscored Conversation Attempts awaiting assessment");
+  assert(unscoredAttempts.length === 8, "the seed creates 8 unscored pre-instrument Conversation Attempts awaiting assessment");
+  const scoredConversationAttempts = attemptRows.filter((row) => row.questionId === conversationQuestion.id && row.status === "scored");
+  assert(
+    scoredConversationAttempts.length === 4,
+    "the seed creates 4 scored Conversation Attempts through the protocol v3 path",
+  );
+  assert(
+    scoredConversationAttempts.every((row) => {
+      const result = JSON.parse(row.resultJson ?? "null") as {
+        type?: string;
+        judge?: { protocolVersion?: number };
+        promptFieldResults?: { turnId?: number }[];
+      } | null;
+      return (
+        result?.type === "conversation" &&
+        result.judge?.protocolVersion === 3 &&
+        (result.promptFieldResults ?? []).some((field) => field.turnId !== undefined)
+      );
+    }),
+    "every scored Conversation Attempt stores a v3 result with Turn-anchored field evidence",
+  );
   assert(
     unscoredAttempts.every(
       (row) => row.sessionId !== null && row.evidenceJson !== null && row.weightedTotal === null && row.scoredAt === null,
@@ -127,7 +149,7 @@ async function main(): Promise<void> {
     "every seeded Conversation Attempt stores its Submission in the frozen evidence",
   );
   const eventRows = await db.select().from(events).where(eq(events.organizationId, summary.organization.id));
-  assert(eventRows.length > 66 * 3, "every demo Session has a multi-event, hash-chained log");
+  assert(eventRows.length > 70 * 3, "every demo Session has a multi-event, hash-chained log");
   const sampleEvents = await getSessionEvents(summary.organization.id, sessionRows[0].id);
   assert(verifyEventChain(sampleEvents).ok, "a seeded Session's Event chain verifies");
   assert(
@@ -149,14 +171,14 @@ async function main(): Promise<void> {
 
   console.log("repeatable, scoped seed");
   const reseeded = await seedDemoData();
-  assert(reseeded.attempts === 66, "re-running the seed does not duplicate Attempts");
+  assert(reseeded.attempts === 70, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
   assert(questions.length === 5, "re-running the seed leaves 5 Questions");
   assert((await listEmployees(summary.organization.id)).length === 66, "re-running the seed leaves 66 Employees");
 
   console.log("admin surfaces from Postgres");
   const dashboard = await buildDashboard(summary.organization.id, null);
-  assert(dashboard.kpis.attempts === 58, "the dashboard analyses all 58 seeded scored Attempts");
+  assert(dashboard.kpis.attempts === 62, "the dashboard analyses all 62 seeded scored Attempts");
   assert(dashboard.kpis.awaitingAssessment === 8, "the dashboard counts the 8 seeded Conversation Attempts awaiting assessment");
   assert(dashboard.questionUsage.length === 5, "the dashboard's Question record covers all 5 seeded Questions");
   assert(dashboard.functions.length === 4, "the dashboard groups by the 4 Functions");

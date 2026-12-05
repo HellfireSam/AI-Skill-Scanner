@@ -97,17 +97,72 @@ export function conversationAssessmentFixturesDir(): string {
   return path.join(process.cwd(), "data", "conversation-assessment-fixtures");
 }
 
-export function loadConversationAssessmentFixtures(): ConversationAssessmentFixture[] {
+/**
+ * Reads every committed JSON object in the assessment fixture directory (one file
+ * per fixture family, sorted for determinism). A malformed file is ignored here:
+ * the seed and the assessment suite assert the fixture they expect exists.
+ */
+function readAssessmentFixtureFiles(): Record<string, unknown>[] {
   const dir = conversationAssessmentFixturesDir();
   if (!fs.existsSync(dir)) return [];
-  const fixtures: ConversationAssessmentFixture[] = [];
+  const files: Record<string, unknown>[] = [];
   for (const file of fs.readdirSync(dir).filter((entry) => entry.endsWith(".json")).sort()) {
     try {
-      fixtures.push(JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as ConversationAssessmentFixture);
+      const parsed = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as unknown;
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        files.push(parsed as Record<string, unknown>);
+      }
     } catch {
-      // A malformed committed fixture is ignored here; the assessment suite
-      // asserts the files it knows about parse and replay.
+      // Ignored here; the suites assert the fixture files they know about.
     }
   }
-  return fixtures;
+  return files;
+}
+
+export function loadConversationAssessmentFixtures(): ConversationAssessmentFixture[] {
+  return readAssessmentFixtureFiles() as unknown as ConversationAssessmentFixture[];
+}
+
+/**
+ * One recorded protocol v3 verdict for a demo Conversation Attempt. A positive
+ * prompt verdict carries `turn` (a 1-based Active-Path position) and a verbatim
+ * `quote`; the seed maps them onto the real Turn ids and proves the quote is
+ * really in that Turn before scoring, so a stale fixture fails loudly instead of
+ * inventing evidence.
+ */
+export interface ScoredConversationAttemptVerdict {
+  value: number | boolean;
+  elicited: boolean;
+  elicitReason?: string;
+  /** 1-based position on the Active Path; required for a positive prompt verdict. */
+  turn?: number;
+  quote?: string;
+}
+
+/** One committed scored-Attempt fixture: the scripted Session plus its v3 verdict. */
+export interface ScoredConversationAttemptFixture {
+  label: string;
+  turns: string[];
+  submission: string;
+  verdicts: Record<string, ScoredConversationAttemptVerdict>;
+  judgeTokens: { input: number; output: number; total: number };
+  judgeDurationMs: number;
+}
+
+/** The committed v3 judge fixtures for one Question's scored demo Attempts. */
+export interface ScoredConversationAttemptBundle {
+  description: string;
+  questionKey: string;
+  attempts: ScoredConversationAttemptFixture[];
+}
+
+/**
+ * Loads the committed demo Attempt judge fixtures. These are seed/test material
+ * only: production scoring always dispatches the queued protocol v3 worker, never
+ * a committed file (ADR-0036).
+ */
+export function loadScoredConversationAttempts(): ScoredConversationAttemptBundle[] {
+  return readAssessmentFixtureFiles().filter(
+    (entry) => typeof entry.questionKey === "string" && Array.isArray(entry.attempts),
+  ) as unknown as ScoredConversationAttemptBundle[];
 }

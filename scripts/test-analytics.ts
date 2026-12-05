@@ -5,8 +5,10 @@
  *
  * - the dashboard groups by Function with attempt counts and the derived
  *   per-employee Final Scores / Proficiency Bands for scored Questions;
- * - Conversation Attempts are counted as awaiting assessment and never enter
- *   score distributions, bands or dimension averages;
+ * - the four instrumented Conversation Attempts are scored and land across the
+ *   three bands, while the eight pre-instrument Conversation Attempts are counted
+ *   as awaiting assessment and never enter score distributions, bands or
+ *   dimension averages (no backfill);
  * - Preview Sessions are excluded from every analytic, including per-Question
  *   token usage;
  * - admins see usage (recorded Agent Under Test tokens) and attempt counts per
@@ -28,6 +30,21 @@ import { buildDashboard } from "../src/lib/analytics";
 import { seedDemoData } from "../src/lib/seed";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { resetTestDatabase } from "./test-helpers";
+
+/**
+ * The committed demo seed: 58 scored Phase 3 Attempts plus the four instrumented
+ * Conversation Attempts scored through the protocol v3 path (#62). The eight
+ * pre-instrument Conversation Attempts stay unscored (no backfill).
+ */
+const SEEDED_SCORED_ATTEMPTS = 62;
+const SEEDED_AWAITING_ATTEMPTS = 8;
+const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
+/** The four scored Conversation Attempts land across all three bands. */
+const SEEDED_CONVERSATION_BANDS = { Developing: 1, Proficient: 1, Advanced: 2 };
+const SEEDED_CONVERSATION_SCORED = 4;
+const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
+/** Sales scores 20 Open-Ended Attempts plus the four scored Conversations. */
+const SEEDED_SALES_SCORED_ATTEMPTS = 20 + SEEDED_CONVERSATION_SCORED;
 
 let passed = 0;
 let failed = 0;
@@ -93,17 +110,33 @@ async function main(): Promise<void> {
   if (!conversationQuestion) throw new Error("The seeded Conversation Question is missing.");
 
   console.log("Seeded offline demo data");
-  equal(summary.attempts, 66, "the seed produces 66 Attempts offline (58 scored + 8 awaiting assessment)");
+  equal(
+    summary.attempts,
+    SEEDED_TOTAL_ATTEMPTS,
+    `the seed produces ${SEEDED_TOTAL_ATTEMPTS} Attempts offline (${SEEDED_SCORED_ATTEMPTS} scored + ${SEEDED_AWAITING_ATTEMPTS} awaiting assessment)`,
+  );
 
   console.log("\nFunction-grouped measurement");
   const dashboard = await buildDashboard(organizationId, null);
-  equal(dashboard.kpis.attempts, 58, "the dashboard analyses the 58 scored Attempts");
-  equal(dashboard.kpis.awaitingAssessment, 8, "the dashboard counts the 8 Conversation Attempts awaiting assessment");
+  equal(dashboard.kpis.attempts, SEEDED_SCORED_ATTEMPTS, `the dashboard analyses the ${SEEDED_SCORED_ATTEMPTS} scored Attempts`);
+  equal(
+    dashboard.kpis.awaitingAssessment,
+    SEEDED_AWAITING_ATTEMPTS,
+    `the dashboard counts the ${SEEDED_AWAITING_ATTEMPTS} pre-instrument Conversation Attempts awaiting assessment`,
+  );
   equal(dashboard.functions.length, 4, "the dashboard groups the seeded programme by Function");
   const sales = dashboard.functions.find((fn) => fn.slug === "sales");
   const finance = dashboard.functions.find((fn) => fn.slug === "finance");
-  equal(sales?.attempts, 20, "Sales scores its 20 Open-Ended Attempts");
-  equal(sales?.awaitingAttempts, 8, "Sales shows the 8 Conversation Attempts awaiting assessment");
+  equal(
+    sales?.attempts,
+    SEEDED_SALES_SCORED_ATTEMPTS,
+    "Sales scores its 20 Open-Ended and 4 instrumented Conversation Attempts",
+  );
+  equal(
+    sales?.awaitingAttempts,
+    SEEDED_AWAITING_ATTEMPTS,
+    "Sales shows the 8 pre-instrument Conversation Attempts awaiting assessment",
+  );
   equal(finance?.attempts, 18, "Finance scores its 18 Open-Ended Attempts");
   equal(finance?.awaitingAttempts, 0, "Finance has no awaiting-assessment Attempts");
   const operations = dashboard.functions.find((fn) => fn.slug === "operations");
@@ -114,10 +147,10 @@ async function main(): Promise<void> {
     "only the Conversation Function carries awaiting-assessment counts",
   );
   const histogramTotal = dashboard.histogram.reduce((sum, bin) => sum + bin.total, 0);
-  equal(histogramTotal, 58, "the band histogram contains only the scored Attempts");
+  equal(histogramTotal, SEEDED_SCORED_ATTEMPTS, "the band histogram contains only the scored Attempts");
   equal(
     dashboard.functions.reduce((sum, fn) => sum + fn.bands.Developing + fn.bands.Proficient + fn.bands.Advanced, 0),
-    58,
+    SEEDED_SCORED_ATTEMPTS,
     "function band counts contain only the scored Attempts",
   );
   for (const row of dashboard.dimensionAverages) {
@@ -129,13 +162,34 @@ async function main(): Promise<void> {
   const conversationFinalScores = dashboard.finalScores.filter(
     (row) => row.questionKey === conversationQuestion.key,
   );
-  equal(conversationFinalScores.length, 8, "the dashboard derives one Final Score row per Conversation Attempt");
+  equal(
+    conversationFinalScores.length,
+    SEEDED_CONVERSATION_TOTAL,
+    "the dashboard derives one Final Score row per finished Conversation Attempt",
+  );
+  const scoredConversationFinals = conversationFinalScores.filter((row) => row.finalScore !== null);
+  equal(
+    scoredConversationFinals.length,
+    SEEDED_CONVERSATION_SCORED,
+    "the four instrumented Conversation Attempts carry a Final Score and band",
+  );
   assert(
-    conversationFinalScores.every((row) => row.finalScore === null && row.scoredAttemptCount === 0),
-    "Conversation Final Score rows are unscored — no fabricated score or band",
+    scoredConversationFinals.every(
+      (row) => (row.finalScore ?? -1) >= 0 && (row.finalScore ?? 101) <= 100 && row.scoredAttemptCount === 1,
+    ),
+    "every scored Conversation Final Score is within 0–100 and backed by one scored Attempt",
+  );
+  equal(
+    conversationFinalScores.filter((row) => row.finalScore === null && row.scoredAttemptCount === 0).length,
+    SEEDED_AWAITING_ATTEMPTS,
+    "the pre-instrument Conversation Attempts stay unscored — no fabricated score or band",
   );
   const scoredFinalScores = dashboard.finalScores.filter((row) => row.finalScore !== null);
-  equal(scoredFinalScores.length, 58, "58 scored Final Score rows back the scored Questions");
+  equal(
+    scoredFinalScores.length,
+    SEEDED_SCORED_ATTEMPTS,
+    `${SEEDED_SCORED_ATTEMPTS} scored Final Score rows back the scored Questions`,
+  );
   assert(
     scoredFinalScores.every((row) => row.finalScore !== null && row.finalScore >= 0 && row.finalScore <= 100),
     "every scored Final Score is within 0–100",
@@ -147,21 +201,36 @@ async function main(): Promise<void> {
   const salesScoredFinals = dashboard.finalScores.filter(
     (row) => row.functionSlug === "sales" && row.finalScore !== null,
   );
-  equal(salesScoredFinals.length, 20, "Sales derives 20 scored Final Scores from its Open-Ended Attempts");
+  equal(
+    salesScoredFinals.length,
+    SEEDED_SALES_SCORED_ATTEMPTS,
+    "Sales derives 24 scored Final Scores from its Open-Ended and instrumented Conversation Attempts",
+  );
 
   console.log("\nPer-Question usage");
   equal(dashboard.questionUsage.length, 5, "the Question record covers every seeded Question (including the not-ready one)");
   const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === conversationQuestion.key);
   equal(conversationUsage?.type, "conversation", "the Conversation Question is typed in the Question record");
-  equal(conversationUsage?.scoredAttempts, 0, "the Conversation Question has no scored Attempts");
-  equal(conversationUsage?.awaitingAttempts, 8, "the Conversation Question shows its awaiting-assessment Attempts");
-  equal(conversationUsage?.attempts, 8, "the Conversation Question's Attempt count includes the unscored Attempts");
+  equal(
+    conversationUsage?.scoredAttempts,
+    SEEDED_CONVERSATION_SCORED,
+    "the Conversation Question reports its four instrumented scored Attempts",
+  );
+  equal(conversationUsage?.awaitingAttempts, SEEDED_AWAITING_ATTEMPTS, "the Conversation Question keeps its pre-instrument Attempts not assessed");
+  equal(
+    conversationUsage?.attempts,
+    SEEDED_CONVERSATION_TOTAL,
+    "the Conversation Question's Attempt count covers scored and not-assessed Attempts",
+  );
   assert((conversationUsage?.tokens ?? 0) > 0, "the Conversation Question reports recorded Agent Under Test token usage");
-  assert(conversationUsage?.avgFinalScore === null, "the Conversation Question has no average Final Score");
+  assert(
+    conversationUsage?.avgFinalScore !== null && (conversationUsage?.avgFinalScore ?? -1) >= 0,
+    "the scored Conversation Attempts produce an average Final Score",
+  );
   equal(
     conversationUsage?.finalScoreBands,
-    { Developing: 0, Proficient: 0, Advanced: 0 },
-    "the Conversation Question contributes nothing to the band mix",
+    SEEDED_CONVERSATION_BANDS,
+    "the four scored Conversation Attempts land across all three bands",
   );
   const financeUsage = dashboard.questionUsage.find((row) => row.questionKey === "finance-vendor-invoice-audit");
   assert((financeUsage?.tokens ?? 0) > 0, "the Repeat Count Open-Ended Question reports recorded token usage");
@@ -241,19 +310,19 @@ async function main(): Promise<void> {
   console.log("\nDashboard data is internally consistent");
   const countedFinals = dashboard.finalScores.length;
   assert(
-    countedFinals === 66,
+    countedFinals === SEEDED_TOTAL_ATTEMPTS,
     "the dashboard derives a Final Score row for every finished Attempt (scored and unscored)",
   );
   assert(
-    dashboard.questionUsage.reduce((sum, row) => sum + row.attempts, 0) === 66,
+    dashboard.questionUsage.reduce((sum, row) => sum + row.attempts, 0) === SEEDED_TOTAL_ATTEMPTS,
     "the Question record accounts for every finished Attempt exactly once",
   );
   assert(
-    dashboard.questionUsage.reduce((sum, row) => sum + row.scoredAttempts, 0) === 58,
+    dashboard.questionUsage.reduce((sum, row) => sum + row.scoredAttempts, 0) === SEEDED_SCORED_ATTEMPTS,
     "the Question record's scored counts sum to the analysed Attempts",
   );
   assert(
-    dashboard.questionUsage.reduce((sum, row) => sum + row.awaitingAttempts, 0) === 8,
+    dashboard.questionUsage.reduce((sum, row) => sum + row.awaitingAttempts, 0) === SEEDED_AWAITING_ATTEMPTS,
     "the Question record's awaiting counts sum to the awaiting-assessment Attempts",
   );
 }

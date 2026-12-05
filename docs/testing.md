@@ -218,11 +218,13 @@ npm run test:analytics
 
 A real-Postgres suite over the offline seed proving the pilot dashboard:
 
-- groups the 58 scored Attempts by Function with attempt counts, derived Final
-  Scores and Proficiency Bands;
-- counts the 8 seeded Conversation Attempts as **awaiting assessment** (66
-  Attempts in total) and proves they never enter the band histogram, Final Score
-  bands, dimension averages or score distributions;
+- groups the 62 scored Attempts by Function with attempt counts, derived Final
+  Scores and Proficiency Bands, including the four instrumented Conversation
+  Attempts scored across all three bands;
+- counts the 8 pre-instrument seeded Conversation Attempts as **awaiting
+  assessment** (70 Attempts in total) and proves they never enter the band
+  histogram, Final Score bands, dimension averages or score distributions (no
+  backfill);
 - derives Final Scores per employee/Question, including the null-score rows for
   Conversation-only groups;
 - reports per-Question attempt counts, scored/awaiting splits, derived Final
@@ -244,6 +246,10 @@ npm run test:evidence
 A real-Postgres suite over the offline seed with an injected Agent Under Test (no
 provider key, network, Python or sleeping) proving the read-only Evidence Plate:
 
+- a stored **scored** Conversation Attempt exposes the instrument's per-field evidence —
+  value, elicited state, Active-Path Turn anchor and verbatim quote — with the
+  protocol v3 judge identity, while a pre-instrument Attempt stays unscored with
+  its frozen evidence (no backfill);
 - a stored Conversation Attempt exposes its frozen evidence — the active path,
   displaced Turn ids, per-Turn tokens/latency/model, tool calls, session token
   total, guardrail verdicts (including a blocked verdict), the Submission and the
@@ -370,7 +376,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 66 Attempts (58 scored plus 8 unscored Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that every seeded Conversation Attempt is unscored, linked to its Session, carries its Submission in the frozen evidence and is counted by the dashboard as awaiting assessment; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 70 Attempts (62 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -425,7 +431,12 @@ proves, with no provider key, network or token spend:
   the stale sweep fails a lost job, Preview Sessions stay unscored, and the scored Attempt rebuilds
   byte-identically from its Event log (G3);
 - `JUDGE_MODEL` resolves through the catalog, is boot-validated, masked in the Platform record and
-  drives v3 only, while v2 keeps the harness Model (G2 parity is untouched).
+  drives v3 only, while v2 keeps the harness Model (G2 parity is untouched);
+- the offline seed itself is covered: four Conversation Attempts are scored through the assembled
+  engine from committed protocol v3 judge fixtures (mapped onto the real Turn ids with verbatim
+  quotes proven in place) while the eight pre-instrument Attempts stay unscored. The replay and
+  judge fixtures are recorded-shape and must be re-recorded against a live provider before a live
+  pilot; the committed demo needs no key, network or token spend.
 
 `calibration:agreement` re-judges the committed fixture (or `--live` stored scored Attempts with
 two passes), writes `judge-agreement.csv` and the blank `rater-worksheet.csv`, and its `--kappa

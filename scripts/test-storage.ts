@@ -595,7 +595,9 @@ async function main(): Promise<void> {
     params: Promise.resolve({ id: String(httpSessionId) }),
   });
   const finishBody = await body<{ ok: boolean; session: { status: string; attempt: { status: string } | null } }>(finishResponse);
-  assert(finishResponse.status === 200 && finishBody.session.attempt?.status === "unscored", "HTTP: a file-only Submission satisfies the finish rule and stores an unscored Attempt");
+  // The seeded Conversation is instrumented (ADR-0036), so a file-only Submission
+  // finishes into a `scoring` Attempt awaiting the queued protocol v3 judge.
+  assert(finishResponse.status === 200 && finishBody.session.attempt?.status === "scoring", "HTTP: a file-only Submission satisfies the finish rule and stores a scoring Attempt");
   const evidenceProjection = await getSessionProjectionSnapshot(organizationId, httpSessionId);
   const evidence = JSON.parse(evidenceProjection.attempt?.evidenceJson ?? "null") as {
     artifactIds: number[];
