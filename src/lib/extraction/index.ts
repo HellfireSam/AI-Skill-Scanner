@@ -13,6 +13,7 @@
  */
 
 import { docxExtractionAdapter, passthroughExtractionAdapter, xlsxExtractionAdapter } from "./adapters/documents";
+import { htmlExtractionAdapter } from "./adapters/html";
 import { pdfExtractionAdapter } from "./adapters/pdf";
 import { resolveExtractionConfig } from "./config";
 import { formatForMimeType, isImageMimeType, normaliseMimeType } from "./formats";
@@ -44,6 +45,7 @@ export {
 } from "./formats";
 export { decodeXmlEntities, extractDocxText, extractXlsxText } from "./ooxml";
 export { pdfExtractionAdapter } from "./adapters/pdf";
+export { htmlExtractionAdapter, htmlToText } from "./adapters/html";
 export {
   docxExtractionAdapter,
   passthroughExtractionAdapter,
@@ -60,6 +62,7 @@ export const LOCAL_EXTRACTION_ADAPTERS: Record<ExtractionFormat, ExtractionAdapt
   text: passthroughExtractionAdapter,
   markdown: passthroughExtractionAdapter,
   json: passthroughExtractionAdapter,
+  html: htmlExtractionAdapter,
 };
 
 export interface CreateExtractionPortOptions {

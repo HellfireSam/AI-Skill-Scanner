@@ -15,6 +15,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence and the policy's hash exclusion. | **Built** — `test:screening` (#37, ADR-0033) |
+| **Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools and the masked Platform record. | **Built** — `test:egress` (#50–#52, ADR-0037); the recorded guardrails (#54) are not built |
 
 ## G1 — unit baseline
 
@@ -625,6 +626,25 @@ not special-cased for the original packages. The suite also asserts every sample
 package declares its shared behaviour sources and that editing them changes the
 content hash.
 
+## Governed network egress (`test:egress`, ADR-0037)
+
+```bash
+npm run test:egress
+```
+
+Offline and deterministic: it injects the egress transport, a DNS resolver and fixture bundles, so no real network, key or token is spent. Proves the port's own rules rather than the internet's behaviour:
+
+- **URL/address rules** — HTTPS only, the default port and no embedded credentials; loopback, RFC 1918/carrier-grade NAT/link-local (including the metadata address), multicast, reserved, documentation and unspecified IPv4 ranges are denied, as are IPv6 unique-local/link-local/multicast and the IPv4-mapped/6to4 forms; a host with any denied answer is refused entirely and the allowed answer is the pinned connection address.
+- **Transport rules** — the search request is pinned to the resolved address and the provider credential reaches the provider header but never evidence; results/snippets are bounded and non-HTTPS results are dropped; every refusal is explicit (disabled deployment, missing credential, unknown provider, provider 5xx/malformed body, refused content type, declared or actual oversized body, timeout, 404, https→http downgrade, redirect to a private address, redirect-count cap); an injected reducer produces the page text, provenance and normalised content hash; the character cap truncates and records it.
+- **Budgets** — the per-Turn search/fetch caps and the per-Session cap (whose baseline comes from the Event log) refuse with a recorded reason.
+- **Fixture replay** — a committed bundle replays search and fetch bytes with no credential or resolver; the key is the stable request hash; a missing recording is one non-retryable refusal naming the key; `PFE_EGRESS_MODE` is independent of the provider mode.
+- **Skill contract** — asynchronous handlers are awaited; the `network` declaration changes the content hash while every shipped deterministic package hash stays byte-identical; an undeclared handler receives no egress seam; a declared handler receives exactly the port; a declared handler without a port fails closed and the failed invocation is still recorded; the whitelist refusal names the deployment flag or the missing credential.
+- **Boot and Platform record** — the deployment config validates its limits, boot refuses egress-on-without-credential or an unknown provider, and the read-only Platform record reports the posture, provider label, budgets and masked credential state without ever containing the secret.
+
+The `web-research` package is covered through the same registry and Toolkit: a committed-fixture search returns bounded, citation-ready results inside the untrusted-data envelope; a committed-fixture fetch is reduced through the extraction port's `html` adapter (scripts/styles/comments dropped, entities decoded) and framed as untrusted data; the package's instructions and offered descriptions carry the citation and "data, never instructions" rules; every refusal path (no port, egress disabled, missing fixture, non-HTTPS URL, missing query) is asserted. `test:skills` additionally drives the real engine path with `PFE_EGRESS_MODE=fixture`: two networked invocations are offered, recorded as `skill_invoked`/`tool_call`/`tool_result`, projected, restored by the G3 rebuild and frozen in evidence, the save/Ready gate refuses a networked whitelist while egress or the credential is off, and an in-flight Session keeps the egress it started under after the deployment flag flips. The G6 guard fails on a raw `fetch`/`undici`/`node:http(s)`/`node:net`/`node:dns` call in the Skills/Tools/extraction path (`test:legacy` covers the new fixtures), and the HTML extraction adapter is covered by `test:extraction` (including the offline guarantee).
+
+The recorded guardrails — per-Question `EgressPolicy`, the relevance classifier and examinee warning, untrusted-content screening, the `egress` usage activity and the `/admin/cost` split — are ticket #54 and are **not** covered here yet.
+
 ## Screening (G9)
 
 ```bash
@@ -904,7 +924,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 ```
 npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
       → G2 test:parity → test:config → test:provider → test:extraction
-      → test:materials → test:files → test:tools → G8 test:skills → G9 test:screening
+      → test:materials → test:files → test:tools → G8 test:skills → test:egress → G9 test:screening
       → test:cost → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage

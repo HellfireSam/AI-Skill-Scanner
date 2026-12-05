@@ -39,6 +39,10 @@ const FORMAT_BY_MIME: Record<string, ExtractionFormat> = {
   "text/markdown": "markdown",
   "application/json": "json",
   "text/json": "json",
+  // HTML is accepted only by the governed page-fetch path (ADR-0037), never by
+  // the upload pipeline (which has its own accepted-document allowlist).
+  "text/html": "html",
+  "application/xhtml+xml": "html",
 };
 
 /** Lower-cases a MIME type and drops parameters (`; charset=utf-8`). */

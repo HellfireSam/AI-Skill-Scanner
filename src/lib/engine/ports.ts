@@ -9,6 +9,9 @@
  */
 
 import type { AgentRunResult } from "../harness";
+import type { EgressConfig } from "../egress/config";
+import type { EgressFixtureStore } from "../egress/fixtures";
+import type { EgressSearchProvider, EgressTransport, HostResolver } from "../egress/types";
 import type { ConversationMessage, Provider, ProviderContentPart, ProviderTool, ToolExecutor } from "../provider";
 import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
@@ -75,6 +78,19 @@ export interface JudgeDispatcher {
   enqueue(tx: Executor, data: JudgeJobData): Promise<void>;
 }
 
+/**
+ * Injectable governed-egress seams (ADR-0037). Production resolves the
+ * deployment config and the live transport; tests inject a fake transport, a
+ * resolver and an in-memory fixture store so every egress test stays offline.
+ */
+export interface EngineEgressSeams {
+  config?: EgressConfig;
+  transport?: EgressTransport;
+  resolver?: HostResolver;
+  fixtures?: EgressFixtureStore;
+  searchProvider?: EgressSearchProvider;
+}
+
 export interface EngineOptions {
   /** Injected clock so expiry, timestamps and durations are deterministic in tests. */
   clock?: Clock;
@@ -90,6 +106,8 @@ export interface EngineOptions {
   malwareScanner?: MalwareScanner;
   /** Overrides the document extraction port for Turn-input documents (tests). */
   extraction?: ExtractionPort;
+  /** Overrides the governed egress seams for networked Skills (tests, fixture replay). */
+  egress?: EngineEgressSeams;
   /**
    * Overrides the LLM screening classifier (ADR-0033). Production leaves it unset
    * and the deployment seam resolves the configured catalog Model; the offline

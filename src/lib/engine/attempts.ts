@@ -12,11 +12,21 @@ import type { UsageTotals } from "../cost";
 import type { Dimension, EvaluationResult, QuestionRecord } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
 
+/** The Session's pinned governed-egress enablement (ADR-0037 decision 6). */
+export interface NetworkEgressPin {
+  enabled: boolean;
+  credentialConfigured: boolean;
+}
+
 /** The single rubric/config snapshot shape for a Session version (invariant 8). */
 export function buildRubricSnapshot(
   question: QuestionRecord,
   session: Pick<SessionSnapshot, "materialHash" | "harnessVersion" | "modelId">,
-  extras: { maxTurns?: number; skillExecutionEnabled?: boolean } = {},
+  extras: {
+    maxTurns?: number;
+    skillExecutionEnabled?: boolean;
+    networkEgress?: NetworkEgressPin;
+  } = {},
 ): string {
   return JSON.stringify({
     configHash: question.configHash,
@@ -34,6 +44,10 @@ export function buildRubricSnapshot(
     // The Skills deployment flag is snapshotted like the Turn cap: flipping it
     // affects new saves and starts, never an in-flight Session (ADR-0035).
     skillExecutionEnabled: extras.skillExecutionEnabled ?? false,
+    // Network egress enablement and credential presence are snapshotted exactly
+    // like the Skills flag (ADR-0037): flipping the deployment flag changes new
+    // saves and starts, never an in-flight Session.
+    networkEgress: extras.networkEgress ?? { enabled: false, credentialConfigured: false },
     // The screening policy is mutable per Question policy (ADR-0033), so the
     // Session pins the policy it started under like the Attempt Policy.
     screening: question.material?.screening ?? DEFAULT_SCREENING_POLICY,

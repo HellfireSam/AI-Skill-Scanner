@@ -10,7 +10,7 @@
  * in the worker, in a future admin upload route and in the offline suite.
  */
 
-export type ExtractionFormat = "pdf" | "docx" | "xlsx" | "csv" | "tsv" | "text" | "markdown" | "json";
+export type ExtractionFormat = "pdf" | "docx" | "xlsx" | "csv" | "tsv" | "text" | "markdown" | "json" | "html";
 
 /** Settings that bound one extraction; deployment-configurable, never per-request. */
 export interface ExtractionConfig {

@@ -10,12 +10,20 @@
 
 import { sha256, stableStringify } from "../hash";
 import { isSkillExecutionEnabled } from "../feature-flags";
+import {
+  isNetworkEgressEnabled,
+  isSearchCredentialConfigured,
+  resolveEgressMode,
+  searchCredentialEnvName,
+} from "../egress/config";
 import type { ProviderTool } from "../provider/types";
 import type {
   RecordedSkillInvocation,
   SkillPackage,
   SkillSummary,
+  SkillToolContext,
   SkillToolkit,
+  SkillToolkitOptions,
 } from "./types";
 import { SKILL_PACKAGES } from "./packages";
 
@@ -72,6 +80,9 @@ export function skillContentHash(pack: SkillPackage): string {
       version: pack.version,
       description: pack.description,
       instructions: pack.instructions,
+      // Only a networked package hashes the declaration, so every existing
+      // deterministic package keeps its byte-identical content hash (ADR-0037).
+      ...(pack.network === true ? { network: true } : {}),
       tools: pack.tools,
       handlers: Object.entries(pack.handlers)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -95,6 +106,7 @@ export function listSkills(): SkillSummary[] {
     version: pack.version,
     description: pack.description,
     instructions: pack.instructions,
+    network: pack.network === true,
     contentHash: HASHES.get(pack.name) ?? skillContentHash(pack),
     tools: pack.tools.map((tool) => tool.name),
   }));
@@ -114,10 +126,52 @@ function unregisteredNamesMessage(names: readonly string[]): string {
   }. Available: ${available}.`;
 }
 
+export interface SkillWhitelistOptions {
+  skillExecutionEnabled?: boolean;
+  /** Governed network egress enablement (ADR-0037); defaults to the deployment flag. */
+  networkEgressEnabled?: boolean;
+  /** Search credential presence; defaults to the configured provider's environment. */
+  searchCredentialConfigured?: boolean;
+  /** `fixture` replay needs no credential; defaults to the deployment mode. */
+  egressMode?: "live" | "fixture";
+}
+
+/**
+ * The governed-egress refusal for a package set, or null when the packages do not
+ * need the network or the deployment can provide it (ADR-0037 decision 6). A
+ * networked package is useless without the port, so saving or starting it is
+ * refused rather than letting every invocation fail at runtime.
+ */
+export function skillNetworkError(
+  packages: readonly SkillPackage[],
+  options: SkillWhitelistOptions = {},
+): string | null {
+  const networkNames = packages.filter((pack) => pack.network === true).map((pack) => pack.name);
+  if (networkNames.length === 0) return null;
+  const enabled = options.networkEgressEnabled ?? isNetworkEgressEnabled();
+  const names = networkNames.join(", ");
+  if (!enabled) {
+    return `Skill ${names} requires governed network egress, which is not enabled on this deployment (NETWORK_EGRESS_ENABLED). Enable it and configure the search provider before saving or starting this Question.`;
+  }
+  // Fixture replay spends no key, so a fixture-mode deployment may whitelist a
+  // networked package without the search credential; live mode needs the key.
+  let mode: "live" | "fixture";
+  try {
+    mode = options.egressMode ?? resolveEgressMode();
+  } catch (error) {
+    return `Skill ${names} requires governed network egress, but the deployment's egress mode is invalid: ${(error as Error).message}`;
+  }
+  const credential = options.searchCredentialConfigured ?? isSearchCredentialConfigured();
+  if (mode !== "fixture" && !credential) {
+    return `Skill ${names} requires governed network egress, but the search credential is not configured on this deployment. Set ${searchCredentialEnvName()} before saving or starting this Question.`;
+  }
+  return null;
+}
+
 /** Why a whitelist cannot be saved or started, or null when it is valid. */
 export function skillWhitelistError(
   names: readonly string[],
-  options: { skillExecutionEnabled?: boolean } = {},
+  options: SkillWhitelistOptions = {},
 ): string | null {
   if (names.length === 0) return null;
   const enabled = options.skillExecutionEnabled ?? isSkillExecutionEnabled();
@@ -128,7 +182,8 @@ export function skillWhitelistError(
   if (unknown.length > 0) {
     return `${unregisteredNamesMessage(unknown)} The question cannot be saved or started with a missing Skill.`;
   }
-  return null;
+  const packages = resolveSkillPackages(names);
+  return skillNetworkError(packages, options);
 }
 
 /** Throws a registry error for an unregistered name (repository- and seed-time guard). */
@@ -155,8 +210,16 @@ export function resolveSkillPackages(names: readonly string[]): SkillPackage[] {
  * Builds the Tool set and executor for one Turn. Each call is recorded before it
  * returns (success or failure) so the engine can write the evidence even when the
  * adapter turns a thrown handler error into a failed `tool_result`.
+ *
+ * Only a package declaring `network: true` receives the governed egress port; an
+ * undeclared handler has no network seam, and a declared handler without a port
+ * (network disabled, credential missing, or a Session pinned before the capability
+ * existed) fails closed with a recorded refusal instead of an empty success.
  */
-export function createSkillToolkit(packages: readonly SkillPackage[]): SkillToolkit {
+export function createSkillToolkit(
+  packages: readonly SkillPackage[],
+  options: SkillToolkitOptions = {},
+): SkillToolkit {
   const owners = new Map<string, SkillPackage>();
   const tools: ProviderTool[] = [];
   for (const pack of packages) {
@@ -171,6 +234,7 @@ export function createSkillToolkit(packages: readonly SkillPackage[]): SkillTool
     }
   }
   const invocations: RecordedSkillInvocation[] = [];
+  const egress = options.egress ?? null;
   const execute = async (call: { id: string; name: string; arguments: string }): Promise<string> => {
     const pack = owners.get(call.name);
     if (!pack) throw new SkillInvocationError(`"${call.name}" is not a Tool of the whitelisted Skills.`);
@@ -204,8 +268,15 @@ export function createSkillToolkit(packages: readonly SkillPackage[]): SkillTool
       invocation.error = message;
       throw new SkillInvocationError(message);
     }
+    const networkDeclared = pack.network === true;
+    if (networkDeclared && egress === null) {
+      const message = `Skill "${pack.name}" declares governed network access, but network egress is not available to this Session (NETWORK_EGRESS_ENABLED or the search credential is missing). The Tool was not run.`;
+      invocation.error = message;
+      throw new SkillInvocationError(message);
+    }
+    const context: SkillToolContext = { egress: networkDeclared ? egress : null };
     try {
-      const result = handler(args);
+      const result = await handler(args, context);
       if (typeof result !== "string") {
         throw new Error("The handler returned a non-string result.");
       }

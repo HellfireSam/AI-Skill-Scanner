@@ -168,11 +168,27 @@ One immutable, numbered snapshot of a Question's instrument — its shell and sc
 _Avoid_: revision, draft, diff
 
 **Skill**:
-A versioned, developer-defined capability package registered in the repository: instructions plus one or more Tools with deterministic in-process handlers and a content hash. A Question's allowed Skills form its Skill whitelist (`capabilities.skills`), validated against the read-only registry at save and Ready; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` and projected onto the Turn. `SKILL_EXECUTION_ENABLED` gates whitelisting and execution and is snapshotted at Session start. No Skill executes arbitrary code at the pilot (ADR-0016, re-confirmed by ADR-0035).
+A versioned, developer-defined capability package registered in the repository: instructions plus one or more Tools with in-process handlers (synchronous, or asynchronous when the package declares network use) and a content hash. A Question's allowed Skills form its Skill whitelist (`capabilities.skills`), validated against the read-only registry at save and Ready; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` and projected onto the Turn. `SKILL_EXECUTION_ENABLED` gates whitelisting and execution and is snapshotted at Session start. No Skill executes arbitrary code at the pilot (ADR-0016, re-confirmed by ADR-0035).
 _Avoid_: tool, plugin
 
+**Networked Skill package**:
+A Skill whose manifest declares `network: true` because at least one Tool needs the web. The declaration joins the content hash, the whitelist validation and the Ready gate; only a declared handler receives the governed egress port, and its Tools fail closed with a recorded refusal when network access or the search credential is unavailable (ADR-0037). `web-research` is the first such package.
+_Avoid_: online skill, internet skill
+
+**Governed network egress port**:
+The single seam (`src/lib/egress/`) through which a Tool may reach the internet, and the only module that opens a network connection. It enforces HTTPS-only transport, DNS resolution with a private/loopback/link-local/metadata denylist and pinned resolution, re-validated redirects, timeouts, byte/character caps, a content-type allowlist, per-Turn/per-Session call budgets and offline fixture replay; the port collects a per-call record for #54's evidence and usage rows (each invocation is already frozen as `skill_invoked`/`tool_call`/`tool_result`) and search results/page text are framed as untrusted external data. `NETWORK_EGRESS_ENABLED` (default off) and the credential presence are snapshotted at Session start (ADR-0037).
+_Avoid_: proxy, gateway, fetch client
+
+**Egress fixture**:
+A recorded external-call response committed under `data/egress-fixtures/` and keyed by the SHA-256 of the normalised request (kind, provider, method, URL), used when `PFE_EGRESS_MODE=fixture` to replay search and page responses with no network, key or token spend. Fixture mode swaps only the transport, so the port's validation and guardrails still run; a missing key is one non-retryable refusal. Recorded with `npm run fixtures:egress` (ADR-0037).
+_Avoid_: mock, stub response
+
+**Egress Policy**:
+The per-Question relevance policy for networked Tools — whether the advisory relevance classifier runs, its authored scope statement, its confidence threshold and its optional catalog Model — stored on the Question row, excluded from the configuration/material hashes and snapshotted at Session start. **Designed in ADR-0037 decision 4, not built (ticket #54).**
+_Avoid_: domain allowlist
+
 **Tool**:
-One callable operation offered to the Agent Under Test, with a JSON parameter schema and a deterministic in-process handler. Tool calls and their results are recorded as Events. Document generation (`create_document`, with deterministic DOCX/XLSX/CSV/Markdown builders) is a built-in Tool offered by the Files Out Capability, not a Skill.
+One callable operation offered to the Agent Under Test, with a JSON parameter schema and an in-process handler. Tool calls and their results are recorded as Events. Document generation (`create_document`, with deterministic DOCX/XLSX/CSV/Markdown builders) is a built-in Tool offered by the Files Out Capability, not a Skill. A networked Skill's Tools reach the web only through the governed egress port.
 _Avoid_: function, action
 
 **Guardrail**:

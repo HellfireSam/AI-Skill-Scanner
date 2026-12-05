@@ -19,11 +19,15 @@ import { createServer } from "node:http";
 import next from "next";
 import { closeDb } from "../src/lib/db/client";
 import { loadServerConfig } from "../src/lib/db/config";
+import { validateEgressBootConfig } from "../src/lib/egress/config";
 import { createLogger } from "../src/lib/logging";
 import { closeQueueClient } from "../src/lib/queue/client";
 
 async function main(): Promise<void> {
   const config = loadServerConfig();
+  // Governed network egress is an explicit deployment posture (ADR-0037); an
+  // enabled deployment with missing provider configuration must not start.
+  validateEgressBootConfig();
   const logger = createLogger({ component: "web" }, { level: config.logLevel });
   const port = Number(process.env.PORT ?? "3100");
 

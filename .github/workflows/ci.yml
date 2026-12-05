@@ -111,6 +111,13 @@ jobs:
       - name: Skills registry and invocation tests (G8)
         run: npm run test:skills
 
+      # Governed network egress (ADR-0037): the port contract (URL/DNS/redirect/
+      # timeout/caps, budgets, fixture replay), the network:true/async Skill
+      # contract, the shipped web-research search+fetch Tools and the masked
+      # Platform record — fully offline (injected transport, resolver, fixtures).
+      - name: Governed egress tests
+        run: npm run test:egress
+
       # G9: blocking fail-closed screening, material-save screening, Tool-argument
       # screening and advisory duplicate/padding detection (real Postgres, injected
       # deterministic classifier; no network, key or token spend).

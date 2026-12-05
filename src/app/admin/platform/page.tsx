@@ -151,6 +151,55 @@ export default async function PlatformPage() {
               </div>
             </div>
           </section>
+
+          <section className="panel">
+            <div className="plate-head">
+              <SectionHeading
+                figure="Table 05"
+                title="Governed network egress"
+                subtitle="Whether networked Skills may reach the web, the provider label, the masked credential state and the limits a research Turn runs under (ADR-0037)."
+              />
+            </div>
+            <div className="plate-body">
+              <div className="kv">
+                <Row label="Network access">
+                  {record.egress.valid ? (
+                    <>
+                      <Stamp tone={record.egress.enabled ? "ready" : "pending"}>
+                        {record.egress.enabled ? "enabled" : "off"}
+                      </Stamp>{" "}
+                      · {record.egress.mode} mode
+                    </>
+                  ) : (
+                    "unavailable — the egress limits are malformed"
+                  )}
+                </Row>
+                <Row label="Search provider">{record.egress.provider}</Row>
+                <Row label="Search endpoint host">{record.egress.endpointHost ?? "—"}</Row>
+                <Row label="Search credential">
+                  {record.egress.credentialConfigured ? "configured" : "not configured"}
+                </Row>
+                <Row label="Turn budgets">
+                  {record.egress.budgets.searchPerTurn} searches · {record.egress.budgets.fetchPerTurn} fetches
+                </Row>
+                <Row label="Session budget">{record.egress.budgets.callsPerSession} network calls</Row>
+                <Row label="Result caps">
+                  {record.egress.limits.searchMaxResults} results · {record.egress.limits.snippetChars}-char snippets
+                </Row>
+                <Row label="Page caps">
+                  {record.egress.limits.fetchMaxBytes.toLocaleString("en-US")} bytes ·{" "}
+                  {record.egress.limits.fetchMaxChars.toLocaleString("en-US")} characters
+                </Row>
+                <Row label="Timeouts">
+                  connect {record.egress.limits.connectTimeoutMs}ms · total {record.egress.limits.totalTimeoutMs}ms ·{" "}
+                  {record.egress.limits.maxRedirects} redirects
+                </Row>
+                <Row label="Configuration">
+                  {record.egress.valid ? "valid" : "invalid — boot would fail"}
+                </Row>
+              </div>
+            </div>
+          </section>
         </div>
 
         <aside className="min-w-0 space-y-6 xl:col-span-4">

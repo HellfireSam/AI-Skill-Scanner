@@ -16,6 +16,7 @@ import { getObjectStorageConfig } from "./storage";
 import { loadEnv } from "./env";
 import { approvedAgentModels, defaultAgentModel, isOperatorConsoleEnabled } from "./operator-console";
 import { resolveRateLimitSettings } from "./db/config";
+import { resolveEgressConfig } from "./egress/config";
 import { maskProviderCatalog, resolveProviderCatalog } from "./provider/catalog";
 import type { PlatformCatalog } from "./provider/catalog";
 
@@ -59,6 +60,34 @@ export interface PlatformRecord {
     mode: string;
     host: string | null;
     port: number | null;
+  };
+  /**
+   * Governed network egress (ADR-0037): the deployment posture, provider label,
+   * masked credential state and the limits a research Turn runs under. No search
+   * credential value is ever present here.
+   */
+  egress: {
+    enabled: boolean;
+    mode: "live" | "fixture";
+    provider: string;
+    endpointHost: string | null;
+    credentialConfigured: boolean;
+    budgets: {
+      searchPerTurn: number;
+      fetchPerTurn: number;
+      callsPerSession: number;
+    };
+    limits: {
+      searchMaxResults: number;
+      snippetChars: number;
+      fetchMaxBytes: number;
+      fetchMaxChars: number;
+      connectTimeoutMs: number;
+      totalTimeoutMs: number;
+      maxRedirects: number;
+    };
+    /** False when the configured limits are malformed; boot validation would fail. */
+    valid: boolean;
   };
   console: {
     enabled: boolean;
@@ -109,6 +138,55 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
   const scannerMode = (env.MALWARE_SCANNER ?? "deterministic").trim().toLowerCase();
   const clamavHost = (env.CLAMAV_HOST ?? "").trim();
   const catalog = resolveProviderCatalog(env);
+  let egress: PlatformRecord["egress"];
+  try {
+    const config = resolveEgressConfig(env);
+    egress = {
+      enabled: config.enabled,
+      mode: config.mode,
+      provider: config.searchProvider,
+      endpointHost: hostOf(config.searchEndpoint),
+      // Presence only: the credential value is read inside the egress port at call
+      // time and never enters this read model.
+      credentialConfigured: config.searchCredentialConfigured,
+      budgets: {
+        searchPerTurn: config.maxSearchesPerTurn,
+        fetchPerTurn: config.maxFetchesPerTurn,
+        callsPerSession: config.maxCallsPerSession,
+      },
+      limits: {
+        searchMaxResults: config.searchMaxResults,
+        snippetChars: config.searchSnippetChars,
+        fetchMaxBytes: config.fetchMaxBytes,
+        fetchMaxChars: config.fetchMaxChars,
+        connectTimeoutMs: config.connectTimeoutMs,
+        totalTimeoutMs: config.totalTimeoutMs,
+        maxRedirects: config.maxRedirects,
+      },
+      valid: true,
+    };
+  } catch {
+    // A malformed egress limit must not make the read-only record unrenderable;
+    // boot validation already refuses to start such a deployment.
+    egress = {
+      enabled: false,
+      mode: "live",
+      provider: (env.EGRESS_SEARCH_PROVIDER ?? "brave").trim().toLowerCase() || "brave",
+      endpointHost: null,
+      credentialConfigured: false,
+      budgets: { searchPerTurn: 0, fetchPerTurn: 0, callsPerSession: 0 },
+      limits: {
+        searchMaxResults: 0,
+        snippetChars: 0,
+        fetchMaxBytes: 0,
+        fetchMaxChars: 0,
+        connectTimeoutMs: 0,
+        totalTimeoutMs: 0,
+        maxRedirects: 0,
+      },
+      valid: false,
+    };
+  }
 
   return {
     provider: {
@@ -138,6 +216,7 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       host: scannerMode === "clamav" && clamavHost ? clamavHost : null,
       port: scannerMode === "clamav" && clamavHost ? integerEnv(env.CLAMAV_PORT, 3310) : null,
     },
+    egress,
     console: {
       enabled: isOperatorConsoleEnabled(env),
       flagName: "OPERATOR_CONSOLE_ENABLED",
@@ -148,6 +227,11 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       { name: "ARTIFACT_URL_SECRET", purpose: "Signs short-lived Artifact download URLs", configured: configured(env.ARTIFACT_URL_SECRET) },
       { name: "S3_ACCESS_KEY_ID", purpose: "Object-storage access key", configured: configured(env.S3_ACCESS_KEY_ID) },
       { name: "S3_SECRET_ACCESS_KEY", purpose: "Object-storage signing secret", configured: configured(env.S3_SECRET_ACCESS_KEY) },
+      {
+        name: "BRAVE_SEARCH_API_KEY",
+        purpose: "Search-provider credential for governed egress (ADR-0037)",
+        configured: configured(env.BRAVE_SEARCH_API_KEY),
+      },
     ],
   };
 }

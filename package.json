@@ -62,7 +62,9 @@
     "test:acceptance-fixtures": "tsx scripts/test-acceptance-fixtures.ts",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install --with-deps chromium",
-    "judge:replay": "tsx scripts/replay-judge.ts"
+    "judge:replay": "tsx scripts/replay-judge.ts",
+    "test:egress": "tsx scripts/test-egress.ts",
+    "fixtures:egress": "tsx scripts/generate-egress-fixtures.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

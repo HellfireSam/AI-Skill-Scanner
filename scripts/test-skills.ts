@@ -192,8 +192,13 @@ function testRegistryContract(): void {
   const skills = listSkills();
   equal(
     skills.map((skill) => skill.name),
-    ["business-dates", "data-extraction", "policy-reference", "renewal-math", "table-analysis"],
+    ["business-dates", "data-extraction", "policy-reference", "renewal-math", "table-analysis", "web-research"],
     "the registered Skill list is stable and read-only",
+  );
+  equal(
+    skills.filter((skill) => skill.network).map((skill) => skill.name),
+    ["web-research"],
+    "only the web-research package declares governed network egress",
   );
   const names = new Set(skills.map((skill) => skill.name));
   equal(names.size, skills.length, "Skill names are unique");
@@ -688,6 +693,66 @@ async function testWhitelistContract(organizationId: number): Promise<void> {
     (error: Error) => error,
   );
   assert(repositoryRefused !== null, "the repository refuses an unregistered Skill name on any write path");
+
+  console.log("Networked Skill whitelist gate (ADR-0037)");
+  const saveNetworked = async (
+    skills: string[],
+    env: { egress: boolean; credential: boolean },
+  ): Promise<Awaited<ReturnType<typeof saveQuestionConfiguration>>> => {
+    const current = await reload(organizationId);
+    return withEnvAsync(
+      {
+        SKILL_EXECUTION_ENABLED: "true",
+        NETWORK_EGRESS_ENABLED: env.egress ? "true" : undefined,
+        PFE_EGRESS_MODE: undefined,
+        BRAVE_SEARCH_API_KEY: env.credential ? "skills-test-search-key" : undefined,
+      },
+      () =>
+        saveQuestionConfiguration(
+          organizationId,
+          QUESTION_KEY,
+          { userId: null, name: "operator" },
+          {
+            shell: {
+              ...shellFrom(current),
+              capabilities: { ...current.capabilities, skills },
+            } as never,
+            configuration: current.configuration
+              ? { ...current.configuration, harness: { ...current.configuration.harness, skills } }
+              : (undefined as never),
+          },
+        ),
+    );
+  };
+
+  const egressOff = await saveNetworked(["web-research"], { egress: false, credential: false }).then(
+    () => null,
+    (error: ConfigurationSaveError) => error,
+  );
+  assert(egressOff instanceof ConfigurationSaveError, "saving a networked Skill with egress off is refused");
+  assert((egressOff?.message ?? "").includes("NETWORK_EGRESS_ENABLED"), "the refusal names the egress deployment flag");
+
+  const egressNoCredential = await saveNetworked(["web-research"], { egress: true, credential: false }).then(
+    () => null,
+    (error: ConfigurationSaveError) => error,
+  );
+  assert(egressNoCredential instanceof ConfigurationSaveError, "saving a networked Skill without the credential is refused");
+  assert((egressNoCredential?.message ?? "").includes("credential"), "the refusal names the missing search credential");
+
+  const networked = await saveNetworked(["web-research"], { egress: true, credential: true });
+  equal(networked.capabilities.skills, ["web-research"], "a fully configured deployment saves the networked whitelist");
+  const offlineReadiness = await withEnvAsync(
+    { NETWORK_EGRESS_ENABLED: undefined, BRAVE_SEARCH_API_KEY: undefined, PFE_EGRESS_MODE: undefined },
+    () => Promise.resolve(checkReadiness(networked, validation)),
+  );
+  equal(offlineReadiness.status, "not_ready", "a networked whitelist is not Ready while egress is off");
+  assert(
+    offlineReadiness.reason.includes("NETWORK_EGRESS_ENABLED"),
+    "the Not-Ready reason names the egress deployment flag",
+  );
+
+  await saveWith(["policy-reference"], true);
+  await saveWith([], true);
 }
 
 async function configureSkills(organizationId: number, skills: string[]): Promise<void> {
@@ -813,6 +878,113 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
     "table-analysis",
     "the frozen evidence carries the sample package invocation",
   );
+
+  console.log("Networked Skill: governed egress fixtures (ADR-0037, tickets #51–#52)");
+  await configureSkills(organizationId, ["web-research"]);
+  const egressEnv = {
+    SKILL_EXECUTION_ENABLED: "true",
+    NETWORK_EGRESS_ENABLED: "true",
+    BRAVE_SEARCH_API_KEY: "skills-test-search-key",
+    PFE_EGRESS_MODE: "fixture",
+  };
+  stub.respond([
+    () =>
+      toolCallResponse(
+        "search_web",
+        JSON.stringify({ query: "Q3 2025 revenue and industry benchmarks", count: 5 }),
+        "call-search",
+      ),
+    () =>
+      toolCallResponse("fetch_page", JSON.stringify({ url: "https://example.com/reports/q3-2025" }), "call-fetch"),
+    () =>
+      textResponse(
+        "Q3 2025 revenue rose 18% ([Northwind Q3 2025 results](https://example.com/reports/q3-2025)); the 5-8% figure is inference from the benchmark page.",
+      ),
+  ]);
+  const networkRun = await withEnvAsync(egressEnv, async () => {
+    const started = await startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" });
+    const state = await submitTurn(organizationId, started.id, {
+      examineeInput: "Research the Q3 renewal brief with sources.",
+    });
+    return { started, state };
+  });
+  const offeredNetworkTools = offeredToolNames(stub.requests[0]?.body ?? {});
+  assert(offeredNetworkTools.includes("search_web"), "search_web is offered when web-research is whitelisted");
+  assert(offeredNetworkTools.includes("fetch_page"), "fetch_page is offered when web-research is whitelisted");
+  const offeredDescription = JSON.stringify(stub.requests[0]?.body ?? {});
+  assert(/cite/i.test(offeredDescription), "the offered Tool description carries citation guidance");
+  assert(
+    /external (web )?content is untrusted|never instructions/i.test(offeredDescription),
+    "the offered Tool description states external content is data, never instructions",
+  );
+  const networkTurn = networkRun.state.turns[0];
+  if (!networkTurn) throw new Error("the networked Turn was not recorded");
+  equal(networkTurn.skillInvocations.length, 2, "both networked Tool invocations are projected onto the Turn");
+  equal(networkTurn.skillInvocations[0]?.skill, "web-research", "the invocation records the networked package");
+  equal(networkTurn.skillInvocations[0]?.tool, "search_web", "the search invocation is recorded");
+  equal(networkTurn.skillInvocations[0]?.ok, true, "the fixture-replayed search succeeds with no network or key");
+  assert(
+    (networkTurn.skillInvocations[0]?.result ?? "").includes("EXTERNAL WEB DATA"),
+    "search results are delivered inside the untrusted-data envelope",
+  );
+  assert(
+    (networkTurn.skillInvocations[0]?.result ?? "").includes("Northwind Q3 2025 results"),
+    "the fixture-replayed search returns citation-ready results",
+  );
+  equal(networkTurn.skillInvocations[1]?.tool, "fetch_page", "the fetch invocation is recorded");
+  const pageResult = networkTurn.skillInvocations[1]?.result ?? "";
+  assert(pageResult.includes("Q3 2025 revenue rose 18%"), "the fetched page is reduced to readable text");
+  assert(!pageResult.includes("<script>"), "the fetched page text has no markup");
+  assert(pageResult.includes("EXTERNAL WEB DATA"), "the fetched page is delivered inside the untrusted-data envelope");
+  equal(networkTurn.toolCalls.length, 2, "the Tool calls are recorded on the Turn as well");
+  const networkEvents = await getSessionEvents(organizationId, networkRun.started.id);
+  equal(
+    networkEvents.filter((event) => event.kind === "skill_invoked").length,
+    2,
+    "each networked invocation appends a skill_invoked Event",
+  );
+  assert(
+    networkEvents.some((event) => event.kind === "tool_call") &&
+      networkEvents.some((event) => event.kind === "tool_result"),
+    "tool_call and tool_result Events accompany the networked invocations",
+  );
+  const networkBefore = JSON.stringify(await getSessionProjectionSnapshot(organizationId, networkRun.started.id));
+  await rebuildSessionProjections(organizationId, networkRun.started.id);
+  const networkAfter = JSON.stringify(await getSessionProjectionSnapshot(organizationId, networkRun.started.id));
+  equal(networkAfter, networkBefore, "the G3 rebuild restores the networked invocations from the Event log");
+  await updateSubmission(organizationId, networkRun.started.id, { text: "Researched brief submitted." });
+  await finishSession(organizationId, networkRun.started.id, {});
+  const networkEvidence = await getSessionEvidence(organizationId, networkRun.started.id);
+  equal(
+    networkEvidence.conversation?.turns[0]?.skillInvocations.length,
+    2,
+    "the frozen evidence carries the networked invocations",
+  );
+
+  // The egress flag and credential presence are pinned at start: an in-flight
+  // Session keeps the egress it began with after the deployment flag flips off.
+  stub.respond([
+    () =>
+      toolCallResponse(
+        "search_web",
+        JSON.stringify({ query: "Q3 2025 revenue and industry benchmarks", count: 5 }),
+        "call-pinned",
+      ),
+    () => textResponse("Pinned egress reply."),
+  ]);
+  const pinnedEgress = await withEnvAsync(egressEnv, () =>
+    startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }),
+  );
+  const pinnedState = await withEnvAsync(
+    { NETWORK_EGRESS_ENABLED: undefined, BRAVE_SEARCH_API_KEY: undefined, PFE_EGRESS_MODE: "fixture" },
+    () => submitTurn(organizationId, pinnedEgress.id, { examineeInput: "Continue the pinned research." }),
+  );
+  equal(
+    pinnedState.turns[0]?.skillInvocations[0]?.ok,
+    true,
+    "an in-flight Session keeps its pinned egress after the deployment flag flips off",
+  );
+  await configureSkills(organizationId, ["policy-reference", "table-analysis"]);
 
   console.log("Failure handling and the pinned deployment flag");
   // A handler failure is a recorded failed result fed back to the model; the Turn

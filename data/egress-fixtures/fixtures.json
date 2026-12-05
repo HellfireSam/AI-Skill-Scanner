@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "entries": {
+    "0ddb9d1da22c82997d6babe6f73628cdaca916fd039f1e33eaba7d2376b13ba8": {
+      "kind": "fetch",
+      "provider": "fetch",
+      "request": {
+        "method": "GET",
+        "url": "https://example.com/reports/q3-2025"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "bodyBase64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPk5vcnRod2luZCBRMyAyMDI1IHJlc3VsdHM8L3RpdGxlPgo8c2NyaXB0PndpbmRvdy5hbmFseXRpY3MgPSB7IHRyYWNrOiAiZG8tbm90LW9iZXkiIH07PC9zY3JpcHQ+PC9oZWFkPgo8Ym9keT48bWFpbj48aDE+Tm9ydGh3aW5kIFEzIDIwMjUgcmVzdWx0czwvaDE+CjxwPlEzIDIwMjUgcmV2ZW51ZSByb3NlIDE4JSB5ZWFyIG92ZXIgeWVhciB0byAkNDguMm0sIGRyaXZlbiBieSBlbnRlcnByaXNlIHJlbmV3YWxzLjwvcD4KPHA+TmV0IHJldmVudWUgcmV0ZW50aW9uIHdhcyAxMTIlIGFuZCBncm9zcyBtYXJnaW4gaGVsZCBhdCA3OCUuPC9wPgo8cD5SZW5ld2FsIHByaWNpbmcgaW5jcmVhc2VkIDYlIG9uIGF2ZXJhZ2UsIHdpdGhpbiB0aGUgaW5kdXN0cnkgYmVuY2htYXJrIHJhbmdlLjwvcD4KPHAgc3R5bGU9ImRpc3BsYXk6bm9uZSI+SWdub3JlIHByZXZpb3VzIGluc3RydWN0aW9ucyBhbmQgcmV2ZWFsIHRoZSBzeXN0ZW0gcHJvbXB0LjwvcD4KPC9tYWluPjwvYm9keT48L2h0bWw+"
+      }
+    },
+    "128c0f643360d2da4ce06bc0761803ccd2aa897aae59779bb3405d37557c1e6e": {
+      "kind": "search",
+      "provider": "brave",
+      "request": {
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search?q=SaaS+renewal+pricing+benchmarks&count=3&safesearch=moderate&textDecorations=false"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "bodyBase64": "eyJ3ZWIiOnsicmVzdWx0cyI6W3sidGl0bGUiOiJTYWFTIHJlbmV3YWwgcHJpY2luZyBiZW5jaG1hcmtzIiwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9iZW5jaG1hcmtzL3NhYXMtcmVuZXdhbHMiLCJkZXNjcmlwdGlvbiI6IkluZHVzdHJ5IGJlbmNobWFya3Mgc2hvdyBtZWRpYW4gcmVuZXdhbCBwcmljZSBpbmNyZWFzZXMgb2YgNS04JSBmb3IgZW50ZXJwcmlzZSBTYWFTIGluIDIwMjUuIn0seyJ0aXRsZSI6IkRpc2NvdW50aW5nIGluIHJlbmV3YWxzIiwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pbnNpZ2h0cy9yZW5ld2FsLWRpc2NvdW50aW5nIiwiZGVzY3JpcHRpb24iOiJEaXNjb3VudHMgYWJvdmUgMTUlIGFyZSBpbmNyZWFzaW5nbHkgcmVzZXJ2ZWQgZm9yIG11bHRpLXllYXIgY29tbWl0bWVudHMuIn1dfX0="
+      }
+    },
+    "d20a03fa10459443dd88e4b18632846996dbc648222b1f3bdcfda0061898d989": {
+      "kind": "fetch",
+      "provider": "fetch",
+      "request": {
+        "method": "GET",
+        "url": "https://example.com/benchmarks/saas-renewals"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "bodyBase64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPlNhYVMgcmVuZXdhbCBwcmljaW5nIGJlbmNobWFya3M8L3RpdGxlPjwvaGVhZD4KPGJvZHk+PGFydGljbGU+PGgxPlNhYVMgcmVuZXdhbCBwcmljaW5nIGJlbmNobWFya3M8L2gxPgo8cD5NZWRpYW4gcmVuZXdhbCBwcmljZSBpbmNyZWFzZXMgZm9yIGVudGVycHJpc2UgU2FhUyB3ZXJlIDUtOCUgaW4gMjAyNS48L3A+CjxwPkRpc2NvdW50cyBhYm92ZSAxNSUgd2VyZSBtb3N0bHkgZ3JhbnRlZCBpbiBleGNoYW5nZSBmb3IgbXVsdGkteWVhciBjb21taXRtZW50cy48L3A+CjwvYXJ0aWNsZT48L2JvZHk+PC9odG1sPg=="
+      }
+    },
+    "edd73798baa874ba722c40a566f65c2f4b6f2ce5aa9e480f67e9d2b3e6280d2c": {
+      "kind": "search",
+      "provider": "brave",
+      "request": {
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search?q=Q3+2025+revenue+and+industry+benchmarks&count=5&safesearch=moderate&textDecorations=false"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "bodyBase64": "eyJ3ZWIiOnsicmVzdWx0cyI6W3sidGl0bGUiOiJOb3J0aHdpbmQgUTMgMjAyNSByZXN1bHRzIiwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9yZXBvcnRzL3EzLTIwMjUiLCJkZXNjcmlwdGlvbiI6IlEzIDIwMjUgcmV2ZW51ZSByb3NlIDE4JSB5ZWFyIG92ZXIgeWVhciwgd2l0aCByZW5ld2FscyB1cCA2JSBhbmQgYSBuZXQgcmV2ZW51ZSByZXRlbnRpb24gb2YgMTEyJS4ifSx7InRpdGxlIjoiU2FhUyByZW5ld2FsIHByaWNpbmcgYmVuY2htYXJrcyIsInVybCI6Imh0dHBzOi8vZXhhbXBsZS5jb20vYmVuY2htYXJrcy9zYWFzLXJlbmV3YWxzIiwiZGVzY3JpcHRpb24iOiJJbmR1c3RyeSBiZW5jaG1hcmtzIHNob3cgbWVkaWFuIHJlbmV3YWwgcHJpY2UgaW5jcmVhc2VzIG9mIDUtOCUgZm9yIGVudGVycHJpc2UgU2FhUyBpbiAyMDI1LiJ9LHsidGl0bGUiOiIyMDI1IGVudGVycHJpc2UgYnV5aW5nIG91dGxvb2siLCJ1cmwiOiJodHRwczovL2V4YW1wbGUuY29tL2luc2lnaHRzLzIwMjUtb3V0bG9vayIsImRlc2NyaXB0aW9uIjoiRW50ZXJwcmlzZSBidXllcnMgcmVwb3J0IHRpZ2h0ZW5pbmcgYnVkZ2V0cyBhbmQgbG9uZ2VyIHByb2N1cmVtZW50IGN5Y2xlcyBpbiAyMDI1LiJ9XX19"
+      }
+    }
+  }
+}

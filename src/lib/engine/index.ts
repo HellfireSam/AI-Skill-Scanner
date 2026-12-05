@@ -99,7 +99,9 @@ import {
   type UsageTotals,
 } from "../cost";
 import { createSkillToolkit, resolveSkillPackages } from "../skills";
-import type { SkillToolkit } from "../skills";
+import type { SkillPackage, SkillToolkit } from "../skills";
+import { createEgressPort, egressAvailability, resolveEgressConfig } from "../egress";
+import type { EgressPort } from "../egress/types";
 import {
   advisorySubmissionVerdicts,
   agentOutputAdvisory,
@@ -145,6 +147,7 @@ import {
   updateAttemptProjection,
   updateSessionProjection,
   updateTurnProjection,
+  countSessionEgressCalls,
 } from "./repository";
 import { getStrategy } from "./strategies";
 import type { StrategyTurnResult } from "./strategies/types";
@@ -309,18 +312,28 @@ function filesOutTools(
  * capabilities whitelist registered packages, and the catalog Model declares
  * tools. A package that disappeared after the Session pinned it fails closed: no
  * Tools are offered rather than an unrelated capability leaking.
+ *
+ * A package declaring `network: true` also needs the governed egress port
+ * (ADR-0037). The port is built per Turn from the pinned enablement and credential
+ * presence, with the Session's already-used call count from the Event log. When
+ * network access is unavailable the port is still created and refuses with a
+ * clear recorded reason, so a networked Tool is never a silent empty success.
  */
-function skillTools(
+async function skillTools(
+  organizationId: number,
+  sessionId: number,
   question: QuestionRecord,
   material: DeveloperMaterial | null,
   rules: SessionInteractionRules,
-): SkillToolkit | null {
+  options: EngineOptions,
+): Promise<SkillToolkit | null> {
   if (!material || question.type !== "conversation") return null;
   if (!rules.skillExecutionEnabled || rules.capabilities.skills.length === 0) return null;
   const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
   if (!model?.capabilities.tools) return null;
+  let packages: SkillPackage[];
   try {
-    return createSkillToolkit(resolveSkillPackages(rules.capabilities.skills));
+    packages = resolveSkillPackages(rules.capabilities.skills);
   } catch (error) {
     // Fail closed and visibly: a Session pinned to a package the deployment no
     // longer contains must not silently run without the Tools it was certified
@@ -330,6 +343,34 @@ function skillTools(
       `A whitelisted Skill is no longer registered in this deployment: ${(error as Error).message}`,
     );
   }
+  const networkSkillNames = packages.filter((pack) => pack.network === true).map((pack) => pack.name);
+  if (networkSkillNames.length === 0) return createSkillToolkit(packages);
+  let egress: EgressPort;
+  try {
+    const config = options.egress?.config ?? resolveEgressConfig();
+    const sessionCallsUsed = await countSessionEgressCalls(
+      getDb(),
+      organizationId,
+      sessionId,
+      networkSkillNames,
+    );
+    egress = createEgressPort({
+      config,
+      enabled: rules.networkEgress.enabled,
+      credentialConfigured: rules.networkEgress.credentialConfigured,
+      sessionCallsUsed,
+      ...(options.egress?.transport ? { transport: options.egress.transport } : {}),
+      ...(options.egress?.resolver ? { resolver: options.egress.resolver } : {}),
+      ...(options.egress?.fixtures ? { fixtures: options.egress.fixtures } : {}),
+      ...(options.egress?.searchProvider ? { searchProvider: options.egress.searchProvider } : {}),
+    });
+  } catch (error) {
+    throw new SessionEngineError(
+      "NOT_READY",
+      `Governed network egress is not configured for this deployment: ${(error as Error).message}`,
+    );
+  }
+  return createSkillToolkit(packages, { egress });
 }
 
 /** True when the Question's catalog Model declares native vision support. */
@@ -460,6 +501,8 @@ interface SessionInteractionRules {
   maxTurns: number;
   /** The Skills deployment flag in force when the Session started (ADR-0035). */
   skillExecutionEnabled: boolean;
+  /** Governed network egress enablement and credential presence at start (ADR-0037). */
+  networkEgress: { enabled: boolean; credentialConfigured: boolean };
   /** The screening policy in force when the Session started (ADR-0033). */
   screening: ScreeningPolicy;
 }
@@ -471,6 +514,7 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
     capabilities: DEFAULT_CAPABILITIES,
     maxTurns: 1,
     skillExecutionEnabled: false,
+    networkEgress: { enabled: false, credentialConfigured: false },
     screening: { ...DEFAULT_SCREENING_POLICY },
   };
   if (!session.rubricSnapshot) return fallback;
@@ -479,12 +523,17 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
       capabilities?: QuestionRecord["capabilities"];
       maxTurns?: number | null;
       skillExecutionEnabled?: boolean;
+      networkEgress?: { enabled?: unknown; credentialConfigured?: unknown } | null;
       screening?: unknown;
     };
     return {
       capabilities: parsed.capabilities ?? fallback.capabilities,
       maxTurns: typeof parsed.maxTurns === "number" ? parsed.maxTurns : fallback.maxTurns,
       skillExecutionEnabled: parsed.skillExecutionEnabled === true,
+      networkEgress: {
+        enabled: parsed.networkEgress?.enabled === true,
+        credentialConfigured: parsed.networkEgress?.credentialConfigured === true,
+      },
       screening:
         parsed.screening === undefined
           ? fallback.screening
@@ -791,6 +840,9 @@ export async function startSession(
 
   const material = readiness.material;
   const start = await strategy.start({ question, material });
+  // The egress flag and search-credential presence are pinned exactly like the
+  // Skills flag: flipping either changes new saves and starts, not this Session.
+  const egressState = egressAvailability();
   const rubricSnapshot = buildRubricSnapshot(
     question,
     {
@@ -801,6 +853,10 @@ export async function startSession(
     {
       maxTurns: strategy.maxTurns({ question, material }),
       skillExecutionEnabled: isSkillExecutionEnabled(),
+      networkEgress: {
+        enabled: egressState.enabled,
+        credentialConfigured: egressState.credentialConfigured,
+      },
     },
   );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");
@@ -982,7 +1038,7 @@ export async function submitTurn(
 
   // Skills: whitelisted developer-defined Tools share the adapter's bounded Tool
   // loop with the Files Out builder. One flat Tool list is offered per Turn.
-  const skillToolkit = skillTools(question, material, rules);
+  const skillToolkit = await skillTools(organizationId, sessionId, question, material, rules, options);
   const offeredTools = [
     ...(documentToolkit ? [documentToolkit.tool] : []),
     ...(skillToolkit?.tools ?? []),

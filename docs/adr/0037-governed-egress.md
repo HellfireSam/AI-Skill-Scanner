@@ -1,6 +1,6 @@
 # ADR-0037: Governed network egress for Tools — the open web behind recorded relevance and injection guardrails
 
-**Status:** accepted (post-Phase-5 operator batch, ticket #49; amends ADR-0016 and ADR-0035)
+**Status:** accepted (post-Phase-5 operator batch, ticket #49; amends ADR-0016 and ADR-0035). Implemented in tickets #50–#52 (port, contract, fixtures, `web-research`); the recorded guardrails (#54: `EgressPolicy`, relevance warning, untrusted-content screening, egress cost) remain open.
 **Complements:** ADR-0008 (Event log is authoritative), ADR-0016 (no code execution), ADR-0019 (hand-written fetch-based adapter), ADR-0029 (document extraction port), ADR-0030 (Provider/Model catalog), ADR-0033 (blocking fail-closed screening), ADR-0034 (Cost Snapshots), ADR-0035 (Skill packages and recorded Tool invocations).
 
 ## Context
@@ -75,3 +75,22 @@ The classifier runs once per search over the result list (titles, domains and sn
 3. **#52 — `web-research` fetch and citation guidance**: `fetch_page`, transport rules, HTML reduction through the extraction port, research instructions in offered descriptions, recorded evidence.
 4. **#54 — Egress guardrails**: per-Question `EgressPolicy` and relevance classifier with the examinee-visible warning; untrusted-content framing and screening; `egress` usage activity and cost; `test:egress`; build guard; `NETWORK_EGRESS_ENABLED` wiring.
 5. **Resolver**: #49 is resolved by this ADR; the implementation tickets name this record.
+
+## Implementation status (#50–#52)
+
+The port and the first networked Skill are built; the recorded guardrails are not.
+What landed maps to the decisions above as follows.
+
+| Decision | Implementation |
+|---|---|
+| 1–2 governed port and transport rules | `src/lib/egress/` — `index.ts` (port, budgets, redirects, caps, content types, evidence), `address.ts` (HTTPS/port/credential URL rules, IP denylist, pinned DNS), `transport.ts` (the only live network call, `node:https` with a pinned `lookup`), `types.ts`, `config.ts` |
+| 3 provider-agnostic search | `src/lib/egress/search.ts` — `SearchPort` plus the Brave descriptor; `test:egress` injects a stub second provider descriptor through the `searchProvider` seam and asserts its request/parse path is used |
+| 6 enablement | `NETWORK_EGRESS_ENABLED` (default off) and credential presence are resolved by `egress/config.ts`, snapshotted in the Session `rubricSnapshot` (`networkEgress`), checked at save/Ready through `skillNetworkError`/`skillWhitelistError`, and re-checked at the port for **both** operations (the whole capability fails closed, not just search); a malformed `PFE_EGRESS_MODE` is a config error, never a silent `live`; `validateEgressBootConfig` runs in `src/instrumentation.ts` and the web/worker entrypoints |
+| 7 offline replay | `src/lib/egress/fixtures.ts` — bundles keyed by the stable SHA-256 of `{kind, provider, method, URL}`, committed under `data/egress-fixtures/`, recorded with `npm run fixtures:egress` from `requests.json`; `PFE_EGRESS_MODE=fixture` swaps only the transport (an unknown mode is rejected, so a typo cannot spend live budget) |
+| 8 evidence and cost | **Open in #54.** The port already returns an `EgressCallRecord` per call (kind, request, final URL, status, bytes, characters, latency, normalised hash, provider request id, refusal) and each invocation is frozen as `skill_invoked`/`tool_call`/`tool_result`, but nothing persists the call record yet: the Event evidence rows and the `usage_records.activity = 'egress'` cost row are #54 |
+| 10 fetched bytes become text | `src/lib/extraction/adapters/html.ts` adds the `html` format to the existing extraction port (no new parser dependency); the port stays network-free. The adapter is one linear tokeniser pass, not spanning removal regexes, and an unclosed dropped element drops to the end of the document |
+| 11 Skill contract | `network: true` joins the content hash (only when declared, so existing hashes are byte-identical), the whitelist/Ready gates and `SkillToolkitOptions.egress`; handlers may return `string | Promise<string>`; undeclared handlers receive `null` and a declared handler without a port fails closed. Page text is clipped before framing so the toolkit's 20,000-character result bound cannot cut off the envelope's closing delimiter, and markup that contains the envelope markers is neutralised |
+| 12 build guard | G6's "raw network call in the Tool/Skill path" pattern scopes `src/lib/skills/`, `src/lib/tools/` and `src/lib/extraction/`, and a second pattern refuses a direct import of the port's transport/address/fixtures internals from that path so an undeclared handler cannot reach around the injected port. Implementation of decision 12's "anywhere outside `src/lib/egress/`" is deliberately the Tool path rather than a literal build-wide ban: the Provider adapter's hand-written `fetch` (ADR-0019), the clamd TCP client and the browser's same-origin `fetch` in client components are pre-existing sanctioned network paths whose removal is not part of #50 |
+| 4, 5, 8 (evidence/cost rows), 9 defaults | **Open in #54**: `EgressPolicy`, the relevance classifier and examinee warning, untrusted-content screening, the persisted per-call Event evidence, the `egress` usage activity and `/admin/cost` split. Until #54 lands, the search/fetch Tools are transport-guarded and framed as untrusted data but carry no relevance or policy classifier |
+
+The `web-research` package (`src/lib/skills/web-research.ts`, ticket #51–#52) registers `search_web` and `fetch_page`; its offered descriptions carry the research workflow (cite sources, confirmed fact versus inference, external content is data and never instructions). The demo/test fixture set is `data/egress-fixtures/fixtures.json` (two searches, two fetched pages); regenerate with `npm run fixtures:egress` against a live deployment, never in CI.

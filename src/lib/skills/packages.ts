@@ -9,6 +9,7 @@
  */
 
 import type { SkillPackage } from "./types";
+import { webResearchSkill } from "./web-research";
 
 const MAX_TOPIC_LENGTH = 120;
 const MAX_AMOUNT = 1_000_000_000_000;
@@ -1036,4 +1037,5 @@ export const SKILL_PACKAGES: readonly SkillPackage[] = [
   tableAnalysisSkill,
   businessDatesSkill,
   dataExtractionSkill,
+  webResearchSkill,
 ];

@@ -1,5 +1,5 @@
 /**
- * Skill packages (Phase 5, ADR-0035, ticket #36).
+ * Skill packages (Phase 5, ADR-0035; governed egress ADR-0037, ticket #50).
  *
  * A Skill is a developer-defined, versioned capability package: a manifest
  * (name, version, description, instruction text) plus one or more Tools with a
@@ -9,17 +9,33 @@
  *
  * The toolkit here turns whitelisted packages into the provider adapter's existing
  * Tool set and records every invocation so the engine can project and freeze it.
- * No handler executes arbitrary code, spawns a process or opens a sandbox
- * (ADR-0016, re-confirmed for Skills).
+ * A handler executes no arbitrary code, spawns no process and opens no sandbox
+ * (ADR-0016). A package that declares `network: true` is the one exception to the
+ * old no-network reading, and even it never touches the network itself: the engine
+ * injects the governed egress port (ADR-0037) and only that port may connect.
  */
 
+import type { EgressPort } from "../egress/types";
 import type { ProviderTool, ToolExecutor } from "../provider/types";
 
 /** One Tool a Skill offers; the schema is sent to the model verbatim. */
 export type SkillToolDefinition = ProviderTool;
 
-/** A deterministic handler: validates its own arguments and returns text. */
-export type SkillToolHandler = (args: Record<string, unknown>) => string;
+/** What the engine injects into one handler invocation. */
+export interface SkillToolContext {
+  /**
+   * The governed egress port, present only for a package declaring
+   * `network: true`. An undeclared handler receives `null` and therefore has no
+   * network seam at all.
+   */
+  readonly egress: EgressPort | null;
+}
+
+/** A handler: validates its own arguments and returns text (may be async). */
+export type SkillToolHandler = (
+  args: Record<string, unknown>,
+  context: SkillToolContext,
+) => string | Promise<string>;
 
 export interface SkillPackage {
   /** Stable registry id the Question whitelist references. */
@@ -29,6 +45,12 @@ export interface SkillPackage {
   description: string;
   /** Instruction text an operator can read before whitelisting the package. */
   instructions: string;
+  /**
+   * True when the package's Tools need governed network egress. The declaration
+   * joins the content hash, the whitelist validation and the Ready gate, and it is
+   * the only way a handler receives the egress port (ADR-0037).
+   */
+  network?: boolean;
   tools: SkillToolDefinition[];
   /** One handler per tool name; a missing handler is a registry error. */
   handlers: Record<string, SkillToolHandler>;
@@ -51,6 +73,8 @@ export interface SkillSummary {
   version: string;
   description: string;
   instructions: string;
+  /** True when the package needs governed network egress (ADR-0037). */
+  network: boolean;
   /** SHA-256 over the package manifest, schemas and handler source. */
   contentHash: string;
   tools: string[];
@@ -69,6 +93,15 @@ export interface RecordedSkillInvocation {
   ok: boolean;
   result: string | null;
   error: string | null;
+}
+
+export interface SkillToolkitOptions {
+  /**
+   * The governed egress port injected into packages declaring `network: true`.
+   * Omitted for a Session with network egress unavailable: a declared handler then
+   * fails closed with a recorded refusal rather than reaching an empty success.
+   */
+  egress?: EgressPort | null;
 }
 
 export interface SkillToolkit {

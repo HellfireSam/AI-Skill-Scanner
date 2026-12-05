@@ -19,6 +19,7 @@
 import { createServer } from "node:http";
 import { closeDb } from "../src/lib/db/client";
 import { loadServerConfig } from "../src/lib/db/config";
+import { validateEgressBootConfig } from "../src/lib/egress/config";
 import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
@@ -35,6 +36,8 @@ let healthy = false;
 
 async function main(): Promise<void> {
   const config = loadServerConfig();
+  // Governed network egress is an explicit deployment posture (ADR-0037).
+  validateEgressBootConfig();
   // The validated boot config is the single source of truth for the log level.
   logger = createLogger({ component: "worker" }, { level: config.logLevel });
   const healthPort = config.workerHealthPort;

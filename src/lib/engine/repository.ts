@@ -7,7 +7,7 @@
  * and by the projection rebuild.
  */
 
-import { and, asc, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { artifacts, attempts, events, questions, sessions, turns, usageRecords } from "../db/schema";
 import type { ArtifactRow, AttemptRow, SessionRow, TurnRow } from "../db/schema";
 import type { QuestionType } from "../types";
@@ -513,4 +513,33 @@ export async function attachUsageToAttempt(
         isNull(usageRecords.attemptId),
       ),
     );
+}
+
+/**
+ * Counts the Session's recorded invocations of networked Skill Tools (ADR-0037).
+ * The per-Session egress budget is derived from the Event log rather than a
+ * counter column: the log is authoritative and survives a projection rebuild.
+ * A refused or failed invocation still counts — the budget is a fail-closed
+ * ceiling on how often a model may attempt external access, not a billing counter
+ * that would need the (not-yet-recorded) per-call evidence to be exact.
+ */
+export async function countSessionEgressCalls(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  skillNames: readonly string[],
+): Promise<number> {
+  if (skillNames.length === 0) return 0;
+  const rows = await executor
+    .select({ total: sql<number>`count(*)::int` })
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        eq(events.kind, "skill_invoked"),
+        inArray(sql<string>`(${events.payloadJson}::json ->> 'skill')`, [...skillNames]),
+      ),
+    );
+  return rows[0]?.total ?? 0;
 }

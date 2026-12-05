@@ -109,6 +109,28 @@ const FORBIDDEN_PATTERNS: ForbiddenPattern[] = [
     detail: "No Tool, Skill or document-builder path may spawn a process.",
     scope: /^src\/lib\/tools\/|^src\/lib\/skills\/|^src\/lib\/engine\/(index|strategies\/conversation)\.ts$/,
   },
+  // G6 extension for governed network egress (ADR-0037, ticket #50): a Tool or
+  // Skill handler may reach the network only through the governed port in
+  // `src/lib/egress/`. The Provider adapter's hand-written `fetch` (ADR-0019) is
+  // the sanctioned non-Tool network path and is deliberately out of scope.
+  {
+    pattern:
+      /(?<![.\w])fetch\s*\(|globalThis\.fetch\s*\(|["'`]undici["'`]|["'`]node:https?["'`]|["'`]node:net["'`]|["'`]node:dns(?:\/promises)?["'`]/,
+    label: "raw network call in the Tool/Skill path",
+    detail:
+      "Tool and Skill handlers may reach the network only through the governed egress port in src/lib/egress/ (ADR-0037).",
+    scope: /^src\/lib\/skills\/|^src\/lib\/tools\/|^src\/lib\/extraction\//,
+  },
+  // A handler must not import the port's internals directly: the engine injects
+  // the port only into a package that declared `network: true`, so reaching around
+  // it would bypass that declaration (ADR-0037 decisions 1 and 11).
+  {
+    pattern: /["'`][^"'`]*\/egress(?:\/(?:index|transport|address|fixtures|search))?["'`]/,
+    label: "direct governed-egress internals import in the Tool/Skill path",
+    detail:
+      "A networked handler receives the injected EgressPort; importing the port's transport/address internals would bypass the network declaration (ADR-0037).",
+    scope: /^src\/lib\/skills\/|^src\/lib\/tools\/|^src\/lib\/extraction\//,
+  },
 ];
 
 /** Deleted files/directories that must never reappear in the runtime tree. */

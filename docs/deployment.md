@@ -97,6 +97,17 @@ of silently falling back to live network calls.
 | `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
 | `FILE_CAPABILITIES_ENABLED` | Gate for creating file Material Items and accepting Material uploads (the per-Question Capabilities remain the real enablement) | on outside production, off in production |
 | `SKILL_EXECUTION_ENABLED` | Gate for saving a per-Question Skill whitelist, starting a Question with Skills and offering Skill Tools; snapshotted at Session start, so flipping it affects new saves/starts only (ADR-0035) | off |
+| `NETWORK_EGRESS_ENABLED` | Deployment posture for governed Tool network access; also requires a Question that whitelists a `network: true` Skill package. Snapshotted at Session start (ADR-0037) | off |
+| `PFE_EGRESS_MODE` | `live` calls the search provider/fetches pages; `fixture` replays committed egress bundles with no network, key or token spend (independent of `PFE_PROVIDER_MODE`) | `live` |
+| `EGRESS_FIXTURES_DIR` | Directory of committed egress fixture bundles | `data/egress-fixtures` |
+| `EGRESS_SEARCH_PROVIDER` / `EGRESS_SEARCH_ENDPOINT` | Provider-agnostic search adapter (Brave first) and its fixed-host endpoint | `brave` / Brave web endpoint |
+| `BRAVE_SEARCH_API_KEY` | Search-provider credential — **secret store only**; boot fails when egress is on in live mode without it, and the Platform record reports only configured/not-configured | — |
+| `EGRESS_SEARCH_PRICE_MICRO_USD` | Per-call price for cost reporting (0 = unpriced; the `egress` usage activity is #54) | `0` |
+| `EGRESS_SEARCH_MAX_RESULTS` / `EGRESS_SEARCH_SNIPPET_CHARS` | Result and snippet bounds applied inside the port | `5` / `300` |
+| `EGRESS_FETCH_MAX_BYTES` / `EGRESS_FETCH_MAX_CHARS` | Page byte cap before reading and character cap after text reduction | `2097152` / `60000` |
+| `EGRESS_CONNECT_TIMEOUT_MS` / `EGRESS_TOTAL_TIMEOUT_MS` | Connect and total call timeouts | `5000` / `10000` |
+| `EGRESS_MAX_REDIRECTS` | Re-validated redirect hops per call | `3` |
+| `EGRESS_MAX_SEARCHES_PER_TURN` / `EGRESS_MAX_FETCHES_PER_TURN` / `EGRESS_MAX_CALLS_PER_SESSION` | Governed call budgets; a refusal is a recorded failed Tool result | `3` / `3` / `20` |
 | `EXTRACTION_MAX_BYTES` | Uploaded-document size cap checked before extraction parses anything | `10485760` (10 MiB) |
 | `EXTRACTION_MAX_CHARACTERS` | Extracted-text cap; longer text is truncated with a recorded flag | `120000` |
 | `EXTRACTION_TIMEOUT_MS` | Wall-clock budget for one extraction adapter call | `10000` |
@@ -154,6 +165,22 @@ defaults off and gates saving a whitelist, starting a Skills-enabled Question an
 it is snapshotted at Session start, so flipping it never changes an in-flight Session. Every invocation
 is recorded as `skill_invoked` plus `tool_call`/`tool_result` Events and frozen in the Turn evidence.
 No Skill handler spawns a process or opens a sandbox; the G6 guard enforces that.
+
+**Governed network egress (ADR-0037).** A Skill package may declare `network: true` (currently
+`web-research` with `search_web` and `fetch_page`). Its handlers never call the network: the engine injects
+one governed egress port (`src/lib/egress/`) that enforces HTTPS-only transport, DNS resolution with a
+private/loopback/link-local/metadata denylist and pinned resolution, at most three re-validated redirects,
+connect/total timeouts, byte and character caps, a content-type allowlist (HTML/XHTML/text/JSON; PDFs and
+binaries refused) and per-Turn/per-Session call budgets, and collects a per-call record (the Event/usage rows that persist it are #54). `NETWORK_EGRESS_ENABLED`
+defaults off; saving a networked whitelist, starting the Question and every call are refused while the
+flag or the search credential is missing. The flag and credential presence are snapshotted at Session
+start, so flipping them affects new saves/starts only. `PFE_EGRESS_MODE=fixture` replays the committed
+bundles under `EGRESS_FIXTURES_DIR` with no network, key or token spend; regenerate them with
+`npm run fixtures:egress` against a live deployment (never in CI). Search results and page text are
+framed as untrusted external data and the offered Tool descriptions require citation. **The recorded
+per-Question relevance warning and untrusted-content page screening are not built yet (#54):** until they
+land, enable egress only for internal pilot work and review the Tool evidence; per-call egress evidence and page screening ship with #54. See
+[skill-catalogue.md](./skill-catalogue.md).
 
 **Screening (ADR-0033).** A per-Question screening policy (`enabled`, `action`, `threshold`, optional catalog
 Screening Model) is authored in the workbench and resolved from `questions.screening_policy`, so enabling it appends

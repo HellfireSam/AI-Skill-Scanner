@@ -70,6 +70,19 @@ function main(): void {
       "src/lib/skills/spawn.ts",
       'import { spawn } from "node:child_process";\nspawn("sh");\nexport {};\n',
     );
+    // G6 extension (ADR-0037): the Tool/Skill path may reach the network only
+    // through the governed egress port.
+    writeFile(
+      fixtureRoot,
+      "src/lib/skills/net.ts",
+      'export async function run() { return fetch("https://example.com"); }\n',
+    );
+    writeFile(fixtureRoot, "src/lib/tools/dns.ts", 'import dns from "node:dns";\nexport {};\n');
+    writeFile(
+      fixtureRoot,
+      "src/lib/skills/bypass.ts",
+      'import { createEgressPort } from "../egress";\nexport { createEgressPort };\n',
+    );
 
     const violations = scanLegacy(fixtureRoot);
     const labels = new Set(violations.map((violation) => violation.label));
@@ -90,6 +103,11 @@ function main(): void {
       ["sandbox/worker execution in the file/tool path", "the guard catches a worker/sandbox in the Tool path"],
       ["synchronous process execution in the file/tool path", "the guard catches synchronous process execution"],
       ["process spawn in a Skill handler", "the guard catches a child process in a Skill handler"],
+      ["raw network call in the Tool/Skill path", "the guard catches a raw fetch/node:dns call in the Tool/Skill path"],
+      [
+        "direct governed-egress internals import in the Tool/Skill path",
+        "the guard catches a Skill importing the governed port internals directly",
+      ],
     ];
     for (const [label, message] of expectedLabels) {
       assert(labels.has(label), message);
