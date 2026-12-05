@@ -49,8 +49,8 @@ export function MaterialList({
               />
             ) : null}
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11.5px] text-ink">{item.filename ?? "file"}</span>
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-faint">
+              <span className="text-[11.5px] text-ink">{item.filename ?? "file"}</span>
+              <span className="text-[10.5px] text-faint">
                 {[item.mimeType, item.sizeBytes !== undefined ? formatBytes(item.sizeBytes) : null]
                   .filter(Boolean)
                   .join(" · ")}
@@ -73,7 +73,7 @@ export function MaterialList({
                 ) : null}
               </div>
             ) : (
-              <div className="mt-1 text-[11px] text-muted">Read-only in the Agent&apos;s context; not downloadable.</div>
+              <div className="mt-1 text-[13px] text-muted">Read-only in the Agent&apos;s context; not downloadable.</div>
             )}
           </div>
         ),

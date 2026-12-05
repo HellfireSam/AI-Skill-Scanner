@@ -63,12 +63,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
 
   return (
     <div className="shell">
-      <AppTopbar
-        identity={identity}
-        homeHref="/employee"
-        section="Employee"
-        note={`${question.functionName} · ${identity.name}`}
-      />
+      <AppTopbar identity={identity} homeHref="/employee" />
 
       <main className="wrap">
         <nav className="breadcrumb" aria-label="Breadcrumb">
@@ -167,7 +162,7 @@ function UnavailablePlate({
 }) {
   return (
     <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" section="Employee" />
+      <AppTopbar identity={identity} homeHref="/employee" />
       <main className="wrap">
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link href="/employee">Employee home</Link>

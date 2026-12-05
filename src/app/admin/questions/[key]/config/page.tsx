@@ -76,7 +76,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       />
 
       <div className="note note-measure mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-measure">Status</span>
+        <span className="text-[13px] text-measure">Status</span>
         <p className="text-[12.5px] leading-relaxed text-graphite">{readiness.reason}</p>
       </div>
 
@@ -104,7 +104,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
 
         <aside className="order-1 min-w-0 lg:mb-2 xl:order-2 xl:col-span-4">
           <details open className="space-y-6">
-            <summary className="cursor-pointer pb-2 font-mono text-[11px] uppercase tracking-[0.09em] text-muted xl:hidden">
+            <summary className="cursor-pointer pb-2 text-[13px] text-muted xl:hidden">
               Instrument status and execution certificate
             </summary>
             <div className="space-y-6">
@@ -131,7 +131,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                 <div className="kv">
                   <div className="kv-row">
                     <span className="kv-key">Version</span>
-                    <span className="kv-val font-mono text-[12px]">v{currentVersion.version}</span>
+                    <span className="kv-val text-[12px]">v{currentVersion.version}</span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Actor</span>
@@ -143,17 +143,17 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Model</span>
-                    <span className="kv-val font-mono text-[12px]">{currentVersion.modelId}</span>
+                    <span className="kv-val text-[12px]">{currentVersion.modelId}</span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Config hash</span>
-                    <span className="kv-val font-mono text-[11.5px]" title={currentVersion.configHash}>
+                    <span className="kv-val text-[11.5px]" title={currentVersion.configHash}>
                       {shortHash(currentVersion.configHash)}
                     </span>
                   </div>
                   <div className="kv-row">
                     <span className="kv-key">Harness hash</span>
-                    <span className="kv-val font-mono text-[11.5px]" title={currentVersion.harnessHash}>
+                    <span className="kv-val text-[11.5px]" title={currentVersion.harnessHash}>
                       {shortHash(currentVersion.harnessHash)}
                     </span>
                   </div>
@@ -168,7 +168,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               <div className="plate-foot">
                 <span className="margin-note">
                   Reference Score{" "}
-                  <span className="font-mono text-graphite">{formatScore(workbench.referenceScore)}</span> · suggestive
+                  <span className="text-graphite">{formatScore(workbench.referenceScore)}</span> · suggestive
                   baseline, not a gate
                 </span>
               </div>

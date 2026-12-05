@@ -87,7 +87,7 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
             Delete permanently
           </button>
         </div>
-        {archived ? <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.07em] text-pending">This question is archived and cannot be taken.</p> : null}
+        {archived ? <p className="mt-3 text-[13px] text-pending">This question is archived and cannot be taken.</p> : null}
       </div>
     </section>
   );

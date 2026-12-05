@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { getAuth } from "@/auth";
+import { PublicShell } from "@/components/PublicShell";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -39,66 +40,55 @@ export default async function LoginPage({
   const invited = params.invited === "1";
 
   return (
-    <div className="shell">
-      <main className="wrap flex min-h-[70vh] items-center justify-center">
-        <section className="plate w-full max-w-[420px]" aria-labelledby="login-heading">
-          <div className="plate-head">
-            <div>
-              <p className="figure-ref">Prompting Fluency</p>
-              <h1 id="login-heading" className="text-[20px] leading-tight text-ink">
-                Sign in
-              </h1>
-            </div>
-          </div>
-          <div className="plate-body">
-            {invited ? (
-              <p className="note mb-4">
-                Your password is set. Sign in with your email and the password you just chose.
-              </p>
-            ) : null}
-            {error ? (
-              <p role="alert" className="note note-danger mb-4">
-                {error}
-              </p>
-            ) : null}
-            <form action={signInAction} className="space-y-4">
-              <label className="block">
-                <span className="figure-ref">Email</span>
-                <input
-                  className="input mt-1 w-full"
-                  type="email"
-                  name="email"
-                  autoComplete="username"
-                  required
-                  autoFocus
-                />
-              </label>
-              <label className="block">
-                <span className="figure-ref">Password</span>
-                <input
-                  className="input mt-1 w-full"
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-              <button type="submit" className="btn btn-primary w-full">
-                Sign in
-              </button>
-            </form>
-            <p className="mt-4 text-[12px] leading-relaxed text-muted">
-              Accounts are created by your admin, who sends a one-time invite link. There is no self sign-up and no
-              email is sent by the platform.
+    <PublicShell>
+      <section className="w-full max-w-[420px]" aria-labelledby="login-heading">
+        <h1 id="login-heading" className="page-title">
+          Sign in
+        </h1>
+        <p className="page-lede">
+          Measured assessment of employee AI-prompting fluency. Accounts are created by your admin.
+        </p>
+        <hr className="rule-orange mt-7" />
+        <div className="mt-8">
+          {invited ? (
+            <p className="note mb-5">Your password is set. Sign in with your email and the password you chose.</p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="note note-danger mb-5">
+              {error}
             </p>
-          </div>
-          <div className="plate-foot">
-            <Link href="/" className="btn-link">
-              Back to the start
-            </Link>
-          </div>
-        </section>
-      </main>
-    </div>
+          ) : null}
+          <form action={signInAction} className="space-y-5">
+            <label className="field">
+              <span className="label">Email</span>
+              <input
+                className="input"
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                autoFocus
+              />
+            </label>
+            <label className="field">
+              <span className="label">Password</span>
+              <input
+                className="input"
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            <button type="submit" className="btn btn-primary w-full">
+              Sign in
+            </button>
+          </form>
+          <p className="hint mt-5">
+            Your admin sends a one-time invite link. There is no self sign-up and no email is sent by the platform.
+          </p>
+        </div>
+      </section>
+    </PublicShell>
   );
 }

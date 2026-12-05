@@ -137,11 +137,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("admin creates an employee account and hands over the one-time invite", async () => {
-      await admin.goto("/admin/employees");
+      await admin.goto("/admin/people");
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
-      await admin.getByRole("button", { name: "Create + invite" }).click();
+      await admin.getByRole("button", { name: "Create account & invite" }).click();
       const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
       await expect(inviteLink).toBeVisible();
       const inviteUrl = (await inviteLink.textContent())?.trim();

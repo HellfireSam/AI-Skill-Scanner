@@ -38,10 +38,10 @@ function FieldTable({ fields, title, figure }: { fields: FieldResult[]; title: s
                   <div className="font-medium text-ink">{field.label}</div>
                   <div className="mt-1 max-w-[34ch] text-[12px] leading-snug text-muted">{field.description}</div>
                 </td>
-                <td className="font-mono text-[12px] text-muted">
+                <td className="text-[12px] text-muted">
                   {field.kind === "boolean" ? (field.target ? "Required" : "Not required") : field.target}
                 </td>
-                <td className="num font-mono text-[12px]">
+                <td className="num text-[12px]">
                   {field.value === null ? "—" : typeof field.value === "boolean" ? String(field.value) : field.value}
                 </td>
                 <td className="text-right">
@@ -69,14 +69,14 @@ function FieldTable({ fields, title, figure }: { fields: FieldResult[]; title: s
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <div>
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Target</span>
+                <span className="text-[13px] text-faint">Target</span>
                 <div className="num text-[12px] text-graphite">
                   {field.kind === "boolean" ? (field.target ? "Required" : "Not required") : field.target}
                 </div>
               </div>
               <div>
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Judged</span>
-                <div className="num font-mono text-[12px] text-graphite">
+                <span className="text-[13px] text-faint">Judged</span>
+                <div className="num text-[12px] text-graphite">
                   {field.value === null ? "—" : typeof field.value === "boolean" ? String(field.value) : field.value}
                 </div>
               </div>
@@ -113,12 +113,12 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
             <div>
               <div className="measure-label">Weighted total</div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-[56px] font-medium leading-none tracking-[-0.035em] text-ink tabular-nums">
+                <span className="text-[56px] font-medium leading-none text-ink tabular-nums">
                   {formatScore(result.weightedTotal)}
                 </span>
-                <span className="font-mono text-[12px] text-faint">/ 100</span>
+                <span className="text-[12px] text-faint">/ 100</span>
               </div>
-              <div className="mt-2 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+              <div className="mt-2 text-[13px] text-faint">
                 {result.band} · weighted average
               </div>
             </div>
@@ -130,7 +130,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
                 </div>
                 <div className="kv-row">
                   <span className="kv-key">Model</span>
-                  <span className="kv-val font-mono text-[12px]">{result.model ?? "—"}</span>
+                  <span className="kv-val text-[12px]">{result.model ?? "—"}</span>
                 </div>
                 <div className="kv-row">
                   <span className="kv-key">Prompt written</span>
@@ -176,7 +176,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
                   }}
                 />
               </div>
-              <div className="mt-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.06em] text-faint">
+              <div className="mt-2 text-[13px] leading-relaxed text-faint">
                 weight {dimension.weight}% · {dimension.basis}
               </div>
             </div>
@@ -204,7 +204,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
               return (
                 <div key={option.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
                       correct
                         ? "border-ready bg-ready text-white"
                         : selected
@@ -215,7 +215,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
                     {option.label}
                   </span>
                   <span className="flex-1 text-[13px] leading-relaxed text-graphite">{option.text}</span>
-                  <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                  <span className="shrink-0 text-[13px] text-faint">
                     {correct ? "Correct" : selected ? "Selected" : ""}
                   </span>
                 </div>

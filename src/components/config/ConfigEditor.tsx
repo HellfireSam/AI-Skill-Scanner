@@ -589,7 +589,7 @@ export function ConfigEditor({
         <div className="flex flex-wrap items-center gap-2">
           {saveButton}
           <details className="relative">
-            <summary className="disclosure cursor-pointer px-2 py-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+            <summary className="disclosure cursor-pointer px-2 py-1 text-[13px] text-muted">
               Archive / delete
             </summary>
             <div className="mt-2 w-[320px] max-w-[80vw]">
@@ -719,7 +719,7 @@ export function ConfigEditor({
             </div>
             <textarea
               id="statement"
-              className="textarea min-h-[200px] font-mono text-[12.5px]"
+              className="textarea min-h-[200px] text-[12.5px]"
               value={statement}
               onChange={(event) => setStatement(event.target.value)}
             />
@@ -750,7 +750,7 @@ export function ConfigEditor({
             <p className="hint mb-1.5">Shown to the examinee as material; never used for scoring.</p>
             <textarea
               id="desired"
-              className="textarea min-h-[120px] font-mono text-[12.5px]"
+              className="textarea min-h-[120px] text-[12.5px]"
               value={desiredAnswer}
               onChange={(event) => setDesiredAnswer(event.target.value)}
             />
@@ -810,7 +810,7 @@ export function ConfigEditor({
                       setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
                     }
                   />
-                  <span className="font-mono text-[11px] text-faint">%</span>
+                  <span className="text-[13px] text-faint">%</span>
                 </div>
               </div>
             ))}
@@ -1027,7 +1027,7 @@ export function ConfigEditor({
               </div>
             ))}
             {correctCount === 0 ? (
-              <p className="text-[11px] font-medium text-signal">
+              <p className="text-[13px] font-medium text-signal">
                 Mark at least one option as correct, otherwise the question cannot become Ready.
               </p>
             ) : null}
@@ -1098,7 +1098,7 @@ export function ConfigEditor({
               {!question.skillExecutionEnabled ? (
                 <div className="note note-warn mb-2" role="note">
                   <span className="note-title">Skill execution is disabled for this deployment</span>
-                  Set <code className="font-mono">SKILL_EXECUTION_ENABLED</code> to enable whitelisting and execution;
+                  Set <code className="">SKILL_EXECUTION_ENABLED</code> to enable whitelisting and execution;
                   a Question with Skills configured cannot be saved or started while it is off.
                 </div>
               ) : null}
@@ -1129,14 +1129,14 @@ export function ConfigEditor({
                       />
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-baseline gap-2">
-                          <span className="block font-mono text-[12px] font-medium text-graphite">{skill.name}</span>
+                          <span className="block text-[12px] font-medium text-graphite">{skill.name}</span>
                           <Stamp tone="neutral">v{skill.version}</Stamp>
-                          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-faint">
+                          <span className="text-[10.5px] text-faint">
                             {skill.tools.join(", ")}
                           </span>
                         </span>
                         <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{skill.description}</span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-faint">{skill.instructions}</span>
+                        <span className="mt-1 block text-[13px] leading-relaxed text-faint">{skill.instructions}</span>
                       </span>
                     </label>
                   );
@@ -1492,7 +1492,7 @@ export function ConfigEditor({
                   aria-expanded={showAdvanced}
                 >
                   <span className="text-[12.5px] font-medium text-graphite">Advanced sampling</span>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                  <span className="text-[13px] text-faint">
                     {showAdvanced ? "hide" : "top-p and reasoning effort"}
                   </span>
                 </button>
@@ -1520,7 +1520,7 @@ export function ConfigEditor({
                       </label>
                       <input
                         id="agent-reasoning"
-                        className="input font-mono text-[12px]"
+                        className="input text-[12px]"
                         placeholder="low"
                         value={reasoningEffort}
                         onChange={(event) => setReasoningEffort(event.target.value)}
@@ -1542,12 +1542,12 @@ export function ConfigEditor({
                     </span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.07em] text-faint">insert</span>
+                    <span className="text-[13px] text-faint">insert</span>
                     {templateChips.map((name) => (
                       <button
                         key={name}
                         type="button"
-                        className="btn btn-secondary btn-sm font-mono text-[11px]"
+                        className="btn btn-secondary btn-sm text-[13px]"
                         onClick={() => insertTemplateVariable(name)}
                         title={`Insert {{${name}}} at the cursor`}
                       >
@@ -1565,7 +1565,7 @@ export function ConfigEditor({
                   <textarea
                     id="agent-system-prompt"
                     ref={systemPromptRef}
-                    className="textarea mt-2 min-h-[160px] font-mono text-[12.5px]"
+                    className="textarea mt-2 min-h-[160px] text-[12.5px]"
                     value={systemPrompt}
                     onChange={(event) => setSystemPrompt(event.target.value)}
                   />
@@ -1650,7 +1650,7 @@ export function ConfigEditor({
               />
               <button
                 type="button"
-                className="disclosure text-[11px] uppercase tracking-[0.08em] text-muted"
+                className="disclosure text-[13px] text-muted"
                 onClick={() => setShowLimits((current) => !current)}
                 aria-expanded={showLimits}
               >
@@ -1774,7 +1774,7 @@ export function ConfigEditor({
                           </label>
                           <input
                             id={`tc-id-${index}`}
-                            className="input font-mono text-[12px]"
+                            className="input text-[12px]"
                             value={testCase.id}
                             onChange={(event) => updateTestCase(index, { id: event.target.value })}
                           />
@@ -1785,7 +1785,7 @@ export function ConfigEditor({
                           </label>
                           <textarea
                             id={`tc-input-${index}`}
-                            className="textarea min-h-[140px] font-mono text-[12.5px]"
+                            className="textarea min-h-[140px] text-[12.5px]"
                             value={testCase.input}
                             onChange={(event) => updateTestCase(index, { input: event.target.value })}
                           />
@@ -1800,7 +1800,7 @@ export function ConfigEditor({
                           </p>
                           <textarea
                             id={`tc-answer-${index}`}
-                            className="textarea min-h-[140px] font-mono text-[12.5px]"
+                            className="textarea min-h-[140px] text-[12.5px]"
                             value={testCase.referenceAnswer}
                             onChange={(event) => updateTestCase(index, { referenceAnswer: event.target.value })}
                           />
@@ -1853,7 +1853,7 @@ export function ConfigEditor({
                       </label>
                       <textarea
                         id={`turn-input-${index}`}
-                        className="textarea min-h-[90px] font-mono text-[12.5px]"
+                        className="textarea min-h-[90px] text-[12.5px]"
                         value={turn.input}
                         onChange={(event) => updateTurn(index, { input: event.target.value })}
                       />
@@ -1879,7 +1879,7 @@ export function ConfigEditor({
                   <p className="hint mb-1.5">The Submission the replay declares before finishing; required for a Conversation Attempt.</p>
                   <textarea
                     id="reference-submission"
-                    className="textarea min-h-[120px] font-mono text-[12.5px]"
+                    className="textarea min-h-[120px] text-[12.5px]"
                     value={referenceSubmission}
                     onChange={(event) => setReferenceSubmission(event.target.value)}
                   />

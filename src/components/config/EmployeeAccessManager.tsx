@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon } from "@/components/icons";
 
 export interface EmployeeAccessRow {
   id: number;
@@ -44,6 +45,11 @@ async function postJson(body: Record<string, unknown>): Promise<
   return { ok: true, invite: payload.invite };
 }
 
+/**
+ * The People surface: one page for creating an account and checking the
+ * directory's login status. Login status is plain text; only exceptions
+ * (invited, not set up) carry a marker.
+ */
 export function EmployeeAccessManager({
   employees,
   functions,
@@ -53,6 +59,7 @@ export function EmployeeAccessManager({
 }) {
   const [rows, setRows] = useState(employees);
   const [invites, setInvites] = useState<InviteResult[]>([]);
+  const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -61,6 +68,16 @@ export function EmployeeAccessManager({
     setRows((current) =>
       current.map((row) => (row.id === invite.employeeId ? { ...row, account: "invited" } : row)),
     );
+  }
+
+  async function copyLink(invite: InviteResult): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(invite.url);
+      setCopied(invite.employeeId);
+      setTimeout(() => setCopied((current) => (current === invite.employeeId ? null : current)), 1500);
+    } catch {
+      setCopied(null);
+    }
   }
 
   async function inviteExisting(employeeId: number): Promise<void> {
@@ -101,92 +118,109 @@ export function EmployeeAccessManager({
   }
 
   return (
-    <div className="space-y-6">
-      {error ? (
-        <p role="alert" className="note note-danger">
-          {error}
-        </p>
-      ) : null}
-
-      {invites.length > 0 ? (
-        <section className="plate" aria-labelledby="invites-heading">
-          <div className="plate-head">
-            <div>
-              <p className="figure-ref">One-time credentials</p>
-              <h2 id="invites-heading" className="text-[15px] font-medium text-ink">
-                Invite links to pass on out of band
-              </h2>
-            </div>
-          </div>
-          <div className="plate-body space-y-2">
-            <p className="text-[12.5px] leading-relaxed text-muted">
-              No email is sent by the platform. Copy the link and give it to the employee; each link can be redeemed
-              once and expires.
+    <>
+      <section className="band access-band bleed scroll-mt-24" id="access" aria-labelledby="access-title">
+        <div className="band-inner">
+          <h2 id="access-title" className="section-title">
+            Employee access
+          </h2>
+          <p className="section-sub">
+            Create the account and the invite link in one step. No email provider is required — copy the
+            link and send it to the employee yourself.
+          </p>
+          {error ? (
+            <p role="alert" className="note note-danger mt-4 max-w-[72ch]">
+              {error}
             </p>
-            {invites.map((invite) => (
-              <div key={invite.employeeId} className="border border-rule bg-paper px-3 py-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-[12.5px] font-medium text-ink">
-                    {invite.name} · {invite.email}
-                  </span>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
-                    expires {new Date(invite.expiresAt).toLocaleString("en-GB")}
-                  </span>
-                </div>
-                <code className="mt-1 block break-all font-mono text-[12px] text-graphite">{invite.url}</code>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="plate" aria-labelledby="new-employee-heading">
-        <div className="plate-head">
-          <div>
-            <p className="figure-ref">Account</p>
-            <h2 id="new-employee-heading" className="text-[15px] font-medium text-ink">
-              Create an employee account
-            </h2>
-          </div>
-        </div>
-        <form action={createAndInvite} className="plate-body grid gap-3 sm:grid-cols-4">
-          <label className="field">
-            <span className="label">Name</span>
-            <input className="input" name="name" required />
-          </label>
-          <label className="field">
-            <span className="label">Email</span>
-            <input className="input" name="email" type="email" required />
-          </label>
-          <label className="field">
-            <span className="label">Function</span>
-            <select className="select" name="functionId" required defaultValue={functions[0]?.id ?? ""}>
-              {functions.map((fn) => (
-                <option key={fn.id} value={fn.id}>
-                  {fn.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-end">
+          ) : null}
+          <form action={createAndInvite} className="access-form">
+            <label className="field">
+              <span className="label">Name</span>
+              <input className="input" name="name" placeholder="Full name" required />
+            </label>
+            <label className="field">
+              <span className="label">Email</span>
+              <input className="input" name="email" type="email" placeholder="name@northstar-demo.com" required />
+            </label>
+            <label className="field">
+              <span className="label">Function</span>
+              <select className="select" name="functionId" required defaultValue={functions[0]?.id ?? ""}>
+                {functions.map((fn) => (
+                  <option key={fn.id} value={fn.id}>
+                    {fn.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="submit" className="btn btn-primary w-full" disabled={busy === "create"}>
-              {busy === "create" ? "Creating…" : "Create + invite"}
+              {busy === "create" ? "Creating…" : "Create account & invite"}
             </button>
-          </div>
-        </form>
+          </form>
+
+          {invites.length > 0 ? (
+            <div className="mt-6 max-w-[72ch]">
+              <h3 className="text-[16px] font-bold text-ink">Invite links to pass on out of band</h3>
+              <p className="section-sub">
+                No email is sent by the platform. Each link can be redeemed once and expires.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {invites.map((invite) => (
+                  <li key={invite.employeeId} className="note">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-[14px] font-bold text-ink">
+                        {invite.name} · {invite.email}
+                      </span>
+                      <span className="text-[13px] text-faint">
+                        expires {new Date(invite.expiresAt).toLocaleString("en-GB")}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <code className="min-w-0 flex-1 break-all text-[13px] text-text">{invite.url}</code>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => void copyLink(invite)}
+                      >
+                        {copied === invite.employeeId ? (
+                          <>
+                            <CheckIcon className="icon" aria-hidden="true" />
+                            Copied
+                          </>
+                        ) : (
+                          "Copy link"
+                        )}
+                      </button>
+                      <span role="status" aria-live="polite" className="sr-only">
+                        {copied === invite.employeeId ? "Invite link copied" : ""}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
       </section>
 
-      <section className="plate" aria-labelledby="employees-heading">
-        <div className="plate-head">
+      <section className="section" aria-labelledby="directory-title">
+        <div className="section-head">
           <div>
-            <p className="figure-ref">Directory</p>
-            <h2 id="employees-heading" className="text-[15px] font-medium text-ink">
-              Employees ({rows.length})
-            </h2>
+            <h2 id="directory-title">Directory</h2>
+            <p className="section-sub">
+              <span className="num">{rows.length}</span> people across{" "}
+              <span className="num">{functions.length}</span> functions. Login status is shown as text;
+              only exceptions carry a marker.
+            </p>
+          </div>
+          <div className="legend">
+            <span className="legend-item">
+              <span className="status status-pending">Invited</span>
+            </span>
+            <span className="legend-item">Active and Not set up are plain text</span>
           </div>
         </div>
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data">
             <thead>
               <tr>
                 <th>Name</th>
@@ -194,33 +228,46 @@ export function EmployeeAccessManager({
                 <th className="hidden sm:table-cell">Function</th>
                 <th className="hidden sm:table-cell">Seniority</th>
                 <th>Login</th>
-                <th className="w-[120px]" />
+                <th className="right">Action</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="font-medium text-ink">{row.name}</td>
-                  <td className="text-muted">{row.email}</td>
-                  <td className="hidden text-muted sm:table-cell">{row.functionName}</td>
-                  <td className="hidden text-muted sm:table-cell">{row.seniority}</td>
+                  <td className="strong">{row.name}</td>
+                  <td className="muted">{row.email}</td>
+                  <td className="hidden sm:table-cell">{row.functionName}</td>
+                  <td className="hidden sm:table-cell">{row.seniority}</td>
                   <td>
-                    <span className="stamp stamp-neutral">
-                      {row.account === "active" ? "Active" : row.account === "invited" ? "Invited" : "None"}
-                    </span>
+                    {row.account === "active" ? (
+                      <span className="text-[13px] text-ink">Active</span>
+                    ) : row.account === "invited" ? (
+                      <span className="status status-pending">Invited</span>
+                    ) : (
+                      <span className="text-[13px] text-muted">Not set up</span>
+                    )}
                   </td>
-                  <td className="text-right">
+                  <td className="right">
                     {row.account === "none" ? (
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        className="row-action"
                         disabled={busy === `employee-${row.id}`}
                         onClick={() => void inviteExisting(row.id)}
                       >
                         {busy === `employee-${row.id}` ? "Inviting…" : "Invite"}
                       </button>
+                    ) : row.account === "invited" ? (
+                      <button
+                        type="button"
+                        className="row-action"
+                        disabled={busy === `employee-${row.id}`}
+                        onClick={() => void inviteExisting(row.id)}
+                      >
+                        {busy === `employee-${row.id}` ? "Sending…" : "Resend link"}
+                      </button>
                     ) : (
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">—</span>
+                      <span className="text-[13px] text-faint">—</span>
                     )}
                   </td>
                 </tr>
@@ -229,6 +276,6 @@ export function EmployeeAccessManager({
           </table>
         </div>
       </section>
-    </div>
+    </>
   );
 }

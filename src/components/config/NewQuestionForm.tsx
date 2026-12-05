@@ -161,7 +161,7 @@ export function NewQuestionForm({
             "Multiple choice questions are Ready once the key and weights are set; Conversations need a settled Reference Conversation replay.",
           ].map((step, index) => (
             <div key={step} className="flex items-start gap-3">
-              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-[11px] text-muted">
+              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong text-[13px] text-muted">
                 {index + 1}
               </span>
               <span className="text-[12px] leading-relaxed text-muted">{step}</span>
@@ -250,7 +250,7 @@ export function NewQuestionForm({
               </label>
               <textarea
                 id="new-statement"
-                className="textarea min-h-[180px] font-mono text-[12.5px]"
+                className="textarea min-h-[180px] text-[12.5px]"
                 value={statement}
                 onChange={(event) => setStatement(event.target.value)}
               />
@@ -261,7 +261,7 @@ export function NewQuestionForm({
               </label>
               <textarea
                 id="new-desired"
-                className="textarea min-h-[100px] font-mono text-[12.5px]"
+                className="textarea min-h-[100px] text-[12.5px]"
                 value={desiredAnswer}
                 onChange={(event) => setDesiredAnswer(event.target.value)}
               />
@@ -309,7 +309,7 @@ export function NewQuestionForm({
                         setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
                       }
                     />
-                    <span className="font-mono text-[11px] text-faint">%</span>
+                    <span className="text-[13px] text-faint">%</span>
                   </div>
                 </div>
               ))}

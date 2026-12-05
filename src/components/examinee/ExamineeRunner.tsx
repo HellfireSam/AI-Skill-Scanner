@@ -410,7 +410,7 @@ export function ExamineeRunner({
             <div className="shrink-0 text-right">
               <div className="measure-label">Time remaining</div>
               <div
-                className={`font-mono text-[28px] leading-none tracking-[-0.02em] tabular-nums ${
+                className={`text-[28px] leading-none tabular-nums ${
                   urgent && phase === "writing" ? "text-signal" : phase === "writing" ? "text-ink" : "text-faint"
                 }`}
               >
@@ -463,7 +463,7 @@ export function ExamineeRunner({
                         }`}
                       >
                         <span
-                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
                             active ? "border-measure bg-measure text-white" : "border-rule-strong text-muted"
                           }`}
                         >
@@ -473,7 +473,7 @@ export function ExamineeRunner({
                       </button>
                     );
                   })}
-                  <p className="pt-1 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                  <p className="pt-1 text-[13px] text-faint">
                     {multiSelect ? "Select all that apply" : "Select one option"} · timer auto-submits at 0:00
                   </p>
                 </div>
@@ -484,10 +484,10 @@ export function ExamineeRunner({
                     onChange={(event) => setPrompt(event.target.value)}
                     placeholder="Write the prompt you want the agent to follow…"
                     aria-label="Your prompt"
-                    className="input min-h-[320px] resize-y font-mono text-[12.5px] leading-relaxed"
+                    className="input min-h-[320px] resize-y text-[12.5px] leading-relaxed"
                     spellCheck={false}
                   />
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-faint">
                     <span>
                       {prompt.length.toLocaleString()} characters · ≈{Math.ceil(prompt.length / 4).toLocaleString()} tokens
                     </span>
@@ -504,7 +504,7 @@ export function ExamineeRunner({
                     <span className={`h-[6px] w-[6px] ${urgent ? "bg-signal" : "bg-measure"} pulse-mark`} />
                     {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
                   </span>
-                  <span className="font-mono text-[12px] tabular-nums text-muted">
+                  <span className="text-[12px] tabular-nums text-muted">
                     {phase === "scoring" ? scoringSeconds : runSeconds}s
                   </span>
                 </div>
@@ -523,7 +523,7 @@ export function ExamineeRunner({
                         }`}
                       >
                         <span
-                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[11px] ${
+                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border text-[13px] ${
                             done
                               ? "border-ready bg-ready text-white"
                               : active
@@ -547,7 +547,7 @@ export function ExamineeRunner({
                     );
                   })}
                 </div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                <p className="text-[13px] text-faint">
                   {phase === "scoring"
                     ? "The judge runs in the worker process; this view updates when the score lands."
                     : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
@@ -589,7 +589,7 @@ export function ExamineeRunner({
 
           {phase === "writing" ? (
             <div className="plate-foot">
-              <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+              <span className="text-[13px] text-faint">
                 One submission · auto-submits at 0:00
               </span>
               <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit(false)}>
@@ -599,7 +599,7 @@ export function ExamineeRunner({
           ) : null}
           {phase === "result" ? (
             <div className="plate-foot">
-              <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+              <span className="text-[13px] text-faint">
                 {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — evidence is read-only"}
               </span>
               <div className="flex flex-wrap items-center gap-2">

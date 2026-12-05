@@ -63,7 +63,7 @@ function Toggle({
       <input type="checkbox" className="mt-[3px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>
         <span className="font-medium">{label}</span>
-        <span className="block text-[11px] leading-snug text-muted">{hint}</span>
+        <span className="block text-[13px] leading-snug text-muted">{hint}</span>
       </span>
     </label>
   );
@@ -196,7 +196,7 @@ export function MaterialsEditor({
           return (
             <div key={item.id} className="border border-rule bg-paper">
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-faint">
+                <span className="text-[10.5px] text-faint">
                   {String(index + 1).padStart(2, "0")} · {item.kind === "text" ? "text" : "file"}
                 </span>
                 <span
@@ -210,7 +210,7 @@ export function MaterialsEditor({
                   {`{{${materialVariable(index + 1)}}}`}
                 </span>
                 {item.disclosure.inAgentContext ? null : (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-faint">
+                  <span className="text-[13px] text-faint">
                     not in Agent context
                   </span>
                 )}
@@ -238,7 +238,7 @@ export function MaterialsEditor({
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
                   <textarea
-                    className="textarea min-h-[120px] font-mono text-[12px]"
+                    className="textarea min-h-[120px] text-[12px]"
                     aria-label={`Material item ${index + 1} text`}
                     placeholder="Authored background the examinee and/or the Agent receives."
                     value={item.text ?? ""}
@@ -249,8 +249,8 @@ export function MaterialsEditor({
                     {asset ? (
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-[11.5px] text-ink">{asset.filename}</span>
-                          <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-faint">
+                          <span className="text-[11.5px] text-ink">{asset.filename}</span>
+                          <span className="text-[10.5px] text-faint">
                             {asset.mimeType} · {formatBytes(asset.sizeBytes)}
                             {isImageMimeType(asset.mimeType)
                               ? " · image"
@@ -267,7 +267,7 @@ export function MaterialsEditor({
                                 className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
                               />
                             ) : null}
-                            <p className="mt-1 text-[11px] text-muted">
+                            <p className="mt-1 text-[13px] text-muted">
                               Image Asset · no text extraction. An image in the Agent context is delivered natively on
                               every model call and requires a vision-capable Model.
                             </p>
@@ -275,7 +275,7 @@ export function MaterialsEditor({
                         ) : (
                           <>
                             {asset.extraction?.truncated ? (
-                              <p className="mt-1 text-[11px] text-signal">
+                              <p className="mt-1 text-[13px] text-signal">
                                 Extraction truncated this file at the configured character limit.
                               </p>
                             ) : null}
@@ -348,7 +348,7 @@ export function MaterialsEditor({
           />
         </label>
         {!fileCapabilitiesEnabled ? (
-          <span className="text-[11px] text-muted">
+          <span className="text-[13px] text-muted">
             File Material Items are disabled for this deployment (<code>FILE_CAPABILITIES_ENABLED</code>).
           </span>
         ) : null}
@@ -372,7 +372,7 @@ export function MaterialsEditor({
               <div className="label mt-3">Material identifiers</div>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {availableMaterialIdentifiers(items).map((identifier) => (
-                  <code key={identifier} className="border border-rule bg-paper px-1.5 py-0.5 text-[11px]">
+                  <code key={identifier} className="border border-rule bg-paper px-1.5 py-0.5 text-[13px]">
                     {`{{${identifier}}}`}
                   </code>
                 ))}

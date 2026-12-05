@@ -1,7 +1,7 @@
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { buildCostReport, formatCost } from "@/lib/cost-report";
 import { USAGE_ACTIVITIES, USAGE_ACTIVITY_LABELS, type CostBreakdownRow } from "@/lib/cost";
-import { PageHeader, SectionHeading, Stamp } from "@/components/ui";
+import { EmptyState, PageHeader, SectionHeading, SummaryBand, SummaryCell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -15,64 +15,62 @@ export const dynamic = "force-dynamic";
 export default async function CostPage() {
   const { organizationId } = await requireAdminIdentity();
   const report = await buildCostReport(organizationId);
-  const totalTokens = report.totals.tokens;
 
   const breakdown = (title: string, subtitle: string, rows: CostBreakdownRow[]) => (
-    <section className="plate">
-      <div className="plate-head">
-        <SectionHeading title={title} subtitle={subtitle} />
-        <Stamp tone="neutral">{rows.length}</Stamp>
-      </div>
-      <div className="table-wrap">
-        <table className="data-table min-w-[640px]">
-          <thead>
-            <tr>
-              <th>{title.replace(/^By /, "")}</th>
-              <th className="w-[110px] text-right">Tokens</th>
-              {USAGE_ACTIVITIES.map((activity) => (
-                <th key={activity} className="w-[130px] text-right">
-                  {USAGE_ACTIVITY_LABELS[activity]}
-                </th>
-              ))}
-              <th className="w-[120px] text-right">Cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={USAGE_ACTIVITIES.length + 3} className="text-[12px] text-muted">
-                  No usage has been recorded yet.
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={row.key}>
-                  <td className="text-[12.5px] text-ink">
-                    {row.label}
-                    {row.detail ? (
-                      <span className="mt-0.5 block font-mono text-[10.5px] text-faint">{row.detail}</span>
-                    ) : null}
-                  </td>
-                  <td className="num text-right text-[12px] text-graphite">{row.tokens.toLocaleString("en-US")}</td>
+    <section className="section" aria-label={title}>
+      <div className="panel">
+        <div className="panel-head">
+          <SectionHeading title={title} subtitle={subtitle} />
+          <span className="shrink-0 text-[13px] text-muted">
+            {rows.length} {rows.length === 1 ? "row" : "rows"}
+          </span>
+        </div>
+        {rows.length === 0 ? (
+          <EmptyState title="No usage recorded" body="No usage has been recorded yet." />
+        ) : (
+          <div className="table-wrap">
+            <table className="data min-w-[720px]">
+              <thead>
+                <tr>
+                  <th>{title.replace(/^By /, "")}</th>
+                  <th className="right">Tokens</th>
                   {USAGE_ACTIVITIES.map((activity) => (
-                    <td key={activity} className="num text-right text-[11.5px] text-muted">
-                      {row.activities[activity].tokens === 0 && row.activities[activity].cost === 0
-                        ? "—"
-                        : `${
-                            row.activities[activity].tokens > 0
-                              ? `${row.activities[activity].tokens.toLocaleString("en-US")} · `
-                              : ""
-                          }${formatCost(row.activities[activity].cost, report.currency)}`}
-                    </td>
+                    <th key={activity} className="right">
+                      {USAGE_ACTIVITY_LABELS[activity]}
+                    </th>
                   ))}
-                  <td className="num text-right text-[12px] font-medium text-ink">
-                    {formatCost(row.cost, report.currency)}
-                  </td>
+                  <th className="right">Cost</th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.key}>
+                    <td className="min-w-[180px]">
+                      <span className="text-ink">{row.label}</span>
+                      {row.detail ? <span className="micro faint mt-0.5 block">{row.detail}</span> : null}
+                    </td>
+                    <td className="right num">{row.tokens.toLocaleString("en-US")}</td>
+                    {USAGE_ACTIVITIES.map((activity) => (
+                      <td key={activity} className="right num text-[13px] text-muted">
+                        {row.activities[activity].tokens === 0 && row.activities[activity].cost === 0 ? (
+                          "—"
+                        ) : (
+                          <>
+                            {row.activities[activity].tokens > 0
+                              ? `${row.activities[activity].tokens.toLocaleString("en-US")} · `
+                              : ""}
+                            {formatCost(row.activities[activity].cost, report.currency)}
+                          </>
+                        )}
+                      </td>
+                    ))}
+                    <td className="right num text-ink">{formatCost(row.cost, report.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -80,72 +78,77 @@ export default async function CostPage() {
   return (
     <div>
       <PageHeader
-        title="Usage and cost"
+        title="Usage & cost"
         subtitle="Read-only tokens and cost from recorded usage, by Question, Function, employee and day, split by Agent, judge, screening, extraction and network egress. Reporting only: no caps, alerts or gateway."
-        meta={
-          <>
-            <Stamp tone="neutral">{report.currency}</Stamp>
-            <Stamp tone="neutral">{report.previewRecordsExcluded} Preview rows excluded</Stamp>
-          </>
-        }
       />
 
-      <div className="grid gap-6">
-        <section className="plate">
-          <div className="plate-head">
+      <SummaryBand label="Reported usage" innerClassName="grid-cols-2 lg:grid-cols-3">
+        <SummaryCell label="Recorded across examinee Sessions">
+          {report.totals.tokens.toLocaleString("en-US")}
+          <small>tokens</small>
+        </SummaryCell>
+        <SummaryCell label={`Recorded cost · ${report.currency}`}>
+          {formatCost(report.totals.cost, report.currency)}
+        </SummaryCell>
+        <SummaryCell label="Preview rows excluded">
+          {report.previewRecordsExcluded.toLocaleString("en-US")}
+        </SummaryCell>
+      </SummaryBand>
+
+      <section className="section" aria-label="Totals by activity">
+        <div className="panel">
+          <div className="panel-head">
             <SectionHeading
               title="Totals by activity"
               subtitle="Every examinee Session's recorded model usage, split by what spent it."
             />
-            <Stamp tone="neutral">{totalTokens.toLocaleString("en-US")} tokens</Stamp>
           </div>
           <div className="table-wrap">
-            <table className="data-table min-w-[520px]">
+            <table className="data">
               <thead>
                 <tr>
                   <th>Activity</th>
-                  <th className="text-right">Tokens</th>
-                  <th className="text-right">Cost</th>
+                  <th className="right">Tokens</th>
+                  <th className="right">Cost</th>
                 </tr>
               </thead>
               <tbody>
                 {USAGE_ACTIVITIES.map((activity) => (
                   <tr key={activity}>
-                    <td className="text-[12.5px] text-ink">{USAGE_ACTIVITY_LABELS[activity]}</td>
-                    <td className="num text-right text-[12px] text-graphite">
+                    <td>{USAGE_ACTIVITY_LABELS[activity]}</td>
+                    <td className="right num">
                       {report.totals.activities[activity].tokens.toLocaleString("en-US")}
                     </td>
-                    <td className="num text-right text-[12px] text-graphite">
+                    <td className="right num">
                       {formatCost(report.totals.activities[activity].cost, report.currency)}
                     </td>
                   </tr>
                 ))}
                 <tr>
-                  <td className="text-[12.5px] font-medium text-ink">Total</td>
-                  <td className="num text-right text-[12px] font-medium text-ink">
-                    {report.totals.tokens.toLocaleString("en-US")}
-                  </td>
-                  <td className="num text-right text-[12px] font-medium text-ink">
-                    {formatCost(report.totals.cost, report.currency)}
-                  </td>
+                  <td className="strong">Total</td>
+                  <td className="right num strong">{report.totals.tokens.toLocaleString("en-US")}</td>
+                  <td className="right num strong">{formatCost(report.totals.cost, report.currency)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <div className="plate-body">
-            <ul className="space-y-1 text-[11.5px] leading-relaxed text-muted">
+          <div className="mt-5 border-t border-rule pt-3">
+            <span className="text-[13px] font-bold text-ink">Notes</span>
+            <ul className="mt-1.5 space-y-1">
               {report.notes.map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note} className="micro muted measure-width">
+                  {note}
+                </li>
               ))}
             </ul>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {breakdown("By Question", "Tokens and cost per Question, split by activity.", report.byQuestion)}
-        {breakdown("By Function", "Tokens and cost per Function, split by activity.", report.byFunction)}
-        {breakdown("By Employee", "Tokens and cost per employee, split by activity.", report.byEmployee)}
-        {breakdown("By Day", "Tokens and cost per UTC day, split by activity.", report.byDay)}
-      </div>
+      {breakdown("By Question", "Tokens and cost per Question, split by activity.", report.byQuestion)}
+      {breakdown("By Function", "Tokens and cost per Function, split by activity.", report.byFunction)}
+      {breakdown("By Employee", "Tokens and cost per employee, split by activity.", report.byEmployee)}
+      {breakdown("By Day", "Tokens and cost per UTC day, split by activity.", report.byDay)}
     </div>
   );
 }

@@ -62,7 +62,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
 
   const admin = identity.role === "admin";
   const homeHref = homePathFor(identity.role);
-  const header = <AppTopbar identity={identity} homeHref={homeHref} section="Evidence" />;
+  const header = <AppTopbar identity={identity} homeHref={homeHref} />;
 
   // Abandoned Sessions never carry frozen evidence; a direct link is treated as
   // a missing record rather than rendering an empty plate.

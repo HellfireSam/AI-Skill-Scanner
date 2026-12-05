@@ -281,7 +281,8 @@ The full route table of this app:
 | `/invite/[token]` | `src/app/invite/[token]/page.tsx` | dynamic server page + action |
 | `/employee` | `src/app/employee/page.tsx` | server page |
 | `/admin/dashboard` | `src/app/admin/dashboard/page.tsx` | server page |
-| `/admin/employees` | `src/app/admin/employees/page.tsx` | server page |
+| `/admin/employees` | `src/app/admin/employees/page.tsx` | permanent redirect → `/admin/people` (`next.config.ts`) |
+| `/admin/people` | `src/app/admin/people/page.tsx` | server page; invite form + directory (spec #63) |
 | `/admin/questions` | `src/app/admin/questions/page.tsx` | server page, `?function=` filter |
 | `/admin/questions/new` | `src/app/admin/questions/new/page.tsx` | server page |
 | `/admin/questions/[key]/config` | `src/app/admin/questions/[key]/config/page.tsx` | dynamic server page |
@@ -345,8 +346,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 ```
 
 Every `/admin/**` page is wrapped by this layout, so the check runs for all of them. If the
-role is wrong, `requireAdminIdentity` redirects (`src/lib/auth/server.ts:27-32`). The layout
-also contains the top bar, navigation, sign-out form and footer.
+role is wrong, `requireAdminIdentity` redirects (`src/lib/auth/server.ts:27-32`). The layout also renders the shared application chrome (`AppTopbar`, which owns the
+synthetic-data utility strip, the wordmark header, the primary-navigation slot, the operator
+Settings menu and the account menu) and the provenance footer. The sign-out server action lives in
+`src/components/auth-actions.ts` and is passed to the account menu.
 
 ### 5.4 Dynamic segments and `params` (Next 15 detail)
 
@@ -440,7 +443,7 @@ APIs must start with `"use client"`. The split in this repo:
 | all `page.tsx` / `layout.tsx` | `ConversationRunner`, `ExamineeRunner`, `SubmissionPanel` |
 | `src/components/ui.tsx` | `ConfigEditor`, `NewQuestionForm`, `ValidatePanel`, `DangerZone` |
 | `src/components/charts.tsx` (SVG) | `EmployeeAccessManager`, `HarnessProfilePanel`, `GoldenScriptPanel` |
-| `src/components/EvaluationResultView.tsx` (shared) | `NavLinks`, `AutoGrowTextarea` |
+| `src/components/EvaluationResultView.tsx` (shared) | `NavLinks` (`PrimaryNav`, `SettingsMenu`), `Menu`, `AccountMenu`, `AutoGrowTextarea` |
 
 A module without the directive that is imported by a client component simply joins the
 client bundle; the table shows where each component is *primarily* rendered. A client
@@ -492,14 +495,18 @@ result or a failure appears (`:199-240`).
 Tailwind is configured in `tailwind.config.ts` with:
 
 - `content: ["./src/**/*.{ts,tsx}"]` — Tailwind scans source to generate only used classes.
-- a custom colour palette (`paper`, `ink`, `measure`, `signal`, `ready`, …), fonts and radius.
-- the same tokens mirrored as CSS variables in `src/app/globals.css:46-…` for SVG/inline use.
+- the PwC-HK-inspired palette (`paper/white`, `band`, `ink`, `text`, `muted`, `faint`, `hairline`, `orange`, `error`, `success`, `pending`, chart `series-1..4`), with legacy names (`paper`, `plate`, `measure`, `signal`, `ready`) kept as aliases while Wave 2 surfaces are restructured.
+- the type system: **Charis SIL** serif display (400/700) and **Arimo** Arial-metric sans for UI and body; a system mono stack is used only inside code blocks (`.mono-block`), never for labels or provenance; `rounded` is 0 at every step and `boxShadow` is none.
+- the same tokens mirrored as CSS variables in `src/app/globals.css` (`:root`) for SVG/inline use.
 
 `src/app/globals.css` starts with the three Tailwind directives (`@tailwind base/components/
-utilities`) and then defines `@font-face` rules for self-hosted **Schibsted Grotesk** and
-**Fragment Mono** (files in `public/fonts/`), plus component classes (`.plate`, `.data-table`,
-`.stamp`, …). There is no component CSS framework: the design system is hand-built and
-documented in `DESIGN.md` / `.impeccable/design.json`.
+utilities`) and then defines `@font-face` rules for the self-hosted **Charis SIL** and **Arimo**
+(files in `public/fonts/`, free stand-ins for the PwC-proprietary faces), the token layer, base
+typography, the application shell (`.utility`, `.site-header`, `.nav`, `.popover`), page/page-head
+and the flat primitives (`.band`, `.panel`, `.plate`, `table.data`, `.status`, `.btn`, `.field`,
+`.kv`, `.chart`), plus responsive rules. There is no component CSS framework: the design system
+is hand-built. `DESIGN.md` still records the retired Evidence Plate world; it is rewritten from
+the built PwC-HK world at the Wave 2 finish (spec #63).
 
 ### 5.11 Rendering mode: why every page says `force-dynamic`
 
@@ -513,9 +520,10 @@ too because it reads the session.
 
 | Group | Files | Role |
 |---|---|---|
-| Primitive UI | `src/components/ui.tsx` | `Stamp`, `StatusStamp`, `BandStamp`, `PageHeader`, `MeasureStrip`, `SectionHeading`, `formatScore` |
-| Charts | `src/components/charts.tsx` | hand-rolled SVG: histogram, dimension matrix, mini band bars (no chart library) |
-| Layout/nav | `NavLinks.tsx`, `AutoGrowTextarea.tsx` | client-side active link, auto-growing textarea |
+| Primitive UI | `src/components/ui.tsx` | `Stamp` (state word + marker; plain metadata), `StatusStamp`, `BandStamp`, `PageHeader` (serif title + orange rule), `MeasureStrip`, `SectionHeading`, `formatScore` |
+| Charts and data marks | `src/components/charts.tsx` | `DimensionMatrix` (dimension bars with 60/80 cut-lines) and `BandMiniBar` (proficiency mix, charcoal/orange/tangerine series) — no chart library; the dashboard draws its measured per-function bar chart in markup |
+| App chrome | `AppTopbar.tsx`, `NavLinks.tsx` (`PrimaryNav`, `SettingsMenu`), `Menu.tsx`, `AccountMenu.tsx`, `icons.tsx`, `auth-actions.ts` | utility strip + wordmark header, three-link primary nav, operator Settings menu, account menu, one authored 24px icon set |
+| Layout/nav | `AutoGrowTextarea.tsx` | auto-growing textarea |
 | Examinee | `examinee/ExamineeRunner.tsx`, `ConversationRunner.tsx`, `SubmissionPanel.tsx` | the real test-taking surface (also used for preview) |
 | Results | `EvaluationResultView.tsx` | five dimension scores, evidence, agent output |
 | Config | `config/*` | question editor, rubric/weights, harness read-only panel, golden script, validation trigger, danger zone, employee access |
@@ -1815,8 +1823,8 @@ the engine appends events, the worker judges, and the queue lives in Postgres.**
 |---|---|---|
 | Root layout | `src/app/layout.tsx` | 12-17 |
 | Role-based redirect at `/` | `src/app/page.tsx` | 4-8 |
-| Admin layout auth boundary | `src/app/admin/layout.tsx` | 28-31 |
-| Sign-out server action | `src/app/admin/layout.tsx` | 23-26 |
+| Admin layout auth boundary | `src/app/admin/layout.tsx` | whole file |
+| Sign-out server action | `src/components/auth-actions.ts` | whole file |
 | Login server action | `src/app/login/page.tsx` | 16-27 |
 | Invite exchange server action | `src/app/invite/[token]/page.tsx` | 9-25 |
 | Dynamic segment `[key]` | `src/app/admin/questions/[key]/config/page.tsx` | 35-39 |

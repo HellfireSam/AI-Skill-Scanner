@@ -1,5 +1,5 @@
-import { NavLinks } from "@/components/NavLinks";
 import { AppTopbar } from "@/components/AppTopbar";
+import { PrimaryNav, SettingsMenu } from "@/components/NavLinks";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 
@@ -11,8 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AppTopbar
         identity={identity}
         homeHref="/admin/dashboard"
-        section="Admin"
-        nav={<NavLinks operatorConsole={isOperatorConsoleEnabled()} />}
+        nav={<PrimaryNav />}
+        settings={<SettingsMenu enabled={isOperatorConsoleEnabled()} />}
       />
 
       <main className="wrap">{children}</main>

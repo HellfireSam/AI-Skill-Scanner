@@ -1,72 +1,100 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Token values are mirrored in `src/app/globals.css` (`:root`), where they are
- * exposed as CSS variables for SVG, inline styles and browser surfaces.
- * Keep the two definitions in step.
+ * The PwC-HK-inspired design tokens. Values are mirrored in `src/app/globals.css`
+ * (`:root`), where they are exposed as CSS variables for SVG, inline styles and
+ * browser surfaces. Keep the two definitions in step.
+ *
+ * Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `series-*`) are
+ * kept as aliases so surfaces not yet restructured inherit the new world rather
+ * than breaking. New work uses the world names (`band`, `orange`, `hairline`…).
  */
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        paper: "#f2f4f1",
-        plate: "#fbfcfa",
-        panel: "#edf0ec",
-        "panel-strong": "#e4e9e3",
-        zebra: "#f5f7f3",
-        sunk: "#e9ece8",
-        ink: "#15191a",
-        graphite: "#333b39",
-        muted: "#59635f",
-        faint: "#5d6762",
-        rule: "#c9d0cb",
-        "rule-strong": "#98a29c",
+        paper: "#ffffff",
+        plate: "#ffffff",
+        band: "#f5f7f8",
+        panel: "#f5f7f8",
+        "panel-strong": "#edf0f2",
+        zebra: "#ffffff",
+        sunk: "#f5f7f8",
+        ink: "#000000",
+        graphite: "#2d2d2d",
+        text: "#2d2d2d",
+        muted: "#4c5056",
+        faint: "#6b7280",
+        track: "#f2f2f2",
+        rule: "#dfe3e6",
+        "rule-strong": "#cbd1d6",
+        hairline: "#dfe3e6",
+        "hairline-strong": "#cbd1d6",
         measure: {
-          DEFAULT: "#1f4e79",
-          deep: "#143a5c",
-          tint: "#e4edf2",
+          DEFAULT: "#fd5108",
+          deep: "#c52b09",
+          tint: "#fff5ed",
+        },
+        orange: {
+          DEFAULT: "#fd5108",
+          deep: "#c52b09",
+          tint: "#ffe8d4",
+          wash: "#fff5ed",
         },
         signal: {
-          DEFAULT: "#b33a28",
-          tint: "#f6e7e2",
+          DEFAULT: "#dc2626",
+          tint: "#fee2e2",
+        },
+        error: {
+          DEFAULT: "#dc2626",
+          deep: "#b32618",
         },
         ready: {
-          DEFAULT: "#2e6b4a",
-          tint: "#e4ede6",
+          DEFAULT: "#059669",
+          text: "#047857",
+          tint: "#ecfdf5",
+        },
+        success: {
+          DEFAULT: "#059669",
+          text: "#047857",
+          tint: "#ecfdf5",
         },
         pending: {
-          DEFAULT: "#6e5010",
-          tint: "#f4ecd8",
+          DEFAULT: "#8a4b00",
+          tint: "#fff5ed",
         },
         series: {
-          1: "#1f4e79",
-          2: "#1f6b76",
-          3: "#7a4e2d",
-          4: "#59635f",
+          1: "#2d2d2d",
+          2: "#fd5108",
+          3: "#eb8c00",
+          4: "#787e8a",
         },
       },
       fontFamily: {
-        sans: [
-          "Schibsted Grotesk",
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Helvetica Neue",
-          "Arial",
-          "sans-serif",
-        ],
-        mono: ["Fragment Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
-      },
-      boxShadow: {
-        pop: "0 10px 24px rgba(21, 25, 26, 0.14), 0 1px 2px rgba(21, 25, 26, 0.08)",
+        sans: ["Arimo", "Arial", "Helvetica", "sans-serif"],
+        serif: ["Charis SIL", "Charter", "Georgia", "Times New Roman", "serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       borderRadius: {
-        DEFAULT: "2px",
+        DEFAULT: "0px",
+        none: "0px",
+        sm: "0px",
+        md: "0px",
+        lg: "0px",
+        xl: "0px",
+        "2xl": "0px",
+        full: "0px",
+      },
+      boxShadow: {
+        none: "none",
+        pop: "none",
+      },
+      maxWidth: {
+        site: "1280px",
       },
       transitionTimingFunction: {
-        out: "cubic-bezier(0.16, 1, 0.3, 1)",
+        out: "cubic-bezier(0.2, 0.7, 0.2, 1)",
       },
     },
   },

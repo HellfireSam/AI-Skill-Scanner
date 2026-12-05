@@ -277,7 +277,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
               aria-label="Submission text"
               className="input mt-2 min-h-[140px] resize-y text-[13px] leading-relaxed"
             />
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-faint">
               <span>
                 {draft.text.length.toLocaleString()} chars · revisions are Events
               </span>
@@ -343,7 +343,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
               {uploading.length > 0
                 ? uploading.map((name) => (
                     <div key={name} className="mt-2 flex items-center justify-between gap-3 border border-rule px-3 py-2">
-                      <span className="min-w-0 truncate font-mono text-[11px] text-muted">{name}</span>
+                      <span className="min-w-0 truncate text-[13px] text-muted">{name}</span>
                       <Stamp tone="pending">Uploading</Stamp>
                     </div>
                   ))
@@ -354,11 +354,11 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                     <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <span className="min-w-0">
                         <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
-                        <span className="font-mono text-[11px] text-faint">
+                        <span className="text-[13px] text-faint">
                           {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
                         </span>
                       </span>
-                      <span className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.06em]">
+                      <span className="flex items-center gap-3 text-[13px] ">
                         {artifact.downloadUrl ? (
                           <a
                             className="text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
@@ -410,13 +410,13 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
                     <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <span className="min-w-0">
                         <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
-                        <span className="font-mono text-[11px] text-faint">
+                        <span className="text-[13px] text-faint">
                           {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
                         </span>
                       </span>
                       {artifact.downloadUrl ? (
                         <a
-                          className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                          className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
                           href={artifact.downloadUrl}
                         >
                           Download
@@ -434,7 +434,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       {active ? (
         <div className="plate-foot">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="max-w-[52ch] text-[11px] leading-relaxed text-faint">{blocker ?? "Ready to finish."}</span>
+            <span className="max-w-[52ch] text-[13px] leading-relaxed text-faint">{blocker ?? "Ready to finish."}</span>
             <button type="button" className="btn btn-primary" onClick={() => void finish()} disabled={blocker !== null || finishing}>
               {finishing ? "Finishing…" : "Finish & submit"}
             </button>

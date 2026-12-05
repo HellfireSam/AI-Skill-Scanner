@@ -3,12 +3,13 @@ import { listEmployeeAccountStatuses } from "@/lib/auth/identity";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { listEmployees, listFunctions } from "@/lib/repository";
 import { EmployeeAccessManager, type EmployeeAccessRow } from "@/components/config/EmployeeAccessManager";
+import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Employees" };
+export const metadata = { title: "People" };
 
-export default async function EmployeesPage() {
+export default async function PeoplePage() {
   const { organizationId } = await requireAdminIdentity();
   const [functions, employees, accounts] = await Promise.all([
     listFunctions(organizationId),
@@ -29,15 +30,16 @@ export default async function EmployeesPage() {
   });
 
   return (
-    <div>
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link href="/admin/dashboard">Dashboard</Link>
-        <span>/</span>
-        <span>Employees</span>
-      </nav>
+    <div className="page pb-16">
       <PageHeader
-        title="Employee access"
-        subtitle="Accounts are invite-based and Organization-scoped. The admin creates the account, receives a one-time link, and passes it to the employee out of band — no email provider is required."
+        title="People"
+        subtitle="Everyone in your Organization who can be assessed. Accounts are invite-based and Organization-scoped; you create the account, receive a one-time link, and pass it on out of band."
+        actions={
+          <Link href="#access" className="btn btn-secondary">
+            Invite an employee
+            <ChevronRightIcon className="icon" aria-hidden="true" />
+          </Link>
+        }
       />
       <EmployeeAccessManager
         employees={rows}

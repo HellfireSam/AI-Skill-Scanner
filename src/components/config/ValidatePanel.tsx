@@ -197,7 +197,7 @@ export function ValidatePanel({
                   {running ? "Validation running…" : validation ? "Replay validation" : "Run validation"}
                 </button>
                 {running && run ? (
-                  <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-pending">
+                  <span className="text-[13px] text-pending">
                     {run.status} · {elapsedLabel(run.createdAt, now)}
                   </span>
                 ) : null}
@@ -216,17 +216,17 @@ export function ValidatePanel({
               <div className="kv">
                 <div className="kv-row">
                   <span className="kv-key">Run</span>
-                  <span className="kv-val font-mono text-[12px]">
+                  <span className="kv-val text-[12px]">
                     #{run.id} · {run.status}
                   </span>
                 </div>
                 <div className="kv-row">
                   <span className="kv-key">Harness</span>
-                  <span className="kv-val font-mono text-[12px]">v{run.harnessVersion ?? "—"}</span>
+                  <span className="kv-val text-[12px]">v{run.harnessVersion ?? "—"}</span>
                 </div>
                 <div className="kv-row">
                   <span className="kv-key">Model</span>
-                  <span className="kv-val font-mono text-[12px]">{run.modelId ?? "—"}</span>
+                  <span className="kv-val text-[12px]">{run.modelId ?? "—"}</span>
                 </div>
                 {run.error ? (
                   <div className="kv-row">
@@ -265,9 +265,9 @@ export function ValidatePanel({
                   <span className="num font-medium">{formatScore(referenceScore)}</span>
                   <span className="ml-2 text-[11.5px] text-muted">suggestive baseline, not a gate</span>
                   {drift ? (
-                    <span className="mt-1 block font-mono text-[11px] text-pending">{driftNote(drift)}</span>
+                    <span className="mt-1 block text-[13px] text-pending">{driftNote(drift)}</span>
                   ) : (
-                    <span className="mt-1 block font-mono text-[11px] text-faint">
+                    <span className="mt-1 block text-[13px] text-faint">
                       no earlier run at this configuration
                     </span>
                   )}
@@ -276,19 +276,19 @@ export function ValidatePanel({
             ) : null}
             <div className="kv-row">
               <span className="kv-key">Material</span>
-              <span className="kv-val font-mono text-[12px]">{validation.materialHash.slice(0, 16)}…</span>
+              <span className="kv-val text-[12px]">{validation.materialHash.slice(0, 16)}…</span>
             </div>
             <div className="kv-row">
               <span className="kv-key">Configuration</span>
-              <span className="kv-val font-mono text-[12px]">{validation.configHash.slice(0, 16)}…</span>
+              <span className="kv-val text-[12px]">{validation.configHash.slice(0, 16)}…</span>
             </div>
             <div className="kv-row">
               <span className="kv-key">Harness</span>
-              <span className="kv-val font-mono text-[12px]">v{validation.harnessVersion ?? "—"}</span>
+              <span className="kv-val text-[12px]">v{validation.harnessVersion ?? "—"}</span>
             </div>
             <div className="kv-row">
               <span className="kv-key">Model</span>
-              <span className="kv-val font-mono text-[12px]">{validation.modelId ?? "—"}</span>
+              <span className="kv-val text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
             {validation.expectations ? (
               <div className="sm:col-span-2">
@@ -303,7 +303,7 @@ export function ValidatePanel({
                   <span className="text-[12px] font-medium text-graphite">{result.label}</span>
                   <span className="flex items-center gap-3">
                     {questionType !== "conversation" ? (
-                      <span className="font-mono text-[11.5px] text-graphite">
+                      <span className="text-[11.5px] text-graphite">
                         score {formatScore(caseScores[index] ?? null)}
                       </span>
                     ) : null}
@@ -317,11 +317,11 @@ export function ValidatePanel({
                   {questionType === "conversation" && result.agentOutput ? (
                     <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
                   ) : null}
-                  {result.model ? <p className="font-mono text-[11px] text-faint">model: {result.model}</p> : null}
+                  {result.model ? <p className="text-[13px] text-faint">model: {result.model}</p> : null}
                   {[...result.fields, ...result.promptFields].map((field) => (
                     <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
                       <span className="text-muted">{field.label}</span>
-                      <span className="font-mono text-graphite">
+                      <span className="text-graphite">
                         {String(field.value)} / {field.kind === "boolean" ? (field.target ? "required" : "n/a") : field.target}
                         <span className="text-faint"> · {formatScore(field.score)}</span>
                       </span>

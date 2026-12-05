@@ -228,6 +228,8 @@ components:
 
 # Design System: Prompting Fluency
 
+> **Migration note (spec #63):** the Evidence Plate world described below is **retired**. Wave 1 shipped the PwC-HK-inspired world — Charis SIL serif display, Arimo Arial-metric sans, white ground and `#F5F7F8` bands, flat 1px hairlines, zero radius and shadow, `#FD5108` orange doing exactly four jobs, state as a word plus a 9px square marker, sentence case with no letter-spacing — and it is now the app-wide system in `src/app/globals.css` and `tailwind.config.ts`. This document is rewritten from the built world at the Wave 2 finish (spec #63); until then read the shipped tokens/classes in code as normative.
+
 ## Overview
 
 **Creative North Star: "The Evidence Plate"**

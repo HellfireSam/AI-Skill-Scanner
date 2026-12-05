@@ -101,7 +101,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                     <tr key={row.sessionId}>
                       <td>
                         <span className="font-medium text-ink">{row.employeeName ?? "Unknown employee"}</span>
-                        <span className="mt-1 block font-mono text-[11px] text-faint">Session #{row.sessionId}</span>
+                        <span className="mt-1 block text-[13px] text-faint">Session #{row.sessionId}</span>
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.attemptStatus === "unscored" ? (
@@ -115,7 +115,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                           <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
                         )}
                       </td>
-                      <td className="hidden font-mono text-[11px] text-muted lg:table-cell">
+                      <td className="hidden text-[13px] text-muted lg:table-cell">
                         {row.attemptId !== null ? `#${row.attemptId}` : "—"}
                       </td>
                       <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
@@ -179,18 +179,18 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                     <tr key={row.sessionId}>
                       <td>
                         <span className="font-medium text-ink">Preview</span>
-                        <span className="mt-1 block font-mono text-[11px] text-faint">Session #{row.sessionId}</span>
+                        <span className="mt-1 block text-[13px] text-faint">Session #{row.sessionId}</span>
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                            <span className="text-[13px] text-faint">
                               preview score · not an Attempt
                             </span>
                           </span>
                         ) : (
-                          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          <span className="text-[13px] text-faint">
                             Preview · no Attempt score
                           </span>
                         )}

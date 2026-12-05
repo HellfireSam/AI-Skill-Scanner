@@ -70,16 +70,16 @@ export function ConfigurationHistory({
             <div key={version.version} className="flex items-start justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[12px] text-ink">v{version.version}</span>
+                  <span className="text-[12px] text-ink">v{version.version}</span>
                   {version.current ? <Stamp tone="ready">current</Stamp> : null}
                 </div>
                 <div className="mt-1 text-[11.5px] leading-snug text-muted">
                   {version.actorName} · {new Date(version.createdAt).toLocaleString()}
                 </div>
-                <div className="mt-0.5 font-mono text-[11px] text-faint">{version.modelId}</div>
+                <div className="mt-0.5 text-[13px] text-faint">{version.modelId}</div>
               </div>
               {version.current ? (
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">in use</span>
+                <span className="text-[13px] text-faint">in use</span>
               ) : (
                 <button
                   type="button"

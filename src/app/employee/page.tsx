@@ -28,12 +28,7 @@ export default async function EmployeePage() {
 
   return (
     <div className="shell">
-      <AppTopbar
-        identity={identity}
-        homeHref="/employee"
-        section="Employee"
-        note={`${workspace.functionName ?? "No Function"} · ${identity.name}`}
-      />
+      <AppTopbar identity={identity} homeHref="/employee" />
 
       <main className="wrap">
         <PageHeader
@@ -96,7 +91,7 @@ export default async function EmployeePage() {
                         <td>
                           <span className="font-medium text-ink">{row.title}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] text-faint">{row.questionKey}</span>
+                            <span className="text-[13px] text-faint">{row.questionKey}</span>
                             {row.activeSessionId !== null ? (
                               <Stamp tone="pending">Session in progress</Stamp>
                             ) : null}
@@ -115,7 +110,7 @@ export default async function EmployeePage() {
                           <span className="num font-medium text-ink">
                             {row.attemptsUsed} of {row.maxAttempts}
                           </span>
-                          <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          <span className="mt-1 block text-[13px] text-faint">
                             {row.remainingAttempts} remaining
                           </span>
                         </td>
@@ -126,11 +121,11 @@ export default async function EmployeePage() {
                               {row.finalScoreBand !== null ? <BandStamp band={row.finalScoreBand} /> : null}
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                            <span className="text-[13px] text-faint">
                               Not assessed
                             </span>
                           ) : (
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">—</span>
+                            <span className="text-[13px] text-faint">—</span>
                           )}
                         </td>
                         <td className="text-right">
@@ -149,7 +144,7 @@ export default async function EmployeePage() {
                               Start
                             </Link>
                           ) : (
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                            <span className="text-[13px] text-faint">
                               Attempt limit reached
                             </span>
                           )}
@@ -174,7 +169,7 @@ export default async function EmployeePage() {
                               {row.finalScoreBand !== null ? <BandStamp band={row.finalScoreBand} /> : null}
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                            <span className="text-[13px] text-faint">
                               Not assessed
                             </span>
                           ) : null}
@@ -190,7 +185,7 @@ export default async function EmployeePage() {
                         </Link>
                       ) : null}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-faint">
                       <span>
                         {row.attemptsUsed} of {row.maxAttempts} attempts
                       </span>
@@ -247,7 +242,7 @@ export default async function EmployeePage() {
                       <tr key={row.sessionId}>
                         <td>
                           <span className="font-medium text-ink">{row.questionTitle}</span>
-                          <span className="mt-1 block font-mono text-[11px] text-faint">{row.questionKey}</span>
+                          <span className="mt-1 block text-[13px] text-faint">{row.questionKey}</span>
                         </td>
                         <td className="hidden sm:table-cell">
                           <TypeMark type={row.type} />
@@ -317,7 +312,7 @@ export default async function EmployeePage() {
                 </p>
               </div>
               <div className="plate-foot">
-                <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                <span className="text-[13px] text-faint">
                   {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Evidence is frozen at finish"}
                 </span>
               </div>

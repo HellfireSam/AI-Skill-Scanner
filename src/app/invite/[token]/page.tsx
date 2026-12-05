@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { exchangeInvite } from "@/lib/auth/identity";
 import { checkCsrfHeaders } from "@/lib/auth/csrf";
+import { PublicShell } from "@/components/PublicShell";
 import { MIN_PASSWORD_LENGTH, PasswordPolicyError } from "@/lib/auth/passwords";
 
 export const metadata: Metadata = { title: "Set your password" };
@@ -56,68 +57,60 @@ export default async function InvitePage({
   const error = rawError ? ERROR_MESSAGES[rawError] ?? "That invite could not be redeemed." : null;
 
   return (
-    <div className="shell">
-      <main className="wrap flex min-h-[70vh] items-center justify-center">
-        <section className="plate w-full max-w-[440px]" aria-labelledby="invite-heading">
-          <div className="plate-head">
-            <div>
-              <p className="figure-ref">Prompting Fluency</p>
-              <h1 id="invite-heading" className="text-[20px] leading-tight text-ink">
-                Set your password
-              </h1>
-            </div>
-          </div>
-          <div className="plate-body">
-            {error ? (
-              <>
-                <p role="alert" className="note note-danger mb-4">
-                  {error}
-                </p>
-                <Link href="/login" className="btn-link">
-                  Go to sign in
-                </Link>
-              </>
-            ) : (
-              <>
-                <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
-                  This one-time invite is how your admin created your account. Choose a password now; the link cannot
-                  be reused.
-                </p>
-                <form action={exchangeAction} className="space-y-4">
-                  <input type="hidden" name="token" value={token} />
-                  <label className="block">
-                    <span className="figure-ref">Password</span>
-                    <input
-                      className="input mt-1 w-full"
-                      type="password"
-                      name="password"
-                      autoComplete="new-password"
-                      minLength={MIN_PASSWORD_LENGTH}
-                      required
-                      autoFocus
-                    />
-                    <span className="hint">At least {MIN_PASSWORD_LENGTH} characters.</span>
-                  </label>
-                  <label className="block">
-                    <span className="figure-ref">Confirm password</span>
-                    <input
-                      className="input mt-1 w-full"
-                      type="password"
-                      name="confirm"
-                      autoComplete="new-password"
-                      minLength={MIN_PASSWORD_LENGTH}
-                      required
-                    />
-                  </label>
-                  <button type="submit" className="btn btn-primary w-full">
-                    Set password
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </section>
-      </main>
-    </div>
+    <PublicShell>
+      <section className="w-full max-w-[440px]" aria-labelledby="invite-heading">
+        <h1 id="invite-heading" className="page-title">
+          Set your password
+        </h1>
+        <p className="page-lede">
+          This one-time invite is how your admin created your account. Choose a password now; the link cannot be
+          reused.
+        </p>
+        <hr className="rule-orange mt-7" />
+        <div className="mt-8">
+          {error ? (
+            <>
+              <p role="alert" className="note note-danger mb-5">
+                {error}
+              </p>
+              <Link href="/login" className="btn-link">
+                Go to sign in
+              </Link>
+            </>
+          ) : (
+            <form action={exchangeAction} className="space-y-5">
+              <input type="hidden" name="token" value={token} />
+              <label className="field">
+                <span className="label">Password</span>
+                <input
+                  className="input"
+                  type="password"
+                  name="password"
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  required
+                  autoFocus
+                />
+                <span className="hint">At least {MIN_PASSWORD_LENGTH} characters.</span>
+              </label>
+              <label className="field">
+                <span className="label">Confirm password</span>
+                <input
+                  className="input"
+                  type="password"
+                  name="confirm"
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  required
+                />
+              </label>
+              <button type="submit" className="btn btn-primary w-full">
+                Set password
+              </button>
+            </form>
+          )}
+        </div>
+      </section>
+    </PublicShell>
   );
 }

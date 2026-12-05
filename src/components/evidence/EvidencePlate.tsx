@@ -71,7 +71,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <dt className="kv-key">Question</dt>
             <dd className="kv-val">
               {evidence.questionTitle}
-              <span className="mt-1 block font-mono text-[11px] text-faint">{evidence.questionKey}</span>
+              <span className="mt-1 block text-[13px] text-faint">{evidence.questionKey}</span>
             </dd>
           </div>
           <div className="kv-row">
@@ -88,7 +88,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           </div>
           <div className="kv-row">
             <dt className="kv-key">Session</dt>
-            <dd className="kv-val font-mono text-[12px]">#{evidence.sessionId}</dd>
+            <dd className="kv-val text-[12px]">#{evidence.sessionId}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Started</dt>
@@ -100,10 +100,10 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           </div>
           <div className="kv-row">
             <dt className="kv-key">Configuration</dt>
-            <dd className="kv-val font-mono text-[12px]">
+            <dd className="kv-val text-[12px]">
               {evidence.configurationVersion === null ? "— (unversioned)" : `v${evidence.configurationVersion}`}
               {evidence.harnessHash ? (
-                <span className="ml-2 text-[11px] text-faint" title={evidence.harnessHash}>
+                <span className="ml-2 text-[13px] text-faint" title={evidence.harnessHash}>
                   harness {shortHash(evidence.harnessHash)}
                 </span>
               ) : null}
@@ -111,20 +111,20 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           </div>
           <div className="kv-row">
             <dt className="kv-key">Harness Profile</dt>
-            <dd className="kv-val font-mono text-[12px]">
+            <dd className="kv-val text-[12px]">
               {evidence.harnessVersion === null ? "— (no model harness)" : `v${evidence.harnessVersion}`}
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Live Test Case</dt>
-            <dd className="kv-val font-mono text-[12px]">{evidence.liveTestCaseId ?? "—"}</dd>
+            <dd className="kv-val text-[12px]">{evidence.liveTestCaseId ?? "—"}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Effective prompt</dt>
             <dd className="kv-val">
               {evidence.effectivePrompt ? (
                 <details>
-                  <summary className="cursor-pointer font-mono text-[11.5px] text-muted">
+                  <summary className="cursor-pointer text-[11.5px] text-muted">
                     {evidence.effectivePrompt.length > 72
                       ? `${evidence.effectivePrompt.slice(0, 72)}…`
                       : evidence.effectivePrompt}
@@ -141,7 +141,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Config hash</dt>
             <dd className="kv-val">
-              <span className="font-mono text-[11px]" title={evidence.configHash}>
+              <span className="text-[13px]" title={evidence.configHash}>
                 {shortHash(evidence.configHash)}
               </span>
             </dd>
@@ -149,7 +149,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Material hash</dt>
             <dd className="kv-val">
-              <span className="font-mono text-[11px]" title={evidence.materialHash ?? undefined}>
+              <span className="text-[13px]" title={evidence.materialHash ?? undefined}>
                 {evidence.materialHash ? shortHash(evidence.materialHash) : "—"}
               </span>
             </dd>
@@ -168,11 +168,11 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
                         : undefined;
                     return (
                       <li key={item.id} className="text-[11.5px] leading-snug text-graphite">
-                        <span className="font-mono text-[11px] text-ink">{item.title}</span>{" "}
+                        <span className="text-[13px] text-ink">{item.title}</span>{" "}
                         <span className="text-faint">
                           ({item.kind === "text" ? "text" : `file${asset ? `: ${asset.filename}` : ""}`})
                         </span>{" "}
-                        <span className="font-mono text-[10.5px] uppercase tracking-[0.03em] text-faint">
+                        <span className="text-[10.5px] text-faint">
                           {[
                             item.disclosure.shownToExaminee ? "shown" : null,
                             item.disclosure.downloadable ? "downloadable" : null,
@@ -206,16 +206,16 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
                           className="h-12 w-12 border border-rule object-cover"
                         />
                       ) : null}
-                      <span className="font-mono text-[11px] text-ink">{image.filename}</span>
-                      <span className="font-mono text-[10.5px] uppercase tracking-[0.03em] text-faint">
+                      <span className="text-[13px] text-ink">{image.filename}</span>
+                      <span className="text-[10.5px] text-faint">
                         {image.mimeType} · {formatBytes(image.sizeBytes)}
                       </span>
-                      <span className="font-mono text-[10.5px] text-faint" title={image.contentHash}>
+                      <span className="text-[10.5px] text-faint" title={image.contentHash}>
                         sha256 {shortHash(image.contentHash)}
                       </span>
                       {image.downloadUrl ? (
                         <a
-                          className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                          className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
                           href={image.downloadUrl}
                         >
                           Download
@@ -224,7 +224,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1 text-[11px] leading-snug text-muted">
+                <p className="mt-1 text-[13px] leading-snug text-muted">
                   Delivered natively as image parts on every model call, from the immutable pinned Assets.
                 </p>
               </dd>
@@ -232,13 +232,13 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           ) : null}
           <div className="kv-row">
             <dt className="kv-key">Provider model</dt>
-            <dd className="kv-val font-mono text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>
+            <dd className="kv-val text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Attempt</dt>
             <dd className="kv-val">
               {attempt ? (
-                <span className="font-mono text-[12px]">
+                <span className="text-[12px]">
                   #{attempt.id} · {attempt.status}
                   {scoredTotal !== null ? ` · ${formatScore(scoredTotal)} / 100` : ""}
                 </span>
@@ -292,14 +292,14 @@ function ArtifactRows({
         <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <span className="min-w-0">
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
-            <span className="font-mono text-[11px] text-faint">
+            <span className="text-[13px] text-faint">
               {artifact.kind === "turn_input" ? "Turn input · " : ""}
               {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
             </span>
           </span>
           {artifactUrls[artifact.id] ? (
             <a
-              className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+              className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
               href={artifactUrls[artifact.id]}
             >
               Download
@@ -343,8 +343,8 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
             ) : (
               verdicts.map((verdict) => (
                 <tr key={`${verdict.seq}:${verdict.rule}`}>
-                  <td className="num font-mono text-[11px] text-faint">{verdict.seq}</td>
-                  <td className="font-mono text-[11px] text-graphite">
+                  <td className="num text-[13px] text-faint">{verdict.seq}</td>
+                  <td className="text-[13px] text-graphite">
                     {verdict.rule}
                     {verdict.layer ? (
                       <span className="mt-0.5 block font-sans text-[10.5px] text-faint">{verdict.layer}</span>
@@ -353,7 +353,7 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
                   <td>
                     <Stamp tone={outcomeTone(verdict.outcome)}>{verdict.outcome}</Stamp>
                     {verdict.unavailable ? (
-                      <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.06em] text-pending">
+                      <span className="mt-1 block text-[13px] text-pending">
                         screener unavailable
                       </span>
                     ) : null}
@@ -361,10 +361,10 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
                   <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">
                     {verdict.reason}
                     {verdict.source ? (
-                      <span className="mt-0.5 block font-mono text-[10.5px] text-faint">{verdict.source.label}</span>
+                      <span className="mt-0.5 block text-[10.5px] text-faint">{verdict.source.label}</span>
                     ) : null}
                     {verdict.categories && verdict.categories.length > 0 ? (
-                      <span className="mt-0.5 block font-mono text-[10.5px] text-faint">
+                      <span className="mt-0.5 block text-[10.5px] text-faint">
                         {verdict.categories.join(", ")}
                         {verdict.confidence !== undefined
                           ? ` · ${Math.round(verdict.confidence * 100)}% confidence`
@@ -457,7 +457,7 @@ function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }
                   <div key={field.key} className="px-4 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-[13px] font-medium text-ink">{field.label}</span>
-                      <span className="font-mono text-[11px] text-faint">
+                      <span className="text-[13px] text-faint">
                         {field.kind === "boolean"
                           ? field.value === null
                             ? "—"
@@ -561,8 +561,8 @@ function ConversationEvidenceBody({
           {conversation.turns.map((turn, index) => (
             <div key={turn.turnId} className="border-b border-rule px-4 py-3 last:border-b-0">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-measure">Examinee</span>
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                <span className="text-[13px] text-measure">Examinee</span>
+                <span className="text-[13px] text-faint">
                   Turn {index + 1} · #{turn.turnId}
                 </span>
               </div>
@@ -571,7 +571,7 @@ function ConversationEvidenceBody({
               </p>
               {turn.inputs.length > 0 ? (
                 <div className="mt-2 border border-rule bg-paper px-3 py-2">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">File inputs</span>
+                  <span className="text-[13px] text-faint">File inputs</span>
                   <ul className="mt-1.5 space-y-1.5">
                     {turn.inputs.map((input, inputIndex) => {
                       const url =
@@ -590,7 +590,7 @@ function ConversationEvidenceBody({
                               className="h-12 w-12 border border-rule object-cover"
                             />
                           ) : null}
-                          <span className="font-mono text-[11px] text-muted">
+                          <span className="text-[13px] text-muted">
                             {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
                             {formatBytes(input.sizeBytes)}
                             {input.extractedCharacterCount !== null
@@ -599,7 +599,7 @@ function ConversationEvidenceBody({
                           </span>
                           {url ? (
                             <a
-                              className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                              className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
                               href={url}
                             >
                               Download
@@ -613,8 +613,8 @@ function ConversationEvidenceBody({
               ) : null}
               <div className="mt-2 border-t border-rule pt-2">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-graphite">Agent</span>
-                  <span className="font-mono text-[11px] tabular-nums text-faint">
+                  <span className="text-[13px] text-graphite">Agent</span>
+                  <span className="text-[13px] tabular-nums text-faint">
                     {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
                     {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
                     {turn.modelId ? ` · ${turn.modelId}` : ""}
@@ -624,13 +624,13 @@ function ConversationEvidenceBody({
                   {turn.agentOutput ?? "No reply recorded."}
                 </p>
                 <div className="mt-2 border-t border-rule pt-2">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Tool calls</span>
+                  <span className="text-[13px] text-faint">Tool calls</span>
                   {turn.toolCalls.length === 0 ? (
                     <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {turn.toolCalls.map((call, callIndex) => (
-                        <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 font-mono text-[11px] text-muted">
+                        <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 text-[13px] text-muted">
                           TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
                           {call.error ? ` · ${call.error}` : ""}
                         </li>
@@ -639,7 +639,7 @@ function ConversationEvidenceBody({
                   )}
                 </div>
                 <div className="mt-2 border-t border-rule pt-2">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Skill invocations</span>
+                  <span className="text-[13px] text-faint">Skill invocations</span>
                   {turn.skillInvocations.length === 0 ? (
                     <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
                   ) : (
@@ -647,7 +647,7 @@ function ConversationEvidenceBody({
                       {turn.skillInvocations.map((invocation, invocationIndex) => (
                         <li
                           key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
-                          className="pl-4 font-mono text-[11px] text-muted"
+                          className="pl-4 text-[13px] text-muted"
                         >
                           SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
                           {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`} · hash{" "}
@@ -660,7 +660,7 @@ function ConversationEvidenceBody({
                 </div>
                 {turn.artifactIds.length > 0 ? (
                   <div className="mt-2 border-t border-rule pt-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">Turn Artifacts</span>
+                    <span className="text-[13px] text-faint">Turn Artifacts</span>
                     <ArtifactRows
                       evidence={evidence}
                       artifactIds={turn.artifactIds}
@@ -733,7 +733,7 @@ function ConversationEvidenceBody({
             </div>
             {!submission ? (
               <div className="plate-foot">
-                <p className="text-[11px] leading-relaxed text-faint">
+                <p className="text-[13px] leading-relaxed text-faint">
                   A Conversation Attempt cannot exist without a declared Submission; a Session without one is not an
                   Attempt.
                 </p>
@@ -778,7 +778,7 @@ export function EvidencePlate({
           {evidence.attempt?.error ? `: ${evidence.attempt.error}` : "."} The Event log retains the Session record.
         </div>
       )}
-      <p className="text-[11px] leading-relaxed text-faint">
+      <p className="text-[13px] leading-relaxed text-faint">
         Read-only evidence. Scores are never recalculated here; every figure is the stored record of the Attempt.
       </p>
     </div>

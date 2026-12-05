@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { buildPlatformRecord } from "@/lib/platform-record";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
-import { PageHeader, SectionHeading, Stamp } from "@/components/ui";
+import { PageHeader, SectionHeading } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -34,30 +34,30 @@ export default async function PlatformPage() {
         subtitle="Read-only operational settings for this deployment: the Provider/Model catalog, judging, the queue, the HTTP boundary, storage and scanning. Values are not editable here."
         meta={
           <>
-            <Stamp tone={record.console.enabled ? "ready" : "pending"}>
+            <span className={`status ${record.console.enabled ? "status-ready" : "status-pending"}`}>
               Operator console {record.console.enabled ? "enabled" : "disabled"}
-            </Stamp>
-            <Stamp tone={record.provider.mode === "fixture" ? "measure" : "neutral"}>
+            </span>
+            <span className={`status ${record.provider.mode === "live" ? "status-ready" : "status-pending"}`}>
               Provider {record.provider.mode}
-            </Stamp>
-            <Stamp tone="neutral">
-              Judge protocol v{record.provider.judgeProtocolVersion} / v{record.provider.conversationJudgeProtocolVersion}
-            </Stamp>
+            </span>
+            <span>
+              Judge protocol v{record.provider.judgeProtocolVersion} / v
+              {record.provider.conversationJudgeProtocolVersion}
+            </span>
           </>
         }
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <div className="min-w-0 space-y-6 xl:col-span-8">
-          <section className="panel">
-            <div className="plate-head">
+      <div className="section grid items-start gap-x-16 gap-y-12 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-12">
+          <section className="panel" aria-label="Provider and judging">
+            <div className="panel-head">
               <SectionHeading
-                figure="Table 01"
                 title="Provider and judging"
                 subtitle="The only provider-aware configuration; the judge runs in the worker, never in a request."
               />
             </div>
-            <div className="plate-body">
+            <div className="panel-body">
               <div className="kv">
                 <Row label="Base URL">{record.provider.baseUrl}</Row>
                 <Row label="Mode">{record.provider.mode}</Row>
@@ -77,15 +77,14 @@ export default async function PlatformPage() {
             </div>
           </section>
 
-          <section className="panel">
-            <div className="plate-head">
+          <section className="panel" aria-label="Provider/Model catalog">
+            <div className="panel-head">
               <SectionHeading
-                figure="Table 02"
                 title="Provider/Model catalog"
                 subtitle="The deployment's declarative Model list (ADR-0030). Credentials show only their environment-variable name and whether it is configured."
               />
             </div>
-            <div className="plate-body">
+            <div className="panel-body">
               <div className="kv">
                 {record.catalog.providers.map((provider) => (
                   <Row key={provider.id} label={`Provider · ${provider.id}`}>
@@ -106,7 +105,8 @@ export default async function PlatformPage() {
                     ]
                       .filter(Boolean)
                       .join(" + ") || "no declared capability"}{" "}
-                    · {model.contextWindow.toLocaleString("en-US")} tokens · ${(model.pricing.inputPerToken * 1_000_000).toFixed(2)}/
+                    · {model.contextWindow.toLocaleString("en-US")} tokens · $
+                    {(model.pricing.inputPerToken * 1_000_000).toFixed(2)}/
                     {(model.pricing.outputPerToken * 1_000_000).toFixed(2)} per 1M in/out {model.pricing.currency}
                   </Row>
                 ))}
@@ -114,15 +114,14 @@ export default async function PlatformPage() {
             </div>
           </section>
 
-          <section className="panel">
-            <div className="plate-head">
+          <section className="panel" aria-label="Queue and HTTP boundary">
+            <div className="panel-head">
               <SectionHeading
-                figure="Table 03"
                 title="Queue and HTTP boundary"
                 subtitle="Retries and timeouts for the pg-boss jobs; the per-user limit on state-changing requests."
               />
             </div>
-            <div className="plate-body">
+            <div className="panel-body">
               <div className="kv">
                 <Row label="Judge retries">{record.queue.retryLimit}</Row>
                 <Row label="Retry delay">{record.queue.retryDelaySeconds}s</Row>
@@ -137,15 +136,14 @@ export default async function PlatformPage() {
             </div>
           </section>
 
-          <section className="panel">
-            <div className="plate-head">
+          <section className="panel" aria-label="Storage and scanning">
+            <div className="panel-head">
               <SectionHeading
-                figure="Table 04"
                 title="Storage and scanning"
                 subtitle="Where Artifacts live and how they are scanned before anything is recorded."
               />
             </div>
-            <div className="plate-body">
+            <div className="panel-body">
               <div className="kv">
                 <Row label="Storage backend">{record.storage.backend}</Row>
                 <Row label="Bucket">{record.storage.bucket ?? "—"}</Row>
@@ -161,22 +159,21 @@ export default async function PlatformPage() {
             </div>
           </section>
 
-          <section className="panel">
-            <div className="plate-head">
+          <section className="panel" aria-label="Governed network egress">
+            <div className="panel-head">
               <SectionHeading
-                figure="Table 05"
                 title="Governed network egress"
                 subtitle="Whether networked Skills may reach the web, the provider label, the masked credential state and the limits a research Turn runs under (ADR-0037)."
               />
             </div>
-            <div className="plate-body">
+            <div className="panel-body">
               <div className="kv">
                 <Row label="Network access">
                   {record.egress.valid ? (
                     <>
-                      <Stamp tone={record.egress.enabled ? "ready" : "pending"}>
-                        {record.egress.enabled ? "enabled" : "off"}
-                      </Stamp>{" "}
+                      <span className={`status ${record.egress.enabled ? "status-ready" : "status-pending"}`}>
+                        {record.egress.enabled ? "Enabled" : "Off"}
+                      </span>{" "}
                       · {record.egress.mode} mode
                     </>
                   ) : (
@@ -186,7 +183,9 @@ export default async function PlatformPage() {
                 <Row label="Search provider">{record.egress.provider}</Row>
                 <Row label="Search endpoint host">{record.egress.endpointHost ?? "—"}</Row>
                 <Row label="Search credential">
-                  {record.egress.credentialConfigured ? "configured" : "not configured"}
+                  <span className={`status ${record.egress.credentialConfigured ? "status-ready" : "status-pending"}`}>
+                    {record.egress.credentialConfigured ? "Configured" : "Not configured"}
+                  </span>
                 </Row>
                 <Row label="Turn budgets">
                   {record.egress.budgets.searchPerTurn} searches · {record.egress.budgets.fetchPerTurn} fetches
@@ -203,40 +202,43 @@ export default async function PlatformPage() {
                   connect {record.egress.limits.connectTimeoutMs}ms · total {record.egress.limits.totalTimeoutMs}ms ·{" "}
                   {record.egress.limits.maxRedirects} redirects
                 </Row>
-                <Row label="Configuration">
-                  {record.egress.valid ? "valid" : "invalid — boot would fail"}
-                </Row>
+                <Row label="Configuration">{record.egress.valid ? "valid" : "invalid — boot would fail"}</Row>
               </div>
             </div>
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-6 xl:col-span-4">
-          <section className="panel">
-            <div className="plate-head">
+        <aside className="min-w-0 space-y-8">
+          <section className="panel" aria-label="Secrets">
+            <div className="panel-head">
               <SectionHeading title="Secrets" subtitle="Reported as configured or not; values never leave the server." />
             </div>
-            <div className="divide-y divide-rule">
+            <div className="border-t border-rule">
               {record.secrets.map((secret) => (
-                <div key={secret.name} className="flex items-start justify-between gap-3 px-4 py-3">
+                <div
+                  key={secret.name}
+                  className="flex items-start justify-between gap-4 border-b border-rule py-3"
+                >
                   <div className="min-w-0">
-                    <div className="font-mono text-[11.5px] text-ink">{secret.name}</div>
-                    <div className="mt-0.5 text-[11.5px] leading-snug text-muted">{secret.purpose}</div>
+                    <div className="text-[13px] font-bold text-ink">{secret.name}</div>
+                    <div className="micro muted">{secret.purpose}</div>
                   </div>
-                  <Stamp tone={secret.configured ? "ready" : "pending"}>
-                    {secret.configured ? "configured" : "not configured"}
-                  </Stamp>
+                  <span
+                    className={`status ${secret.configured ? "status-ready" : "status-pending"} shrink-0`}
+                  >
+                    {secret.configured ? "Configured" : "Not configured"}
+                  </span>
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="note note-measure">
-            <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-measure">Deployment flag</span>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-graphite">
-              The operator console is gated by <span className="font-mono text-[11.5px]">{record.console.flagName}</span>.
-              It is checked server-side on every operator page and route, so a customer-Organization Admin never inherits
-              these powers.
+          <section className="note" aria-label="Deployment flag">
+            <span className="note-title">Deployment flag</span>
+            <p className="text-[14px] leading-relaxed">
+              The operator console is gated by{" "}
+              <span className="font-bold text-ink">{record.console.flagName}</span>. It is checked server-side on every
+              operator page and route, so a customer-Organization Admin never inherits these powers.
             </p>
           </section>
         </aside>

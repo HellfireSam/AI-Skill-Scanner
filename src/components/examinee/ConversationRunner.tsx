@@ -396,7 +396,7 @@ export function ConversationRunner({
               <Stamp tone="measure" title="The Agent Under Test is configured by the platform, not by your prompt.">
                 Standard harness · v{state.harnessVersion ?? "—"}
               </Stamp>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+              <span className="text-[13px] text-faint">
                 {state.modelId ?? "model pending"}
               </span>
               {preview ? <Stamp tone="pending">Preview · not recorded as an Attempt</Stamp> : null}
@@ -467,7 +467,7 @@ export function ConversationRunner({
               <>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="zone-label">Transcript</span>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                  <span className="text-[13px] text-faint">
                     {state.connection === "live"
                       ? "live"
                       : state.connection === "reconnecting"
@@ -530,8 +530,8 @@ export function ConversationRunner({
                     return (
                       <div key={turn.id} className="border-b border-rule px-3.5 py-3 last:border-b-0">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-measure">Examinee</span>
-                          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                          <span className="text-[13px] text-measure">Examinee</span>
+                          <span className="text-[13px] text-faint">
                             Turn {index + 1}
                           </span>
                         </div>
@@ -563,7 +563,7 @@ export function ConversationRunner({
                                       className="h-12 w-12 border border-rule object-cover"
                                     />
                                   ) : null}
-                                  <span className="font-mono text-[11px] text-muted">
+                                  <span className="text-[13px] text-muted">
                                     {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} ·{" "}
                                     {input.mimeType} · {formatBytes(input.sizeBytes)}
                                     {input.extractedCharacterCount !== null
@@ -572,7 +572,7 @@ export function ConversationRunner({
                                   </span>
                                   {downloadUrl ? (
                                     <a
-                                      className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure underline decoration-measure/40 underline-offset-2"
+                                      className="text-[13px] text-measure underline decoration-measure/40 underline-offset-2"
                                       href={downloadUrl}
                                     >
                                       Download
@@ -584,7 +584,7 @@ export function ConversationRunner({
                           </div>
                         ) : null}
                         {branching && state.status === "active" && !streaming ? (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.06em]">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[13px] ">
                             <button
                               type="button"
                               className="text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
@@ -604,9 +604,9 @@ export function ConversationRunner({
                         ) : null}
                         <div className="mt-2 border-t border-rule pt-2">
                           <div className="flex items-baseline justify-between gap-3">
-                            <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-graphite">Agent</span>
+                            <span className="text-[13px] text-graphite">Agent</span>
                             {turn.tokens || turn.agentDurationMs !== null ? (
-                              <span className="font-mono text-[11px] tabular-nums text-faint">
+                              <span className="text-[13px] tabular-nums text-faint">
                                 {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : ""}
                                 {turn.tokens && turn.agentDurationMs !== null ? " · " : ""}
                                 {turn.agentDurationMs !== null ? `${(turn.agentDurationMs / 1000).toFixed(1)}s` : ""}
@@ -618,7 +618,7 @@ export function ConversationRunner({
                               {turn.agentOutput}
                             </p>
                           ) : (
-                            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                            <p className="mt-1 text-[13px] text-faint">
                               No reply recorded
                             </p>
                           )}
@@ -627,7 +627,7 @@ export function ConversationRunner({
                               {turn.toolCalls.map((call, callIndex) => (
                                 <div
                                   key={`tool:${call.id ?? "call"}:${callIndex}`}
-                                  className="pl-4 font-mono text-[11px] text-muted"
+                                  className="pl-4 text-[13px] text-muted"
                                 >
                                   TOOL · {call.name}
                                   {call.ok === false ? ` · failed${call.error ? `: ${call.error}` : ""}` : call.ok === true ? " · ok" : ""}
@@ -640,7 +640,7 @@ export function ConversationRunner({
                               {turn.skillInvocations.map((invocation, invocationIndex) => (
                                 <div
                                   key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
-                                  className="pl-4 font-mono text-[11px] text-muted"
+                                  className="pl-4 text-[13px] text-muted"
                                 >
                                   SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
                                   {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`}
@@ -655,8 +655,8 @@ export function ConversationRunner({
                   {streaming ? (
                     <div className="border-t border-rule px-3.5 py-3" aria-live="polite">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-graphite">Agent</span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-measure">Responding</span>
+                        <span className="text-[13px] text-graphite">Agent</span>
+                        <span className="text-[13px] text-measure">Responding</span>
                       </div>
                       <div className="mt-2 h-[2px] w-full overflow-hidden bg-rule">
                         <div className="measure-sweep h-full bg-measure" />
@@ -673,7 +673,7 @@ export function ConversationRunner({
                   <div className="mt-3 border border-rule bg-paper px-3 py-2">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="zone-label">Session evidence · Artifacts</span>
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
+                      <span className="text-[13px] text-faint">
                         {evidenceArtifacts.length}
                       </span>
                     </div>
@@ -681,7 +681,7 @@ export function ConversationRunner({
                       {evidenceArtifacts.map((artifact) => (
                         <div
                           key={artifact.id}
-                          className="flex flex-wrap items-center justify-between gap-2 pl-4 font-mono text-[11px] text-muted"
+                          className="flex flex-wrap items-center justify-between gap-2 pl-4 text-[13px] text-muted"
                         >
                           <span>
                             {artifact.kind === "generated"
@@ -780,7 +780,7 @@ export function ConversationRunner({
                             {pendingInputs.map((pending) => (
                               <span
                                 key={`pending-${pending.id}`}
-                                className="inline-flex items-center gap-1.5 border border-rule bg-paper px-2 py-1 font-mono text-[11px] text-graphite"
+                                className="inline-flex items-center gap-1.5 border border-rule bg-paper px-2 py-1 text-[13px] text-graphite"
                               >
                                 {pending.mimeType.startsWith("image/") ? "IMAGE" : "FILE"} · {pending.filename}
                               </span>
@@ -790,7 +790,7 @@ export function ConversationRunner({
                               return (
                                 <span
                                   key={`forwarded-${materialItemId}`}
-                                  className="inline-flex items-center gap-1.5 border border-measure bg-measure-tint px-2 py-1 font-mono text-[11px] text-graphite"
+                                  className="inline-flex items-center gap-1.5 border border-measure bg-measure-tint px-2 py-1 text-[13px] text-graphite"
                                 >
                                   {item?.previewUrl ? (
                                     // eslint-disable-next-line @next/next/no-img-element
@@ -847,7 +847,7 @@ export function ConversationRunner({
                       }}
                     />
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-faint">
+                      <span className="text-[13px] text-faint">
                         {composer.length.toLocaleString()} chars · ≈{Math.ceil(composer.length / 4).toLocaleString()} tokens
                         {" · Enter sends, Shift+Enter newlines"}
                       </span>
@@ -876,7 +876,7 @@ export function ConversationRunner({
                     onFinished={(session) => dispatch({ type: "session_loaded", session })}
                   />
                 ) : null}
-                <p className="mt-2 text-[11px] leading-relaxed text-faint">
+                <p className="mt-2 text-[13px] leading-relaxed text-faint">
                   The Standard harness is fixed for this Question: system prompt, model and limits are set by the
                   platform and recorded in this Session&apos;s evidence. Only the active path is assessed.
                 </p>
