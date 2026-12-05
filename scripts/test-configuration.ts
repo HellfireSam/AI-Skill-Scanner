@@ -63,12 +63,16 @@ import {
   createQuestion,
   getLatestValidation,
   getQuestionByKey,
+  listEmployees,
   listFunctions,
   listQuestionConfigurations,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { getDb } from "../src/lib/db/client";
+import { attempts } from "../src/lib/db/schema";
 import type { QuestionConfigurationDocument, QuestionInstrumentShell, QuestionRecord } from "../src/lib/types";
 import { DEFAULT_CAPABILITIES } from "../src/lib/types";
+import { eq } from "drizzle-orm";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -666,6 +670,74 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     versions[0].snapshot.shell.fields[0].sourceRef === "self-designed",
     "the snapshot preserves the field's provenance",
   );
+
+  // Field keys are immutable once an Attempt has been scored under them (ADR-0036).
+  const employees = await listEmployees(organizationId);
+  const scoredRuntime = created;
+  const [scoredAttempt] = await getDb()
+    .insert(attempts)
+    .values({
+      organizationId,
+      questionId: created.id,
+      employeeId: employees[0].id,
+      status: "scored",
+      rubricSnapshot: JSON.stringify({
+        fields: [
+          ...created.fields,
+          {
+            key: "del_extra",
+            label: "Extra deliverable field",
+            description: "A field only this later version carries.",
+            kind: "boolean",
+            target: 1,
+            weight: 1,
+            dimension: "output",
+            elicitation: "required",
+            sourceRef: "case-specific",
+            sortOrder: created.fields.length,
+          },
+        ],
+      }),
+      maxAttempts: 1,
+      attemptAggregation: "highest",
+      createdAt: new Date().toISOString(),
+    })
+    .returning({ id: attempts.id });
+  const withoutAField = {
+    ...shell,
+    fields: editedFields.slice(1),
+  };
+  let immutabilityError = "";
+  try {
+    await saveQuestionConfiguration(
+      organizationId,
+      created.key,
+      { userId: admin.userId, name: admin.name },
+      { shell: withoutAField, configuration: configurationOf(scoredRuntime) },
+    );
+  } catch (error) {
+    immutabilityError = (error as Error).message;
+  }
+  assert(
+    immutabilityError.includes("cannot be removed or renamed") &&
+      immutabilityError.includes(editedFields[0].key),
+    "a save that drops a key a stored Attempt was scored under is refused with a clear error",
+  );
+  let rollbackImmutabilityError = "";
+  try {
+    await rollbackQuestionConfiguration(organizationId, created.id, 1, {
+      userId: admin.userId,
+      name: admin.name,
+    });
+  } catch (error) {
+    rollbackImmutabilityError = (error as Error).message;
+  }
+  assert(
+    rollbackImmutabilityError.includes("predates Field key") &&
+      rollbackImmutabilityError.includes("del_extra"),
+    "a rollback that would drop a scored key is refused with a clear error",
+  );
+  await getDb().delete(attempts).where(eq(attempts.id, scoredAttempt.id));
 
   // A legacy field with null/absent instrument columns hashes exactly as it did
   // before the columns existed, so an Open-Ended certificate is not invalidated.

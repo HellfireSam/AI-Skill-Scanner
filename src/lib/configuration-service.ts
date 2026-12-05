@@ -17,6 +17,7 @@ import {
   getQuestionByKey,
   getPreviousValidationAtFingerprint,
   listQuestionConfigurations,
+  listRubricFieldKeysUsedByAttempts,
   MaterialAssetError,
   updateQuestion,
   type ConfigurationActor,
@@ -219,6 +220,22 @@ export async function saveQuestionConfiguration(
   }
   assertScreeningModelDeclared(configuration);
   assertEgressModelDeclared(configuration);
+  // Rubric Field keys are immutable once an Attempt has been scored under them
+  // (ADR-0036, #59): a stored score/evidence row links to the key, so dropping or
+  // renaming it would sever the evidence trail. A new behaviour is a new key.
+  if (existing.type === "conversation" && input.shell.type === "conversation") {
+    const usedKeys = await listRubricFieldKeysUsedByAttempts(organizationId, existing.id);
+    const submittedKeys = new Set(input.shell.fields.map((field) => field.key));
+    const dropped = usedKeys.filter((key) => !submittedKeys.has(key));
+    if (dropped.length > 0) {
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        `Field key${dropped.length === 1 ? "" : "s"} ${dropped
+          .map((key) => `"${key}"`)
+          .join(", ")} cannot be removed or renamed: an Attempt was already scored under them. Add a new field for a new behaviour instead.`,
+      );
+    }
+  }
   // Material Items are screened when an operator saves them (ADR-0033): hostile
   // content cannot be planted through authoring by accident, and an unavailable
   // classifier refuses the save rather than storing unexamined content.
@@ -295,6 +312,20 @@ export async function rollbackQuestionConfiguration(
   // the deployment no longer declares instead of failing closed on the next Turn.
   assertScreeningModelDeclared(configuration);
   assertEgressModelDeclared(configuration);
+  // A rollback may not drop a key a stored Attempt was scored under (ADR-0036).
+  if (snapshot.shell.type === "conversation") {
+    const usedKeys = await listRubricFieldKeysUsedByAttempts(organizationId, question.id);
+    const restoredKeys = new Set(snapshot.shell.fields.map((field) => field.key));
+    const dropped = usedKeys.filter((key) => !restoredKeys.has(key));
+    if (dropped.length > 0) {
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        `This configuration version predates Field key${dropped.length === 1 ? "" : "s"} ${dropped
+          .map((key) => `"${key}"`)
+          .join(", ")}, which a stored Attempt was already scored under; rolling back would sever the evidence trail. Add the field instead of rolling back.`,
+      );
+    }
+  }
   try {
     const restored = await updateQuestion(
       organizationId,

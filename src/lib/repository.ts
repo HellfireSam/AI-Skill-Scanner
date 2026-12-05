@@ -1405,6 +1405,42 @@ export async function listAttemptScoreFacts(
   }));
 }
 
+/**
+ * The Rubric Field keys a stored Attempt already scored under (any status except
+ * `unscored`). A Conversation instrument may not drop or rename one of these keys:
+ * the field key is the immutable link between a stored score/evidence row and the
+ * configuration version that produced it (ADR-0036, #59). Adding a new behaviour
+ * means adding a new key.
+ */
+export async function listRubricFieldKeysUsedByAttempts(
+  organizationId: number,
+  questionId: number,
+): Promise<string[]> {
+  const rows = await getDb()
+    .select({ rubricSnapshot: attempts.rubricSnapshot })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.questionId, questionId),
+        ne(attempts.status, "unscored"),
+      ),
+    );
+  const keys = new Set<string>();
+  for (const row of rows) {
+    try {
+      const snapshot = JSON.parse(row.rubricSnapshot) as { fields?: Array<{ key?: unknown }> };
+      for (const field of snapshot.fields ?? []) {
+        if (typeof field.key === "string") keys.add(field.key);
+      }
+    } catch {
+      // A corrupt snapshot is not a reason to block a save; the field key check is
+      // a guardrail, not a readiness gate.
+    }
+  }
+  return [...keys];
+}
+
 export async function countAttempts(organizationId: number, questionId: number): Promise<number> {
   const [row] = await getDb()
     .select({ value: count() })
