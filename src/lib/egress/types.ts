@@ -43,7 +43,11 @@ export type EgressErrorCode =
   | "egress_fixture_missing"
   | "egress_fixture_invalid"
   | "invalid_request"
-  | "reduction_failed";
+  | "reduction_failed"
+  /** A fetched page (or search batch) was refused by untrusted-content screening. */
+  | "egress_untrusted_content"
+  /** Untrusted-content screening could not run, so the source is refused, not allowed. */
+  | "egress_untrusted_content_unavailable";
 
 /** A typed egress refusal; the Tool loop records it as a failed `tool_result`. */
 export class EgressError extends Error {

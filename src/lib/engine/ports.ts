@@ -17,7 +17,7 @@ import type { MalwareScanner } from "../scanner/types";
 import type { ObjectStorage } from "../storage/types";
 import type { ExtractionPort } from "../extraction/types";
 import type { JudgeJobData } from "../queue/judge";
-import type { ScreeningClassifier } from "../screening";
+import type { RelevanceClassifier, ScreeningClassifier } from "../screening";
 import type { DeveloperMaterial, DeveloperTestCase, QuestionRecord } from "../types";
 import type { Executor } from "./db";
 import type { Clock } from "./types";
@@ -114,4 +114,10 @@ export interface EngineOptions {
    * suites inject a deterministic classifier so no network or token is spent.
    */
   screeningClassifier?: ScreeningClassifier;
+  /**
+   * Overrides the advisory egress relevance classifier (#54). Production resolves
+   * the configured catalog Model (fixture-mode gets the deterministic stand-in);
+   * the offline suites inject one so no token is spent.
+   */
+  relevanceClassifier?: RelevanceClassifier;
 }

@@ -298,6 +298,38 @@ function main(): void {
   });
   equal(blocked.notices[1]?.outcome, "block", "a block verdict is surfaced as a block notice");
   equal(blocked.notices[1]?.reason, "The Turn cap is 8.", "the block notice carries its reason");
+  const relevance = reduceTranscript(blocked, {
+    type: "event",
+    event: event(5, "guardrail_verdict", {
+      rule: "egress_relevance",
+      outcome: "warn",
+      reason: "A source was flagged as possibly off-task and recorded in your evidence.",
+    }),
+  });
+  equal(relevance.notices.length, 3, "a relevance warning becomes exactly one notice");
+  equal(relevance.notices[2]?.rule, "egress_relevance", "the relevance notice is identifiable as a source notice");
+  assert(
+    !/try|contact|operator|enable|disable/i.test(relevance.notices[2]?.reason ?? ""),
+    "the relevance notice gives no remedy instruction",
+  );
+  const refusedPage = reduceTranscript(relevance, {
+    type: "event",
+    event: event(6, "guardrail_verdict", {
+      rule: "egress_untrusted_content",
+      outcome: "block",
+      reason: "This page was refused and recorded in your evidence.",
+    }),
+  });
+  equal(refusedPage.notices.length, 3, "a refused page is a failed Tool row, not a Turn limit notice");
+  const unavailablePage = reduceTranscript(refusedPage, {
+    type: "event",
+    event: event(7, "guardrail_verdict", {
+      rule: "egress_untrusted_content_unavailable",
+      outcome: "block",
+      reason: "This page could not be screened and was refused.",
+    }),
+  });
+  equal(unavailablePage.notices.length, 3, "an unavailable page-screening refusal is not a Turn limit notice");
 
   console.log("Reconnect and replay");
   const connecting = reduceTranscript(loaded, { type: "connection", connection: "connecting" });

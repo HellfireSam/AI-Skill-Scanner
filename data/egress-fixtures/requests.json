@@ -4,6 +4,7 @@
     { "kind": "search", "query": "Q3 2025 revenue and industry benchmarks", "count": 5 },
     { "kind": "search", "query": "SaaS renewal pricing benchmarks", "count": 3 },
     { "kind": "fetch", "url": "https://example.com/reports/q3-2025" },
-    { "kind": "fetch", "url": "https://example.com/benchmarks/saas-renewals" }
+    { "kind": "fetch", "url": "https://example.com/benchmarks/saas-renewals" },
+    { "kind": "fetch", "url": "https://example.com/hostile-page" }
   ]
 }

@@ -7,9 +7,9 @@
  */
 
 import type { attempts } from "../db/schema";
-import { DEFAULT_SCREENING_POLICY } from "../types";
+import { DEFAULT_EGRESS_POLICY, DEFAULT_SCREENING_POLICY } from "../types";
 import type { UsageTotals } from "../cost";
-import type { Dimension, EvaluationResult, QuestionRecord } from "../types";
+import type { Dimension, EgressPolicy, EvaluationResult, QuestionRecord } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
 
 /** The Session's pinned governed-egress enablement (ADR-0037 decision 6). */
@@ -26,6 +26,7 @@ export function buildRubricSnapshot(
     maxTurns?: number;
     skillExecutionEnabled?: boolean;
     networkEgress?: NetworkEgressPin;
+    egressPolicy?: EgressPolicy;
   } = {},
 ): string {
   return JSON.stringify({
@@ -51,6 +52,9 @@ export function buildRubricSnapshot(
     // The screening policy is mutable per Question policy (ADR-0033), so the
     // Session pins the policy it started under like the Attempt Policy.
     screening: question.material?.screening ?? DEFAULT_SCREENING_POLICY,
+    // The egress relevance policy is mutable per Question and excluded from the
+    // hashes (ADR-0037, #54); the Session pins the policy it started under.
+    egressPolicy: extras.egressPolicy ?? question.material?.egress ?? DEFAULT_EGRESS_POLICY,
   });
 }
 import { SessionEngineError } from "./types";

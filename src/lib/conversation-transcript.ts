@@ -330,10 +330,17 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
     case "guardrail_verdict": {
       const outcome = event.payload.outcome;
       if (outcome !== "warn" && outcome !== "block") return next;
+      const rule = typeof event.payload.rule === "string" ? event.payload.rule : "guardrail";
+      // A refused web source is surfaced as a failed Tool row, not as a Turn
+      // limit message (ADR-0037 decision 5, #54): the Turn continues, so a
+      // "Limit reached" banner would be wrong. The verdict stays in evidence.
+      if (rule === "egress_untrusted_content" || rule === "egress_untrusted_content_unavailable") {
+        return next;
+      }
       const notice: GuardrailNotice = {
         seq: event.seq,
         outcome,
-        rule: typeof event.payload.rule === "string" ? event.payload.rule : "guardrail",
+        rule,
         reason: typeof event.payload.reason === "string" ? event.payload.reason : "A guardrail blocked the Turn.",
       };
       return { ...next, notices: [...state.notices, notice] };

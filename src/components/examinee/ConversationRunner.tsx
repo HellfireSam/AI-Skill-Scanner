@@ -505,9 +505,15 @@ export function ConversationRunner({
                 ) : null}
                 {state.notices.length > 0 ? (
                   <div className="mb-2 space-y-1.5" role="status" aria-live="polite">
-                    {state.notices.slice(-3).map((notice) => (
+                    {state.notices.map((notice) => (
                       <div key={notice.seq} className={`note ${notice.outcome === "block" ? "note-danger" : "note-warn"}`}>
-                        <span className="note-title">{notice.outcome === "block" ? "Limit reached" : "Budget warning"}</span>
+                        <span className="note-title">
+                          {notice.rule === "egress_relevance"
+                            ? "Source notice"
+                            : notice.outcome === "block"
+                              ? "Limit reached"
+                              : "Budget warning"}
+                        </span>
                         {notice.reason}
                       </div>
                     ))}

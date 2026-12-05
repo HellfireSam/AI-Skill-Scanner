@@ -42,6 +42,7 @@ import {
   computeMaterialHash,
   configurationSnapshot,
   defaultConfigurationFor,
+  normaliseEgressPolicy,
   normaliseScreeningPolicy,
   shellOf,
   upgradeLegacyMaterials,
@@ -66,6 +67,7 @@ import type {
   ValidationCaseResult,
   ValidationFingerprint,
   ScreeningPolicy,
+  EgressPolicy,
   ValidationRecord,
   ValidationStatus,
 } from "./types";
@@ -73,6 +75,7 @@ import {
   clampMaxAttempts,
   DEFAULT_CAPABILITIES,
   DEFAULT_SCREENING_POLICY,
+  DEFAULT_EGRESS_POLICY,
   normaliseAttemptAggregation,
   normaliseCapabilities,
 } from "./types";
@@ -335,6 +338,31 @@ export function encodeScreeningPolicy(policy: ScreeningPolicy): string {
   });
 }
 
+/**
+ * The egress relevance policy row value (ADR-0037, #54). Like the Screening
+ * Policy it is mutable per Question and excluded from the configuration hash, so
+ * it lives on the Question row while the configuration document carries its
+ * authored shape.
+ */
+export function parseEgressPolicy(raw: string | null, type: QuestionType): EgressPolicy {
+  if (!raw) return { ...DEFAULT_EGRESS_POLICY };
+  try {
+    return normaliseEgressPolicy(JSON.parse(raw) as unknown, type);
+  } catch {
+    return { ...DEFAULT_EGRESS_POLICY };
+  }
+}
+
+/** The canonical JSON stored in `questions.egress_policy`. */
+export function encodeEgressPolicy(policy: EgressPolicy): string {
+  return JSON.stringify({
+    enabled: policy.enabled,
+    scope: policy.scope,
+    threshold: policy.threshold,
+    modelId: policy.modelId,
+  });
+}
+
 /** A stored Question Asset row shaped for the runtime and the UI. */
 export function questionAssetRowToRecord(row: QuestionAssetRow): QuestionAssetRecord {
   let extraction: QuestionAssetExtraction | null = null;
@@ -555,7 +583,11 @@ async function questionRowToRecord(
   const configuration =
     versionConfiguration === null
       ? null
-      : { ...versionConfiguration, screening: parseScreeningPolicy(row.screeningPolicy, type) };
+      : {
+          ...versionConfiguration,
+          screening: parseScreeningPolicy(row.screeningPolicy, type),
+          egress: parseEgressPolicy(row.egressPolicy, type),
+        };
   const fields = shell?.fields ?? (await loadFields(row.id));
   const options = shell?.options ?? (await loadOptions(row.id));
   const materialAssets = await loadMaterialAssets(
@@ -629,6 +661,7 @@ function selectQuestionWithFunction() {
       maxAttempts: questions.maxAttempts,
       attemptAggregation: questions.attemptAggregation,
       screeningPolicy: questions.screeningPolicy,
+      egressPolicy: questions.egressPolicy,
       configHash: questions.configHash,
       archived: questions.archived,
       createdAt: questions.createdAt,
@@ -983,6 +1016,7 @@ export async function createQuestion(
         maxAttempts,
         attemptAggregation,
         screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
+        egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
         configHash: hashes.configHash,
         archived: false,
         createdAt: now,
@@ -1093,6 +1127,7 @@ export async function updateQuestion(
         maxAttempts,
         attemptAggregation,
         screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
+        egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
         configHash: hashes.configHash,
         archived: patch.archived ?? existing.archived,
         updatedAt: now,

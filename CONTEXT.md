@@ -176,7 +176,7 @@ A Skill whose manifest declares `network: true` because at least one Tool needs 
 _Avoid_: online skill, internet skill
 
 **Governed network egress port**:
-The single seam (`src/lib/egress/`) through which a Tool may reach the internet, and the only module that opens a network connection. It enforces HTTPS-only transport, DNS resolution with a private/loopback/link-local/metadata denylist and pinned resolution, re-validated redirects, timeouts, byte/character caps, a content-type allowlist, per-Turn/per-Session call budgets and offline fixture replay; the port collects a per-call record for #54's evidence and usage rows (each invocation is already frozen as `skill_invoked`/`tool_call`/`tool_result`) and search results/page text are framed as untrusted external data. `NETWORK_EGRESS_ENABLED` (default off) and the credential presence are snapshotted at Session start (ADR-0037).
+The single seam (`src/lib/egress/`) through which a Tool may reach the internet, and the only module that opens a network connection. It enforces HTTPS-only transport, DNS resolution with a private/loopback/link-local/metadata denylist and pinned resolution, re-validated redirects, timeouts, byte/character caps, a content-type allowlist, per-Turn/per-Session call budgets and offline fixture replay; every external call is recorded as an `egress_call` Event and one immutable `egress` usage row, and search results/page text are framed as untrusted external data. The guardrail layer on top runs the deterministic screening rules on every search batch and page, the Question's Screening Policy classifier when enabled, and the advisory relevance judgement. `NETWORK_EGRESS_ENABLED` (default off) and the credential presence are snapshotted at Session start (ADR-0037).
 _Avoid_: proxy, gateway, fetch client
 
 **Egress fixture**:
@@ -184,7 +184,7 @@ A recorded external-call response committed under `data/egress-fixtures/` and ke
 _Avoid_: mock, stub response
 
 **Egress Policy**:
-The per-Question relevance policy for networked Tools — whether the advisory relevance classifier runs, its authored scope statement, its confidence threshold and its optional catalog Model — stored on the Question row, excluded from the configuration/material hashes and snapshotted at Session start. **Designed in ADR-0037 decision 4, not built (ticket #54).**
+The per-Question relevance policy for networked Tools — whether the advisory relevance classifier runs, its authored scope statement, its confidence threshold and its optional catalog Model — stored on the Question row, excluded from the configuration/material hashes and snapshotted at Session start. A low score records a neutral "source notice" warning for the examinee and in evidence; it can never block. Authored in the workbench, with the scope derived by default from the Question statement and Materials (ADR-0037 decision 4, ticket #54).
 _Avoid_: domain allowlist
 
 **Tool**:

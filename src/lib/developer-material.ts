@@ -20,7 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256 } from "./hash";
-import { DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
+import { DEFAULT_SCREENING_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
 import type {
   ConversationGoldenScript,
   ConversationGoldenTurn,
@@ -338,6 +338,7 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
     // seeded configuration pins screening off so its recorded replay stays
     // byte-identical (ADR-0033).
     screening: { ...DEFAULT_SCREENING_POLICY },
+    egress: { ...DEFAULT_EGRESS_POLICY },
   };
 }
 

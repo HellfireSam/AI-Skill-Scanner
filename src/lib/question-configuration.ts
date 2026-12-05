@@ -28,12 +28,14 @@ import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import {
   HARNESS_LIMIT_DEFAULTS,
   DEFAULT_SCREENING_POLICY,
+  DEFAULT_EGRESS_POLICY,
   SCREENING_ACTIONS,
   type ConfigurationReferenceConversation,
   type ConfigurationTestCase,
   type ConversationGoldenScript,
   type DeveloperMaterial,
   type DimensionWeights,
+  type EgressPolicy,
   type HarnessLimits,
   type HarnessModel,
   type HarnessProfile,
@@ -119,6 +121,8 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
     // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
     // every Turn, so an operator enables it explicitly on the Questions it guards.
     screening: { ...DEFAULT_SCREENING_POLICY },
+    // Egress relevance is advisory and opt-in (#54), like screening.
+    egress: { ...DEFAULT_EGRESS_POLICY },
     materials: [],
     testCases: [],
     referenceConversation: null,
@@ -330,6 +334,66 @@ export function normaliseScreeningPolicy(raw: unknown, type: QuestionType): Scre
 }
 
 /**
+ * Validates the per-Question egress relevance policy (ADR-0037, ticket #54). Like
+ * the Screening Policy it lives in the configuration document but never in its
+ * fingerprint: tuning the task's source-material statement must not invalidate a
+ * stored certificate. It applies to Conversation only, where networked Tools can
+ * run; an Open-Ended or Multiple Choice document resolves to the default policy.
+ */
+export function normaliseEgressPolicy(raw: unknown, type: QuestionType): EgressPolicy {
+  if (type !== "conversation") {
+    if (isPlainObject(raw) && raw.enabled === true) {
+      throw new Error("Egress relevance applies to Conversation Questions only.");
+    }
+    return { ...DEFAULT_EGRESS_POLICY };
+  }
+  if (raw === undefined || raw === null) return { ...DEFAULT_EGRESS_POLICY };
+  if (!isPlainObject(raw)) throw new Error("Egress policy must be an object.");
+  const enabled = booleanValue(raw.enabled, "Egress relevance enabled", DEFAULT_EGRESS_POLICY.enabled);
+  const scope = stringValue(raw.scope ?? "", "Egress relevance scope", { allowEmpty: true }).trim();
+  const threshold =
+    optionalNumberInRange(raw.threshold, "Egress relevance threshold", 0, 1) ??
+    DEFAULT_EGRESS_POLICY.threshold;
+  if (threshold <= 0) throw new Error("Egress relevance threshold must be greater than 0.");
+  let modelId: string | null = null;
+  if (raw.modelId !== undefined && raw.modelId !== null) {
+    if (typeof raw.modelId !== "string") throw new Error("Egress relevance Model id must be a string.");
+    modelId = raw.modelId.trim() === "" ? null : raw.modelId.trim();
+  }
+  return { enabled, scope, threshold, modelId };
+}
+
+/**
+ * Derives the starting statement of a Question's source material for the egress
+ * relevance policy (#54): the Question statement plus the titles and leading text
+ * of every Material Item. The Admin edits the derived text in the workbench, so
+ * this is a starting point, never a hidden runtime value.
+ */
+export function deriveEgressScope(
+  statement: string,
+  materials: readonly MaterialItem[],
+  assets: readonly QuestionAssetRecord[] = [],
+): string {
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  const parts: string[] = [];
+  const trimmedStatement = statement.trim();
+  if (trimmedStatement !== "") parts.push(trimmedStatement);
+  const materialNotes: string[] = [];
+  for (const item of materials) {
+    if (item.kind === "text") {
+      const excerpt = (item.text ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+      materialNotes.push(excerpt === "" ? item.title : `${item.title}: ${excerpt}`);
+      continue;
+    }
+    const asset = item.assetId !== undefined ? byId.get(item.assetId) : undefined;
+    const excerpt = (asset?.extractedText ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+    materialNotes.push(excerpt === "" ? item.title : `${item.title}: ${excerpt}`);
+  }
+  if (materialNotes.length > 0) parts.push(`Source material: ${materialNotes.join("; ")}`);
+  return parts.join("\n");
+}
+
+/**
  * Validates the ordered Material Items (ADR-0028). Materials apply to Conversation
  * Questions only; an Open-Ended or Multiple Choice document resolves to an empty
  * list rather than carrying unreachable content.
@@ -373,9 +437,13 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
  * pre-ADR-0028 snapshot carries a Materials string, and a pre-ADR-0033 snapshot
  * has no screening policy. The upgrade helper is the defensive read path.
  */
-export type PersistedQuestionConfiguration = Omit<QuestionConfigurationDocument, "screening" | "materials"> & {
+export type PersistedQuestionConfiguration = Omit<
+  QuestionConfigurationDocument,
+  "screening" | "egress" | "materials"
+> & {
   materials: MaterialItem[] | string;
   screening?: ScreeningPolicy;
+  egress?: EgressPolicy;
 };
 
 /**
@@ -388,14 +456,21 @@ export function upgradeLegacyMaterials(
   type: QuestionType,
 ): QuestionConfigurationDocument {
   const screening = configuration.screening ?? { ...DEFAULT_SCREENING_POLICY };
+  const egress = configuration.egress ?? { ...DEFAULT_EGRESS_POLICY };
   if (type !== "conversation") {
-    return { ...configuration, screening: { ...DEFAULT_SCREENING_POLICY }, materials: [] };
+    return {
+      ...configuration,
+      screening: { ...DEFAULT_SCREENING_POLICY },
+      egress: { ...DEFAULT_EGRESS_POLICY },
+      materials: [],
+    };
   }
   const legacy = configuration.materials;
-  if (Array.isArray(legacy)) return { ...configuration, screening, materials: legacy };
+  if (Array.isArray(legacy)) return { ...configuration, screening, egress, materials: legacy };
   return {
     ...configuration,
     screening,
+    egress,
     materials: materialItemsFromLegacyText(typeof legacy === "string" ? legacy : ""),
   };
 }
@@ -464,6 +539,7 @@ export function normaliseQuestionConfiguration(
           agent,
           budgets,
           screening: normaliseScreeningPolicy(raw.screening, context.type),
+          egress: normaliseEgressPolicy(raw.egress, context.type),
           materials,
           testCases: [],
           referenceConversation,
@@ -477,6 +553,7 @@ export function normaliseQuestionConfiguration(
         agent,
         budgets,
         screening: normaliseScreeningPolicy(raw.screening, context.type),
+        egress: normaliseEgressPolicy(raw.egress, context.type),
         materials: [],
         testCases: normaliseTestCases(raw.testCases),
         referenceConversation: null,
@@ -540,10 +617,11 @@ export function canonicalConfigurationDocument(
     },
     agent: { ...configuration.agent },
     budgets: { ...configuration.budgets },
-    // `screening` is deliberately absent (ADR-0033): it is mutable policy, not an
-    // instrument input, and Validation replays trusted reference content without
-    // screening it. Excluding it keeps a policy change from invalidating Ready
-    // (the Attempt Policy precedent, ADR-0017).
+    // `screening` and `egress` are deliberately absent (ADR-0033; ADR-0037 #54):
+    // they are mutable per-Question policies, not instrument inputs, and Validation
+    // replays trusted reference content without them. Excluding them keeps a
+    // policy change from invalidating Ready (the Attempt Policy precedent,
+    // ADR-0017).
     // Materials enter the hash by title, Disclosure and content: a text item by
     // its body, a file item by its immutable Asset content hash (ADR-0028), so
     // swapping the bytes behind an id can never leave Ready stale.
@@ -712,6 +790,7 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
     goldenScript:
       type === "conversation" ? referenceConversationToScript(configuration.referenceConversation, version) : null,
     screening: { ...configuration.screening },
+    egress: { ...configuration.egress },
   };
 }
 

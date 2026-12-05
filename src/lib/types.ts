@@ -111,6 +111,42 @@ export const DEFAULT_SCREENING_POLICY: ScreeningPolicy = {
   modelId: null,
 };
 
+/**
+ * The per-Question relevance policy for governed network egress (ADR-0037,
+ * ticket #54). Stored on the Question row (like the Screening Policy) and
+ * deliberately **excluded** from the configuration/material hashes: tuning the
+ * task's source-material statement must not invalidate an execution certificate,
+ * and a Session pins the policy it started under.
+ *
+ * The relevance judgement is advisory: it can record a warning for the examinee,
+ * but it can never block a source or a Turn.
+ */
+export interface EgressPolicy {
+  /** True when the advisory relevance classifier runs on searched/fetched sources. */
+  enabled: boolean;
+  /**
+   * The Admin-authored statement of the task's source material ("Q3 2025
+   * financial results, industry benchmarks and the attached board pack"). The
+   * workbench derives a starting value from the Question statement + Materials.
+   */
+  scope: string;
+  /** Relevance (0–1) a source must reach to count as on-task; below it warns. */
+  threshold: number;
+  /**
+   * The Provider/Model catalog Model the relevance classifier runs. `null`
+   * follows the Harness Profile's model, exactly like the screening classifier.
+   */
+  modelId: string | null;
+}
+
+/** Egress relevance is opt-in per Question, like screening. */
+export const DEFAULT_EGRESS_POLICY: EgressPolicy = {
+  enabled: false,
+  scope: "",
+  threshold: 0.7,
+  modelId: null,
+};
+
 /** One stored Attempt's score facts, used to derive a Final Score. */
 export interface AttemptScoreFact {
   id: number;
@@ -537,6 +573,12 @@ export interface QuestionConfigurationDocument {
    */
   screening: ScreeningPolicy;
   /**
+   * Conversation only: the advisory relevance policy for networked Tools
+   * (ADR-0037, #54). Excluded from the configuration and material hashes, like
+   * the Screening Policy; pinned on the Session at start.
+   */
+  egress: EgressPolicy;
+  /**
    * Conversation only: the ordered Material Items shown to the examinee and/or
    * supplied to the Agent Under Test (ADR-0028). Open-Ended and Multiple Choice
    * resolve to an empty list.
@@ -598,6 +640,8 @@ export interface DeveloperMaterial {
   goldenScript: ConversationGoldenScript | null;
   /** Conversation only: the screening policy in force for this configuration (ADR-0033). */
   screening: ScreeningPolicy;
+  /** Conversation only: the egress relevance policy in force for this configuration (#54). */
+  egress: EgressPolicy;
 }
 
 export interface FieldJudgement {

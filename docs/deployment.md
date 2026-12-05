@@ -102,7 +102,7 @@ of silently falling back to live network calls.
 | `EGRESS_FIXTURES_DIR` | Directory of committed egress fixture bundles | `data/egress-fixtures` |
 | `EGRESS_SEARCH_PROVIDER` / `EGRESS_SEARCH_ENDPOINT` | Provider-agnostic search adapter (Brave first) and its fixed-host endpoint | `brave` / Brave web endpoint |
 | `BRAVE_SEARCH_API_KEY` | Search-provider credential — **secret store only**; boot fails when egress is on in live mode without it, and the Platform record reports only configured/not-configured | — |
-| `EGRESS_SEARCH_PRICE_MICRO_USD` | Per-call price for cost reporting (0 = unpriced; the `egress` usage activity is #54) | `0` |
+| `EGRESS_SEARCH_PRICE_MICRO_USD` | Per-call price for the immutable `egress` usage rows, denominated in the deployment catalog currency (0 = unpriced while calls are still counted) | `0` |
 | `EGRESS_SEARCH_MAX_RESULTS` / `EGRESS_SEARCH_SNIPPET_CHARS` | Result and snippet bounds applied inside the port | `5` / `300` |
 | `EGRESS_FETCH_MAX_BYTES` / `EGRESS_FETCH_MAX_CHARS` | Page byte cap before reading and character cap after text reduction | `2097152` / `60000` |
 | `EGRESS_CONNECT_TIMEOUT_MS` / `EGRESS_TOTAL_TIMEOUT_MS` | Connect and total call timeouts | `5000` / `10000` |
@@ -171,15 +171,21 @@ No Skill handler spawns a process or opens a sandbox; the G6 guard enforces that
 one governed egress port (`src/lib/egress/`) that enforces HTTPS-only transport, DNS resolution with a
 private/loopback/link-local/metadata denylist and pinned resolution, at most three re-validated redirects,
 connect/total timeouts, byte and character caps, a content-type allowlist (HTML/XHTML/text/JSON; PDFs and
-binaries refused) and per-Turn/per-Session call budgets, and collects a per-call record (the Event/usage rows that persist it are #54). `NETWORK_EGRESS_ENABLED`
+binaries refused) and per-Turn/per-Session call budgets, records every call as an `egress_call` Event and an immutable `egress` usage row at `EGRESS_SEARCH_PRICE_MICRO_USD`, and reports egress as its own `/admin/cost` activity. `NETWORK_EGRESS_ENABLED`
 defaults off; saving a networked whitelist, starting the Question and every call are refused while the
 flag or the search credential is missing. The flag and credential presence are snapshotted at Session
 start, so flipping them affects new saves/starts only. `PFE_EGRESS_MODE=fixture` replays the committed
 bundles under `EGRESS_FIXTURES_DIR` with no network, key or token spend; regenerate them with
 `npm run fixtures:egress` against a live deployment (never in CI). Search results and page text are
-framed as untrusted external data and the offered Tool descriptions require citation. **The recorded
-per-Question relevance warning and untrusted-content page screening are not built yet (#54):** until they
-land, enable egress only for internal pilot work and review the Tool evidence; per-call egress evidence and page screening ship with #54. See
+framed as untrusted external data and the offered Tool descriptions require citation. The **recording
+guardrails** are built: the deterministic screening rules inspect every search batch and fetched page
+always (plus the Question's Screening Policy classifier on fetched pages when enabled), refusing a hostile source as a
+failed Tool result while the Turn continues; and a per-Question **Egress Policy** (authored in the
+Question workbench, excluded from the validation hash, pinned at Session start) records an advisory,
+examinee-visible relevance warning that can never block. The workbench starts the scope from the
+Question statement + Materials; an enabled policy saved with an empty scope is filled from that derived
+statement, and the runtime derives it again if a pinned policy still has none. Review the `egress_call` Events, the
+`guardrail_verdict` verdicts and the `egress` cost rows in `/admin/cost`. See
 [skill-catalogue.md](./skill-catalogue.md).
 
 **Screening (ADR-0033).** A per-Question screening policy (`enabled`, `action`, `threshold`, optional catalog

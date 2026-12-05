@@ -50,9 +50,14 @@ import {
   listPriorConversationSubmissions,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
-import { liveTestCase, normaliseScreeningPolicy } from "../question-configuration";
+import {
+  deriveEgressScope,
+  liveTestCase,
+  normaliseEgressPolicy,
+  normaliseScreeningPolicy,
+} from "../question-configuration";
 import { bandOf, clamp } from "../scoring";
-import { DEFAULT_CAPABILITIES, DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EvaluationResult, type QuestionRecord, type ScreeningPolicy, type TokenUsage } from "../types";
+import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type QuestionRecord, type ScreeningPolicy, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
   buildRubricSnapshot,
@@ -92,7 +97,9 @@ import { loadMaterialImages } from "./material-images";
 import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
 import {
   addUsageTotals,
+  catalogCostCurrency,
   computeCostSnapshot,
+  computeEgressCostSnapshot,
   judgeUsageModelId,
   sumUsageTotals,
   ZERO_USAGE_TOTALS,
@@ -101,16 +108,26 @@ import {
 import { createSkillToolkit, resolveSkillPackages } from "../skills";
 import type { SkillPackage, SkillToolkit } from "../skills";
 import { createEgressPort, egressAvailability, resolveEgressConfig } from "../egress";
+import type { EgressConfig } from "../egress/config";
+import type { EgressCallRecord } from "../egress/types";
 import type { EgressPort } from "../egress/types";
 import {
   advisorySubmissionVerdicts,
   agentOutputAdvisory,
+  createGuardedEgressPort,
+  defaultRelevanceClassifier,
   defaultScreeningClassifier,
   screenToolArguments,
   screenTurnContent,
   screeningVerdictPayload,
 } from "../screening";
-import type { ScreeningRun, ScreeningSource, ScreeningVerdict } from "../screening";
+import type {
+  EgressCallEvidence,
+  GuardedEgressPort,
+  ScreeningRun,
+  ScreeningSource,
+  ScreeningVerdict,
+} from "../screening";
 import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
@@ -319,6 +336,16 @@ function filesOutTools(
  * network access is unavailable the port is still created and refuses with a
  * clear recorded reason, so a networked Tool is never a silent empty success.
  */
+interface SkillToolSet {
+  toolkit: SkillToolkit;
+  /**
+   * Present only when a networked package is whitelisted: the guarded port's
+   * collected verdicts/usage and the configured per-call price the engine records
+   * in the Turn transaction (ADR-0037 decision 8, #54).
+   */
+  egress: { guard: GuardedEgressPort; priceMicroUsdPerCall: number } | null;
+}
+
 async function skillTools(
   organizationId: number,
   sessionId: number,
@@ -326,7 +353,7 @@ async function skillTools(
   material: DeveloperMaterial | null,
   rules: SessionInteractionRules,
   options: EngineOptions,
-): Promise<SkillToolkit | null> {
+): Promise<SkillToolSet | null> {
   if (!material || question.type !== "conversation") return null;
   if (!rules.skillExecutionEnabled || rules.capabilities.skills.length === 0) return null;
   const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
@@ -344,10 +371,11 @@ async function skillTools(
     );
   }
   const networkSkillNames = packages.filter((pack) => pack.network === true).map((pack) => pack.name);
-  if (networkSkillNames.length === 0) return createSkillToolkit(packages);
+  if (networkSkillNames.length === 0) return { toolkit: createSkillToolkit(packages), egress: null };
   let egress: EgressPort;
+  let egressConfig: EgressConfig;
   try {
-    const config = options.egress?.config ?? resolveEgressConfig();
+    egressConfig = options.egress?.config ?? resolveEgressConfig();
     const sessionCallsUsed = await countSessionEgressCalls(
       getDb(),
       organizationId,
@@ -355,7 +383,7 @@ async function skillTools(
       networkSkillNames,
     );
     egress = createEgressPort({
-      config,
+      config: egressConfig,
       enabled: rules.networkEgress.enabled,
       credentialConfigured: rules.networkEgress.credentialConfigured,
       sessionCallsUsed,
@@ -370,7 +398,31 @@ async function skillTools(
       `Governed network egress is not configured for this deployment: ${(error as Error).message}`,
     );
   }
-  return createSkillToolkit(packages, { egress });
+  // The recorded guardrail layer (ADR-0037 decisions 4–5, #54) wraps the port:
+  // deterministic untrusted-content screening always, the Question's screening
+  // classifier when enabled, and the advisory relevance judgement.
+  // An enabled policy with an empty scope still judges against the task's
+  // source material: derive it from the pinned Question when the Admin left it
+  // blank, so the guardrail can never silently do nothing (ADR-0037 decision 4).
+  const egressPolicy =
+    rules.egress.enabled && rules.egress.scope.trim() === ""
+      ? {
+          ...rules.egress,
+          scope: deriveEgressScope(question.statement, question.materials, question.materialAssets),
+        }
+      : rules.egress;
+  const guard = createGuardedEgressPort({
+    port: egress,
+    egressPolicy,
+    screeningPolicy: rules.screening,
+    harnessModelId: material.harness.model.id,
+    relevanceClassifier: options.relevanceClassifier ?? defaultRelevanceClassifier(),
+    screeningClassifier: options.screeningClassifier ?? defaultScreeningClassifier(),
+  });
+  return {
+    toolkit: createSkillToolkit(packages, { egress: guard.port }),
+    egress: { guard, priceMicroUsdPerCall: egressConfig.priceMicroUsdPerCall },
+  };
 }
 
 /** True when the Question's catalog Model declares native vision support. */
@@ -505,6 +557,8 @@ interface SessionInteractionRules {
   networkEgress: { enabled: boolean; credentialConfigured: boolean };
   /** The screening policy in force when the Session started (ADR-0033). */
   screening: ScreeningPolicy;
+  /** The egress relevance policy in force when the Session started (ADR-0037, #54). */
+  egress: EgressPolicy;
 }
 
 function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules {
@@ -516,6 +570,7 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
     skillExecutionEnabled: false,
     networkEgress: { enabled: false, credentialConfigured: false },
     screening: { ...DEFAULT_SCREENING_POLICY },
+    egress: { ...DEFAULT_EGRESS_POLICY },
   };
   if (!session.rubricSnapshot) return fallback;
   try {
@@ -525,6 +580,7 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
       skillExecutionEnabled?: boolean;
       networkEgress?: { enabled?: unknown; credentialConfigured?: unknown } | null;
       screening?: unknown;
+      egressPolicy?: unknown;
     };
     return {
       capabilities: parsed.capabilities ?? fallback.capabilities,
@@ -538,6 +594,10 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
         parsed.screening === undefined
           ? fallback.screening
           : normaliseScreeningPolicy(parsed.screening, "conversation"),
+      egress:
+        parsed.egressPolicy === undefined
+          ? fallback.egress
+          : normaliseEgressPolicy(parsed.egressPolicy, "conversation"),
     };
   } catch {
     return fallback;
@@ -857,6 +917,7 @@ export async function startSession(
         enabled: egressState.enabled,
         credentialConfigured: egressState.credentialConfigured,
       },
+      egressPolicy: question.material?.egress ?? DEFAULT_EGRESS_POLICY,
     },
   );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");
@@ -919,6 +980,43 @@ export async function startSession(
   }
 
   return loadSessionState(organizationId, createdId);
+}
+
+/** The recorded guardrail verdicts attributed to one external call. */
+function egressVerdictSummary(verdicts: readonly ScreeningVerdict[]): Array<Record<string, unknown>> {
+  return verdicts.map((verdict) => ({
+    rule: verdict.rule,
+    outcome: verdict.outcome,
+    layer: verdict.layer,
+    source: { id: verdict.sourceId, label: verdict.sourceLabel },
+    confidence: verdict.confidence,
+    ...(verdict.unavailable ? { unavailable: true } : {}),
+  }));
+}
+
+/** Builds the immutable egress usage/evidence rows for one Turn's external calls (#54). */
+function egressUsageRows(
+  evidence: readonly EgressCallEvidence[],
+  priceMicroUsdPerCall: number,
+  currency: string,
+): Array<{
+  activity: "egress";
+  modelId: string;
+  tokens: TokenUsage;
+  durationMs: number;
+  cost: ReturnType<typeof computeEgressCostSnapshot>;
+  call: EgressCallRecord;
+  verdicts: ScreeningVerdict[];
+}> {
+  return evidence.map((entry) => ({
+    activity: "egress" as const,
+    modelId: entry.call.provider,
+    tokens: { input: 0, output: 0, total: 0 },
+    durationMs: entry.call.latencyMs,
+    cost: computeEgressCostSnapshot(priceMicroUsdPerCall, currency),
+    call: entry.call,
+    verdicts: entry.verdicts,
+  }));
 }
 
 export async function submitTurn(
@@ -1038,7 +1136,8 @@ export async function submitTurn(
 
   // Skills: whitelisted developer-defined Tools share the adapter's bounded Tool
   // loop with the Files Out builder. One flat Tool list is offered per Turn.
-  const skillToolkit = await skillTools(organizationId, sessionId, question, material, rules, options);
+  const skillToolSet = await skillTools(organizationId, sessionId, question, material, rules, options);
+  const skillToolkit = skillToolSet?.toolkit ?? null;
   const offeredTools = [
     ...(documentToolkit ? [documentToolkit.tool] : []),
     ...(skillToolkit?.tools ?? []),
@@ -1212,6 +1311,13 @@ export async function submitTurn(
 
   // Agent Under Test execution happens OUTSIDE the transaction: provider calls
   // can take seconds and must never hold a row lock or a transaction open.
+  // The guarded port's collected evidence is read both on the normal path and in
+  // the tool-loop block path below: an external call that happened before a block
+  // must still be recorded as evidence and cost (ADR-0037 decision 8, ADR-0008).
+  const egressGuard = skillToolSet?.egress?.guard ?? null;
+  const egressPriceMicroUsdPerCall = skillToolSet?.egress?.priceMicroUsdPerCall ?? 0;
+  const egressCostCurrency = catalogCostCurrency();
+
   let turnResult: StrategyTurnResult;
   try {
     turnResult = await strategy.handleUserTurn({
@@ -1240,10 +1346,45 @@ export async function submitTurn(
     // verdict, exactly like the other engine-side caps (ADR-0032).
     if (error instanceof SessionEngineError && error.code === "GUARDRAIL_BLOCKED") {
       const rule = typeof error.details.rule === "string" ? error.details.rule : "guardrail";
+      const blockedEgressUsage = egressUsageRows(
+        egressGuard?.callEvidence() ?? [],
+        egressPriceMicroUsdPerCall,
+        egressCostCurrency,
+      );
+      const blockedGuardVerdicts = egressGuard?.verdicts() ?? [];
+      const blockedClassifierUsage = (egressGuard?.usage() ?? []).map((entry) => ({
+        activity: "screening" as const,
+        modelId: entry.modelId,
+        tokens: entry.tokens,
+        durationMs: entry.durationMs,
+        cost: computeCostSnapshot({
+          modelId: entry.modelId,
+          tokens: entry.tokens,
+          providerReported: entry.providerReported ?? null,
+        }),
+      }));
       await db.transaction(async (tx) => {
         await lockSessionRow(tx, organizationId, sessionId);
         const current = await findSession(tx, organizationId, sessionId);
         if (!current || current.status !== "active") return;
+        await insertUsageRecords(tx, [
+          ...screeningUsage,
+          ...blockedClassifierUsage,
+          ...blockedEgressUsage,
+        ].map((entry) => ({
+          organizationId,
+          sessionId,
+          questionId: question.id,
+          employeeId: session.employeeId ?? null,
+          turnId: null,
+          attemptId: null,
+          activity: entry.activity,
+          modelId: entry.modelId,
+          tokens: entry.tokens,
+          cost: entry.cost,
+          durationMs: entry.durationMs,
+          createdAt: now,
+        })));
         await appendSessionEvents(tx, {
           organizationId,
           sessionId,
@@ -1258,6 +1399,14 @@ export async function submitTurn(
               kind: "guardrail_verdict" as const,
               payload: screeningVerdictPayload(verdict),
             })),
+            ...blockedGuardVerdicts.map((verdict) => ({
+              kind: "guardrail_verdict" as const,
+              payload: screeningVerdictPayload(verdict),
+            })),
+            ...blockedEgressUsage.map((entry) => ({
+              kind: "egress_call" as const,
+              payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
+            })),
           ],
         });
       });
@@ -1269,6 +1418,36 @@ export async function submitTurn(
   const turnInputs = turnResult.inputs ?? [];
   const skillInvocations = skillToolkit?.invocations() ?? [];
   const pendingArtifacts = documentToolkit?.pendingArtifacts() ?? [];
+  // Governed-egress guardrails (ADR-0037 decisions 4–5, #54): the guarded port
+  // collected every actionable verdict and classifier usage during the Tool loop.
+  // Nothing blocks a Turn: a refused page is a failed Tool result the model can
+  // work around, and the Session stays resumable.
+  const egressCallEvidence = egressGuard?.callEvidence() ?? [];
+  const egressGuardVerdicts = egressGuard?.verdicts() ?? [];
+  const egressGuardUsage = egressGuard?.usage() ?? [];
+  if (egressGuardUsage.length > 0) {
+    // The relevance and untrusted-content classifiers are model calls, so their
+    // tokens are attributed to the screening activity exactly like the Turn
+    // screening classifier (ADR-0033/ADR-0034).
+    screeningUsage = [
+      ...screeningUsage,
+      ...egressGuardUsage.map((entry) => ({
+        activity: "screening" as const,
+        modelId: entry.modelId,
+        tokens: entry.tokens,
+        durationMs: entry.durationMs,
+        cost: computeCostSnapshot({
+          modelId: entry.modelId,
+          tokens: entry.tokens,
+          providerReported: entry.providerReported ?? null,
+        }),
+      })),
+    ];
+  }
+  // One immutable usage row per external call (ADR-0037 decision 8, #54): the
+  // provider label, zero tokens, the call's duration and the configured per-call
+  // price in force now. A later price change never rewrites these rows.
+  const egressUsage = egressUsageRows(egressCallEvidence, egressPriceMicroUsdPerCall, egressCostCurrency);
 
   // Cost snapshots (ADR-0034): one immutable usage row per Agent Under Test run
   // (screening rows were computed before the model call), priced at the Model in
@@ -1286,7 +1465,7 @@ export async function submitTurn(
     }),
   }));
   let turnUsage: UsageTotals = { ...ZERO_USAGE_TOTALS };
-  for (const entry of [...agentUsage, ...screeningUsage]) {
+  for (const entry of [...agentUsage, ...screeningUsage, ...egressUsage]) {
     turnUsage = addUsageTotals(turnUsage, entry.tokens, entry.cost);
   }
   // Agent output is advisory only (ADR-0033): a deterministic hit records a
@@ -1347,12 +1526,45 @@ export async function submitTurn(
       }
       const blocking = firstBlockingVerdict(verdicts);
       if (blocking) {
+        // The Tool loop may already have made external calls before a post-call
+        // cap refused the Turn: their evidence and cost must not vanish
+        // (ADR-0037 decision 8, ADR-0008). They are recorded against the Session
+        // because no Turn row exists for a blocked Turn.
+        const postCallEvidence = egressGuard?.callEvidence() ?? [];
+        const postCallUsage = egressUsageRows(postCallEvidence, egressPriceMicroUsdPerCall, egressCostCurrency);
+        await insertUsageRecords(
+          tx,
+          [...screeningUsage, ...postCallUsage].map((entry) => ({
+            organizationId,
+            sessionId,
+            questionId: question.id,
+            employeeId: session.employeeId ?? null,
+            turnId: null,
+            attemptId: null,
+            activity: entry.activity,
+            modelId: entry.modelId,
+            tokens: entry.tokens,
+            cost: entry.cost,
+            durationMs: entry.durationMs,
+            createdAt: now,
+          })),
+        );
         await appendSessionEvents(tx, {
           organizationId,
           sessionId,
           actor: sessionActor(currentSession),
           createdAt: now,
-          events: verdictEvents,
+          events: [
+            ...verdictEvents,
+            ...(egressGuard?.verdicts() ?? []).map((verdict) => ({
+              kind: "guardrail_verdict" as const,
+              payload: screeningVerdictPayload(verdict),
+            })),
+            ...postCallUsage.map((entry) => ({
+              kind: "egress_call" as const,
+              payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
+            })),
+          ],
         });
         blocked.verdict = blocking;
         return;
@@ -1470,6 +1682,14 @@ export async function submitTurn(
           error: invocation.error,
         },
       }));
+      const egressCallEvents = egressUsage.map((entry) => ({
+        kind: "egress_call" as const,
+        payload: {
+          turnId: turnRow.id,
+          ...entry.call,
+          verdicts: egressVerdictSummary(entry.verdicts),
+        },
+      }));
       const toolEvents = toolCalls.flatMap((call) => [
         {
           kind: "tool_call" as const,
@@ -1542,6 +1762,7 @@ export async function submitTurn(
       const screeningEvents = [
         ...(screeningRun?.verdicts ?? []),
         ...toolScreeningVerdicts,
+        ...egressGuardVerdicts,
         ...(agentOutputVerdict !== null ? [agentOutputVerdict] : []),
       ].map((verdict) => ({
         kind: "guardrail_verdict" as const,
@@ -1564,7 +1785,7 @@ export async function submitTurn(
       }));
       await insertUsageRecords(
         tx,
-        [...agentUsage, ...screeningUsage].map((entry) => ({
+        [...agentUsage, ...screeningUsage, ...egressUsage].map((entry) => ({
           organizationId,
           sessionId,
           questionId: question.id,
@@ -1599,6 +1820,7 @@ export async function submitTurn(
           ...runEvents,
           ...toolEvents,
           ...skillEvents,
+          ...egressCallEvents,
           ...artifactEvents,
           ...budgetWarning,
         ],

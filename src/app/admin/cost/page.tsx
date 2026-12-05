@@ -56,12 +56,13 @@ export default async function CostPage() {
                   <td className="num text-right text-[12px] text-graphite">{row.tokens.toLocaleString("en-US")}</td>
                   {USAGE_ACTIVITIES.map((activity) => (
                     <td key={activity} className="num text-right text-[11.5px] text-muted">
-                      {row.activities[activity].tokens === 0
+                      {row.activities[activity].tokens === 0 && row.activities[activity].cost === 0
                         ? "—"
-                        : `${row.activities[activity].tokens.toLocaleString("en-US")} · ${formatCost(
-                            row.activities[activity].cost,
-                            report.currency,
-                          )}`}
+                        : `${
+                            row.activities[activity].tokens > 0
+                              ? `${row.activities[activity].tokens.toLocaleString("en-US")} · `
+                              : ""
+                          }${formatCost(row.activities[activity].cost, report.currency)}`}
                     </td>
                   ))}
                   <td className="num text-right text-[12px] font-medium text-ink">
@@ -80,7 +81,7 @@ export default async function CostPage() {
     <div>
       <PageHeader
         title="Usage and cost"
-        subtitle="Read-only tokens and cost from recorded usage, by Question, Function, employee and day. Reporting only: no caps, alerts or gateway."
+        subtitle="Read-only tokens and cost from recorded usage, by Question, Function, employee and day, split by Agent, judge, screening, extraction and network egress. Reporting only: no caps, alerts or gateway."
         meta={
           <>
             <Stamp tone="neutral">{report.currency}</Stamp>

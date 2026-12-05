@@ -16,16 +16,21 @@ import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import type { ModelPricing } from "./provider/catalog";
 import type { ProviderReportedCost, TokenUsage } from "./types";
 
-/** Where a model call's tokens came from. */
-export type UsageActivity = "agent" | "judge" | "screening" | "extraction";
+/**
+ * Where a usage event came from. `egress` is the governed network activity
+ * (ADR-0037, #54): one row per external search/fetch call, zero tokens and the
+ * configured per-call price.
+ */
+export type UsageActivity = "agent" | "judge" | "screening" | "extraction" | "egress";
 
-export const USAGE_ACTIVITIES: UsageActivity[] = ["agent", "judge", "screening", "extraction"];
+export const USAGE_ACTIVITIES: UsageActivity[] = ["agent", "judge", "screening", "extraction", "egress"];
 
 export const USAGE_ACTIVITY_LABELS: Record<UsageActivity, string> = {
   agent: "Agent Under Test",
   judge: "Judge",
   screening: "Screening",
   extraction: "Extraction",
+  egress: "Network egress",
 };
 
 /** The catalog price in force at the moment a usage event was recorded. */
@@ -65,6 +70,15 @@ export function judgeUsageModelId(): string {
     return findCatalogModel(resolveProviderCatalog(), configured)?.id ?? configured;
   } catch {
     return configured;
+  }
+}
+
+/** The deployment's reporting currency (the first catalog Model's currency, else USD). */
+export function catalogCostCurrency(): string {
+  try {
+    return resolveProviderCatalog().models[0]?.pricing.currency ?? "USD";
+  } catch {
+    return "USD";
   }
 }
 
@@ -109,6 +123,24 @@ export function computeCostSnapshot(args: {
     amount: roundCost(amount),
     source: "pricing",
     pricing,
+    providerReported: null,
+  };
+}
+
+/**
+ * The immutable cost snapshot for one governed network call (ADR-0037, #54).
+ * There is no catalog token price for a search API, so the deployment's
+ * configured per-call price is the price in force, denominated in the deployment's
+ * catalog cost currency (USD by default); 0 means unpriced while the call is still
+ * counted. Storing it on the usage row means a later
+ * price change never rewrites history.
+ */
+export function computeEgressCostSnapshot(priceMicroUsdPerCall: number, currency = "USD"): CostSnapshot {
+  return {
+    currency,
+    amount: roundCost(Math.max(0, priceMicroUsdPerCall) / 1_000_000),
+    source: "pricing",
+    pricing: null,
     providerReported: null,
   };
 }
@@ -276,6 +308,7 @@ export function aggregateCostReport(facts: readonly UsageRecordFact[], currency:
     "Read-only reporting: there are no budget caps, threshold alerts or gateway enforcement.",
     "Cost uses provider-reported cost when available, else the catalog price in force when the usage was recorded; price changes never rewrite history.",
     "Preview Sessions are excluded from every total.",
+    "Network egress calls carry zero tokens and the deployment's configured per-call price in force when the call was recorded.",
   ];
   if (otherCurrencyRecords > 0) {
     notes.push(

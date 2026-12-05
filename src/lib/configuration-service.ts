@@ -35,7 +35,9 @@ import {
   screenMaterialItems,
   type ScreeningClassifier,
 } from "./screening";
+import { deriveEgressScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
+import { DEFAULT_EGRESS_POLICY } from "./types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -77,18 +79,26 @@ export interface SaveConfigurationOptions {
  * policy can reference it; a save that names an unknown Model is refused instead
  * of failing closed on the first Turn.
  */
-function assertScreeningModelDeclared(configuration: QuestionConfigurationDocument | null): void {
-  const modelId = configuration?.screening.modelId ?? null;
+function assertPolicyModelDeclared(modelId: string | null, label: string): void {
   if (modelId === null) return;
   const catalog = resolveProviderCatalog();
   if (findCatalogModel(catalog, modelId) === null) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
-      `Screening Model "${modelId}" is not declared in the provider catalog (${catalog.models
+      `${label} Model "${modelId}" is not declared in the provider catalog (${catalog.models
         .map((model) => model.id)
         .join(", ")}).`,
     );
   }
+}
+
+function assertScreeningModelDeclared(configuration: QuestionConfigurationDocument | null): void {
+  assertPolicyModelDeclared(configuration?.screening.modelId ?? null, "Screening");
+}
+
+/** The egress relevance Model must be declared before a policy can reference it (#54). */
+function assertEgressModelDeclared(configuration: QuestionConfigurationDocument | null): void {
+  assertPolicyModelDeclared(configuration?.egress.modelId ?? null, "Egress relevance");
 }
 
 /**
@@ -134,6 +144,8 @@ export function configurationFromDeveloperMaterial(
     // Conversation's recorded replay must stay byte-identical, so screening is
     // pinned off in the migrated configuration (ADR-0033).
     screening: { ...material.screening },
+    // The egress relevance policy is opt-in (#54); a migrated Question starts off.
+    egress: { ...DEFAULT_EGRESS_POLICY },
     materials: type === "conversation" ? conversationMaterials(question.materials, material) : [],
     testCases:
       type === "open_ended"
@@ -180,7 +192,23 @@ export async function saveQuestionConfiguration(
 ): Promise<QuestionRecord> {
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
-  const configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  // The relevance scope defaults to the Question statement + Materials; the Admin
+  // can edit the derived text, and an empty scope on an enabled policy is filled
+  // here so the classifier always receives a real statement (#54).
+  if (configuration && configuration.egress.enabled && configuration.egress.scope.trim() === "") {
+    const assetIds = configuration.materials
+      .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+      .map((item) => item.assetId as number);
+    const assets = await getQuestionAssetsByIds(organizationId, existing.id, assetIds);
+    configuration = {
+      ...configuration,
+      egress: {
+        ...configuration.egress,
+        scope: deriveEgressScope(input.shell.statement ?? existing.statement, configuration.materials, assets),
+      },
+    };
+  }
   const skillError = skillWhitelistError(input.shell.capabilities?.skills ?? []);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
@@ -190,6 +218,7 @@ export async function saveQuestionConfiguration(
     );
   }
   assertScreeningModelDeclared(configuration);
+  assertEgressModelDeclared(configuration);
   // Material Items are screened when an operator saves them (ADR-0033): hostile
   // content cannot be planted through authoring by accident, and an unavailable
   // classifier refuses the save rather than storing unexamined content.
@@ -265,6 +294,7 @@ export async function rollbackQuestionConfiguration(
   // A restored snapshot may predate a catalog change; refuse a screening Model
   // the deployment no longer declares instead of failing closed on the next Turn.
   assertScreeningModelDeclared(configuration);
+  assertEgressModelDeclared(configuration);
   try {
     const restored = await updateQuestion(
       organizationId,
@@ -334,8 +364,10 @@ export interface ConfigurationWorkbench {
     availableSkills: SkillSummary[];
     /** Whether Skill whitelisting and execution are enabled for this deployment. */
     skillExecutionEnabled: boolean;
-    /** The read-only catalog Models the screening classifier may select (ADR-0033). */
-    screeningModels: string[];
+    /** The read-only catalog Models the screening and egress classifiers may select. */
+    classifierModels: string[];
+    /** The derived starting statement of the task's source material (#54). */
+    egressDefaultScope: string;
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
@@ -408,7 +440,12 @@ export async function buildConfigurationWorkbench(
       fileCapabilitiesEnabled: isFileCapabilitiesEnabled(),
       availableSkills: listSkills(),
       skillExecutionEnabled: isSkillExecutionEnabled(),
-      screeningModels: resolveProviderCatalog().models.map((model) => model.id),
+      classifierModels: resolveProviderCatalog().models.map((model) => model.id),
+      egressDefaultScope: deriveEgressScope(
+        question.statement,
+        question.configuration?.materials ?? [],
+        question.materialAssets,
+      ),
       desiredAnswer: question.desiredAnswer,
       timeLimitSeconds: question.timeLimitSeconds,
       nRuns: question.nRuns,

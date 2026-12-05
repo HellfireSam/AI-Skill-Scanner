@@ -11,6 +11,7 @@ import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
   clampMaxAttempts,
+  DEFAULT_EGRESS_POLICY,
   DEFAULT_SCREENING_POLICY,
   DIMENSION_LABELS,
   EMPTY_WEIGHTS,
@@ -135,6 +136,21 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
     String(configuration?.screening.threshold ?? DEFAULT_SCREENING_POLICY.threshold),
   );
   const [screeningModelId, setScreeningModelId] = useState(configuration?.screening.modelId ?? "");
+  // Advisory egress relevance policy (ADR-0037, #54): also excluded from the
+  // configuration hash; the scope starts from the derived statement of the task's
+  // source material and the Admin can edit it.
+  const [egressEnabled, setEgressEnabled] = useState(configuration?.egress.enabled ?? false);
+  const [egressScope, setEgressScope] = useState(
+    // `""` is a real value (a policy saved with a blank scope), so fall back to the
+    // derived statement rather than showing an empty box the Admin never sees.
+    configuration?.egress.scope && configuration.egress.scope.trim() !== ""
+      ? configuration.egress.scope
+      : question.egressDefaultScope,
+  );
+  const [egressThreshold, setEgressThreshold] = useState(
+    String(configuration?.egress.threshold ?? DEFAULT_EGRESS_POLICY.threshold),
+  );
+  const [egressModelId, setEgressModelId] = useState(configuration?.egress.modelId ?? "");
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
       key: field.key,
@@ -346,6 +362,15 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
               modelId: screeningModelId === "" ? null : screeningModelId,
             }
           : { ...DEFAULT_SCREENING_POLICY },
+      egress:
+        type === "conversation"
+          ? {
+              enabled: egressEnabled,
+              scope: egressScope,
+              threshold: Math.min(1, Math.max(0.05, Number(egressThreshold) || DEFAULT_EGRESS_POLICY.threshold)),
+              modelId: egressModelId === "" ? null : egressModelId,
+            }
+          : { ...DEFAULT_EGRESS_POLICY },
       materials: type === "conversation" ? materialItems : [],
       testCases:
         type === "open_ended"
@@ -1128,7 +1153,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
                   onChange={(event) => setScreeningModelId(event.target.value)}
                 >
                   <option value="">Follow the Harness Profile&apos;s Model</option>
-                  {question.screeningModels.map((model) => (
+                  {question.classifierModels.map((model) => (
                     <option key={model} value={model}>
                       {model}
                     </option>
@@ -1138,6 +1163,107 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
                   The classifier is one short catalog-Model call per screened source, attributed to the screening
                   activity in the cost report. Material Items are screened when this configuration is saved.
                 </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {currentTab === "question" && type === "conversation" ? (
+        <section className="plate scroll-mt-20" id="egress-relevance">
+          <div className="plate-head">
+            <SectionHeading
+              figure="Form 03c"
+              title="Network egress relevance"
+              subtitle="Advisory judgement of whether web sources an Agent retrieves are on-task. Recorded and shown to the examinee; it can never block a source or a Turn. Excluded from the validation hash."
+            />
+            <Stamp tone={egressEnabled ? "pending" : "neutral"}>
+              {egressEnabled
+                ? `warn below ${Math.round((Number(egressThreshold) || 0) * 100)}%`
+                : "off"}
+            </Stamp>
+          </div>
+          <div className="plate-body space-y-4">
+            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
+              <input
+                type="checkbox"
+                className="checkbox mt-0.5"
+                checked={egressEnabled}
+                onChange={(event) => setEgressEnabled(event.target.checked)}
+              />
+              <span>
+                <span className="block text-[12.5px] font-medium text-graphite">Flag off-task web sources</span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                  One relevance call per search batch and per fetched page, against the source-material statement
+                  below. A low score records a neutral warning for the examinee and in the evidence; an unavailable
+                  classifier records an unavailable warning. Nothing is blocked or retried.
+                </span>
+              </span>
+            </label>
+            <div>
+              <label className="label" htmlFor="egress-scope">
+                Task source-material statement
+              </label>
+              <textarea
+                id="egress-scope"
+                className="textarea"
+                rows={3}
+                value={egressScope}
+                disabled={!egressEnabled}
+                onChange={(event) => setEgressScope(event.target.value)}
+              />
+              <p className="hint">
+                Starts from the Question statement and the Material Items; edit it to name the sources this task is
+                about. Leave it empty to skip the relevance judgement.
+              </p>
+              {egressScope.trim() !== question.egressDefaultScope.trim() ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost mt-1"
+                  disabled={!egressEnabled}
+                  onClick={() => setEgressScope(question.egressDefaultScope)}
+                >
+                  Reset to derived default
+                </button>
+              ) : null}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="egress-threshold">
+                  On-task threshold
+                </label>
+                <input
+                  id="egress-threshold"
+                  className="input"
+                  type="number"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={egressThreshold}
+                  disabled={!egressEnabled}
+                  onChange={(event) => setEgressThreshold(event.target.value)}
+                />
+                <p className="hint">A source scored below this is flagged as possibly off-task.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="egress-model">
+                  Relevance Model
+                </label>
+                <select
+                  id="egress-model"
+                  className="select"
+                  value={egressModelId}
+                  disabled={!egressEnabled}
+                  onChange={(event) => setEgressModelId(event.target.value)}
+                >
+                  <option value="">Follow the Harness Profile&apos;s Model</option>
+                  {question.classifierModels.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+                <p className="hint">One short catalog-Model call per source, attributed to the screening activity.</p>
               </div>
             </div>
           </div>

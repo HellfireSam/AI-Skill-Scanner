@@ -42,6 +42,24 @@ export {
   resolveScreeningModelId,
 } from "./classifier";
 export { advisorySubmissionVerdicts, paddingSignal, similarityScore, submissionTextHash } from "./duplicate";
+export {
+  EGRESS_GUARDRAIL_TEXT_CHARS,
+  createGuardedEgressPort,
+  type CreateGuardedEgressPortOptions,
+  type EgressCallEvidence,
+  type GuardedEgressPort,
+} from "./egress-guard";
+export {
+  EGRESS_RELEVANCE_PROMPT,
+  RelevanceUnavailableError,
+  createCatalogRelevanceClassifier,
+  createFixtureRelevanceClassifier,
+  defaultRelevanceClassifier,
+  parseRelevanceOutput,
+  resolveEgressModelId,
+  type RelevanceClassifier,
+  type RelevanceResult,
+} from "./relevance";
 
 function categoryLabels(categories: ScreeningCategoryConfidence[]): string {
   return categories

@@ -173,6 +173,13 @@ export const questions = pgTable(
      * execution certificate. A Session snapshots the policy at start.
      */
     screeningPolicy: text("screening_policy"),
+    /**
+     * Egress relevance policy (ADR-0037, ticket #54): JSON {enabled, scope,
+     * threshold, modelId}. Stored on the Question row like the Screening Policy,
+     * excluded from the configuration/material hashes, snapshotted at Session
+     * start.
+     */
+    egressPolicy: text("egress_policy"),
     configHash: text("config_hash").notNull().default(""),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
@@ -707,7 +714,7 @@ export const usageRecords = pgTable(
   (table) => [
     check(
       "usage_records_activity_check",
-      sql`${table.activity} in ('agent', 'judge', 'screening', 'extraction')`,
+      sql`${table.activity} in ('agent', 'judge', 'screening', 'extraction', 'egress')`,
     ),
     check("usage_records_cost_source_check", sql`${table.costSource} in ('provider', 'pricing')`),
     index("idx_usage_records_organization").on(table.organizationId),

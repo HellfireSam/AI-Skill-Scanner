@@ -32,7 +32,15 @@ import {
   updateSubmission,
 } from "../src/lib/engine";
 import type { AgentRunner, ConversationAgentRunner, JudgeDispatcher } from "../src/lib/engine";
-import { aggregateCostReport, computeCostSnapshot, judgeUsageModelId, sumUsageTotals, type UsageRecordFact } from "../src/lib/cost";
+import {
+  USAGE_ACTIVITIES,
+  USAGE_ACTIVITY_LABELS,
+  aggregateCostReport,
+  computeCostSnapshot,
+  judgeUsageModelId,
+  sumUsageTotals,
+  type UsageRecordFact,
+} from "../src/lib/cost";
 import { buildCostReport, formatCost } from "../src/lib/cost-report";
 import { countAttemptsForEmployee, getQuestionByKey, listEmployees, listUsageRecords, updateQuestion } from "../src/lib/repository";
 import { resetProviderCatalogCache, resolveProviderCatalog } from "../src/lib/provider/catalog";
@@ -233,6 +241,9 @@ async function main(): Promise<void> {
   equal(report.totals.activities.judge.tokens, 500, "the activity split reports judge tokens");
   equal(report.totals.activities.screening.tokens, 100, "the activity split reports screening tokens");
   equal(report.totals.activities.extraction.tokens, 0, "the extraction activity exists and is zero for local extraction");
+  assert(USAGE_ACTIVITIES.includes("egress"), "the activity set includes governed network egress");
+  equal(USAGE_ACTIVITY_LABELS.egress, "Network egress", "the egress activity has an operator-facing label");
+  equal(report.totals.activities.egress.tokens, 0, "the egress activity exists and is zero-token");
   assert(
     report.notes.some((note) => /no budget caps/i.test(note)),
     "the report states that it is reporting-only with no caps",

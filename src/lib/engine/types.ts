@@ -81,6 +81,7 @@ export type EventKind =
   | "tool_call"
   | "tool_result"
   | "artifact_created"
+  | "egress_call"
   | "usage"
   | "guardrail_verdict"
   | "branch_created"
