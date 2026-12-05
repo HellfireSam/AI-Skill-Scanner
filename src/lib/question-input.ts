@@ -10,6 +10,7 @@ import {
   type FieldKind,
   type QuestionCapabilities,
   type QuestionType,
+  type RubricElicitation,
   type RubricField,
 } from "./types";
 import { validateWeights } from "./scoring";
@@ -24,6 +25,10 @@ export interface ParsedField {
   target: number;
   weight: number;
   dimension: FieldDimension;
+  /** Conversation instrument only (ADR-0036); null for Open-Ended fields. */
+  elicitation: RubricElicitation | null;
+  /** The field's provenance; null when the author left it blank. */
+  sourceRef: string | null;
 }
 
 export interface ParsedOption {
@@ -70,9 +75,15 @@ function isFieldDimension(value: unknown): value is FieldDimension {
   return value === "output" || value === "prompt";
 }
 
+function isFieldElicitation(value: unknown): value is RubricElicitation {
+  return value === "required" || value === "conditional";
+}
+
 function parseFields(raw: unknown, type: QuestionType): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
-  // Conversation has no scoring rubric in the pilot; Multiple Choice has none by design.
-  if (type === "multiple_choice" || type === "conversation") return { ok: true, value: [] };
+  // Multiple Choice is scored by an answer key and has no rubric fields. Open-Ended
+  // and Conversation both author rubric fields; Conversation adds the two
+  // instrument columns (ADR-0036, #59).
+  if (type === "multiple_choice") return { ok: true, value: [] };
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) return { ok: false, error: "fields must be an array." };
   const usedKeys = new Set<string>();
@@ -96,9 +107,22 @@ function parseFields(raw: unknown, type: QuestionType): { ok: true; value: Parse
     if (target < 0) return { ok: false, error: `fields[${index}].target cannot be negative.` };
     const weight = asNumber(row.weight) ?? 1;
     if (weight <= 0) return { ok: false, error: `fields[${index}].weight must be greater than zero.` };
-    if (row.kind === "boolean" && row.dimension === "output") {
-      // Output booleans are supported (e.g. format compliance).
+    // Elicitation is a Conversation authoring property only. Open-Ended fields
+    // leave it null so their stored hashes stay exactly as they were.
+    let elicitation: RubricElicitation | null = null;
+    if (type === "conversation") {
+      if (row.elicitation !== undefined && row.elicitation !== null && row.elicitation !== "") {
+        if (!isFieldElicitation(row.elicitation)) {
+          return { ok: false, error: `fields[${index}].elicitation must be required or conditional.` };
+        }
+        elicitation = row.elicitation;
+      } else {
+        // The default catalogue enables required fields; an omitted value is
+        // required rather than silently conditional.
+        elicitation = "required";
+      }
     }
+    const sourceRef = asTrimmed(row.sourceRef);
     fields.push({
       key,
       label,
@@ -107,6 +131,8 @@ function parseFields(raw: unknown, type: QuestionType): { ok: true; value: Parse
       target,
       weight,
       dimension: row.dimension,
+      elicitation,
+      sourceRef: sourceRef && sourceRef !== "" ? sourceRef : null,
     });
   }
   return { ok: true, value: fields };
@@ -139,6 +165,8 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
     target: field.target,
     weight: field.weight,
     dimension: field.dimension,
+    elicitation: field.elicitation ?? null,
+    sourceRef: field.sourceRef ?? null,
   }));
 }
 

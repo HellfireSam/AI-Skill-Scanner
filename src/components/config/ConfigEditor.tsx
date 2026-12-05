@@ -14,7 +14,6 @@ import {
   DEFAULT_EGRESS_POLICY,
   DEFAULT_SCREENING_POLICY,
   DIMENSION_LABELS,
-  EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
   SCREENING_ACTIONS,
@@ -29,9 +28,10 @@ import {
   type QuestionAssetRecord,
   type QuestionCapabilities,
   type QuestionType,
+  type RubricElicitation,
   type ScreeningAction,
 } from "@/lib/types";
-import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
+import { HARNESS_LIMIT_DEFAULTS, RUBRIC_ELICITATION_LABELS } from "@/lib/types";
 import {
   conversationTemplateContract,
   conversationTemplateError,
@@ -52,6 +52,10 @@ interface EditableField {
   target: number;
   weight: number;
   dimension: FieldDimension;
+  /** Conversation instrument only (ADR-0036): required or conditional. */
+  elicitation: RubricElicitation;
+  /** The field's provenance; blank when the author has none to record. */
+  sourceRef: string;
 }
 
 interface EditableOption {
@@ -79,6 +83,9 @@ interface Props {
   approvedModels: string[];
   /** Recorded Attempt count, so the action bar's lifecycle overflow can warn. */
   attempts: number;
+  /** The enabled default Conversation instrument (ADR-0036, #59), used on a type change. */
+  defaultConversationFields: EditableField[];
+  defaultConversationWeights: DimensionWeights;
 }
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
@@ -95,7 +102,14 @@ function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
 }
 
-export function ConfigEditor({ workbench, functions, approvedModels, attempts }: Props) {
+export function ConfigEditor({
+  workbench,
+  functions,
+  approvedModels,
+  attempts,
+  defaultConversationFields,
+  defaultConversationWeights,
+}: Props) {
   const router = useRouter();
   const question = workbench.question;
   const configuration = question.configuration;
@@ -160,6 +174,8 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
+      elicitation: field.elicitation ?? "required",
+      sourceRef: field.sourceRef ?? "",
     })),
   );
   const [options, setOptions] = useState<EditableOption[]>(
@@ -246,7 +262,9 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
   const correctCount = options.filter((option) => option.isCorrect).length;
   const tabs: { id: WorkbenchTab; label: string }[] = [
     { id: "question", label: "Question" },
-    ...(type === "conversation" ? [] : [{ id: "assessment" as const, label: "Assessment" }]),
+    // Scoring serves every Question Type (ADR-0036, #59); it holds the dimension
+    // weights and, for Open-Ended and Conversation, the rubric fields.
+    { id: "assessment", label: "Scoring" },
     ...(type === "multiple_choice" ? [] : [{ id: "agent" as const, label: "Agent" }]),
     ...(type === "multiple_choice" ? [] : [{ id: "validation" as const, label: "Validation" }]),
   ];
@@ -270,13 +288,22 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
     setType(next);
     setWeights(defaultWeights(next));
     if (next === "open_ended" && fields.length === 0) {
-      setFields(defaultPromptFields().map((field) => ({ ...field })));
+      setFields(
+        defaultPromptFields().map((field) => ({
+          ...field,
+          elicitation: "required",
+          sourceRef: "",
+        })),
+      );
     }
     if (next === "multiple_choice" && options.length < 2) {
       setOptions(emptyOptions());
     }
     if (next === "conversation") {
-      setFields([]);
+      // A new Conversation instrument starts from the catalogue's enabled default
+      // (ADR-0036, #59): the 13 required fields, editable in the Scoring tab.
+      setFields(defaultConversationFields.map((field) => ({ ...field })));
+      setWeights({ ...defaultConversationWeights });
     }
     if (next === "conversation" && !capabilities.branching) {
       setCapabilities((current) => ({ ...current, branching: true }));
@@ -297,6 +324,8 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         target: dimension === "prompt" ? 1 : 0,
         weight: 1,
         dimension,
+        elicitation: "required",
+        sourceRef: "",
       },
     ]);
   };
@@ -406,7 +435,7 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
       Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
     ),
     fields:
-      type === "open_ended"
+      type === "open_ended" || type === "conversation"
         ? fields.map((field) => ({
             key: field.key,
             label: field.label,
@@ -415,6 +444,10 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
             target: Number(field.target) || 0,
             weight: Number(field.weight) || 1,
             dimension: field.dimension,
+            // The instrument authoring columns are Conversation-only; an
+            // Open-Ended field keeps them null so its fingerprint is unchanged.
+            elicitation: type === "conversation" ? field.elicitation : null,
+            sourceRef: type === "conversation" && field.sourceRef.trim() !== "" ? field.sourceRef.trim() : null,
           }))
         : [],
     options:
@@ -790,13 +823,17 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
         <span className="group-label">Rubric</span>
         <span className="group-rule" />
       </div>
-      {currentTab === "assessment" && type === "open_ended" ? (
+      {currentTab === "assessment" && (type === "open_ended" || type === "conversation") ? (
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
             <SectionHeading
               figure="Form 03"
               title="Rubric fields"
-              subtitle="Output fields must be supported by the pipeline; prompt elements are judged generically."
+              subtitle={
+                type === "conversation"
+                  ? "The Conversation instrument (ADR-0036): a required field must be occasioned by every task; a conditional field is opt-in and skipped when not elicited."
+                  : "Output fields must be supported by the pipeline; prompt elements are judged generically."
+              }
             />
             <div className="flex gap-2">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("output")}>
@@ -809,7 +846,11 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
           </div>
           <div className="space-y-2 p-4 sm:p-5">
             {fields.length === 0 ? (
-              <p className="text-[12px] text-muted">No rubric fields yet. Add one to start scoring.</p>
+              <p className="text-[12px] text-muted">
+                {type === "conversation"
+                  ? "No rubric fields yet. Without fields the Question keeps the pilot's awaiting-assessment behaviour; adding one enables scoring."
+                  : "No rubric fields yet. Add one to start scoring."}
+              </p>
             ) : null}
             {fields.map((field, index) => (
               <div key={`${field.key ?? "new"}-${index}`} className="border border-rule bg-paper p-3">
@@ -891,6 +932,37 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts }:
                     </button>
                   </div>
                 </div>
+                {type === "conversation" ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-3">
+                      <label className="label">Elicitation</label>
+                      <select
+                        className="select"
+                        aria-label={`Rubric field ${index + 1} elicitation`}
+                        value={field.elicitation}
+                        onChange={(event) =>
+                          updateField(index, { elicitation: event.target.value as RubricElicitation })
+                        }
+                      >
+                        {Object.entries(RUBRIC_ELICITATION_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-9">
+                      <label className="label">Source reference</label>
+                      <input
+                        className="input"
+                        aria-label={`Rubric field ${index + 1} source reference`}
+                        placeholder="e.g. 4d-indicators@2025#9, case-specific, self-designed"
+                        value={field.sourceRef}
+                        onChange={(event) => updateField(index, { sourceRef: event.target.value })}
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

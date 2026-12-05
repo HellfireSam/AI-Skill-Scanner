@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
+import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
 import { NewQuestionForm } from "@/components/config/NewQuestionForm";
 import { PageHeader } from "@/components/ui";
 
@@ -28,6 +29,7 @@ export default async function NewQuestionPage() {
         functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         defaultOpenWeights={defaultWeights("open_ended")}
         defaultMcWeights={defaultWeights("multiple_choice")}
+        defaultConversationWeights={conversationInstrumentDefaults().dimensionWeights}
         defaultPromptFields={defaultPromptFields().map((field) => ({
           label: field.label,
           description: field.description,

@@ -226,11 +226,20 @@ export const rubricFields = pgTable(
     target: doublePrecision("target").notNull().default(0),
     weight: doublePrecision("weight").notNull().default(1),
     dimension: text("dimension").notNull(),
+    /**
+     * Conversation instrument authoring (ADR-0036, #59): `required` fields must
+     * be elicited by the Reference Conversation for the certificate to pass;
+     * `conditional` fields are opt-in. Null for legacy and Open-Ended fields.
+     */
+    elicitation: text("elicitation"),
+    /** The field's provenance, e.g. `4d-indicators@2025#9` or `case-specific`. */
+    sourceRef: text("source_ref"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [
     check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean')`),
     check("rubric_fields_dimension_check", sql`${table.dimension} in ('output', 'prompt')`),
+    check("rubric_fields_elicitation_check", sql`${table.elicitation} is null or ${table.elicitation} in ('required', 'conditional')`),
     uniqueIndex("rubric_fields_question_key_unique").on(table.questionId, table.key),
     index("idx_rubric_fields_question").on(table.questionId),
   ],

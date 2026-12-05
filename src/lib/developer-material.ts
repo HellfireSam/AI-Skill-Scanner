@@ -30,6 +30,7 @@ import type {
   HarnessModel,
   HarnessProfile,
   QuestionManifest,
+  RubricField,
 } from "./types";
 
 export interface MaterialScan {
@@ -354,6 +355,128 @@ export function loadCustomJudge(questionKey: string): { path: string; hash: stri
   const file = path.join(getQuestionsDir(), questionKey, "judge.py");
   if (!fs.existsSync(file)) return null;
   return { path: file, hash: sha256(fs.readFileSync(file, "utf8")) };
+}
+
+/**
+ * The default instrument catalogue for Conversation Questions (ADR-0036, #59):
+ * `data/instruments/conversation-default.json`, optionally overridden per
+ * Question by `questions/<key>/rubric.json`.
+ *
+ * The seed migrates the catalogue's enabled fields into `rubric_fields` and the
+ * configuration document; the runtime never reads the file to score, so editing
+ * it cannot silently change a live Question. The catalogue is data: wording,
+ * targets, weights, ordering and elicitation are tunable per Question.
+ */
+export interface ConversationRubricCatalogue {
+  instrumentVersion: string;
+  dimensionWeights: Record<string, number>;
+  fields: RubricField[];
+}
+
+const RUBRIC_ELICITATIONS = new Set(["required", "conditional"]);
+const RUBRIC_KINDS = new Set(["count_at_least", "count_at_most", "boolean"]);
+const RUBRIC_DIMENSIONS = new Set(["output", "prompt"]);
+
+function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`rubric.json is not valid JSON (${(error as Error).message}).`);
+  }
+  if (!parsed || typeof parsed !== "object") throw new Error("rubric.json must be an object.");
+  const record = parsed as Record<string, unknown>;
+  const instrumentVersion = stringField(record.instrumentVersion, "rubric.instrumentVersion");
+  const weightsRaw = record.dimensionWeights;
+  if (!weightsRaw || typeof weightsRaw !== "object") {
+    throw new Error('rubric: "dimensionWeights" must be an object.');
+  }
+  const dimensionWeights: Record<string, number> = {};
+  for (const [dimension, value] of Object.entries(weightsRaw as Record<string, unknown>)) {
+    if (!RUBRIC_DIMENSIONS.has(dimension) && dimension !== "token_efficiency" && dimension !== "time_spent" && dimension !== "execution_time") {
+      throw new Error(`rubric.dimensionWeights.${dimension} is not a Scoring Dimension.`);
+    }
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw new Error(`rubric.dimensionWeights.${dimension} must be a non-negative number.`);
+    }
+    dimensionWeights[dimension] = value;
+  }
+  if (!Array.isArray(record.fields) || record.fields.length === 0) {
+    throw new Error('rubric: "fields" must be a non-empty array.');
+  }
+  const keys = new Set<string>();
+  const fields: RubricField[] = record.fields.map((entry, index) => {
+    if (!entry || typeof entry !== "object") throw new Error(`rubric.fields[${index}] must be an object.`);
+    const row = entry as Record<string, unknown>;
+    const key = stringField(row.key, `rubric.fields[${index}].key`).trim();
+    if (!/^[a-z0-9_]+$/.test(key)) throw new Error(`rubric.fields[${index}].key must be lowercase snake_case.`);
+    if (keys.has(key)) throw new Error(`rubric.fields[${index}].key "${key}" is duplicated.`);
+    keys.add(key);
+    if (typeof row.kind !== "string" || !RUBRIC_KINDS.has(row.kind)) {
+      throw new Error(`rubric.fields[${index}].kind must be boolean, count_at_least or count_at_most.`);
+    }
+    if (typeof row.dimension !== "string" || !RUBRIC_DIMENSIONS.has(row.dimension)) {
+      throw new Error(`rubric.fields[${index}].dimension must be output or prompt.`);
+    }
+    const elicitation = row.elicitation;
+    if (typeof elicitation !== "string" || !RUBRIC_ELICITATIONS.has(elicitation)) {
+      throw new Error(`rubric.fields[${index}].elicitation must be required or conditional.`);
+    }
+    if (typeof row.target !== "number" || !Number.isFinite(row.target) || row.target < 0) {
+      throw new Error(`rubric.fields[${index}].target must be a non-negative number.`);
+    }
+    if (typeof row.weight !== "number" || !Number.isFinite(row.weight) || row.weight <= 0) {
+      throw new Error(`rubric.fields[${index}].weight must be a positive number.`);
+    }
+    if (row.sortOrder !== undefined && (typeof row.sortOrder !== "number" || !Number.isFinite(row.sortOrder))) {
+      throw new Error(`rubric.fields[${index}].sortOrder must be a number.`);
+    }
+    return {
+      key,
+      label: stringField(row.label, `rubric.fields[${index}].label`).trim(),
+      description: stringField(row.description, `rubric.fields[${index}].description`).trim(),
+      kind: row.kind as RubricField["kind"],
+      target: row.target,
+      weight: row.weight,
+      dimension: row.dimension as RubricField["dimension"],
+      elicitation: elicitation as RubricField["elicitation"],
+      sourceRef: typeof row.sourceRef === "string" && row.sourceRef.trim() !== "" ? row.sourceRef.trim() : null,
+      sortOrder: typeof row.sortOrder === "number" ? row.sortOrder : index * 10,
+    };
+  });
+  return { instrumentVersion, dimensionWeights, fields };
+}
+
+/** Reads a Question's optional data-only instrument catalogue; null when absent. */
+export function loadConversationRubricCatalogue(
+  questionKey: string,
+  questionsDir: string = getQuestionsDir(),
+): ConversationRubricCatalogue | null {
+  const file = path.join(questionsDir, questionKey, "rubric.json");
+  if (!fs.existsSync(file)) return null;
+  return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
+}
+
+/** The committed default instrument catalogue (`data/instruments/`), parsed and validated. */
+export function loadDefaultConversationRubricCatalogue(): ConversationRubricCatalogue {
+  const file = path.join(process.cwd(), "data", "instruments", "conversation-default.json");
+  if (!fs.existsSync(file)) {
+    throw new Error("The default Conversation instrument (data/instruments/conversation-default.json) is missing.");
+  }
+  return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
+}
+
+/**
+ * The catalogue's enabled default: the `required` fields. The conditional fields
+ * are explicit Admin opt-in and are not seeded; adding one is a configuration
+ * edit, not a code change.
+ */
+export function defaultEnabledInstrumentFields(
+  catalogue: ConversationRubricCatalogue,
+): RubricField[] {
+  return catalogue.fields
+    .filter((field) => field.elicitation === "required")
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export function listQuestionKeys(): string[] {

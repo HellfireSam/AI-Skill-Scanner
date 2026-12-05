@@ -4,6 +4,7 @@ import { countAttempts, listFunctions } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
+import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
 import { shortHash } from "@/lib/hash";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ConfigurationHistory } from "@/components/config/ConfigurationHistory";
@@ -15,10 +16,10 @@ export const dynamic = "force-dynamic";
 /**
  * The per-Question config workbench (ADR-0027 Phase 3).
  *
- * Four type-filtered tabs — Question, Assessment, Agent, Validation — under one
- * action bar, with the execution certificate fixed in the aside. The page is an
- * operator surface: the deployment flag is checked before the Admin role, so a
- * customer-Organization Admin can never inherit the instrument console.
+ * Four tabs — Question, Scoring, Agent, Validation — under one action bar, with
+ * the execution certificate fixed in the aside. The page is an operator surface:
+ * the deployment flag is checked before the Admin role, so a customer-
+ * Organization Admin can never inherit the instrument console.
  */
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   if (!isOperatorConsoleEnabled()) notFound();
@@ -35,6 +36,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const structuralReason = structuralOk ? "" : readiness.reason;
   const currentVersion = workbench.versions.find((version) => version.current) ?? null;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
+  const conversationDefaults = conversationInstrumentDefaults();
 
   return (
     <div>
@@ -86,6 +88,17 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
             functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
             approvedModels={approvedAgentModels()}
             attempts={attempts}
+            defaultConversationFields={conversationDefaults.fields.map((field) => ({
+              label: field.label,
+              description: field.description,
+              kind: field.kind,
+              target: field.target,
+              weight: field.weight,
+              dimension: field.dimension,
+              elicitation: field.elicitation ?? "required",
+              sourceRef: field.sourceRef ?? "",
+            }))}
+            defaultConversationWeights={conversationDefaults.dimensionWeights}
           />
         </div>
 

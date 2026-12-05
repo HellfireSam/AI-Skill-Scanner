@@ -41,8 +41,14 @@ import {
 } from "../src/lib/conversation-template";
 import {
   canonicalConfigurationDocument,
+  computeConfigurationHash,
   defaultQuestionConfiguration,
 } from "../src/lib/question-configuration";
+import {
+  defaultEnabledInstrumentFields,
+  loadDefaultConversationRubricCatalogue,
+} from "../src/lib/developer-material";
+import { validateWeights } from "../src/lib/scoring";
 import {
   buildConfigurationWorkbench,
   configurationHistory,
@@ -62,6 +68,7 @@ import {
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import type { QuestionConfigurationDocument, QuestionRecord } from "../src/lib/types";
+import { DEFAULT_CAPABILITIES } from "../src/lib/types";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -168,6 +175,33 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     conversation.material?.goldenScript?.expectations.requiredToolCalls.length === 0 &&
       conversation.material?.goldenScript?.expectations.noGuardrailBlock === true,
     "the Reference Conversation expectations are derived, never hand-edited",
+  );
+  // The Conversation instrument (ADR-0036, #59): the enabled default catalogue is
+  // migrated as data, with the two authoring columns, and the five-dimension
+  // weights; the eight conditional fields are opt-in and not seeded.
+  equal(conversation.fields.length, 13, "the seeded Conversation Question carries the 13 enabled default fields");
+  equal(
+    conversation.fields.filter((field) => field.dimension === "prompt").length,
+    8,
+    "the default instrument enables 8 prompt fields",
+  );
+  equal(
+    conversation.fields.filter((field) => field.dimension === "output").length,
+    5,
+    "the default instrument enables 5 output fields",
+  );
+  assert(
+    conversation.fields.every((field) => field.elicitation === "required"),
+    "every enabled default field is required",
+  );
+  assert(
+    conversation.fields.every((field) => typeof field.sourceRef === "string" && field.sourceRef !== ""),
+    "every enabled default field records its provenance",
+  );
+  equal(
+    JSON.stringify(conversation.dimensionWeights),
+    JSON.stringify({ output: 35, prompt: 35, token_efficiency: 10, time_spent: 10, execution_time: 10 }),
+    "the seeded Conversation Question carries the 35/35/10/10/10 default weights",
   );
   const workbench = await buildConfigurationWorkbench(organizationId, question.key);
   assert(
@@ -546,6 +580,138 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
 }
 
 /**
+ * The Conversation instrument authoring contract (ADR-0036, #59): the data-only
+ * default catalogue, the enabled default, the two authoring columns' persistence
+ * into the configuration version/hash/snapshot and their rollback.
+ */
+async function testConversationInstrument(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("conversation instrument authoring (ADR-0036, #59)");
+  const catalogue = loadDefaultConversationRubricCatalogue();
+  equal(catalogue.fields.length, 21, "the default catalogue ships 21 fields as data");
+  equal(catalogue.instrumentVersion, "conversation-default@0.1", "the catalogue carries its instrument version");
+  const enabled = defaultEnabledInstrumentFields(catalogue);
+  equal(enabled.length, 13, "the enabled default is the 13 required fields");
+  equal(enabled.filter((field) => field.dimension === "prompt").length, 8, "8 required prompt fields are enabled");
+  equal(enabled.filter((field) => field.dimension === "output").length, 5, "5 required output fields are enabled");
+  equal(
+    enabled.filter((field) => field.elicitation === "conditional").length,
+    0,
+    "the 8 conditional fields are not enabled by default",
+  );
+  const check = validateWeights("conversation", {
+    output: 35,
+    prompt: 35,
+    token_efficiency: 10,
+    time_spent: 10,
+    execution_time: 10,
+  });
+  assert(check.ok, "the default 35/35/10/10/10 weights sum to 100");
+  assert(
+    !validateWeights("conversation", { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 }).ok,
+    "Conversation weights that do not sum to 100 are refused",
+  );
+
+  const functions = await listFunctions(organizationId);
+  const created = await createQuestion(
+    organizationId,
+    {
+      title: "Conversation instrument authoring",
+      functionId: functions[0].id,
+      type: "conversation",
+      statement: "This Question exists to prove the instrument's authoring contract end to end.",
+      desiredAnswer: "",
+      timeLimitSeconds: 600,
+      nRuns: 1,
+      dimensionWeights: defaultWeights("conversation"),
+      fields: [],
+      capabilities: { ...DEFAULT_CAPABILITIES, branching: true },
+      configuration: defaultQuestionConfiguration({ type: "conversation" }) ?? undefined,
+    },
+    { actor: { userId: admin.userId, name: admin.name } },
+  );
+  equal(created.fields.length, 13, "a new Conversation Question starts from the enabled default instrument");
+  equal(created.configurationVersion, 1, "the instrument is part of configuration version 1");
+  equal(created.dimensionWeights.output, 35, "the default output weight is 35");
+  equal(created.dimensionWeights.execution_time, 10, "the default execution-time weight is 10");
+  assert(
+    created.fields.every((field) => field.elicitation === "required" && field.sourceRef !== null),
+    "the seeded default fields carry elicitation and source references",
+  );
+
+  // Reword + re-elicit + re-provenance one field: an instrument change appends a
+  // version and changes the fingerprint.
+  const shell = shellOf(created);
+  const editedFields = created.fields.map((field, index) =>
+    index === 0
+      ? { ...field, label: "Clarifies the goal first", elicitation: "conditional" as const, sourceRef: "self-designed" }
+      : field,
+  );
+  const saved = await saveQuestionConfiguration(
+    organizationId,
+    created.key,
+    { userId: admin.userId, name: admin.name },
+    { shell: { ...shell, fields: editedFields }, configuration: configurationOf(created) },
+  );
+  equal(saved.configurationVersion, 2, "an instrument change appends a configuration version");
+  assert(saved.configHash !== created.configHash, "the configuration hash covers the authoring columns");
+  equal(saved.fields[0].elicitation, "conditional", "the elicitation column persists");
+  equal(saved.fields[0].sourceRef, "self-designed", "the source reference persists");
+  const versions = await listQuestionConfigurations(organizationId, created.id);
+  equal(
+    versions[0].snapshot.shell.fields[0].elicitation,
+    "conditional",
+    "the immutable configuration snapshot carries the authoring columns",
+  );
+  assert(
+    versions[0].snapshot.shell.fields[0].sourceRef === "self-designed",
+    "the snapshot preserves the field's provenance",
+  );
+
+  // A legacy field with null/absent instrument columns hashes exactly as it did
+  // before the columns existed, so an Open-Ended certificate is not invalidated.
+  const legacyShell = {
+    ...shell,
+    type: "open_ended" as const,
+    options: [],
+    fields: [
+      {
+        key: "legacy_field",
+        label: "Legacy",
+        description: "A field authored before the instrument columns existed.",
+        kind: "boolean" as const,
+        target: 1,
+        weight: 1,
+        dimension: "output" as const,
+        sortOrder: 0,
+      },
+    ],
+  };
+  const withNulls = {
+    ...legacyShell,
+    fields: legacyShell.fields.map((field) => ({ ...field, elicitation: null, sourceRef: null })),
+  };
+  equal(
+    computeConfigurationHash(legacyShell, "open_ended", null),
+    computeConfigurationHash(withNulls, "open_ended", null),
+    "legacy null authoring columns leave the configuration hash unchanged",
+  );
+  assert(
+    computeConfigurationHash({ ...shell, options: [], fields: editedFields }, "conversation", configurationOf(created)) !==
+      computeConfigurationHash({ ...shell, options: [], fields: created.fields }, "conversation", configurationOf(created)),
+    "changing a Conversation instrument field changes the hash",
+  );
+
+  // Rollback restores the columns from the snapshot as a new version.
+  const rolled = await rollbackQuestionConfiguration(organizationId, created.id, 1, {
+    userId: admin.userId,
+    name: admin.name,
+  });
+  equal(rolled.configurationVersion, 3, "rollback appends a new version");
+  equal(rolled.fields[0].elicitation, "required", "rollback restores the field's elicitation");
+  equal(rolled.fields[0].label, created.fields[0].label, "rollback restores the field's wording");
+}
+
+/**
  * The one Conversation template-variable contract (#40): save validation, the
  * Ready gate, the workbench preview and the runtime harness all consume it, so
  * adding a variable is one edit rather than three that can drift.
@@ -614,6 +780,7 @@ async function main(): Promise<void> {
   await testHttpBoundary(organizationId, admin);
   await testSaveSemantics(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);
+  await testConversationInstrument(organizationId, admin);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

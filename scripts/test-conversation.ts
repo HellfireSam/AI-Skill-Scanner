@@ -51,7 +51,7 @@ import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
-import { EMPTY_WEIGHTS } from "../src/lib/types";
+import { DEFAULT_WEIGHTS } from "../src/lib/types";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
@@ -564,7 +564,7 @@ async function main(): Promise<void> {
       desiredAnswer: "",
       timeLimitSeconds: 600,
       nRuns: 1,
-      dimensionWeights: EMPTY_WEIGHTS,
+      dimensionWeights: { ...DEFAULT_WEIGHTS.conversation },
       capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
       fields: [],
     }),

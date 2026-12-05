@@ -9,7 +9,6 @@ import {
   DEFAULT_ATTEMPT_POLICY,
   DEFAULT_CAPABILITIES,
   DIMENSION_LABELS,
-  EMPTY_WEIGHTS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
   type AttemptAggregation,
@@ -27,6 +26,7 @@ interface Props {
   functions: { id: number; slug: string; name: string }[];
   defaultOpenWeights: DimensionWeights;
   defaultMcWeights: DimensionWeights;
+  defaultConversationWeights: DimensionWeights;
   defaultPromptFields: {
     label: string;
     description: string;
@@ -58,7 +58,13 @@ function draftOptions() {
   return ["A", "B", "C", "D"].map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
 }
 
-export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeights, defaultPromptFields }: Props) {
+export function NewQuestionForm({
+  functions,
+  defaultOpenWeights,
+  defaultMcWeights,
+  defaultConversationWeights,
+  defaultPromptFields,
+}: Props) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [functionId, setFunctionId] = useState(functions[0]?.id ?? 0);
@@ -87,7 +93,10 @@ export function NewQuestionForm({ functions, defaultOpenWeights, defaultMcWeight
   const changeType = (next: QuestionType) => {
     setType(next);
     if (next === "conversation") {
-      setWeights({ ...EMPTY_WEIGHTS });
+      // The instrument's 13 required default fields are attached server-side from
+      // the data-only catalogue (ADR-0036, #59); the form authors them in the
+      // Config View after creation.
+      setWeights({ ...defaultConversationWeights });
       setFields([]);
       setTimeMinutes("15");
       setCapabilities({ ...DEFAULT_CAPABILITIES, branching: true });

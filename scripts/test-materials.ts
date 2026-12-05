@@ -93,7 +93,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { EMPTY_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
+import { DEFAULT_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
 import { resetTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
 import { sha256Bytes } from "../src/lib/hash";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
@@ -859,7 +859,7 @@ async function testTemplateRequestCapture(): Promise<void> {
     desiredAnswer: "",
     timeLimitSeconds: 600,
     nRuns: 1,
-    dimensionWeights: EMPTY_WEIGHTS,
+    dimensionWeights: { ...DEFAULT_WEIGHTS.conversation },
     capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
     maxAttempts: 1,
     attemptAggregation: "highest",

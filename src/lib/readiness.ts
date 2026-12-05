@@ -1,4 +1,4 @@
-import { validateWeights } from "./scoring";
+import { conversationInstrumentError, validateWeights } from "./scoring";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
 import { availableMaterialIdentifiers } from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
@@ -116,6 +116,13 @@ export function materialGate(question: QuestionRecord): MaterialGate {
     if (skillGate !== null) return { ok: false, reason: skillGate, material };
     const capabilityGate = modelCapabilityGate(question, material);
     if (!capabilityGate.ok) return { ok: false, reason: capabilityGate.reason, material };
+    // Instrument authoring contract (ADR-0036, #59): a Question with rubric
+    // fields must be well formed before the certificate can pass. A Question
+    // with no fields keeps the pilot's structural-only behaviour.
+    if (question.fields.length > 0) {
+      const instrumentError = conversationInstrumentError(question.fields, question.dimensionWeights);
+      if (instrumentError !== null) return { ok: false, reason: instrumentError, material };
+    }
     return { ok: true, reason: "Conversation configuration gate passed.", material };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");

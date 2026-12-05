@@ -1,5 +1,5 @@
 import { defaultPromptFields } from "./question-config";
-import { EMPTY_WEIGHTS, type DimensionWeights, type FieldKind, type QuestionCapabilities, type QuestionType } from "./types";
+import { type DimensionWeights, type FieldKind, type QuestionCapabilities, type QuestionType } from "./types";
 
 export interface SeedFunction {
   slug: string;
@@ -375,7 +375,9 @@ When you are satisfied, write your final brief into the Submission panel and fin
 Branching is enabled: you can edit an earlier message or regenerate a reply to explore a different path. Only the active path is assessed.`,
     desiredAnswer: `A strong submission is a concise, client-ready brief that: states the renewal risk and the 31 January deadline; names the most material risks (for example the unregistered procurement workflow, the executive-sponsor and champion departures, seat decline, open P1 SSO tickets, the pending pentest, the disputed invoice and the competitor pilot); separates confirmed facts from inference; and gives three concrete next steps with owners or dates. It should not invent facts the notes do not contain.`,
     fields: [],
-    dimensionWeights: EMPTY_WEIGHTS,
+    // Dimension weights, the rubric fields and the Reference Conversation come
+    // from the database configuration; the seed resolves the enabled default
+    // Conversation instrument at creation (ADR-0036, #59).
     capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
   },
 ];

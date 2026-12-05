@@ -5,7 +5,9 @@
 
 import {
   aggregateFields,
+  applicableDimensions,
   bandOf,
+  conversationInstrumentError,
   executionTimeScore,
   fieldResultsFor,
   fieldScore,
@@ -16,7 +18,7 @@ import {
   dimensionEntry,
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
-import type { RubricField } from "../src/lib/types";
+import { DEFAULT_WEIGHTS, type RubricField } from "../src/lib/types";
 
 let passed = 0;
 let failed = 0;
@@ -115,6 +117,58 @@ console.log("validateWeights");
 assert(validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 }).ok, "default open-ended weights are valid");
 assert(!validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 9 }).ok, "weights that do not sum to 100 are rejected");
 assert(validateWeights("multiple_choice", { output: 80, prompt: 0, token_efficiency: 0, time_spent: 20, execution_time: 0 }).ok, "default multiple-choice weights are valid");
+
+console.log("conversation instrument (ADR-0036, #59)");
+assert(
+  applicableDimensions("conversation").length === 5,
+  "Conversation applies to the five-dimension envelope",
+);
+assert(
+  validateWeights("conversation", DEFAULT_WEIGHTS.conversation).ok,
+  "the Conversation default weights are valid",
+);
+assert(
+  !validateWeights("conversation", { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 }).ok,
+  "Conversation weights must total 100",
+);
+const conversationField = field({
+  key: "conv_goal_before_work",
+  dimension: "prompt",
+  elicitation: "required",
+  sourceRef: "4d-indicators@2025#9",
+});
+assert(
+  conversationInstrumentError([conversationField], DEFAULT_WEIGHTS.conversation) === null,
+  "a well-formed Conversation instrument passes the authoring contract",
+);
+assert(
+  conversationInstrumentError(
+    [{ ...conversationField, elicitation: undefined }],
+    DEFAULT_WEIGHTS.conversation,
+  ) !== null,
+  "a Conversation field without elicitation is refused",
+);
+assert(
+  conversationInstrumentError(
+    [conversationField, { ...conversationField }],
+    DEFAULT_WEIGHTS.conversation,
+  ) !== null,
+  "duplicate field keys are refused",
+);
+assert(
+  conversationInstrumentError(
+    [{ ...conversationField, key: "  " }],
+    DEFAULT_WEIGHTS.conversation,
+  ) !== null,
+  "an empty field key is refused",
+);
+assert(
+  conversationInstrumentError(
+    [conversationField],
+    { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 },
+  ) !== null,
+  "invalid dimension weights are refused",
+);
 
 console.log("mcCorrectnessScore");
 const options = [

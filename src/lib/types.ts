@@ -198,7 +198,7 @@ export function normaliseCapabilities(raw: unknown): QuestionCapabilities {
   };
 }
 
-/** No scoring dimensions apply to a Conversation, so its weights are all zero. */
+/** All-zero weights, used where a Question Type has no applicable dimension. */
 export const EMPTY_WEIGHTS: DimensionWeights = {
   output: 0,
   prompt: 0,
@@ -254,6 +254,23 @@ export const FIELD_KIND_LABELS: Record<FieldKind, string> = {
   boolean: "Yes / no",
 };
 
+/**
+ * Whether a Conversation instrument field must be occasioned by every task
+ * (ADR-0036, #59). The certificate requires every `required` field to be
+ * elicited by the Reference Conversation; a `conditional` field is explicit
+ * Admin opt-in and is excluded from the aggregate when the task did not occasion
+ * it. Open-Ended Prompt fields carry `null` (the column is nullable and predates
+ * the instrument).
+ */
+export type RubricElicitation = "required" | "conditional";
+
+export const RUBRIC_ELICITATIONS: RubricElicitation[] = ["required", "conditional"];
+
+export const RUBRIC_ELICITATION_LABELS: Record<RubricElicitation, string> = {
+  required: "Required",
+  conditional: "Conditional",
+};
+
 export interface DimensionWeights {
   output: number;
   prompt: number;
@@ -277,9 +294,16 @@ export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
     time_spent: 20,
     execution_time: 0,
   },
-  // Conversation Questions are not scored in the pilot (no Dimensions, no band);
-  // the deferred assessment framework will introduce its own vocabulary.
-  conversation: EMPTY_WEIGHTS,
+  // Conversation reuses the five-dimension envelope (ADR-0036): `output` scores
+  // the declared Submission, `prompt` the examinee's Active-Path Turn inputs,
+  // and the remaining three are the engine's computed measurements.
+  conversation: {
+    output: 35,
+    prompt: 35,
+    token_efficiency: 10,
+    time_spent: 10,
+    execution_time: 10,
+  },
 };
 
 export interface RubricField {
@@ -290,6 +314,15 @@ export interface RubricField {
   target: number;
   weight: number;
   dimension: FieldDimension;
+  /**
+   * Conversation instrument only (ADR-0036, #59): `required` fields must be
+   * elicited by the Reference Conversation for the certificate to pass;
+   * `conditional` fields are opt-in and skipped in the aggregate when not
+   * elicited. `null`/absent for legacy and Open-Ended fields.
+   */
+  elicitation?: RubricElicitation | null;
+  /** The field's provenance (`4d-indicators@2025#9`, `case-specific`, …); absent when unset. */
+  sourceRef?: string | null;
   sortOrder: number;
 }
 

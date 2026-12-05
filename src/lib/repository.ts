@@ -32,6 +32,7 @@ import type { CostSnapshot, UsageActivity, UsageRecordFact } from "./cost";
 import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
+import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
 import { hasImageInAgentContext } from "./material-images";
 import { assertRegisteredSkills } from "./skills/registry";
@@ -245,6 +246,8 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
+      elicitation: field.elicitation ?? null,
+      sourceRef: field.sourceRef ?? null,
       sortOrder: index,
     })),
   );
@@ -281,6 +284,8 @@ async function loadFields(questionId: number): Promise<RubricField[]> {
     target: row.target,
     weight: row.weight,
     dimension: row.dimension as RubricField["dimension"],
+    elicitation: (row.elicitation as RubricField["elicitation"]) ?? null,
+    sourceRef: row.sourceRef ?? null,
     sortOrder: row.sortOrder,
   }));
 }
@@ -485,6 +490,27 @@ async function materialAssetRecords(
   return rows.map(questionAssetRowToRecord);
 }
 
+/**
+ * Normalises a stored configuration snapshot. Immutable snapshots written before
+ * the Conversation instrument (ADR-0036, #59) carry no `elicitation`/`sourceRef`
+ * on their rubric fields; a null is the honest value for a legacy field, and the
+ * configuration hash omits nulls so those certificates stay valid.
+ */
+function normaliseSnapshot(snapshot: QuestionConfigurationSnapshot | null): QuestionConfigurationSnapshot | null {
+  if (!snapshot) return null;
+  return {
+    ...snapshot,
+    shell: {
+      ...snapshot.shell,
+      fields: (snapshot.shell.fields ?? []).map((field) => ({
+        ...field,
+        elicitation: ((field as Partial<RubricField>).elicitation ?? null) as RubricField["elicitation"],
+        sourceRef: (field as Partial<RubricField>).sourceRef ?? null,
+      })),
+    },
+  };
+}
+
 /** The immutable configuration row shaped for the runtime. */
 function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQuestionConfiguration {
   return {
@@ -492,7 +518,7 @@ function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQu
     actorName: row.actorName,
     actorUserId: row.actorUserId,
     createdAt: row.createdAt,
-    snapshot: JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot,
+    snapshot: normaliseSnapshot(JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot) as QuestionConfigurationSnapshot,
     configHash: row.configHash,
     harnessHash: row.harnessHash,
     materialHash: row.materialHash,
@@ -570,7 +596,7 @@ async function questionRowToRecord(
     configurationRowOverride ??
     (await loadLatestConfigurationRow(getDb(), row.organizationId, row.id));
   const snapshot = configurationRow
-    ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot)
+    ? normaliseSnapshot(JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot)
     : null;
   const shell = snapshot?.shell ?? null;
   const type = (shell?.type ?? row.type) as QuestionType;
@@ -973,6 +999,17 @@ export async function createQuestion(
   if (configuration && materialAssetIds(configuration).length > 0) {
     throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
   }
+  // A new Conversation Question starts from the enabled default instrument
+  // (ADR-0036, #59): the 13 required fields, editable in the Scoring tab. The
+  // catalogue is data; an explicit field list (the seed, a rollback) wins.
+  let fields = input.fields;
+  let dimensionWeights = input.dimensionWeights;
+  if (input.type === "conversation" && fields.length === 0) {
+    const defaults = conversationInstrumentDefaults();
+    fields = defaults.fields;
+    const suppliedTotal = Object.values(dimensionWeights).reduce((sum, value) => sum + (Number(value) || 0), 0);
+    if (suppliedTotal === 0) dimensionWeights = defaults.dimensionWeights;
+  }
   const maxAttempts = clampMaxAttempts(input.maxAttempts);
   const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
   const shell = shellFromValues({
@@ -980,11 +1017,11 @@ export async function createQuestion(
     statement: input.statement,
     timeLimitSeconds: input.timeLimitSeconds,
     nRuns: input.nRuns,
-    dimensionWeights: input.dimensionWeights,
+    dimensionWeights,
     capabilities,
     maxAttempts,
     attemptAggregation,
-    fields: input.fields,
+    fields,
     options: input.options ?? [],
   });
   const hashes = configuration
@@ -1011,7 +1048,7 @@ export async function createQuestion(
         desiredAnswer: input.desiredAnswer,
         timeLimitSeconds: input.timeLimitSeconds,
         nRuns: input.nRuns,
-        dimensionWeights: JSON.stringify(input.dimensionWeights),
+        dimensionWeights: JSON.stringify(dimensionWeights),
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
         attemptAggregation,
@@ -1023,7 +1060,7 @@ export async function createQuestion(
         updatedAt: now,
       })
       .returning({ id: questions.id });
-    await insertFields(tx, row.id, input.fields);
+    await insertFields(tx, row.id, fields);
     await insertOptions(tx, row.id, input.options ?? []);
     await insertConfigurationVersion(tx, {
       organizationId,

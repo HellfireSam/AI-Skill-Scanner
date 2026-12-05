@@ -23,8 +23,9 @@ export function round(n: number, digits = 1): number {
 /** Which scoring dimensions apply to a question type. */
 export function applicableDimensions(type: QuestionType): Dimension[] {
   if (type === "multiple_choice") return ["output", "time_spent"];
-  // Conversation Questions are not scored in the pilot (awaiting assessment).
-  if (type === "conversation") return [];
+  // Conversation reuses the five-dimension envelope (ADR-0036): the two judged
+  // dimensions score the Submission and the Active-Path Turn inputs, and the
+  // other three are the engine's computed measurements.
   return ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
 }
 
@@ -198,7 +199,8 @@ export function validateWeights(
   weights: DimensionWeights,
 ): { ok: boolean; error?: string } {
   const dims = applicableDimensions(type);
-  // Conversation has no Scoring Dimensions in the pilot: weights are irrelevant.
+  // Every type now has applicable dimensions: Multiple Choice two, Conversation
+  // and Open-Ended the five-dimension envelope (ADR-0036).
   if (dims.length === 0) return { ok: true };
   const total = dims.reduce((sum, dim) => sum + (weights[dim] ?? 0), 0);
   if (total <= 0) return { ok: false, error: "Applicable dimension weights must sum to more than zero." };
@@ -244,4 +246,37 @@ export function aggregateReferenceScore(scores: Array<number | null | undefined>
 /** True when every rubric field returned a judgement (the execution-certificate gate). */
 export function allFieldsJudged(fields: FieldResult[]): boolean {
   return fields.every((field) => field.value !== null && field.score !== null);
+}
+
+/**
+ * The Conversation instrument's authoring contract (ADR-0036, #59). A
+ * configuration can reach the database through a rollback or a direct write, so
+ * Ready re-checks the things the save-time parser enforces: a stable non-empty
+ * key, a supported kind, a dimension the judged rubric can score, and a valid
+ * dimension-weight total. Returns the first problem as a Not-Ready reason, or
+ * null when the instrument is well formed.
+ */
+export function conversationInstrumentError(
+  fields: RubricField[],
+  dimensionWeights: DimensionWeights,
+): string | null {
+  const keys = new Set<string>();
+  for (const field of fields) {
+    if (field.key.trim() === "") return "A Conversation instrument field has no key — add a key before saving.";
+    if (keys.has(field.key)) return `Two Conversation instrument fields share the key "${field.key}".`;
+    keys.add(field.key);
+    if (field.kind !== "boolean" && field.kind !== "count_at_least" && field.kind !== "count_at_most") {
+      return `Conversation instrument field "${field.key}" has an unsupported kind.`;
+    }
+    if (field.dimension !== "output" && field.dimension !== "prompt") {
+      return `Conversation instrument field "${field.key}" is not in an applicable dimension (output or prompt).`;
+    }
+    if (field.elicitation !== "required" && field.elicitation !== "conditional") {
+      return `Conversation instrument field "${field.key}" must be marked required or conditional.`;
+    }
+    if (!(field.weight > 0)) return `Conversation instrument field "${field.key}" must have a positive weight.`;
+  }
+  return validateWeights("conversation", dimensionWeights).ok
+    ? null
+    : (validateWeights("conversation", dimensionWeights).error ?? "Conversation dimension weights are invalid.");
 }

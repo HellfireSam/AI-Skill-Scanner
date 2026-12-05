@@ -148,6 +148,13 @@
       "when": 1796454258027,
       "tag": "0020_uneven_silk_fever",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796456484402,
+      "tag": "0021_modern_spectrum",
+      "breakpoints": true
     }
   ]
 }

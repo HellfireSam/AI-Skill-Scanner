@@ -85,6 +85,96 @@ const openRecord: QuestionRecord = {
   options: [],
 };
 
+const conversationWeights: DimensionWeights = {
+  output: 35,
+  prompt: 35,
+  token_efficiency: 10,
+  time_spent: 10,
+  execution_time: 10,
+};
+
+const conversationRecord: QuestionRecord = {
+  ...openRecord,
+  key: "conversation-question",
+  title: "Conversation question",
+  type: "conversation",
+  timeLimitSeconds: 900,
+  dimensionWeights: conversationWeights,
+  fields: [],
+  capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+};
+
+console.log("conversation instrument authoring (ADR-0036, #59)");
+const conversationFields = parseQuestionBody(
+  {
+    type: "conversation",
+    fields: [
+      {
+        key: "conv_goal_before_work",
+        label: "Clarifies the goal before asking for work",
+        description: "The examinee states the goal first.",
+        kind: "boolean",
+        target: 1,
+        weight: 1,
+        dimension: "prompt",
+        elicitation: "conditional",
+        sourceRef: "4d-indicators@2025#9",
+      },
+      { label: "Delivers the requested structure", kind: "count_at_least", target: 3, dimension: "output" },
+    ],
+  },
+  conversationRecord,
+);
+assert(conversationFields.ok, "a Conversation rubric parses with the instrument columns");
+if (conversationFields.ok) {
+  assert(conversationFields.value.fields.length === 2, "both Conversation fields are kept");
+  assert(conversationFields.value.fields[0].elicitation === "conditional", "a supplied elicitation is preserved");
+  assert(
+    conversationFields.value.fields[0].sourceRef === "4d-indicators@2025#9",
+    "a supplied source reference is preserved",
+  );
+  assert(
+    conversationFields.value.fields[1].elicitation === "required",
+    "an omitted elicitation defaults to required",
+  );
+  assert(conversationFields.value.fields[1].sourceRef === null, "an omitted source reference stays null");
+}
+const badElicitation = parseQuestionBody(
+  {
+    type: "conversation",
+    fields: [{ label: "Bad", kind: "boolean", target: 1, dimension: "prompt", elicitation: "sometimes" }],
+    dimensionWeights: conversationWeights,
+  },
+  conversationRecord,
+);
+assert(!badElicitation.ok, "an unknown elicitation value is rejected");
+const badConversationWeights = parseQuestionBody(
+  { type: "conversation", dimensionWeights: { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 } },
+  conversationRecord,
+);
+assert(!badConversationWeights.ok, "Conversation weights that do not total 100 are rejected on save");
+const badConversationDimension = parseQuestionBody(
+  {
+    type: "conversation",
+    dimensionWeights: conversationWeights,
+    fields: [{ label: "Bad dimension", kind: "boolean", target: 1, dimension: "token_efficiency" }],
+  },
+  conversationRecord,
+);
+assert(!badConversationDimension.ok, "a Conversation field in a non-judged dimension is rejected on save");
+const openFieldElicitation = parseQuestionBody(
+  {
+    type: "open_ended",
+    dimensionWeights: openWeights,
+    fields: [{ label: "Open", kind: "boolean", target: 1, dimension: "prompt" }],
+  },
+  openRecord,
+);
+assert(
+  openFieldElicitation.ok && openFieldElicitation.value.fields[0].elicitation === null,
+  "Open-Ended fields keep the instrument columns null",
+);
+
 console.log("multiple choice authoring");
 const multi = parseQuestionBody({
   title: "Multi select",

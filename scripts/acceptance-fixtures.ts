@@ -33,7 +33,7 @@ import {
 import { createFixtureProvider, loadFixtureBundle, recordProvider } from "../src/lib/provider";
 import type { FixtureBundle, Provider, ProviderEvent } from "../src/lib/provider";
 import { SEED_FUNCTIONS, SEED_QUESTIONS } from "../src/lib/seed-content";
-import { EMPTY_WEIGHTS } from "../src/lib/types";
+import { DEFAULT_WEIGHTS } from "../src/lib/types";
 import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
 import {
   ADMIN_PREVIEW_TURNS,
@@ -125,7 +125,7 @@ function createdQuestionScenario(): { question: QuestionRecord; material: Develo
     desiredAnswer: "",
     timeLimitSeconds: 900,
     nRuns: 1,
-    dimensionWeights: EMPTY_WEIGHTS,
+    dimensionWeights: { ...DEFAULT_WEIGHTS.conversation },
     capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
     maxAttempts: 1,
     attemptAggregation: "highest",
@@ -187,7 +187,7 @@ function acceptanceQuestion(): QuestionRecord {
     desiredAnswer: seed.desiredAnswer,
     timeLimitSeconds: seed.timeLimitSeconds,
     nRuns: seed.nRuns ?? 1,
-    dimensionWeights: seed.dimensionWeights ?? EMPTY_WEIGHTS,
+    dimensionWeights: seed.dimensionWeights ?? { ...DEFAULT_WEIGHTS.conversation },
     capabilities: seed.capabilities ?? {
       filesIn: false,
       imagesIn: false,
