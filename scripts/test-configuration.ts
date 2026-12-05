@@ -67,7 +67,7 @@ import {
   listQuestionConfigurations,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import type { QuestionConfigurationDocument, QuestionRecord } from "../src/lib/types";
+import type { QuestionConfigurationDocument, QuestionInstrumentShell, QuestionRecord } from "../src/lib/types";
 import { DEFAULT_CAPABILITIES } from "../src/lib/types";
 import { resetTestDatabase } from "./test-helpers";
 
@@ -670,7 +670,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   // A legacy field with null/absent instrument columns hashes exactly as it did
   // before the columns existed, so an Open-Ended certificate is not invalidated.
   const legacyShell = {
-    ...shell,
+    ...shellOf(created),
     type: "open_ended" as const,
     options: [],
     fields: [
@@ -689,15 +689,16 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   const withNulls = {
     ...legacyShell,
     fields: legacyShell.fields.map((field) => ({ ...field, elicitation: null, sourceRef: null })),
-  };
+  } as unknown as QuestionInstrumentShell;
+  const legacyShellForHash = legacyShell as unknown as QuestionInstrumentShell;
   equal(
-    computeConfigurationHash(legacyShell, "open_ended", null),
+    computeConfigurationHash(legacyShellForHash, "open_ended", null),
     computeConfigurationHash(withNulls, "open_ended", null),
     "legacy null authoring columns leave the configuration hash unchanged",
   );
   assert(
-    computeConfigurationHash({ ...shell, options: [], fields: editedFields }, "conversation", configurationOf(created)) !==
-      computeConfigurationHash({ ...shell, options: [], fields: created.fields }, "conversation", configurationOf(created)),
+    computeConfigurationHash({ ...shellOf(created), options: [], fields: editedFields } as unknown as QuestionInstrumentShell, "conversation", configurationOf(created)) !==
+      computeConfigurationHash({ ...shellOf(created), options: [], fields: created.fields } as unknown as QuestionInstrumentShell, "conversation", configurationOf(created)),
     "changing a Conversation instrument field changes the hash",
   );
 

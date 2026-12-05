@@ -48,8 +48,8 @@ def emit(response: dict) -> None:
     print(json.dumps(response, ensure_ascii=False))
 
 
-def fail(message: str) -> None:
-    emit({"protocolVersion": 2, "ok": False, "error": message})
+def fail(message: str, protocol_version: int = 2) -> None:
+    emit({"protocolVersion": protocol_version, "ok": False, "error": message})
 
 
 def load_pipeline(question_key: str):
@@ -80,26 +80,36 @@ def main() -> int:
     if not isinstance(request, dict):
         fail("The request must be a JSON object.")
         return 0
-    if request.get("protocolVersion") != 2:
-        fail(f"Unsupported protocol version: {request.get('protocolVersion')!r}; this worker speaks version 2.")
+    protocol_version = request.get("protocolVersion")
+    if protocol_version not in (2, 3):
+        fail(f"Unsupported protocol version: {protocol_version!r}; this worker speaks versions 2 and 3.")
         return 0
     try:
-        judge = load_pipeline(request.get("questionKey"))
-        if judge is None:
-            # No custom Judging Pipeline: the shared generic engine is the default
-            # self-service path (ADR-0025). It receives the same request contract.
-            from judge_engine import judge_request
+        if protocol_version == 3:
+            # Conversation assessment (ADR-0036): the shared generic engine judges
+            # the pinned Active Path and Submission. A per-Question judge.py
+            # overrides only the v2 Open-Ended pipeline in this phase; v3 stays
+            # one shared vendor-neutral judge so calibration is meaningful.
+            from judge_engine import judge_conversation_request
 
-            response = judge_request(request)
+            response = judge_conversation_request(request)
         else:
-            response = judge(request)
+            judge = load_pipeline(request.get("questionKey"))
+            if judge is None:
+                # No custom Judging Pipeline: the shared generic engine is the default
+                # self-service path (ADR-0025). It receives the same request contract.
+                from judge_engine import judge_request
+
+                response = judge_request(request)
+            else:
+                response = judge(request)
         if not isinstance(response, dict):
             raise WorkerError("The Judging Pipeline did not return a JSON object.")
-        response.setdefault("protocolVersion", 2)
+        response.setdefault("protocolVersion", protocol_version)
         emit(response)
     except Exception as error:  # noqa: BLE001 - the protocol reports failures as data
         detail = str(error).strip() or type(error).__name__
-        fail(detail)
+        fail(detail, protocol_version)
     return 0
 
 

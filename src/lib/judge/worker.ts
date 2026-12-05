@@ -1,5 +1,6 @@
 /**
- * Judge worker client: spawn the real Python 3 worker and speak protocol v2.
+ * Judge worker client: spawn the real Python 3 worker and speak protocol v2 or
+ * v3 (Conversation).
  *
  * The worker is the only Python on the judging path and it is invoked by the
  * queue, never by a request. This client owns the subprocess timeout (the job's
@@ -16,6 +17,12 @@ import {
   type JudgeWorkerRequest,
   type JudgeWorkerResponse,
 } from "./protocol";
+import {
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  validateConversationJudgeResponse,
+  type ConversationJudgeRequest,
+  type ConversationJudgeResponse,
+} from "./protocol-v3";
 
 export class JudgeWorkerError extends Error {
   readonly code: "python_missing" | "timeout" | "no_output" | "invalid_response" | "reported" | "spawn";
@@ -79,11 +86,25 @@ export interface JudgeWorkerRun {
   stderr: string;
 }
 
-/** Sends one protocol v2 request to the Python worker and validates the reply. */
-export async function runJudgeWorker(
-  request: JudgeWorkerRequest,
-  options: RunJudgeWorkerOptions = {},
-): Promise<JudgeWorkerRun> {
+export interface ConversationJudgeWorkerRun {
+  response: ConversationJudgeResponse;
+  warnings: string[];
+  wallMs: number;
+  stderr: string;
+}
+
+interface RawWorkerRun {
+  response: Record<string, unknown>;
+  wallMs: number;
+  stderr: string;
+}
+
+/** Spawns the worker once and parses its JSON reply, without protocol checks. */
+async function runWorkerRaw(
+  request: unknown,
+  expectedProtocolVersion: number,
+  options: RunJudgeWorkerOptions,
+): Promise<RawWorkerRun> {
   const python = options.python ?? resolvePython();
   const script = options.script ?? judgeWorkerScript();
   const timeoutMs = Math.max(options.timeoutMs ?? 120_000, 1_000);
@@ -94,9 +115,9 @@ export async function runJudgeWorker(
   if (!trimmed) {
     throw new JudgeWorkerError("no_output", "The judge worker returned no output.", stderr.slice(-1200));
   }
-  let response: JudgeWorkerResponse;
+  let response: Record<string, unknown>;
   try {
-    response = JSON.parse(trimmed) as JudgeWorkerResponse;
+    response = JSON.parse(trimmed) as Record<string, unknown>;
   } catch {
     throw new JudgeWorkerError(
       "invalid_response",
@@ -104,23 +125,56 @@ export async function runJudgeWorker(
       `stdout: ${trimmed.slice(0, 600)}\nstderr: ${stderr.slice(-600)}`,
     );
   }
-  if (!response || response.protocolVersion !== JUDGE_PROTOCOL_VERSION) {
+  if (!response || response.protocolVersion !== expectedProtocolVersion) {
     throw new JudgeWorkerError(
       "invalid_response",
       `Unsupported judge protocol version: ${String(response?.protocolVersion)}.`,
       stderr.slice(-600),
     );
   }
-  if (!response.ok) {
-    throw new JudgeWorkerError("reported", response.error ?? "The judge worker reported an error.", stderr.slice(-1200));
+  if (response.ok !== true) {
+    throw new JudgeWorkerError(
+      "reported",
+      typeof response.error === "string" ? response.error : "The judge worker reported an error.",
+      stderr.slice(-1200),
+    );
   }
+  return { response, wallMs, stderr };
+}
+
+/** Sends one protocol v2 request to the Python worker and validates the reply. */
+export async function runJudgeWorker(
+  request: JudgeWorkerRequest,
+  options: RunJudgeWorkerOptions = {},
+): Promise<JudgeWorkerRun> {
+  const raw = await runWorkerRaw(request, JUDGE_PROTOCOL_VERSION, options);
+  const response = raw.response as unknown as JudgeWorkerResponse;
   let warnings: string[];
   try {
     warnings = validateJudgeResponse(request, response);
   } catch (error) {
-    throw new JudgeWorkerError("invalid_response", (error as Error).message, stderr.slice(-600));
+    throw new JudgeWorkerError("invalid_response", (error as Error).message, raw.stderr.slice(-600));
   }
-  return { response, warnings, wallMs, stderr };
+  return { response, warnings, wallMs: raw.wallMs, stderr: raw.stderr };
+}
+
+/**
+ * Sends one protocol v3 (Conversation) request to the same judge-only Python
+ * worker and validates one verdict per configured instrument field.
+ */
+export async function runConversationJudgeWorker(
+  request: ConversationJudgeRequest,
+  options: RunJudgeWorkerOptions = {},
+): Promise<ConversationJudgeWorkerRun> {
+  const raw = await runWorkerRaw(request, CONVERSATION_JUDGE_PROTOCOL_VERSION, options);
+  const response = raw.response as unknown as ConversationJudgeResponse;
+  let result: ReturnType<typeof validateConversationJudgeResponse>;
+  try {
+    result = validateConversationJudgeResponse(request, response);
+  } catch (error) {
+    throw new JudgeWorkerError("invalid_response", (error as Error).message, raw.stderr.slice(-600));
+  }
+  return { response, warnings: result.warnings, wallMs: raw.wallMs, stderr: raw.stderr };
 }
 
 function spawnAndCollect(

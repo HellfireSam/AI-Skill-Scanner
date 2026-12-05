@@ -55,6 +55,25 @@ export function getLlmConfig(): LlmConfig {
   };
 }
 
+/**
+ * The Model that judges Conversation Attempts under protocol v3 (ADR-0036, #57).
+ * A dedicated `JUDGE_MODEL` keeps the agent from grading itself; when unset the
+ * harness Model is the honest fallback (the same configuration the pilot already
+ * ran). Boot validation refuses an id the Provider/Model catalog does not declare.
+ */
+export function getJudgeModelId(): string {
+  loadEnv();
+  const configured = (process.env.JUDGE_MODEL ?? "").trim();
+  return configured !== "" ? configured : getLlmConfig().model;
+}
+
+/** The dedicated judge Model when one is configured, else null (harness fallback). */
+export function getConfiguredJudgeModelId(): string | null {
+  loadEnv();
+  const configured = (process.env.JUDGE_MODEL ?? "").trim();
+  return configured !== "" ? configured : null;
+}
+
 export function getRootDir(): string {
   return process.cwd();
 }

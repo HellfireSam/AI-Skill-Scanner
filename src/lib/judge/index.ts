@@ -5,9 +5,15 @@
  * Queued requests never carry the provider credential (see
  * `sanitizeJudgeRequest`/`hydrateJudgeRequest`); the worker rehydrates it from
  * its own environment.
+ *
+ * Two judge-only protocols live here:
+ * - version 2 (Open-Ended) stays on the harness Model so G2 parity and every
+ *   stored Open-Ended validation are untouched;
+ * - version 3 (Conversation, ADR-0036) resolves a **separate** judge Model
+ *   (`JUDGE_MODEL`, catalog-validated) so the agent does not grade itself.
  */
 
-import { getLlmConfig } from "../env";
+import { getJudgeModelId, getLlmConfig } from "../env";
 import { resolveModelConnection, resolveProviderCatalog } from "../provider/catalog";
 import type { RubricField } from "../types";
 import {
@@ -17,12 +23,40 @@ import {
   type JudgeWorkerRequest,
   type JudgeWorkerResponse,
 } from "./protocol";
+import {
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  type ConversationJudgeRequest,
+  type ConversationJudgeResponse,
+} from "./protocol-v3";
 import type { RunJudgeWorkerOptions } from "./worker";
 
-export type { JudgeAgentOutput, JudgeLlmConfig, JudgeWorkerRequest, JudgeWorkerResponse };
-export { JudgeWorkerError, judgeWorkerScript, resolvePython, runJudgeWorker } from "./worker";
+export type {
+  JudgeAgentOutput,
+  JudgeLlmConfig,
+  JudgeWorkerRequest,
+  JudgeWorkerResponse,
+};
+export type {
+  ConversationFieldVerdict,
+  ConversationJudgeAttachment,
+  ConversationJudgeEvidence,
+  ConversationJudgeFieldSpec,
+  ConversationJudgeMaterial,
+  ConversationJudgeRequest,
+  ConversationJudgeResponse,
+  ConversationJudgeTurn,
+} from "./protocol-v3";
+export { JudgeWorkerError, judgeWorkerScript, resolvePython, runConversationJudgeWorker, runJudgeWorker } from "./worker";
 export type { JudgeWorkerRun, RunJudgeWorkerOptions } from "./worker";
 export { JUDGE_PROTOCOL_VERSION, validateJudgeResponse } from "./protocol";
+export {
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  ConversationJudgeProtocolError,
+  conversationFieldSpecs,
+  everyConversationFieldJudged,
+  unelicitedRequiredFields,
+  validateConversationJudgeResponse,
+} from "./protocol-v3";
 
 export interface BuildJudgeRequestArgs {
   questionKey: string;
@@ -42,16 +76,19 @@ export interface BuildJudgeRequestArgs {
   includeApiKey?: boolean;
 }
 
+/**
+ * The provider connection a judging pass runs through. v2 keeps the harness
+ * Model; v3 resolves the dedicated judge Model (falling back to the harness one
+ * only when `JUDGE_MODEL` is unset). Both go through the Provider catalog.
+ */
 function llmConfig(
   overrides: Partial<JudgeLlmConfig> | undefined,
-  runs: number,
+  calls: number,
   includeApiKey: boolean,
+  modelId: string,
 ): JudgeLlmConfig {
   const env = getLlmConfig();
-  // The judge resolves its Model through the same catalog as the Agent Under
-  // Test (ADR-0030): one function decides which Provider serves a Model and what
-  // credential and headers it needs.
-  const connection = resolveModelConnection(resolveProviderCatalog(), env.model);
+  const connection = resolveModelConnection(resolveProviderCatalog(), modelId);
   const config: JudgeLlmConfig = {
     baseUrl: connection.baseUrl,
     apiKey: connection.apiKey,
@@ -61,8 +98,8 @@ function llmConfig(
     reasoningEffort: env.reasoningEffort,
     cacheEnabled: env.cacheEnabled,
     cacheDir: env.cacheDir,
-    // Every output needs its own judge calls; scale the safety budget.
-    maxCalls: Math.max(4, env.maxCallsPerEvaluation) * Math.max(1, runs),
+    // Every judged field/pass needs its own judge calls; scale the safety budget.
+    maxCalls: Math.max(4, env.maxCallsPerEvaluation) * Math.max(1, calls),
     timeoutMs: env.timeoutMs,
     ...overrides,
   };
@@ -71,12 +108,12 @@ function llmConfig(
 }
 
 /** Removes queued provider credentials; the worker rehydrates them at execution. */
-export function sanitizeJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRequest {
+export function sanitizeJudgeRequest<T extends { llm: JudgeLlmConfig }>(request: T): T {
   return { ...request, llm: { ...request.llm, apiKey: "" } };
 }
 
 /** Fills a queued request's provider credential from this process's environment. */
-export function hydrateJudgeRequest(request: JudgeWorkerRequest): JudgeWorkerRequest {
+export function hydrateJudgeRequest<T extends { llm: JudgeLlmConfig }>(request: T): T {
   if (request.llm.apiKey) return request;
   // The queued payload names the catalog Model (never a secret), so the worker
   // rehydrates the credential of the Provider that actually serves it. A
@@ -145,6 +182,53 @@ export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerReque
         target: field.target,
         weight: field.weight,
       })),
-    llm: llmConfig(args.llm, args.agentOutputs.length, args.includeApiKey !== false),
+    // v2 remains on the harness Model (ADR-0036): the stored Open-Ended
+    // certificates and G2 parity must not move when a judge Model is added.
+    llm: llmConfig(args.llm, args.agentOutputs.length, args.includeApiKey !== false, getLlmConfig().model),
   };
 }
+
+/**
+ * What the engine/validation assembles from the pinned evidence: everything the
+ * v3 worker judges. The builder only adds the protocol version and the judge
+ * Model's connection, so the same prepared payload can be recorded as a fixture.
+ */
+export interface BuildConversationJudgeRequestArgs {
+  questionKey: string;
+  configuration: ConversationJudgeRequest["configuration"];
+  activePath: ConversationJudgeRequest["activePath"];
+  submission: ConversationJudgeRequest["submission"];
+  branchCounts: ConversationJudgeRequest["branchCounts"];
+  evidence: ConversationJudgeRequest["evidence"];
+  /** Judge passes: 1 (default) or more; agreement is reported when > 1. */
+  passes?: number;
+  /** Overrides the environment provider configuration (tests, fixtures). */
+  llm?: Partial<JudgeLlmConfig>;
+  includeApiKey?: boolean;
+}
+
+export function buildConversationJudgeRequest(
+  args: BuildConversationJudgeRequestArgs,
+): ConversationJudgeRequest {
+  if (args.activePath.length === 0) {
+    throw new Error("A Conversation judge request needs at least one Active-Path Turn.");
+  }
+  if (args.configuration.fields.length === 0) {
+    throw new Error("A Conversation judge request needs at least one rubric field.");
+  }
+  const passes = Math.max(1, Math.min(3, Math.round(args.passes ?? 1)));
+  return {
+    protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+    questionKey: args.questionKey,
+    configuration: args.configuration,
+    activePath: args.activePath,
+    submission: args.submission,
+    branchCounts: args.branchCounts,
+    evidence: args.evidence,
+    passes,
+    // The separate judge Model (ADR-0036): the agent never grades itself.
+    llm: llmConfig(args.llm, args.configuration.fields.length * passes, args.includeApiKey !== false, getJudgeModelId()),
+  };
+}
+
+export type { ConversationJudgeProtocolVersion } from "./protocol-v3";

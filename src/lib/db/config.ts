@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { loadEnv } from "../env";
 import { LOG_LEVELS } from "../logging";
-import { ProviderCatalogError, resolveProviderCatalog } from "../provider/catalog";
+import { findCatalogModel, ProviderCatalogError, resolveProviderCatalog } from "../provider/catalog";
 
 export class ConfigError extends Error {
   readonly issues: string[];
@@ -79,6 +79,12 @@ const serverConfigSchema = z.object({
   JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
   JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  /**
+   * The dedicated judge Model for Conversation protocol v3 (ADR-0036, #57). When
+   * set it must be declared in the Provider/Model catalog; unset keeps the
+   * harness Model for judging (v2 and v3 alike).
+   */
+  JUDGE_MODEL: z.string().trim().optional(),
   ...rateLimitEnvShape,
 });
 
@@ -155,6 +161,8 @@ export interface ServerConfig extends AuthSettings {
   judgeRetryLimit: number;
   judgeRetryDelaySeconds: number;
   judgeTimeoutSeconds: number;
+  /** Dedicated Conversation judge Model when configured, else null (harness fallback). */
+  judgeModelId: string | null;
   /** Per-user limit on state-changing requests inside the window. */
   rateLimitMutationsPerMinute: number;
   rateLimitWindowSeconds: number;
@@ -180,6 +188,19 @@ export function loadServerConfig(): ServerConfig {
     throw error;
   }
   const nodeEnv = parsed.data.NODE_ENV;
+  // The dedicated Conversation judge Model (ADR-0036, #57) is deployment
+  // configuration, so an unknown id must fail boot rather than the first scored
+  // Conversation Attempt.
+  const judgeModelId = parsed.data.JUDGE_MODEL ?? null;
+  if (judgeModelId !== null) {
+    const catalog = resolveProviderCatalog();
+    if (findCatalogModel(catalog, judgeModelId) === null) {
+      const message = `JUDGE_MODEL "${judgeModelId}" is not declared in the Provider/Model catalog (${catalog.models
+        .map((model) => model.id)
+        .join(", ")}).`;
+      throw new ConfigError(`Invalid server configuration:\n- ${message}`, [message]);
+    }
+  }
   // A production deployment must never sign sessions with the checked-in dev key.
   if (nodeEnv === "production" && !parsed.data.AUTH_SECRET) {
     const message = 'AUTH_SECRET must be set in production (generate one with `openssl rand -base64 32`).';
@@ -211,6 +232,7 @@ export function loadServerConfig(): ServerConfig {
     judgeRetryLimit: parsed.data.JUDGE_RETRY_LIMIT,
     judgeRetryDelaySeconds: parsed.data.JUDGE_RETRY_DELAY_SECONDS,
     judgeTimeoutSeconds: parsed.data.JUDGE_TIMEOUT_SECONDS,
+    judgeModelId,
     rateLimitMutationsPerMinute: parsed.data.RATE_LIMIT_MUTATIONS_PER_MINUTE,
     rateLimitWindowSeconds: parsed.data.RATE_LIMIT_WINDOW_SECONDS,
   };

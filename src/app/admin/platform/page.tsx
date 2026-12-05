@@ -40,7 +40,9 @@ export default async function PlatformPage() {
             <Stamp tone={record.provider.mode === "fixture" ? "measure" : "neutral"}>
               Provider {record.provider.mode}
             </Stamp>
-            <Stamp tone="neutral">Judge protocol v{record.provider.judgeProtocolVersion}</Stamp>
+            <Stamp tone="neutral">
+              Judge protocol v{record.provider.judgeProtocolVersion} / v{record.provider.conversationJudgeProtocolVersion}
+            </Stamp>
           </>
         }
       />
@@ -61,9 +63,16 @@ export default async function PlatformPage() {
                 <Row label="Mode">{record.provider.mode}</Row>
                 <Row label="Default agent model">{record.provider.defaultAgentModel}</Row>
                 <Row label="Approved models">{record.provider.approvedAgentModels.join(", ")}</Row>
-                <Row label="Judge model">{record.provider.judgeModel}</Row>
+                <Row label="Judge model (Open-Ended v2)">{record.provider.judgeModel}</Row>
                 <Row label="Judge reasoning effort">{record.provider.judgeReasoningEffort}</Row>
                 <Row label="Judge protocol">v{record.provider.judgeProtocolVersion} · judge-only</Row>
+                <Row label="Conversation judge model (v3)">
+                  {record.provider.conversationJudgeModel}
+                  {record.provider.conversationJudgeModelConfigured ? " · dedicated (JUDGE_MODEL)" : " · harness fallback"}
+                </Row>
+                <Row label="Conversation judge protocol">
+                  v{record.provider.conversationJudgeProtocolVersion} · judge-only
+                </Row>
               </div>
             </div>
           </section>

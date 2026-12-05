@@ -11,7 +11,7 @@
  * it report only.
  */
 
-import { getLlmConfig } from "./env";
+import { getJudgeModelId, getLlmConfig } from "./env";
 import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import type { ModelPricing } from "./provider/catalog";
 import type { ProviderReportedCost, TokenUsage } from "./types";
@@ -59,18 +59,31 @@ function roundCost(value: number): number {
   return Math.round(value * 1_000_000) / 1_000_000;
 }
 
-/**
- * The catalog Model id the judge runs (ADR-0030): the judge resolves the same
- * `LLM_MODEL` the Agent does. Used to attribute judge usage without persisting a
- * provider credential or duplicating the resolution rule.
- */
-export function judgeUsageModelId(): string {
-  const configured = getLlmConfig().model;
+function catalogModelId(configured: string): string {
   try {
     return findCatalogModel(resolveProviderCatalog(), configured)?.id ?? configured;
   } catch {
     return configured;
   }
+}
+
+/**
+ * The catalog Model id the **v2** (Open-Ended) judge runs: the harness Model, so
+ * stored Open-Ended certificates and G2 parity do not move when the Conversation
+ * judge Model is separated (ADR-0036).
+ */
+export function judgeUsageModelId(): string {
+  return catalogModelId(getLlmConfig().model);
+}
+
+/**
+ * The catalog Model id the **v3** (Conversation) judge runs: the dedicated
+ * `JUDGE_MODEL` when configured, else the harness Model (ADR-0036, #57). Judge
+ * usage and cost are attributed to it, so the report separates generation from
+ * assessment.
+ */
+export function conversationJudgeUsageModelId(): string {
+  return catalogModelId(getJudgeModelId());
 }
 
 /** The deployment's reporting currency (the first catalog Model's currency, else USD). */

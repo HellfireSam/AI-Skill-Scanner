@@ -12,6 +12,7 @@
  */
 
 import { JUDGE_PROTOCOL_VERSION } from "./judge/protocol";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
 import { getObjectStorageConfig } from "./storage";
 import { loadEnv } from "./env";
 import { approvedAgentModels, defaultAgentModel, isOperatorConsoleEnabled } from "./operator-console";
@@ -37,6 +38,14 @@ export interface PlatformRecord {
     judgeModel: string;
     judgeReasoningEffort: string;
     judgeProtocolVersion: number;
+    /**
+     * The dedicated Conversation judge Model (ADR-0036, #57). The record shows the
+     * effective model and whether a dedicated one is configured; no credential
+     * value is ever present.
+     */
+    conversationJudgeModel: string;
+    conversationJudgeModelConfigured: boolean;
+    conversationJudgeProtocolVersion: number;
   };
   /** The declarative Provider/Model catalog, read-only with credentials masked. */
   catalog: PlatformCatalog;
@@ -194,10 +203,16 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       mode: (env.PFE_PROVIDER_MODE ?? "").trim().toLowerCase() === "fixture" ? "fixture" : "live",
       defaultAgentModel: defaultAgentModel(env),
       approvedAgentModels: approvedAgentModels(env),
-      // The pilot judges with the same provider configuration as the agent runs.
+      // Open-Ended (v2) keeps judging with the harness Model, so a stored
+      // certificate never moves when the Conversation judge is separated.
       judgeModel: (env.LLM_MODEL ?? "deepseek-flash").trim(),
       judgeReasoningEffort: (env.LLM_REASONING_EFFORT ?? "low").trim(),
       judgeProtocolVersion: JUDGE_PROTOCOL_VERSION,
+      // Conversation (v3) resolves its own judge Model; unset falls back to the
+      // harness Model. Only the id is reported, never a credential.
+      conversationJudgeModel: (env.JUDGE_MODEL ?? "").trim() || (env.LLM_MODEL ?? "deepseek-flash").trim(),
+      conversationJudgeModelConfigured: (env.JUDGE_MODEL ?? "").trim() !== "",
+      conversationJudgeProtocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
     },
     catalog: maskProviderCatalog(catalog, env),
     queue: {

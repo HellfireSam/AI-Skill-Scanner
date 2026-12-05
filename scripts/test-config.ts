@@ -576,12 +576,33 @@ withEnv(
     JUDGE_RETRY_LIMIT: undefined,
     JUDGE_RETRY_DELAY_SECONDS: undefined,
     JUDGE_TIMEOUT_SECONDS: undefined,
+    JUDGE_MODEL: undefined,
   },
   () => {
     const config = loadServerConfig();
     assert(config.judgeRetryLimit === 3, "defaults the judge retry limit to 3");
     assert(config.judgeRetryDelaySeconds === 2, "defaults the judge retry delay to 2s");
     assert(config.judgeTimeoutSeconds === 120, "defaults the judge hard timeout to 120s");
+    assert(config.judgeModelId === null, "an unset JUDGE_MODEL keeps the harness Model");
+  },
+);
+withEnv(
+  {
+    DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev",
+    JUDGE_RETRY_LIMIT: undefined,
+    JUDGE_RETRY_DELAY_SECONDS: undefined,
+    JUDGE_TIMEOUT_SECONDS: undefined,
+    JUDGE_MODEL: "deepseek-chat",
+  },
+  () => {
+    const config = loadServerConfig();
+    assert(config.judgeModelId === "deepseek-chat", "reads a catalog-declared JUDGE_MODEL");
+  },
+);
+withEnv(
+  { DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", JUDGE_MODEL: "not-a-catalog-model" },
+  () => {
+    assert(configError(loadServerConfig) !== null, "boot refuses a JUDGE_MODEL the Provider/Model catalog does not declare");
   },
 );
 withEnv(
