@@ -21,6 +21,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -304,7 +305,7 @@ async function main(): Promise<void> {
   );
   assert(retry.status === "active", "the employee can start again after an abandoned Session");
 
-  console.log("Conversation Attempts are unscored and have no Final Score");
+  console.log("Conversation Attempts are scored asynchronously and have no Final Score before the judge lands");
   const conversationEmployee = salesEmployees[0];
   const conversationClock = makeClock("2026-04-03T09:00:00.000Z");
   const conversationRunner: ConversationAgentRunner = async () => ({
@@ -333,7 +334,11 @@ async function main(): Promise<void> {
   );
   conversationClock.advance(2_000);
   const finishedConversation = await finishSession(organizationId, conversationSession.id, { clock: conversationClock.clock });
-  assert(finishedConversation.attempt?.status === "unscored", "the Conversation Attempt is unscored");
+  assert(
+    finishedConversation.attempt?.status === "scoring",
+    "the instrumented Conversation Attempt is created in scoring",
+  );
+  assert(finishedConversation.judgeStatus === "pending", "the Conversation awaits the queued v3 judge");
   const conversationSnapshot = await getSessionProjectionSnapshot(organizationId, conversationSession.id);
   equal(conversationSnapshot.attempt?.maxAttempts, conversationQuestion.maxAttempts, "the Conversation Attempt snapshots the policy");
   const conversationFacts = await listAttemptScoreFacts(organizationId, conversationEmployee.id, conversationQuestion.id);
@@ -392,5 +397,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    await closeQueueClient().catch(() => undefined);
     await closeDb();
   });

@@ -30,6 +30,7 @@
 import http from "node:http";
 import net from "node:net";
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -684,6 +685,7 @@ void (async () => {
     console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
     process.exitCode = 1;
   } finally {
-    await closeDb();
+    await closeQueueClient().catch(() => undefined);
+  await closeDb();
   }
 })();

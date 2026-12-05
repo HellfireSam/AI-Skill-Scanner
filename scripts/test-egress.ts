@@ -74,6 +74,7 @@ import { DEFAULT_EGRESS_POLICY, DEFAULT_SCREENING_POLICY } from "../src/lib/type
 import type { QuestionConfigurationDocument } from "../src/lib/types";
 import { aggregateCostReport } from "../src/lib/cost";
 import { closeDb, getPool } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -2262,7 +2263,8 @@ async function databaseTests(): Promise<void> {
     assert(true, "the migration admits the egress usage activity");
   } finally {
     await stub.close();
-    await closeDb();
+    await closeQueueClient().catch(() => undefined);
+  await closeDb();
   }
 }
 

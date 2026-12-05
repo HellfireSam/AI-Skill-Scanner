@@ -29,6 +29,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -1112,6 +1113,7 @@ async function main(): Promise<void> {
     await stub.close();
   }
 
+  await closeQueueClient().catch(() => undefined);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

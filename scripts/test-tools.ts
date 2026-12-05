@@ -27,6 +27,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
@@ -552,7 +553,8 @@ async function main(): Promise<void> {
       "the Tool is absent when the selected Model's declared capabilities lack tools",
     );
 
-    await closeDb();
+    await closeQueueClient().catch(() => undefined);
+  await closeDb();
     console.log(`\n${passed} passed, ${failed} failed`);
     if (failed > 0) process.exitCode = 1;
   } finally {

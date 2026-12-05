@@ -29,6 +29,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
+import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { POST as turnInputRoute } from "../src/app/api/sessions/[id]/turn-inputs/route";
 import { POST as submissionArtifactRoute } from "../src/app/api/sessions/[id]/artifacts/route";
@@ -1216,6 +1217,7 @@ async function main(): Promise<void> {
   await testForwardedInContextDedupe(organizationId, imageAssetId);
   await testForwardedImage(organizationId, imageAssetId);
 
+  await closeQueueClient().catch(() => undefined);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

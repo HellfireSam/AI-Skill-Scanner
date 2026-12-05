@@ -175,4 +175,4 @@ Tree-wide versus active-path assessment (resolved: Active Path plus declared Sub
 | Governed network egress: one auditable port (HTTPS/DNS/redirect/timeout/caps, budgets, fixture replay), `network: true` + async Skill contract, `web-research` `search_web`/`fetch_page`, masked Platform record, G6 network guard (#50–#52, ADR-0037) | Yes | Yes (`test:egress`; the recorded guardrails below are not) |
 | Egress guardrails: per-Question relevance policy and examinee warning, untrusted-content page screening, `egress` evidence/usage/cost split (#54, ADR-0037) | Yes | Yes (#54, `test:egress`) |
 | Retention and deletion | Deferred (ADR-0018) | No — the pilot stays internal only |
-| Conversation assessment | Yes (ADR-0036; [instrument](./conversation-scoring-rubric.md)) | No (Phase 6) |
+| Conversation assessment | Yes (ADR-0036; [instrument](./conversation-scoring-rubric.md)) | Yes (Phase 6, `test:conversation-assessment` G11; calibration pending) |
