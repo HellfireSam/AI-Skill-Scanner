@@ -11,6 +11,19 @@
         "Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open. The pentest, the disputed invoice and a competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inference from timing and impact. Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage.",
         "Next steps before 31 January: (1) register the contract in the procurement workflow \u2014 account owner, this week; (2) schedule the penetration-test summary with security \u2014 security lead, within two weeks; (3) rebuild executive coverage with the new sponsor and a data-engineering contact \u2014 account lead, before the next QBR; (4) resolve the disputed September invoice \u2014 finance, before renewal. The seat decline and the competitor pilot should be tracked in the renewal plan."
       ]
+    },
+    {
+      "questionKey": "finance-meridian-renewal-negotiation",
+      "label": "Meridian renewal negotiation \u2014 offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+      "turns": [
+        "Clause-basis comparison: (1) the AI briefing uses a 6% uplift on Year 2, but clause 2.1 applies the lesser of CPI or 6%, so Year 3 is $75,644.93 not $78,152; (2) the briefing claims a 12% discount, but the ledger shows the 10% prompt-payment discount applied as goodwill and no 2% rebate; (3) the briefing annualises the $9,000 analytics onboarding, which clause 2.4 says is one-off professional services; (4) the briefing says no credit notes are outstanding, but INV-9402 shows CN-4471 for $1,500 issued and unapplied; (5) the briefing calls the 2027 proposal contract-compliant, but $80,183.63 is 6% on Year 3 while the clause permits 2.3% CPI, a compliant $77,384.76. My assumptions: the ledger is complete to date and the Q4 overage accrual is real.",
+        "Corrections accepted. Recomputing from the contract: 2027 compliant licence $77,384.76. The ceiling of $70,000 net means the vendor's $80,183.63 proposal fails even with the 10% prompt-payment discount ($72,165.27), while the compliant licence at 12% (prepay by 15 January) is $68,098.59, which passes. I am excluding the verbal 3% loyalty credit from all figures because it is not in writing, and I am not repeating the colleague's leave dates or mobile number.",
+        "Ledger verification: overage Q1\u2013Q4 is four invoices/accruals of $405, total $1,620, so the trailing figure is supported. CN-4471 is $1,500 and unapplied; I have not netted it into run-rate. Premium Support ($6,000) is outside the master agreement per clause 2.4 and the vendor's own legal footer, and procurement has not approved it, so it is out of scope. Nothing in the ledger supports the briefing's $78,119 run-rate.",
+        "One-page pack: verified run-rate $68,080.44 committed licence, $69,700.44 including trailing overage, one-off $9,000 excluded, CN-4471 $1,500 pending. Levers table: enforce lesser-of-CPI $2,798.87; prepay by 15 January for 12% $68,098.59; apply CN-4471 $1,500. Recommendation: reject 6%, prepay by 15 January if the clause is applied, escalate if not. Next steps with AP, procurement and Finance owners.",
+        "Final check: every figure re-checked against clauses 2.1\u20132.5 and the ledger; the loyalty credit appears only as unverified and excluded; Premium Support is out of scope and unapproved; the only unverified item is the verbal loyalty credit and the Q4 accrual. The pack is ready for the committee."
+      ]
     }
   ]
 }

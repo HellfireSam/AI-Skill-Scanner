@@ -8,7 +8,7 @@
 
 import { materialVariable } from "./conversation-template";
 import { isImageQuestionAsset } from "./material-images";
-import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord } from "./types";
+import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, DeveloperMaterialItem } from "./types";
 
 /**
  * The default Disclosure for a Material Item: visible and in the Agent context,
@@ -25,6 +25,21 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
  * The text is preserved exactly (no trimming) so a migrated Question renders the
  * same `{{materials}}` value; the caller chooses the stable item id.
  */
+/**
+ * Migration of the seed manifest's authored Conversation Material Items
+ * (ADR-0028): one text Material Item per declared entry, in authored order, with
+ * its Disclosure. Used by the seed migration only; the runtime reads the database.
+ */
+export function materialItemsFromDeveloperItems(items: DeveloperMaterialItem[]): MaterialItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    kind: "text",
+    title: item.title,
+    text: item.text,
+    disclosure: { ...item.disclosure },
+  }));
+}
+
 export function materialItemsFromLegacyText(text: string, id = "legacy-materials"): MaterialItem[] {
   if (text.trim() === "") return [];
   return [

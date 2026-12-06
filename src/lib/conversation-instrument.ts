@@ -12,6 +12,7 @@
 import {
   defaultEnabledInstrumentFields,
   loadDefaultConversationRubricCatalogue,
+  loadQuestionRubricCatalogue,
   type ConversationRubricCatalogue,
 } from "./developer-material";
 import { validateWeights } from "./scoring";
@@ -37,9 +38,13 @@ function dimensionWeightsOf(catalogue: ConversationRubricCatalogue): DimensionWe
   return weights;
 }
 
-/** The enabled default instrument for a new Conversation Question. */
-export function conversationInstrumentDefaults(): ConversationInstrumentDefaults {
-  const catalogue = loadDefaultConversationRubricCatalogue();
+/**
+ * The enabled instrument for a new Conversation Question: the Question's own
+ * seed catalogue (`questions/<key>/rubric.json`) when it has one, otherwise the
+ * committed default catalogue.
+ */
+export function conversationInstrumentDefaults(questionKey?: string): ConversationInstrumentDefaults {
+  const catalogue = questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
   return {
     instrumentVersion: catalogue.instrumentVersion,
     dimensionWeights: dimensionWeightsOf(catalogue),

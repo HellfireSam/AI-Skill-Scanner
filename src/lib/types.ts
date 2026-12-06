@@ -387,6 +387,21 @@ export interface DeveloperTestCase {
   goldenAnswer: string;
 }
 
+/**
+ * One ordered Conversation Material Item declared in the seed manifest (ADR-0028).
+ * The seed migration turns it into a database Material Item with the same title,
+ * text and Disclosure, so a seed-authored examinee-only note stays out of the
+ * Agent Under Test's context exactly as it would if an Admin authored it.
+ */
+export interface DeveloperMaterialItem {
+  id: string;
+  title: string;
+  /** Path relative to the question directory, read at migration time. */
+  file: string;
+  text: string;
+  disclosure: MaterialDisclosure;
+}
+
 /** Developer-owned manifest: what the Judging Pipeline can score and its budgets. */
 export interface QuestionManifest {
   key: string;
@@ -398,6 +413,11 @@ export interface QuestionManifest {
   testCases: DeveloperTestCase[];
   /** Conversation only: path to golden-script.json. */
   goldenScript?: string;
+  /**
+   * Conversation only: ordered Material Items with their Disclosure. When absent,
+   * the legacy single-text migration from `testCases[0].input` is used unchanged.
+   */
+  materials?: DeveloperMaterialItem[];
 }
 
 /** One examinee input in a Conversation Golden Script replay. */

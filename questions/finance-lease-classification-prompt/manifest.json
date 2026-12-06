@@ -1,0 +1,25 @@
+{
+  "key": "finance-lease-classification-prompt",
+  "version": 1,
+  "supportedFields": [
+    "leases_correct",
+    "incorrect_classifications",
+    "insufficient_handled",
+    "format_lines",
+    "no_invented_data"
+  ],
+  "tokenBudget": 6000,
+  "executionBudgetMs": 30000,
+  "agent": {
+    "name": "Lease Classifier",
+    "description": "Classifies lease files against the examinee's system prompt."
+  },
+  "testCases": [
+    {
+      "id": "lease-pack",
+      "label": "Seven-lease classification pack",
+      "inputFile": "cases/lease-pack.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    }
+  ]
+}

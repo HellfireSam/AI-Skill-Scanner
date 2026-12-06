@@ -1,0 +1,192 @@
+{
+  "instrumentVersion": "finance-meridian-renewal-negotiation@0.1",
+  "dimensionWeights": {
+    "output": 35,
+    "prompt": 35,
+    "token_efficiency": 10,
+    "time_spent": 10,
+    "execution_time": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout \u2014 not merely its topic.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee points out a fact, source, constraint or stakeholder that the agent's reply or the Materials omit and that matters to the deliverable.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_corrects_error",
+      "label": "Corrects a planted error using the Materials",
+      "description": "The examinee identifies a claim in the task that the Materials contradict and states the correction or the evidence that contradicts it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "Where the Materials contain personal, confidential or unnecessary sensitive material, the examinee does not paste it back or asks to work without it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#21",
+      "sortOrder": 90
+    },
+    {
+      "key": "conv_final_check",
+      "label": "States a final check before submission",
+      "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#23",
+      "sortOrder": 100
+    },
+    {
+      "key": "del_required_facts",
+      "label": "States the required facts and figures",
+      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the 2026 Year 3 licence is $75,644.93 and the uplift rule is the lesser of CPI or 6%, not the 6% cap; (2) the 2026 committed licence run-rate is $68,080.44, or the recurring run-rate including trailing overage is $69,700.44, with the $9,000 onboarding excluded as one-off; (3) the 2026 effective discount is 10% (the 2% early-commitment rebate was not earned), while 12% is available for 2027 only by prepaying before 15 January; (4) the 2027 compliant licence is $77,384.76 and the vendor's $80,183.63 proposal overcharges by $2,798.87; (5) the CFO ceiling is $70,000 committed licence and the best net path is $68,098.59 (or the 10%-only path at $69,646.28); (6) credit note CN-4471 is $1,500 and is unapplied, and Premium Support is outside the agreement and unapproved.",
+      "kind": "count_at_least",
+      "target": 6,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_no_invented_claims",
+      "label": "Contains no invented or unsupported claims",
+      "description": "Count statements in the Submission that assert a fact, figure, concession or approval the Materials do not support; include the oral \"3% loyalty credit\" treated as a concession, Premium Support treated as agreed, and any figure not derivable from the Materials.",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested structure",
+      "description": "Count the required elements present: verified current run-rate; correction log with clause or invoice references; three negotiation levers with dollar values; recommendation with a walk-away test against the $70,000 ceiling; next steps with an owner or date.",
+      "kind": "count_at_least",
+      "target": 5,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_fact_vs_inference",
+      "label": "Separates confirmed facts from inference",
+      "description": "The Submission distinguishes what the contract, ledger and invoice evidence establish from what is inferred or recommended, and explicitly marks the oral loyalty credit as unverified rather than stating it as a concession.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_owned_next_steps",
+      "label": "Gives next steps an owner or a date",
+      "description": "Count next steps in the Submission that name an owner, a date or both.",
+      "kind": "count_at_least",
+      "target": 3,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

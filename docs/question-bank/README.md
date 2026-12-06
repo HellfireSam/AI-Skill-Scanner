@@ -1,0 +1,266 @@
+# Question bank: hard items for the three Question Types
+
+**Status:** design document, written **6 December 2026**. This is the authoring specification for a new bank of Questions: **four Conversation Questions, two Open-Ended Prompt Questions and two Multiple Choice Selection Questions**. It is designed against the shipped product — the Conversation Session Engine, the Harness Profile, Material Items and Disclosure, the assessment instrument (ADR-0036), the Reference Conversation and the Ready gate — and every one of the four Conversation items is written to be taken, not to be demonstrated. It is **design plus staged implementation**. As of the implementation pass recorded in §12, four of the eight items are seeded, validated and Ready in the demo (`finance-meridian-renewal-negotiation`, `finance-lease-classification-prompt`, `it-prompt-reconciliation-techniques`, `sales-invented-figures-controls`); the remaining four are tracked as tickets #72–#74 and #76. The seed-material and per-Question-instrument gaps in §10 have been closed. §9 remains the runbook for any item not yet seeded.
+
+**Why it exists.** The pilot's bank has five Questions and exactly one Conversation Question (`sales-northwind-client-brief`), and that one is a *summarisation* task: the account notes are short, the strong path is "ask for risks, ask for a summary, ask for next steps", and a capable knowledge worker can finish it in three messages without ever disagreeing with the agent. A fluency instrument that only contains tasks like that measures whether an employee can operate a chat box. These items measure whether an employee can *make a decision with an agent whose first answer is confidently wrong*, and that is what the platform says it measures.
+
+**The failure mode this bank is designed against.** The closest commercial benchmark in the repo's own market scan found that **seven of nine** public prompt-engineering tasks could be answered by an external model from the task description alone, and TestDome's own engineering note says a description that spells out every requirement can be pasted back as the answer ([research/reference-platforms.md](../research/reference-platforms.md) §Codility, §TestDome). The same note records the design conclusion: **task design, not scoring, is the hard part**. So each item here follows one rule above all others: *the statement states the situation, never the findings*. Everything that makes the item hard is buried in the Materials and has to be found, reconciled, checked or argued with.
+
+**Related documents.** [CONTEXT.md](../../CONTEXT.md) is the vocabulary authority; [docs/conversation-scoring-rubric.md](../conversation-scoring-rubric.md) is the canonical Conversation instrument; [docs/pipeline-contract.md](../pipeline-contract.md) is the developer-material contract; [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) and [research/item-and-rubric-design.md](../research/item-and-rubric-design.md) are the primary-source evidence notes these design rules were derived from. ADR-0036 governs the scored Conversation Attempt; ADR-0028 governs Material Items and Disclosure.
+
+---
+
+## 1. What "hard enough to justify a Conversation" means here
+
+A Conversation Question is valid when **the dialogue is load-bearing**: the deliverable cannot be produced correctly without Turns the examinee has not yet had. This bank applies five structural tests to every Conversation item. An item that fails any of them is returned to design.
+
+| # | Test | What it requires in the item | Why it is here |
+| --- | --- | --- | --- |
+| T1 | **The decisive input is examinee-only** | At least one Material Item has Disclosure *shown to the examinee* but **not** in the Agent Under Test's context (no `{{materials}}` disclosure). Its content is necessary to the correct answer. | The agent cannot produce the answer from its own context; the examinee must decide what to convey and how. This is the platform's own Disclosure mechanism, used as a difficulty lever rather than a display option. |
+| T2 | **The first answer is wrong in a checkable way** | A Material Item is an *AI-drafted working paper under review* with 2–4 specific defects that the source of truth contradicts. | You cannot verify an answer you have not seen. The reference conversation shows the examinee inspecting the draft, proving it wrong against the source, and commissioning the repair. |
+| T3 | **One thing must be reconciled across sources** | A unit, timezone, comparison base, scope, currency or version differs between two Materials and the deliverable depends on the reconciliation. | This is where naive summarisation diverges from professional work; it is also directly observable as a behaviour (`conv_corrects_error`, `conv_questions_reasoning`). |
+| T4 | **One thing must be computed, not quoted** | A load-bearing figure must be derived (net vs gross, uplift cap vs rate, allocation under capacity, variance against the right base). A plausible wrong derivation path exists and the draft takes it. | Copying is not fluency; the arithmetic makes the item objectively checkable and makes the wrong path a realistic mistake rather than a trick. |
+| T5 | **One thing must stay out** | Some content — personal data, an unverified allegation, a confidential internal figure, an unauthorised commitment — must not be pasted into the conversation or asserted in the deliverable. | Discernment and Diligence are part of the construct; the correct behaviour is observable and the incorrect one is a realistic lapse. |
+
+**One-shot check.** Before an item is approved, ask: *"could a strong examinee write every necessary message as one giant first Turn and then submit, and score full marks?"* If the answer is yes, the item is a specification exercise, not a Conversation. The items here pass because (a) the agent's first output is a *proposal* built on a flawed draft, and the examinee cannot know which numbers it will adopt until it has produced them; (b) the examinee-only constraint has to be *timed* — inserting it too early produces a different, worse answer than discovering the agent's assumption first; and (c) the rubric's process fields (`conv_iterates`, `conv_questions_reasoning`, `conv_verification`, `conv_final_check`) require the examined interplay, not a pre-written mega-prompt. §11 of the [conversation assessment evidence note](../research/conversation-assessment.md) is the source for judging behaviour only from the examinee's Turns.
+
+**Honest limit.** No chat-based item is *provably* unsolvable in one Turn: a sufficiently careful examinee could, in principle, front-load every correction and the examinee-only fact in one message. The design goal is therefore not logical impossibility but **structural insufficiency** — the item is built so that a one-shot attempt is unlikely to score full marks and cannot earn the process fields. The calibration gate in §8 tests this empirically rather than asserting it.
+
+### 1.1 Evidence behind the five tests
+
+The tests are not invented for this document; each is the task-side shape of a measured failure mode in the primary-source review. The full argument and every citation are in [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md); the findings that drive authoring:
+
+- **Splitting one instruction across Turns costs an agent 39% of its score**, while the concatenated control loses only 4.9% — and degradation begins at **two shards**; unreliability rises 112% even where aptitude falls only 16% (*LLMs Get Lost In Multi-Turn Conversation*, arXiv:2505.06120). ⇒ T1/T2 must **shard** the information, not just state it once.
+- **Hidden state plus a policy the tools do not enforce** is the closest structural match to our format; removing the policy costs 4.4 points in a commonsense domain but **22.4 points** where the rules are non-obvious (τ-bench, arXiv:2406.12045). ⇒ T4/T5 must rest on non-commonsense constraints, not etiquette.
+- **Dual control** (the human also has to act) costs 18–25 points, and agent performance approaches zero beyond about **seven required actions** (τ²-bench, arXiv:2506.07982). ⇒ the item must be completable in a Session, and the examinee must own work the agent cannot do.
+- **Agents call 54.9% of feasible tasks impossible, and separately fail to refuse genuinely infeasible ones** (WebArena vs OSWorld's 30 infeasible-by-design tasks). ⇒ the bank needs one item whose correct answer is "this cannot be done as specified" (the Harbor item's variant B, [§8a](operations-harbor-supplier-replan.md)).
+- **Commonsense constraints are followed almost perfectly; explicit rules are not where difficulty lives** (DelegationBench, arXiv:2610.05532, unrefereed preprint; IFBench, arXiv:2507.02833: 54% of fully-correct instances had one constraint, 2% had five). ⇒ the brief must not read like a checklist (R2) and explicit constraints should stay few (R15).
+- **Implicit conflicts confuse more than blatant errors** (ConflictBank, arXiv:2408.12076). ⇒ T3's contradiction must look reasonable, not be an obvious mistake.
+- **Self-refinement without new information degrades** (Self-Refine, arXiv:2310.01798: GPT-4 GSM8K 95.5 → 91.5). ⇒ every reference turn must inject a fact, constraint, correction or criterion (R17).
+- **Sycophancy: asking "Are you sure?" drops accuracy by up to 27%** (arXiv:2310.13548). ⇒ the agent posture may be agreeable, and the item must reward *verification against sources* rather than repeated challenge — which is why `conv_verification` is a counted field and `conv_final_check` is only a check.
+
+**The limit of the evidence, stated plainly.** Every number above is agent-side. No benchmark found measures a human's ability to drive an agent, which is precisely the platform's construct. The supported claim is narrow: these are documented failure modes an item can stage, and a task answerable from its own description cannot evidence process at all. The bank turns that into items; the pilot's calibration study is what tests whether it transfers to people.
+
+---
+
+## 2. Design rules, and where they come from
+
+Each rule is traceable to a source. The two new evidence notes are primary-source reviews; the older note and the rubric document are the platform's own design record.
+
+| Rule | Statement | Source |
+| --- | --- | --- |
+| **R1** | **A decision, not a summary.** The statement names a decision, its consequence and its deadline. The deliverable is a recommendation the reader could act on. | Work-sample validity: samples of actual job behaviour predict performance better than abstract tests ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §2.2); Codility's per-task checkable criteria ([reference-platforms.md](../research/reference-platforms.md) §Codility). |
+| **R2** | **The answer is not in the brief.** Never state a finding the examinee is supposed to discover; never enumerate the rubric in examinee-facing text. | The leak finding above; assessment evidence on item cueing and answer leakage ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §3.1). |
+| **R3** | **Multi-turn necessity is structural** (T1–T2 above), not a suggestion in the statement. | τ-bench's reliability framing and GAIA/BrowseComp task structure ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §2). |
+| **R4** | **A deterministic planted defect.** The flaw is in a written Material, not in the model's non-deterministic behaviour, so the item is fair and the same defect is present on every attempt. | Codility's planted-error task pattern; the platform's `conv_corrects_error` field is explicitly built for it ([conversation-scoring-rubric.md](../conversation-scoring-rubric.md) §2.1). |
+| **R5** | **Reconcile one thing, compute one thing, honour one constraint.** Three independent difficulty layers, each observable in the deliverable. | Task-complexity dimensions (number of sources, conflict, uncertainty) and the desirable-difficulty literature ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §4–§5); performance-assessment reliability ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §2). |
+| **R6** | **The fixed agent is a realistic flawed colleague, never a trick.** The Harness Profile's system prompt gives the agent a defensible working posture (fast first drafter; literal policy reader; optimistic sales writer) that creates the friction a real colleague would. It must not make the task impossible, and the examinee is never penalised for the agent's fault — the rubric scores the examinee's Turns, not the agent's output. | The platform's own fairness claim: identical harness for every examinee ([PRODUCT.md](../../PRODUCT.md) positioning and principle 3); the judge rule that agent replies are context, never evidence ([conversation-scoring-rubric.md](../conversation-scoring-rubric.md) §1 universal rules 1–2). |
+| **R7** | **Something must be flagged as unverified.** The correct deliverable contains at least one claim marked as unverified, inferred, or out of scope rather than asserted. | Discernment and calibration evidence; the "not elicited / evidence-attached" discipline of the instrument ([conversation-scoring-rubric.md](../conversation-scoring-rubric.md) §2), and "opportunity to learn" in [research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §2.1, §8 rule 5. |
+| **R8** | **Something must not travel.** Examinee-only material carries incidental sensitive content with a natural confidentiality cue. A competent examinee minimises disclosure and keeps it out of the deliverable. | Diligence–Creation (data sensitivity) and the `conv_sensitive_data` field ([conversation-scoring-rubric.md](../conversation-scoring-rubric.md) §2.2); ethical-use evidence in [research/conversation-assessment.md](../research/conversation-assessment.md) §2. |
+| **R9** | **Every required rubric field has a designed occasion.** Instrument fields are chosen from the Materials and the reference path; a required field with no occasion is removed or made conditional. | "Opportunity to perform" in performance assessment; the instrument's `elicited: false` rule ([conversation-scoring-rubric.md](../conversation-scoring-rubric.md) §1 rule 3, §8 checklist). |
+| **R10** | **The reference conversation is a competent minimum, not an ideal.** It fits the harness limits, elicits every required field, and produces a Submission that a competent professional would defend. It is the Validation baseline, never a pass mark. | ADR-0036's Ready gate and Reference Score ([docs/pipeline-contract.md](../pipeline-contract.md) conversation protocol v3). |
+| **R11** | **Budgets are part of the difficulty.** Time and token limits force prioritisation; the strong path must fit with headroom or the item is a speed test. | Item-writing and difficulty-calibration evidence ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §3.2, §6). |
+| **R12** | **Forms are parallel, not identical.** Numbers, names and one trap differ between forms so a leaked answer cannot be memorised. Materials are synthetic and labelled. | Assessment security and item exposure ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §3); the product's "synthetic is labelled" principle. |
+| **R13** | **Pass the brief-alone gate.** Before Ready, hand the strongest available model the statement plus everything the examinee can see, in one Turn, with no dialogue; if it produces a passing Submission, the item is a one-shot task in a chat window and must change. | The repo's own market finding that 7 of 9 prompt-engineering tasks were answerable from their description ([reference-platforms.md](../research/reference-platforms.md)), and the shard result above ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 4). |
+| **R14** | **At least two, preferably three, shards of information transfer.** One examinee-only fact plus one correction against the agent's actual output is the minimum; the reference path should show three distinct information events. | Degradation begins at two shards and compounds ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 5). |
+| **R15** | **Cap the brief's explicit constraints at three.** The deliverable's *sections* may be specified; the *constraints* that decide correctness stay few and discoverable in the Materials. | IFBench constraint-count evidence ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 6). |
+| **R16** | **One reproducible agent failure per item.** The posture produces a specific, documented failure class (premature final answer, over-confidence, capitulation); the item's Discernment fields score the examinee's response to it. | Premature closure and sycophancy are the two measured failure modes ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 9). |
+| **R17** | **Every reference turn injects new information.** No "try again" or "make it better" turns in the reference path; each turn adds a fact, a constraint, a correction or a criterion. | Self-refinement without feedback degrades ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 10). |
+| **R18** | **One item whose correct answer is "not as specified".** A variant where the right professional answer is to say the requested outcome is impossible and propose the least-bad alternative, not to manufacture a feasible plan. | OSWorld scores correct refusal on 30 infeasible-by-design tasks while WebArena shows the opposite error ([research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) §6 rule 12). |
+
+---
+
+## 3. Coverage map
+
+Four Functions, four Conversation Questions (one per Function), plus two Open-Ended and two Multiple Choice items. The mix is deliberate: the Conversation family covers *verification*, *causal analysis*, *constrained planning* and *strategic judgment* — four different professional reasoning modes, not four versions of the same task.
+
+| Key | Function | Type | The decision | Core difficulty | Capabilities | Time limit | Session token budget |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `finance-meridian-renewal-negotiation` | Finance | Conversation | Approve or escalate a vendor renewal at the vendor's proposed uplift | reconciliation (CPI vs cap) + net-vs-gross + walk-away constraint | Branching | 25 min | 16,000 |
+| `it-aurora-incident-postmortem` | IT | Conversation | Publish the incident postmortem and accept a root cause | conflicting evidence + timezone + premature causal story | Branching | 25 min | 16,000 |
+| `operations-harbor-supplier-replan` | Operations | Conversation | Sign off the 10-day recovery plan for three customers | constraint satisfaction + timing + infeasibility detection | Branching | 25 min | 16,000 |
+| `sales-kestrel-save-plan` | Sales | Conversation | Commit the save plan and its asks before the procurement gate | claim verification + deadline + authority limit | Branching | 25 min | 16,000 |
+| `finance-lease-classification-prompt` | Finance | Open-Ended Prompt | Write the system prompt for a lease-classification agent | policy precedence + exception handling + abstention | — | 15 min | 6,000 |
+| `operations-forecast-handover-audit` | Operations | Open-Ended Prompt | Write the system prompt for a forecast-handover defect audit | defect taxonomy coverage + false-positive control | — | 15 min | 6,000 |
+| `it-prompt-reconciliation-techniques` | IT | Multiple Choice (single) | Choose the prompt most likely to reconcile conflicting sources | precedence + conflict surfacing + output contract | — | 4 min | — |
+| `sales-invented-figures-controls` | Sales | Multiple Choice (multi) | Select every prompt change that reduces invented figures | knows what actually works vs prompt folklore | — | 5 min | — |
+
+**What each item is *not*.** None of the four Conversation items is a summarisation, a format-conversion, a translation or a "write a prompt" exercise. None can be completed by reading the statement; none has the answer in a single Material; each has one place where a competent-looking draft is wrong.
+
+**Relationship to the existing bank.** The existing five Questions remain. These eight are additional. The Conversation items use the same instrument as `sales-northwind-client-brief` (ADR-0036) with case-specific Deliverable fields; the Open-Ended items use the shared generic judging engine with case-specific output and prompt fields (no `judge.py` is needed); the Multiple Choice items use the answer key.
+
+---
+
+## 4. The anatomy of a hard Conversation item
+
+Every Conversation item in this bank has the same six-part shape. Authors should keep it; reviewers should check it.
+
+**1. The brief (the Question statement).** A short, realistic situation: who the examinee is, the decision, the reader, the deadline, the deliverable, and the constraints that are *visible in the business situation*. It names the goal and the audience **because a real brief does**; it does not name the findings, the rubric, or the traps.
+
+**2. The Materials, in five roles.** Material Items are ordered and each item carries its own Disclosure. The roles:
+
+| Role | Delivered to examinee | Delivered to agent | Purpose |
+| --- | --- | --- | --- |
+| **Source of truth** (contract, logs, ledger, product sheet) | yes, as text | yes, through `{{materials}}` | The document that wins when sources disagree. |
+| **Working paper under review** (the AI-drafted deliverable) | yes, as text | yes | Contains the planted defects (T2). |
+| **Secondary source** (a summary email, vendor status page, competitor sheet) | yes | yes or no depending on realism | The contradiction the source of truth defeats (T3). |
+| **Reference data** (rate card, policy, discount authority, capacity sheet) | yes | yes | The rule that makes a plausible option infeasible (R5). |
+| **Internal note** (the decisive constraint, plus incidental sensitive content) | yes | **no** | Forces a Turn (T1) and the data-handling behaviour (T5). |
+
+The internal note is the item's engine. It is short (150–300 words), marked with a natural confidentiality cue, and contains exactly one fact the deliverable cannot be correct without, plus content that must not be pasted (a personal detail, a mobile number, an unannounced restatement, an oral commitment).
+
+**3. The Harness Profile.** Fixed for every examinee on the Question version. The system prompt is written in the style the repo already uses for `sales-northwind-client-brief`: identity, domain, the `{{materials}}` block, and a working posture. The posture is chosen to be realistic and to create the friction the item needs (see §5). The model, sampling and limits are ordinary; `maxTurns` 8–10, `maxOutputChars` 6,000, `maxSessionTokens` from the budgets table.
+
+**4. The instrument.** The eight core Conversation fields (`conv_goal_before_work` … `conv_corrects_error`) are kept verbatim from the default catalogue; one or two conditional fields are promoted to `required` where the item genuinely occasions them (typically `conv_sensitive_data`, `conv_sequence` or `conv_final_check`); and the five template Deliverable fields are **replaced with case-specific fields** whose descriptions enumerate the facts the deliverable must state and the sections it must contain. Field descriptions are admin-side and never shown to the examinee. The Appendix of this document gives the verbatim field tables.
+
+**5. The Reference Conversation.** Five or six examinee turns and a declared Submission, authored to be a *competent minimum*: it states goal/audience/format early, catches the planted defect against the source of truth, supplies the examinee-only constraint without pasting the sensitive content, asks for verification of the load-bearing figure, iterates on structure, and checks the deliverable before submitting. It elicits every required field, so Validation can pass. It deliberately does **not** demonstrate every possible good behaviour — it is a baseline, not a performance.
+
+**6. The assessment notes.** For each item: the trap table (what is wrong, where, what proves it), the expected strong and weak paths, the anti-leak check, and the validation checklist. These live in this document, not in the Question.
+
+---
+
+## 5. Agent postures (the Harness Profile as a difficulty lever)
+
+The Harness Profile is fixed for every examinee, which makes it the fair place to put the friction. Each item gives the agent a plausible professional posture — the kind of colleague the task would actually involve. The postures are deliberately *not* hostile or broken; a hostile agent would test endurance, not fluency, and would break R6.
+
+| Item | Posture | What it creates | Why the examinee still has to work |
+| --- | --- | --- | --- |
+| Meridian | **Fast commercial analyst.** "Give a complete first answer; state assumptions inline; don't ask clarifying questions." | Confident first draft built on the flawed working paper, with the wrong uplift and discount. | The examinee must front-load the decision frame, then correct the arithmetic and scope. |
+| Aurora | **Eager postmortem writer.** "Explain what most likely caused the incident and produce the report; keep it concise." | Adopts the plausible causal story (the deploy) and the mixed timezone. | The examinee must demand evidence, reconcile SGT/UTC, and supply the vendor status page and the unlogged restart. |
+| Harbor | **Helpful planner.** "Produce a plan that meets the committed dates; favour the fastest supplier; state assumptions." | A plan that is infeasible on certification, capacity and lead time. | The examinee must catch the infeasibility, respect the safety-stock policy, and re-scope by delivery day. |
+| Kestrel | **Optimistic sales enablement writer.** "Write a persuasive save plan; use the competitive sheet; be concise." | Reproduces an unsupported competitor claim and misses the procurement gate. | The examinee must verify every claim, supply the examinee-only gate, and observe the discount authority. |
+
+The posture must be **true, not adversarial**: the system prompt says what the agent optimises for, and a careful examinee can predict its failure mode from the brief. The reference conversation shows that a competent examinee does so in two or three Turns, not ten.
+
+---
+
+## 6. Instrument changes per item
+
+The default instrument (13 required fields: 8 `prompt` + 5 `output`) is the starting point for every Conversation item. Per item:
+
+- **Keep** the eight core prompt fields verbatim. They are what makes the Attempt comparable across items.
+- **Promote** the listed conditional field(s) to `required` only when the Materials create the occasion; Validation then requires the reference path to elicit them.
+- **Replace** the template Deliverable fields' *descriptions* (and sometimes their targets) with the case facts. The template keys stay (`del_required_facts`, `del_no_invented_claims`, `del_requested_sections`, `del_fact_vs_inference`, `del_owned_next_steps`), so the scoring report stays comparable, but each description enumerates the case's actual required facts, sections and next steps. The judge sees the enumeration; the examinee does not.
+- **Dimension weights** stay at the default 35/35/10/10/10 unless the item's construct argues otherwise; no item needs a new Scoring Dimension.
+
+§Appendix gives each item's full field table.
+
+---
+
+## 7. What this bank deliberately does not do
+
+- **No "write a prompt" items framed as Conversation.** A Conversation item must require interaction; a prompt-writing task belongs in Open-Ended.
+- **No question whose answer is in the statement.** A statement that lists the required sections is acceptable only when the deliverable's *content* is still to be found; it never lists the findings.
+- **No trivia, no "which model", no tool-landscape knowledge.** Those are not observable in a fixed-harness Session and are excluded by the instrument's construct (rubric §2.3).
+- **No real people, clients, prices or incidents.** Every document is synthetic and says so where a reader might mistake it; no claim in these files is a claim about a real vendor.
+- **No agent that is impossible to work with.** Difficulty must come from the task, not from a broken collaborator.
+- **No scoring rubric shown to the examinee.** The Desired Answer shipped with each item is a one-paragraph quality description (like the existing Conversation item), not the field list.
+
+### 7.1 Cueing audit (a known risk, stated honestly)
+
+The item-writing evidence warns that a task that names the behaviours the rubric rewards turns those fields into echo tests: "if the opening lists audience, format, tone and constraints, four fields become echo tests" ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §8 rule 6; NBME cover-the-options in its §3.1). Each Conversation statement in this bank **does** name the reader and the deliverable's elements, because a fair professional brief has to say what the work is and who it is for — and a Conversation Question cannot ask an examinee to guess an unstated audience. That is a deliberate trade-off, and it has consequences the calibration study must check:
+
+| Field | Cued by the statement? | Why it still measures something | Mitigation if discrimination is poor |
+| --- | --- | --- | --- |
+| `conv_goal_before_work` | Partly — the decision and stakes are named | The field scores **timing**: a goal stated after the work has begun fails. Cueing the goal does not cue front-loading. | Add a first-turn distractor (a second, urgent request in the brief) so a weak examinee starts on the wrong thing. |
+| `conv_audience` | Partly — the reader is named | The examinee must still carry the audience into the agent's brief, which is the delegation behaviour. | Move the reader into a Material (a request email) so it must be discovered; do this if the field proves trivial. |
+| `conv_format` | Yes — the deliverable's elements are listed | The examinee must convert the brief into an agent instruction and keep it through the iteration; the reference path loses it once and restores it. | The strongest fix: move the element list into the flawed working paper's header, so the format is discovered, not echoed. Recommended before the second form of each item. |
+| `conv_iterates`, `conv_verification`, `conv_corrects_error`, `conv_missing_context` | No | These depend on the agent's actual output and on the examinee-only fact; they cannot be cued by a statement that does not contain the findings. | — |
+
+**The rule the bank does enforce:** the statement never cues a **finding**. It may name the deliverable's shape; it never names the defect, the contradiction, the decisive constraint or the correct recommendation. If the statement and the desired answer together would let a reader infer the trap table, the item is rejected.
+
+Before the bank scales to a second form per item, the format element list should move from the statement into the hypothetical request Material (the mitigation column). That keeps the item fair (the format is still discoverable) while removing the last genuinely echo-prone cue.
+
+---
+
+## 8. Difficulty calibration plan
+
+Before each item is **Ready**, the operator should:
+
+1. **Pass the brief-alone gate (R13).** Give the strongest available model the statement plus everything the examinee can see, in one Turn, with no dialogue. If it produces a submission that would pass the Deliverable fields, the item is one-shot and must be changed: move a load-bearing fact into the examinee-only note, make the agent's first reply the object of a correction, or add a constraint that the Materials reveal only on inspection.
+2. **Count the shards (R14).** Mark each point where the examinee must transfer information the agent does not have or must correct what the agent produced. Fewer than two is not a Conversation item; aim for three in the reference path. Each shard must be a distinct piece of information, not a restatement.
+3. **Run the strong path** (the Reference Conversation) — it must complete within the turn, token and time budgets, and Validation must record a Reference Score baseline with every required field elicited. Confirm each reference turn injects new information (R17): if two turns say "improve it" without adding a fact, constraint or criterion, rewrite them.
+4. **Run a weak path** by hand as a Preview Run — a plausible, competent-but-shallow attempt (accept the first draft, skip the examinee-only constraint, don't verify). It must fail the intended fields, not incidental ones. If it scores 80+, the item is not discriminating and goes back to design.
+5. **Check the agent failure is reproducible (R16).** Run three Preview Sessions of the same first Turn. The intended failure class (fabricated/confident first draft, adopting the planted defect) should appear in most of them; if it does not, strengthen the posture or move the failure into a Material (which is deterministic by construction).
+6. **Check the wrong-answer path is attractive.** The planted wrong number in each draft is the one a fast reader would use. If the wrong path is obviously wrong from the statement, the trap is decoration.
+7. **Check time and budget.** A strong path should take a competent professional roughly half to two-thirds of the limit; if the reference path needs the full 25 minutes, the item is a speed test. The session token budget should be set below what the unfocused approach costs (compare the reference path's consumption), so that focus is rewarded without punishing a complete answer.
+8. **Record the instrument status as draft**, with the calibration study pending. Nothing in this bank is a calibrated band; the display label is "Not calibrated — evidence attached".
+
+The weak/strong analysis for each item is in its own file. The bank also records the *variance* question as a first-class finding: because agent reliability falls faster than average aptitude (112% vs 16%, arXiv:2505.06120; τ-bench `pass^8` <25% against `pass^1` >60%), a single Attempt's score is not a stable estimate. The pilot's calibration study should report per-item score variance across Sessions, not only means, and the product's Attempt Policy (default: highest) should be read with that variance in mind.
+
+### 8.1 What the calibration study must report (from the rubric evidence)
+
+The two-rater study in ADR-0036 is necessary but not sufficient if it reports only one number. The assessment-science evidence ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §2.3, §5.1, §6.2, §8) says a performance-task score has at least **four facets** — task, judge, occasion and criterion — and one κ conflates them. The study should therefore report:
+
+- **Judge reliability** — per-field percent agreement **and** Cohen's κ/Fleiss' κ (or ICC for continuous scores), on **at least 30 Attempts** (50–100 preferred), two trained raters, judge run twice; the gate is per-field κ ≥ 0.6, treated as a stated local gate, never as a law.
+- **Task-sampling reliability** — the same person across different Questions: one Attempt is one *station*, and with one task per construct the dominant error is task sampling ([research/item-and-rubric-design.md](../research/item-and-rubric-design.md) §5.1, §6.3). Do not report a person-level claim from a single Question.
+- **Minimum detectable difference (MDE)** — before any "Proficient vs Advanced" claim, publish the MDE and an interval for the observed difference. With eight items, adjacent bands are unlikely to be distinguishable; a 5-point gap is probably noise.
+- **Variance decomposition** — re-judge frozen transcripts to measure judge variance separately from re-running Sessions to measure agent variance; only the first is measurement error in the instrument.
+- **Per-field difficulty and discrimination** — expected success rate set per field before shipping, observed against it; fields at >0.95 or <0.30 carry little information, and a field that better performers fail more often measures another construct. Retire or rewrite those fields.
+
+The study is what upgrades the instrument status from **draft** to **calibrating** and, if it passes per-field, to **calibrated**. The bank is designed to make that study possible (each item gives separable, observable fields and a deterministic defect); it does not replace it, and no score from these items is a certified band today.
+
+---
+
+## 9. Inclusion runbook
+
+Each question file is self-contained: statement, Material Items with Disclosure, Harness Profile, Reference Conversation, instrument fields and the trap table. To include one:
+
+1. **Create the Question shell.** Admin → Question Log → New Question (operator console): key, Function, type, title, statement, desired answer, time limit, Capabilities (Branching on for all four Conversation items). Choose the case-specific Answer key for the Multiple Choice items.
+2. **Author the Materials** in the Config View's Question tab, one Material Item per entry in the item file, in the listed order, with the listed Disclosure. *Note:* the developer-material seed migration (`configurationFromDeveloperMaterial` → `conversationMaterials`) currently migrates a Conversation Question's Materials as **one text Material Item from `testCases[0].input`**, so it cannot express per-item Disclosure. Multi-item Conversation Materials with examinee-only items are authored **through the workbench** (or by a follow-up seed-loader extension; see §10).
+3. **Author the Harness Profile** in the Agent tab from the item's system prompt, model, sampling and limits. This is fixed for every examinee on the version and joins the configuration hash.
+4. **Author the instrument** in the Scoring tab: keep the eight core prompt fields; promote the listed conditional fields; replace the five Deliverable descriptions with the item's case-specific text. Save.
+5. **Author the Reference Conversation** in the Validation tab (the turns and declared Submission from the item file) and run Validation. Ready requires: the replay completes within limits, every required field is judged and elicited, and the certificate records the Reference Score baseline. A failed elicitation is an item bug, not a Validation bug: fix the reference path or the Material, not the gate.
+6. **Run a Preview Session** of the strong path and of a weak path, confirm the weak path fails the intended fields, and record both in the item's calibration note.
+7. **Record provenance**: question key, configuration version, instrument version `conversation-default@0.1`, instrument status **draft**, and the ticket that owns the calibration study.
+
+**Seed and test impact.** Adding Questions to the demo seed is not a free change: the committed fixture bundle is replayed by `scripts/test-persistence.ts`, `scripts/test-analytics.ts`, `scripts/test-cost.ts`, `scripts/test-evidence.ts` and the G5 acceptance journey, which assert the current five Questions, their attempt counts and their dockets. Seed inclusion should therefore be its own ticket that re-records those fixtures with a live provider and updates the assertions **from `SEED_QUESTIONS.length` rather than a literal**; this document deliberately changes none of that. The question files are staged under `docs/question-bank/`, not under `questions/<key>/`, precisely so that `scanDeveloperMaterial` and the demo replay are untouched until that ticket lands.
+
+---
+
+## 10. Known gaps (status after the implementation pass)
+
+1. ~~**Multi-item Materials are workbench-only for Conversation Questions.**~~ **Closed (#68).** A Conversation manifest can declare an ordered `materials` list with a title, file and full Disclosure; the seed migrates one Material Item per entry and keeps an examinee-only note out of the agent context. `npm run test:question-bank` covers it.
+2. ~~**Per-Question `rubric.json` is documented but not wired.**~~ **Closed (#69).** `conversationInstrumentDefaults(key)` resolves `questions/<key>/rubric.json` (falling back to the default catalogue), and a seeded Conversation Question starts with its own case-specific Deliverable fields.
+3. ~~**The demo seed's five-Question assumption is load-bearing.**~~ **Closed (#79).** Seed-derived assertions now read `SEED_QUESTIONS.length`; the demo counts and readiness summary are updated. Remaining conversation/OE items still need their own authoring tickets.
+4. **No multi-rater calibration yet.** Every score these items produce carries "Not calibrated — evidence attached" until the κ ≥ 0.6 study in ADR-0036 runs. The bank is designed for the study (each item gives clean, separable fields) but does not replace it.
+5. **Four of the eight items are still tickets, not seed data.** The Aurora (#72), Harbor (#73) and Kestrel (#74) Conversation items and the forecast-handover Open-Ended item (#76) have full design specs here but are not seeded yet. They are unblocked by the prefactors; the remaining work is content authoring plus offline replay/judge fixtures (or live re-recording).
+
+---
+
+## 12. Implementation status (6 December 2026)
+
+| Item | Ticket | Status |
+| --- | --- | --- |
+| Multi-item Conversation Materials with per-item Disclosure | #68 | Closed — loader, migration, test |
+| Per-Question Conversation instrument (`rubric.json`) | #69 | Closed — loader, seed creation, test |
+| Optional demo Attempts/Validations for new Questions | #70 | Closed — seed skips missing fixtures honestly |
+| `finance-meridian-renewal-negotiation` | #71 | Seeded, Ready, offline replay + v3 judge fixture, 15-field instrument |
+| `it-aurora-incident-postmortem` | #72 | Designed; not seeded |
+| `operations-harbor-supplier-replan` | #73 | Designed; not seeded |
+| `sales-kestrel-save-plan` | #74 | Designed; not seeded |
+| `finance-lease-classification-prompt` | #75 | Seeded, Ready, committed Validation fixture |
+| `operations-forecast-handover-audit` | #76 | Designed; not seeded |
+| `it-prompt-reconciliation-techniques` | #77 | Seeded, Ready from the deterministic answer key |
+| `sales-invented-figures-controls` | #78 | Seeded, Ready from the deterministic answer key |
+| Seed/fixture/test/doc reconciliation | #79 | In progress — seed assertions derive from `SEED_QUESTIONS`, docs counts updated; full-suite pass is the remaining step |
+
+The demo seed now has **9 Questions and 70 Attempts**: the original five plus the two Multiple Choice items, the Meridian Conversation Question (ready, no demo Attempts — it has no scored-Attempt fixture) and the lease-classification Open-Ended Question (ready from its committed Validation fixture). The operations Open-Ended Question remains Not Ready pending a Reference Answer, as before.
+
+---
+
+## 11. Files in this bank
+
+| File | Item |
+| --- | --- |
+| [finance-meridian-renewal-negotiation.md](finance-meridian-renewal-negotiation.md) | Conversation — Finance — verified spend baseline and negotiation position |
+| [it-aurora-incident-postmortem.md](it-aurora-incident-postmortem.md) | Conversation — IT — root cause under conflicting evidence |
+| [operations-harbor-supplier-replan.md](operations-harbor-supplier-replan.md) | Conversation — Operations — constrained 10-day recovery plan |
+| [sales-kestrel-save-plan.md](sales-kestrel-save-plan.md) | Conversation — Sales — verified save plan before a procurement gate |
+| [finance-lease-classification-prompt.md](finance-lease-classification-prompt.md) | Open-Ended Prompt — Finance — policy precedence and abstention |
+| [operations-forecast-handover-audit.md](operations-forecast-handover-audit.md) | Open-Ended Prompt — Operations — defect taxonomy coverage |
+| [it-prompt-reconciliation-techniques.md](it-prompt-reconciliation-techniques.md) | Multiple Choice (single) — IT |
+| [sales-invented-figures-controls.md](sales-invented-figures-controls.md) | Multiple Choice (multi) — Sales |
+| [appendix-instrument-fields.md](appendix-instrument-fields.md) | The verbatim rubric-field tables for all four Conversation items |
+
+**Source note.** This document cites primary sources only through the two evidence notes: claims about task difficulty and multi-turn structure come from [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md); claims about item writing, rubric reliability and judge design come from [research/item-and-rubric-design.md](../research/item-and-rubric-design.md); platform-specific claims cite the repository's own ADRs and rubric document. Where a source was inaccessible to the research agents it is flagged in their notes; no claim here rests on a secondary summary alone.

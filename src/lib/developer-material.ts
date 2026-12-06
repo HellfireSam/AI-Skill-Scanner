@@ -25,10 +25,12 @@ import type {
   ConversationGoldenScript,
   ConversationGoldenTurn,
   DeveloperMaterial,
+  DeveloperMaterialItem,
   DeveloperTestCase,
   HarnessLimits,
   HarnessModel,
   HarnessProfile,
+  MaterialDisclosure,
   QuestionManifest,
   RubricField,
 } from "./types";
@@ -47,6 +49,46 @@ interface RawManifest {
   agent?: unknown;
   testCases?: unknown;
   goldenScript?: unknown;
+  materials?: unknown;
+}
+
+/** Parse the optional ordered Conversation Material Item list (ADR-0028). */
+function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialItem[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error('"materials" must be a non-empty array when declared.');
+  }
+  const ids = new Set<string>();
+  return raw.map((entry, index) => {
+    if (!entry || typeof entry !== "object") throw new Error(`materials[${index}] must be an object.`);
+    const row = entry as Record<string, unknown>;
+    const id = stringField(row.id, `materials[${index}].id`).trim();
+    if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`materials[${index}].id must be lower-case kebab-case.`);
+    if (ids.has(id)) throw new Error(`materials[${index}].id "${id}" is duplicated.`);
+    ids.add(id);
+    const title = stringField(row.title, `materials[${index}].title`).trim();
+    const file = stringField(row.file, `materials[${index}].file`);
+    const disclosure = row.disclosure;
+    if (!disclosure || typeof disclosure !== "object") {
+      throw new Error(`materials[${index}].disclosure must be an object.`);
+    }
+    const flags = disclosure as Record<string, unknown>;
+    for (const flag of ["shownToExaminee", "downloadable", "inAgentContext"] as const) {
+      if (typeof flags[flag] !== "boolean") {
+        throw new Error(`materials[${index}].disclosure.${flag} must be a boolean.`);
+      }
+    }
+    const parsedDisclosure: MaterialDisclosure = {
+      shownToExaminee: flags.shownToExaminee as boolean,
+      downloadable: flags.downloadable as boolean,
+      inAgentContext: flags.inAgentContext as boolean,
+    };
+    if (!parsedDisclosure.shownToExaminee && !parsedDisclosure.downloadable && !parsedDisclosure.inAgentContext) {
+      throw new Error(`materials[${index}] declares no Disclosure channel; the item would be invisible.`);
+    }
+    const text = readText(path.join(dir, file), `materials[${index}].file`);
+    return { id, title, file, text, disclosure: parsedDisclosure };
+  });
 }
 
 interface RawHarness {
@@ -133,6 +175,8 @@ function parseManifest(key: string, dir: string): QuestionManifest {
     testCases,
   };
   if (typeof raw.goldenScript === "string") manifest.goldenScript = raw.goldenScript;
+  const materials = parseManifestMaterials(raw.materials, dir);
+  if (materials) manifest.materials = materials;
   return manifest;
 }
 
@@ -453,6 +497,18 @@ export function loadDefaultConversationRubricCatalogue(): ConversationRubricCata
   if (!fs.existsSync(file)) {
     throw new Error("The default Conversation instrument (data/instruments/conversation-default.json) is missing.");
   }
+  return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
+}
+
+/**
+ * A Question's own instrument catalogue: `questions/<key>/rubric.json` when the
+ * seed author wrote one (ADR-0036's documented per-Question override), otherwise
+ * the committed default catalogue. The runtime never reads this file; the seed
+ * migration copies the enabled fields into the database configuration.
+ */
+export function loadQuestionRubricCatalogue(questionKey: string): ConversationRubricCatalogue {
+  const file = path.join(getQuestionsDir(), questionKey, "rubric.json");
+  if (!fs.existsSync(file)) return loadDefaultConversationRubricCatalogue();
   return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
 }
 

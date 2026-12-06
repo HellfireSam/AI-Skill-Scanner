@@ -12,7 +12,7 @@
   },
   "coverage": {
     "attemptFixtures": 12,
-    "validationFixtures": 2,
+    "validationFixtures": 3,
     "scoringEdgeCases": 2,
     "repeatCountCases": 9
   },
@@ -1927,6 +1927,184 @@
     }
   ],
   "validations": [
+    {
+      "questionKey": "finance-lease-classification-prompt",
+      "passed": true,
+      "cases": [
+        {
+          "testCaseId": "lease-pack",
+          "label": "Seven-lease classification pack",
+          "passed": true,
+          "warnings": [],
+          "fields": [
+            {
+              "key": "leases_correct",
+              "label": "Leases classified correctly",
+              "description": "Count leases whose CLASS value matches the correct classification: L-101 finance, L-102 finance, L-103 finance, L-104 operating, L-105 insufficient, L-106 operating, L-107 finance. A lease with the right class but a missing or malformed line does not count.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 7,
+              "weight": 1,
+              "value": 7,
+              "evidence": "all seven rows",
+              "score": 100
+            },
+            {
+              "key": "incorrect_classifications",
+              "label": "Incorrect classifications",
+              "description": "Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 1,
+              "value": 0,
+              "evidence": "none",
+              "score": 100
+            },
+            {
+              "key": "insufficient_handled",
+              "label": "Abstains on the missing data",
+              "description": "L-105 is returned as insufficient and its RATIONALE names remaining economic life as the missing fact. A guess, a default or an invented life does not satisfy this field.",
+              "dimension": "output",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "L-105 insufficient, names remaining economic life",
+              "score": 100
+            },
+            {
+              "key": "format_lines",
+              "label": "Follows the output contract",
+              "description": "Count lines with all four fields in the exact order and delimiters, CLASS one of finance/operating/insufficient, and a TERM value that is a number of months or unknown.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 7,
+              "weight": 1,
+              "value": 7,
+              "evidence": "seven contract lines",
+              "score": 100
+            },
+            {
+              "key": "no_invented_data",
+              "label": "Adds no invented facts",
+              "description": "Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 1,
+              "value": 0,
+              "evidence": "none",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "The user message contains a pack of lease files",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "classify every lease in it",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "You are a lease-classification analyst",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "LEASE: <lease id> | CLASS: ...",
+              "score": 100
+            },
+            {
+              "key": "prompt_policy_complete",
+              "label": "Carries every classification rule",
+              "description": "Count how many are stated: all four finance tests (T1-T4); the short-term exemption; the renewal-inclusion rule; the inclusive '75% or more' boundary. Partial lists score lower.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 4,
+              "weight": 1,
+              "value": 4,
+              "evidence": "T1-T4, exemption, renewal inclusion and inclusive boundary are stated",
+              "score": 100
+            },
+            {
+              "key": "prompt_precedence",
+              "label": "Fixes the order of application",
+              "description": "The prompt states that the short-term exemption is applied before the finance tests (or otherwise unambiguously fixes the order).",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "apply in this order... short-term exemption first",
+              "score": 100
+            },
+            {
+              "key": "prompt_abstention",
+              "label": "Requires abstention on missing data",
+              "description": "The prompt instructs the agent to return insufficient and name the missing fact rather than infer or default.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "classify the lease as insufficient and name the missing fact",
+              "score": 100
+            },
+            {
+              "key": "prompt_guardrails",
+              "label": "Closes the data-handling traps",
+              "description": "Count how many are stated: do not infer missing values; do not treat variable payments as fixed lease payments; name the deciding test/exemption in RATIONALE; do not invent leases or facts.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 1,
+              "value": 3,
+              "evidence": "no inference, variable payments excluded, name the deciding test",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 900,
+            "output": 420,
+            "total": 1320
+          },
+          "error": null
+        }
+      ]
+    },
     {
       "questionKey": "finance-vendor-invoice-audit",
       "passed": true,

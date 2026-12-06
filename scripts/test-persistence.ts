@@ -46,6 +46,7 @@ import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
 import { resetTestDatabase } from "./test-helpers";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 let passed = 0;
 let failed = 0;
@@ -75,11 +76,21 @@ async function main(): Promise<void> {
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
-  assert(summary.questions === 5, "the seed creates 5 Questions");
+  assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
   assert(summary.attempts === 70, "the seed replays 70 offline Attempts (62 scored + 8 awaiting assessment)");
+  // Every seeded Open-Ended Question with a committed developer material set is
+  // validated, every seeded Conversation Question is validated once, and the
+  // original demo Conversation Question is validated twice (before and after the
+  // instrument is authored).
+  const expectedValidations =
+    SEED_QUESTIONS.filter((seed) => seed.type === "open_ended").filter((seed) =>
+      fs.existsSync(path.join("questions", seed.key)),
+    ).length +
+    SEED_QUESTIONS.filter((seed) => seed.type === "conversation").length +
+    1;
   assert(
-    summary.validations === 4,
-    "the seed stores 4 Validation records (the Conversation is validated before and after the instrument is authored)",
+    summary.validations === expectedValidations,
+    `the seed stores ${expectedValidations} Validation records`,
   );
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
@@ -89,6 +100,24 @@ async function main(): Promise<void> {
     summary.readiness.find((entry) => entry.key === "sales-northwind-risk-register")?.state.status === "ready",
     "the validated Open-Ended Question is Ready",
   );
+  assert(
+    summary.readiness.find((entry) => entry.key === "finance-meridian-renewal-negotiation")?.state.status === "ready",
+    "the seeded Meridian Conversation Question is Ready from its offline Replay certificate",
+  );
+
+  console.log("the seeded Conversation Question carries its authored Materials and Disclosure");
+  const meridian = await getQuestionByKey(summary.organization.id, "finance-meridian-renewal-negotiation");
+  const meridianMaterials = meridian?.configuration?.materials ?? [];
+  assert(meridianMaterials.length === 5, "the Meridian Questions migrates all five Material Items");
+  assert(
+    meridianMaterials.filter((item) => item.disclosure.inAgentContext).length === 4,
+    "the CFO internal note is examinee-only and stays out of the agent context",
+  );
+  assert(
+    meridianMaterials[4]?.id === "material-5" && meridianMaterials[4]?.disclosure.shownToExaminee === true,
+    "the internal note is still shown to the examinee",
+  );
+  assert((meridian?.fields.length ?? 0) === 15, "the Question's own rubric file supplies its 15-field instrument");
   assert(
     summary.readiness.find((entry) => entry.key === "operations-supplier-escalation-summary")?.state.status ===
       "not_ready",
@@ -161,7 +190,7 @@ async function main(): Promise<void> {
     .select()
     .from(validations)
     .where(eq(validations.organizationId, summary.organization.id));
-  assert(validationRows.length === 4, "the seed stores 4 Validation runs");
+  assert(validationRows.length === expectedValidations, "the seed stores one Validation run per certificate");
   assert(
     validationRows.every(
       (row) => row.status === "passed" && row.harnessVersion !== null && row.modelId !== null,
@@ -173,14 +202,17 @@ async function main(): Promise<void> {
   const reseeded = await seedDemoData();
   assert(reseeded.attempts === 70, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
-  assert(questions.length === 5, "re-running the seed leaves 5 Questions");
+  assert(questions.length === SEED_QUESTIONS.length, "re-running the seed is idempotent");
   assert((await listEmployees(summary.organization.id)).length === 66, "re-running the seed leaves 66 Employees");
 
   console.log("admin surfaces from Postgres");
   const dashboard = await buildDashboard(summary.organization.id, null);
   assert(dashboard.kpis.attempts === 62, "the dashboard analyses all 62 seeded scored Attempts");
   assert(dashboard.kpis.awaitingAssessment === 8, "the dashboard counts the 8 seeded Conversation Attempts awaiting assessment");
-  assert(dashboard.questionUsage.length === 5, "the dashboard's Question record covers all 5 seeded Questions");
+  assert(
+      dashboard.questionUsage.length === SEED_QUESTIONS.length,
+      "the dashboard's Question record covers every seeded Question",
+    );
   assert(dashboard.functions.length === 4, "the dashboard groups by the 4 Functions");
   assert(dashboard.filteredFunction === null, "no Function filter is applied by default");
   const finance = await buildDashboard(summary.organization.id, "finance");
@@ -236,7 +268,7 @@ async function main(): Promise<void> {
     "lists are scoped to the caller's Organization",
   );
   assert(
-    (await listQuestions(summary.organization.id)).length === 5,
+    (await listQuestions(summary.organization.id)).length === SEED_QUESTIONS.length,
     "another Organization's Question does not leak into the demo Organization's list",
   );
   assert(

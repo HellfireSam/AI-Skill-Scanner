@@ -27,7 +27,7 @@ import { checkReadiness } from "./readiness";
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
 import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
-import { agentMaterialText, materialItemsFromLegacyText } from "./material-items";
+import { agentMaterialText, materialItemsFromDeveloperItems, materialItemsFromLegacyText } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
 import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
 import { listSkills, skillWhitelistError } from "./skills/registry";
@@ -108,8 +108,13 @@ function assertEgressModelDeclared(configuration: QuestionConfigurationDocument 
  * `{{materials}}` value.
  */
 function conversationMaterials(materials: string, material: DeveloperMaterial): MaterialItem[] {
-  const text = materials.trim() !== "" ? materials : (material.manifest.testCases[0]?.input ?? "");
-  return materialItemsFromLegacyText(text, "material-1");
+  // The Admin-authored shell (workbench) wins; then the seed manifest's ordered
+  // Material Items with their Disclosure (ADR-0028); then the legacy single text.
+  if (materials.trim() !== "" || !material.manifest.materials) {
+    const text = materials.trim() !== "" ? materials : (material.manifest.testCases[0]?.input ?? "");
+    return materialItemsFromLegacyText(text, "material-1");
+  }
+  return materialItemsFromDeveloperItems(material.manifest.materials);
 }
 
 /**

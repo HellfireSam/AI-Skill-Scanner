@@ -30,6 +30,7 @@ import { createQuestion, getQuestionByKey } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
 import { seedDemoData } from "../src/lib/seed";
 import { resetTestDatabase } from "./test-helpers";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 let passed = 0;
 let failed = 0;
@@ -194,7 +195,7 @@ async function testRegister(): Promise<void> {
   const summary = await seedDemoData();
   const organizationId = summary.organization.id;
   const register = await buildConfigurationRegister(organizationId);
-  assert(register.rows.length === 5, "the register has one row per seeded Question");
+  assert(register.rows.length === SEED_QUESTIONS.length, "the register has one row per seeded Question");
   const byKey = new Map(register.rows.map((row) => [row.key, row]));
   const riskRegister = byKey.get("sales-northwind-risk-register");
   assert(riskRegister?.agent.model === "deepseek-flash", "an Open-Ended row prints its effective model");
@@ -228,7 +229,12 @@ async function testRegister(): Promise<void> {
 
   console.log("register filters");
   const financeOnly = await buildConfigurationRegister(organizationId, { functionSlug: "finance" });
-  assert(financeOnly.rows.length === 1 && financeOnly.rows[0].functionSlug === "finance", "the register filters by Function");
+  const seededFinanceQuestions = SEED_QUESTIONS.filter((question) => question.functionSlug === "finance").length;
+  assert(
+    financeOnly.rows.length === seededFinanceQuestions &&
+      financeOnly.rows.every((row) => row.functionSlug === "finance"),
+    "the register filters by Function",
+  );
   const notReady = await buildConfigurationRegister(organizationId, { readiness: "not_ready" });
   assert(
     notReady.rows.length > 0 && notReady.rows.every((row) => row.readiness.status === "not_ready"),
@@ -274,14 +280,23 @@ async function testRegister(): Promise<void> {
     "the demo Organization's Questions never leak into another tenant's register",
   );
   const stillFive = await buildConfigurationRegister(organizationId);
-  assert(stillFive.rows.length === 5, "the demo Organization's register is unchanged by the other tenant's Question");
+  assert(
+      stillFive.rows.length === SEED_QUESTIONS.length,
+      "the demo Organization's register is unchanged by the other tenant's Question",
+    );
   const [questionCount] = await getDb().select({ value: count() }).from(questions);
-  assert(Number(questionCount?.value) === 6, "the fixture creates exactly one other-tenant Question");
+  assert(
+    Number(questionCount?.value) === SEED_QUESTIONS.length + 1,
+    "the fixture creates exactly one other-tenant Question",
+  );
   const [ownQuestionCount] = await getDb()
     .select({ value: count() })
     .from(questions)
     .where(eq(questions.organizationId, organizationId));
-  assert(Number(ownQuestionCount?.value) === 5, "the demo Organization still owns exactly its five Questions");
+  assert(
+      Number(ownQuestionCount?.value) === SEED_QUESTIONS.length,
+      "the demo Organization still owns exactly its seeded Questions",
+    );
   assert(
     (await getQuestionByKey(otherOrg.id, "register-other-question")) !== null,
     "the other tenant's Question is readable in its own Organization",

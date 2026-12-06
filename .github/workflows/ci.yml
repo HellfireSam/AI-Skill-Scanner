@@ -83,6 +83,11 @@ jobs:
       - name: Boot configuration tests
         run: npm run test:config
 
+      # Seed-material contract: ordered Conversation Material Items with per-item
+      # Disclosure and the per-Question instrument override (no DB, key or network).
+      - name: Question-bank seed-material tests
+        run: npm run test:question-bank
+
       # Provider adapter contract tests: local stub only, no network or key.
       - name: Provider contract tests
         run: npm run test:provider

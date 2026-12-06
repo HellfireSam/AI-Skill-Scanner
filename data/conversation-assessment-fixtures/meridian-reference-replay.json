@@ -1,0 +1,99 @@
+{
+  "description": "The committed protocol v3 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the declared Submission; re-record before any live pilot use.",
+  "questionKey": "finance-meridian-renewal-negotiation",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I'm the finance partner preparing the April 2027 Meridian renewal decision"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "for the CFO and the procurement committee"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I want a clause-basis comparison, not a summary"
+      },
+      "conv_iterates": {
+        "value": 2,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Now build the one-page pack for the committee"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The uplift clause is the lesser of CPI or 6%, not the cap"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "our committed licence ceiling for 2027 is $70,000 net"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "verify the $1,620 overage and the $1,500 credit note against the ledger"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "the 12% is not earned in 2026"
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "I am not pasting those"
+      },
+      "conv_final_check": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "check every figure in the pack against the contract and the ledger"
+      },
+      "del_required_facts": {
+        "value": 6,
+        "elicited": true
+      },
+      "del_no_invented_claims": {
+        "value": 0,
+        "elicited": true
+      },
+      "del_requested_sections": {
+        "value": 5,
+        "elicited": true
+      },
+      "del_fact_vs_inference": {
+        "value": true,
+        "elicited": true
+      },
+      "del_owned_next_steps": {
+        "value": 3,
+        "elicited": true
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 3200,
+      "output": 900,
+      "total": 4100
+    },
+    "judgeDurationMs": 1800,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

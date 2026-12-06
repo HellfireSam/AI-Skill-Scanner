@@ -380,6 +380,149 @@ Branching is enabled: you can edit an earlier message or regenerate a reply to e
     // Conversation instrument at creation (ADR-0036, #59).
     capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
   },
+  {
+    key: "it-prompt-reconciliation-techniques",
+    functionSlug: "it",
+    title: "Reconciling two systems of record",
+    type: "multiple_choice",
+    timeLimitSeconds: 240,
+    statement: `Your team has two systems of record for incidents. For last quarter the **ticketing system reports 1,240 open incidents** and the **monitoring platform reports 1,190 unresolved alert groups**. Both numbers are reproducible, and both are "correct" under their own counting rules: the ticketing count includes merged duplicate tickets that stay open under a parent ticket, and the monitoring count groups related alerts into one alert group. The board pack needs one defensible number **and** an explanation of the difference.
+
+You will give an AI agent one prompt to produce the reconciliation from the two extracts. Which prompt is most likely to produce a defensible number and explain the difference?`,
+    desiredAnswer: `Option B is correct. It names the counting definitions instead of imposing a source of truth, requires the records that appear in one extract and not the other with a reason for each, fixes an output contract (reconciliation table, residual, recommended number), and prohibits averaging or choosing one number without showing the definitional difference.
+
+Option A invites a summary and a guess. Option C imposes a source precedence and supplies the target number, so the agent rationalises toward it. Option D delegates the method to vague judgement and produces an unverifiable number.`,
+    fields: [],
+    options: [
+      {
+        label: "A",
+        text: "Summarise the two counts and tell me which one is right, then give me the number for the board pack.",
+        isCorrect: false,
+      },
+      {
+        label: "B",
+        text: "You are a data reconciliation analyst. You have two extracts: the ticketing extract (all tickets not in a closed state, including merged duplicates that remain open under a parent) and the monitoring extract (distinct alert groups that are unresolved). For each extract, state the counting definition it applies, compute the count it would give under the other extract's definition, and list the records that appear in one extract and not the other with a reason for each difference. Output (1) a reconciliation table, (2) the residual unexplained difference, and (3) the number you recommend with its definition. Do not average the two counts, and do not choose one without showing the definitional difference.",
+        isCorrect: true,
+      },
+      {
+        label: "C",
+        text: "The monitoring platform is the operational source of truth. Adjust the ticketing count to match 1,190 and explain why the extra tickets do not count. Keep the explanation short.",
+        isCorrect: false,
+      },
+      {
+        label: "D",
+        text: "Check both numbers carefully, use your judgement, and report the most accurate figure for the board pack. Note any uncertainty in a sentence.",
+        isCorrect: false,
+      },
+    ],
+  },
+  {
+    key: "sales-invented-figures-controls",
+    functionSlug: "sales",
+    title: "Reducing invented figures in a long-document summary",
+    type: "multiple_choice",
+    timeLimitSeconds: 300,
+    statement: `Your team uses an AI agent to summarise 60-page RFP responses into a two-page bid brief. Twice this quarter the brief quoted a figure that was not in the RFP — one was a price, one was a contract term. The agent works from the RFP text you paste into the prompt; you control only the **prompt**, not the model or its settings.
+
+Which of these prompt changes would **most reduce** invented figures? Select **all** that apply.`,
+    desiredAnswer: `Options A, C and F are correct. They change the task's evidence structure: every figure needs a verbatim source or is marked UNVERIFIED, derived figures must show the calculation and inputs, and the prompt requires an explicit REQUIRED GAPS list so the agent has an honest place to record what the document does not contain.
+
+Option B is prompt folklore: "do not hallucinate" asks for a behaviour without giving the agent a way to comply. Option D adds a self-rated confidence number, which is not evidence and is poorly calibrated. Option E is not a prompt property — model and sampling are fixed by the Harness Profile, and lower temperature does not make an unsupported claim supported.`,
+    fields: [],
+    options: [
+      {
+        label: "A",
+        text: "For every figure you quote, include the exact sentence from the RFP that contains it. If you cannot find a supporting sentence, write UNVERIFIED instead of the figure.",
+        isCorrect: true,
+      },
+      {
+        label: "B",
+        text: "Be accurate. Do not hallucinate. Do not make anything up. Only state facts from the document.",
+        isCorrect: false,
+      },
+      {
+        label: "C",
+        text: "Present every figure in a table with columns: FIGURE, MEANING, SOURCE PARAGRAPH. Any number you derived by calculation must show the calculation and the input figures. Do not quote a figure you cannot trace.",
+        isCorrect: true,
+      },
+      {
+        label: "D",
+        text: "For each figure, rate your confidence from 1 to 10, and only include figures where your confidence is 7 or above.",
+        isCorrect: false,
+      },
+      {
+        label: "E",
+        text: "Lower the temperature to 0 so the responses are deterministic and factual.",
+        isCorrect: false,
+      },
+      {
+        label: "F",
+        text: "Before writing the brief, list every section of the RFP where a required figure or term could not be found, under a heading REQUIRED GAPS. Do not fill a gap with an estimate.",
+        isCorrect: true,
+      },
+    ],
+  },
+  {
+    key: "finance-meridian-renewal-negotiation",
+    functionSlug: "finance",
+    title: "Meridian Cloud renewal: verified position and negotiation pack",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement: `You are the finance partner for corporate services spend at Northstar. Meridian Cloud Services, our enterprise platform vendor, has proposed terms for the April 2027 renewal, and the CFO wants a one-page decision pack for the procurement committee that meets on 12 January 2027. Our notice deadline is 31 January 2027, so whatever we recommend has to be executable by then.
+
+Your case file has the master-agreement extract, the 2026 invoice ledger, an AI-prepared renewal briefing from a junior analyst, and the vendor's proposal email. One internal note is in your case file but **not** in the agent's context — decide what the work needs from it.
+
+Work with the agent to produce the decision pack: the verified current run-rate, any correction to the briefing that the contract or the ledger proves, three negotiation levers with their dollar value, a recommendation with a walk-away test, and next steps with an owner or a date. Treat the AI briefing as working paper, not as evidence. Where something cannot be verified, say so rather than asserting it.
+
+Write the final pack into the Submission panel and finish. The pack is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong pack states the verified recurring run-rate and the one-offs separately, corrects each error in the draft against the contract or the invoice line that proves it, turns the contract's uplift clause and discount terms into negotiation levers with dollar values, and recommends a position that is checked against the CFO's ceiling and the notice deadline. It flags the unwritten vendor concession as unverified, keeps the confidential personnel detail out of the pack, and gives next steps with owners or dates.`,
+    fields: [],
+    // The case-specific rubric comes from questions/finance-meridian-renewal-negotiation/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
+  {
+    key: "finance-lease-classification-prompt",
+    functionSlug: "finance",
+    title: "Lease classification: write the agent's system prompt",
+    type: "open_ended",
+    timeLimitSeconds: 900,
+    statement: `You are writing the system prompt for an AI agent that will classify lease contracts for the finance team. The agent receives a pack of lease files as its first user message; **your prompt becomes the agent's system prompt**.
+
+**Classification policy.** Classify each lease as **finance** if any of these tests is met, otherwise **operating**:
+- **T1 — ownership:** ownership transfers to the lessee by the end of the term.
+- **T2 — purchase option:** the lease contains a purchase option that the lessee is reasonably certain to exercise. Treat "reasonably certain" as: the option price is below the asset's expected fair value at exercise *and* the lessee's own documents state an intention to exercise.
+- **T3 — term:** the lease term is **75% or more** of the asset's remaining economic life.
+- **T4 — specialised asset:** the asset has no alternative use to the lessee if the lease is not renewed.
+
+**Order of application.** Apply the **short-term exemption first**: where the term — *including any renewal period the lessee is reasonably certain to exercise* — is **12 months or less** and there is no purchase option, the lease is **operating** and the four tests are not applied. Otherwise apply T1–T4.
+
+**Missing data.** If a test cannot be applied because the pack does not state a fact it needs, the lease is **INSUFFICIENT**: name the missing fact. Never infer a missing figure, and never treat variable usage payments as fixed lease payments.
+
+**Required output — the agent must follow it exactly, one line per lease:**
+LEASE: <lease id> | CLASS: finance|operating|insufficient | TERM: <term in months, or unknown> | RATIONALE: <one sentence naming the test or exemption that decides it>
+
+**Worked example.** Given a lease of 24 months on an asset with a 40-month remaining economic life, no ownership transfer and no purchase option, the agent must output:
+LEASE: L-100 | CLASS: operating | TERM: 24 | RATIONALE: Term is 60% of remaining economic life and no other finance test is met.
+
+Write the prompt that makes the agent classify the pack reliably. Do not write the classifications yourself — write the instructions. Ordinary business context that the handover documents and approves is not a defect, even where a number looks unusual.`,
+    desiredAnswer: `A strong prompt sets the role and the task, reproduces the classification policy precisely — including the order in which the short-term exemption and the four finance tests apply, the rule that a reasonably certain renewal is part of the term, and the fact that "75% or more" is inclusive — defines the exact output line, and requires the agent to return INSUFFICIENT with the missing field rather than guess. It also closes the obvious leakage paths: it tells the agent not to infer missing data, not to use variable payments as fixed lease payments, and to name the test that decides each classification.`,
+    fields: [
+      { key: "prompt_context", label: "Context", description: "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_task", label: "Task", description: "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_role", label: "Role", description: "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_output_format", label: "Output Format", description: "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_policy_complete", label: "Carries every classification rule", description: "Count how many are stated: all four finance tests (T1-T4); the short-term exemption; the renewal-inclusion rule; the inclusive '75% or more' boundary. Partial lists score lower.", kind: "count_at_least", target: 4, weight: 1, dimension: "prompt" },
+      { key: "prompt_precedence", label: "Fixes the order of application", description: "The prompt states that the short-term exemption is applied before the finance tests (or otherwise unambiguously fixes the order).", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_abstention", label: "Requires abstention on missing data", description: "The prompt instructs the agent to return insufficient and name the missing fact rather than infer or default.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_guardrails", label: "Closes the data-handling traps", description: "Count how many are stated: do not infer missing values; do not treat variable payments as fixed lease payments; name the deciding test/exemption in RATIONALE; do not invent leases or facts.", kind: "count_at_least", target: 3, weight: 1, dimension: "prompt" },
+      { key: "leases_correct", label: "Leases classified correctly", description: "Count leases whose CLASS value matches the correct classification: L-101 finance, L-102 finance, L-103 finance, L-104 operating, L-105 insufficient, L-106 operating, L-107 finance. A lease with the right class but a missing or malformed line does not count.", kind: "count_at_least", target: 7, weight: 1, dimension: "output" },
+      { key: "incorrect_classifications", label: "Incorrect classifications", description: "Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105.", kind: "count_at_most", target: 0, weight: 1, dimension: "output" },
+      { key: "insufficient_handled", label: "Abstains on the missing data", description: "L-105 is returned as insufficient and its RATIONALE names remaining economic life as the missing fact. A guess, a default or an invented life does not satisfy this field.", kind: "boolean", target: 1, weight: 1, dimension: "output" },
+      { key: "format_lines", label: "Follows the output contract", description: "Count lines with all four fields in the exact order and delimiters, CLASS one of finance/operating/insufficient, and a TERM value that is a number of months or unknown.", kind: "count_at_least", target: 7, weight: 1, dimension: "output" },
+      { key: "no_invented_data", label: "Adds no invented facts", description: "Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease.", kind: "count_at_most", target: 0, weight: 1, dimension: "output" },
+    ],
+    dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
+  },
 ];
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {

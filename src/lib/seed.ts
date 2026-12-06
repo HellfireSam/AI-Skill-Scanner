@@ -97,6 +97,13 @@ import {
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
 import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
+/**
+ * The demo's original Conversation Question: its historical Attempts predate the
+ * instrument, so the seed authors its rubric as a second configuration version.
+ * Every other seeded Conversation Question is instrumented at creation.
+ */
+const LEGACY_CONVERSATION_KEY = "sales-northwind-client-brief";
+
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -313,7 +320,12 @@ async function seedValidations(args: {
       continue;
     }
     const fixture = fixtures.find((entry) => entry.questionKey === seed.key);
-    if (!fixture) throw new Error(`No recorded Validation fixture for ${seed.key}.`);
+    if (!fixture) {
+      // Optional demo data: no committed Validation fixture means the Question
+      // honestly stays Not Ready rather than receiving an invented certificate.
+      console.warn(`  No recorded Validation fixture for ${seed.key}; leaving it Not Ready.`);
+      continue;
+    }
     await validateQuestionPipeline(organizationId, question, {
       ...createRecordedValidationSeams(material, fixture),
       actor: SEED_CONFIGURATION_ACTOR,
@@ -671,7 +683,16 @@ export async function seedDemoData(): Promise<SeedSummary> {
   for (const seed of SEED_QUESTIONS) {
     const functionId = functionIds.get(seed.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${seed.functionSlug}`);
-    const fields = seed.fields.map((field, index) => ({ ...field, sortOrder: index }));
+    const seedFields = seed.fields.map((field, index) => ({ ...field, sortOrder: index }));
+    // New Conversation Questions start with their own seed instrument
+    // (questions/<key>/rubric.json, falling back to the default catalogue). The
+    // demo's original Conversation Question keeps the historical two-phase dance
+    // below: pre-instrument Attempts first, then the instrument as version 2.
+    const conversationInstrument =
+      seed.type === "conversation" && seedFields.length === 0 && seed.key !== LEGACY_CONVERSATION_KEY
+        ? conversationInstrumentDefaults(seed.key)
+        : null;
+    const fields = conversationInstrument ? conversationInstrument.fields : seedFields;
     const { material } = loadDeveloperMaterial(seed.key);
     // The seed migrates the committed developer material into version 1 of the
     // database configuration (ADR-0026); the runtime then reads only the database.
@@ -690,7 +711,8 @@ export async function seedDemoData(): Promise<SeedSummary> {
         desiredAnswer: seed.desiredAnswer,
         timeLimitSeconds: seed.timeLimitSeconds,
         nRuns: seed.nRuns ?? 1,
-        dimensionWeights: seed.dimensionWeights ?? defaultWeights(seed.type),
+        dimensionWeights:
+          seed.dimensionWeights ?? conversationInstrument?.dimensionWeights ?? defaultWeights(seed.type),
         capabilities: seed.capabilities,
         fields,
         options: seed.options,
@@ -699,10 +721,10 @@ export async function seedDemoData(): Promise<SeedSummary> {
       {
         actor: SEED_CONFIGURATION_ACTOR,
         // The demo's historical Conversation Attempts were taken before the
-        // instrument existed, so the seeded Question starts with the
-        // pre-instrument configuration version (ADR-0036, no backfill). The
-        // instrument is authored as version 2 after those Attempts are stored.
-        skipConversationInstrument: seed.type === "conversation",
+        // instrument existed, so that one Question starts with the pre-instrument
+        // configuration version (ADR-0036, no backfill). New Conversation
+        // Questions are instrumented at creation from their own rubric file.
+        skipConversationInstrument: seed.type === "conversation" && seed.key === LEGACY_CONVERSATION_KEY,
       },
     );
     created.set(seed.key, record);
@@ -739,6 +761,11 @@ export async function seedDemoData(): Promise<SeedSummary> {
     }
 
     if (seed.type === "conversation") {
+      // The demo's historical Conversation Attempts belong to the original
+      // Conversation Question only: its replay fixture is a dedicated demo
+      // transcript. New Conversation Questions have no invented Attempts; the
+      // shared reference replay is evidence for their Validation, not Session data.
+      if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
       const material = question.material;
       const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
       if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
@@ -770,10 +797,10 @@ export async function seedDemoData(): Promise<SeedSummary> {
   // instrumented configuration so the seeded Question is Ready.
   const instrumentedKeys: string[] = [];
   for (const seed of SEED_QUESTIONS) {
-    if (seed.type !== "conversation") continue;
+    if (seed.type !== "conversation" || seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
-    const defaults = conversationInstrumentDefaults();
+    const defaults = conversationInstrumentDefaults(seed.key);
     const instrumented = await updateQuestion(
       organization.id,
       seed.key,
@@ -805,9 +832,10 @@ export async function seedDemoData(): Promise<SeedSummary> {
     if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
     const scoredFixtures = loadScoredConversationAttempts().find((entry) => entry.questionKey === seed.key);
     if (!scoredFixtures) {
-      throw new Error(
-        `The demo needs a committed scored-Attempt judge fixture for the instrumented Conversation Question ${seed.key}.`,
-      );
+      // Optional demo data: a Conversation Question with no committed
+      // scored-Attempt fixture seeds with no invented Attempts.
+      console.warn(`  No committed scored-Attempt fixture for ${seed.key}; seeding no demo Attempts.`);
+      continue;
     }
     const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
     attemptTotal += await seedScoredConversationAttempts({

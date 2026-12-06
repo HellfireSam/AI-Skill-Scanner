@@ -1012,7 +1012,7 @@ export async function createQuestion(
   let fields = input.fields;
   let dimensionWeights = input.dimensionWeights;
   if (input.type === "conversation" && fields.length === 0 && options.skipConversationInstrument !== true) {
-    const defaults = conversationInstrumentDefaults();
+    const defaults = conversationInstrumentDefaults(key);
     fields = defaults.fields;
     const suppliedTotal = Object.values(dimensionWeights).reduce((sum, value) => sum + (Number(value) || 0), 0);
     if (suppliedTotal === 0) dimensionWeights = defaults.dimensionWeights;

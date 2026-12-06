@@ -30,6 +30,7 @@ import { buildDashboard } from "../src/lib/analytics";
 import { seedDemoData } from "../src/lib/seed";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { resetTestDatabase } from "./test-helpers";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 /**
  * The committed demo seed: 58 scored Phase 3 Attempts plus the four instrumented
@@ -208,7 +209,11 @@ async function main(): Promise<void> {
   );
 
   console.log("\nPer-Question usage");
-  equal(dashboard.questionUsage.length, 5, "the Question record covers every seeded Question (including the not-ready one)");
+  equal(
+    dashboard.questionUsage.length,
+    SEED_QUESTIONS.length,
+    "the Question record covers every seeded Question (including not-ready ones)",
+  );
   const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === conversationQuestion.key);
   equal(conversationUsage?.type, "conversation", "the Conversation Question is typed in the Question record");
   equal(
@@ -250,7 +255,11 @@ async function main(): Promise<void> {
   const financeDashboard = await buildDashboard(organizationId, "finance");
   equal(financeDashboard.kpis.attempts, 18, "the Finance filter narrows scored Attempts");
   equal(financeDashboard.kpis.awaitingAssessment, 0, "the Finance filter has no awaiting-assessment Attempts");
-  equal(financeDashboard.questionUsage.length, 1, "the Finance filter narrows the Question record");
+  equal(
+    financeDashboard.questionUsage.length,
+    SEED_QUESTIONS.filter((question) => question.functionSlug === "finance").length,
+    "the Finance filter narrows the Question record",
+  );
   equal(financeDashboard.questionUsage[0]?.functionSlug, "finance", "the filtered Question row stays in Finance");
 
   console.log("\nPreview Sessions are excluded from every analytic");

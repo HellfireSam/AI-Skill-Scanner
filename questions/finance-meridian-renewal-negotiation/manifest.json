@@ -1,0 +1,71 @@
+{
+  "key": "finance-meridian-renewal-negotiation",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 16000,
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Revenue Analyst",
+    "description": "A fast, confident commercial analyst who gives complete first answers and states assumptions inline."
+  },
+  "testCases": [
+    {
+      "id": "meridian",
+      "label": "Meridian Cloud renewal",
+      "inputFile": "cases/contract-extract.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Meridian master agreement \u2014 commercial terms (extract)",
+      "file": "cases/contract-extract.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Meridian invoice ledger, contract year 3",
+      "file": "cases/invoice-ledger.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "AI renewal briefing (junior analyst draft)",
+      "file": "cases/renewal-summary-draft.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Vendor proposal email, 8 January 2027",
+      "file": "cases/vendor-email.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Internal note \u2014 CFO, 9 January 2027 (CONFIDENTIAL)",
+      "file": "cases/internal-note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}
