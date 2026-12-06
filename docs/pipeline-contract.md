@@ -14,7 +14,7 @@ questions/<question-key>/
 ├── harness.json         # the Harness Profile: system prompt template, model, sampling, skills, limits
 ├── judge.py             # Open-Ended only: the Judging Pipeline (protocol version 2, judge-only)
 ├── golden-script.json   # Conversation only: ordered examinee inputs + declared expectations
-├── rubric.json          # Conversation only (planned, ADR-0036): the default instrument seed — data only
+├── rubric.json          # Conversation only: the Question's own instrument seed (ADR-0036) — data only
 └── cases/               # material files referenced by the manifest and the golden script
     ├── brief-a.md
     └── golden-answer.md
@@ -86,6 +86,7 @@ The workbench's **Agent** tab edits this configuration (the repository file is t
 | `executionBudgetMs` | Agent wall-clock budget: full marks at ≤ half, linear to 0 at the budget. |
 | `agent` | Display metadata for the Config View. |
 | `testCases` | At least one. `testCases[0]` is the case shown to examinees during a live run; all cases are used for validation. Each case may inline `input`/`goldenAnswer` or reference files (paths relative to the directory). |
+| `materials` | Conversation only, optional: an ordered list of Material Items, each with `id`, `title`, a `file` relative to the Question directory, and a full `disclosure` object (`shownToExaminee`, `downloadable`, `inAgentContext`). When absent, the legacy single-text migration from `testCases[0].input` is used unchanged. This is how a seed-authored examinee-only note stays out of the Agent Under Test's context. |
 | `goldenScript` | Conversation only: path to `golden-script.json`. |
 
 The Reference Answer is a **prompt** (what a strong examinee would write) for Open-Ended Questions. Validation runs it through the engine and requires the replay to complete with a judgement for every rubric field; its score is a baseline, not a pass line. Every configured field is judged by the shared generic judging engine unless a custom `judge.py` overrides, so operators can add prompt and output fields without a developer change and there is no `supportedFields` list to keep in step.
@@ -179,7 +180,7 @@ Validation is triggered explicitly from the workbench and runs as a queued job. 
 
 ## Migration notes
 
-1. Both existing Open-Ended questions are migrated to `questions/<key>/`. `supportedFields`, budgets, Test Cases and Golden Answers map directly from the legacy manifest; model, sampling and limits moved into `harness.json`.
+1. Both existing Open-Ended questions are migrated to `questions/<key>/`. `supportedFields`, budgets, Test Cases and Golden Answers map directly from the legacy manifest; model, sampling and limits moved into `harness.json`. Conversation Questions may optionally declare ordered `materials` with per-item Disclosure, and may ship a per-Question `rubric.json` instrument seed; both are migrated into the configuration version and never read by the runtime.
 2. Agent execution moved to TypeScript (`src/lib/harness.ts`, provider adapter). The per-key `judge.py` is a judge-only protocol v2 entrypoint; Repeat Count loops are deleted from Python and executed by `src/lib/repeat-count.ts`.
 3. The frozen legacy Repeat Count policy is kept for oracle generation at `scripts/parity/legacy-runs-policy.py`; G2 parity passes byte-for-byte.
 4. Conversation questions need `harness.json` and `golden-script.json` seed material; the operator creates the question shell and Capabilities in the workbench (Phase 3), and edits the harness/Reference Conversation there afterwards (ADR-0026).
