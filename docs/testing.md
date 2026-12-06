@@ -200,6 +200,21 @@ and inline event handlers never reach the DOM; `javascript:` and `data:` links a
 dropped; output is deterministic for the same reply. This is the untrusted-model-output seam and is
 the only markdown renderer on the surface.
 
+## State vocabulary (spec #63, W2.3)
+
+```bash
+npm run test:vocabulary
+```
+
+A pure, no-database/no-browser unit suite for `src/lib/vocabulary.ts`, the one
+mapping from frozen stored values to interface copy: every Session status,
+Attempt status, guardrail outcome, validation status, Artifact kind and scan
+status maps to a word plus a marker tone; the product vocabulary replaces the
+stored token (`unscored` → **Not assessed**, `scoring` → **Awaiting assessment**,
+`allow` → **Allowed**, `passed` → **Executed**); tones follow the marker policy
+(finished = ready, awaiting = pending, failed = danger, abandoned/Archived =
+neutral); and no copy label is itself a raw stored token.
+
 ## Submission panel rules
 
 ```bash

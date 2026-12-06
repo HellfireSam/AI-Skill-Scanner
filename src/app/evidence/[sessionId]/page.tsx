@@ -9,6 +9,7 @@ import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
 import { getSessionAccess, getSessionEvidence } from "@/lib/engine";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
+import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence" };
@@ -132,7 +133,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
           meta={
             <>
               <TypeMark type={evidence.questionType} />
-              <Stamp tone={evidence.status === "finished" ? "ready" : "pending"}>{evidence.status}</Stamp>
+              <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
               {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
               {evidence.questionType === "conversation" && !evidence.preview ? (
                 evidence.result?.band ? (
@@ -141,11 +142,11 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
                     <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
                   </>
                 ) : evidence.attempt?.status === "scoring" ? (
-                  <Stamp tone="pending">Scoring</Stamp>
+                  <Stamp tone={ATTEMPT_STATUS_COPY.scoring.tone}>{ATTEMPT_STATUS_COPY.scoring.label}</Stamp>
                 ) : evidence.attempt?.status === "failed" ? (
-                  <Stamp tone="danger">Judging failed</Stamp>
+                  <Stamp tone={ATTEMPT_STATUS_COPY.failed.tone}>{ATTEMPT_STATUS_COPY.failed.label}</Stamp>
                 ) : (
-                  <Stamp tone="pending">Not assessed</Stamp>
+                  <Stamp tone={ATTEMPT_STATUS_COPY.unscored.tone}>{ATTEMPT_STATUS_COPY.unscored.label}</Stamp>
                 )
               ) : null}
             </>

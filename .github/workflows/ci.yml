@@ -197,6 +197,11 @@ jobs:
       - name: Chat view-model projection test
         run: npm run test:chat-view-model
 
+      # Central state vocabulary (spec #63, W2.3): every stored enum has one
+      # marked word and no raw token is printed as interface copy.
+      - name: State vocabulary test
+        run: npm run test:vocabulary
+
       # The sanitising markdown renderer the agent replies go through: GFM renders,
       # raw HTML and unsafe URLs never reach the DOM — no browser (spec #63, W2.1).
       - name: Chat markdown sanitiser test

@@ -4,6 +4,7 @@ import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, formatScore, SummaryBand, SummaryCell } from "@/components/ui";
+import { VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 
@@ -11,19 +12,11 @@ function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Certificate lifecycle as a word plus the state marker; unknown states stay literal. */
-const CERTIFICATE_STATE: Record<string, { label: string; tone: string }> = {
-  queued: { label: "Queued", tone: "status-pending" },
-  running: { label: "Running", tone: "status-pending" },
-  passed: { label: "Passed", tone: "status-ready" },
-  failed: { label: "Failed", tone: "status-blocked" },
-};
-
+/** Certificate lifecycle as a word plus the state marker (one vocabulary). */
 function certificateState(status: string): { label: string; tone: string } {
-  const known = Object.prototype.hasOwnProperty.call(CERTIFICATE_STATE, status)
-    ? CERTIFICATE_STATE[status]
-    : undefined;
-  return known ?? { label: status, tone: "status-idle" };
+  const copy = (VALIDATION_STATUS_COPY as Record<string, StateCopy | undefined>)[status];
+  if (!copy) return { label: status, tone: "status-idle" };
+  return { label: copy.label, tone: copy.tone === "neutral" ? "status-idle" : `status-${copy.tone}` };
 }
 
 /** The harness summary repeats the model id; show the model once, then its settings. */

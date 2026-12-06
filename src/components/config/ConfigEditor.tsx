@@ -88,6 +88,21 @@ interface Props {
   defaultConversationWeights: DimensionWeights;
 }
 
+/**
+ * A group heading renders only when its group has content beneath it (spec #63).
+ * The workbench previously left "Scoring / Rubric / Harness / Validation content"
+ * label-plus-rule pairs orphaned under the other tabs.
+ */
+function GroupHeading({ show, children }: { show: boolean; children: React.ReactNode }) {
+  if (!show) return null;
+  return (
+    <div className="group-head">
+      <span className="group-label">{children}</span>
+      <span className="group-rule" />
+    </div>
+  );
+}
+
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
 const WEIGHT_TONES: Record<string, string> = {
@@ -613,10 +628,7 @@ export function ConfigEditor({
         className="space-y-6"
       >
 
-      <div className="group-head">
-        <span className="group-label">Authoring</span>
-        <span className="group-rule" />
-      </div>
+      <GroupHeading show={currentTab === "question"}>Authoring</GroupHeading>
       {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
@@ -765,10 +777,7 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <div className="group-head">
-        <span className="group-label">Scoring</span>
-        <span className="group-rule" />
-      </div>
+      <GroupHeading show={currentTab === "assessment" && applicable.length > 0}>Scoring</GroupHeading>
       {currentTab === "assessment" && applicable.length > 0 ? (
       <section className="plate scroll-mt-20" id="weights">
         <div className="plate-head">
@@ -819,10 +828,7 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <div className="group-head">
-        <span className="group-label">Rubric</span>
-        <span className="group-rule" />
-      </div>
+      <GroupHeading show={currentTab === "assessment"}>Rubric</GroupHeading>
       {currentTab === "assessment" && (type === "open_ended" || type === "conversation") ? (
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
@@ -1398,10 +1404,7 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <div className="group-head">
-        <span className="group-label">Harness</span>
-        <span className="group-rule" />
-      </div>
+      <GroupHeading show={currentTab === "agent" && type !== "multiple_choice"}>Harness</GroupHeading>
       {currentTab === "agent" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           <section className="plate scroll-mt-20" id="agent">
@@ -1708,10 +1711,7 @@ export function ConfigEditor({
         </div>
       ) : null}
 
-      <div className="group-head">
-        <span className="group-label">Validation content</span>
-        <span className="group-rule" />
-      </div>
+      <GroupHeading show={currentTab === "validation" && type !== "multiple_choice"}>Validation content</GroupHeading>
       {currentTab === "validation" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           {type === "open_ended" ? (
@@ -1884,12 +1884,11 @@ export function ConfigEditor({
                     onChange={(event) => setReferenceSubmission(event.target.value)}
                   />
                 </div>
-                <div className="note">
-                  <span className="note-title">Derived expectations</span>
+                <p className="hint">
                   The replay must complete within the harness limits, declare the Submission above, produce no tool calls
-                  or Artifacts in the pilot, and hit no guardrail block. These are derived from this reference
-                  conversation and cannot be misconfigured by hand.
-                </div>
+                  or Artifacts in the pilot, and hit no guardrail block. These expectations are derived from this
+                  Reference Conversation and cannot be misconfigured by hand.
+                </p>
               </div>
             </section>
           ) : null}

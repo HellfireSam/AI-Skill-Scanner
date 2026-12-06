@@ -51,14 +51,18 @@ export function ConfigurationHistory({
   };
 
   return (
-    <section className="panel scroll-mt-20" id="history">
-      <div className="plate-head">
-        <div>
-          <h2 className="section-title">Configuration history</h2>
-          <p className="section-sub">Immutable versions with the actor who saved them. Rollback creates a new version.</p>
-        </div>
-        <Stamp tone="neutral">{versions.length}</Stamp>
+    <section id="history" aria-labelledby="history-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h3 id="history-title" className="text-[14px] font-bold text-ink">
+          History
+        </h3>
+        <span className="text-[13px] text-muted">
+          {versions.length} version{versions.length === 1 ? "" : "s"}
+        </span>
       </div>
+      <p className="mt-1 text-[13px] leading-relaxed text-muted">
+        Immutable versions with the actor who saved them. Rollback appends a new version and requires revalidation.
+      </p>
       {versions.length === 0 ? (
         <div className="empty">
           <div className="empty-title">No configuration versions</div>
@@ -67,20 +71,18 @@ export function ConfigurationHistory({
       ) : (
         <div className="divide-y divide-rule">
           {versions.map((version) => (
-            <div key={version.version} className="flex items-start justify-between gap-3 px-4 py-3">
+            <div key={version.version} className="flex items-start justify-between gap-3 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] text-ink">v{version.version}</span>
-                  {version.current ? <Stamp tone="ready">current</Stamp> : null}
+                  {version.current ? <span className="status status-ready">In use</span> : null}
                 </div>
                 <div className="mt-1 text-[11.5px] leading-snug text-muted">
                   {version.actorName} · {new Date(version.createdAt).toLocaleString()}
                 </div>
                 <div className="mt-0.5 text-[13px] text-faint">{version.modelId}</div>
               </div>
-              {version.current ? (
-                <span className="text-[13px] text-faint">in use</span>
-              ) : (
+              {version.current ? null : (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -95,7 +97,7 @@ export function ConfigurationHistory({
         </div>
       )}
       {error ? (
-        <div className="note note-danger mx-4 mb-4">
+        <div className="note note-danger mt-3">
           <span className="note-title">Rollback failed</span>
           {error}
         </div>

@@ -15,8 +15,14 @@
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { BandStamp, MeasureCell, MeasureStrip, SectionHeading, Stamp, formatScore } from "@/components/ui";
 import type { SessionEvidence } from "@/lib/engine/evidence";
-import type { GuardrailOutcome, SessionStatus } from "@/lib/engine/types";
 import { formatBytes, formatUtcTimestamp } from "@/lib/format";
+import {
+  ARTIFACT_KIND_COPY,
+  ARTIFACT_SCAN_STATUS_COPY,
+  ATTEMPT_STATUS_COPY,
+  GUARDRAIL_OUTCOME_COPY,
+  SESSION_STATUS_COPY,
+} from "@/lib/vocabulary";
 import { formatDuration } from "@/lib/scoring";
 import {
   CONVERSATION_DIMENSION_NOTE,
@@ -24,19 +30,6 @@ import {
   QUESTION_TYPE_LABELS,
   type ProficiencyBand,
 } from "@/lib/types";
-
-function outcomeTone(outcome: GuardrailOutcome): "neutral" | "pending" | "danger" {
-  if (outcome === "block") return "danger";
-  if (outcome === "warn" || outcome === "throttle") return "pending";
-  return "neutral";
-}
-
-function statusStampTone(status: SessionStatus): "ready" | "pending" | "neutral" {
-  if (status === "finished") return "ready";
-  if (status === "expired") return "pending";
-  if (status === "abandoned") return "neutral";
-  return "neutral";
-}
 
 /** A short, printable fingerprint: the first 16 hex characters. */
 function shortHash(hash: string): string {
@@ -58,7 +51,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
         />
         <div className="flex flex-wrap items-center gap-2">
           {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
-          <Stamp tone={statusStampTone(evidence.status)}>{evidence.status}</Stamp>
+          <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
           {evidence.questionType === "conversation" && !evidence.preview ? (
             <ConversationStatusStamp evidence={evidence} band={band} />
           ) : null}
@@ -239,7 +232,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <dd className="kv-val">
               {attempt ? (
                 <span className="text-[12px]">
-                  #{attempt.id} · {attempt.status}
+                  #{attempt.id} · {ATTEMPT_STATUS_COPY[attempt.status].label}
                   {scoredTotal !== null ? ` · ${formatScore(scoredTotal)} / 100` : ""}
                 </span>
               ) : evidence.preview ? (
@@ -294,7 +287,7 @@ function ArtifactRows({
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
             <span className="text-[13px] text-faint">
               {artifact.kind === "turn_input" ? "Turn input · " : ""}
-              {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
+              {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {ARTIFACT_SCAN_STATUS_COPY[artifact.scanStatus].label}
             </span>
           </span>
           {artifactUrls[artifact.id] ? (
@@ -351,7 +344,7 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
                     ) : null}
                   </td>
                   <td>
-                    <Stamp tone={outcomeTone(verdict.outcome)}>{verdict.outcome}</Stamp>
+                    <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>{GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}</Stamp>
                     {verdict.unavailable ? (
                       <span className="mt-1 block text-[13px] text-pending">
                         screener unavailable
@@ -400,8 +393,8 @@ function ConversationStatusStamp({
       </>
     );
   }
-  if (status === "scoring") return <Stamp tone="pending">Scoring — no result yet</Stamp>;
-  if (status === "failed") return <Stamp tone="danger">Judging failed — no result fabricated</Stamp>;
+  if (status === "scoring") return <Stamp tone="pending">{ATTEMPT_STATUS_COPY.scoring.label} — no result yet</Stamp>;
+  if (status === "failed") return <Stamp tone="danger">{ATTEMPT_STATUS_COPY.failed.label} — no result fabricated</Stamp>;
   return <Stamp tone="pending">Not assessed</Stamp>;
 }
 
@@ -705,7 +698,7 @@ function ConversationEvidenceBody({
                 <p className="text-[12.5px] text-muted">No Submission text was stored.</p>
               )}
               <div className="mt-3 border-t border-rule pt-3">
-                <span className="zone-label">Attachments</span>
+                <span className="text-[13px] text-muted">Attachments</span>
                 <div className="mt-2">
                   <ArtifactRows
                     evidence={evidence}
@@ -717,7 +710,7 @@ function ConversationEvidenceBody({
               </div>
               {evidence.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
                 <div className="mt-3 border-t border-rule pt-3">
-                  <span className="zone-label">Other Session Artifacts</span>
+                  <span className="text-[13px] text-muted">Other Session Artifacts</span>
                   <div className="mt-2">
                     <ArtifactRows
                       evidence={evidence}

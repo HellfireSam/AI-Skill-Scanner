@@ -52,7 +52,8 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Conversation assessment framework | **Built — ADR-0036** (configuration-driven rubric, [instrument](docs/conversation-scoring-rubric.md), protocol v3, execution certificate); calibration pending (spec #55, tickets #56–#62) |
 | UI/UX revamp Wave 1: PwC-HK-inspired visual world (Charis SIL/Arimo, white ground, grey bands, flat hairlines, four-job orange, zero radius/shadow, sentence case only), conventional app chrome (utility strip, three-link primary nav, Settings + account menus), People surface (permanent `/admin/employees` → `/admin/people` redirect), restyled dashboard, Question Log, Configuration Register, Platform Record, Usage & cost, login, invite and 404 | **Built** — spec #63 |
 | UI/UX revamp Wave 2a: chatbot Examinee View (Variant A focus shell, case-file rail, sanitising markdown replies, inline system messages, quiet SSE rotation), chat view-model and markdown seams | **Built** — spec #63, #64–#65 |
-| UI/UX revamp Wave 2b: config workbench cleanup and state sweep, Evidence Plate and employee surfaces, `DESIGN.md` rewrite and finish QA | **Pending** — spec #63, #66–#67 |
+| UI/UX revamp Wave 2b: config workbench cleanup and state sweep (one vocabulary for state copy, group headings only with content, one provenance disclosure) | **Built** — spec #63, #66 |
+| UI/UX revamp Wave 2c: Evidence Plate and employee surfaces, `DESIGN.md` rewrite and finish QA | **Pending** — spec #63, #67 |
 
 ## Documentation
 

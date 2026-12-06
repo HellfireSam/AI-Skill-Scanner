@@ -8,6 +8,7 @@ import { formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
+import { SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence register" };
@@ -196,7 +197,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                         )}
                       </td>
                       <td className="hidden lg:table-cell">
-                        <Stamp tone={row.status === "expired" ? "pending" : "neutral"}>{row.status}</Stamp>
+                        <Stamp tone={SESSION_STATUS_COPY[row.status].tone}>{SESSION_STATUS_COPY[row.status].label}</Stamp>
                       </td>
                       <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">

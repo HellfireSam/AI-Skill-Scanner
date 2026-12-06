@@ -31,6 +31,7 @@
     "test:configuration": "tsx scripts/test-configuration.ts",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:transcript": "tsx scripts/test-transcript.ts",
+    "test:vocabulary": "tsx scripts/test-vocabulary.ts",
     "test:chat-view-model": "tsx scripts/test-chat-view-model.ts",
     "test:markdown": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-markdown.ts",
     "test:submission": "tsx scripts/test-submission.ts",

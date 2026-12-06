@@ -7,6 +7,7 @@ import { triggerValidation } from "@/lib/validation-trigger";
 import { ReplayExpectations } from "@/components/config/ReplayExpectations";
 import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
+import { VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 
 interface Props {
   questionKey: string;
@@ -139,8 +140,7 @@ export function ValidatePanel({
     }
   };
 
-  const stateStamp = runStatus ? `Validation ${runStatus}` : null;
-  const stateTone = runStatus === "passed" ? "ready" : runStatus === "failed" ? "danger" : "pending";
+  const stateCopy = runStatus ? VALIDATION_STATUS_COPY[runStatus] : null;
   const referenceScore = referenceScoreOfValidation(validation);
   const caseScores = referenceScoresOf(validation);
   const drift = validation ? referenceDrift(validation, previous) : null;
@@ -162,29 +162,29 @@ export function ValidatePanel({
       <div className="plate-body space-y-3">
         <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
         {certificateNotes.length > 0 ? (
-          <div className="note note-warn" role="note">
-            <span className="note-title">Certificate scope</span>
+          <div role="note">
+            <p className="text-[13px] font-bold text-ink">Certificate scope</p>
             {certificateNotes.map((note) => (
-              <p key={note}>{note}</p>
+              <p key={note} className="mt-1 text-[12px] leading-relaxed text-muted">
+                {note}
+              </p>
             ))}
           </div>
         ) : null}
         {running ? <p className="text-[12px] leading-relaxed text-measure">{VALIDATION_IN_PROGRESS_REASON}</p> : null}
 
         {questionType === "multiple_choice" ? (
-          <div className="note">
-            <span className="note-title">Deterministic scoring</span>
+          <p className="hint">
             Multiple choice questions are scored by their answer key, so no pipeline validation is required. Edit the
             key in the answer options.
-          </div>
+          </p>
         ) : (
           <>
-            <div className="note">
-              <span className="note-title">What validation does</span>
+            <p className="hint">
               {questionType === "conversation"
                 ? "Replays the Reference Conversation through the Harness Profile and checks its derived expectations (completion within limits, an accepted Submission, no guardrail block). It runs as a background worker job and makes real model calls."
                 : "Replays the Reference Answer through the Harness Profile and Judging Pipeline on every Test Case. Ready requires the replay to complete with a judgement for every Rubric Field; the Reference Answer's score is recorded as a baseline, not a pass line. It runs as a background worker job and makes real model calls."}
-            </div>
+            </p>
 
             {!structuralOk ? (
               <div className="note note-warn">
@@ -198,10 +198,10 @@ export function ValidatePanel({
                 </button>
                 {running && run ? (
                   <span className="text-[13px] text-pending">
-                    {run.status} · {elapsedLabel(run.createdAt, now)}
+                    {VALIDATION_STATUS_COPY[run.status].label} · {elapsedLabel(run.createdAt, now)}
                   </span>
                 ) : null}
-                {stateStamp ? <Stamp tone={stateTone}>{stateStamp}</Stamp> : null}
+                {stateCopy ? <span className={`status status-${stateCopy.tone === "neutral" ? "idle" : stateCopy.tone}`}>{stateCopy.label}</span> : null}
               </div>
             )}
 
@@ -217,7 +217,7 @@ export function ValidatePanel({
                 <div className="kv-row">
                   <span className="kv-key">Run</span>
                   <span className="kv-val text-[12px]">
-                    #{run.id} · {run.status}
+                    #{run.id} · {VALIDATION_STATUS_COPY[run.status].label}
                   </span>
                 </div>
                 <div className="kv-row">
@@ -244,9 +244,9 @@ export function ValidatePanel({
         <div className="border-t border-rule">
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <span className="figure-ref !mb-0">Certificate</span>
-            <Stamp tone={validation.passed ? "ready" : "danger"}>
-              {validation.passed ? "Executed" : "Execution failed"}
-            </Stamp>
+            <span className={`status status-${VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone}`}>
+              {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
+            </span>
           </div>
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
             <div className="kv-row">

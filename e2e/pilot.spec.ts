@@ -198,6 +198,26 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The Question has no questions/<key>/ directory: its whole instrument is
       // configured here — Materials, the harness system prompt and the Reference
       // Conversation — then executed as a validation replay.
+      // Each tab renders group headings only with content beneath them (spec #63):
+      // a tab must show its own headings and none of another tab's.
+      const workbenchPanel = admin.locator('[role="tabpanel"]');
+      const workbenchTabs: { tab: string; shown: string[]; hidden: string[] }[] = [
+        { tab: "Question", shown: ["Authoring"], hidden: ["Scoring", "Rubric", "Harness", "Validation content"] },
+        { tab: "Scoring", shown: ["Scoring", "Rubric"], hidden: ["Authoring", "Harness", "Validation content"] },
+        { tab: "Agent", shown: ["Harness"], hidden: ["Authoring", "Scoring", "Rubric", "Validation content"] },
+        { tab: "Validation", shown: ["Validation content"], hidden: ["Authoring", "Scoring", "Rubric", "Harness"] },
+      ];
+      for (const expectation of workbenchTabs) {
+        await admin.getByRole("tab", { name: expectation.tab }).click();
+        for (const label of expectation.shown) {
+          await expect(workbenchPanel.getByText(label, { exact: true })).toHaveCount(1);
+        }
+        for (const label of expectation.hidden) {
+          await expect(workbenchPanel.getByText(label, { exact: true })).toHaveCount(0);
+        }
+      }
+      await admin.getByRole("tab", { name: "Question" }).click();
+
       await admin.getByRole("button", { name: "Add text item" }).click();
       await admin.getByLabel("Material item 1 text").fill(CREATED_QUESTION.materials);
       await admin.getByRole("tab", { name: "Agent" }).click();
