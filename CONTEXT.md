@@ -365,6 +365,10 @@ _Avoid_: test view, preview mode
 The Examinee View of a Conversation in focus mode: a session header, the case-file rail (brief, Materials, Submission), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer. **Chat** names this interface, never the Question Type, which is **Conversation**.
 _Avoid_: chat question, transcript page
 
+**Session details**:
+The collapsible provenance disclosure on an evidence or chat surface: configuration version, harness and config hashes, provider model, attempt identity/policy and start/finish. It is one disclosure per surface, so provenance is auditable without repeating it in the page's headings or stamps.
+_Avoid_: metadata panel, technical details
+
 **Employee View**:
 The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.
 _Avoid_: candidate view

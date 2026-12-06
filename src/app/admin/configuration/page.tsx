@@ -4,7 +4,7 @@ import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, formatScore, SummaryBand, SummaryCell } from "@/components/ui";
-import { VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
+import { statusMarkerClass, VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +13,10 @@ function single(value: string | string[] | undefined): string | undefined {
 }
 
 /** Certificate lifecycle as a word plus the state marker (one vocabulary). */
-function certificateState(status: string): { label: string; tone: string } {
+function certificateState(status: string): { label: string; className: string } {
   const copy = (VALIDATION_STATUS_COPY as Record<string, StateCopy | undefined>)[status];
-  if (!copy) return { label: status, tone: "status-idle" };
-  return { label: copy.label, tone: copy.tone === "neutral" ? "status-idle" : `status-${copy.tone}` };
+  if (!copy) return { label: status, className: "text-[13px] text-muted" };
+  return { label: copy.label, className: statusMarkerClass(copy.tone) };
 }
 
 /** The harness summary repeats the model id; show the model once, then its settings. */
@@ -227,7 +227,7 @@ export default async function ConfigurationRegisterPage({
                           </td>
                           <td data-label="Certificate">
                             {certificate ? (
-                              <span className={`status ${certificate.tone}`}>{certificate.label}</span>
+                              <span className={certificate.className}>{certificate.label}</span>
                             ) : (
                               <span className="text-[13px] text-muted">None</span>
                             )}

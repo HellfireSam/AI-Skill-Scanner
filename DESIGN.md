@@ -180,7 +180,7 @@ chart-only signal, and never decoration.
 - **No uppercase, no letter-spacing, no text-transform anywhere** in interface copy. Labels are sentence
   case and bold, not caps.
 - Numbers are tabular wherever they are compared in a column (`num`/`tnum` classes).
-- Code is a system mono stack and appears only inside code blocks, never as a label or provenance style.
+- Mono is used only for code blocks and the examinee's submitted prompt, never for labels or provenance.
 
 Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). They are free stand-ins
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
@@ -230,20 +230,24 @@ The **Examinee View is the exception**: a Conversation runs in focus mode with n
 
 ## 5. State language
 
-**State is a word first, with a 9px square marker** (`status status-ready|pending|blocked|idle`,
-rendered through `Stamp`/`StatusStamp`). A marker is a square swatch, never a pill, badge or icon.
+**State is a word first, with a 9px square marker** (`status status-ready|pending|blocked|idle`, decided
+in one place by `statusMarkerClass()` in `src/lib/vocabulary.ts` and rendered through `Stamp`/
+`StatusStamp`). A marker is a square swatch, never a pill, badge or icon. `Stamp`'s `neutral` tone renders
+plain text; an idle *marker* is used explicitly only where the word is still state (a proficiency band,
+a not-assessed Attempt).
 
 A marker is allowed only for state that changes and drives a decision:
 
 | Marker | Meaning |
 | --- | --- |
 | green | Ready / passed / validated / active / executed |
-| orange | pending: in progress, resume only, awaiting assessment, preview-not-recorded, proficiency band? (bands are neutral words), limit or budget warning |
+| orange | pending: in progress, resume only, awaiting assessment, preview-not-recorded, Archived, limit or budget warning, validation in flight |
 | red | blocked, failed, error, guardrail block |
-| grey/idle | neutral: abandoned, Archived, not assessed |
+| grey/idle | neutral: abandoned, not assessed, proficiency band |
 
 Everything else is **plain text**: question type, counts, programme versions, model ids, hashes, Material
 identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login states.
+`Archived` is normalised to the pending tone wherever it appears.
 The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
 workbench, and provenance goes into a **details disclosure** (Session details on the chat and evidence
 surfaces; Configuration provenance on the workbench).
@@ -310,8 +314,9 @@ Archived marker wherever it appears.
 ## 8. Evidence Plate
 
 `src/components/evidence/EvidencePlate.tsx` is the shared read-only record of a stored Attempt or Preview
-Session, used by the admin register and an employee's own history. It never offers an action, never
-recalculates a score, and never fabricates one.
+Session, mounted at the `/evidence/<session id>` route that the admin evidence register and an employee's
+own Attempt history both link to. It never offers an action, never recalculates a score, and never
+fabricates one.
 
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).

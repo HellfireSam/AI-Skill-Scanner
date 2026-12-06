@@ -207,6 +207,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         { tab: "Agent", shown: ["Harness"], hidden: ["Authoring", "Scoring", "Rubric", "Validation content"] },
         { tab: "Validation", shown: ["Validation content"], hidden: ["Authoring", "Scoring", "Rubric", "Harness"] },
       ];
+      const tabContent: Record<string, string[]> = {
+        Question: ["Question design"],
+        Scoring: ["Scoring dimension weights", "Rubric fields"],
+        Agent: ["Agent configuration", "Budgets", "Limits"],
+        Validation: ["Reference Conversation"],
+      };
       for (const expectation of workbenchTabs) {
         await admin.getByRole("tab", { name: expectation.tab }).click();
         for (const label of expectation.shown) {
@@ -214,6 +220,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         }
         for (const label of expectation.hidden) {
           await expect(workbenchPanel.getByText(label, { exact: true })).toHaveCount(0);
+        }
+        // Every heading shown has its tab's real content beneath it.
+        for (const section of tabContent[expectation.tab] ?? []) {
+          await expect(workbenchPanel.getByRole("heading", { name: section })).toBeVisible();
         }
       }
       await admin.getByRole("tab", { name: "Question" }).click();
@@ -296,7 +306,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The finish is an inline system message; the Submission card becomes
       // read-only evidence and the composer closes.
       await expect(employee.getByText("Session finished")).toBeVisible();
-      await expect(employee.getByText("Submitted", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Finished", { exact: true })).toBeVisible();
       await expect(employee.getByText("This Session is closed.")).toBeVisible();
       await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();

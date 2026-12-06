@@ -208,8 +208,10 @@ npm run test:vocabulary
 
 A pure, no-database/no-browser unit suite for `src/lib/vocabulary.ts`, the one
 mapping from frozen stored values to interface copy: every Session status,
-Attempt status, guardrail outcome, validation status, Artifact kind and scan
-status maps to a word plus a marker tone; the product vocabulary replaces the
+Attempt status, guardrail outcome, validation status and Artifact scan status maps
+to a word plus a marker tone (an Artifact kind maps to a phrase, with no tone);
+`statusMarkerClass()` is the one tone→`status-*` mapping (so `danger` renders as
+the shipped `status-blocked`, never a missing `status-danger`); the product vocabulary replaces the
 stored token (`unscored` → **Not assessed**, `scoring` → **Awaiting assessment**,
 `allow` → **Allowed**, `passed` → **Executed**); tones follow the marker policy
 (finished = ready, awaiting = pending, failed = danger, abandoned/Archived =

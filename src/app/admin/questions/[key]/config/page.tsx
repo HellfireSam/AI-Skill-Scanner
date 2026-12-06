@@ -10,7 +10,7 @@ import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ConfigurationHistory } from "@/components/config/ConfigurationHistory";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, SectionHeading, TypeMark, formatScore } from "@/components/ui";
-import { ARCHIVED_STATE } from "@/lib/vocabulary";
+import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         meta={
           <>
             <TypeMark type={question.type} />
-            {question.archived ? <span className={`status status-${ARCHIVED_STATE.tone === "neutral" ? "idle" : "pending"}`}>{ARCHIVED_STATE.label}</span> : null}
+            {question.archived ? <span className={statusMarkerClass(ARCHIVED_STATE.tone)}>{ARCHIVED_STATE.label}</span> : null}
           </>
         }
         actions={

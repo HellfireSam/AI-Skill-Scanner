@@ -826,7 +826,11 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <GroupHeading show={currentTab === "assessment"}>Rubric</GroupHeading>
+      <GroupHeading
+        show={currentTab === "assessment" && (type === "open_ended" || type === "conversation" || type === "multiple_choice")}
+      >
+        Rubric
+      </GroupHeading>
       {currentTab === "assessment" && (type === "open_ended" || type === "conversation") ? (
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
@@ -851,7 +855,7 @@ export function ConfigEditor({
             {fields.length === 0 ? (
               <p className="text-[12px] text-muted">
                 {type === "conversation"
-                  ? "No rubric fields yet. Without fields the Question keeps the not-assessed behaviour (Attempts stay unscored); adding one enables scoring."
+                  ? "No rubric fields yet. Without fields the Question keeps the not-assessed behaviour (Attempts stay Not assessed); adding one enables scoring."
                   : "No rubric fields yet. Add one to start scoring."}
               </p>
             ) : null}

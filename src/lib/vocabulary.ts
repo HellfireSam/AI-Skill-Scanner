@@ -72,10 +72,23 @@ export const ARTIFACT_SCAN_STATUS_COPY: Record<ArtifactScanStatus, StateCopy> = 
   error: { label: "Scan failed", tone: "danger" },
 };
 
-/** The one Archived state: neutral, never an error or a pending action. */
-export const ARCHIVED_STATE: StateCopy = { label: "Archived", tone: "neutral" };
+/** The one Archived state; #63 normalises its tone to pending, never an error. */
+export const ARCHIVED_STATE: StateCopy = { label: "Archived", tone: "pending" };
 
-/** Marker for a plain `matched / not matched` pair used by the evidence plate. */
-export function matchedStateCopy(matched: boolean): StateCopy {
-  return matched ? { label: "Matched", tone: "ready" } : { label: "Not matched", tone: "neutral" };
+/**
+ * The CSS class for a state marker. The tone vocabulary (`ready|pending|danger|
+ * neutral`) maps to the four shipped `.status-*` classes here, so no caller has to
+ * remember that "danger" renders as `status-blocked` and "neutral" as `status-idle`.
+ */
+export function statusMarkerClass(tone: StateTone): string {
+  switch (tone) {
+    case "ready":
+      return "status status-ready";
+    case "pending":
+      return "status status-pending";
+    case "danger":
+      return "status status-blocked";
+    case "neutral":
+      return "status status-idle";
+  }
 }

@@ -7,7 +7,7 @@ import { triggerValidation } from "@/lib/validation-trigger";
 import { ReplayExpectations } from "@/components/config/ReplayExpectations";
 import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
 import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
-import { VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
+import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 
 interface Props {
   questionKey: string;
@@ -196,8 +196,11 @@ export function ValidatePanel({
                   {running ? "Validation running…" : validation ? "Replay validation" : "Run validation"}
                 </button>
                 {running && run ? (
-                  <span className="text-[13px] text-pending">
-                    {VALIDATION_STATUS_COPY[run.status].label} · {elapsedLabel(run.createdAt, now)}
+                  <span className="inline-flex items-center gap-2">
+                    <span className={statusMarkerClass(VALIDATION_STATUS_COPY[run.status].tone)}>
+                      {VALIDATION_STATUS_COPY[run.status].label}
+                    </span>
+                    <span className="text-[13px] text-muted">{elapsedLabel(run.createdAt, now)}</span>
                   </span>
                 ) : null}
               </div>
@@ -242,7 +245,7 @@ export function ValidatePanel({
         <div className="border-t border-rule">
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <span className="text-[13px] font-bold text-ink">Certificate</span>
-            <span className={`status status-${VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone}`}>
+            <span className={statusMarkerClass(VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone)}>
               {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
             </span>
           </div>

@@ -808,45 +808,6 @@
   .status-idle::before {
     background: var(--faint);
   }
-  /* legacy stamp names render as the new status vocabulary */
-  .stamp {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    border: 0;
-    padding: 0;
-    font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.5;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  .stamp::before {
-    content: "";
-    width: 9px;
-    height: 9px;
-    flex: none;
-    background: var(--line-strong);
-  }
-  .stamp-ready::before {
-    background: var(--success);
-  }
-  .stamp-pending::before {
-    background: var(--orange);
-  }
-  .stamp-danger::before {
-    background: var(--error);
-  }
-  .stamp-neutral::before,
-  .stamp-idle::before {
-    background: var(--line-strong);
-  }
-  .stamp-measure::before {
-    background: var(--orange);
-  }
   /* forms ---------------------------------------------------------- */
   .field {
     display: flex;

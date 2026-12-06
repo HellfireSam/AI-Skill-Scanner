@@ -6,6 +6,7 @@ import { DownloadIcon, FileIcon, PaperclipIcon } from "@/components/icons";
 import { requestJson, type ClientHttpError } from "@/lib/client-http";
 import { formatBytes } from "@/lib/format";
 import type { SessionArtifactState, SessionState, SessionStatus } from "@/lib/engine/types";
+import { SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 import {
   attachSubmissionArtifact,
   detachSubmissionArtifact,
@@ -52,14 +53,13 @@ function submissionStateView(args: {
   if (args.active) {
     return args.contentPresent
       ? { label: "Declared", className: "text-[13px] text-muted" }
-      : { label: "Not declared", className: "status status-pending" };
+      : { label: "Not declared", className: statusMarkerClass("pending") };
   }
-  if (args.status === "finished") {
-    return { label: args.preview ? "Preview — not an Attempt" : "Submitted", className: "status status-ready" };
+  if (args.preview && args.status === "finished") {
+    return { label: "Preview — not an Attempt", className: statusMarkerClass("pending") };
   }
-  if (args.status === "expired") return { label: "Expired", className: "status status-pending" };
-  if (args.status === "abandoned") return { label: "Abandoned", className: "status status-idle" };
-  return { label: "Closed", className: "status status-idle" };
+  const terminal = SESSION_STATUS_COPY[args.status] ?? SESSION_STATUS_COPY.abandoned;
+  return { label: terminal.label, className: statusMarkerClass(terminal.tone) };
 }
 
 /**

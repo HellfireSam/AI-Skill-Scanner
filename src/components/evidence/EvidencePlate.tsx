@@ -25,7 +25,6 @@ import {
 import { formatDuration } from "@/lib/scoring";
 import {
   CONVERSATION_DIMENSION_NOTE,
-  CONVERSATION_INSTRUMENT_LABEL,
   QUESTION_TYPE_LABELS,
   type ProficiencyBand,
 } from "@/lib/types";
@@ -280,7 +279,7 @@ function ArtifactRows({
           <span className="min-w-0">
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
             <span className="text-[13px] text-faint">
-              {artifact.kind === "turn_input" ? "Turn input · " : ""}
+              {ARTIFACT_KIND_COPY[artifact.kind]} · 
               {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {ARTIFACT_SCAN_STATUS_COPY[artifact.scanStatus].label}
             </span>
           </span>
@@ -305,7 +304,7 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
       <div className="plate-head">
         <SectionHeading
           title="Guardrail verdicts"
-          subtitle="The engine's recorded allow, warn and block decisions, in Event order."
+          subtitle="The engine's recorded Allowed, Warned and Blocked decisions, in Event order."
         />
         <Stamp tone="neutral">{verdicts.length} recorded</Stamp>
       </div>
@@ -385,7 +384,6 @@ function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }
         />
         <div className="flex flex-wrap items-center gap-2">
           <BandStamp band={result.band} />
-          <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
           {judge ? (
             <Stamp tone="neutral">
               {judge.modelId} · v{judge.protocolVersion} · {judge.passes} pass{judge.passes === 1 ? "" : "es"}

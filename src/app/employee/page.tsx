@@ -7,6 +7,7 @@ import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark, formatScore } from "@/components/ui";
 import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
+import { ATTEMPT_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Employee home" };
@@ -96,9 +97,9 @@ export default async function EmployeePage() {
                             ) : null}
                             {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                             {row.awaitingAssessment > 0 ? (
-                              <Stamp tone="pending">
+                              <span className="text-[13px] text-muted">
                                 {row.awaitingAssessment} not assessed
-                              </Stamp>
+                              </span>
                             ) : null}
                           </span>
                         </td>
@@ -247,11 +248,17 @@ export default async function EmployeePage() {
                         </td>
                         <td className="hidden sm:table-cell">
                           {row.attemptStatus === "unscored" ? (
-                            <Stamp tone="pending">Not assessed</Stamp>
+                            <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
+                              {ATTEMPT_STATUS_COPY.unscored.label}
+                            </span>
                           ) : row.attemptStatus === "scoring" ? (
-                            <Stamp tone="pending">Scoring</Stamp>
+                            <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.scoring.tone)}>
+                              {ATTEMPT_STATUS_COPY.scoring.label}
+                            </span>
                           ) : row.attemptStatus === "failed" ? (
-                            <Stamp tone="danger">Judging failed</Stamp>
+                            <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.failed.tone)}>
+                              {ATTEMPT_STATUS_COPY.failed.label}
+                            </span>
                           ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                             <span className="inline-flex flex-wrap items-center gap-2">
                               <span className="num font-medium">{formatScore(row.resultScore)}</span>

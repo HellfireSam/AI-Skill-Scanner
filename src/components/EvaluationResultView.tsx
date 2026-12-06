@@ -202,9 +202,9 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
                       correct
-                        ? "border-ready bg-ready text-white"
+                        ? "border-ready bg-ready-tint text-ready-text"
                         : selected
-                          ? "border-signal bg-signal text-white"
+                          ? "border-signal bg-signal-tint text-signal"
                           : "border-rule-strong text-muted"
                     }`}
                   >

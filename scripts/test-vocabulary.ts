@@ -17,7 +17,7 @@ import {
   GUARDRAIL_OUTCOME_COPY,
   SESSION_STATUS_COPY,
   VALIDATION_STATUS_COPY,
-  matchedStateCopy,
+  statusMarkerClass,
   type StateCopy,
   type StateTone,
 } from "../src/lib/vocabulary";
@@ -79,7 +79,7 @@ function main(): void {
   assert(ATTEMPT_STATUS_COPY.scoring.tone === "pending", "awaiting assessment is a pending tone");
   assert(ATTEMPT_STATUS_COPY.failed.tone === "danger", "a failed assessment is an error tone");
   assert(GUARDRAIL_OUTCOME_COPY.warn.tone === "pending" && GUARDRAIL_OUTCOME_COPY.block.tone === "danger", "warn/block tones differ");
-  assert(ARCHIVED_STATE.tone === "neutral", "Archived is consistently neutral");
+  assert(ARCHIVED_STATE.tone === "pending", "Archived keeps the one pending tone #63 normalises it to");
 
   console.log("Static metadata stays plain text");
   const artifactKinds: ArtifactKind[] = ["submission", "generated", "turn_input"];
@@ -89,7 +89,10 @@ function main(): void {
   );
   const scans: ArtifactScanStatus[] = ["clean", "infected", "error"];
   assert(scans.every((status) => ARTIFACT_SCAN_STATUS_COPY[status] !== undefined), "every scan status prints a word");
-  assert(matchedStateCopy(true).label === "Matched" && matchedStateCopy(false).label === "Not matched", "the matched pair is consistent");
+  assert(statusMarkerClass("ready") === "status status-ready", "ready maps to the ready marker class");
+  assert(statusMarkerClass("pending") === "status status-pending", "pending maps to the pending marker class");
+  assert(statusMarkerClass("danger") === "status status-blocked", "danger maps to the shipped blocked class, not a missing status-danger");
+  assert(statusMarkerClass("neutral") === "status status-idle", "neutral maps to the idle marker class");
 
   // A guard so the raw stored words can never be rendered by accident.
   const rawTokens = [

@@ -8,7 +8,7 @@ import { formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
-import { SESSION_STATUS_COPY } from "@/lib/vocabulary";
+import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence register" };
@@ -105,14 +105,20 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.attemptStatus === "unscored" ? (
-                          <Stamp tone="pending">Not assessed</Stamp>
+                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
+                            {ATTEMPT_STATUS_COPY.unscored.label}
+                          </span>
                         ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
                             <BandStamp band={bandOf(row.resultScore)} />
                           </span>
+                        ) : row.attemptStatus ? (
+                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY[row.attemptStatus].tone)}>
+                            {ATTEMPT_STATUS_COPY[row.attemptStatus].label}
+                          </span>
                         ) : (
-                          <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
+                          <span className="text-[13px] text-faint">—</span>
                         )}
                       </td>
                       <td className="hidden text-[13px] text-muted lg:table-cell">

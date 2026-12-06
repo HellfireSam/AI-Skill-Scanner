@@ -4,7 +4,7 @@ import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark, formatScore } from "@/components/ui";
-import { ARCHIVED_STATE } from "@/lib/vocabulary";
+import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 
@@ -144,9 +144,7 @@ export default async function QuestionLogPage({
                           <span className="text-faint">·</span>
                           <span className="max-w-[200px] truncate text-[13px] text-faint sm:max-w-[300px]">{summary.key}</span>
                           {summary.archived ? (
-                            <span className={`status status-${ARCHIVED_STATE.tone === "neutral" ? "idle" : "pending"}`}>
-                              {ARCHIVED_STATE.label}
-                            </span>
+                            <span className={statusMarkerClass(ARCHIVED_STATE.tone)}>{ARCHIVED_STATE.label}</span>
                           ) : null}
                         </div>
                         <div className="mt-2 lg:hidden">

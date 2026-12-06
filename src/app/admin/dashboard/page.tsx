@@ -372,7 +372,7 @@ export default async function DashboardPage({
                 <th className="right" title="judging terminally failed">
                   Failed
                 </th>
-                <th className="right" title="no-instrument Conversation Attempts, unscored by design">
+                <th className="right" title="no-instrument Conversation Attempts, not assessed by design">
                   Not assessed
                 </th>
                 <th className="right">Avg final score</th>
@@ -410,7 +410,7 @@ export default async function DashboardPage({
                     <div className="flex items-center gap-3">
                       <BandMiniBar bands={row.finalScoreBands} total={row.finalScoreCount} />
                       <span className="shrink-0 text-[13px] text-faint">
-                        {row.finalScoreCount === 0 ? "unscored" : `${row.finalScoreCount} final`}
+                        {row.finalScoreCount === 0 ? "not assessed" : `${row.finalScoreCount} final`}
                       </span>
                     </div>
                   </td>

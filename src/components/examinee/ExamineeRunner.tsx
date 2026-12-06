@@ -320,7 +320,7 @@ export function ExamineeRunner({
           return;
         }
         if (session.judgeStatus === "failed" || session.attempt?.status === "failed") {
-          setError(session.judgeError ?? session.attempt?.error ?? "Judging failed.");
+          setError(session.judgeError ?? session.attempt?.error ?? "The assessment failed.");
           setPhase("error");
         }
       } catch {
@@ -411,7 +411,7 @@ export function ExamineeRunner({
               <div className="measure-label">Time remaining</div>
               <div
                 className={`text-[28px] leading-none tabular-nums ${
-                  urgent && phase === "writing" ? "text-signal" : phase === "writing" ? "text-ink" : "text-faint"
+                  urgent && phase === "writing" ? "text-pending" : phase === "writing" ? "text-ink" : "text-faint"
                 }`}
               >
                 {formatClock(remaining)}
@@ -422,7 +422,7 @@ export function ExamineeRunner({
           {phase === "writing" ? (
             <div className="h-[3px] w-full bg-sunk" aria-hidden="true">
               <div
-                className={`h-full ${urgent ? "bg-signal" : "bg-measure"}`}
+                className={`h-full ${urgent ? "bg-pending" : "bg-ink"}`}
                 style={{ width: `${elapsedFraction * 100}%` }}
               />
             </div>
@@ -458,13 +458,13 @@ export function ExamineeRunner({
                         aria-pressed={active}
                         className={`flex w-full items-start gap-3 border p-3.5 text-left transition-colors ${
                           active
-                            ? "border-measure bg-measure-tint"
+                            ? "border-ink bg-measure-tint"
                             : "border-rule bg-plate hover:border-rule-strong hover:bg-paper"
                         }`}
                       >
                         <span
                           className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
-                            active ? "border-measure bg-measure text-white" : "border-rule-strong text-muted"
+                            active ? "border-ink bg-ink text-white" : "border-rule-strong text-muted"
                           }`}
                         >
                           {option.label}
@@ -501,7 +501,7 @@ export function ExamineeRunner({
               <div className="space-y-4" aria-live="polite">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-                    <span className={`h-[6px] w-[6px] ${urgent ? "bg-signal" : "bg-measure"} pulse-mark`} />
+                    <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
                     {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
                   </span>
                   <span className="text-[12px] tabular-nums text-muted">
@@ -509,7 +509,7 @@ export function ExamineeRunner({
                   </span>
                 </div>
                 <div className="h-[2px] w-full overflow-hidden bg-rule">
-                  <div className="measure-sweep h-full bg-measure" />
+                  <div className="measure-sweep h-full bg-ink" />
                 </div>
                 <div className="space-y-2">
                   {stages.map((stage, index) => {
@@ -519,7 +519,7 @@ export function ExamineeRunner({
                       <div
                         key={stage.label}
                         className={`flex items-start gap-3 border p-3 ${
-                          active ? "border-measure bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
+                          active ? "border-ink bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
                         }`}
                       >
                         <span
@@ -527,7 +527,7 @@ export function ExamineeRunner({
                             done
                               ? "border-ready bg-ready text-white"
                               : active
-                                ? "border-measure bg-measure text-white"
+                                ? "border-ink bg-ink text-white"
                                 : "border-rule-strong text-faint"
                           }`}
                         >
