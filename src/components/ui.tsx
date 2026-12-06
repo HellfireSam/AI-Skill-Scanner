@@ -186,12 +186,10 @@ export function MeasureCell({
 }
 
 export function SectionHeading({
-  figure,
   title,
   subtitle,
   aside,
 }: {
-  figure?: string;
   title: string;
   subtitle?: string;
   aside?: React.ReactNode;
@@ -199,7 +197,6 @@ export function SectionHeading({
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
       <div>
-        {figure ? <span className="figure-ref">{figure}</span> : null}
         <h2 className="section-title">{title}</h2>
         {subtitle ? <p className="section-sub">{subtitle}</p> : null}
       </div>

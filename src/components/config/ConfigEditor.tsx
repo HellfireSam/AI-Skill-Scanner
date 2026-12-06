@@ -633,7 +633,6 @@ export function ConfigEditor({
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
           <SectionHeading
-            figure="Form 01"
             title="Question design"
             subtitle="Operator-owned content. Shown to the examinee and consumed by the engine."
           />
@@ -727,7 +726,7 @@ export function ConfigEditor({
               <label className="label" htmlFor="statement">
                 Problem statement (shown to examinee)
               </label>
-              <span className="stamp stamp-neutral">markdown / plain text</span>
+              <span className="text-[13px] text-muted">markdown / plain text</span>
             </div>
             <textarea
               id="statement"
@@ -782,7 +781,6 @@ export function ConfigEditor({
       <section className="plate scroll-mt-20" id="weights">
         <div className="plate-head">
           <SectionHeading
-            figure="Form 02"
             title="Scoring dimension weights"
             subtitle="Applicable weights must sum to 100. Inapplicable dimensions are ignored."
           />
@@ -833,7 +831,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="rubric">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 03"
               title="Rubric fields"
               subtitle={
                 type === "conversation"
@@ -977,7 +974,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="answer-options">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 03"
               title="Answer options"
               subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
             />
@@ -1045,7 +1041,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="capabilities">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 03"
               title="Capabilities"
               subtitle="Orthogonal interaction features. Each is enforced by the engine and the upload path; the catalog rejects a Capability the selected Model cannot support."
             />
@@ -1157,7 +1152,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="screening">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 03b"
               title="Screening"
               subtitle="Blocking, fail-closed inspection of examinee-originated content before the model call. Excluded from the validation hash, so tuning it never invalidates the certificate."
             />
@@ -1251,7 +1245,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="egress-relevance">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 03c"
               title="Network egress relevance"
               subtitle="Advisory judgement of whether web sources an Agent retrieves are on-task. Recorded and shown to the examinee; it can never block a source or a Turn. Excluded from the validation hash."
             />
@@ -1352,7 +1345,6 @@ export function ConfigEditor({
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
           <SectionHeading
-            figure="Form 04"
             title="Attempt policy"
             subtitle="Controls how many Attempts an employee may take and how their Final Score is resolved. Excluded from the validation hash."
           />
@@ -1410,7 +1402,6 @@ export function ConfigEditor({
           <section className="plate scroll-mt-20" id="agent">
             <div className="plate-head">
               <SectionHeading
-                figure="Form 03"
                 title="Agent configuration"
                 subtitle="How the Agent Under Test runs: the approved model, sampling, agent identity and the budgets scoring is measured against."
               />
@@ -1540,7 +1531,7 @@ export function ConfigEditor({
                     <label className="label" htmlFor="agent-system-prompt">
                       System prompt
                     </label>
-                    <span className="stamp stamp-neutral">{systemPromptContract.availableMaterials.length} material identifier
+                    <span className="text-[13px] text-muted">{systemPromptContract.availableMaterials.length} material identifier
                       {systemPromptContract.availableMaterials.length === 1 ? "" : "s"}
                     </span>
                   </div>
@@ -1603,7 +1594,6 @@ export function ConfigEditor({
           <section className="plate scroll-mt-20" id="budgets">
             <div className="plate-head">
               <SectionHeading
-                figure="Form 04"
                 title="Budgets"
                 subtitle="Token Efficiency and Execution Time are scored against these budgets, not a global default."
               />
@@ -1647,7 +1637,6 @@ export function ConfigEditor({
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
               <SectionHeading
-                figure="Form 05"
                 title="Limits"
                 subtitle="The guardrails the engine enforces on every Turn and Submission."
               />
@@ -1718,7 +1707,6 @@ export function ConfigEditor({
             <section className="plate scroll-mt-20" id="test-cases">
               <div className="plate-head">
                 <SectionHeading
-                  figure="Form 03"
                   title="Test cases and Reference Answers"
                   subtitle="Validation replays every Test Case's Reference Answer through the harness and judge. At least one is required before Ready."
                 />
@@ -1833,7 +1821,6 @@ export function ConfigEditor({
             <section className="plate scroll-mt-20" id="reference-conversation">
               <div className="plate-head">
                 <SectionHeading
-                  figure="Form 03"
                   title="Reference Conversation"
                   subtitle="The ordered Turn inputs and declared Submission Validation replays. Its technical expectations are derived, never edited."
                 />

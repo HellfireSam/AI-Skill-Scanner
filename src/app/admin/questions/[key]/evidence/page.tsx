@@ -73,7 +73,6 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
         <div className="plate-focus">
           <div className="plate-head">
             <SectionHeading
-              figure="Table 01"
               title="Attempts"
               subtitle="One row per finished examinee Session. Open the Evidence Plate for the active path, scoring evidence and provenance."
             />
@@ -150,7 +149,6 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
         <div className="plate">
           <div className="plate-head">
             <SectionHeading
-              figure="Table 02"
               title="Previews, not Attempts"
               subtitle="An admin Preview Run is a real Session with its real harness and evidence. It is flagged here and never appears in Attempt counts or analytics."
             />

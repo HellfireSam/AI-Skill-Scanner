@@ -182,7 +182,7 @@ export function MaterialsEditor({
             Model. Text-only Questions render exactly as before.
           </p>
         </div>
-        <span className="stamp stamp-neutral">{items.length} item{items.length === 1 ? "" : "s"}</span>
+        <span className="text-[13px] text-muted">{items.length} item{items.length === 1 ? "" : "s"}</span>
       </div>
 
       <div className="mt-3 space-y-3">
@@ -200,7 +200,7 @@ export function MaterialsEditor({
                   {String(index + 1).padStart(2, "0")} · {item.kind === "text" ? "text" : "file"}
                 </span>
                 <span
-                  className="stamp stamp-neutral"
+                  className="text-[13px] text-muted"
                   title={
                     item.disclosure.inAgentContext
                       ? "Reference this item from the system prompt"

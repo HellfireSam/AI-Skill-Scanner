@@ -140,7 +140,6 @@ export function ValidatePanel({
     }
   };
 
-  const stateCopy = runStatus ? VALIDATION_STATUS_COPY[runStatus] : null;
   const referenceScore = referenceScoreOfValidation(validation);
   const caseScores = referenceScoresOf(validation);
   const drift = validation ? referenceDrift(validation, previous) : null;
@@ -201,7 +200,6 @@ export function ValidatePanel({
                     {VALIDATION_STATUS_COPY[run.status].label} · {elapsedLabel(run.createdAt, now)}
                   </span>
                 ) : null}
-                {stateCopy ? <span className={`status status-${stateCopy.tone === "neutral" ? "idle" : stateCopy.tone}`}>{stateCopy.label}</span> : null}
               </div>
             )}
 
@@ -243,7 +241,7 @@ export function ValidatePanel({
       {validation ? (
         <div className="border-t border-rule">
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-            <span className="figure-ref !mb-0">Certificate</span>
+            <span className="text-[13px] font-bold text-ink">Certificate</span>
             <span className={`status status-${VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone}`}>
               {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
             </span>

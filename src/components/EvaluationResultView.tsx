@@ -9,13 +9,12 @@ function scoreColor(score: number | null): string {
   return "var(--pending)";
 }
 
-function FieldTable({ fields, title, figure }: { fields: FieldResult[]; title: string; figure: string }) {
+function FieldTable({ fields, title }: { fields: FieldResult[]; title: string }) {
   if (fields.length === 0) return null;
   return (
     <section className="plate">
       <div className="plate-head">
         <SectionHeading
-          figure={figure}
           title={title}
           subtitle="Judged value against the configured target, with the judge's recorded evidence."
         />
@@ -99,7 +98,6 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
       <section className="plate-focus" id="result">
         <div className="plate-head">
           <SectionHeading
-            figure="Result"
             title="Measurement certificate"
             subtitle={subtitle ?? defaultSubtitle}
           />
@@ -155,7 +153,6 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
       <section className="plate">
         <div className="plate-head">
           <SectionHeading
-            figure="Table 01"
             title="Dimension scores"
             subtitle="Each dimension is normalised to 0–100, then weighted into the total."
           />
@@ -188,7 +185,6 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
         <section className="plate">
           <div className="plate-head">
             <SectionHeading
-              figure="Table 02"
               title="Answer key"
               subtitle="Correctness is scored deterministically against the key; no judge is involved."
             />
@@ -231,15 +227,14 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
         <span className="group-note">the judge&apos;s record behind each score</span>
       </div>
       <div className="space-y-6">
-        <FieldTable fields={result.fieldResults} title="Output scoring rubric" figure="Table 03" />
-        <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric" figure="Table 04" />
+        <FieldTable fields={result.fieldResults} title="Output scoring rubric" />
+        <FieldTable fields={result.promptFieldResults} title="Prompt scoring rubric" />
       </div>
 
       {result.agentOutput ? (
         <section className="panel">
           <div className="plate-head">
             <SectionHeading
-              figure="Appendix"
               title="Agent output"
               subtitle="What the Agent Under Test produced from your prompt, before any scoring."
             />

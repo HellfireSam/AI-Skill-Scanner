@@ -172,7 +172,6 @@ export function NewQuestionForm({
         <section className="plate">
           <div className="plate-head">
             <SectionHeading
-              figure="Form 01"
               title="Question design"
               subtitle="Admin-authored content. The statement and worked example are shown to the examinee; the engine consumes them too."
             />

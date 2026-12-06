@@ -325,6 +325,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Evidence" }).click();
       await expect(admin).toHaveURL(new RegExp(`/evidence/${employeeSessionId}$`));
+      // Provenance and frozen configuration live in the one Session details
+      // disclosure; the page header owns Session state and the Preview disclosure.
+      await admin.locator("summary", { hasText: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();

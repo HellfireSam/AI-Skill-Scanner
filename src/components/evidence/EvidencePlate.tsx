@@ -21,7 +21,6 @@ import {
   ARTIFACT_SCAN_STATUS_COPY,
   ATTEMPT_STATUS_COPY,
   GUARDRAIL_OUTCOME_COPY,
-  SESSION_STATUS_COPY,
 } from "@/lib/vocabulary";
 import { formatDuration } from "@/lib/scoring";
 import {
@@ -36,28 +35,23 @@ function shortHash(hash: string): string {
   return hash.length > 16 ? `${hash.slice(0, 16)}…` : hash || "—";
 }
 
-/** Provenance block shared by every evidence type. Recedes as a panel. */
+/**
+ * Provenance and frozen configuration, in the one Session details disclosure this
+ * surface gets. The page header owns the Session's state and Preview disclosure;
+ * this block owns the audit values and is collapsible so the evidence below leads.
+ */
 function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
   const attempt = evidence.attempt;
   const scoredTotal = attempt?.weightedTotal ?? evidence.result?.weightedTotal ?? null;
-  const band = attempt?.band ?? evidence.result?.band ?? null;
   return (
-    <section className="panel" aria-label="Evidence provenance">
-      <div className="plate-head">
+    <details className="panel" aria-label="Session details">
+      <summary className="plate-head cursor-pointer">
         <SectionHeading
-          figure="Provenance"
-          title="What produced this record"
-          subtitle="The frozen configuration and model identity behind the evidence below."
+          title="Session details"
+          subtitle="The frozen configuration, harness and model identity behind the evidence below."
         />
-        <div className="flex flex-wrap items-center gap-2">
-          {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
-          <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
-          {evidence.questionType === "conversation" && !evidence.preview ? (
-            <ConversationStatusStamp evidence={evidence} band={band} />
-          ) : null}
-          {evidence.questionType !== "conversation" && band ? <BandStamp band={band} /> : null}
-        </div>
-      </div>
+        <span className="text-[13px] text-muted">Session #{evidence.sessionId}</span>
+      </summary>
       <div className="plate-body">
         <dl className="kv">
           <div className="kv-row">
@@ -259,7 +253,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             : "This record is the evidence behind the Attempt: the frozen transcript or scoring result, its limits and the model that produced it."}
         </p>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -310,7 +304,6 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
     <section className="plate" aria-label="Guardrail verdicts">
       <div className="plate-head">
         <SectionHeading
-          figure="Table 02"
           title="Guardrail verdicts"
           subtitle="The engine's recorded allow, warn and block decisions, in Event order."
         />
@@ -375,29 +368,6 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
   );
 }
 
-/** The Conversation Attempt's assessment state, never a fabricated score. */
-function ConversationStatusStamp({
-  evidence,
-  band,
-}: {
-  evidence: SessionEvidence;
-  band: ProficiencyBand | null;
-}) {
-  const status = evidence.attempt?.status ?? null;
-  const scored = evidence.result?.weightedTotal !== null && evidence.result !== null;
-  if (scored && band) {
-    return (
-      <>
-        <BandStamp band={band} />
-        <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
-      </>
-    );
-  }
-  if (status === "scoring") return <Stamp tone="pending">{ATTEMPT_STATUS_COPY.scoring.label} — no result yet</Stamp>;
-  if (status === "failed") return <Stamp tone="danger">{ATTEMPT_STATUS_COPY.failed.label} — no result fabricated</Stamp>;
-  return <Stamp tone="pending">Not assessed</Stamp>;
-}
-
 /** Per-field Conversation evidence with Turn anchors (ADR-0036, #61). */
 function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }) {
   const result = evidence.result;
@@ -410,7 +380,6 @@ function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }
     <section className="plate scroll-mt-20" id="assessment" aria-label="Conversation assessment evidence">
       <div className="plate-head">
         <SectionHeading
-          figure="Assessment"
           title="Conversation instrument"
           subtitle={CONVERSATION_DIMENSION_NOTE}
         />
@@ -541,7 +510,6 @@ function ConversationEvidenceBody({
       <section className="plate-focus" aria-label="Conversation transcript evidence">
         <div className="plate-head">
           <SectionHeading
-            figure="Table 01"
             title="Active path"
             subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency."
           />
@@ -686,7 +654,6 @@ function ConversationEvidenceBody({
           <div className="plate h-full">
             <div className="plate-head">
               <SectionHeading
-                figure="Submission"
                 title="Declared deliverable"
                 subtitle="The Submission stored at finish, with its scanned Artifacts."
               />

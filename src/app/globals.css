@@ -1137,25 +1137,6 @@
   }
 
   /* labels and notes ----------------------------------------------- */
-  .figure-ref {
-    display: block;
-    margin-bottom: 4px;
-    font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .figure-caption {
-    margin-top: 12px;
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--faint);
-  }
   .margin-note {
     font-size: 13px;
     line-height: 1.5;

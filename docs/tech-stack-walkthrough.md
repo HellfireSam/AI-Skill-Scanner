@@ -503,7 +503,7 @@ rail, transcript and composer through two pure modules — `src/lib/chat-view-mo
 Tailwind is configured in `tailwind.config.ts` with:
 
 - `content: ["./src/**/*.{ts,tsx}"]` — Tailwind scans source to generate only used classes.
-- the PwC-HK-inspired palette (`paper/white`, `band`, `ink`, `text`, `muted`, `faint`, `hairline`, `orange`, `error`, `success`, `pending`, chart `series-1..4`), with legacy names (`paper`, `plate`, `measure`, `signal`, `ready`) kept as aliases while the last Wave 2b surfaces are restructured. The chat surface uses the canonical names only (`.focus-root`, `.session-header`, `.chat-shell`, `.rail`, `.transcript`, `.msg`, `.md`, `.activity`, `.deliverable`, `.system`, `.composer`).
+- the PwC-HK-inspired palette (`paper/white`, `band`, `ink`, `text`, `muted`, `faint`, `hairline`, `orange`, `error`, `success`, `pending`, chart `series-1..4`), with legacy names (`paper`, `plate`, `measure`, `signal`, `ready`) kept as aliases for older markup; new work uses the canonical names. The chat surface uses the canonical names only (`.focus-root`, `.session-header`, `.chat-shell`, `.rail`, `.transcript`, `.msg`, `.md`, `.activity`, `.deliverable`, `.system`, `.composer`).
 - the type system: **Charis SIL** serif display (400/700) and **Arimo** Arial-metric sans for UI and body; a system mono stack is used only inside code blocks (`.mono-block`), never for labels or provenance; `rounded` is 0 at every step and `boxShadow` is none.
 - the same tokens mirrored as CSS variables in `src/app/globals.css` (`:root`) for SVG/inline use.
 
@@ -513,8 +513,9 @@ utilities`) and then defines `@font-face` rules for the self-hosted **Charis SIL
 typography, the application shell (`.utility`, `.site-header`, `.nav`, `.popover`), page/page-head
 and the flat primitives (`.band`, `.panel`, `.plate`, `table.data`, `.status`, `.btn`, `.field`,
 `.kv`, `.chart`), plus responsive rules. There is no component CSS framework: the design system
-is hand-built. `DESIGN.md` still records the retired Evidence Plate world; it is rewritten from
-the built PwC-HK world at the Wave 2b finish (spec #63); the Wave 2a chat components are already documented there.
+is hand-built. `DESIGN.md` is the design record of the built world (spec #63): tokens, typography,
+geometry, chrome, state language, primitives, every Admin/Evidence/Examinee/Employee surface, the chat anatomy,
+accessibility and copy rules.
 
 ### 5.11 Rendering mode: why every page says `force-dynamic`
 

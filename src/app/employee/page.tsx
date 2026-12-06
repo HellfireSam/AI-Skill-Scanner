@@ -54,7 +54,6 @@ export default async function EmployeePage() {
         <section className="plate mt-6 scroll-mt-24" aria-labelledby="ready-title" id="ready">
           <div className="plate-head">
             <SectionHeading
-              figure="Table 01"
               title="Ready Questions"
               subtitle="Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated."
             />
@@ -213,7 +212,6 @@ export default async function EmployeePage() {
           <section className="plate min-w-0 xl:col-span-8" aria-labelledby="history-title" id="history">
             <div className="plate-head">
               <SectionHeading
-                figure="Table 02"
                 title="Your Attempts"
                 subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score."
               />
