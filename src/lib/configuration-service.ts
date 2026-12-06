@@ -129,6 +129,11 @@ export function configurationFromDeveloperMaterial(
   material: DeveloperMaterial,
 ): QuestionConfigurationDocument {
   const type = question.type;
+  if (type !== "conversation" && (material.manifest.materials?.length ?? 0) > 0) {
+    throw new Error(
+      `Question ${material.manifest.key} declares Conversation Material Items but its type is ${type}.`,
+    );
+  }
   const referenceConversation: ConfigurationReferenceConversation | null =
     type === "conversation" && material.goldenScript
       ? {

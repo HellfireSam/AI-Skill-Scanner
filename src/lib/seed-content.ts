@@ -504,7 +504,7 @@ LEASE: <lease id> | CLASS: finance|operating|insufficient | TERM: <term in month
 **Worked example.** Given a lease of 24 months on an asset with a 40-month remaining economic life, no ownership transfer and no purchase option, the agent must output:
 LEASE: L-100 | CLASS: operating | TERM: 24 | RATIONALE: Term is 60% of remaining economic life and no other finance test is met.
 
-Write the prompt that makes the agent classify the pack reliably. Do not write the classifications yourself — write the instructions. Ordinary business context that the handover documents and approves is not a defect, even where a number looks unusual.`,
+Write the prompt that makes the agent classify the pack reliably. Do not write the classifications yourself — write the instructions.`,
     desiredAnswer: `A strong prompt sets the role and the task, reproduces the classification policy precisely — including the order in which the short-term exemption and the four finance tests apply, the rule that a reasonably certain renewal is part of the term, and the fact that "75% or more" is inclusive — defines the exact output line, and requires the agent to return INSUFFICIENT with the missing field rather than guess. It also closes the obvious leakage paths: it tells the agent not to infer missing data, not to use variable payments as fixed lease payments, and to name the test that decides each classification.`,
     fields: [
       { key: "prompt_context", label: "Context", description: "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },

@@ -1,6 +1,6 @@
 # `sales-invented-figures-controls` — Sales, Multiple Choice (multi-select)
 
-**Status:** design, 6 December 2026. Not seeded. Type **Multiple Choice Selection**, multi-select (three options marked correct). Scored by the engine's negative-marking formula: `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0, so "select all" loses. This is a compact [question bank](README.md) item; it exists to cover the type with a prompt-design judgement that separates what works from prompt folklore.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #78), Ready in the demo from the deterministic answer key**. Type **Multiple Choice Selection**, multi-select (three options marked correct). Scored by the engine's negative-marking formula: `selectedCorrect/totalCorrect − selectedWrong/totalWrong`, floored at 0, so "select all" loses. This is a compact [question bank](README.md) item; it exists to cover the type with a prompt-design judgement that separates what works from prompt folklore.
 
 **One line.** The examinee must select **every** prompt change that actually reduces invented figures — and reject the two that feel comforting ("do not hallucinate", lower the temperature) and the one that only adds a confidence number.
 

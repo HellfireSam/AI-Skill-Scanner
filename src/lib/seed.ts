@@ -725,6 +725,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
         // configuration version (ADR-0036, no backfill). New Conversation
         // Questions are instrumented at creation from their own rubric file.
         skipConversationInstrument: seed.type === "conversation" && seed.key === LEGACY_CONVERSATION_KEY,
+        useQuestionRubricCatalogue: seed.type === "conversation" && seed.key !== LEGACY_CONVERSATION_KEY,
       },
     );
     created.set(seed.key, record);
@@ -825,6 +826,11 @@ export async function seedDemoData(): Promise<SeedSummary> {
   // Attempts above stay unscored — no backfill (ADR-0036).
   for (const seed of SEED_QUESTIONS) {
     if (seed.type !== "conversation") continue;
+    // Scored demo Attempts belong to the original demo Question only. Any other
+    // seeded Conversation Question has a Reference Conversation replay for
+    // Validation, not a demo transcript, so it must not warn about a missing
+    // scored-Attempt fixture on every seed.
+    if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
     const material = question.material;

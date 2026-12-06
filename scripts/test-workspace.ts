@@ -32,6 +32,7 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
@@ -178,9 +179,15 @@ async function main(): Promise<void> {
   const itCookie = (await createSessionCookie(itEmployee)).header;
   const workspace = await buildEmployeeWorkspace(itEmployee);
   equal(workspace.functionSlug, "it", "the workspace is scoped to the employee's Function");
-  equal(workspace.readyQuestions.length, 1, "the IT employee sees the one Ready IT Question");
-  const mcRow = workspace.readyQuestions[0];
-  equal(mcRow.questionKey, mcQuestion.key, "the visible Question is the Ready IT Question");
+  const itSeedKeys = SEED_QUESTIONS.filter((question) => question.functionSlug === "it").map((question) => question.key);
+  equal(
+    workspace.readyQuestions.length,
+    itSeedKeys.length,
+    "the IT employee sees every Ready IT Question",
+  );
+  const mcRow = workspace.readyQuestions.find((row) => row.questionKey === mcQuestion.key);
+  if (!mcRow) throw new Error("The Ready Multiple Choice Question is missing from the workspace.");
+  equal(mcRow.questionKey, mcQuestion.key, "the visible Question includes the Ready Multiple Choice Question");
   equal(mcRow.attemptsUsed, 0, "a fresh employee has no finished Attempts");
   equal(mcRow.maxAttempts, 1, "the Attempt Policy default is one attempt");
   equal(mcRow.remainingAttempts, 1, "attempts remaining start at the policy maximum");
@@ -206,12 +213,16 @@ async function main(): Promise<void> {
     fields: [],
   });
   const withProbe = await buildEmployeeWorkspace(itEmployee);
-  equal(withProbe.readyQuestions.length, 1, "a structurally not-Ready Question is absent from the employee list");
+  equal(
+    withProbe.readyQuestions.length,
+    itSeedKeys.length,
+    "a structurally not-Ready Question is absent from the employee list",
+  );
   const probeAccess = await getEmployeeQuestionAccess(itEmployee, "it-workspace-not-ready-probe");
   assert(probeAccess !== null && probeAccess.readiness.status !== "ready", "the take gate still reports Not Ready for a direct link");
-  await updateQuestion(organizationId, mcQuestion.key, { archived: true });
-  equal((await buildEmployeeWorkspace(itEmployee)).readyQuestions.length, 0, "an archived Question is absent from the workspace");
-  await updateQuestion(organizationId, mcQuestion.key, { archived: false });
+  for (const key of itSeedKeys) await updateQuestion(organizationId, key, { archived: true });
+  equal((await buildEmployeeWorkspace(itEmployee)).readyQuestions.length, 0, "archived Questions are absent from the workspace");
+  for (const key of itSeedKeys) await updateQuestion(organizationId, key, { archived: false });
 
   console.log("Another Function's Question is not takeable");
   const crossFunction = await getEmployeeQuestionAccess(itEmployee, conversationQuestion.key);
@@ -238,9 +249,9 @@ async function main(): Promise<void> {
   equal(resumedBody.session.status, "active", "the resumed Session is still active");
   assert(resumedBody.session.lastEventSeq > 0, "the resumed Session carries its Event watermark");
   const inFlightWorkspace = await buildEmployeeWorkspace(itEmployee);
+  const inFlightRow = inFlightWorkspace.readyQuestions.find((row) => row.questionKey === mcQuestion.key);
   assert(
-    inFlightWorkspace.readyQuestions[0].activeSessionId === started.session.id &&
-      !inFlightWorkspace.readyQuestions[0].canStart,
+    inFlightRow?.activeSessionId === started.session.id && !inFlightRow?.canStart,
     "the workspace shows Resume instead of Start while a Session is in flight",
   );
 
@@ -262,13 +273,15 @@ async function main(): Promise<void> {
   assert(finishedBody.session.result !== null, "the Attempt is scored synchronously");
 
   const afterAttempt = await buildEmployeeWorkspace(itEmployee);
-  equal(afterAttempt.readyQuestions[0].attemptsUsed, 1, "the workspace counts the finished Attempt");
-  equal(afterAttempt.readyQuestions[0].remainingAttempts, 0, "no attempts remain under the default policy");
-  assert(!afterAttempt.readyQuestions[0].canStart, "the workspace refuses another start at the attempt limit");
-  assert(afterAttempt.readyQuestions[0].finalScore !== null, "the workspace derives the Final Score from the stored Attempt");
-  assert(afterAttempt.readyQuestions[0].finalScoreBand !== null, "the Final Score carries a Proficiency Band");
+  const afterAttemptRow = afterAttempt.readyQuestions.find((row) => row.questionKey === mcQuestion.key);
+  if (!afterAttemptRow) throw new Error("The Ready Multiple Choice Question is missing after the Attempt.");
+  equal(afterAttemptRow.attemptsUsed, 1, "the workspace counts the finished Attempt");
+  equal(afterAttemptRow.remainingAttempts, 0, "no attempts remain under the default policy");
+  assert(!afterAttemptRow.canStart, "the workspace refuses another start at the attempt limit");
+  assert(afterAttemptRow.finalScore !== null, "the workspace derives the Final Score from the stored Attempt");
+  assert(afterAttemptRow.finalScoreBand !== null, "the Final Score carries a Proficiency Band");
   equal(
-    afterAttempt.readyQuestions[0].attemptsUsed,
+    afterAttemptRow.attemptsUsed,
     await countAttemptsForEmployee(organizationId, itEmployee.employeeId ?? -1, mcQuestion.id),
     "the workspace attempt count matches the stored Attempts",
   );

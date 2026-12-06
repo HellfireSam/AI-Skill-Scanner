@@ -921,6 +921,13 @@ export interface QuestionWriteOptions {
    * instrument is authored as the next version after those Attempts exist.
    */
   skipConversationInstrument?: boolean;
+  /**
+   * Seed-only: resolve a new Conversation Question's instrument from its own
+   * `questions/<key>/rubric.json`. Other callers (the Admin API) get the default
+   * catalogue, so a key collision can never hand a case-specific instrument to an
+   * unrelated Question.
+   */
+  useQuestionRubricCatalogue?: boolean;
 }
 
 /**
@@ -1012,7 +1019,7 @@ export async function createQuestion(
   let fields = input.fields;
   let dimensionWeights = input.dimensionWeights;
   if (input.type === "conversation" && fields.length === 0 && options.skipConversationInstrument !== true) {
-    const defaults = conversationInstrumentDefaults(key);
+    const defaults = conversationInstrumentDefaults(options.useQuestionRubricCatalogue ? key : undefined);
     fields = defaults.fields;
     const suppliedTotal = Object.values(dimensionWeights).reduce((sum, value) => sum + (Number(value) || 0), 0);
     if (suppliedTotal === 0) dimensionWeights = defaults.dimensionWeights;

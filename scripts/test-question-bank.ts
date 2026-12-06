@@ -150,6 +150,17 @@ seedDir("conv-bad-disclosure", {
     },
   ],
 });
+seedDir("conv-missing-file", {
+  materials: [
+    { id: "material-1", title: "Missing", file: "cases/nope.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
+  ],
+});
+seedDir("conv-traversal", {
+  materials: [
+    { id: "material-1", title: "Escape", file: "../escape.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
+  ],
+});
+seedDir("conv-empty-list", { materials: [] });
 seedDir("conv-bad-id", {
   materials: [
     { id: "material-1", title: "A", file: "cases/brief.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
@@ -179,9 +190,15 @@ async function main(): Promise<void> {
   assert(migrated.materials[0].disclosure.inAgentContext === true, "the first item is delivered to the agent");
   assert(migrated.materials[1].disclosure.inAgentContext === false, "the internal note stays out of the agent context");
   assert(migrated.materials[1].title === "Internal note", "titles are carried across");
+  const mapped = materialItemsFromDeveloperItems(items);
   assert(
-    materialItemsFromDeveloperItems(items)[1].text === items[1].text,
-    "the pure mapping preserves the item body",
+    mapped.length === 2 &&
+      mapped[0].id === "material-1" &&
+      mapped[1].id === "material-2" &&
+      mapped[0].text === items[0].text &&
+      mapped[1].text === items[1].text &&
+      mapped[1].disclosure.inAgentContext === false,
+    "the pure mapping preserves ids, bodies, order and Disclosure",
   );
 
   const badDisclosure = loadDeveloperMaterial("conv-bad-disclosure");
@@ -193,6 +210,36 @@ async function main(): Promise<void> {
   assert(
     badIds.material === null && /duplicated/.test(badIds.error ?? ""),
     "duplicate Material Item ids fail loudly",
+  );
+  const missingFile = loadDeveloperMaterial("conv-missing-file");
+  assert(
+    missingFile.material === null && /missing materials\[0\]\.file/.test(missingFile.error ?? ""),
+    "a missing Material Item file fails loudly",
+  );
+  const traversal = loadDeveloperMaterial("conv-traversal");
+  assert(
+    traversal.material === null && /must stay inside the Question directory/.test(traversal.error ?? ""),
+    "a Material Item file cannot escape the Question directory",
+  );
+  const emptyList = loadDeveloperMaterial("conv-empty-list");
+  assert(
+    emptyList.material === null && /non-empty array/.test(emptyList.error ?? ""),
+    "an empty materials list is rejected rather than silently ignored",
+  );
+  let nonConversationRejected = false;
+  try {
+    configurationFromDeveloperMaterial({ type: "open_ended", materials: "" }, multi.material!);
+  } catch (error) {
+    nonConversationRejected = /declares Conversation Material Items/.test((error as Error).message);
+  }
+  assert(nonConversationRejected, "a materials list on an Open-Ended Question is rejected");
+  const shellWins = configurationFromDeveloperMaterial(
+    { type: "conversation", materials: "Admin-authored shell text" },
+    multi.material!,
+  );
+  assert(
+    shellWins.materials.length === 1 && shellWins.materials[0].text === "Admin-authored shell text",
+    "an Admin-authored shell overrides the seed materials list",
   );
 
   const legacy = loadDeveloperMaterial("conv-legacy");

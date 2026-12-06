@@ -1,6 +1,6 @@
 # `it-prompt-reconciliation-techniques` — IT, Multiple Choice (single select)
 
-**Status:** design, 6 December 2026. Not seeded. Type **Multiple Choice Selection**, single answer (exactly one option marked correct). Scored by the engine's answer key: 100 for the single correct option, 0 otherwise, with Time Spent as the second dimension. This is a compact [question bank](README.md) item; it exists to cover the type with a genuine design judgement rather than a definition recall.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #77), Ready in the demo from the deterministic answer key**. Type **Multiple Choice Selection**, single answer (exactly one option marked correct). Scored by the engine's answer key: 100 for the single correct option, 0 otherwise, with Time Spent as the second dimension. This is a compact [question bank](README.md) item; it exists to cover the type with a genuine design judgement rather than a definition recall.
 
 **One line.** Given two systems of record that disagree by 50, the examinee must choose the prompt that would make an agent produce a *defensible* reconciliation, not an average, a guess, or an imposed "source of truth".
 

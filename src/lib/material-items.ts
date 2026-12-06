@@ -21,11 +21,6 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
 };
 
 /**
- * Converts a pre-ADR-0028 single Materials string into one text Material Item.
- * The text is preserved exactly (no trimming) so a migrated Question renders the
- * same `{{materials}}` value; the caller chooses the stable item id.
- */
-/**
  * Migration of the seed manifest's authored Conversation Material Items
  * (ADR-0028): one text Material Item per declared entry, in authored order, with
  * its Disclosure. Used by the seed migration only; the runtime reads the database.
@@ -40,6 +35,11 @@ export function materialItemsFromDeveloperItems(items: DeveloperMaterialItem[]):
   }));
 }
 
+/**
+ * Converts a pre-ADR-0028 single Materials string into one text Material Item.
+ * The text is preserved exactly (no trimming) so a migrated Question renders the
+ * same `{{materials}}` value; the caller chooses the stable item id.
+ */
 export function materialItemsFromLegacyText(text: string, id = "legacy-materials"): MaterialItem[] {
   if (text.trim() === "") return [];
   return [

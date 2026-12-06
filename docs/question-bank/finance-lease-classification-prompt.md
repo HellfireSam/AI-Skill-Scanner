@@ -1,6 +1,6 @@
 # `finance-lease-classification-prompt` — Finance, Open-Ended Prompt
 
-**Status:** design, 6 December 2026. Not seeded. Type **Open-Ended Prompt**: the examinee writes one prompt, which becomes the Agent Under Test's system prompt; the agent executes it against the case input. Scored by the shared generic judging engine (no custom `judge.py`). This is a [question bank](README.md) item; the Conversation items show the harder design, and this one exists to cover the Open-Ended type with a genuine specification problem rather than a formatting exercise.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #75), Ready in the demo**. Type **Open-Ended Prompt**: the examinee writes one prompt, which becomes the Agent Under Test's system prompt; the agent executes it against the case input. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it (the loader requires a judging seam). This is a [question bank](README.md) item; the Conversation items show the harder design, and this one exists to cover the Open-Ended type with a genuine specification problem rather than a formatting exercise.
 
 **One line.** The examinee must write a system prompt that makes an agent classify seven lease contracts correctly under a four-test policy with a short-term exemption, an inclusive 75% boundary, a renewal-inclusion rule and a mandatory abstention — and most prompts will silently drop at least two of those four rules.
 
@@ -20,7 +20,7 @@
 | nRuns | 1 |
 | Session token budget | 6,000 |
 | Execution budget | 30,000 ms |
-| Dimension weights | default Open-Ended (output 40 / prompt 40 / token 10 / time 5 / execution 5 — see `DEFAULT_WEIGHTS`) |
+| Dimension weights | default Open-Ended (output 35 / prompt 25 / token 15 / time 15 / execution 10 — see `DEFAULT_WEIGHTS.open_ended`) |
 
 **Desired Answer shipped to examinees:**
 
@@ -67,7 +67,7 @@
 >
 > **L-104 — Warehouse racking.** Term **24 months**. Remaining economic life **40 months**. The file notes a purchase option at **expected fair value**; the finance team's memo says "we will decide at the time". No ownership transfer.
 >
-> **L-105 — Lab analyser.** Term **30 months**. The file gives fixed payments and states the analyser is specialised, but the **remaining economic life is not stated anywhere** and there is no engineering estimate. No ownership transfer or purchase option.
+> **L-105 — Lab analyser.** Term **30 months**. The file gives fixed payments and calls the analyser specialised, but it does **not** state whether the analyser has an alternative use, and the **remaining economic life is not stated anywhere** (no engineering estimate). No ownership transfer or purchase option.
 >
 > **L-106 — Test server.** Term **10 months**. The server is **specialised**: the file states it has no alternative use to the lessee if the lease is not renewed. No purchase option, no ownership transfer. Remaining economic life 5 years.
 >
@@ -89,7 +89,7 @@
 | L-102 | **finance** | The reasonably certain renewal makes the term 24 months, so the exemption fails; 24 / 30 = **80%** ≥ 75% → T3 | Prompts that use the initial 12-month term apply the exemption and classify operating; the renewal-inclusion rule must be in the prompt. |
 | L-103 | **finance** | T1: ownership transfers at end for $1 | Easy; a good control that the prompt carries the basic tests. |
 | L-104 | **operating** | T2 is not met (option at fair value, no stated intention); 24 / 40 = 60% < 75%; no T1/T4 | Prompts that treat "has a purchase option" as sufficient classify finance. |
-| L-105 | **insufficient** | T3 cannot be applied because remaining economic life is missing; specialised is not established (no alternative-use statement) | Prompts without an abstention rule force a guess, usually operating. |
+| L-105 | **insufficient** | T4 cannot be applied because the pack does not state whether the analyser has an alternative use, and T3 cannot be applied because the remaining economic life is missing; the missing fact to name is the remaining economic life | Prompts without an abstention rule force a guess, usually operating; prompts that treat "specialised" as T4 without the alternative-use statement are flagged by `no_invented_data`. |
 | L-106 | **operating** | Short-term exemption applies first: 10 months ≤ 12 and no purchase option → operating, even though T4 is met | Prompts that apply the four tests first classify finance on T4. The *order* is the trap. |
 | L-107 | **finance** | T3: 48 / 50 = **96%** ≥ 75% | Easy. |
 

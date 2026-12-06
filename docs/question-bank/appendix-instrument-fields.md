@@ -95,6 +95,10 @@ The eight core `prompt` fields are **kept verbatim** from the default catalogue 
 
 ---
 
+## Instrument provenance label
+
+Each seed catalogue carries an `instrumentVersion` label (`conversation-default@0.1`, or a Question's own label such as `finance-meridian-renewal-negotiation@0.1`). It is **seed provenance recorded with the material**, not a runtime column: the Question's configuration version is the provenance of record, and the Evidence Plate prints that version, the config hash and the harness version. Do not present the catalogue label to examinees as a score or calibration status.
+
 ## Cross-item invariants (apply to all four)
 
 - The `prompt` dimension scores **only the examinee's Turn inputs on the Active Path**; agent replies, Materials, the Submission and the Reference Conversation are context, never evidence.

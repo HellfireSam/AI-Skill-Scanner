@@ -86,7 +86,15 @@ function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialIte
     if (!parsedDisclosure.shownToExaminee && !parsedDisclosure.downloadable && !parsedDisclosure.inAgentContext) {
       throw new Error(`materials[${index}] declares no Disclosure channel; the item would be invisible.`);
     }
-    const text = readText(path.join(dir, file), `materials[${index}].file`);
+    // The seed material is repository content, but keep the file reference inside
+    // the Question directory: a `..` segment would otherwise let a one-line data
+    // edit pull an arbitrary file into the configuration and the agent context.
+    const resolved = path.resolve(dir, file);
+    const relative = path.relative(path.resolve(dir), resolved);
+    if (path.isAbsolute(relative) || relative.startsWith("..")) {
+      throw new Error(`materials[${index}].file must stay inside the Question directory.`);
+    }
+    const text = readText(resolved, `materials[${index}].file`);
     return { id, title, file, text, disclosure: parsedDisclosure };
   });
 }
@@ -108,7 +116,9 @@ function stringField(value: unknown, label: string): string {
 }
 
 function readText(file: string, label: string): string {
-  if (!fs.existsSync(file)) throw new Error(`missing ${label} at questions/${path.basename(path.dirname(file))}/${path.basename(file)}`);
+  if (!fs.existsSync(file)) {
+    throw new Error(`missing ${label} at ${path.relative(process.cwd(), file) || file}`);
+  }
   return fs.readFileSync(file, "utf8");
 }
 

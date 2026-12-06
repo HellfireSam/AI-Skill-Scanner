@@ -22,6 +22,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb } from "../src/lib/db/client";
+import { loadFixtures } from "../src/lib/fixtures";
 import { runMigrations } from "../src/lib/db/migrate";
 import { attempts, events, functions, organizations, sessions, validations } from "../src/lib/db/schema";
 import {
@@ -78,19 +79,23 @@ async function main(): Promise<void> {
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
   assert(summary.attempts === 70, "the seed replays 70 offline Attempts (62 scored + 8 awaiting assessment)");
-  // Every seeded Open-Ended Question with a committed developer material set is
-  // validated, every seeded Conversation Question is validated once, and the
-  // original demo Conversation Question is validated twice (before and after the
-  // instrument is authored).
-  const expectedValidations =
-    SEED_QUESTIONS.filter((seed) => seed.type === "open_ended").filter((seed) =>
-      fs.existsSync(path.join("questions", seed.key)),
-    ).length +
-    SEED_QUESTIONS.filter((seed) => seed.type === "conversation").length +
-    1;
+  // The seed's actual rule: an Open-Ended Question is validated when the
+  // committed bundle carries its Validation fixture; a Conversation Question is
+  // validated when its Reference Conversation replay exists. The original demo
+  // Conversation Question is validated twice (before and after the instrument).
+  const fixtureBundle = loadFixtures();
+  if (!fixtureBundle) throw new Error("The committed fixture bundle is required for the demo seed.");
+  const validatedOpenEndedKeys = SEED_QUESTIONS.filter(
+    (seed) =>
+      seed.type === "open_ended" &&
+      fixtureBundle.validations.some((validation) => validation.questionKey === seed.key),
+  ).map((seed) => seed.key);
+  const conversationKeys = SEED_QUESTIONS.filter((seed) => seed.type === "conversation").map((seed) => seed.key);
+  const expectedValidationKeys = [...validatedOpenEndedKeys, ...conversationKeys];
+  const expectedValidations = expectedValidationKeys.length + 1;
   assert(
     summary.validations === expectedValidations,
-    `the seed stores ${expectedValidations} Validation records`,
+    `the seed stores ${expectedValidations} Validation records (${expectedValidationKeys.join(", ")} plus the second demo-conversation certificate)`,
   );
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
@@ -191,6 +196,22 @@ async function main(): Promise<void> {
     .from(validations)
     .where(eq(validations.organizationId, summary.organization.id));
   assert(validationRows.length === expectedValidations, "the seed stores one Validation run per certificate");
+  const validationQuestions = await listQuestions(summary.organization.id);
+  const questionKeyById = new Map(validationQuestions.map((question) => [question.id, question.key]));
+  const storedValidationCounts = new Map<string, number>();
+  for (const row of validationRows) {
+    const key = questionKeyById.get(row.questionId);
+    if (!key) throw new Error(`A Validation points at an unknown Question id ${row.questionId}.`);
+    storedValidationCounts.set(key, (storedValidationCounts.get(key) ?? 0) + 1);
+  }
+  const expectedValidationCounts = new Map(expectedValidationKeys.map((key) => [key, 1]));
+  expectedValidationCounts.set("sales-northwind-client-brief", 2);
+  assert(
+    [...expectedValidationCounts.entries()].every(
+      ([key, count]) => storedValidationCounts.get(key) === count,
+    ) && storedValidationCounts.size === expectedValidationCounts.size,
+    "the stored Validation key set matches the seed's committed-fixture rule",
+  );
   assert(
     validationRows.every(
       (row) => row.status === "passed" && row.harnessVersion !== null && row.modelId !== null,
