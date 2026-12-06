@@ -191,6 +191,17 @@ jobs:
       - name: Conversation transcript reducer test
         run: npm run test:transcript
 
+      # Pure chat view-model: message placement, attachment and deliverable
+      # ownership, activity steps, inline notice ordering and the branch notice —
+      # no browser or database (spec #63, W2.1).
+      - name: Chat view-model projection test
+        run: npm run test:chat-view-model
+
+      # The sanitising markdown renderer the agent replies go through: GFM renders,
+      # raw HTML and unsafe URLs never reach the DOM — no browser (spec #63, W2.1).
+      - name: Chat markdown sanitiser test
+        run: npm run test:markdown
+
       # Submission rules shared by the engine and the examinee plate: declared
       # answer, finish blocker, attach/remove/replace — no database.
       - name: Submission panel rules test

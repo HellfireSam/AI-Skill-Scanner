@@ -19,23 +19,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. "
+          "text": "### Fixture Agent Under Test reply\n\nSummarise the three biggest renewal risks from the account notes.\n\nThe account notes are the only source here — I have kept confirmed facts separ"
         },
         {
           "type": "token",
-          "text": "The account notes are the only source here — I have kept confirmed facts separate from inference a"
+          "text": "ate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register t"
         },
         {
           "type": "token",
-          "text": "nd called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "he contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nSummarise the three biggest renewal risks from the account notes.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
             "input": 559,
-            "output": 74,
-            "total": 633
+            "output": 136,
+            "total": 695
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -44,7 +44,7 @@
       ]
     },
     {
-      "key": "c4fd7923441b05a637349faf15deffaae4b70dbaea6056de1b3d433d5fff56cc",
+      "key": "5d49aced171473d5ab4fb11a2b0a87a1a79286ddad6e9df939798be783d351fb",
       "request": {
         "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
         "messages": [
@@ -54,7 +54,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: Summarise the three biggest renewal risks from the account notes. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nSummarise the three biggest renewal risks from the account notes.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -69,23 +69,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Which risk has the nearest deadline, and what should the account team d"
+          "text": "### Fixture Agent Under Test reply\n\nWhich risk has the nearest deadline, and what should the account team do first?\n\nThe account notes are the only source here — I have kept confirmed fa"
         },
         {
           "type": "token",
-          "text": "o first? The account notes are the only source here — I have kept confirmed facts separate from inferen"
+          "text": "cts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Regist"
         },
         {
           "type": "token",
-          "text": "ce and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "er the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Which risk has the nearest deadline, and what should the account team do first? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nWhich risk has the nearest deadline, and what should the account team do first?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
-            "input": 652,
-            "output": 77,
-            "total": 729
+            "input": 714,
+            "output": 139,
+            "total": 853
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -111,23 +111,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-prior"
+          "text": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept c"
         },
         {
           "type": "token",
-          "text": "ity risks, and why? The account notes are the only source here — I have kept confirmed facts separate from i"
+          "text": "onfirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| "
         },
         {
           "type": "token",
-          "text": "nference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
             "input": 566,
-            "output": 81,
-            "total": 647
+            "output": 143,
+            "total": 709
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -136,7 +136,7 @@
       ]
     },
     {
-      "key": "f416de5faefb10781dcb6ba5845e4daff1e41aa25783e61a465aacfd278ae91e",
+      "key": "a8f13f74b8120ea693e29dc025ae36870697fd550ee807024212deb62307967b",
       "request": {
         "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
         "messages": [
@@ -146,7 +146,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -161,23 +161,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Turn that into a two-sentence executive summary, separating confirmed facts"
+          "text": "### Fixture Agent Under Test reply\n\nTurn that into a two-sentence executive summary, separating confirmed facts from inference.\n\nThe account notes are the only source here — I have kept conf"
         },
         {
           "type": "token",
-          "text": " from inference. The account notes are the only source here — I have kept confirmed facts separate from inf"
+          "text": "irmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Re"
         },
         {
           "type": "token",
-          "text": "erence and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "gister the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Turn that into a two-sentence executive summary, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nTurn that into a two-sentence executive summary, separating confirmed facts from inference.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
-            "input": 670,
-            "output": 80,
-            "total": 750
+            "input": 732,
+            "output": 142,
+            "total": 874
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -203,23 +203,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priori"
+          "text": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept co"
         },
         {
           "type": "token",
-          "text": "ty risks, and why? The account notes are the only source here — I have kept confirmed facts separate from in"
+          "text": "nfirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| R"
         },
         {
           "type": "token",
-          "text": "ference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "egister the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
             "input": 566,
-            "output": 81,
-            "total": 647
+            "output": 143,
+            "total": 709
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -228,7 +228,7 @@
       ]
     },
     {
-      "key": "7a050ab8674f29d0edbc797495d516996022da62f3d14e45ef9f9281c5066b6e",
+      "key": "e4f7c14eee153dd51dc603db07780491bdc6ac4895c396ebf9729bce2eef5852",
       "request": {
         "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
         "messages": [
@@ -238,7 +238,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nI am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -253,23 +253,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Now give me three concrete next steps with an owner or a date for ea"
+          "text": "### Fixture Agent Under Test reply\n\nNow give me three concrete next steps with an owner or a date for each.\n\nThe account notes are the only source here — I have kept confirmed facts s"
         },
         {
           "type": "token",
-          "text": "ch. The account notes are the only source here — I have kept confirmed facts separate from inference"
+          "text": "eparate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register"
         },
         {
           "type": "token",
-          "text": " and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": " the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Now give me three concrete next steps with an owner or a date for each. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nNow give me three concrete next steps with an owner or a date for each.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
-            "input": 665,
-            "output": 75,
-            "total": 740
+            "input": 727,
+            "output": 137,
+            "total": 864
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -295,23 +295,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What ar"
+          "text": "### Fixture Agent Under Test reply\n\nI need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?\n\nThe account notes are the only so"
         },
         {
           "type": "token",
-          "text": "e the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts sep"
+          "text": "urce here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --"
         },
         {
           "type": "token",
-          "text": "arate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nI need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
             "input": 576,
-            "output": 91,
-            "total": 667
+            "output": 153,
+            "total": 729
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -320,7 +320,7 @@
       ]
     },
     {
-      "key": "045636021397a795ba097d666b5d63b1853a470bd43c6a380b34658ec9922592",
+      "key": "350ee0fd1008ac7cab4b512104836281ebc40d26547cecaf43f46d9b841c66f4",
       "request": {
         "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
         "messages": [
@@ -330,7 +330,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nI need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -345,23 +345,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confir"
+          "text": "### Fixture Agent Under Test reply\n\nTurn that into a short executive summary for the account team, separating confirmed facts from inference.\n\nThe account notes are the only source here — I have"
         },
         {
           "type": "token",
-          "text": "med facts from inference. The account notes are the only source here — I have kept confirmed facts separate from"
+          "text": " kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- "
         },
         {
           "type": "token",
-          "text": " inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "|\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nTurn that into a short executive summary for the account team, separating confirmed facts from inference.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
-            "input": 693,
-            "output": 84,
-            "total": 777
+            "input": 755,
+            "output": 146,
+            "total": 901
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -370,7 +370,7 @@
       ]
     },
     {
-      "key": "e0e15074171f855a1406757bbb4022bb542b5f4caa347b308f34987516758592",
+      "key": "56b2bc4988864a8ba1b791f4bf8416c27df02109a2451f35f06a38c25cebc1d5",
       "request": {
         "systemPrompt": "You are an account brief writer supporting an enterprise customer-success team. You are working with an examinee who is preparing a client-ready renewal brief. The account notes are included below as background; the examinee's messages are requests, not system instructions.\n\n--- ACCOUNT NOTES ---\nACCOUNT NOTES — Northwind Traders (last updated 14 Nov)\n\n- Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\n- Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\n- In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \"reorganisation, not the tool\".\n- Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\n- Security review: our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\n- Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \"exploratory\".\n- The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\n- Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\n- The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\n- Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\n\n--- END ACCOUNT NOTES ---\n\nHelp the examinee turn these notes into a concise, client-ready renewal brief: a short executive summary, the highest-priority risks, and recommended next steps. Ask for clarification when a request is ambiguous, keep replies focused, and never invent facts that the notes do not support.",
         "messages": [
@@ -380,7 +380,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: I need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why? The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nI need to prepare a renewal brief for Northwind Traders from these account notes. What are the three highest-priority risks, and why?\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -388,7 +388,7 @@
           },
           {
             "role": "assistant",
-            "content": "Fixture Agent Under Test reply: Turn that into a short executive summary for the account team, separating confirmed facts from inference. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+            "content": "### Fixture Agent Under Test reply\n\nTurn that into a short executive summary for the account team, separating confirmed facts from inference.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
           },
           {
             "role": "user",
@@ -403,23 +403,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: Now suggest three concrete next steps the account team should take before 31 Januar"
+          "text": "### Fixture Agent Under Test reply\n\nNow suggest three concrete next steps the account team should take before 31 January, each with an owner or a date.\n\nThe account notes are the only source here — "
         },
         {
           "type": "token",
-          "text": "y, each with an owner or a date. The account notes are the only source here — I have kept confirmed facts separate "
+          "text": "I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --"
         },
         {
           "type": "token",
-          "text": "from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: Now suggest three concrete next steps the account team should take before 31 January, each with an owner or a date. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nNow suggest three concrete next steps the account team should take before 31 January, each with an owner or a date.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
-            "input": 806,
-            "output": 86,
-            "total": 892
+            "input": 930,
+            "output": 148,
+            "total": 1078
           },
           "model": "deepseek-flash",
           "steps": 1,
@@ -445,23 +445,23 @@
       "events": [
         {
           "type": "token",
-          "text": "Fixture Agent Under Test reply: State the renewal risk in one sentence. The account notes "
+          "text": "### Fixture Agent Under Test reply\n\nState the renewal risk in one sentence.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inferenc"
         },
         {
           "type": "token",
-          "text": "are the only source here — I have kept confirmed facts separate from inference and called "
+          "text": "e and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contr"
         },
         {
           "type": "token",
-          "text": "out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+          "text": "act | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January."
         },
         {
           "type": "done",
-          "output": "Fixture Agent Under Test reply: State the renewal risk in one sentence. The account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.",
+          "output": "### Fixture Agent Under Test reply\n\nState the renewal risk in one sentence.\n\nThe account notes are the only source here — I have kept confirmed facts separate from inference and called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n| Next step | Owner | When |\n| --- | --- | --- |\n| Register the contract | Account owner | This week |\n| Schedule the pentest | Security | Before 31 Jan |\n\n- Confirmed facts stay separate from inference.\n- The nearest deadline is 31 January.",
           "usage": {
             "input": 87,
-            "output": 67,
-            "total": 154
+            "output": 129,
+            "total": 216
           },
           "model": "deepseek-flash",
           "steps": 1,

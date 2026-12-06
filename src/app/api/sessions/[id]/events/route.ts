@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/auth/session";
 import { getSessionAccess, getSessionEventsAfter } from "@/lib/engine";
 import { invalidInputResponse, requireSessionAccess } from "@/lib/engine/http";
+import { streamEndFrame } from "@/lib/engine/sse";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +35,12 @@ function frame(event: {
  * Streams Session Events as Server-Sent Events.
  *
  * Each frame's `id` is the Event sequence number and its `event` name is the
- * Event kind, so a client can reconnect with `?after=<seq>` (or the standard
- * `Last-Event-ID` header) and receive exactly the events it missed. The stream
- * tails the append-only Event log; it closes when the Session reaches a terminal
- * status, and reconnects cleanly when the connection or server goes away.
+ * Event kind, so a client can reconnect with the standard `Last-Event-ID` header
+ * (preferred, so a browser's own reconnect cannot replay a frozen `after`) or
+ * the `?after=<seq>` query parameter and receive exactly the events it missed.
+ * The stream tails the append-only Event log, emits a `stream_end` sentinel
+ * before either a planned rotation or a terminal close, and reconnects cleanly
+ * when the connection or server goes away.
  */
 export async function GET(
   request: Request,
@@ -50,7 +53,9 @@ export async function GET(
   if (!access.ok) return access.response;
 
   const url = new URL(request.url);
-  const afterRaw = url.searchParams.get("after") ?? request.headers.get("last-event-id") ?? "0";
+  // The header wins: a browser's own reconnect carries Last-Event-ID, while a
+  // stale `after` query parameter must not drag it back to an old sequence.
+  const afterRaw = request.headers.get("last-event-id") ?? url.searchParams.get("after") ?? "0";
   const after = Number.parseInt(afterRaw, 10);
   if (!Number.isInteger(after) || after < 0) {
     return invalidInputResponse("after must be a non-negative Event sequence number.");
@@ -95,9 +100,15 @@ export async function GET(
               lastSeq = event.seq;
               controller.enqueue(frame(event));
             }
+            controller.enqueue(streamEndFrame("terminal", lastSeq));
             break;
           }
-          if (Date.now() - startedAt >= MAX_STREAM_MS) break;
+          if (Date.now() - startedAt >= MAX_STREAM_MS) {
+            // The planned proxy-timeout rotation: a sentinel, not an error, so a
+            // live chat does not report a dropped connection every 55 seconds.
+            controller.enqueue(streamEndFrame("rotation", lastSeq));
+            break;
+          }
           if (Date.now() >= heartbeatAt) {
             controller.enqueue(encoder.encode(": keep-alive\n\n"));
             heartbeatAt = Date.now() + HEARTBEAT_MS;

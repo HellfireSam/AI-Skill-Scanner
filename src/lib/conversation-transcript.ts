@@ -25,6 +25,32 @@ import type { RecordedSkillInvocation } from "./skills/types";
 /** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
 export type TranscriptEvent = Pick<SessionEvent, "seq" | "kind" | "payload">;
 
+/**
+ * Every Event kind the chat surface subscribes to. The SSE frame's `event` name is
+ * the Event kind, so this list and the frozen kind union are the same contract —
+ * adding a kind in one place without the other would silently hide Events.
+ */
+export const CONVERSATION_STREAM_EVENT_KINDS: readonly SessionEvent["kind"][] = [
+  "session_started",
+  "user_prompt",
+  "artifact_added",
+  "skill_invoked",
+  "model_request",
+  "model_response",
+  "tool_call",
+  "tool_result",
+  "artifact_created",
+  "egress_call",
+  "usage",
+  "guardrail_verdict",
+  "branch_created",
+  "submission_updated",
+  "judging_started",
+  "judging_completed",
+  "session_finished",
+  "session_expired",
+];
+
 export type ConnectionState = "idle" | "connecting" | "live" | "reconnecting" | "closed";
 
 export interface ConversationTurnView {
@@ -37,6 +63,14 @@ export interface ConversationTurnView {
   agentDurationMs: number | null;
   modelId: string | null;
   createdAt: string;
+  /**
+   * The Event sequence of the `model_response` frame that delivered this Turn's
+   * reply, or null when the Turn has no recorded reply (or the transcript was
+   * loaded from a Session snapshot). The chat projection orders inline system
+   * notices against this anchor so a budget warning that landed after the reply
+   * renders after it.
+   */
+  agentSeq: number | null;
   /** Tool calls recorded for this Turn (Files Out / Skills). */
   toolCalls: { id?: string; name: string; ok?: boolean; error?: string }[];
   /** Skill invocations recorded for this Turn (ADR-0035). */
@@ -80,6 +114,11 @@ export interface ConversationTranscriptState {
   maxTurns: number;
   harnessVersion: number | null;
   modelId: string | null;
+  /** Pinned configuration provenance, stated once in the Session details disclosure. */
+  configHash: string | null;
+  startedAt: string | null;
+  /** The Session token budget snapshotted at start. */
+  tokenBudget: number | null;
   turns: Record<number, ConversationTurnView>;
   activePathTurnIds: number[];
   lastEventSeq: number;
@@ -91,6 +130,15 @@ export interface ConversationTranscriptState {
   submission: SubmissionDraft;
   artifacts: SessionArtifactState[];
   hasBranched: boolean;
+  /** The Event sequence of the branch that moved the active path, if any. */
+  branchSeq: number | null;
+  /**
+   * The Turn currently being generated, as established by its `user_prompt`
+   * Event. Null while the request is still in flight before that Event lands (the
+   * surface shows an optimistic user message) and for edit/regenerate (the Turn
+   * already on screen stays, and the working row sits at the end).
+   */
+  streamingTurnId: number | null;
   /**
    * Tool-call Events already reconciled per Turn. The Turn snapshot carried by a
    * `user_prompt`/`branch_created` frame (or the POST response) already lists the
@@ -108,6 +156,9 @@ export const initialTranscriptState: ConversationTranscriptState = {
   maxTurns: 1,
   harnessVersion: null,
   modelId: null,
+  configHash: null,
+  startedAt: null,
+  tokenBudget: null,
   turns: {},
   activePathTurnIds: [],
   lastEventSeq: 0,
@@ -119,6 +170,8 @@ export const initialTranscriptState: ConversationTranscriptState = {
   submission: { text: "", artifactIds: [] },
   artifacts: [],
   hasBranched: false,
+  branchSeq: null,
+  streamingTurnId: null,
   appliedToolCallEvents: {},
 };
 
@@ -144,6 +197,7 @@ function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
     agentDurationMs: turn.agentDurationMs,
     modelId: turn.modelId,
     createdAt: turn.createdAt,
+    agentSeq: null,
     toolCalls: turn.toolCalls.map((call) => ({ ...call })),
     skillInvocations: turn.skillInvocations.map((invocation) => ({ ...invocation })),
     inputs: turn.inputs.map((input) => ({ ...input })),
@@ -216,6 +270,7 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
     agentDurationMs: typeof raw.agentDurationMs === "number" ? raw.agentDurationMs : null,
     modelId: typeof raw.modelId === "string" ? raw.modelId : null,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+    agentSeq: null,
     toolCalls,
     skillInvocations: parseSkills(raw.skillsJson),
     inputs: parseInputs(raw.inputsJson),
@@ -288,7 +343,14 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       const turn = turnFromEventPayload(event.payload);
       if (!turn) return next;
       const turns = { ...state.turns, [turn.id]: { ...state.turns[turn.id], ...turn } };
-      return { ...next, turns, activePathTurnIds: deriveActivePath(turns) };
+      return {
+        ...next,
+        turns,
+        activePathTurnIds: deriveActivePath(turns),
+        // The appended Turn's snapshot reached the client: the working row now
+        // represents this Turn instead of an optimistic placeholder.
+        streamingTurnId: state.streaming && state.pending?.mode === "append" ? turn.id : state.streamingTurnId,
+      };
     }
     case "branch_created": {
       const turn = turnFromEventPayload(event.payload);
@@ -301,17 +363,22 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
           ? active.filter((value): value is number => typeof value === "number")
           : state.activePathTurnIds,
         hasBranched: true,
+        branchSeq: event.seq,
       };
     }
     case "model_response": {
       const output = typeof event.payload.agentOutput === "string" ? event.payload.agentOutput : null;
       return {
         ...next,
-        turns: updateActiveTurnOutput(state, output === null ? {} : { agentOutput: output }),
+        turns: updateActiveTurnOutput(state, {
+          agentSeq: event.seq,
+          ...(output === null ? {} : { agentOutput: output }),
+        }),
         // The Turn's reply landed: a reconnect that missed the POST response can
         // still leave the composer usable.
         streaming: false,
         pending: null,
+        streamingTurnId: null,
       };
     }
     case "usage": {
@@ -476,6 +543,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
           status === "finished" || status === "expired" || status === "abandoned" ? status : state.status,
         streaming: false,
         pending: null,
+        streamingTurnId: null,
         connection: "closed",
       };
     }
@@ -506,6 +574,9 @@ export function reduceTranscript(
         maxTurns: session.maxTurns,
         harnessVersion: session.harnessVersion,
         modelId: session.modelId,
+        configHash: session.configHash,
+        startedAt: session.startedAt,
+        tokenBudget: session.tokenBudget,
         turns: turnsFromSession(session),
         activePathTurnIds: session.activePathTurnIds,
         lastEventSeq: Math.max(state.lastEventSeq, session.lastEventSeq),
@@ -514,6 +585,8 @@ export function reduceTranscript(
           artifactIds: session.submission?.artifactIds ?? [],
         },
         artifacts: session.artifacts,
+        streaming: false,
+        streamingTurnId: null,
         hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
       };
     }
@@ -529,6 +602,7 @@ export function reduceTranscript(
           targetTurnId: action.targetTurnId,
         },
         streaming: true,
+        streamingTurnId: null,
         error: null,
       };
     case "turn_succeeded": {
@@ -538,6 +612,11 @@ export function reduceTranscript(
         status: session.status,
         capabilities: session.capabilities,
         maxTurns: session.maxTurns,
+        harnessVersion: session.harnessVersion,
+        modelId: session.modelId,
+        configHash: session.configHash,
+        startedAt: session.startedAt,
+        tokenBudget: session.tokenBudget,
         turns: turnsFromSession(session),
         activePathTurnIds: session.activePathTurnIds,
         submission: {
@@ -546,6 +625,7 @@ export function reduceTranscript(
         },
         pending: null,
         streaming: false,
+        streamingTurnId: null,
         connection: session.status === "active" ? state.connection : "closed",
         artifacts: session.artifacts,
         hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
@@ -556,6 +636,7 @@ export function reduceTranscript(
         ...state,
         pending: null,
         streaming: false,
+        streamingTurnId: null,
         error: { code: action.code ?? null, message: action.message },
       };
     case "connection":

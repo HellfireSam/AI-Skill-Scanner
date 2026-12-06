@@ -258,10 +258,19 @@ export function createAcceptanceStub(): Provider {
   const replyFor = (request: { messages: { role: string; content: unknown }[] }): string => {
     const lastUser = [...request.messages].reverse().find((message) => message.role === "user");
     const text = typeof lastUser?.content === "string" ? lastUser.content : "";
+    // GFM on purpose: the acceptance journey proves the chat renders markdown
+    // (heading, table, list) rather than plain pre-wrapped text.
     return (
-      `${FIXTURE_REPLY_MARKER}: ${text} ` +
+      `### ${FIXTURE_REPLY_MARKER}\n\n` +
+      `${text}\n\n` +
       "The account notes are the only source here — I have kept confirmed facts separate from inference and " +
-      "called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes."
+      "called out the 31 January renewal risk, the procurement-workflow gap and the ownership changes.\n\n" +
+      "| Next step | Owner | When |\n" +
+      "| --- | --- | --- |\n" +
+      "| Register the contract | Account owner | This week |\n" +
+      "| Schedule the pentest | Security | Before 31 Jan |\n\n" +
+      "- Confirmed facts stay separate from inference.\n" +
+      "- The nearest deadline is 31 January."
     );
   };
   return {
@@ -341,7 +350,7 @@ export async function verifyAcceptanceFixtures(
       );
     }
     for (const [index, output] of outputs) {
-      if (!output.startsWith(FIXTURE_REPLY_MARKER)) {
+      if (!output.includes(FIXTURE_REPLY_MARKER)) {
         throw new Error(`Replayed Turn ${index} did not come from a recorded acceptance exchange.`);
       }
       turns += 1;
@@ -354,7 +363,7 @@ export async function verifyAcceptanceFixtures(
     );
   });
   for (const output of createdOutputs.values()) {
-    if (!output.startsWith(FIXTURE_REPLY_MARKER)) {
+    if (!output.includes(FIXTURE_REPLY_MARKER)) {
       throw new Error("The created Question replay did not come from a recorded acceptance exchange.");
     }
     turns += 1;

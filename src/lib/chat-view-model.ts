@@ -1,0 +1,446 @@
+/**
+ * Pure Conversation chat view-model (spec #63, Wave 2).
+ *
+ * The transcript reducer owns Session truth. This module owns *message
+ * placement*: it projects that state into the ordered list of chat items the
+ * chatbot Examinee View renders — user messages with the files they carried,
+ * agent replies with their markdown body, collapsible activity steps and the
+ * deliverables they produced, and inline system messages that never take a Turn
+ * number. It never touches the network, the database or the DOM, so message
+ * placement, attachment ownership and notice ordering are unit-testable without
+ * a browser (`npm run test:chat-view-model`).
+ */
+
+import { activeTranscript, displacedTurnCount } from "./conversation-transcript";
+import type { ConversationTranscriptState, ConversationTurnView } from "./conversation-transcript";
+import type { ExamineeMaterialItem } from "./examinee-view";
+import type { TurnInputEvidence } from "./engine/types";
+
+export type ChatSystemTone = "info" | "warn" | "error";
+
+export interface ChatSystemLink {
+  label: string;
+  href: string;
+}
+
+/** An inline system message: no avatar, no Turn number, never counted as a Turn. */
+export interface ChatSystemItem {
+  kind: "system";
+  key: string;
+  tone: ChatSystemTone;
+  title?: string;
+  text: string;
+  /** A Turn failure can be dismissed once it has been read. */
+  dismissible?: boolean;
+  /** Navigation that follows from the notice (evidence, home). */
+  links?: ChatSystemLink[];
+}
+
+/** A file the examinee attached, or a Material they forwarded, on the Turn's message. */
+export interface ChatAttachment {
+  key: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  source: TurnInputEvidence["source"];
+  kind: TurnInputEvidence["kind"];
+  downloadUrl: string | null;
+  imagePreviewUrl: string | null;
+  extractedCharacterCount: number | null;
+}
+
+/** One step in the collapsible activity timeline of an agent Turn. */
+export interface ChatActivityStep {
+  key: string;
+  label: string;
+  state: "done" | "failed" | "running";
+}
+
+/**
+ * A generated document download card inside the agent message that produced it.
+ *
+ * The approved prototype calls these "Deliverables" and the ticket keeps that
+ * label; in the frozen evidence contract they are generated **Artifacts**, and
+ * the Submission's Deliverable is a scoring dimension — the two must not be
+ * conflated in prose.
+ */
+export interface ChatDeliverable {
+  key: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloadUrl: string | null;
+}
+
+export interface ChatUserItem {
+  kind: "user";
+  key: string;
+  /** Event sequence anchor used to order the item against inline notices. */
+  seq: number;
+  turnId: number | null;
+  /** The visible active-path Turn number (displaced Turns are not numbered). */
+  turnNumber: number;
+  input: string;
+  attachments: ChatAttachment[];
+  /** Branching is enabled and the Session is still active. */
+  canEdit: boolean;
+}
+
+export interface ChatAgentItem {
+  kind: "agent";
+  key: string;
+  seq: number;
+  turnId: number | null;
+  output: string | null;
+  tokensTotal: number | null;
+  durationMs: number | null;
+  modelId: string | null;
+  steps: ChatActivityStep[];
+  deliverables: ChatDeliverable[];
+  /** Branching is enabled and the Session is still active: offer regenerate. */
+  canRegenerate: boolean;
+  /** The Turn is still being generated: show the working state, not a reply. */
+  streaming: boolean;
+}
+
+export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem;
+
+/** Everything the projection needs that is not Session state. */
+export interface ChatRenderContext {
+  /** A Preview Session is disclosed once in the header, never as an Attempt. */
+  preview: boolean;
+  /** Examinee-visible Material Items, used to resolve forwarded Material links. */
+  materials: readonly ExamineeMaterialItem[];
+  /** A Preview of a not-ready Conversation: the operator-visible readiness reason. */
+  previewWarning: string | null;
+  /** A real connection problem, surfaced only after the client exhausted retries. */
+  connectionNotice: string | null;
+  /** A finish attempt that failed; rendered inline as well as beside the action. */
+  finishError: string | null;
+  /** The evidence route for this Session, if it may be linked. */
+  evidenceHref: string | null;
+  /** The employee home, linked from the finished state; null for an admin Preview. */
+  homeHref: string | null;
+}
+
+/** Sort anchors: real Event sequences are integers, so each item gets a unique slot. */
+const BEFORE_ALL = -1;
+const AFTER_ERROR = Number.MAX_SAFE_INTEGER - 3;
+const AFTER_STREAM = Number.MAX_SAFE_INTEGER - 2;
+const AFTER_ALL = Number.MAX_SAFE_INTEGER - 1;
+
+interface SortableItem {
+  sort: number;
+  order: number;
+  item: ChatItem;
+}
+
+function sortItems(entries: SortableItem[]): ChatItem[] {
+  return entries
+    .sort((a, b) => (a.sort === b.sort ? a.order - b.order : a.sort - b.sort))
+    .map((entry) => entry.item);
+}
+
+function attachmentsForTurn(
+  turn: ConversationTurnView,
+  state: ConversationTranscriptState,
+  materials: readonly ExamineeMaterialItem[],
+): ChatAttachment[] {
+  const artifactsById = new Map(state.artifacts.map((artifact) => [artifact.id, artifact]));
+  const materialsById = new Map(materials.map((material) => [material.id, material]));
+  return turn.inputs.map((input, index) => {
+    const artifact = input.artifactId !== null ? artifactsById.get(input.artifactId) : undefined;
+    const material = input.materialItemId !== null ? materialsById.get(input.materialItemId) : undefined;
+    // A forwarded Material has no Artifact of its own: the rail already resolves
+    // its signed Asset URL, and the message references that same URL.
+    const downloadUrl = artifact?.downloadUrl ?? material?.downloadUrl ?? null;
+    const previewUrl = material?.previewUrl ?? null;
+    const isImage = input.kind === "image";
+    return {
+      key: `attachment:${turn.id}:${input.artifactId ?? input.materialItemId ?? index}:${index}`,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      source: input.source,
+      kind: input.kind,
+      downloadUrl,
+      imagePreviewUrl: isImage ? (previewUrl ?? downloadUrl) : null,
+      extractedCharacterCount: input.extractedCharacterCount,
+    };
+  });
+}
+
+function activitySteps(turn: ConversationTurnView, streaming: boolean): ChatActivityStep[] {
+  const steps: ChatActivityStep[] = [{ key: `read:${turn.id}`, label: "Read your Turn", state: "done" }];
+  for (const [index, call] of turn.toolCalls.entries()) {
+    steps.push({
+      key: `tool:${turn.id}:${call.id ?? index}`,
+      label: `Used ${call.name}`,
+      state: call.ok === false ? "failed" : call.ok === true ? "done" : streaming ? "running" : "done",
+    });
+  }
+  for (const [index, invocation] of turn.skillInvocations.entries()) {
+    steps.push({
+      key: `skill:${turn.id}:${invocation.callId ?? index}`,
+      label: `Ran ${invocation.skill} · ${invocation.tool}`,
+      state: invocation.ok ? "done" : "failed",
+    });
+  }
+  if (streaming) {
+    steps.push({ key: `writing:${turn.id}`, label: "Writing the reply…", state: "running" });
+  }
+  return steps;
+}
+
+function deliverablesForTurn(
+  turn: ConversationTurnView,
+  state: ConversationTranscriptState,
+): ChatDeliverable[] {
+  return state.artifacts
+    .filter((artifact) => artifact.kind === "generated" && artifact.turnId === turn.id)
+    .map((artifact) => ({
+      key: `deliverable:${artifact.id}`,
+      filename: artifact.filename,
+      mimeType: artifact.mimeType,
+      sizeBytes: artifact.sizeBytes,
+      downloadUrl: artifact.downloadUrl,
+    }));
+}
+
+function tokensTotal(turn: ConversationTurnView): number | null {
+  return turn.tokens && typeof turn.tokens.total === "number" ? turn.tokens.total : null;
+}
+
+function guardrailTitle(rule: string, outcome: "warn" | "block"): string {
+  if (rule === "egress_relevance") return "Source notice";
+  return outcome === "block" ? "Limit reached" : "Budget warning";
+}
+
+function terminalItem(
+  state: ConversationTranscriptState,
+  context: ChatRenderContext,
+): ChatSystemItem | null {
+  if (state.status === "active" || state.sessionId === null) return null;
+  const links: ChatSystemLink[] = [];
+  if (context.evidenceHref) links.push({ label: "View evidence", href: context.evidenceHref });
+  if (context.homeHref) links.push({ label: "Back to Ready Questions", href: context.homeHref });
+  if (state.status === "finished") {
+    return {
+      kind: "system",
+      key: "system:finished",
+      tone: "info",
+      title: "Session finished",
+      text: context.preview
+        ? "This Preview Session is finished. Its transcript and Submission are stored as evidence and never became an Attempt."
+        : "The Session is finished. The transcript and Submission are read-only evidence; scoring continues separately.",
+      ...(links.length > 0 ? { links } : {}),
+    };
+  }
+  if (state.status === "expired") {
+    return {
+      kind: "system",
+      key: "system:expired",
+      tone: "warn",
+      title: "Session expired",
+      text: "The time limit was reached. Recorded Turns and the stored Submission are preserved as Session evidence.",
+      ...(links.length > 0 ? { links } : {}),
+    };
+  }
+  return {
+    kind: "system",
+    key: "system:abandoned",
+    tone: "info",
+    title: "Session abandoned",
+    text: "No Attempt was recorded. The Session's recorded work stays available as evidence.",
+    ...(links.length > 0 ? { links } : {}),
+  };
+}
+
+/**
+ * Where to place the branch notice when the transcript was loaded from a Session
+ * snapshot (the `branch_created` Event is behind the stream's watermark): after
+ * the active Turn that took the new branch, which is the one with a displaced
+ * sibling under the same parent.
+ */
+function inferredBranchAnchor(state: ConversationTranscriptState, turns: ConversationTurnView[]): number {
+  const displaced = Object.values(state.turns).filter((turn) => !state.activePathTurnIds.includes(turn.id));
+  const branchedTurn = turns.find((turn) => displaced.some((sibling) => sibling.parentTurnId === turn.parentTurnId));
+  if (!branchedTurn) return (turns.at(-1)?.seq ?? 0) + 0.25;
+  return (branchedTurn.agentSeq ?? branchedTurn.seq + 0.5) + 0.25;
+}
+
+/**
+ * Project the Conversation transcript state into the chat surface's items.
+ *
+ * Only the active path is rendered. System messages are anchored to the Event
+ * sequence that produced them, so a budget warning that landed after a reply
+ * renders after it and a guardrail that blocked a Turn renders before its
+ * "no reply" body.
+ */
+export function projectChat(
+  state: ConversationTranscriptState,
+  context: ChatRenderContext,
+): ChatItem[] {
+  const entries: SortableItem[] = [];
+  let order = 0;
+  const push = (sort: number, item: ChatItem): void => {
+    entries.push({ sort, order, item });
+    order += 1;
+  };
+
+  if (state.sessionId !== null) {
+    push(BEFORE_ALL, {
+      kind: "system",
+      key: "system:session-started",
+      tone: "info",
+      title: "Session started",
+      text: `Standard harness v${state.harnessVersion ?? "—"} · ${state.modelId ?? "model pending"}. Recorded Turns stay as evidence; the session expires when the timer reaches 0:00.`,
+    });
+  }
+  if (context.previewWarning) {
+    push(BEFORE_ALL + 0.5, {
+      kind: "system",
+      key: "system:preview-warning",
+      tone: "warn",
+      title: "Preview of a not-ready Conversation",
+      text: `${context.previewWarning} Employees cannot take this Question until a Reference Conversation replay settles.`,
+    });
+  }
+
+  for (const notice of state.notices) {
+    push(notice.seq, {
+      kind: "system",
+      key: `system:notice:${notice.seq}`,
+      tone: notice.outcome === "block" ? "error" : "warn",
+      title: guardrailTitle(notice.rule, notice.outcome),
+      text: notice.reason,
+    });
+  }
+
+  const turns = activeTranscript(state);
+  const streamingTurnId = state.streaming ? state.streamingTurnId : null;
+  const canRegenerate = state.capabilities.branching && state.status === "active" && !state.streaming;
+
+  for (const [index, turn] of turns.entries()) {
+    push(turn.seq, {
+      kind: "user",
+      key: `user:${turn.id}`,
+      seq: turn.seq,
+      turnId: turn.id,
+      turnNumber: index + 1,
+      input: turn.examineeInput ?? "",
+      attachments: attachmentsForTurn(turn, state, context.materials),
+      canEdit: state.capabilities.branching && state.status === "active" && !state.streaming,
+    });
+    if (turn.id === streamingTurnId) continue;
+    push(turn.agentSeq ?? turn.seq + 0.5, {
+      kind: "agent",
+      key: `agent:${turn.id}`,
+      seq: turn.agentSeq ?? turn.seq,
+      turnId: turn.id,
+      output: turn.agentOutput,
+      tokensTotal: tokensTotal(turn),
+      durationMs: turn.agentDurationMs,
+      modelId: turn.modelId,
+      steps: activitySteps(turn, false),
+      deliverables: deliverablesForTurn(turn, state),
+      canRegenerate,
+      streaming: false,
+    });
+  }
+
+  // A branch moved the active path: explain it once, where it happened, and
+  // count the displaced Turns that stay in evidence without being numbered.
+  if (state.hasBranched) {
+    const displaced = displacedTurnCount(state);
+    push(state.branchSeq ?? inferredBranchAnchor(state, turns), {
+      kind: "system",
+      key: "system:branch",
+      tone: "info",
+      title: "Active path",
+      text:
+        displaced > 0
+          ? `This Turn created a new branch. Only the active path is shown and assessed; ${displaced} displaced Turn${displaced === 1 ? "" : "s"} remain in the Session evidence.`
+          : "This Turn created a new branch. Only the active path is shown and assessed.",
+    });
+  }
+
+  // An appended Turn is optimistic until its `user_prompt` Event lands; an edit
+  // or regenerate already has a user message on screen.
+  const optimisticallyPending =
+    state.streaming && state.pending !== null && state.pending.mode === "append" && state.streamingTurnId === null;
+  if (optimisticallyPending && state.pending) {
+    push(AFTER_STREAM, {
+      kind: "user",
+      key: "user:pending",
+      seq: state.lastEventSeq,
+      turnId: null,
+      turnNumber: turns.length + 1,
+      input: state.pending.input,
+      attachments: [],
+      canEdit: false,
+    });
+  }
+
+  if (state.streaming) {
+    const streamingTurn = streamingTurnId !== null ? state.turns[streamingTurnId] : undefined;
+    push(AFTER_STREAM, {
+      kind: "agent",
+      key: "agent:streaming",
+      seq: state.lastEventSeq,
+      turnId: streamingTurnId,
+      output: null,
+      tokensTotal: null,
+      durationMs: null,
+      modelId: null,
+      steps: streamingTurn ? activitySteps(streamingTurn, true) : [
+        { key: "read:pending", label: "Read your Turn", state: "done" },
+        { key: "writing:pending", label: "Writing the reply…", state: "running" },
+      ],
+      deliverables: [],
+      canRegenerate: false,
+      streaming: true,
+    });
+  }
+
+  if (state.error) {
+    push(AFTER_ERROR, {
+      kind: "system",
+      key: "system:error",
+      tone: "error",
+      title: "That Turn was not recorded",
+      text: state.error.message,
+      dismissible: true,
+    });
+  }
+
+  if (context.finishError) {
+    push(AFTER_ERROR + 0.1, {
+      kind: "system",
+      key: "system:finish-error",
+      tone: "error",
+      title: "The Session was not finished",
+      text: context.finishError,
+    });
+  }
+
+  if (context.connectionNotice) {
+    push(AFTER_ERROR + 0.2, {
+      kind: "system",
+      key: "system:connection",
+      tone: "warn",
+      title: "Connection",
+      text: context.connectionNotice,
+    });
+  }
+
+  const terminal = terminalItem(state, context);
+  if (terminal) push(AFTER_ALL, terminal);
+
+  return sortItems(entries);
+}
+
+/** True when the transcript has nothing to show beyond the Session-started notice. */
+export function chatHasTurns(items: readonly ChatItem[]): boolean {
+  return items.some((item) => item.kind !== "system");
+}

@@ -126,7 +126,7 @@ The deliverable an examinee declares as their answer to a Conversation Session: 
 _Avoid_: answer, output
 
 **Artifact**:
-Any file or image stored with a Session, identified by a content hash and by what it is for: a Submission attachment, a Turn input the examinee sent into the conversation, or a file the Agent Under Test generated.
+Any file or image stored with a Session, identified by a content hash and by what it is for: a Submission attachment, a Turn input the examinee sent into the conversation, or a file the Agent Under Test generated. In the Chat surface a generated Artifact renders as a **Deliverables** download card inside the agent's Turn; the **Deliverable** scoring dimension is the examinee's Submission, and the two are never the same thing.
 _Avoid_: file, attachment
 
 **Event**:
@@ -360,6 +360,10 @@ _Avoid_: admin panel, back office
 **Examinee View**:
 The test-taking experience for a Question, identical whether an employee is taking a test or an admin is doing a Preview Run.
 _Avoid_: test view, preview mode
+
+**Chat surface**:
+The Examinee View of a Conversation in focus mode: a session header, the case-file rail (brief, Materials, Submission), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer. **Chat** names this interface, never the Question Type, which is **Conversation**.
+_Avoid_: chat question, transcript page
 
 **Employee View**:
 The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.

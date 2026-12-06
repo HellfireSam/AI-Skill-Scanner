@@ -481,21 +481,29 @@ For Open-Ended, the finish response carries no score because judging is asynchro
 component enters a `scoring` phase and **polls** `GET /api/sessions/{id}` every 2 s until the
 result or a failure appears (`:199-240`).
 
-`ConversationRunner` starts one Session, opens an SSE stream, and sends Turns optimistically:
+`ConversationRunner` is the focus-mode chatbot shell (spec #63, Wave 2a): it starts or resumes one
+Session, opens an SSE stream, sends Turns optimistically, and joins the session header, case-file
+rail, transcript and composer through two pure modules — `src/lib/chat-view-model.ts:256`
+(`projectChat`, the Session-state-to-chat-items projection tested by `test:chat-view-model`) and
+`src/components/examinee/ChatMarkdown.tsx:20` (the sanitising GFM renderer tested by `test:markdown`).
 
-- start + subscribe: `:168-211` (note the `startedRef` guard explaining React Strict Mode's
-  double effect invocation)
-- open the stream: `:108-163` (`new EventSource(...?after=<lastSeq>)`)
-- send/edit/regenerate a Turn: `:230-266` (the body carries `examineeInput`, `clientRequestId`,
-  and optionally `editTurnId` / `regenerateTurnId`)
-- countdown and lazy server expiry: `:196-212`
+- start + subscribe: `ConversationRunner.tsx:280` (note the `startedRef` guard explaining React
+  Strict Mode's double effect invocation)
+- open the stream: `ConversationRunner.tsx:188` (`new EventSource(...?after=<lastSeq>)`); a
+  `stream_end` sentinel resumes a planned rotation silently, `onerror` backs off with capped
+  exponential delay and only surfaces an inline error notice after three real failures
+- send/edit/regenerate a Turn: `ConversationRunner.tsx:352` (the body carries `examineeInput`,
+  `clientRequestId`, and optionally `editTurnId` / `regenerateTurnId`)
+- countdown and lazy server expiry: `ConversationRunner.tsx:318`
+- SSE server contract (`Last-Event-ID` precedence and the `stream_end` sentinel):
+  `src/app/api/sessions/[id]/events/route.ts` and `src/lib/engine/sse.ts` (ADR-0020 addendum)
 
 ### 5.10 Styling
 
 Tailwind is configured in `tailwind.config.ts` with:
 
 - `content: ["./src/**/*.{ts,tsx}"]` — Tailwind scans source to generate only used classes.
-- the PwC-HK-inspired palette (`paper/white`, `band`, `ink`, `text`, `muted`, `faint`, `hairline`, `orange`, `error`, `success`, `pending`, chart `series-1..4`), with legacy names (`paper`, `plate`, `measure`, `signal`, `ready`) kept as aliases while Wave 2 surfaces are restructured.
+- the PwC-HK-inspired palette (`paper/white`, `band`, `ink`, `text`, `muted`, `faint`, `hairline`, `orange`, `error`, `success`, `pending`, chart `series-1..4`), with legacy names (`paper`, `plate`, `measure`, `signal`, `ready`) kept as aliases while the last Wave 2b surfaces are restructured. The chat surface uses the canonical names only (`.focus-root`, `.session-header`, `.chat-shell`, `.rail`, `.transcript`, `.msg`, `.md`, `.activity`, `.deliverable`, `.system`, `.composer`).
 - the type system: **Charis SIL** serif display (400/700) and **Arimo** Arial-metric sans for UI and body; a system mono stack is used only inside code blocks (`.mono-block`), never for labels or provenance; `rounded` is 0 at every step and `boxShadow` is none.
 - the same tokens mirrored as CSS variables in `src/app/globals.css` (`:root`) for SVG/inline use.
 
@@ -506,7 +514,7 @@ typography, the application shell (`.utility`, `.site-header`, `.nav`, `.popover
 and the flat primitives (`.band`, `.panel`, `.plate`, `table.data`, `.status`, `.btn`, `.field`,
 `.kv`, `.chart`), plus responsive rules. There is no component CSS framework: the design system
 is hand-built. `DESIGN.md` still records the retired Evidence Plate world; it is rewritten from
-the built PwC-HK world at the Wave 2 finish (spec #63).
+the built PwC-HK world at the Wave 2b finish (spec #63); the Wave 2a chat components are already documented there.
 
 ### 5.11 Rendering mode: why every page says `force-dynamic`
 

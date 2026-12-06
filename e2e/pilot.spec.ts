@@ -52,11 +52,11 @@ async function sendConversationTurn(
   const composer = page.getByLabel("Your next Turn");
   await expect(composer).toBeEnabled();
   await composer.fill(input);
-  await page.getByRole("button", { name: "Send Turn" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   if (options.expectStreamingState) {
     // The surface shows the in-progress state while the Turn is being generated;
     // the reply itself arrives over the SSE Event tail (ADR-0020).
-    await expect(page.getByText("Responding", { exact: true })).toBeVisible();
+    await expect(page.getByText("Working", { exact: true })).toBeVisible();
   }
   await expect(page.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(repliesAfter);
 }
@@ -95,9 +95,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin).toHaveURL(/\/admin\/dashboard/);
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
-      await expect(admin.getByText("Preview · not recorded as an Attempt")).toBeVisible();
+      // One Preview disclosure, in the session header — never repeated per plate.
+      await expect(admin.getByText("Preview session — not recorded as an attempt")).toBeVisible();
+      await expect(admin.getByText("Session started")).toBeVisible();
       // The Preview Run starts a real Session and runs the real Standard harness.
       await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[0], 1);
+      // Agent output renders through the sanitising markdown pipeline.
+      await expect(admin.getByRole("heading", { name: FIXTURE_REPLY_MARKER })).toBeVisible();
+      await expect(admin.getByRole("cell", { name: "Register the contract" })).toBeVisible();
       await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[1], 2);
     });
 
@@ -197,6 +202,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByLabel("Material item 1 text").fill(CREATED_QUESTION.materials);
       await admin.getByRole("tab", { name: "Agent" }).click();
       await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
+      // The acceptance stack has no judge credential, so this created Question is
+      // the documented no-instrument Conversation: the default catalogue is
+      // removed and the certificate is structural-validation-only (a Question with
+      // no rubric fields keeps the unscored path). The seeded instrumented
+      // Conversation exercises the judge-backed certificate in the offline G11
+      // suite instead.
+      await admin.getByRole("tab", { name: "Scoring" }).click();
+      const removeField = admin.getByRole("button", { name: "Remove" });
+      while ((await removeField.count()) > 0) await removeField.first().click();
+      await expect(removeField).toHaveCount(0);
       await admin.getByRole("tab", { name: "Validation" }).click();
       await admin.getByRole("button", { name: "Add Turn" }).click();
       await admin.locator("#turn-input-0").fill(CREATED_QUESTION.referenceTurnInput);
@@ -230,14 +245,15 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await sendConversationTurn(employee, EMPLOYEE_TURNS.second, 2);
 
       // Edit the first Turn: a retained sibling is created and the active path
-      // moves to the new branch.
-      await employee.getByRole("button", { name: "Edit", exact: true }).first().click();
+      // moves to the new branch. The edit affordance is an icon button on the
+      // examinee's own Turn, and an inline system message explains the branch.
+      await employee.getByRole("button", { name: "Edit Turn 1" }).click();
       const composer = employee.getByLabel("Your next Turn");
       await expect(composer).toHaveValue(EMPLOYEE_TURNS.first);
       await composer.fill(EMPLOYEE_TURNS.editedFirst);
-      await employee.getByRole("button", { name: "Resend as branch" }).click();
-      await expect(employee.getByText("Branched", { exact: true })).toBeVisible();
-      await expect(employee.getByText("Active path", { exact: true })).toBeVisible();
+      await employee.getByRole("button", { name: "Resend", exact: true }).click();
+      await expect(employee.getByText("Active path.", { exact: true })).toBeVisible();
+      await expect(employee.getByText(/displaced Turn/)).toBeVisible();
       await expect(employee.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(1);
       await expect(employee.getByText(EMPLOYEE_TURNS.editedFirst).first()).toBeVisible();
 
@@ -257,10 +273,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
 
       await employee.getByRole("button", { name: "Finish & submit" }).click();
+      // The finish is an inline system message; the Submission card becomes
+      // read-only evidence and the composer closes.
       await expect(employee.getByText("Session finished")).toBeVisible();
-      // The stored Submission is read-only evidence once the Session is closed.
+      await expect(employee.getByText("Submitted", { exact: true })).toBeVisible();
+      await expect(employee.getByText("This Session is closed.")).toBeVisible();
       await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+      // The planned 55-second SSE rotation is never reported as a dropped
+      // connection: no reconnect banner may appear during the journey.
+      await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
     });
 
     await test.step("the Attempt is stored unscored and shown as Not assessed", async () => {

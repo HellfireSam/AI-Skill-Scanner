@@ -121,6 +121,7 @@ function sessionState(args: {
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
     maxTurns: 8,
+    tokenBudget: 5_000,
     submission: args.submission ?? null,
     artifacts: [],
     result: null,

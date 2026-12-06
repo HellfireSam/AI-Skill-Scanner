@@ -31,6 +31,8 @@
     "test:configuration": "tsx scripts/test-configuration.ts",
     "test:engine": "tsx scripts/test-engine.ts",
     "test:transcript": "tsx scripts/test-transcript.ts",
+    "test:chat-view-model": "tsx scripts/test-chat-view-model.ts",
+    "test:markdown": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-markdown.ts",
     "test:submission": "tsx scripts/test-submission.ts",
     "test:conversation": "tsx scripts/test-conversation.ts",
     "test:storage": "tsx scripts/test-storage.ts",
@@ -77,6 +79,9 @@
     "pg-boss": "^12.40.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },

@@ -1,0 +1,554 @@
+/**
+ * Pure Conversation chat view-model (spec #63, Wave 2).
+ *
+ * Unit tests for the projection that decides where each item lands in the new
+ * chatbot Examinee View: message order, Turn numbering, attachment ownership,
+ * activity steps, deliverables, inline system-notice ordering, the branch
+ * explanation and the optimistic working state. No database, browser or network
+ * is needed.
+ *
+ * Run with: npm run test:chat-view-model
+ */
+
+import {
+  activeTranscript,
+  initialTranscriptState,
+  reduceTranscript,
+  type ConversationTranscriptState,
+} from "../src/lib/conversation-transcript";
+import {
+  chatHasTurns,
+  projectChat,
+  type ChatItem,
+  type ChatRenderContext,
+} from "../src/lib/chat-view-model";
+import type { SessionEvent, SessionState, SessionTurnState } from "../src/lib/engine/types";
+import type { QuestionCapabilities } from "../src/lib/types";
+import type { ExamineeMaterialItem } from "../src/lib/examinee-view";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+const CAPABILITIES: QuestionCapabilities = {
+  filesIn: true,
+  imagesIn: true,
+  filesOut: true,
+  skills: [],
+  branching: true,
+};
+
+const MATERIALS: ExamineeMaterialItem[] = [
+  {
+    id: "material-1",
+    title: "Account notes",
+    kind: "file",
+    filename: "account-notes.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 84_000,
+    downloadUrl: "/api/question-assets/3/download",
+  },
+  {
+    id: "material-2",
+    title: "Workflow screenshot",
+    kind: "file",
+    filename: "workflow.png",
+    mimeType: "image/png",
+    sizeBytes: 36_000,
+    previewUrl: "/api/question-assets/4/download",
+    downloadUrl: "/api/question-assets/4/download",
+  },
+];
+
+function turn(
+  id: number,
+  parentTurnId: number | null,
+  seq: number,
+  examineeInput: string,
+  agentOutput: string | null = null,
+  overrides: Partial<SessionTurnState> = {},
+): SessionTurnState {
+  return {
+    id,
+    seq,
+    parentTurnId,
+    examineeInput,
+    selectedOptionIds: [],
+    status: "complete",
+    timeSpentMs: 1_000,
+    agentOutput,
+    tokens: null,
+    agentDurationMs: null,
+    modelId: null,
+    toolCalls: [],
+    skillInvocations: [],
+    inputs: [],
+    steps: null,
+    tokensTotal: 0,
+    costAmount: 0,
+    costCurrency: "USD",
+    judgeDurationMs: null,
+    warnings: [],
+    createdAt: `2026-03-01T09:00:0${seq}.000Z`,
+    completedAt: `2026-03-01T09:00:0${seq}.000Z`,
+    ...overrides,
+  };
+}
+
+function sessionState(args: {
+  turns: SessionTurnState[];
+  activePathTurnIds: number[];
+  status?: SessionState["status"];
+  artifacts?: SessionState["artifacts"];
+}): SessionState {
+  return {
+    id: 77,
+    organizationId: 1,
+    questionKey: "sales-northwind-client-brief",
+    questionTitle: "Northwind renewal client brief",
+    questionType: "conversation",
+    origin: "preview",
+    status: args.status ?? "active",
+    employeeId: null,
+    harnessVersion: 1,
+    configHash: "a".repeat(64),
+    materialHash: "b".repeat(64),
+    modelId: "deepseek-flash",
+    configurationVersion: 1,
+    harnessHash: "c".repeat(64),
+    effectivePrompt: "You are a helpful assistant.",
+    liveTestCaseId: "reference-conversation",
+    judgeStatus: null,
+    judgeError: null,
+    timeLimitSeconds: 900,
+    startedAt: "2026-03-01T09:00:00.000Z",
+    endedAt: null,
+    lastEventSeq: 0,
+    capabilities: CAPABILITIES,
+    materials: [],
+    turns: args.turns,
+    activePathTurnIds: args.activePathTurnIds,
+    activeTurnId: args.activePathTurnIds.at(-1) ?? null,
+    maxTurns: 8,
+    tokenBudget: 5_000,
+    submission: null,
+    artifacts: args.artifacts ?? [],
+    result: null,
+    attempt: null,
+    scoring: false,
+  };
+}
+
+function event(seq: number, kind: SessionEvent["kind"], payload: Record<string, unknown>): SessionEvent {
+  return {
+    id: seq,
+    organizationId: 1,
+    sessionId: 77,
+    seq,
+    kind,
+    actor: "employee",
+    payload,
+    prevHash: "",
+    hash: "",
+    createdAt: `2026-03-01T09:00:${String(seq).padStart(2, "0")}.000Z`,
+  };
+}
+
+function turnPayload(turnView: SessionTurnState): Record<string, unknown> {
+  return {
+    turn: {
+      id: turnView.id,
+      parentTurnId: turnView.parentTurnId,
+      seq: turnView.seq,
+      examineeInput: turnView.examineeInput,
+      agentOutput: turnView.agentOutput,
+      tokensJson: turnView.tokens ? JSON.stringify(turnView.tokens) : null,
+      agentDurationMs: turnView.agentDurationMs,
+      modelId: turnView.modelId,
+      toolsJson: turnView.toolCalls.length > 0 ? JSON.stringify(turnView.toolCalls) : null,
+      skillsJson: turnView.skillInvocations.length > 0 ? JSON.stringify(turnView.skillInvocations) : null,
+      inputsJson: turnView.inputs.length > 0 ? JSON.stringify(turnView.inputs) : null,
+      createdAt: turnView.createdAt,
+    },
+  };
+}
+
+const CONTEXT: ChatRenderContext = {
+  preview: true,
+  materials: MATERIALS,
+  connectionNotice: null,
+  finishError: null,
+  evidenceHref: "/evidence/77",
+  homeHref: null,
+  previewWarning: null,
+};
+
+/** Build state from a loaded empty Session and an ordered Event list. */
+function stateFromEvents(events: SessionEvent[], loaded = sessionState({ turns: [], activePathTurnIds: [] })): ConversationTranscriptState {
+  let state = reduceTranscript(initialTranscriptState, { type: "session_loaded", session: loaded });
+  for (const item of events) state = reduceTranscript(state, { type: "event", event: item });
+  return state;
+}
+
+function kinds(items: ChatItem[]): string[] {
+  return items.map((item) => item.kind);
+}
+
+function main(): void {
+  console.log("Ordered user/agent pairs and Turn numbering");
+  const baseLoaded = sessionState({
+    turns: [turn(1, null, 0, "First question", "First reply"), turn(2, 1, 1, "Second question", "Second reply")],
+    activePathTurnIds: [1, 2],
+  });
+  const base = reduceTranscript(initialTranscriptState, { type: "session_loaded", session: baseLoaded });
+  const baseItems = projectChat(base, CONTEXT);
+  equal(kinds(baseItems), ["system", "user", "agent", "user", "agent"], "the projection pairs each user Turn with its agent reply after the Session-started notice");
+  assert(baseItems[0].kind === "system" && baseItems[0].key === "system:session-started", "the Session-started notice is one inline system message");
+  const userNumbers = baseItems.filter((item) => item.kind === "user").map((item) => (item.kind === "user" ? item.turnNumber : -1));
+  equal(userNumbers, [1, 2], "Turn numbering follows the visible active path");
+  const agentOutputs = baseItems.filter((item) => item.kind === "agent").map((item) => (item.kind === "agent" ? item.output : null));
+  equal(agentOutputs, ["First reply", "Second reply"], "each agent item owns its Turn's reply");
+  assert(chatHasTurns(baseItems), "a transcript with Turns has something to show beyond notices");
+  equal(chatHasTurns([baseItems[0]]), false, "only system notices means no Turns are rendered");
+
+  console.log("Attachments belong to the message that carried them");
+  const artifact = {
+    id: 10,
+    kind: "turn_input" as const,
+    turnId: null,
+    filename: "account-notes.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 84_000,
+    scanStatus: "clean" as const,
+    extractedCharacterCount: 1_200,
+    downloadUrl: "/api/artifacts/10/download",
+    createdAt: "2026-03-01T09:00:00.000Z",
+  };
+  const withInput = turn(1, null, 0, "Here are the notes", "Read them.", {
+    inputs: [
+      {
+        source: "upload",
+        artifactId: 10,
+        questionAssetId: null,
+        materialItemId: null,
+        kind: "document",
+        filename: "account-notes.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 84_000,
+        contentHash: "h1",
+        extractedCharacterCount: 1_200,
+      },
+      {
+        source: "material",
+        artifactId: null,
+        questionAssetId: 4,
+        materialItemId: "material-2",
+        kind: "image",
+        filename: "workflow.png",
+        mimeType: "image/png",
+        sizeBytes: 36_000,
+        contentHash: "h2",
+        extractedCharacterCount: null,
+      },
+    ],
+  });
+  const attachmentState = stateFromEvents(
+    [
+      event(1, "user_prompt", turnPayload(withInput)),
+      event(2, "model_response", { agentOutput: "Read them." }),
+    ],
+    sessionState({ turns: [], activePathTurnIds: [], artifacts: [artifact] }),
+  );
+  const attachmentItems = projectChat(attachmentState, CONTEXT);
+  const attachUser = attachmentItems.find((item) => item.kind === "user");
+  assert(attachUser?.kind === "user", "the user Turn renders");
+  if (attachUser?.kind === "user") {
+    equal(attachUser.attachments.length, 2, "both the upload and the forwarded Material ride on the user message");
+    equal(attachUser.attachments[0].downloadUrl, "/api/artifacts/10/download", "an uploaded Turn input reuses its signed Artifact link");
+    equal(attachUser.attachments[1].downloadUrl, "/api/question-assets/4/download", "a forwarded Material resolves its signed Asset link");
+    equal(attachUser.attachments[1].imagePreviewUrl, "/api/question-assets/4/download", "a forwarded image can preview inside the message");
+    equal(attachUser.attachments[1].source, "material", "the attachment keeps its provenance");
+  }
+  const attachAgent = attachmentItems.find((item) => item.kind === "agent");
+  assert(attachAgent?.kind === "agent" && attachAgent.deliverables.length === 0, "the agent message owns no user attachments");
+
+  console.log("Activity steps and generated deliverables");
+  const toolTurn = turn(1, null, 0, "Build the brief", "Done.", {
+    toolCalls: [
+      { id: "call-1", name: "create_document", ok: true },
+      { id: "call-2", name: "search_web", ok: false, error: "offline" },
+    ],
+    skillInvocations: [
+      {
+        skill: "table-analysis",
+        skillVersion: "1.0.0",
+        skillHash: "abc",
+        tool: "analyse_table",
+        callId: "skill-1",
+        arguments: "{}",
+        ok: true,
+        result: null,
+        error: null,
+      },
+    ],
+    tokens: { input: 800, output: 404, total: 1_204 },
+    agentDurationMs: 4_200,
+    modelId: "deepseek-flash",
+  });
+  const deliverableArtifact = {
+    id: 11,
+    kind: "generated" as const,
+    turnId: 1,
+    filename: "Northwind-renewal-brief.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    sizeBytes: 38_000,
+    scanStatus: "clean" as const,
+    extractedCharacterCount: null,
+    downloadUrl: "/api/artifacts/11/download",
+    createdAt: "2026-03-01T09:00:02.000Z",
+  };
+  const toolsState = stateFromEvents(
+    [
+      event(1, "user_prompt", turnPayload(toolTurn)),
+      event(2, "model_response", { agentOutput: "Done." }),
+    ],
+    sessionState({ turns: [], activePathTurnIds: [], artifacts: [deliverableArtifact] }),
+  );
+  const toolItem = projectChat(toolsState, CONTEXT).find((item) => item.kind === "agent");
+  assert(toolItem?.kind === "agent", "the agent message renders");
+  if (toolItem?.kind === "agent") {
+    equal(toolItem.tokensTotal, 1_204, "the reply meta carries the recorded token count");
+    equal(toolItem.durationMs, 4_200, "the reply meta carries the recorded latency");
+    equal(toolItem.steps.map((step) => step.state), ["done", "done", "failed", "done"], "activity steps record the read, both tool outcomes and the Skill run");
+    assert(toolItem.steps.some((step) => step.label === "Used create_document"), "a tool call is named as a step");
+    assert(toolItem.steps.some((step) => step.state === "failed"), "a failed tool is visibly failed");
+    equal(toolItem.deliverables.length, 1, "a generated Artifact is a deliverable on the agent message");
+    equal(toolItem.deliverables[0].downloadUrl, "/api/artifacts/11/download", "the deliverable links to its signed download");
+  }
+
+  console.log("Inline notices are anchored to their Event sequence");
+  const noticeState = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null))),
+    event(2, "model_response", { agentOutput: "First reply" }),
+    event(3, "guardrail_verdict", {
+      outcome: "warn",
+      rule: "session_token_budget",
+      reason: "3,420 of 5,000 session tokens used.",
+    }),
+    event(4, "user_prompt", turnPayload(turn(2, 1, 1, "Second", null))),
+    event(5, "model_response", { agentOutput: "Second reply" }),
+  ]);
+  const noticeItems = projectChat(noticeState, CONTEXT);
+  const warn = noticeItems.find((item) => item.kind === "system" && item.key === "system:notice:3");
+  assert(warn?.kind === "system" && warn.tone === "warn" && warn.title === "Budget warning", "a token-budget warning is one inline system message");
+  const warnIndex = noticeItems.findIndex((item) => item.key === "system:notice:3");
+  const firstAgentIndex = noticeItems.findIndex((item) => item.key === "agent:1");
+  assert(warnIndex > firstAgentIndex, "a warning that landed after the reply renders after it, before the next Turn");
+
+  const blockedState = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "Too long", null))),
+    event(2, "guardrail_verdict", { outcome: "block", rule: "max_turn_tokens", reason: "The Turn exceeded the output cap." }),
+  ]);
+  const blocked = projectChat(blockedState, CONTEXT);
+  const limit = blocked.find((item) => item.kind === "system" && item.key === "system:notice:2");
+  assert(limit?.kind === "system" && limit.tone === "error" && limit.title === "Limit reached", "a blocked Turn renders a Limit reached system message");
+
+  console.log("Branches explained inline, only the active path shown");
+  const branchState = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null))),
+    event(2, "model_response", { agentOutput: "First reply" }),
+    event(3, "user_prompt", turnPayload(turn(2, 1, 1, "Second", null))),
+    event(4, "model_response", { agentOutput: "Second reply" }),
+    event(5, "branch_created", {
+      ...turnPayload(turn(3, 1, 2, "Edited first", null)),
+      reason: "edit",
+      activePathTurnIds: [3],
+    }),
+    event(6, "model_response", { agentOutput: "Edited reply" }),
+  ]);
+  const branchItems = projectChat(branchState, CONTEXT);
+  equal(
+    branchItems.filter((item) => item.kind === "user").map((item) => (item.kind === "user" ? item.input : "")),
+    ["Edited first"],
+    "only the active path renders after a branch",
+  );
+  const branchNotice = branchItems.find((item) => item.kind === "system" && item.key === "system:branch");
+  assert(
+    branchNotice?.kind === "system" && branchNotice.text.includes("2 displaced Turn"),
+    "the branch notice explains that displaced Turns remain in evidence",
+  );
+
+  console.log("The working state while a Turn is in flight");
+  const streamingTurn = turn(1, null, 0, "Now summarise it", null, {
+    toolCalls: [{ id: "call-1", name: "analyse_table", ok: true }],
+  });
+  const streamingState = reduceTranscript(
+    reduceTranscript(stateFromEvents([]), {
+      type: "turn_started",
+      clientRequestId: "req-1",
+      input: "Now summarise it",
+      mode: "append",
+      targetTurnId: null,
+    }),
+    { type: "event", event: event(1, "user_prompt", turnPayload(streamingTurn)) },
+  );
+  const streamingItems = projectChat(streamingState, CONTEXT);
+  equal(kinds(streamingItems), ["system", "user", "agent"], "a streaming Turn renders one user message and one working agent row");
+  const streamingAgent = streamingItems.at(-1);
+  assert(streamingAgent?.kind === "agent" && streamingAgent.streaming === true, "the working row is marked as streaming");
+  if (streamingAgent?.kind === "agent") {
+    assert(
+      streamingAgent.steps.some((step) => step.label === "Writing the reply…" && step.state === "running"),
+      "the working row shows writing as the live step",
+    );
+    assert(streamingAgent.steps.some((step) => step.label === "Used analyse_table"), "tool steps appear as they land");
+  }
+
+  // The reducer owns the streaming Turn: once its user_prompt Event lands it is
+  // the working Turn, and an earlier reply is never dropped from the transcript.
+  const nextTurnState = reduceTranscript(
+    stateFromEvents([
+      event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", "First reply"))),
+      event(2, "model_response", { agentOutput: "First reply" }),
+      event(3, "user_prompt", turnPayload(turn(2, 1, 1, "Second", null))),
+    ]),
+    { type: "turn_started", clientRequestId: "req-3", input: "Second", mode: "append", targetTurnId: null },
+  );
+  const nextTurnItems = projectChat(nextTurnState, CONTEXT);
+  assert(
+    nextTurnItems.some((item) => item.kind === "agent" && item.key === "agent:1" && item.output === "First reply"),
+    "an earlier reply stays in the transcript while the next Turn is generated",
+  );
+  assert(
+    nextTurnItems.filter((item) => item.kind === "agent" && item.streaming).length === 1,
+    "exactly one working row is shown for the in-flight Turn",
+  );
+  assert(
+    nextTurnItems.every((item) => item.kind !== "agent" || !item.streaming || item.steps.some((step) => step.label === "Writing the reply…")),
+    "the working row shows the writing step",
+  );
+
+  // Before the user_prompt Event lands, the appended Turn shows optimistically.
+  const optimisticState = reduceTranscript(
+    stateFromEvents([]),
+    { type: "turn_started", clientRequestId: "req-2", input: "Optimistic Turn", mode: "append", targetTurnId: null },
+  );
+  const optimistic = projectChat(optimisticState, CONTEXT);
+  equal(optimistic.filter((item) => item.kind === "user").length, 1, "an appended Turn is visible before its Event lands");
+  equal(optimistic.filter((item) => item.kind === "agent").length, 1, "and the working row is visible with it");
+
+  console.log("Regenerate is offered only where it can work");
+  assert(
+    projectChat(base, CONTEXT).some((item) => item.kind === "agent" && item.canRegenerate === true),
+    "an active branching Session offers regenerate on its replies",
+  );
+  const finishedBase = reduceTranscript(base, {
+    type: "event",
+    event: event(999, "session_finished", { status: "finished" }),
+  });
+  assert(
+    projectChat(finishedBase, CONTEXT).every((item) => item.kind !== "agent" || item.canRegenerate === false),
+    "a finished Session offers no regenerate action",
+  );
+  const loadedWithoutBranching = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: { ...sessionState({ turns: [], activePathTurnIds: [] }), capabilities: { ...CAPABILITIES, branching: false } },
+  });
+  assert(
+    projectChat(loadedWithoutBranching, CONTEXT).every((item) => item.kind !== "agent" || item.canRegenerate === false),
+    "a Question without the branching Capability offers no regenerate action",
+  );
+
+  console.log("A not-ready Preview says why");
+  const warned = projectChat(base, { ...CONTEXT, previewWarning: "No settled Validation replay for the current config." });
+  const warning = warned.find((item) => item.kind === "system" && item.key === "system:preview-warning");
+  assert(warning?.kind === "system" && warning.tone === "warn", "the not-ready Preview reason is a visible inline warning");
+
+  console.log("Errors, finish and connection notices");
+  const failedState = reduceTranscript(
+    stateFromEvents([event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null)))]),
+    { type: "turn_failed", message: "The provider timed out.", code: "PROVIDER_ERROR" },
+  );
+  const failedItems = projectChat(failedState, CONTEXT);
+  const failure = failedItems.find((item) => item.kind === "system" && item.key === "system:error");
+  assert(failure?.kind === "system" && failure.dismissible === true && failure.tone === "error", "a failed Turn is a dismissible inline error");
+
+  const finishedState = reduceTranscript(
+    stateFromEvents([event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", "First reply"))), event(2, "model_response", { agentOutput: "First reply" })]),
+    { type: "event", event: event(3, "session_finished", { status: "finished" }) },
+  );
+  const finished = projectChat(finishedState, CONTEXT);
+  const terminal = finished.at(-1);
+  assert(terminal?.kind === "system" && terminal.key === "system:finished", "finishing places one system message at the end of the transcript");
+  assert(
+    terminal?.kind === "system" && (terminal.links ?? []).some((link) => link.href === "/evidence/77"),
+    "the finished message links to the stored evidence",
+  );
+
+  const withConcerns = projectChat(finishedState, {
+    ...CONTEXT,
+    connectionNotice: "The live connection failed and the transcript may be behind.",
+    finishError: "The Submission revision could not be saved.",
+  });
+  assert(withConcerns.some((item) => item.key === "system:connection"), "a real connection failure is surfaced inline");
+  assert(withConcerns.some((item) => item.key === "system:finish-error"), "a finish failure is surfaced inline");
+
+  console.log("A branch explained after a reload");
+  const reloadedBranched = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [
+        turn(1, null, 0, "Original first", "Original reply"),
+        turn(2, null, 1, "Edited first", "Edited reply"),
+      ],
+      activePathTurnIds: [2],
+    }),
+  });
+  const reloadedItems = projectChat(reloadedBranched, CONTEXT);
+  const reloadedBranch = reloadedItems.find((item) => item.kind === "system" && item.key === "system:branch");
+  assert(
+    reloadedBranch?.kind === "system",
+    "a loaded branched Session still explains the branch without the branch Event",
+  );
+  const reloadedBranchIndex = reloadedItems.findIndex((item) => item.key === "system:branch");
+  const reloadedAgentIndex = reloadedItems.findIndex((item) => item.key === "agent:2");
+  assert(
+    reloadedBranchIndex > reloadedAgentIndex,
+    "the inferred branch notice still sits with the Turn that created it",
+  );
+
+  // Padding check: an idle Session shows only the started notice.
+  const idle = projectChat(
+    reduceTranscript(initialTranscriptState, {
+      type: "session_loaded",
+      session: sessionState({ turns: [], activePathTurnIds: [] }),
+    }),
+    CONTEXT,
+  );
+  equal(kinds(idle), ["system"], "a fresh Session renders only its started notice");
+
+  // Guard: the helper built above must agree with the reducer's own view.
+  equal(activeTranscript(base).length, 2, "the projection and the reducer agree on the active path");
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exit(1);
+}
+
+main();

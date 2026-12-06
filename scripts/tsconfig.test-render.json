@@ -1,0 +1,7 @@
+{
+  "//": "Test-only JSX transform: the app keeps Next's `preserve`, but scripts that render a shipping component through react-dom/server need an automatic runtime.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  }
+}

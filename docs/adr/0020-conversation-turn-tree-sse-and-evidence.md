@@ -35,3 +35,11 @@ The Conversation Question Type needs N Turns per Session, branching, a resumable
 - The SSE endpoint polls the Event log (one query per interval per connected client). That is deliberately simple for the pilot; a `LISTEN/NOTIFY` fan-out can replace the poll without changing the frame contract.
 - Conversation Attempts are excluded from scoring analytics by status (`unscored`) and have no Final Score until assessment exists (ADR-0011).
 - The chat surface (#17) and Submission panel (#19) consume this contract; the queued Golden Script replay reuses the same Turn path and Submission primitives, and capability controls in the Config View land with the authoring ticket (#20).
+
+## Addendum — quiet rotation and header precedence (spec #63, W2.2)
+
+The chatbot Examinee View exposed two flaws in the pilot contract and fixes them without changing the Event log or the frame kind contract:
+
+- **`Last-Event-ID` wins.** The route now prefers the standard `Last-Event-ID` header over the `?after=` query parameter (`header ?? query ?? "0"`). A browser's own reconnect always sends the header, and a frozen `after` parameter must not drag it back to an old sequence; the query parameter remains for first connects and non-browser clients.
+- **`stream_end` sentinel.** Before either the planned 55-second proxy-timeout close or a terminal close, the route writes `event: stream_end` with `{ reason: "rotation" | "terminal", lastSeq }`. The planned rotation is a normal event, not a failure. The client resumes immediately from the newest sequence and stays silent; it only surfaces an inline system message after three consecutive real connection failures, reconnecting with capped exponential backoff (400 ms doubling to 10 s). A ten-minute demo therefore shows no "dropped connection" banner and never replays its log on rotation.
+- `src/lib/engine/sse.ts` owns the sentinel frame, so the pure shape is asserted by `test:conversation`; the header-precedence and terminal-sentinel behaviour are asserted against the real route in the same suite. Token-level streaming remains out of scope.

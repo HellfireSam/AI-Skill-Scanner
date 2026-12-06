@@ -53,6 +53,7 @@ import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/rout
 import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
+import { streamEndFrame } from "../src/lib/engine/sse";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
 import { DEFAULT_WEIGHTS } from "../src/lib/types";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
@@ -1065,6 +1066,26 @@ async function main(): Promise<void> {
   const headerRead = await collectSse(headerStream, (frames) => frames.some((frame) => frame.event === "submission_updated"));
   equal(headerRead.frames[0].id, lastSeen + 1, "HTTP: Last-Event-ID resumes after the header's sequence number");
 
+  // ADR-0020 addendum: the header wins over a stale query parameter, so a
+  // browser's own reconnect can never be dragged back to an old sequence.
+  const precedenceAbort = new AbortController();
+  const precedenceStream = await eventsRoute(
+    getRequest(httpCookie, `/api/sessions/${httpSessionId}/events?after=0`, precedenceAbort.signal, {
+      "last-event-id": String(lastSeen),
+    }),
+    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  );
+  const precedenceRead = await collectSse(
+    precedenceStream,
+    (frames) => frames.some((frame) => frame.event === "submission_updated"),
+    precedenceAbort,
+  );
+  equal(
+    precedenceRead.frames[0].id,
+    lastSeen + 1,
+    "HTTP: Last-Event-ID takes precedence over a stale after query parameter",
+  );
+
   const finishResponse = await finishSessionRoute(
     jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/finish`, {}),
     { params: Promise.resolve({ id: String(httpSessionId) }) },
@@ -1085,6 +1106,20 @@ async function main(): Promise<void> {
   const terminalRead = await collectSse(terminalStream, () => false, terminalAbort);
   assert(terminalRead.frames.some((frame) => frame.event === "session_finished"), "HTTP: the terminal Event is streamed");
   assert(terminalRead.closed, "HTTP: the SSE stream closes once the Session is terminal");
+  const terminalSentinel = terminalRead.frames.at(-1);
+  assert(
+    terminalSentinel?.event === "stream_end" && terminalSentinel.data?.reason === "terminal",
+    "HTTP: a terminal stream ends with a stream_end sentinel carrying the terminal reason",
+  );
+  // The planned 55-second rotation uses the same sentinel shape (ADR-0020): a
+  // live chat resumes silently instead of reporting a dropped connection.
+  const rotationSentinel = new TextDecoder().decode(streamEndFrame("rotation", 42));
+  assert(
+    rotationSentinel.includes("event: stream_end") &&
+      rotationSentinel.includes('"reason":"rotation"') &&
+      rotationSentinel.includes('"lastSeq":42'),
+    "the rotation sentinel names the planned close and the last sequence number",
+  );
 
   console.log("Conversation Ready gate and admin preview allowance");
   const gateQuestion = await getQuestionByKey(organizationId, question.key);

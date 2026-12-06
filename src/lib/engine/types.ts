@@ -434,6 +434,8 @@ export interface SessionState {
   activeTurnId: number | null;
   /** Effective Turn cap for this Session (Conversation: Harness Profile limit). */
   maxTurns: number;
+  /** Session token budget snapshotted at start (Conversation: Harness Profile limit). */
+  tokenBudget: number | null;
   /** Conversation Submission, editable until finish. */
   submission: SubmissionSnapshot | null;
   /** Every Artifact stored with this Session (Submission Artifacts in the pilot). */

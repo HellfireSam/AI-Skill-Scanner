@@ -145,9 +145,11 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   becomes an Attempt.
 - **SSE API:** `GET /api/sessions/<id>/events` returns `text/event-stream`, each frame's `id` is the
   Event sequence and `event` name is the Event kind, both `?after=` and the `Last-Event-ID` header
-  resume exactly after a sequence number, no Event is replayed, and the stream closes once the
-  Session is terminal; the turn/submission/finish routes and the 401/403 boundary are covered end
-  to end.
+  resume exactly after a sequence number (the header wins when both are present), no Event is
+  replayed, and the stream closes once the Session is terminal after a `stream_end` sentinel with
+  `reason: "terminal"`. The planned 55-second rotation writes the same sentinel with
+  `reason: "rotation"` and the last sequence (ADR-0020 addendum); the turn/submission/finish routes
+  and the 401/403 boundary are covered end to end.
 - **G3:** the Conversation projection (Turn tree, Submission, unscored Attempt evidence) rebuilds
   from the Event log to identical state.
 
@@ -166,6 +168,37 @@ notices with their human-readable reasons; tool-call and Artifact evidence rows;
 reconnect state and replay from the last sequence number; Submission draft updates;
 terminal Session close; and the POST response never advancing the Event watermark
 (the stream owns it).
+
+## Chat view-model projection (spec #63, W2.1)
+
+```bash
+npm run test:chat-view-model
+```
+
+A pure, no-database/no-browser unit suite for `src/lib/chat-view-model.ts`, the projection from
+Conversation transcript state to the ordered items the chatbot Examinee View renders. It covers
+message placement (the Session-started notice, then each user Turn paired with its agent reply and
+numbered by visible active-path position), attachment ownership (an uploaded Turn input reuses its
+signed Artifact link; a forwarded Material resolves its signed Asset link inside the message that
+carried it), generated deliverables landing only on the agent Turn that produced them, activity
+steps from Tool calls and Skill invocations including failed outcomes, inline system notices
+anchored to their Event sequence (a budget warning that landed after a reply renders after it; a
+blocked Turn renders "Limit reached"), the branch notice counting displaced Turns while only the
+active path is shown, the optimistic/working state for an appended Turn and the live tool steps,
+and the dismissible Turn failure, finish, expiry, connection-failure and finish-error notices.
+
+## Chat markdown sanitiser (spec #63, W2.1)
+
+```bash
+npm run test:markdown
+```
+
+Renders the shipping `ChatMarkdown` component through `react-dom/server` and asserts external
+behaviour: GFM headings, strong text, ordered lists, blockquotes, tables, inline and fenced code and
+safe external links (with `rel="noopener noreferrer nofollow"`) render; raw `<script>`/`<img>` HTML
+and inline event handlers never reach the DOM; `javascript:` and `data:` links and images are
+dropped; output is deterministic for the same reply. This is the untrusted-model-output seam and is
+the only markdown renderer on the surface.
 
 ## Submission panel rules
 
@@ -981,7 +1014,8 @@ npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test
       → test:cost → G5 test:acceptance-fixtures
       → build → db:migrate → test:boot → test:db → test:persistence
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
-      → test:transcript → test:submission → test:policy → test:analytics
+      → test:transcript → test:chat-view-model → test:markdown
+      → test:submission → test:policy → test:analytics
       → test:evidence → test:validation → test:queue → test:auth → test:workspace
       → G4 test:security → test:judge → G11 test:conversation-assessment
 ```

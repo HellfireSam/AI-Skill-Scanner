@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
-import { SectionHeading, Stamp } from "@/components/ui";
+import { DownloadIcon, FileIcon, PaperclipIcon } from "@/components/icons";
 import { requestJson, type ClientHttpError } from "@/lib/client-http";
 import { formatBytes } from "@/lib/format";
 import type { SessionArtifactState, SessionState, SessionStatus } from "@/lib/engine/types";
@@ -30,6 +30,8 @@ interface Props {
   preview?: boolean;
   /** Carries the final Session (Attempt outcome) back to the transcript reducer. */
   onFinished: (session: SessionState) => void;
+  /** A failed finish is an inline system message as well as an action error. */
+  onFinishError?: (message: string | null) => void;
 }
 
 /** A Session Artifact plus the signed URL the listing/upload response mints. */
@@ -40,18 +42,47 @@ type UploadedArtifact = Pick<ArtifactView, "id" | "filename" | "mimeType" | "siz
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+/** One mapping from Submission state to the rail's word + marker, used nowhere else. */
+function submissionStateView(args: {
+  active: boolean;
+  contentPresent: boolean;
+  status: SessionStatus;
+  preview: boolean;
+}): { label: string; className: string } {
+  if (args.active) {
+    return args.contentPresent
+      ? { label: "Declared", className: "text-[13px] text-muted" }
+      : { label: "Not declared", className: "status status-pending" };
+  }
+  if (args.status === "finished") {
+    return { label: args.preview ? "Preview — not an Attempt" : "Submitted", className: "status status-ready" };
+  }
+  if (args.status === "expired") return { label: "Expired", className: "status status-pending" };
+  if (args.status === "abandoned") return { label: "Abandoned", className: "status status-idle" };
+  return { label: "Closed", className: "status status-idle" };
+}
+
 /**
- * The Conversation Submission plate: the examinee's declared deliverable.
+ * The Conversation Submission, in the case-file rail (spec #63, W2.2).
  *
  * Text and attached files are revised until finish; every revision is recorded
  * as a `submission_updated` Event and the last revision at finish is stored.
  * Attachments are uploaded through the Session Artifact route (validated, scanned
  * and content-addressed server-side) and can be removed or replaced. Finish is
  * blocked with a clear reason until there is text or one file and at least one
- * Turn. A terminal Session renders the same plate read-only as evidence — never
- * a score, weight or band for an unscored Conversation Attempt.
+ * Turn. A terminal Session renders the same card read-only as evidence — never a
+ * score, weight or band for an unscored Conversation Attempt.
  */
-export function SubmissionPanel({ sessionId, status, submission, artifacts, hasTurns, preview = false, onFinished }: Props) {
+export function SubmissionPanel({
+  sessionId,
+  status,
+  submission,
+  artifacts,
+  hasTurns,
+  preview = false,
+  onFinished,
+  onFinishError,
+}: Props) {
   const active = status === "active";
   const [draft, setDraft] = useState<SubmissionDraftContent>(() => submissionDraftFrom(submission));
   const [artifactViews, setArtifactViews] = useState<ArtifactView[]>(() =>
@@ -71,6 +102,14 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
+  const reportFinishError = useCallback(
+    (message: string | null): void => {
+      setFinishError(message);
+      onFinishError?.(message);
+    },
+    [onFinishError],
+  );
+
   // Signed download links are minted by the Artifact listing, never stored in a row.
   useEffect(() => {
     let cancelled = false;
@@ -82,7 +121,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
         if (cancelled) return;
         setArtifactViews(data.artifacts);
       } catch {
-        // The plate still renders the metadata it already has; a missing link
+        // The card still renders the metadata it already has; a missing link
         // only disables the download affordance.
       }
     };
@@ -135,7 +174,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       if (files.length === 0) return;
       setUploading(files.map((file) => file.name));
       setUploadError(null);
-      setFinishError(null);
+      reportFinishError(null);
       const uploadedIds: number[] = [];
       for (const file of files) {
         const form = new FormData();
@@ -186,13 +225,13 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       setDraft(nextDraft);
       void persist(nextDraft);
     },
-    [persist, sessionId],
+    [persist, reportFinishError, sessionId],
   );
 
   const removeArtifact = (artifactId: number) => {
     const next = detachSubmissionArtifact(draftRef.current, artifactId);
     setDraft(next);
-    setFinishError(null);
+    reportFinishError(null);
     void persist(next);
   };
 
@@ -207,12 +246,12 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
   const finish = async () => {
     if (!active || finishing || blocker !== null) return;
     setFinishing(true);
-    setFinishError(null);
+    reportFinishError(null);
     try {
       const latest = draftRef.current;
       const saved = await persist(latest);
       if (!saved) {
-        setFinishError("The last Submission revision could not be saved. Fix the error and try again.");
+        reportFinishError("The last Submission revision could not be saved. Fix the error and try again.");
         return;
       }
       const data = await requestJson<{ session: SessionState }>(`/api/sessions/${sessionId}/finish`, {
@@ -222,7 +261,7 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
       onFinished(data.session);
     } catch (error) {
       const failure = error as ClientHttpError;
-      setFinishError(failure.code === "SUBMISSION_REQUIRED" ? SUBMISSION_EMPTY_MESSAGE : failure.message);
+      reportFinishError(failure.code === "SUBMISSION_REQUIRED" ? SUBMISSION_EMPTY_MESSAGE : failure.message);
     } finally {
       setFinishing(false);
     }
@@ -232,221 +271,181 @@ export function SubmissionPanel({ sessionId, status, submission, artifacts, hasT
     .map((artifactId) => artifactViews.find((artifact) => artifact.id === artifactId))
     .filter((artifact): artifact is ArtifactView => artifact !== undefined);
   const storedText = active ? draft.text : (submission?.text ?? "");
-  const terminalStamp =
-    status === "finished"
-      ? preview
-        ? "Preview · not recorded as an Attempt"
-        : "Finished"
-      : status === "expired"
-        ? "Expired"
-        : "Abandoned";
+  const stateView = submissionStateView({ active, contentPresent, status, preview });
 
   return (
-    <section className={`${active ? "plate-focus" : "plate"} mt-4`} aria-label="Submission">
-      <div className="plate-head">
-        <SectionHeading
-          figure="Submission"
-          title="Submission"
-          subtitle={
-            active
-              ? "The deliverable that will be assessed. Revisions are recorded; the last revision at finish is stored."
-              : "The deliverable stored with this Session's evidence. A Conversation Attempt is unscored in the pilot."
-          }
-        />
-        {!active ? (
-          <Stamp tone={status === "finished" ? "pending" : "neutral"}>{terminalStamp}</Stamp>
-        ) : (
-          <Stamp tone="neutral">{contentPresent ? "Declared answer" : "Not yet declared"}</Stamp>
-        )}
+    <section className="submission" aria-label="Submission">
+      <div className="submission-head">
+        <h2>Final submission</h2>
+        <span className={stateView.className}>{stateView.label}</span>
       </div>
+      <p className="lede">
+        {active
+          ? "The deliverable that will be assessed. Revisions are recorded; the last revision at finish is stored."
+          : "The deliverable stored with this Session's evidence."}
+      </p>
 
-      <div className="plate-body">
-        {active ? (
-          <>
-            <label className="zone-label" htmlFor="submission-text">
-              Submission text
-            </label>
-            <AutoGrowTextarea
-              id="submission-text"
-              value={draft.text}
-              onValueChange={(text) => {
-                setDraft((current) => ({ ...current, text }));
-                setFinishError(null);
-              }}
-              placeholder="Write the final deliverable here. You can attach files below."
-              aria-label="Submission text"
-              className="input mt-2 min-h-[140px] resize-y text-[13px] leading-relaxed"
-            />
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-faint">
-              <span>
-                {draft.text.length.toLocaleString()} chars · revisions are Events
-              </span>
-              <span aria-live="polite">
-                {saveState === "saving"
-                  ? "Saving revision…"
-                  : saveState === "saved"
-                    ? "Revision saved"
-                    : saveState === "error"
-                      ? "Revision not saved"
-                      : "No changes yet"}
-              </span>
+      {active ? (
+        <>
+          <AutoGrowTextarea
+            id="submission-text"
+            value={draft.text}
+            onValueChange={(text) => {
+              setDraft((current) => ({ ...current, text }));
+              reportFinishError(null);
+            }}
+            placeholder="Write the final deliverable here. You can attach files below."
+            aria-label="Submission text"
+            className="textarea submission-textarea"
+          />
+          <div className="submission-meta">
+            <span>{draft.text.length.toLocaleString()} chars</span>
+            <span aria-live="polite">
+              {saveState === "saving"
+                ? "Saving revision…"
+                : saveState === "saved"
+                  ? "Revision saved"
+                  : saveState === "error"
+                    ? "Revision not saved"
+                    : "No changes yet"}
+            </span>
+          </div>
+          {saveError ? (
+            <div className="note note-danger" role="alert">
+              <span className="note-title">That revision was not recorded</span>
+              <p>{saveError}</p>
             </div>
-            {saveError ? (
-              <div className="note note-danger mt-2" role="alert">
-                <span className="note-title">That revision was not recorded</span>
-                <p>{saveError}</p>
-              </div>
-            ) : null}
-            {uploadError ? (
-              <div className="note note-danger mt-2" role="alert">
-                <span className="note-title">That file was not accepted</span>
-                <p>{uploadError}</p>
-              </div>
-            ) : null}
+          ) : null}
+          {uploadError ? (
+            <div className="note note-danger" role="alert">
+              <span className="note-title">That file was not accepted</span>
+              <p>{uploadError}</p>
+            </div>
+          ) : null}
 
-            <div className="mt-3 border-t border-rule pt-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="zone-label">Attachments</span>
-                <div className="flex items-center gap-3">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="sr-only"
-                    aria-label="Attach files to the Submission"
-                    onChange={(event) => {
-                      void uploadFiles(Array.from(event.target.files ?? []), null);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                  <input
-                    ref={replaceInputRef}
-                    type="file"
-                    className="sr-only"
-                    aria-label="Replace the attached file"
-                    onChange={(event) => {
-                      void uploadFiles(Array.from(event.target.files ?? []), replaceTargetRef.current);
-                      event.currentTarget.value = "";
-                      replaceTargetRef.current = null;
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading.length > 0}
-                  >
-                    Attach file
+          <div className="submission-files">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="sr-only"
+              aria-label="Attach files to the Submission"
+              onChange={(event) => {
+                void uploadFiles(Array.from(event.target.files ?? []), null);
+                event.currentTarget.value = "";
+              }}
+            />
+            <input
+              ref={replaceInputRef}
+              type="file"
+              className="sr-only"
+              aria-label="Replace the attached file"
+              onChange={(event) => {
+                void uploadFiles(Array.from(event.target.files ?? []), replaceTargetRef.current);
+                event.currentTarget.value = "";
+                replaceTargetRef.current = null;
+              }}
+            />
+            {uploading.map((name) => (
+              <div key={name} className="submission-uploading">
+                <FileIcon aria-hidden="true" />
+                <span className="submission-uploading-name">{name}</span>
+                <span className="status status-pending">Uploading</span>
+              </div>
+            ))}
+            {attached.map((artifact) => (
+              <div key={artifact.id} className="submission-file">
+                <FileIcon aria-hidden="true" />
+                <div className="submission-file-body">
+                  <span className="submission-file-name">{artifact.filename}</span>
+                  <span className="faint">
+                    {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
+                  </span>
+                </div>
+                <div className="submission-file-actions">
+                  {artifact.downloadUrl ? (
+                    <a
+                      className="icon-btn"
+                      href={artifact.downloadUrl}
+                      aria-label={`Download ${artifact.filename}`}
+                      title="Download"
+                    >
+                      <DownloadIcon aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  <button type="button" className="rail-action" onClick={() => beginReplace(artifact.id)}>
+                    Replace
+                  </button>
+                  <button type="button" className="rail-action" onClick={() => removeArtifact(artifact.id)}>
+                    Remove
                   </button>
                 </div>
               </div>
-              {uploading.length > 0
-                ? uploading.map((name) => (
-                    <div key={name} className="mt-2 flex items-center justify-between gap-3 border border-rule px-3 py-2">
-                      <span className="min-w-0 truncate text-[13px] text-muted">{name}</span>
-                      <Stamp tone="pending">Uploading</Stamp>
-                    </div>
-                  ))
-                : null}
-              {attached.length > 0 ? (
-                <ul className="mt-2 divide-y divide-rule border border-rule">
-                  {attached.map((artifact) => (
-                    <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
-                        <span className="text-[13px] text-faint">
-                          {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {artifact.scanStatus}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-3 text-[13px] ">
-                        {artifact.downloadUrl ? (
-                          <a
-                            className="text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                            href={artifact.downloadUrl}
-                          >
-                            Open
-                          </a>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                          onClick={() => beginReplace(artifact.id)}
-                        >
-                          Replace
-                        </button>
-                        <button
-                          type="button"
-                          className="text-muted underline decoration-rule underline-offset-[3px] hover:text-ink"
-                          onClick={() => removeArtifact(artifact.id)}
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-[12px] text-muted">
-                  No files attached. A Submission with text or one file can finish.
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            {submissionHasContent({ text: storedText, artifactIds: [] }) ? (
-              <div>
-                <span className="zone-label">Submission text</span>
-                <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{storedText}</p>
-              </div>
-            ) : (
-              <p className="text-[12.5px] text-muted">No Submission text was stored for this Session.</p>
-            )}
-            {attached.length > 0 ? (
-              <div className="mt-3 border-t border-rule pt-3">
-                <span className="zone-label">Attached files</span>
-                <ul className="mt-2 divide-y divide-rule border border-rule">
-                  {attached.map((artifact) => (
-                    <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
-                        <span className="text-[13px] text-faint">
-                          {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
-                        </span>
-                      </span>
-                      {artifact.downloadUrl ? (
-                        <a
-                          className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                          href={artifact.downloadUrl}
-                        >
-                          Download
-                        </a>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
-
-      {active ? (
-        <div className="plate-foot">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="max-w-[52ch] text-[13px] leading-relaxed text-faint">{blocker ?? "Ready to finish."}</span>
-            <button type="button" className="btn btn-primary" onClick={() => void finish()} disabled={blocker !== null || finishing}>
-              {finishing ? "Finishing…" : "Finish & submit"}
+            ))}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm submission-attach"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading.length > 0}
+            >
+              <PaperclipIcon aria-hidden="true" />
+              Attach file
             </button>
           </div>
+
           {finishError ? (
-            <div className="note note-danger mt-2" role="alert">
+            <div className="note note-danger" role="alert">
               <span className="note-title">The Session was not finished</span>
               <p>{finishError}</p>
             </div>
           ) : null}
-        </div>
-      ) : null}
+
+          <div className="submission-actions">
+            <span className="submission-blocker">{blocker ?? "Ready to finish."}</span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void finish()}
+              disabled={blocker !== null || finishing}
+            >
+              {finishing ? "Finishing…" : "Finish & submit"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {storedText.length > 0 ? (
+            <p className="submission-stored whitespace-pre-wrap">{storedText}</p>
+          ) : (
+            <p className="micro muted">No Submission text was stored for this Session.</p>
+          )}
+          {attached.length > 0 ? (
+            <div className="submission-files">
+              {attached.map((artifact) => (
+                <div key={artifact.id} className="submission-file">
+                  <FileIcon aria-hidden="true" />
+                  <div className="submission-file-body">
+                    <span className="submission-file-name">{artifact.filename}</span>
+                    <span className="faint">
+                      {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
+                    </span>
+                  </div>
+                  {artifact.downloadUrl ? (
+                    <a
+                      className="icon-btn"
+                      href={artifact.downloadUrl}
+                      aria-label={`Download ${artifact.filename}`}
+                      title="Download"
+                    >
+                      <DownloadIcon aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </>
+      )}
     </section>
   );
 }

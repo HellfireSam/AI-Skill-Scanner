@@ -814,6 +814,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     activePathTurnIds: activePath.map((turn) => turn.id),
     activeTurnId: activePath.at(-1)?.id ?? null,
     maxTurns: rules.maxTurns,
+    tokenBudget: row.session.tokenBudget,
     submission: sessionSnapshot.submission,
     artifacts: artifactRows.map((artifact) => ({
       id: artifact.id,

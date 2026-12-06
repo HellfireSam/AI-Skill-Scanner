@@ -61,6 +61,28 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
   const multiSelect = isMultiSelect(question);
   const attemptNumber = attemptsUsed + 1;
 
+  // The Conversation take surface is the chatbot Examinee View in focus mode:
+  // the app chrome is absent and the session header owns back/exit (spec #63).
+  if (question.type === "conversation") {
+    return (
+      <ConversationRunner
+        question={{
+          key: question.key,
+          title: question.title,
+          statement: question.statement,
+          desiredAnswer: question.desiredAnswer,
+          timeLimitSeconds: question.timeLimitSeconds,
+        }}
+        materialItems={materialItems}
+        resumeSessionId={activeSession?.sessionId ?? null}
+        homeHref="/employee"
+        backHref="/employee"
+        backLabel="Employee home"
+        exitHref="/employee"
+      />
+    );
+  }
+
   return (
     <div className="shell">
       <AppTopbar identity={identity} homeHref="/employee" />
@@ -77,11 +99,9 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
           subtitle={
             resuming
               ? "Windows closed, networks dropped or a deployment happened — this Session is resumed in place. The transcript and the Event stream continue from the last recorded Event, and any recorded Turns are preserved."
-              : question.type === "conversation"
-                ? "A multi-Turn Conversation with the Standard harness. Branch when enabled, then write your final brief into the Submission panel and finish."
-                : question.type === "open_ended"
-                  ? "One prompt, scored asynchronously by the judge. Your Turn is recorded immediately; the score appears when judging lands."
-                  : "One answer-key selection, scored synchronously and deterministically."
+              : question.type === "open_ended"
+                ? "One prompt, scored asynchronously by the judge. Your Turn is recorded immediately; the score appears when judging lands."
+                : "One answer-key selection, scored synchronously and deterministically."
           }
           meta={
             <>
@@ -102,40 +122,23 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
           }
         />
 
-        {question.type === "conversation" ? (
-          <ConversationRunner
-            question={{
-              key: question.key,
-              title: question.title,
-              statement: question.statement,
-              desiredAnswer: question.desiredAnswer,
-              timeLimitSeconds: question.timeLimitSeconds,
-            }}
-            materialItems={materialItems}
-            resumeSessionId={activeSession?.sessionId ?? null}
-            homeHref="/employee"
-          />
-        ) : (
-          <ExamineeRunner
-            question={{
-              key: question.key,
-              title: question.title,
-              type: question.type,
-              statement: question.statement,
-              desiredAnswer: question.desiredAnswer,
-              timeLimitSeconds: question.timeLimitSeconds,
-              options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
-            }}
-            materialItems={materialItems}
-            multiSelect={multiSelect}
-            resumeSession={
-              activeSession
-                ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt }
-                : null
-            }
-            homeHref="/employee"
-          />
-        )}
+        <ExamineeRunner
+          question={{
+            key: question.key,
+            title: question.title,
+            type: question.type,
+            statement: question.statement,
+            desiredAnswer: question.desiredAnswer,
+            timeLimitSeconds: question.timeLimitSeconds,
+            options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
+          }}
+          materialItems={materialItems}
+          multiSelect={multiSelect}
+          resumeSession={
+            activeSession ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt } : null
+          }
+          homeHref="/employee"
+        />
       </main>
 
       <footer className="footer">
