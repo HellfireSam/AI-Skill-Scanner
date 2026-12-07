@@ -219,6 +219,24 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation,
     };
   }
+  // A settled run that did not pass is the reason the Question is Not Ready: the
+  // certificate never issued. Checking this before the staleness probes stops a
+  // failed run being misreported as a stale one — in particular a Conversation
+  // replay halted before judging has no judge identity, and asking for a
+  // revalidation "for a missing judge" hides the failure that actually happened
+  // (#146). For a passed certificate the staleness reasons below stay the order.
+  if (!validation.passed) {
+    return {
+      status: "not_ready",
+      reason: validation.error
+        ? `Validation failed — ${validation.error}`
+        : question.type === "conversation"
+          ? "Validation failed — the Reference Conversation replay did not meet its expectations."
+          : "Validation failed — the replay did not complete with a judgement for every Rubric Field.",
+      material,
+      validation,
+    };
+  }
   // The Conversation certificate covers a judge identity (ADR-0036, #60): a
   // change to the shared judge re-baselines honestly instead of silently
   // retaining Ready. The identity is also folded into the material hash, so this
@@ -320,18 +338,6 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     return {
       status: "not_ready",
       reason: "Needs revalidation — the provider model string changed since the last validation.",
-      material,
-      validation,
-    };
-  }
-  if (!validation.passed) {
-    return {
-      status: "not_ready",
-      reason: validation.error
-        ? `Validation failed — ${validation.error}`
-        : question.type === "conversation"
-          ? "Validation failed — the Reference Conversation replay did not meet its expectations."
-          : "Validation failed — the replay did not complete with a judgement for every Rubric Field.",
       material,
       validation,
     };

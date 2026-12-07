@@ -49,6 +49,8 @@ import { checkReadiness } from "../src/lib/readiness";
 import { getPreviousValidationAtFingerprint } from "../src/lib/repository";
 import {
   buildValidationDimensionRollup,
+  conversationTurnFailures,
+  conversationTurnNumberOf,
   referenceDrift,
   referenceScoreOfValidation,
 } from "../src/lib/validation-report";
@@ -352,6 +354,10 @@ async function main(): Promise<void> {
   };
   if (!salesMaterial || !financeMaterial) throw new Error("The seeded developer material is missing.");
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");
+  // A realistic halted-replay message: a Turn whose spend crossed this Question's
+  // own Session token limit. The limit comes from the seeded material, not a
+  // literal that could drift away from the Question's harness.
+  const haltedReason = `The replay passed the ${conversationMaterial.harness.limits.maxSessionTokens.toLocaleString()}-token Session token limit.`;
 
   console.log("Ready is derived per Question Type with the exact reason");
   const seeded = await getLatestValidation(organizationId, salesQuestion.id);
@@ -398,6 +404,40 @@ async function main(): Promise<void> {
   const legacyModel = checkReadiness(salesQuestion, { ...(seeded as ValidationRecord), modelId: null });
   await expectNotReady(legacyModel, "a certificate without a recorded model string is not Ready");
   assert(/no provider model string/.test(legacyModel.reason), "the missing-model reason is honest");
+
+  console.log("The Replay log can name the replayed Turn a Conversation run halted on");
+  const turnCase = (overrides: {
+    testCaseId: string;
+    passed: boolean;
+    error: string | null;
+  }) => ({
+    label: overrides.testCaseId,
+    agentOutput: overrides.passed ? "draft" : null,
+    fields: [],
+    promptFields: [],
+    tokens: null,
+    model: null,
+    ...overrides,
+  });
+  equal(
+    conversationTurnFailures([
+      turnCase({ testCaseId: "turn-1", passed: true, error: null }),
+      // Deliberately out of Turn order: the helper must sort by Turn.
+      turnCase({ testCaseId: "turn-3", passed: false, error: "Turn 3 failed: provider exploded" }),
+      turnCase({ testCaseId: "turn-2", passed: false, error: haltedReason }),
+      // A passed Turn with a warning-level message is not a failed Turn.
+      turnCase({ testCaseId: "turn-4", passed: true, error: "a warning on a passing Turn" }),
+      turnCase({ testCaseId: "reference-assessment", passed: false, error: "the judge exploded" }),
+    ]),
+    [
+      { turn: 2, message: haltedReason },
+      { turn: 3, message: "Turn 3 failed: provider exploded" },
+    ],
+    "only failed replayed Turns are reported, in Turn order",
+  );
+  equal(conversationTurnFailures([]), [], "a certificate with no replayed Turns carries no Turn failure");
+  equal(conversationTurnNumberOf("turn-7"), 7, "a replayed Turn id resolves to its Turn number");
+  equal(conversationTurnNumberOf("reference-assessment"), null, "the assessment case is not a replayed Turn");
 
   const mcReady = checkReadiness(mcQuestion, null);
   assert(mcReady.status === "ready", "a complete Multiple Choice answer key is Ready without Validation");
@@ -702,6 +742,30 @@ async function main(): Promise<void> {
     );
     assert(conversationReady.status === "ready", "the passed Golden Script replay makes the Conversation Ready");
 
+    // A Conversation run that halts during the replay (here, the Session token
+    // limit) never reaches the judge, so its failed certificate records no judge
+    // identity. The failure is the reason the operator needs, not a request to
+    // revalidate for a judge the run never called.
+    console.log("A failed Conversation run reports its failure, not a missing judge identity");
+    const haltedConversation: ValidationRecord = {
+      ...(conversationSettled as ValidationRecord),
+      status: "failed",
+      passed: false,
+      error: haltedReason,
+      results: (conversationSettled?.results ?? []).filter((result) => result.judge === undefined),
+    };
+    const haltedReadiness = checkReadiness(conversationQuestion, haltedConversation);
+    await expectNotReady(haltedReadiness, "a Conversation run that halted before judging is Not Ready");
+    assert(
+      haltedReadiness.reason.includes("Validation failed") &&
+        haltedReadiness.reason.includes(haltedReason),
+      `a halted Conversation run reports its stored failure (got: ${haltedReadiness.reason})`,
+    );
+    assert(
+      !haltedReadiness.reason.includes("judge identity"),
+      "a failed run is not reported as a missing judge identity",
+    );
+
     console.log("Route guards and clear errors");
     const mcTrigger = await postValidationRoute(requestWith("POST", adminCookie), {
       params: Promise.resolve({ key: mcQuestion.key }),
@@ -775,9 +839,22 @@ async function main(): Promise<void> {
     await settleValidation(organizationId, missingRun.id, missingOutcome);
     const failedSettled = await getValidationById(organizationId, missingRun.id);
     assert(failedSettled?.status === "failed" && failedSettled.passed === false, "the missing-judgement replay settles as failed");
+    assert(
+      failedSettled?.error === missingOutcome.error,
+      `the settled run keeps the replay's failure reason (got: ${failedSettled?.error ?? "null"})`,
+    );
+    const failedOutcomeReadiness = checkReadiness(
+      salesQuestion,
+      await getLatestValidation(organizationId, salesQuestion.id),
+    );
     await expectNotReady(
-      checkReadiness(salesQuestion, await getLatestValidation(organizationId, salesQuestion.id)),
+      failedOutcomeReadiness,
       "a failed certificate leaves the Question Not Ready",
+    );
+    assert(
+      failedOutcomeReadiness.reason.includes("Validation failed") &&
+        failedOutcomeReadiness.reason.includes(missingOutcome.error ?? "no reason"),
+      `the Not Ready reason is the stored replay failure (got: ${failedOutcomeReadiness.reason})`,
     );
   } finally {
     await closeQueueClient().catch(() => undefined);

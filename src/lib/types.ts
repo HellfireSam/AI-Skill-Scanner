@@ -1083,7 +1083,7 @@ export interface ValidationFingerprint {
 export interface SettledValidationResult extends ValidationFingerprint {
   passed: boolean;
   results: ValidationCaseResult[];
-  /** Set when the run failed before or outside per-case results. */
+  /** The failure reason a settled run carries to the run row (null when it passed). */
   error?: string | null;
   /** Conversation only: the derived Reference Conversation expectations the replay checked. */
   expectations?: ConversationGoldenExpectations | null;
@@ -1111,7 +1111,7 @@ export interface ValidationRecord extends ValidationFingerprint {
   status: ValidationStatus;
   passed: boolean;
   results: ValidationCaseResult[];
-  /** Set when a queued run terminally fails before producing case results. */
+  /** The reason the run failed: a terminal worker error or the settled replay's own failure. */
   error: string | null;
   /** Conversation only: the declared Golden Script expectations this replay checked. */
   expectations: ConversationGoldenExpectations | null;

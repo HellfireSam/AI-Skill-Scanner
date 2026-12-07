@@ -11,7 +11,7 @@
   },
   "skills": [],
   "limits": {
-    "maxSessionTokens": 20000,
+    "maxSessionTokens": 120000,
     "maxFileBytes": 5242880,
     "maxSteps": 8,
     "maxOutputChars": 8000,

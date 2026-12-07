@@ -279,7 +279,7 @@ export const validations = pgTable(
     status: text("status").notNull().default("passed"),
     passed: boolean("passed").notNull(),
     resultsJson: text("results_json").notNull(),
-    /** Set when a queued run terminally fails before producing case results. */
+    /** The run's failure reason: a terminal worker error or the settled replay's own failure. */
     error: text("error"),
     /**
      * Conversation only: the Reference Conversation expectations the replay

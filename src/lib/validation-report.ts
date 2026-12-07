@@ -49,6 +49,49 @@ export function referenceScoreOfCaseResult(result: ValidationCaseResult): number
   return referenceScoreOf(result.fields, result.promptFields);
 }
 
+/** One replayed Turn's stored failure, as the Replay log prints it. */
+export interface ConversationTurnFailure {
+  /** The replay-local Turn number (1..N) the stored case belongs to. */
+  turn: number;
+  message: string;
+}
+
+/**
+ * The replay-local Turn number encoded in a `turn-N` case id, or null when the
+ * id is not a replayed Turn. Shared by every reader of the stored replay so the
+ * id format lives in one place.
+ */
+export function conversationTurnNumberOf(testCaseId: string): number | null {
+  if (!testCaseId.startsWith("turn-")) return null;
+  const turn = Number(testCaseId.slice("turn-".length));
+  return Number.isInteger(turn) && turn >= 1 ? turn : null;
+}
+
+/**
+ * The per-Turn failure reasons a Conversation certificate stored (#146).
+ *
+ * A replay that halts during a Turn — the Session token limit, a missing Tool
+ * result, a provider error — settles as a failed certificate whose judged
+ * assessment case never exists. The halting reason lives on the failed Turn
+ * case, so the Replay log names the Turn that failed instead of leaving the
+ * operator with an unexplained "Execution failed". A passed Turn is never
+ * reported, and the Reference Conversation assessment case is deliberately
+ * excluded: it is the judging pass, not a replayed Turn.
+ */
+export function conversationTurnFailures(
+  results: readonly ValidationCaseResult[],
+): ConversationTurnFailure[] {
+  const failures: ConversationTurnFailure[] = [];
+  for (const result of results) {
+    if (result.passed) continue;
+    const turn = conversationTurnNumberOf(result.testCaseId);
+    const message = result.error?.trim();
+    if (turn === null || !message) continue;
+    failures.push({ turn, message });
+  }
+  return failures.sort((left, right) => left.turn - right.turn);
+}
+
 export interface ReferenceDrift {
   /** The previous run's aggregate Reference Score at the same fingerprint. */
   previousScore: number;

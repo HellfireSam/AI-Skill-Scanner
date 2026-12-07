@@ -1741,7 +1741,12 @@ export async function markValidationRunning(organizationId: number, validationId
   return rows.length > 0;
 }
 
-/** Applies a completed validation run (idempotent: only a queued/running row settles). */
+/**
+ * Applies a completed validation run (idempotent: only a queued/running row
+ * settles). The outcome's own failure reason is stored with it: a replay that
+ * ran but did not pass (a halted Turn, a missing judgement, an unelicited field)
+ * is as explainable to the operator as a terminal worker error (#146).
+ */
 export async function settleValidation(
   organizationId: number,
   validationId: number,
@@ -1760,7 +1765,9 @@ export async function settleValidation(
       modelId: input.modelId,
       configurationVersion: input.configurationVersion ?? null,
       harnessHash: input.harnessHash ?? null,
-      error: null,
+      // A passing outcome carries no error; a failing one preserves whatever the
+      // evaluation reported, so Ready and the Validation panel can name it.
+      error: input.error ?? null,
       expectationsJson: input.expectations ? JSON.stringify(input.expectations) : null,
       completedAt,
     })

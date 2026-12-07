@@ -16,8 +16,9 @@
  * Everything rendered here comes from what the certificate stored at Validation
  * time — the dialog never recomputes history from the current configuration. The
  * failed-validation note and the "no replay log stored" state sit in the section
- * they describe. The modal head (title, subtitle, status stamp, Close) is
- * unchanged.
+ * they describe. A failed Conversation replay also names the Turn it halted on,
+ * so an execution failure is explainable without a database query (#146). The
+ * modal head (title, subtitle, status stamp, Close) is unchanged.
  *
  * The keyboard contract lives in the shared Dialog primitive; the parent returns
  * focus to its trigger after unmount.
@@ -32,6 +33,7 @@ import {
   type ValidationRecord,
   type ValidationReplayTurn,
 } from "@/lib/types";
+import { conversationTurnFailures, conversationTurnNumberOf } from "@/lib/validation-report";
 import { Dialog } from "@/components/Dialog";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
@@ -213,10 +215,13 @@ export function ReplayLogDialog({
   // A Conversation run that failed before the assessment case existed still stored
   // each replayed Turn as a `turn-N` case: rebuild the log from that stored truth
   // rather than calling a fresh failure an old certificate.
-  const turnCases = validation.results.filter((result) => result.testCaseId.startsWith("turn-"));
+  const turnCases = validation.results.filter(
+    (result) => conversationTurnNumberOf(result.testCaseId) !== null,
+  );
   const fallbackReplay: ValidationReplayTurn[] = [];
   for (const result of turnCases) {
-    const turn = Number(result.testCaseId.replace("turn-", ""));
+    const turn = conversationTurnNumberOf(result.testCaseId);
+    if (turn === null) continue;
     const input = result.replayInput?.turns?.[result.replayInput.turns.length - 1];
     if (input !== undefined) fallbackReplay.push({ role: "examinee", turn, content: input });
     if (result.agentOutput) fallbackReplay.push({ role: "agent", turn, content: result.agentOutput });
@@ -232,11 +237,23 @@ export function ReplayLogDialog({
   );
   const judge = withReplay ? judgeFooter(withReplay) : null;
   const statusCopy = VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"];
+  // A failed Conversation replay stores its reason on the Turn it halted on. The
+  // certificate's own error names the failure; the stored Turn cases name where,
+  // so the dialog opens on an explanation instead of an unexplained "Execution
+  // failed" (#146). Legacy certificates with no row error still explain
+  // themselves from their Turn cases.
+  const turnFailures = isConversation ? conversationTurnFailures(validation.results) : [];
+  const turnFailureByTurn = new Map(turnFailures.map((failure) => [failure.turn, failure.message]));
+  const failureReason = validation.error ?? turnFailures[0]?.message ?? null;
+  const haltedTurns = turnFailures.map((failure) => failure.turn);
 
-  const failedNote = validation.error ? (
+  const failedNote = failureReason ? (
     <div className="note note-danger">
       <span className="note-title">Validation failed</span>
-      {validation.error}
+      <span className="block">{failureReason}</span>
+      {haltedTurns.length > 0 ? (
+        <span className="mt-1 block">The replay halted on Turn {haltedTurns.join(", ")}.</span>
+      ) : null}
     </div>
   ) : null;
 
@@ -282,14 +299,26 @@ export function ReplayLogDialog({
       content:
         replayTurns.length > 0 ? (
           <div className="replay-transcript">
-            {replayTurns.map((entry, index) => (
-              <ReplayEntry
-                key={`${entry.role}-${entry.turn ?? index}-${index}`}
-                roleLabel={entry.role === "examinee" ? `Examinee · Turn ${entry.turn ?? index + 1}` : "Agent"}
-                content={entry.content}
-                markdown={entry.role === "agent"}
-              />
-            ))}
+            {replayTurns.map((entry, index) => {
+              const turn = entry.turn;
+              // Name the stored failure once, after the Turn's last entry, so the
+              // operator sees which replayed Turn halted and why.
+              const endsTurn =
+                index === replayTurns.length - 1 || replayTurns[index + 1]?.turn !== turn;
+              const turnError = turn !== undefined && endsTurn ? turnFailureByTurn.get(turn) : undefined;
+              return (
+                <div key={`${entry.role}-${entry.turn ?? index}-${index}`} className="space-y-1">
+                  <ReplayEntry
+                    roleLabel={entry.role === "examinee" ? `Examinee · Turn ${entry.turn ?? index + 1}` : "Agent"}
+                    content={entry.content}
+                    markdown={entry.role === "agent"}
+                  />
+                  {turnError ? (
+                    <p className="text-[12px] leading-relaxed text-signal">{turnError}</p>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <NoReplayLogNote />
