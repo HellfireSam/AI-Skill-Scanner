@@ -239,9 +239,10 @@ function testRegistryContract(): void {
     null,
     "a registered name is valid when Skill execution is enabled",
   );
-  assert(
-    (skillWhitelistError(["policy-reference"], { skillExecutionEnabled: false }) ?? "").includes("SKILL_EXECUTION_ENABLED"),
-    "a whitelist is refused while the deployment flag is off",
+  equal(
+    skillWhitelistError(["policy-reference"], { skillExecutionEnabled: false }),
+    null,
+    "a stored whitelist is inert while Skills are hidden, never a save or Ready refusal (#120)",
   );
   assert(
     (skillWhitelistError(["ghost-skill"], { skillExecutionEnabled: true }) ?? "").includes("not registered"),
@@ -633,12 +634,11 @@ async function testWhitelistContract(organizationId: number): Promise<void> {
   equal(unregistered?.code, "INVALID_CONFIGURATION", "the refusal uses INVALID_CONFIGURATION");
   assert((unregistered?.message ?? "").includes("not registered"), "the refusal lists what is available");
 
-  const disabled = await saveWith(["policy-reference"], false).then(
-    () => null,
+  const hiddenSave = await saveWith(["policy-reference"], false).then(
+    () => true,
     (error: ConfigurationSaveError) => error,
   );
-  assert(disabled instanceof ConfigurationSaveError, "saving a whitelist while the flag is off is refused");
-  assert((disabled?.message ?? "").includes("SKILL_EXECUTION_ENABLED"), "the refusal explains the deployment flag");
+  equal(hiddenSave, true, "a stored whitelist does not refuse a save while Skills are hidden (#120)");
 
   const parsed = parseQuestionBody({
     title: before.title,
@@ -681,10 +681,9 @@ async function testWhitelistContract(organizationId: number): Promise<void> {
   const withFlagOff = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
     Promise.resolve(checkReadiness(saved, validation)),
   );
-  equal(withFlagOff.status, "not_ready", "a Question with Skills is not ready while the flag is off");
   assert(
-    withFlagOff.reason.includes("SKILL_EXECUTION_ENABLED"),
-    "the Not-Ready reason names the deployment flag when Skills are configured",
+    !withFlagOff.reason.includes("SKILL_EXECUTION_ENABLED"),
+    "a stored whitelist never makes a Question Not Ready while Skills are hidden (#120)",
   );
 
   const repositoryRefused = await updateQuestion(organizationId, QUESTION_KEY, {
@@ -1011,17 +1010,20 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   );
   assert(offeredToolNames(stub.requests[0]?.body ?? {}).includes("lookup_policy"), "an in-flight Session keeps its pinned Skill tools after the flag flips");
 
-  const blockedStart = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
-    startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }).then(
-      () => null,
-      (error: { code?: string; message?: string }) => error,
-    ),
+  // While Skills are hidden, a stored whitelist is inert: a new Session starts
+  // normally and the Agent is offered no Skill Tools (#120).
+  stub.respond([() => textResponse("No Skills offered.")]);
+  const hiddenStart = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
+    startSession(organizationId, { questionKey: QUESTION_KEY, origin: "preview" }),
   );
-  assert(blockedStart !== null, "a new Session cannot start while the flag is off and Skills are configured");
-  equal(blockedStart?.code, "NOT_READY", "the blocked start uses NOT_READY");
-  assert(
-    (blockedStart?.message ?? "").includes("SKILL_EXECUTION_ENABLED"),
-    "the blocked start names the deployment flag",
+  const hiddenTurn = await withEnvAsync({ SKILL_EXECUTION_ENABLED: undefined }, () =>
+    submitTurn(organizationId, hiddenStart.id, { examineeInput: "Draft the brief." }),
+  );
+  assert(hiddenTurn.turns.length === 1, "a Session starts and runs while Skills are hidden");
+  equal(
+    offeredToolNames(stub.requests[stub.requests.length - 1]?.body ?? {}),
+    [],
+    "no Skill Tools are offered while Skills are hidden, even with a stored whitelist",
   );
 
   console.log("Model capability: a non-tool Model blocks a Skills Question");

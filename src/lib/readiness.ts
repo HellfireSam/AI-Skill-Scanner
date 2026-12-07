@@ -113,6 +113,8 @@ export function materialGate(question: QuestionRecord): MaterialGate {
     if (templateError !== null) {
       return { ok: false, reason: templateError, material };
     }
+    // While Skills are hidden the stored whitelist is inert; it cannot make a
+    // Question Not Ready (#120).
     const skillGate = skillWhitelistError(question.capabilities.skills);
     if (skillGate !== null) return { ok: false, reason: skillGate, material };
     const capabilityGate = modelCapabilityGate(question, material);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { internalError } from "@/lib/api-error";
+import { apiError, internalError } from "@/lib/api-error";
+import { isSettingsPagesEnabled } from "@/lib/operator-console";
 import { requireAdmin } from "@/lib/auth/session";
 import { createLogger } from "@/lib/logging";
 import { buildCostReport } from "@/lib/cost-report";
@@ -13,6 +14,7 @@ const logger = createLogger({ component: "web", route: "admin-cost" });
  * caps, alerts or gateway enforcement are exposed or enforced.
  */
 export async function GET(request: Request) {
+  if (!isSettingsPagesEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   try {

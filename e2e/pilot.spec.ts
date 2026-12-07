@@ -112,6 +112,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(primaryNav.getByRole("link", { name: "People" })).toBeVisible();
       await expect(admin.getByRole("navigation", { name: "Function scope" })).toBeVisible();
       await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
+      // #120: the pilot hides the operator Settings pages; no Settings trigger
+      // and the three routes return not-found (the per-Question workbench stays).
+      await expect(admin.getByRole("button", { name: "Settings" })).toHaveCount(0);
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
       // One Preview disclosure, in the session header — never repeated per plate.
@@ -130,6 +133,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Toggle the time limit so the config hash always changes, even on a re-run
       // against a database that already carries the previous acceptance edit.
       const timeLimit = admin.locator("#time");
+      // #120: hidden pilot surfaces are absent from the Config View, while the
+      // workbench itself stays reachable.
+      await expect(admin.locator("#capabilities").getByText("Skills", { exact: true })).toHaveCount(0);
+      await expect(admin.locator("#egress-relevance")).toHaveCount(0);
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);

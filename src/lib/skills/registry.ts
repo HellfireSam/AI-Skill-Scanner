@@ -175,9 +175,10 @@ export function skillWhitelistError(
 ): string | null {
   if (names.length === 0) return null;
   const enabled = options.skillExecutionEnabled ?? isSkillExecutionEnabled();
-  if (!enabled) {
-    return "Skill execution is disabled for this deployment (SKILL_EXECUTION_ENABLED), so a Skill whitelist cannot be saved or started.";
-  }
+  // While Skills are hidden (the pilot default), a stored whitelist is inert: it
+  // is never executed and it must not make a save or Ready fail (#120). A
+  // deployment that enables Skills validates the whitelist again.
+  if (!enabled) return null;
   const unknown = names.filter((name) => getSkillPackage(name) === null);
   if (unknown.length > 0) {
     return `${unregisteredNamesMessage(unknown)} The question cannot be saved or started with a missing Skill.`;
@@ -188,6 +189,9 @@ export function skillWhitelistError(
 
 /** Throws a registry error for an unregistered name (repository- and seed-time guard). */
 export function assertRegisteredSkills(names: readonly string[]): void {
+  // A hidden/inert whitelist may name a package this deployment no longer ships;
+  // it can never execute, so it must not block a write (#120).
+  if (!isSkillExecutionEnabled()) return;
   const unknown = names.filter((name) => getSkillPackage(name) === null);
   if (unknown.length > 0) throw new SkillRegistryError(unregisteredNamesMessage(unknown));
 }

@@ -29,6 +29,17 @@ export function isSkillExecutionEnabled(env: NodeJS.ProcessEnv = process.env): b
   return flagEnabled(raw);
 }
 
+/**
+ * True when the per-Question network-egress relevance policy is authorable and
+ * enforced. The pilot hides the policy and forces it off; the ADR-0037 machinery
+ * and `NETWORK_EGRESS_ENABLED` stay, so a deployment re-enables relevance with this
+ * one flag without a rewrite.
+ */
+export function isEgressRelevanceEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  loadEnv();
+  return flagEnabled(env.EGRESS_RELEVANCE_ENABLED);
+}
+
 /** True when this deployment may create file Materials and accept uploads. */
 export function isFileCapabilitiesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   loadEnv();

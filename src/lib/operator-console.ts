@@ -34,6 +34,18 @@ export function isOperatorConsoleEnabled(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /**
+ * True when this deployment exposes the read-only Settings pages (Usage & cost,
+ * Configuration Register, Platform Record). The pilot hides them: the flag is
+ * default-off and the Settings menu is not rendered, while the pages, read models
+ * and APIs stay in the codebase so the surfaces can be re-enabled without a
+ * rewrite. The per-Question workbench stays gated by OPERATOR_CONSOLE_ENABLED.
+ */
+export function isSettingsPagesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  loadEnv();
+  return flagEnabled(env.SETTINGS_PAGES_ENABLED);
+}
+
+/**
  * The approved Agent Under Test Models an operator may pick from. Derived from
  * and validated against the Provider/Model catalog (ADR-0030), so the workbench
  * can never offer a Model the adapter cannot resolve; it always contains the

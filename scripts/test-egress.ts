@@ -1614,6 +1614,9 @@ async function databaseTests(): Promise<void> {
     PFE_PROVIDER_MODE: "live",
     SKILL_EXECUTION_ENABLED: "true",
     NETWORK_EGRESS_ENABLED: "true",
+    // The pilot hides the relevance policy and forces it off (#120); this suite
+    // covers the retained ADR-0037 machinery, so it re-enables it explicitly.
+    EGRESS_RELEVANCE_ENABLED: "true",
     PFE_EGRESS_MODE: "fixture",
     BRAVE_SEARCH_API_KEY: "egress-test-search-key",
     EGRESS_SEARCH_PRICE_MICRO_USD: "250",
@@ -1634,6 +1637,34 @@ async function databaseTests(): Promise<void> {
       demoOrganizationId = organizationId;
       const seeded = await getQuestionByKey(organizationId, CONVERSATION_KEY);
       if (!seeded?.configuration) throw new Error("the seeded Conversation has no configuration");
+
+      // --- The relevance policy is hidden and forced off at the pilot (#120) ---
+      await withEnvAsync({ ...env, EGRESS_RELEVANCE_ENABLED: undefined }, async () => {
+        const hiddenSaved = await saveQuestionConfiguration(
+          organizationId,
+          CONVERSATION_KEY,
+          { userId: null, name: "operator" },
+          {
+            shell: shellFor(seeded),
+            configuration: configWithEgress(
+              seeded.configuration!,
+              ["web-research"],
+              { enabled: true, scope: "Q3 2025 revenue", threshold: 0.7, modelId: null },
+            ),
+          },
+        );
+        equal(hiddenSaved.configuration?.egress.enabled, false, "a save forces the hidden relevance policy off");
+        const reread = await getQuestionByKey(organizationId, CONVERSATION_KEY);
+        equal(
+          reread?.material?.egress.enabled,
+          false,
+          "the hidden relevance policy is not authorable through the workbench",
+        );
+        // Leave the seeded configuration usable for the rest of the suite.
+        await updateQuestion(organizationId, CONVERSATION_KEY, {
+          configuration: { ...seeded.configuration!, egress: { ...DEFAULT_EGRESS_POLICY } },
+        });
+      });
 
       // --- Persistence and hash exclusion -------------------------------------
       const withSkills = await updateQuestion(

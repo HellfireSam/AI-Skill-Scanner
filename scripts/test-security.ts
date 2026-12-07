@@ -438,6 +438,9 @@ async function main(): Promise<void> {
   assert(employeePreview.status === 403, "an employee cannot start a Preview Session");
 
   console.log("Operator console: the deployment flag, admin role and masked Platform record");
+  // The read-only Settings pages are hidden behind a default-off flag at the pilot
+  // (#120): the retained operator surfaces need both flags explicitly turned on.
+  process.env.SETTINGS_PAGES_ENABLED = "true";
   const operatorGets: { name: string; path: string; invoke: () => Promise<Response> }[] = [
     {
       name: "GET /api/admin/configuration",
@@ -481,6 +484,15 @@ async function main(): Promise<void> {
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   assert(disabledRegister.status === 404, "the configuration register 404s when the operator flag is off");
   assert(disabledPlatform.status === 404, "the Platform record 404s when the operator flag is off");
+
+  // The new default-off Settings flag hides the same surfaces even when the
+  // operator console itself is enabled (#120).
+  delete process.env.SETTINGS_PAGES_ENABLED;
+  const hiddenRegister = await configurationRegisterRoute(getRequest(adminCookie, "/api/admin/configuration"));
+  const hiddenPlatform = await platformRecordRoute(getRequest(adminCookie, "/api/admin/platform"));
+  process.env.SETTINGS_PAGES_ENABLED = "true";
+  assert(hiddenRegister.status === 404, "the configuration register 404s when the Settings flag is off");
+  assert(hiddenPlatform.status === 404, "the Platform record 404s when the Settings flag is off");
 
   console.log("Ownership: another employee cannot read or act on a colleague's Session");
   const ownStart = await startSessionRoute(

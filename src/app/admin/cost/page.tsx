@@ -1,4 +1,6 @@
+import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
+import { isSettingsPagesEnabled } from "@/lib/operator-console";
 import { buildCostReport, formatCost } from "@/lib/cost-report";
 import { USAGE_ACTIVITIES, USAGE_ACTIVITY_LABELS, type CostBreakdownRow } from "@/lib/cost";
 import { EmptyState, PageHeader, SectionHeading, SummaryBand, SummaryCell } from "@/components/ui";
@@ -13,6 +15,7 @@ export const dynamic = "force-dynamic";
  * gateway: this page never blocks anything.
  */
 export default async function CostPage() {
+  if (!isSettingsPagesEnabled()) notFound();
   const { organizationId } = await requireAdminIdentity();
   const report = await buildCostReport(organizationId);
 

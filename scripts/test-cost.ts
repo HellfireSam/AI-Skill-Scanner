@@ -156,6 +156,9 @@ function fact(overrides: Partial<UsageRecordFact>): UsageRecordFact {
 }
 
 async function main(): Promise<void> {
+  // The Usage & cost surface is one of the pilot-hidden Settings pages (#120):
+  // the read model is unchanged, so the suite only needs the visibility flag on.
+  process.env.SETTINGS_PAGES_ENABLED = "true";
   const { databaseName } = await resetTestDatabase();
   console.log(`Cost test against database "${databaseName}"\n`);
   await runMigrations();

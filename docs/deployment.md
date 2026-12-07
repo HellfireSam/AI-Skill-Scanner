@@ -95,10 +95,12 @@ of silently falling back to live network calls.
 | `ARTIFACT_URL_SECRET` | HMAC key for short-lived Artifact download URLs; falls back to `AUTH_SECRET` | `AUTH_SECRET` |
 | `RATE_LIMIT_MUTATIONS_PER_MINUTE` | Per-user cap on state-changing API requests inside the window | `60` |
 | `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
-| `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Configuration Register, Platform record and per-Question workbench). Off unless set; the internal demo/test stack sets it on. | off |
+| `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (the per-Question workbench and its create/edit/validate routes). Off unless set; the internal demo/test stack sets it on. | off |
+| `SETTINGS_PAGES_ENABLED` | Hides the read-only Settings pages (Usage & cost, Configuration Register, Platform Record) and their APIs when off. Default-off at the pilot; the pages, read models and APIs stay in the codebase. | off |
+| `EGRESS_RELEVANCE_ENABLED` | Makes the per-Question network-egress relevance policy authorable and enforced. Hidden and forced off at the pilot; the governed-egress machinery and `NETWORK_EGRESS_ENABLED` are retained. | off |
 | `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
 | `FILE_CAPABILITIES_ENABLED` | Gate for creating file Material Items and accepting Material uploads (the per-Question Capabilities remain the real enablement) | on outside production, off in production |
-| `SKILL_EXECUTION_ENABLED` | Gate for saving a per-Question Skill whitelist, starting a Question with Skills and offering Skill Tools; snapshotted at Session start, so flipping it affects new saves/starts only (ADR-0035) | off |
+| `SKILL_EXECUTION_ENABLED` | Gate for saving a per-Question Skill whitelist, starting a Question with Skills and offering Skill Tools; snapshotted at Session start, so flipping it affects new saves/starts only (ADR-0035). Hidden at the pilot: the Config View offers no Skill control, a stored whitelist is inert, and enabling this flag re-enables whitelisting and execution. | off |
 | `NETWORK_EGRESS_ENABLED` | Deployment posture for governed Tool network access; also requires a Question that whitelists a `network: true` Skill package. Snapshotted at Session start (ADR-0037) | off |
 | `PFE_EGRESS_MODE` | `live` calls the search provider/fetches pages; `fixture` replays committed egress bundles with no network, key or token spend (independent of `PFE_PROVIDER_MODE`) | `live` |
 | `EGRESS_FIXTURES_DIR` | Directory of committed egress fixture bundles | `data/egress-fixtures` |
@@ -161,12 +163,14 @@ Model does not approve it: put its id in `APPROVED_AGENT_MODELS`. The Platform r
 catalog read-only with credentials masked. There is no catalog-editing UI, no routing and no
 fallback.
 
-**Skills (ADR-0035).** Developer-defined Skill packages are registered in the repository and listed
-read-only in the workbench; an operator whitelists registered names per Question. `SKILL_EXECUTION_ENABLED`
-defaults off and gates saving a whitelist, starting a Skills-enabled Question and offering Skill Tools;
-it is snapshotted at Session start, so flipping it never changes an in-flight Session. Every invocation
-is recorded as `skill_invoked` plus `tool_call`/`tool_result` Events and frozen in the Turn evidence.
-No Skill handler spawns a process or opens a sandbox; the G6 guard enforces that.
+**Skills (ADR-0035).** Developer-defined Skill packages are registered in the repository. At the pilot
+the Skills Capability is hidden from the Config View: no Question can whitelist or execute a Skill, a
+stored whitelist is inert (it never refuses a save or makes a Question Not Ready), and document
+generation through Files Out is unaffected. `SKILL_EXECUTION_ENABLED` defaults off and, when a deployment
+re-enables it, gates saving a whitelist, starting a Skills-enabled Question and offering Skill Tools; it
+is snapshotted at Session start, so flipping it never changes an in-flight Session. Every invocation is
+recorded as `skill_invoked` plus `tool_call`/`tool_result` Events and frozen in the Turn evidence. No
+Skill handler spawns a process or opens a sandbox; the G6 guard enforces that.
 
 **Governed network egress (ADR-0037).** A Skill package may declare `network: true` (currently
 `web-research` with `search_web` and `fetch_page`). Its handlers never call the network: the engine injects

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
+import { isOperatorConsoleEnabled, isSettingsPagesEnabled } from "@/lib/operator-console";
 import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, SummaryBand, SummaryCell } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
@@ -40,7 +40,7 @@ export default async function ConfigurationRegisterPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!isOperatorConsoleEnabled()) notFound();
+  if (!isOperatorConsoleEnabled() || !isSettingsPagesEnabled()) notFound();
   const params = await searchParams;
   const functionFilter = single(params.function) ?? null;
   const readinessParam = single(params.readiness);

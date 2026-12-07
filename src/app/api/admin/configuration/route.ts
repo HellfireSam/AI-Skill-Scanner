@@ -3,7 +3,7 @@ import { apiError, internalError } from "@/lib/api-error";
 import { requireAdmin } from "@/lib/auth/session";
 import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { createLogger } from "@/lib/logging";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
+import { isOperatorConsoleEnabled, isSettingsPagesEnabled } from "@/lib/operator-console";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ function single(value: string | null): string | null {
  * from the session and is disabled entirely when the operator flag is off.
  */
 export async function GET(request: Request) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
+  if (!isOperatorConsoleEnabled() || !isSettingsPagesEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   try {

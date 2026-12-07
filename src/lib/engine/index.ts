@@ -21,7 +21,7 @@
 import { getDb } from "../db/client";
 import crypto from "node:crypto";
 import { validateArtifactUpload } from "../artifact-validation";
-import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "../feature-flags";
+import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "../feature-flags";
 import { createLocalExtractionPort, isImageMimeType } from "../extraction";
 import type { ExtractionPort } from "../extraction";
 import { ExtractionError } from "../extraction/types";
@@ -982,7 +982,12 @@ export async function startSession(
         enabled: egressState.enabled,
         credentialConfigured: egressState.credentialConfigured,
       },
-      egressPolicy: question.material?.egress ?? DEFAULT_EGRESS_POLICY,
+      // The per-Question relevance policy is hidden at the pilot and forced off
+      // when pinned, so a stored policy cannot run while the section is hidden
+      // (#120). The ADR-0037 machinery stays behind EGRESS_RELEVANCE_ENABLED.
+      egressPolicy: isEgressRelevanceEnabled()
+        ? (question.material?.egress ?? DEFAULT_EGRESS_POLICY)
+        : { ...DEFAULT_EGRESS_POLICY },
     },
   );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");

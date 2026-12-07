@@ -29,7 +29,7 @@ import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
 import { agentMaterialText, materialItemsFromDeveloperItems, materialItemsFromLegacyText } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
-import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
+import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
 import { listSkills, skillWhitelistError } from "./skills/registry";
 import {
   defaultScreeningClassifier,
@@ -197,6 +197,18 @@ export function configurationFromDeveloperMaterial(
   };
 }
 
+/**
+ * The pilot hides the per-Question network-egress relevance policy and forces it
+ * off (#120). The policy type, ADR-0037 code and NETWORK_EGRESS_ENABLED stay; this
+ * helper makes the stored policy inert without deleting it.
+ */
+function pinHiddenEgressPolicy(
+  configuration: QuestionConfigurationDocument | null,
+): QuestionConfigurationDocument | null {
+  if (configuration === null || isEgressRelevanceEnabled()) return configuration;
+  return { ...configuration, egress: { ...DEFAULT_EGRESS_POLICY } };
+}
+
 /** Normalises a workbench save into the document the repository persists. */
 function resolveConfigurationDocument(
   question: QuestionRecord,
@@ -210,7 +222,7 @@ function resolveConfigurationDocument(
   const candidate = raw ?? question.configuration;
   const normalised = normaliseQuestionConfiguration(candidate, { type: shell.type });
   if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
-  return normalised.value;
+  return pinHiddenEgressPolicy(normalised.value);
 }
 
 /**
@@ -338,7 +350,7 @@ export async function rollbackQuestionConfiguration(
         `Configuration version ${version} is no longer valid: ${normalised.error}`,
       );
     }
-    configuration = normalised.value;
+    configuration = pinHiddenEgressPolicy(normalised.value);
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
   const skillError = skillWhitelistError(shellRest.capabilities.skills);

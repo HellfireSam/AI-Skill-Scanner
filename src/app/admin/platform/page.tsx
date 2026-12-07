@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { buildPlatformRecord } from "@/lib/platform-record";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
+import { isOperatorConsoleEnabled, isSettingsPagesEnabled } from "@/lib/operator-console";
 import { PageHeader, SectionHeading } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * neither the page nor the API response can leak one.
  */
 export default async function PlatformPage() {
-  if (!isOperatorConsoleEnabled()) notFound();
+  if (!isOperatorConsoleEnabled() || !isSettingsPagesEnabled()) notFound();
   await requireAdminIdentity();
   const record = buildPlatformRecord();
 
