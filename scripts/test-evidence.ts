@@ -36,12 +36,14 @@ import {
   getSession,
   getSessionAccess,
   getSessionEvidence,
+  getSessionEvents,
   getSessionProjectionSnapshot,
   recordArtifact,
   startSession,
   submitTurn,
   updateSubmission,
 } from "../src/lib/engine";
+import { evidenceTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/evidence-transcript";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -372,6 +374,97 @@ async function main(): Promise<void> {
   const capStateAfterRefusal = await getSession(organizationId, capSession.id, { clock: capClock.clock });
   equal(capStateAfterRefusal.turns.length, 2, "the refused attempt is not a Turn");
   equal(capStateAfterRefusal.refusedAttempts.length, 1, "the Session read model and the evidence agree on the refusal");
+
+  // #141: the plate reads guardrails inline in the Session's Event order. The Event
+  // log anchors each Turn's prompt; only warn/block verdicts are placed, and the
+  // verdicts a refusal groups are represented by that one refused prompt instead.
+  console.log("Guardrail evidence reads inline in Event order (#141)");
+  const capEvents = await getSessionEvents(organizationId, capSession.id);
+  const capTurnEventSeqs = turnEventSeqsFromEvents(capEvents);
+  equal(Object.keys(capTurnEventSeqs).length, 2, "each Turn's prompt Event sequence is derived from the Event log");
+  const capEntries = evidenceTranscriptEntries({
+    turns: capEvidence.conversation?.turns ?? [],
+    verdicts: capEvidence.guardrailVerdicts,
+    refusedAttempts: capEvidence.refusedAttempts,
+    turnEventSeqs: capTurnEventSeqs,
+  });
+  equal(
+    capEntries.map((entry) => entry.kind),
+    ["turn", "turn", "notice", "refused"],
+    "Turns, the recorded warning and the refused prompt read in Event order",
+  );
+  equal(
+    capEntries.flatMap((entry) => (entry.kind === "notice" ? [entry.verdict.rule] : [])),
+    ["session_token_cap"],
+    "only the warn/block verdict not grouped by the refusal renders as an inline notice",
+  );
+  assert(
+    capEntries.every((entry) => entry.kind !== "notice" || entry.verdict.outcome !== "allow"),
+    "an allow verdict is never rendered",
+  );
+  assert(
+    capEntries.every((entry, index) => index === 0 || (capEntries[index - 1]?.seq ?? 0) <= entry.seq),
+    "every inline entry keeps the Session Event sequence order",
+  );
+  const inlineRefusal = capEntries.find((entry) => entry.kind === "refused");
+  equal(
+    inlineRefusal?.kind === "refused" ? inlineRefusal.attempt.input : null,
+    "One turn too many.",
+    "the refused prompt renders with its input verbatim",
+  );
+  equal(
+    inlineRefusal?.kind === "refused" ? inlineRefusal.attempt.verdictSeqs.length : 0,
+    capEvidence.refusedAttempts[0]?.verdictSeqs.length ?? -1,
+    "the refused prompt keeps the verdict Events it groups",
+  );
+
+  // Legacy/pre-change evidence: an Attempt whose frozen record predates the
+  // instrument still renders every stored Turn once, and no fabricated notice.
+  const legacyEvents = await getSessionEvents(organizationId, conversationAttempt.sessionId);
+  const legacyEntries = evidenceTranscriptEntries({
+    turns: conversationEvidence.conversation?.turns ?? [],
+    verdicts: conversationEvidence.guardrailVerdicts,
+    refusedAttempts: conversationEvidence.refusedAttempts,
+    turnEventSeqs: turnEventSeqsFromEvents(legacyEvents),
+  });
+  equal(
+    legacyEntries.filter((entry) => entry.kind === "turn").length,
+    conversationEvidence.conversation?.turns.length ?? -1,
+    "every frozen Turn of a pre-change Attempt renders exactly once",
+  );
+  equal(
+    legacyEntries.filter((entry) => entry.kind === "notice").length,
+    0,
+    "a pre-change Attempt with only allow verdicts renders no inline notice",
+  );
+  assert(
+    (conversationEvidence.guardrailVerdicts.filter((verdict) => verdict.outcome === "allow").length ?? 0) > 0,
+    "the pre-change Attempt really did record allow verdicts",
+  );
+
+  // A missing Event anchor keeps the Active Path order: no fabrication, no throw.
+  const twoTurns = (capEvidence.conversation?.turns ?? []).slice(0, 2);
+  const anchorless = evidenceTranscriptEntries({
+    turns: twoTurns,
+    verdicts: [{ seq: 1, rule: "session_token_cap", outcome: "warn", reason: "Recorded warning." }],
+    refusedAttempts: [],
+  });
+  equal(
+    anchorless.map((entry) => entry.kind),
+    ["turn", "turn", "notice"],
+    "without Event anchors the Active Path order is kept and the notice still appears",
+  );
+  const anchoredFirst = evidenceTranscriptEntries({
+    turns: twoTurns,
+    verdicts: [{ seq: 9, rule: "session_token_cap", outcome: "warn", reason: "Recorded warning." }],
+    refusedAttempts: [],
+    turnEventSeqs: { [twoTurns[0]?.turnId ?? -1]: 10 },
+  });
+  equal(
+    anchoredFirst.map((entry) => entry.kind),
+    ["notice", "turn", "turn"],
+    "an unanchored Turn stays next to its anchored neighbour",
+  );
 
   console.log("Preview Sessions expose evidence without becoming Attempts");
   const previewClock = makeClock("2026-04-03T09:00:00.000Z");

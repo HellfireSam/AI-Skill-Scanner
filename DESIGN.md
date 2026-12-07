@@ -384,21 +384,21 @@ own Attempt history both link to. It never offers an action, never recalculates 
 fabricates one.
 
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
-  Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).
+  Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label). A Preview
+  Session's disclosure reads **Preview, not an Attempt**. The plate does not restate its own read-only
+  nature: the closing read-only sentence and the page footer are retired. The active-session screen keeps
+  its own "Evidence is frozen at finish" footer, which explains a different state.
 - The record is **sectioned, not one long scroll**: `EvidenceSections` renders
-  **Overview · Scoring · Transcript · Deliverable · Interrupted attempts · Refused attempts · Checks ·
-  Session details**, and only the sections that apply to the Question Type and stored data appear.
-  **Interrupted attempts** prints each Turn the examinee stopped mid-reply with its input verbatim and
-  how long it ran, marked not counted. **Refused attempts** prints
-  each guardrail-refused Turn input verbatim with its Event position and the refusing verdicts (rule,
-  outcome, categories, confidence, layer, reason, screener-unavailable marker), flagged as not counted
-  toward the Attempt. Overview is the default; a section is
-  deep-linkable (`#scoring`), follows browser back/forward, and is a proper ARIA tab set with a
-  roving tab index and Left/Right/Home/End keyboard operation. Only the active section is mounted.
+  **Overview · Scoring · Transcript · Deliverable · Interrupted attempts · Session details**, and only the
+  sections that apply to the Question Type and stored data appear. **Interrupted attempts** prints each
+  Turn the examinee stopped mid-reply with its input verbatim and how long it ran, marked not counted.
+  Overview is the default; a section is deep-linkable (`#scoring`), follows browser back/forward, and is a
+  proper ARIA tab set with a roving tab index and Left/Right/Home/End keyboard operation. Only the active
+  section is mounted.
 - **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
   band, model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
-  Turn, Session-token (used against the Session token limit) and guardrail counts. An unscored record
-  explains itself here.
+  Turn and Session-token (used against the Session token limit) counts. An unscored record explains
+  itself here.
 - **Scoring** explains the result rather than printing numbers; for an Open-Ended Attempt it also holds the
   Agent Under Test output that was scored. It opens with the weighted total, the
   computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
@@ -409,12 +409,21 @@ fabricates one.
   evidence (a Turn-anchored verbatim quote for Conversation fields; a Submission quote or counted-items
   note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
   from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score,
-  weight or band, and no Scoring section is offered.
-- **Transcript** holds the Conversation active path with per-Turn tokens/latency/model, tool-call and
-  Artifact evidence; **Deliverable** holds the Submission with signed download links; **Checks** holds the
-  guardrail verdicts as a flat table with Allowed/Warned/Blocked words; **Session details** holds the
-  frozen provenance (Question/Function/examinee/Session, Harness Profile version, config and material
-  hashes, provider model, Attempt id/status/policy, start/finish, and the Materials seen).
+  weight or band, and no Scoring section is offered. The calibration/judge footer is not printed here; the
+  shared `ScoreSummary` keeps it for the examinee's result view, where it belongs.
+- **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn Artifacts.
+  Guardrail facts are read **inline where they happened**, in the Session Event order: one notice per
+  recorded **warn** or **block** verdict carrying the outcome word, the shared human-readable rule or
+  screening-category copy, the reason, the source label where recorded and the screening-unavailable
+  marker for a classifier outage. Cap alerts (Session token warning/exhaustion, reply-length block,
+  Tool-step-limit block) are ordinary guardrail verdicts and appear the same way. Allow verdicts are never
+  rendered. A guardrail-refused Turn input appears verbatim in the Transcript with **Not counted toward
+  the Attempt** and one grouped violation notice beneath it, never as a Turn. Tool calls and Skill
+  invocations stay recorded in the Event log and the frozen evidence but are not rendered, and there is
+  no separate guardrail-verdict table. **Deliverable** holds the Submission with signed download links
+  (its explanatory subtitle is retired); **Session details** holds the frozen provenance
+  (Question/Function/examinee/Session, Harness Profile version, config and material hashes, provider
+  model, Attempt id/status/policy, start/finish, and the Materials seen).
 - A Preview Session reuses the same plate, flagged once; when its pinned instrument has rubric fields it is
   judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
   an Attempt.

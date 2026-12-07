@@ -7,7 +7,8 @@ import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 import { PageHeader, Stamp, TypeMark, BandStamp } from "@/components/ui";
 import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
-import { getSessionAccess, getSessionEvidence } from "@/lib/engine";
+import { getSessionAccess, getSessionEvidence, getSessionEvents } from "@/lib/engine";
+import { turnEventSeqsFromEvents } from "@/lib/evidence-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
 import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
@@ -93,7 +94,13 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
     );
   }
 
-  const evidence = await getSessionEvidence(identity.organizationId, sessionId);
+  const [evidence, events] = await Promise.all([
+    getSessionEvidence(identity.organizationId, sessionId),
+    getSessionEvents(identity.organizationId, sessionId),
+  ]);
+  // The frozen evidence keeps each Turn's ordinal but not its prompt Event
+  // sequence; the Event log anchors guardrail notices to the moment they happened.
+  const turnEventSeqs = turnEventSeqsFromEvents(events);
   const artifactUrls = artifactUrlsFor(identity.organizationId, evidence.artifacts);
   const assetUrls = assetUrlsFor(identity.organizationId, evidence.materialAssets);
   const backHref = admin ? `/admin/questions/${evidence.questionKey}/evidence` : homeHref;
@@ -126,7 +133,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
             <>
               <TypeMark type={evidence.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
-              {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
+              {evidence.preview ? <Stamp tone="pending">Preview, not an Attempt</Stamp> : null}
               {evidence.result?.band ? <BandStamp band={evidence.result.band} /> : null}
               {evidence.questionType === "conversation" ? (
                 evidence.result ? (
@@ -148,14 +155,13 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
           }
         />
 
-        <EvidencePlate evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />
+        <EvidencePlate
+          evidence={evidence}
+          artifactUrls={artifactUrls}
+          assetUrls={assetUrls}
+          turnEventSeqs={turnEventSeqs}
+        />
       </main>
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Read-only evidence · scores are never recalculated here</span>
-          <span>Preview Sessions are never Attempts and never enter analytics</span>
-        </div>
-      </footer>
     </div>
   );
 }

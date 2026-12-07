@@ -97,7 +97,14 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
 }
 
 /** The weighted total, its computation, each dimension's points, and the next band. */
-export function ScoreSummary({ result }: { result: EvaluationResult }) {
+export function ScoreSummary({
+  result,
+  omitJudgeFooter = false,
+}: {
+  result: EvaluationResult;
+  /** A record that already carries its own provenance can drop the judge/calibration footer. */
+  omitJudgeFooter?: boolean;
+}) {
   const explanation = explainScore(result);
   const judged = [...result.fieldResults, ...result.promptFieldResults];
   const notElicited = judged.filter((field) => field.elicited === false).length;
@@ -182,7 +189,7 @@ export function ScoreSummary({ result }: { result: EvaluationResult }) {
           </p>
         ) : null}
       </div>
-      {judge ? (
+      {judge && !omitJudgeFooter ? (
         <div className="plate-foot">
           <p className="text-[12px] leading-relaxed text-faint">
             Judged by {judge.modelId} · protocol v{judge.protocolVersion} · {judge.passes} pass

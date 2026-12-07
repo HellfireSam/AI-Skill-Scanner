@@ -547,6 +547,25 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Evidence" }).click();
       await expect(admin).toHaveURL(new RegExp(`/evidence/${employeeSessionId}$`));
+      // #141: the plate stops reading like debug output — no Overview guardrail
+      // count, no Session-tokens hint, no separate Checks/Refused attempts sections,
+      // no closing read-only restatement and no footer that repeats it.
+      await expect(admin.getByText("Guardrail verdicts")).toHaveCount(0);
+      await expect(admin.getByText("every Turn, including displaced branches")).toHaveCount(0);
+      await expect(admin.getByRole("tab", { name: "Checks" })).toHaveCount(0);
+      await expect(admin.getByRole("tab", { name: "Refused attempts" })).toHaveCount(0);
+      await expect(admin.getByText("Read-only evidence")).toHaveCount(0);
+      await expect(admin.getByText("Preview Sessions are never Attempts and never enter analytics")).toHaveCount(0);
+      // The Transcript hides the Tool-call and Skill-invocation debug rows (the data
+      // stays recorded) and never renders the routine Allowed verdicts. Turn
+      // Artifacts remain.
+      await admin.getByRole("tab", { name: "Transcript" }).click();
+      await expect(admin.getByText("Tool calls")).toHaveCount(0);
+      await expect(admin.getByText("Skill invocations")).toHaveCount(0);
+      await expect(admin.getByText("Allowed", { exact: true })).toHaveCount(0);
+      // The Deliverable subtitle is retired; the section title carries the meaning.
+      await admin.getByRole("tab", { name: "Deliverable" }).click();
+      await expect(admin.getByText("The Submission stored at finish")).toHaveCount(0);
       // Provenance and frozen configuration live in the Session details section;
       // the page header owns Session state and the Preview disclosure.
       await admin.getByRole("tab", { name: "Session details" }).click();
@@ -559,6 +578,23 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+    });
+
+    await test.step("a seeded Attempt reads its guardrail warning inline in the Transcript", async () => {
+      // #141: the seeded pre-instrument Attempts carry a recorded duplicate-Submission
+      // advisory warning. The oldest row is a seeded Attempt; the warning reads inline
+      // in the Transcript where the record put it, not in a separate Checks table, and
+      // its human-readable rule copy replaces the raw rule token.
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
+      const attemptRows = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
+      await attemptRows.last().getByRole("link", { name: "Evidence" }).click();
+      await expect(admin).toHaveURL(/\/evidence\/\d+$/);
+      await expect(admin.getByRole("tab", { name: "Checks" })).toHaveCount(0);
+      await expect(admin.getByRole("tab", { name: "Refused attempts" })).toHaveCount(0);
+      await admin.getByRole("tab", { name: "Transcript" }).click();
+      await expect(admin.getByText("Warned", { exact: true }).first()).toBeVisible();
+      await expect(admin.getByText("Duplicate submission", { exact: true }).first()).toBeVisible();
+      await expect(admin.getByText("Allowed", { exact: true })).toHaveCount(0);
     });
 
     await test.step("an admin reads file and image Material text from the workbench", async () => {
