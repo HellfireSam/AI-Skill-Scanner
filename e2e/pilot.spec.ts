@@ -113,7 +113,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // #122: three dimensions only — the retired time dimensions never render.
       await expect(admin.getByText("Time Spent", { exact: true })).toHaveCount(0);
       await expect(admin.getByText("Execution Time", { exact: true })).toHaveCount(0);
-      await expect(admin.getByText("Token Efficiency", { exact: true }).first()).toBeVisible();
+      await expect(
+        admin.getByText("Token Efficiency", { exact: true }).filter({ visible: true }).first(),
+      ).toBeVisible();
       await expect(admin.getByRole("navigation", { name: "Function scope" })).toBeVisible();
       await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
       // #120: the pilot hides the operator Settings pages; no Settings trigger
