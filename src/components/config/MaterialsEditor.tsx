@@ -210,25 +210,34 @@ export function MaterialsEditor({
                   </span>
                 )}
                 <input
-                  className="input h-8 min-w-0 flex-1 text-[12.5px]"
+                  className="input h-8 min-w-0 w-full text-[12.5px] sm:w-auto sm:flex-1"
                   aria-label={`Material item ${index + 1} title`}
                   value={item.title}
                   onChange={(event) => update(index, { title: event.target.value })}
                 />
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => move(index, -1)} disabled={index === 0}>
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => move(index, 1)}
-                  disabled={index === items.length - 1}
-                >
-                  ↓
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(index)}>
-                  Remove
-                </button>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Move Material item ${index + 1} up`}
+                    onClick={() => move(index, -1)}
+                    disabled={index === 0}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Move Material item ${index + 1} down`}
+                    onClick={() => move(index, 1)}
+                    disabled={index === items.length - 1}
+                  >
+                    ↓
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(index)}>
+                    Remove
+                  </button>
+                </div>
               </div>
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
@@ -250,12 +259,15 @@ export function MaterialsEditor({
                       </button>
                     </div>
                     {textPreview[item.id] ? (
-                      <div className="border border-rule bg-paper px-2.5 pb-2 pt-1">
-                        {/* The examinee's own reading plate, so what the Admin
-                            reviews is what the problem screen shows. */}
-                        <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
-                          {item.text && item.text.trim() !== "" ? item.text : "(no text yet)"}
-                        </pre>
+                      <div>
+                        <div className="label">As the examinee reads it</div>
+                        <div className="border border-rule bg-paper px-2.5 pb-2 pt-1">
+                          {/* The examinee's own reading plate, so what the Admin
+                              reviews is what the problem screen shows. */}
+                          <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
+                            {item.text && item.text.trim() !== "" ? item.text : "(no text yet)"}
+                          </pre>
+                        </div>
                       </div>
                     ) : null}
                   </>
@@ -305,6 +317,7 @@ export function MaterialsEditor({
                             </div>
                             {textPreview[item.id] ? (
                               <div className="mt-1 border border-rule bg-paper px-2.5 pb-2 pt-1">
+                                <div className="label">Extracted text the Agent receives</div>
                                 <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
                                   {asset.extractedText && asset.extractedText.trim() !== ""
                                     ? asset.extractedText

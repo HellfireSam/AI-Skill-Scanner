@@ -84,9 +84,7 @@ export function RubricSection({
     return (
       <div key={dimension} className="rubric-group">
         <div className="mb-2 flex items-baseline gap-2">
-          <h3 className="text-[12px] font-bold uppercase tracking-wide text-faint">
-            {fieldDimensionLabel(type, dimension)}
-          </h3>
+          <h3 className="text-[13px] font-bold text-ink">{fieldDimensionLabel(type, dimension)}</h3>
           <span className="rubric-meta">{rows.length}</span>
         </div>
         {rows.length === 0 ? (
@@ -107,10 +105,10 @@ export function RubricSection({
             <div className="table-wrap">
               <table className="data table-stack rubric-table">
                 <colgroup>
-                  <col style={{ width: isConversation ? "46%" : "58%" }} />
-                  <col style={{ width: isConversation ? "17%" : "19%" }} />
-                  <col style={{ width: "9%" }} />
-                  {isConversation ? <col style={{ width: "21%" }} /> : null}
+                  <col style={{ width: isConversation ? "41%" : "58%" }} />
+                  <col style={{ width: isConversation ? "16%" : "19%" }} />
+                  <col style={{ width: "8%" }} />
+                  {isConversation ? <col style={{ width: "28%" }} /> : null}
                   <col style={{ width: "7%" }} />
                 </colgroup>
                 <thead>

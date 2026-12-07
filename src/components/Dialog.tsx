@@ -1,0 +1,102 @@
+"use client";
+
+/**
+ * The shared modal dialog primitive (#131).
+ *
+ * Extracted from the two dialogs that had grown their own copies of the same
+ * behaviour — the default scoring library and the Validation replay log. It owns
+ * the one contract both need: a dimmed backdrop, a flat hairline panel, focus
+ * moving inside on open, Tab contained, Escape / backdrop click closing, and the
+ * page scroll locked while it is open. The caller owns the content and returns
+ * focus to its trigger after unmount, exactly as the two callers already do.
+ *
+ * The panel's size and the replay surface's own sections stay with the caller
+ * through `panelClassName`; this primitive draws no content of its own.
+ */
+
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+export function Dialog({
+  ariaLabel,
+  labelledBy,
+  onClose,
+  children,
+  initialFocus,
+  panelClassName = "dialog-panel",
+}: {
+  /** The dialog's accessible name when its title is not already an element. */
+  ariaLabel?: string;
+  /** The id of the heading that labels the dialog, preferred over ariaLabel. */
+  labelledBy?: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** The control to focus on open; defaults to the first focusable in the panel. */
+  initialFocus?: RefObject<HTMLElement | null>;
+  /** Panel-only classes for width or surface variants. */
+  panelClassName?: string;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The caller may pass a fresh onClose each render; keep the mount effect from
+  // re-running (which would steal focus on every keystroke in an open dialog).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const target =
+      initialFocus?.current ??
+      panel.querySelector<HTMLElement>(FOCUSABLE);
+    target?.focus();
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(panel!.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (element) => element.offsetParent !== null,
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    panel.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      panel.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [initialFocus]);
+
+  return (
+    <div
+      className="dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={panelClassName}
+        role="dialog"
+        aria-modal="true"
+        {...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": ariaLabel })}
+        ref={panelRef}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

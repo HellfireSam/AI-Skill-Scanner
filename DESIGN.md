@@ -119,13 +119,17 @@ components:
   focus:
     outline: "2px solid {colors.ink}"
     outlineOffset: "2px"
+  dialog:
+    backgroundColor: "{colors.white}"
+    rounded: "{rounded.every-surface}"
 ---
 
 # Prompting Fluency — design record
 
-**Status:** the built world (spec #63, Waves 1–2). This document describes what ships in
-`src/app/globals.css` and `tailwind.config.ts`; where prose and code disagree, the code is normative and
-this file is the bug.
+**Status:** the built world, refreshed for the config design wave (spec #63 Waves 1–2, then the #114/#124
+design direction and the #131 Impeccable pass). This document describes what ships in
+`src/app/globals.css`, `tailwind.config.ts` and `src/components/ui.tsx`; where prose and code disagree, the
+code is normative and this file is the bug.
 
 ## 1. The world
 
@@ -134,12 +138,20 @@ Kong–corresponding visual system without PwC trademarks. The direction is **pi
 ground, charcoal type, a serif display voice, flat hairline surfaces, generous white space, and one
 orange used sparingly enough to stay meaningful.
 
+**Creative North Star: "The Measured Instrument."** Everything on the screen should read as something a
+firm would put its name to and an examiner would trust: quiet, exact, and legible from a metre away in a
+screen-shared demo. The interface never performs; the measurement is the performance. That is why the
+palette is almost monochrome, why every number is tabular, why state is a word plus a small square, and
+why the one warm colour is rationed to four jobs.
+
 It replaces the retired "Evidence Plate" world — mono annotation labels, numbered figure/table
 references, uppercase micro-caps, hairline box-everything and square data plates. That world read as a
 bespoke measuring instrument; it was unfamiliar, over-annotated and hard to scan in a screen-shared
 demo. Nothing from it survives as a visual instruction. The evidence it carried is preserved, in plainer
 clothes: provenance sits in one **Session details** disclosure per evidence surface, and the words carry
-the meaning the annotations used to.
+the meaning the annotations used to. On the chat surface the Session details popover keeps only the
+operational facts — Model, Session token limit, tokens used, Started — while the Evidence Plate keeps its
+audit provenance rows (configuration version, hashes, Harness Profile, provider model).
 
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
 scale, geometry and component patterns, captured from served CSS and computed styles). Only the general
@@ -177,6 +189,10 @@ chart-only signal, and never decoration.
   28px, conversation session title 21px, markdown `h3` 22px. Serif display is for display only.
 - UI and body: **Arimo** (Arial-metric sans). `h3` 20px/700, body 16px/1.7, small 14px, micro 13px,
   buttons 16px/700.
+- The shipped size steps are 44 / 34 / 28 / 24 / 22 / 21 / 20 / 16 / 15 / 14 / 13 / 12 / 11.5 px. The
+  11.5–13px steps are the metadata and helper range (never interactive control text), the 10px end is only
+  for non-interactive legal smallprint, and nothing functional goes below 11px. The frontmatter lists the
+  named roles; these are the literal steps the built surfaces use.
 - **No uppercase, no letter-spacing, no text-transform anywhere** in interface copy. Labels are sentence
   case and bold, not caps.
 - Numbers are tabular wherever they are compared in a column (`num`/`tnum` classes).
@@ -202,6 +218,10 @@ a quiet serif "Prompting Fluency" with the authored chevron mark.
 - Content container 1280px; prose measures cap around 68–78ch.
 - Focus is a 2px black outline with 2px offset. The composer focus is a double black hairline. Selection
   uses the warm orange tint.
+- **Motion is one grammar, not decoration**: `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` with 150ms for
+  border/colour state changes, 200ms for chevrons and short fades, and no entrance animation on content.
+  Nothing bounces, nothing floats, nothing loops. The only authored moment is the in-progress Turn state
+  (a measured pulse) and the streamed reply arriving in place.
 - `prefers-reduced-motion: reduce` collapses every animation and transition and disables smooth scroll.
 
 ## 3. Icons
@@ -253,8 +273,9 @@ Everything else is **plain text**: question type, counts, programme versions, mo
 identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login states.
 `Archived` is normalised to the pending tone wherever it appears.
 The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
-workbench, and provenance goes into a **details disclosure** (Session details on the chat and evidence
-surfaces; Configuration provenance on the workbench).
+workbench, and provenance goes into a **details disclosure**: Session details on the chat surface (its
+operational facts only) and on the Evidence Plate (its audit provenance), while the Config View no longer
+surfaces a provenance aside at all.
 
 The enum→copy mapping is centralised in `src/lib/vocabulary.ts` and is the only source of interface
 words for stored values: Session `active|finished|expired|abandoned` → In progress / Finished / Expired /
@@ -287,6 +308,23 @@ Archived marker wherever it appears.
   A chevron-right marks a row action that navigates.
 - **Disclosures**: native `details`/`summary` with a chevron that rotates, no default triangle, one
   boundary. Used for provenance, history, worked examples, advanced limits.
+- **Dialog** (`src/components/Dialog.tsx`): the one modal primitive, extracted in the #131 pass. A dimmed
+  ink backdrop and a flat white panel with a 2px black top rule; 820px default and a 1180px wide variant for
+  the replay log. On open focus moves inside, Tab is contained, Escape and a backdrop click close it, the
+  page scroll locks, and the calling surface returns focus to its trigger. Content sits under a
+  serif title and a one-line metadata subline; the close action is a secondary button, never an icon-only X.
+- **Quiet setting cards** (Guardrails): a full 1px border around a set of controls, a checkbox row for the
+  setting's name, then only its controls. No prose description, no on/off stamp, no shadow — the settings
+  are read, not explained.
+- **Grouped record table** (Rubric Fields): one flat table per group under a sentence-case bold group
+  heading with a count; the summary row carries label, Scoring type, weight and plain-word source, and the
+  full editor opens under it.
+- **Read-it-inline action** (Materials): a secondary button that toggles the item's text open beneath its
+  row — `View text` for authored text, `Preview text` for extracted file text — presented as the examinee
+  reads it; an image says it has no text.
+- **Replay log**: the wide dialog's transcript uses hairline-separated rows with a sentence-case bold role
+  label (Examinee · Turn n / Agent / Examinee · Declared Submission), Agent entries through the sanitising
+  markdown renderer, then the dimension table, field evidence and judge footer.
 
 ## 7. Admin surfaces
 
@@ -295,8 +333,8 @@ Archived marker wherever it appears.
 
 - **Dashboard**: serif page title, lede and actions; an orange rule; one flat summary band whose values
   carry units and n; a measured per-Function bar chart with 60/80 cut-lines **beside** the readiness gate;
-  then the flat record tables, the dimension profile and the five-dimension model. No KPI cards, no hero
-  metric row.
+  then the flat record tables, the dimension profile and the three-dimension model (Output Scoring,
+  Prompt Scoring, Token Efficiency — ADR-0041). No KPI cards, no hero metric row.
 - **Question log**: flat table of Questions by Function with composable **Function**, **Question Type** and
   **Keyword** filters (keyword searches title and Question key), readiness as a marked word with its reason,
   attempts/average as plain numbers, and a neutral Archived marker. The filter state lives in the query string:
@@ -307,25 +345,29 @@ Archived marker wherever it appears.
   plain text — Active / Invited / Not set up — with a marker only on exceptions. The tab and page title are
   People; `/admin/employees` permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: four task tabs — **Question, Scoring, Agent, Validation** — under one
-  save bar, with the execution certificate in a fixed aside. Every section opens with exactly one
-  **one-line section head** — a single 2px rule, the title, one inline helper sentence, then the controls —
-  identical on the Question, Agent and Validation tabs and the Scoring tab's weights, Rubric Fields and
-  answer key; the former group headings, the duplicated "Budgets"/"Limits" labels and the titleless rule
-  above the tab footer are retired. Dimension
-  weights are a horizontal **allocation ruler**: drag a boundary to trade weight only between its two
-  adjacent applicable Dimensions, adjust the focused boundary from the keyboard, and read the exact
-  percentages from the labelled chips beside a sum status and a defaults reset; typed weight inputs are
-  retired. Rubric Fields are a **dense table filtered by Output/Prompt view**, and every row expands to
-  the full per-field editor — label, judge instruction, Dimension, Kind, target, weight, Elicitation,
-  source reference and the immutable key. **Browse defaults** opens the pinned documented instrument,
-  grouped by the 4D indicators its source references cite, and adds the chosen fields with their authored
-  wording and provenance; the New Question form reuses the same one-line head and weight ruler. Version,
-  readiness reason, model and certificate state appear once each; provenance and history live in one
-  **Configuration provenance** disclosure. Permanent education prose is helper copy; warnings are
-  reserved for actions that need one; destructive actions stay in the archive/delete zone; action errors
-  stay beside their action. The **Screening** section carries the opt-in to judge off-task use of the
-  Agent, and shows the derived task statement the classifier judges against read-only, so "on-task" is
-  inspectable rather than hidden.
+  save bar, with the Validation rail fixed in the aside. Every section opens with exactly one **one-line
+  section head**: a single 2px rule, the title, then the controls — identical on every tab; the former
+  group headings and duplicated "Budgets"/"Limits" blocks are retired. The **Question** tab carries
+  Question design, Materials, Capabilities, Guardrails and Attempt policy. Materials are an ordered list of
+  text and file items, each with plain-language Disclosure checkboxes (**Shown on problem screen**,
+  **Downloadable**, **Sent to the Agent**) and a **View text** / **Preview text** action; an image states it
+  has no text. Guardrails are two quiet cards — **Prompt injection** and **Task relevance** — each a
+  checkbox row plus only its controls, one shared **Classification model**, and the authored **What counts
+  as on-task for this Question** statement with **Reset to the derived default** (ADR-0042 addendum).
+  Attempt policy is a typed non-negative maximum with an explicit **Unlimited attempts** option. The
+  **Scoring** tab carries the dimension weight ruler (Output, Prompt, Token Efficiency) and Rubric Fields
+  grouped by **Deliverable** and **Conversation** with a count; the collapsed row shows label, **Scoring
+  type**, weight and plain-word source, and the expanded editor shows label, judge instruction, dimension,
+  Scoring type, target for count types only, weight, **Applies to** and the exact raw source reference
+  (**Browse defaults** opens the pinned instrument, grouped by 4D indicator). The **Agent** tab holds
+  Agent configuration, Session limits and Limits (one authored Session token limit, no Turn cap). The
+  **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
+  **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation
+  rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
+  replay log** button. Version, readiness reason and certificate state appear once each; the provenance
+  aside, its History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;
+  warnings are reserved for actions that need one; destructive actions stay in the archive/delete zone;
+  action errors stay beside their action.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
@@ -458,8 +500,14 @@ fabricated score.
 - `prefers-reduced-motion` is honoured globally.
 - No page scrolls horizontally. Tables stack into labelled rows on narrow screens; the chat rail becomes a
   sheet; long markdown tables scroll within their own message.
-- Contrast: body and muted text clear WCAG AA on white and on the grey band; faint is for the smallest
-  metadata only; orange is used as a fill with black text, and as a 2px rule, not as body text.
+- Contrast, measured: body `#2D2D2D` 13.8:1 on white and 12.8:1 on the band; muted `#4C5056` 8.1:1 /
+  7.6:1; faint `#6B7280` 4.8:1 / 4.5:1 (small metadata only); primary orange as a fill carries a black
+  label (6.4:1) and is never body text. Error text uses the darker `--error-text` on the surfaces that
+  print it.
+- The Impeccable pass checked the primitives mechanically: every table has a proper head, every visible
+  control has an accessible name or label, and the focus ring is `2px solid #000` at `2px` offset on the
+  first stop of every surface. Dialog semantics (`role="dialog"`, `aria-modal`, labelled, focus moved in
+  and contained, Escape/backdrop close, focus returned) are exercised by the Playwright journey.
 
 ## 12. Copy
 

@@ -1,465 +1,386 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T08:26:07Z",
+  "generatedAt": "2026-12-07T14:18:36Z",
   "title": "Design System: Prompting Fluency",
   "extensions": {
     "colorMeta": {
-      "paper": {
+      "white": {
         "role": "neutral",
-        "displayName": "Cool Paper",
-        "canonical": "#f2f4f1",
+        "displayName": "White Ground",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#0d0d0c",
-          "#282928",
-          "#474846",
-          "#686967",
-          "#8b8d8a",
-          "#b0b1af",
-          "#d0d1d0",
-          "#eeefed"
+          "#141414",
+          "#333333",
+          "#525252",
+          "#757575",
+          "#999999",
+          "#bdbdbd",
+          "#dedede",
+          "#f5f5f5"
         ]
       },
-      "plate": {
+      "band": {
         "role": "neutral",
-        "displayName": "Plate White",
-        "canonical": "#fbfcfa",
+        "displayName": "Cool Band",
+        "canonical": "#f5f7f8",
         "tonalRamp": [
-          "#0d0d0d",
-          "#282928",
-          "#474846",
-          "#686967",
-          "#8c8c8b",
-          "#b1b1b0",
-          "#d0d1d0",
-          "#eeeeee"
-        ]
-      },
-      "panel": {
-        "role": "neutral",
-        "displayName": "Panel Grey",
-        "canonical": "#edf0ec",
-        "tonalRamp": [
-          "#0d0e0c",
-          "#282927",
-          "#464846",
-          "#676a66",
-          "#8a8d8a",
-          "#b0b2af",
-          "#d0d1cf",
-          "#edefed"
-        ]
-      },
-      "panel-strong": {
-        "role": "neutral",
-        "displayName": "Recessed Panel Band",
-        "canonical": "#e4e9e3",
-        "tonalRamp": [
-          "#0c0e0c",
-          "#272a26",
-          "#454945",
-          "#666a65",
-          "#898d89",
-          "#afb2ae",
-          "#cfd2cf",
-          "#edefec"
-        ]
-      },
-      "zebra": {
-        "role": "neutral",
-        "displayName": "Band Tint",
-        "canonical": "#f5f7f3",
-        "tonalRamp": [
-          "#0d0e0c",
-          "#282927",
-          "#474845",
-          "#686a66",
-          "#8b8d89",
-          "#b0b1af",
-          "#d0d1cf",
-          "#eeefed"
-        ]
-      },
-      "sunk": {
-        "role": "neutral",
-        "displayName": "Recessed Grey",
-        "canonical": "#e9ece8",
-        "tonalRamp": [
-          "#0d0e0c",
-          "#282927",
-          "#464846",
-          "#676a66",
-          "#8b8d8a",
-          "#b0b2af",
-          "#d0d1cf",
-          "#eeefed"
+          "#111517",
+          "#2b363b",
+          "#44565f",
+          "#617c8a",
+          "#889faa",
+          "#b2c0c7",
+          "#d9e0e3",
+          "#f3f5f6"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Graphite Ink",
-        "canonical": "#15191a",
+        "displayName": "Ink",
+        "canonical": "#000000",
         "tonalRamp": [
-          "#0c0e0e",
-          "#26292a",
-          "#444849",
-          "#656a6b",
-          "#898d8e",
-          "#aeb2b3",
-          "#ced1d2",
-          "#edefef"
+          "#141414",
+          "#333333",
+          "#525252",
+          "#757575",
+          "#999999",
+          "#bdbdbd",
+          "#dedede",
+          "#f5f5f5"
         ]
       },
-      "graphite": {
+      "text": {
         "role": "neutral",
-        "displayName": "Soft Graphite",
-        "canonical": "#333b39",
+        "displayName": "Body Charcoal",
+        "canonical": "#2d2d2d",
         "tonalRamp": [
-          "#0a0e0d",
-          "#252a29",
-          "#424948",
-          "#636b69",
-          "#868e8c",
-          "#acb3b1",
-          "#cdd2d1",
-          "#ebefee"
+          "#141414",
+          "#333333",
+          "#525252",
+          "#757575",
+          "#999999",
+          "#bdbdbd",
+          "#dedede",
+          "#f5f5f5"
         ]
       },
       "muted": {
         "role": "neutral",
-        "displayName": "Muted Slate",
-        "canonical": "#59635f",
+        "displayName": "Muted Copy",
+        "canonical": "#4c5056",
         "tonalRamp": [
-          "#0a0e0d",
-          "#242b28",
-          "#424a47",
-          "#626c68",
-          "#868e8b",
-          "#acb3b0",
-          "#ccd3d0",
-          "#ebf0ee"
+          "#131415",
+          "#303236",
+          "#4d5156",
+          "#6e747c",
+          "#93989f",
+          "#b9bcc0",
+          "#dcdde0",
+          "#f4f5f5"
         ]
       },
       "faint": {
         "role": "neutral",
-        "displayName": "Faint Slate",
-        "canonical": "#5d6762",
+        "displayName": "Faint Metadata",
+        "canonical": "#6b7280",
         "tonalRamp": [
-          "#0a0e0c",
-          "#232b27",
-          "#424a46",
-          "#626c67",
-          "#858f8a",
-          "#acb3af",
-          "#cdd3d0",
-          "#ebf0ed"
+          "#131416",
+          "#2f3237",
+          "#4b4f58",
+          "#6b7280",
+          "#9096a2",
+          "#b7bbc2",
+          "#dbdde0",
+          "#f4f5f6"
         ]
       },
-      "rule": {
+      "hairline": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#c9d0cb",
+        "canonical": "#dfe3e6",
         "tonalRamp": [
-          "#0b0e0c",
-          "#262a27",
-          "#444946",
-          "#656b66",
-          "#888e8a",
-          "#aeb2af",
-          "#ced2cf",
-          "#ecefed"
+          "#121517",
+          "#2d3439",
+          "#48535b",
+          "#677784",
+          "#8d9ba5",
+          "#b5bec4",
+          "#dadee1",
+          "#f4f5f6"
         ]
       },
-      "rule-strong": {
+      "hairline-strong": {
         "role": "neutral",
-        "displayName": "Hairline Strong",
-        "canonical": "#98a29c",
+        "displayName": "Field Hairline",
+        "canonical": "#cbd1d6",
         "tonalRamp": [
-          "#0a0e0c",
-          "#252a27",
-          "#424a45",
-          "#626c66",
-          "#868e8a",
-          "#acb3af",
-          "#cdd3cf",
-          "#ebf0ed"
+          "#121516",
+          "#2e3338",
+          "#49525b",
+          "#687783",
+          "#8d9aa5",
+          "#b6bdc4",
+          "#dadee1",
+          "#f4f5f6"
         ]
       },
-      "measure": {
+      "orange": {
         "role": "primary",
-        "displayName": "Measurement Blue",
-        "canonical": "#1f4e79",
+        "displayName": "Signal Orange",
+        "canonical": "#fd5108",
         "tonalRamp": [
-          "#000e1f",
-          "#0a2a47",
-          "#234a70",
-          "#3f6c98",
-          "#6990b7",
-          "#94b5d6",
-          "#bad4ef",
-          "#e2f0ff"
+          "#260d03",
+          "#602106",
+          "#9d3306",
+          "#e74704",
+          "#fa7238",
+          "#f8a581",
+          "#fad2c1",
+          "#fdf1ec"
         ]
       },
-      "measure-deep": {
+      "orange-deep": {
         "role": "primary",
-        "displayName": "Deep Instrument Blue",
-        "canonical": "#143a5c",
+        "displayName": "Deep Orange",
+        "canonical": "#c52b09",
         "tonalRamp": [
-          "#010e1e",
-          "#112b42",
-          "#2a4a69",
-          "#476c91",
-          "#6f90b0",
-          "#99b4d0",
-          "#bed4ea",
-          "#e2f0ff"
+          "#240a05",
+          "#5d1809",
+          "#97250c",
+          "#df320c",
+          "#f3603f",
+          "#f49985",
+          "#f8cdc4",
+          "#fdf0ed"
         ]
       },
-      "measure-tint": {
+      "orange-tint": {
         "role": "primary",
-        "displayName": "Instrument Wash",
-        "canonical": "#e4edf2",
+        "displayName": "Warm Tint",
+        "canonical": "#ffe8d4",
         "tonalRamp": [
-          "#0a0e10",
-          "#252a2c",
-          "#42494c",
-          "#636a6e",
-          "#878d91",
-          "#acb2b5",
-          "#cdd2d4",
-          "#ebeff1"
+          "#261303",
+          "#613005",
+          "#9e4c05",
+          "#e96d02",
+          "#fb9237",
+          "#f9b880",
+          "#fbdcc1",
+          "#fdf4ec"
         ]
       },
-      "signal": {
-        "role": "secondary",
-        "displayName": "Signal Red",
-        "canonical": "#b33a28",
+      "orange-wash": {
+        "role": "primary",
+        "displayName": "Warm Wash",
+        "canonical": "#fff5ed",
         "tonalRamp": [
-          "#220100",
-          "#510701",
-          "#831b0d",
-          "#b13b2a",
-          "#d06a58",
-          "#ee9786",
-          "#ffbfb3",
-          "#ffe9e4"
+          "#261203",
+          "#612e05",
+          "#9e4905",
+          "#e96802",
+          "#fb8e37",
+          "#f9b680",
+          "#fbdbc1",
+          "#fdf4ec"
         ]
       },
-      "signal-tint": {
-        "role": "secondary",
-        "displayName": "Signal Wash",
-        "canonical": "#f6e7e2",
-        "tonalRamp": [
-          "#110c0a",
-          "#2f2724",
-          "#504541",
-          "#726662",
-          "#958986",
-          "#b8afab",
-          "#d7cfcc",
-          "#f3edeb"
-        ]
-      },
-      "ready": {
+      "error": {
         "role": "tertiary",
-        "displayName": "Validated Green",
-        "canonical": "#2e6b4a",
+        "displayName": "Error Red",
+        "canonical": "#dc2626",
         "tonalRamp": [
-          "#001207",
-          "#06321d",
-          "#1f5338",
-          "#3c7756",
-          "#68997c",
-          "#94bca3",
-          "#badac6",
-          "#ddf6e6"
+          "#210808",
+          "#541212",
+          "#891a1a",
+          "#c92222",
+          "#e05252",
+          "#e99191",
+          "#f3c9c9",
+          "#fbefef"
         ]
       },
-      "ready-tint": {
+      "error-text": {
         "role": "tertiary",
-        "displayName": "Validated Wash",
-        "canonical": "#e4ede6",
+        "displayName": "Error Ink",
+        "canonical": "#7f1d1d",
         "tonalRamp": [
-          "#0b0e0c",
-          "#252a27",
-          "#434a45",
-          "#646b65",
-          "#878e89",
-          "#adb3ae",
-          "#ced2cf",
-          "#ecefed"
+          "#1f0909",
+          "#501616",
+          "#822222",
+          "#be2d2d",
+          "#d75b5b",
+          "#e39797",
+          "#f0cccc",
+          "#faefef"
+        ]
+      },
+      "error-wash": {
+        "role": "tertiary",
+        "displayName": "Error Wash",
+        "canonical": "#fdecec",
+        "tonalRamp": [
+          "#220606",
+          "#580e0e",
+          "#8f1414",
+          "#d31818",
+          "#e94949",
+          "#ee8c8c",
+          "#f5c6c6",
+          "#fceeee"
+        ]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Ready Green",
+        "canonical": "#059669",
+        "tonalRamp": [
+          "#04251b",
+          "#085e43",
+          "#0a996d",
+          "#09e19e",
+          "#3df5bc",
+          "#84f6d2",
+          "#c3f9e8",
+          "#edfdf8"
+        ]
+      },
+      "success-text": {
+        "role": "secondary",
+        "displayName": "Ready Ink",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "#04251b",
+          "#085e45",
+          "#0a9970",
+          "#09e1a4",
+          "#3df5c1",
+          "#84f6d5",
+          "#c3f9e9",
+          "#edfdf8"
         ]
       },
       "pending": {
-        "role": "tertiary",
-        "displayName": "Pending Ochre",
-        "canonical": "#6e5010",
+        "role": "secondary",
+        "displayName": "Pending Amber",
+        "canonical": "#8a4b00",
         "tonalRamp": [
-          "#150b00",
-          "#372501",
-          "#5c430d",
-          "#82632a",
-          "#a28859",
-          "#c4ae87",
-          "#e1cfaf",
-          "#faedd5"
-        ]
-      },
-      "pending-tint": {
-        "role": "tertiary",
-        "displayName": "Ochre Wash",
-        "canonical": "#f4ecd8",
-        "tonalRamp": [
-          "#100d06",
-          "#2d281d",
-          "#4d4739",
-          "#6f6857",
-          "#928c7d",
-          "#b6b1a4",
-          "#d5d1c6",
-          "#f1eee6"
+          "#261603",
+          "#613705",
+          "#9e5805",
+          "#e97f02",
+          "#fba237",
+          "#f9c280",
+          "#fbe0c1",
+          "#fdf6ec"
         ]
       },
       "series-1": {
-        "role": "tertiary",
-        "displayName": "Series Blue",
-        "canonical": "#1f4e79",
+        "role": "neutral",
+        "displayName": "Chart Charcoal",
+        "canonical": "#2d2d2d",
         "tonalRamp": [
-          "#000e1f",
-          "#0a2a47",
-          "#234a70",
-          "#3f6c98",
-          "#6990b7",
-          "#94b5d6",
-          "#bad4ef",
-          "#e2f0ff"
+          "#141414",
+          "#333333",
+          "#525252",
+          "#757575",
+          "#999999",
+          "#bdbdbd",
+          "#dedede",
+          "#f5f5f5"
         ]
       },
       "series-2": {
-        "role": "tertiary",
-        "displayName": "Series Teal",
-        "canonical": "#1f6b76",
+        "role": "primary",
+        "displayName": "Chart Orange",
+        "canonical": "#fd5108",
         "tonalRamp": [
-          "#000f14",
-          "#00353e",
-          "#085761",
-          "#357d89",
-          "#66a0aa",
-          "#94c0c8",
-          "#bcdbe0",
-          "#e1f2f5"
+          "#260d03",
+          "#602106",
+          "#9d3306",
+          "#e74704",
+          "#fa7238",
+          "#f8a581",
+          "#fad2c1",
+          "#fdf1ec"
         ]
       },
       "series-3": {
-        "role": "tertiary",
-        "displayName": "Series Umber",
-        "canonical": "#7a4e2d",
+        "role": "secondary",
+        "displayName": "Chart Tangerine",
+        "canonical": "#eb8c00",
         "tonalRamp": [
-          "#190800",
-          "#3d210a",
-          "#633e22",
-          "#8a5e3d",
-          "#aa8367",
-          "#cba992",
-          "#e7cbb8",
-          "#ffeadc"
+          "#261803",
+          "#613c05",
+          "#9e6005",
+          "#e98b02",
+          "#fbac37",
+          "#f9c880",
+          "#fbe3c1",
+          "#fdf6ec"
         ]
       },
       "series-4": {
-        "role": "tertiary",
-        "displayName": "Series Graphite",
-        "canonical": "#59635f",
+        "role": "neutral",
+        "displayName": "Chart Grey",
+        "canonical": "#787e8a",
         "tonalRamp": [
-          "#0a0e0d",
-          "#242b28",
-          "#424a47",
-          "#626c68",
-          "#868e8b",
-          "#acb3b0",
-          "#ccd3d0",
-          "#ebf0ee"
+          "#131416",
+          "#303236",
+          "#4c5057",
+          "#6d737e",
+          "#9297a0",
+          "#b8bbc1",
+          "#dcdde0",
+          "#f4f5f5"
         ]
       }
     },
     "typographyMeta": {
-      "figure": {
-        "displayName": "Figure",
-        "purpose": "The single weighted-total value on the measurement certificate: 56px, tabular, unit set beside it in mono."
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and the chat session title only; serif, never UI."
       },
-      "headline": {
-        "displayName": "Headline",
-        "purpose": "Page title, one per page, above the hairline page rule."
+      "section": {
+        "displayName": "Section",
+        "purpose": "Major section headings inside the surface."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Plate and section titles, with a muted 12px subtitle."
-      },
-      "measure": {
-        "displayName": "Measure",
-        "purpose": "A measurement strip's value: tabular 30px with an 11px mono unit, a 22px certificate variant and a note."
+        "purpose": "Bold sans section titles, group headings and field labels."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Table cells and interface copy; 13px ledes capped at 72ch, 13.5px field text."
+        "purpose": "Default interface and reading copy, 65\u201375ch measure."
       },
       "small": {
         "displayName": "Small",
-        "purpose": "Notes, figure captions, reading bullets, hints, secondary cells, rail link labels."
+        "purpose": "Secondary copy, table metadata and helper text."
       },
-      "label": {
-        "displayName": "Label",
-        "purpose": "The 11px functional floor: field labels, table heads, stamps, breadcrumbs, figure references, units, rail numbers."
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "The smallest metadata; never below 12px."
       },
-      "data": {
-        "displayName": "Data",
-        "purpose": "Mono for keys, hashes, model names, manifest paths and evidence blocks."
-      },
-      "control": {
-        "displayName": "Control",
-        "purpose": "Button labels at 13px semibold; 12px on small buttons."
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code blocks and the examinee's submitted prompt only."
       }
     },
-    "shadows": [
-      {
-        "name": "popover",
-        "value": "0 10px 24px rgba(21, 25, 26, 0.14), 0 1px 2px rgba(21, 25, 26, 0.08)",
-        "purpose": "The system's only shadow: reserved for a true overlay layer above the page. No shipped surface currently casts it; plates, tables, stamps, the rail and buttons stay flat."
-      }
-    ],
+    "shadows": [],
     "motion": [
       {
-        "name": "ease-out-expo",
-        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Authored easing for the measurement sweep, the pulse mark and the result fade-in."
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "The one easing curve for every state transition."
       },
       {
-        "name": "duration-state",
+        "name": "state-colour",
         "value": "150ms",
-        "purpose": "Colour-only transition on buttons, nav links, tabs, rail links and fields."
+        "purpose": "Border, background and colour changes on controls."
       },
       {
-        "name": "duration-row",
-        "value": "100ms",
-        "purpose": "Table-row hover wash."
-      },
-      {
-        "name": "duration-mark",
-        "value": "180ms",
-        "purpose": "The one arrival animation: a result fades in 2px down. Declared, not yet wired to a surface."
-      },
-      {
-        "name": "measure-sweep",
-        "value": "measure-sweep 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate",
-        "purpose": "2px blue bar sweeping scaleX 0.04 to 1 from the left while a validation or evaluation is genuinely running."
-      },
-      {
-        "name": "pulse-mark",
-        "value": "pulse-mark 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite",
-        "purpose": "6px square marker breathing between 0.25 and 1 opacity during a live run."
-      },
-      {
-        "name": "reduced-motion",
-        "value": "animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms",
-        "purpose": "Global override under prefers-reduced-motion: reduce; every animation and transition is flattened."
+        "name": "chevron-fade",
+        "value": "200ms",
+        "purpose": "Disclosure chevrons and short fades."
       }
     ],
     "breakpoints": [
@@ -478,10 +399,6 @@
       {
         "name": "xl",
         "value": "1280px"
-      },
-      {
-        "name": "content-max",
-        "value": "1440px"
       }
     ]
   },
@@ -490,271 +407,127 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The page's one strong action; measurement blue fill, 36px tall, 2px radius, hover deepens to deep instrument blue.",
-      "html": "<button class='ds-btn-primary' type='button'>New question</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--measure, #1f4e79); border-radius: 2px; background: var(--measure, #1f4e79); color: #ffffff; font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }\n.ds-btn-primary:hover { background: var(--measure-deep, #143a5c); border-color: var(--measure-deep, #143a5c); }\n.ds-btn-primary:active { background: var(--measure-deep, #143a5c); }\n.ds-btn-primary:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }"
+      "description": "The one orange action per view: save, validate, create, start.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Save &amp; validate</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 22px;border:1px solid transparent;border-radius:0;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;line-height:1;cursor:pointer;background:none;color:var(--ink);transition:background-color 150ms cubic-bezier(0.2,0.7,0.2,1),border-color 150ms cubic-bezier(0.2,0.7,0.2,1),color 150ms cubic-bezier(0.2,0.7,0.2,1)}.ds-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.ds-btn-primary{background:var(--orange);border-color:var(--orange);color:var(--ink)}.ds-btn-primary:hover{background:var(--ink);border-color:var(--ink);color:var(--white)}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "The second action in a pair: plate fill, ink label, hairline-strong border that darkens to ink on hover.",
-      "html": "<button class='ds-btn-secondary' type='button'>Question log</button>",
-      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--rule-strong, #98a29c); border-radius: 2px; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }\n.ds-btn-secondary:hover { border-color: var(--ink, #15191a); background: var(--paper, #f2f4f1); }\n.ds-btn-secondary:active { background: var(--sunk, #e9ece8); }\n.ds-btn-secondary:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }"
-    },
-    {
-      "name": "Danger Button",
-      "kind": "button",
-      "refersTo": "button-danger",
-      "description": "Destructive action only: plate fill, signal-red label and border, signal wash on hover.",
-      "html": "<button class='ds-btn-danger' type='button'>Remove</button>",
-      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--signal, #b33a28); border-radius: 2px; background: var(--plate, #fbfcfa); color: var(--signal, #b33a28); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 150ms ease; }\n.ds-btn-danger:hover { background: var(--signal-tint, #f6e7e2); }\n.ds-btn-danger:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }"
+      "description": "Every non-primary action: cancel, close, view, run, back.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">View replay log</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 22px;border:1px solid transparent;border-radius:0;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;line-height:1;cursor:pointer;background:none;color:var(--ink);transition:background-color 150ms cubic-bezier(0.2,0.7,0.2,1),border-color 150ms cubic-bezier(0.2,0.7,0.2,1),color 150ms cubic-bezier(0.2,0.7,0.2,1)}.ds-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.ds-btn-secondary{background:transparent;border:2px solid var(--ink);padding:0 20px}.ds-btn-secondary:hover{background:var(--ink);color:var(--white)}"
     },
     {
       "name": "Text Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "The 2px field: plate fill, hairline-strong border, blue border plus 2px wash ring on focus.",
-      "html": "<input class='ds-input' type='text' placeholder='Question title' aria-label='Question title' value='' />",
-      "css": ".ds-input { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--rule-strong, #98a29c); border-radius: 2px; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; line-height: 1.375; caret-color: var(--measure, #1f4e79); transition: border-color 150ms ease, box-shadow 150ms ease; }\n.ds-input::placeholder { color: var(--faint, #5d6762); opacity: 1; }\n.ds-input:hover { border-color: var(--muted, #59635f); }\n.ds-input:focus { border-color: var(--measure, #1f4e79); outline: none; box-shadow: 0 0 0 2px var(--measure-tint, #e4edf2); }\n.ds-input:disabled { background: var(--sunk, #e9ece8); color: var(--faint, #5d6762); cursor: not-allowed; }"
+      "description": "One measured line of authored text; the focus ring is the field's only state change.",
+      "html": "<label class=\"ds-label\" for=\"ds-title\">Title</label><input class=\"ds-input\" id=\"ds-title\" value=\"Northwind renewal client brief\" />",
+      "css": ".ds-label{display:block;margin-bottom:6px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.4;color:var(--ink)}.ds-input{width:100%;height:46px;background:var(--white);border:1px solid var(--line-strong);border-radius:0;padding:11px 14px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:16px;line-height:1.4;color:var(--text);transition:border-color 150ms cubic-bezier(0.2,0.7,0.2,1)}.ds-input:hover{border-color:var(--faint)}.ds-input:focus-visible{outline:none;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}"
     },
     {
-      "name": "Auto-Grow Judge Field",
+      "name": "Select",
       "kind": "input",
-      "refersTo": "input",
-      "description": "The rubric judge instruction: a one-row textarea whose height is re-measured to its content, so the prose is never clipped. 44px minimum, no inner scrollbar, no resize handle.",
-      "html": "<div class='ds-field'>\n  <label class='ds-field-label' for='ds-judge'>Judge instruction</label>\n  <textarea class='ds-field-auto' id='ds-judge' rows='3'>Count the distinct, real discrepancies the agent reports between the AI summary and the invoice line items.</textarea>\n</div>",
-      "css": ".ds-field { font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-field-label { display: block; margin-bottom: 6px; color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.3; letter-spacing: 0.09em; text-transform: uppercase; }\n.ds-field-auto { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border: 1px solid var(--rule-strong, #98a29c); border-radius: 2px; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; line-height: 1.625; resize: none; overflow: hidden; caret-color: var(--measure, #1f4e79); transition: border-color 150ms ease, box-shadow 150ms ease; }\n.ds-field-auto:hover { border-color: var(--muted, #59635f); }\n.ds-field-auto:focus { border-color: var(--measure, #1f4e79); outline: none; box-shadow: 0 0 0 2px var(--measure-tint, #e4edf2); }"
+      "refersTo": "select",
+      "description": "A known set of choices, never free text; the chevron is drawn, not a system arrow.",
+      "html": "<label class=\"ds-label\" for=\"ds-type\">Question type</label><select class=\"ds-input ds-select\" id=\"ds-type\"><option>Conversation</option><option>Open-ended prompt</option><option>Multiple choice</option></select>",
+      "css": ".ds-label{display:block;margin-bottom:6px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:var(--ink)}.ds-select{width:100%;height:46px;background:var(--white);border:1px solid var(--line-strong);border-radius:0;padding:0 40px 0 14px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:16px;color:var(--text);cursor:pointer;appearance:none;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%232d2d2d' stroke-width='1.6'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right 14px center;transition:border-color 150ms cubic-bezier(0.2,0.7,0.2,1)}.ds-select:hover{border-color:var(--faint)}.ds-select:focus-visible{outline:none;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}"
     },
     {
-      "name": "Data Plate",
-      "kind": "card",
-      "refersTo": "plate",
-      "description": "The ordinary plate: the bright working surface, flush to its column, hairline-bordered, square, with a figure head, evidence body and caption foot. Middle rank between the focal plate and the panel; never a shadowed card.",
-      "html": "<div class='ds-plate'>\n  <div class='ds-plate-head'>\n    <div>\n      <span class='ds-figure-ref'>FIG. 01</span>\n      <h3 class='ds-plate-title'>Weighted total, by function</h3>\n      <p class='ds-plate-sub'>Attempts bucketed by weighted total in 20-point bands. Band limits are drawn at 60 and 80.</p>\n    </div>\n    <div class='ds-legend'>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-1, #1f4e79)'></span>Sales</span>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-2, #1f6b76)'></span>Finance</span>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-3, #7a4e2d)'></span>IT</span>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-4, #59635f)'></span>Operations</span>\n    </div>\n  </div>\n  <div class='ds-plate-body'>\n    <div class='ds-bandbar' aria-hidden='true'>\n      <span style='width: 21%; background: var(--pending, #6e5010)'></span>\n      <span style='width: 34%; background: var(--measure, #1f4e79)'></span>\n      <span style='width: 45%; background: var(--ready, #2e6b4a)'></span>\n    </div>\n  </div>\n  <div class='ds-plate-foot'>n = 58 attempts &middot; 4 functions &middot; band limits 60 / 80</div>\n</div>",
-      "css": ".ds-plate { border: 1px solid var(--rule, #c9d0cb); border-radius: 0; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-plate-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border-bottom: 1px solid var(--rule, #c9d0cb); }\n.ds-figure-ref { display: block; margin-bottom: 4px; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }\n.ds-plate-title { margin: 0; color: var(--ink, #15191a); font-size: 17px; font-weight: 600; line-height: 1.375; letter-spacing: -0.01em; }\n.ds-plate-sub { margin: 4px 0 0; max-width: 70ch; color: var(--muted, #59635f); font-size: 12px; line-height: 1.625; }\n.ds-plate-body { padding: 16px; }\n.ds-bandbar { display: flex; height: 8px; border: 1px solid var(--rule, #c9d0cb); background: var(--paper, #f2f4f1); }\n.ds-bandbar span { display: block; height: 100%; }\n.ds-plate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--rule, #c9d0cb); color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.625; }\n.ds-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }\n.ds-legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; }\n.ds-swatch { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto; }"
-    },
-    {
-      "name": "Focal Plate",
-      "kind": "card",
-      "refersTo": "plate-focus",
-      "description": "The page's one focal surface: plate-white body, hairline-strong edge, head band on paper. Carries the page's claim or the act that settles it; never two in a zone.",
-      "html": "<div class='ds-focus'>\n  <div class='ds-focus-head'>\n    <div>\n      <span class='ds-focus-ref'>RESULT</span>\n      <h3 class='ds-focus-title'>Measurement certificate</h3>\n      <p class='ds-focus-sub'>One attempt, scored across its applicable dimensions. This is a preview run and is not recorded.</p>\n    </div>\n    <span class='ds-focus-stamp'>Preview &middot; not recorded</span>\n  </div>\n  <div class='ds-focus-body'>\n    <div class='ds-focus-value'>78.4<span class='ds-focus-unit'>/ 100</span></div>\n  </div>\n  <div class='ds-focus-foot'>weighted total &middot; band limits 60 / 80 &middot; n = 58 attempts</div>\n</div>",
-      "css": ".ds-focus { border: 1px solid var(--rule-strong, #98a29c); border-radius: 0; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-focus-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border-bottom: 1px solid var(--rule-strong, #98a29c); background: var(--paper, #f2f4f1); }\n.ds-focus-ref { display: block; margin-bottom: 4px; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }\n.ds-focus-title { margin: 0; color: var(--ink, #15191a); font-size: 17px; font-weight: 600; line-height: 1.375; letter-spacing: -0.01em; }\n.ds-focus-sub { margin: 4px 0 0; max-width: 70ch; color: var(--muted, #59635f); font-size: 12px; line-height: 1.625; }\n.ds-focus-stamp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--measure, #1f4e79); padding: 2px 6px; background: var(--measure-tint, #e4edf2); color: var(--measure, #1f4e79); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.07em; line-height: 1.5; text-transform: uppercase; white-space: nowrap; }\n.ds-focus-body { padding: 16px 20px; }\n.ds-focus-value { display: flex; align-items: baseline; gap: 8px; color: var(--ink, #15191a); font-size: 56px; font-weight: 500; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }\n.ds-focus-unit { color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 0; }\n.ds-focus-foot { padding: 12px 16px; border-top: 1px solid var(--rule, #c9d0cb); color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.625; }"
-    },
-    {
-      "name": "Evidence Panel",
-      "kind": "card",
-      "refersTo": "panel",
-      "description": "The supporting surface one tonal step down: panel-grey body with a recessed panel-strong head and foot. Readiness gates, rails, reference notes, appendices.",
-      "html": "<div class='ds-panel'>\n  <div class='ds-panel-head'>\n    <div>\n      <h3 class='ds-panel-title'>Readiness gate</h3>\n      <p class='ds-panel-sub'>A question is takeable only when its pipeline validation passes for the current configuration.</p>\n    </div>\n    <span class='ds-panel-stamp'>3 of 4 ready</span>\n  </div>\n  <div class='ds-panel-body'>\n    <div class='ds-panel-row'><span>Prompt structure</span><span class='ds-panel-meta'>Ready</span></div>\n    <div class='ds-panel-row'><span>Evidence discipline</span><span class='ds-panel-meta'>Not ready</span></div>\n  </div>\n  <div class='ds-panel-foot'><span class='ds-panel-link'>Open the question log</span><span class='ds-panel-meta'>4 active</span></div>\n</div>",
-      "css": ".ds-panel { border: 1px solid var(--rule, #c9d0cb); border-radius: 0; background: var(--panel, #edf0ec); color: var(--graphite, #333b39); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border-bottom: 1px solid var(--rule, #c9d0cb); background: var(--panel-strong, #e4e9e3); }\n.ds-panel-title { margin: 0; color: var(--ink, #15191a); font-size: 17px; font-weight: 600; line-height: 1.375; letter-spacing: -0.01em; }\n.ds-panel-sub { margin: 4px 0 0; max-width: 70ch; color: var(--muted, #59635f); font-size: 12px; line-height: 1.625; }\n.ds-panel-stamp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule-strong, #98a29c); padding: 2px 6px; color: var(--graphite, #333b39); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.07em; line-height: 1.5; text-transform: uppercase; white-space: nowrap; }\n.ds-panel-body { padding: 12px 16px; }\n.ds-panel-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule, #c9d0cb); font-size: 12.5px; line-height: 1.5; }\n.ds-panel-row:last-child { border-bottom: 0; }\n.ds-panel-meta { flex: 0 0 auto; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; }\n.ds-panel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--rule, #c9d0cb); background: var(--panel-strong, #e4e9e3); }\n.ds-panel-link { color: var(--measure, #1f4e79); font-size: 13px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(31, 78, 121, 0.35); text-underline-offset: 3px; }"
-    },
-    {
-      "name": "Status Stamp",
-      "kind": "chip",
-      "refersTo": "stamp-ready",
-      "description": "State is a printed word: 11px mono uppercase in a 1px tinted border, square, with a 6px square status mark for readiness.",
-      "html": "<span class='ds-stamp-ready'><span class='ds-status-square'></span>Ready</span>",
-      "css": ".ds-stamp-ready { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid var(--ready, #2e6b4a); border-radius: 0; background: var(--ready-tint, #e4ede6); color: var(--ready, #2e6b4a); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap; }\n.ds-status-square { display: inline-block; width: 6px; height: 6px; flex: 0 0 auto; background: currentColor; }"
-    },
-    {
-      "name": "Measurement Strip",
-      "kind": "card",
-      "refersTo": "measure-cell",
-      "description": "The refused KPI grid, re-set as instrument readouts: full-width hairline band, 2-up on mobile and 4-up at lg (a 5-up variant covers the certificate's five dimensions, its odd last cell spanning the row).",
-      "html": "<div class='ds-strip'>\n  <div class='ds-strip-cell'>\n    <div class='ds-measure-label'>Attempts analysed</div>\n    <div class='ds-measure-value'>58</div>\n    <div class='ds-measure-note'>seeded employees</div>\n  </div>\n  <div class='ds-strip-cell'>\n    <div class='ds-measure-label'>Average weighted total</div>\n    <div class='ds-measure-value'>75.3<span class='ds-measure-unit'>/ 100</span></div>\n    <div class='ds-measure-note'><span class='ds-band-measure'>Proficient</span></div>\n  </div>\n  <div class='ds-strip-cell'>\n    <div class='ds-measure-label'>Employees assessed</div>\n    <div class='ds-measure-value'>58/66</div>\n    <div class='ds-measure-note'>in scope</div>\n  </div>\n  <div class='ds-strip-cell'>\n    <div class='ds-measure-label'>Ready questions</div>\n    <div class='ds-measure-value'>3/4</div>\n    <div class='ds-measure-note'>pipeline validated</div>\n  </div>\n</div>",
-      "css": ".ds-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule, #c9d0cb); border-bottom: 1px solid var(--rule, #c9d0cb); background: var(--plate, #fbfcfa); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n@media (min-width: 1024px) { .ds-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }\n.ds-strip-cell { padding: 16px; border-right: 1px solid var(--rule, #c9d0cb); border-bottom: 1px solid var(--rule, #c9d0cb); }\n.ds-strip-cell:nth-child(2n) { border-right: 0; }\n.ds-strip-cell:nth-last-child(-n + 2) { border-bottom: 0; }\n@media (min-width: 1024px) { .ds-strip-cell { border-right: 1px solid var(--rule, #c9d0cb); border-bottom: 0; } .ds-strip-cell:last-child { border-right: 0; } }\n.ds-measure-label { color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; line-height: 1.3; }\n.ds-measure-value { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; color: var(--ink, #15191a); font-size: 30px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }\n.ds-measure-unit { color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0; font-weight: 400; }\n.ds-measure-note { margin-top: 8px; color: var(--muted, #59635f); font-size: 11px; line-height: 1.4; }\n.ds-band-measure { display: inline-flex; padding: 2px 6px; border: 1px solid var(--measure, #1f4e79); background: var(--measure-tint, #e4edf2); color: var(--measure, #1f4e79); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; letter-spacing: 0.07em; text-transform: uppercase; }"
-    },
-    {
-      "name": "Section Rail",
-      "kind": "nav",
-      "refersTo": "section-rail",
-      "description": "Navigation only: a 196px panel of numbered anchors, sticky on the dashboard and question log. The panel tone keeps it from reading as a figure.",
-      "html": "<nav class='ds-rail' aria-label='Page sections'>\n  <div class='ds-rail-head'>On this page</div>\n  <a class='ds-rail-link' href='#figure-01'><span>Fig. 01 Weighted total</span><span class='ds-rail-num'>01</span></a>\n  <a class='ds-rail-link' href='#table-01'><span>Table 01 Function record</span><span class='ds-rail-num'>02</span></a>\n  <a class='ds-rail-link' href='#figure-02'><span>Fig. 02 Dimension profile</span><span class='ds-rail-num'>03</span></a>\n  <a class='ds-rail-link' href='#figure-03'><span>Fig. 03 Five-dimension model</span><span class='ds-rail-num'>04</span></a>\n</nav>",
-      "css": ".ds-rail { position: sticky; top: 80px; width: 196px; box-sizing: border-box; border: 1px solid var(--rule, #c9d0cb); border-radius: 0; background: var(--panel, #edf0ec); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-rail-head { padding: 10px 12px; border-bottom: 1px solid var(--rule, #c9d0cb); color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }\n.ds-rail-link { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--rule, #c9d0cb); color: var(--graphite, #333b39); font-size: 12px; line-height: 1.5; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }\n.ds-rail-link:last-child { border-bottom: 0; }\n.ds-rail-link:hover { background: var(--paper, #f2f4f1); color: var(--ink, #15191a); }\n.ds-rail-link:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-rail-num { flex: 0 0 auto; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; }"
-    },
-    {
-      "name": "Zone Label Head",
+      "name": "Section Head",
       "kind": "custom",
-      "refersTo": "group-head",
-      "description": "One label, one rule, one optional note: the head that opens a page zone. 11px mono on a hairline-strong rule, 16px above its surfaces; zones separate at 48px.",
-      "html": "<div class='ds-group'>\n  <span class='ds-group-label'>Measurement</span>\n  <span class='ds-group-rule'></span>\n  <span class='ds-group-note'>weighted totals across the programme</span>\n</div>",
-      "css": ".ds-group { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }\n.ds-group-label { flex: 0 0 auto; color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.1em; line-height: 1.3; text-transform: uppercase; }\n.ds-group-rule { flex: 1 1 auto; height: 1px; background: var(--rule-strong, #98a29c); }\n.ds-group-note { flex: 0 0 auto; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 0.02em; line-height: 1.625; }"
+      "refersTo": "section-head",
+      "description": "One 2px black rule, a bold sans title, then the controls; there is never a second rule for a group.",
+      "html": "<div class=\"ds-section-head\"><h2 class=\"ds-section-title\">Guardrails</h2><button class=\"ds-btn ds-btn-secondary\" style=\"height:34px;font-size:14px;padding:0 12px\">Add Turn</button></div><p class=\"ds-body\">Two quiet cards, each a checkbox row and only its controls.</p>",
+      "css": ".ds-section-head{border-top:2px solid var(--ink);padding-top:18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:16px 24px;padding-bottom:14px}.ds-section-title{margin:0;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}.ds-body{margin:0;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:var(--text)}"
     },
     {
-      "name": "Histogram Figure Plate",
+      "name": "Data Table",
+      "kind": "card",
+      "refersTo": "data-table",
+      "description": "The record surface: a 2px black head rule, hairline rows, tabular numerals, no zebra strips.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Question</th><th>Function</th><th style=\"text-align:right\">Attempts</th></tr></thead><tbody><tr><td>Northwind renewal client brief</td><td>Sales</td><td style=\"text-align:right\">5</td></tr><tr><td>Vendor invoice discrepancy audit</td><td>Finance</td><td style=\"text-align:right\">3</td></tr></tbody></table>",
+      "css": ".ds-table{width:100%;border-collapse:collapse;text-align:left;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;color:var(--text)}.ds-table th{text-align:left;font-size:13px;font-weight:700;color:var(--ink);padding:12px 16px 12px 0;border-bottom:2px solid var(--ink);white-space:nowrap}.ds-table td{padding:14px 16px 14px 0;border-bottom:1px solid var(--line)}.ds-table tbody tr:hover td{background:var(--grey-50)}"
+    },
+    {
+      "name": "Stamp",
       "kind": "custom",
-      "refersTo": "plate",
-      "description": "FIG. 01, the canonical figure, in the dashboard's focal plate: a viewBox SVG with band labels, dashed 60/80 cut-lines, series-ink bars and per-bin n=, a hairline-separated reading block beneath, and a foot carrying n, function count and provenance.",
-      "html": "<section class='ds-figure'>\n  <div class='ds-figure-head'>\n    <div>\n      <span class='ds-figure-ref'>FIG. 01</span>\n      <h3 class='ds-plate-title'>Weighted total, by function</h3>\n      <p class='ds-plate-sub'>Attempts bucketed by weighted total in 20-point bands. Band limits are drawn at 60 and 80.</p>\n    </div>\n    <div class='ds-legend'>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-1, #1f4e79)'></span>Sales</span>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-2, #1f6b76)'></span>Finance</span>\n      <span class='ds-legend-item'><span class='ds-swatch' style='background: var(--series-3, #7a4e2d)'></span>IT</span>\n    </div>\n  </div>\n  <div class='ds-figure-body'>\n    <svg class='ds-hist' viewBox='0 0 820 320' role='img' aria-label='Weighted total distribution by function across five score bands'>\n      <line x1='46' x2='806' y1='38' y2='38' stroke='#98a29c' />\n      <text x='274' y='30' font-size='12' letter-spacing='0.05em' fill='#59635f' font-family='monospace' text-anchor='middle'>DEVELOPING &lt; 60</text>\n      <text x='578' y='30' font-size='12' letter-spacing='0.05em' fill='#59635f' font-family='monospace' text-anchor='middle'>PROFICIENT 60-79</text>\n      <text x='730' y='30' font-size='12' letter-spacing='0.05em' fill='#59635f' font-family='monospace' text-anchor='middle'>ADVANCED 80+</text>\n      <line x1='502' x2='502' y1='40' y2='262' stroke='#1f4e79' stroke-width='1' stroke-dasharray='3 3' opacity='0.55' />\n      <line x1='654' x2='654' y1='40' y2='262' stroke='#1f4e79' stroke-width='1' stroke-dasharray='3 3' opacity='0.55' />\n      <text x='505' y='277' font-size='11' fill='#1f4e79' font-family='monospace'>60</text>\n      <text x='657' y='277' font-size='11' fill='#1f4e79' font-family='monospace'>80</text>\n      <line x1='46' x2='806' y1='262' y2='262' stroke='#c9d0cb' />\n      <line x1='46' x2='806' y1='209' y2='209' stroke='#c9d0cb' />\n      <line x1='46' x2='806' y1='156' y2='156' stroke='#c9d0cb' />\n      <line x1='46' x2='806' y1='103' y2='103' stroke='#c9d0cb' />\n      <line x1='46' x2='806' y1='50' y2='50' stroke='#c9d0cb' />\n      <text x='38' y='266' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='end'>0</text>\n      <text x='38' y='213' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='end'>3</text>\n      <text x='38' y='160' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='end'>6</text>\n      <text x='38' y='107' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='end'>9</text>\n      <text x='38' y='54' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='end'>12</text>\n      <rect x='519' y='209' width='37' height='53' fill='#1f4e79' />\n      <rect x='559' y='156' width='37' height='106' fill='#1f6b76' />\n      <rect x='447' y='227' width='37' height='35' fill='#7a4e2d' />\n      <rect x='671' y='50' width='37' height='212' fill='#1f4e79' />\n      <rect x='711' y='103' width='37' height='159' fill='#1f6b76' />\n      <text x='122' y='286' font-size='13' fill='#15191a' font-family='monospace' text-anchor='middle'>0-19</text>\n      <text x='122' y='300' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='middle'>n=7</text>\n      <text x='274' y='286' font-size='13' fill='#15191a' font-family='monospace' text-anchor='middle'>20-39</text>\n      <text x='274' y='300' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='middle'>n=3</text>\n      <text x='426' y='286' font-size='13' fill='#15191a' font-family='monospace' text-anchor='middle'>40-59</text>\n      <text x='426' y='300' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='middle'>n=0</text>\n      <text x='578' y='286' font-size='13' fill='#15191a' font-family='monospace' text-anchor='middle'>60-79</text>\n      <text x='578' y='300' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='middle'>n=15</text>\n      <text x='730' y='286' font-size='13' fill='#15191a' font-family='monospace' text-anchor='middle'>80-100</text>\n      <text x='730' y='300' font-size='12' fill='#5d6762' font-family='monospace' text-anchor='middle'>n=33</text>\n      <text x='46' y='314' font-size='11' letter-spacing='0.08em' fill='#59635f' font-family='monospace'>WEIGHTED TOTAL</text>\n      <text transform='rotate(-90 12 156)' x='12' y='156' text-anchor='middle' font-size='11' letter-spacing='0.08em' fill='#59635f' font-family='monospace'>ATTEMPTS</text>\n    </svg>\n    <div class='ds-reading'>\n      <span class='ds-figure-ref'>Reading</span>\n      <ul>\n        <li>33 of 58 attempts land in the 80-100 band.</li>\n        <li>Finance carries the highest function average at 86.9.</li>\n      </ul>\n    </div>\n  </div>\n  <div class='ds-figure-foot'>n = 58 attempts &middot; 4 functions &middot; band limits 60 / 80 &middot; seeded fixture scores computed by the live engine</div>\n</section>",
-      "css": ".ds-figure { border: 1px solid var(--rule-strong, #98a29c); border-radius: 0; background: var(--plate, #fbfcfa); color: var(--ink, #15191a); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-figure-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border-bottom: 1px solid var(--rule-strong, #98a29c); background: var(--paper, #f2f4f1); }\n.ds-figure-ref { display: block; margin-bottom: 4px; color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }\n.ds-figure-body { padding: 16px; }\n.ds-hist { display: block; width: 100%; height: auto; }\n.ds-reading { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule, #c9d0cb); }\n.ds-reading ul { display: grid; gap: 8px 40px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted, #59635f); font-size: 12px; line-height: 1.625; }\n@media (min-width: 640px) { .ds-reading ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }\n.ds-figure-foot { padding: 12px 16px; border-top: 1px solid var(--rule, #c9d0cb); color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.625; }\n.ds-plate-title { margin: 0; color: var(--ink, #15191a); font-size: 17px; font-weight: 600; line-height: 1.375; letter-spacing: -0.01em; }\n.ds-plate-sub { margin: 4px 0 0; max-width: 70ch; color: var(--muted, #59635f); font-size: 12px; line-height: 1.625; }\n.ds-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }\n.ds-legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; }\n.ds-swatch { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto; }"
+      "refersTo": "stamp",
+      "description": "State is a word plus a small square, never colour alone and never a pill.",
+      "html": "<span class=\"ds-stamp ds-stamp-ready\"><span class=\"ds-square\"></span>Ready</span>",
+      "css": ".ds-stamp{display:inline-flex;align-items:center;gap:6px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}.ds-stamp-ready .ds-square{width:8px;height:8px;background:var(--success)}.ds-square{display:inline-block}"
     },
     {
-      "name": "Navigation Link",
-      "kind": "nav",
-      "refersTo": "nav-link",
-      "description": "Sticky top-bar navigation: 13px medium links, inset 2px measurement-blue underline for the active section, drawn brand mark and a mono section word.",
-      "html": "<nav class='ds-nav' aria-label='Admin sections'>\n  <a class='ds-nav-brand' href='#'>\n    <svg class='ds-brand-mark' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><rect x='1.5' y='1.5' width='21' height='21' /><path d='M6.5 17.5V6.5h11' /><path d='M6.5 13.5h2M6.5 10h2M14 17.5v-2M17.5 17.5v-2' /></svg>\n    <span class='ds-wordmark'>Prompting Fluency</span>\n    <span class='ds-wordmark-sub'>Admin</span>\n  </a>\n  <a class='ds-nav-link' href='#'>Dashboard</a>\n  <a class='ds-nav-link ds-nav-link-active' href='#' aria-current='page'>Question log</a>\n  <a class='ds-nav-link' href='#'>Employee View<span class='ds-nav-soon'>Soon</span></a>\n</nav>",
-      "css": ".ds-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 0 24px; border-bottom: 1px solid var(--rule, #c9d0cb); background: var(--plate, #fbfcfa); font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-nav-brand { display: flex; align-items: center; gap: 10px; height: 56px; color: var(--ink, #15191a); text-decoration: none; }\n.ds-brand-mark { display: block; width: 24px; height: 24px; flex: 0 0 auto; }\n.ds-wordmark { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }\n.ds-wordmark-sub { color: var(--muted, #59635f); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; }\n.ds-nav-link { position: relative; display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 12px; color: var(--muted, #59635f); font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: color 150ms ease; }\n.ds-nav-link:hover { color: var(--ink, #15191a); }\n.ds-nav-link:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-nav-link::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: transparent; }\n.ds-nav-link-active { color: var(--ink, #15191a); }\n.ds-nav-link-active::after { background: var(--measure, #1f4e79); }\n.ds-nav-soon { margin-left: 4px; padding: 1px 4px; border: 1px solid var(--rule, #c9d0cb); color: var(--faint, #5d6762); font-family: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }"
+      "name": "Quiet Setting Card",
+      "kind": "card",
+      "refersTo": "quiet-setting-card",
+      "description": "A guardrail card: a full hairline border, a checkbox row as its name, then only its controls.",
+      "html": "<div class=\"ds-setting\"><label class=\"ds-setting-row\"><input type=\"checkbox\" class=\"ds-check\" /><span>Prompt injection</span></label><label class=\"ds-label\" for=\"ds-threshold\" style=\"margin-top:12px\">Confidence threshold</label><input class=\"ds-input\" id=\"ds-threshold\" value=\"0.7\" /></div>",
+      "css": ".ds-setting{border:1px solid var(--line);background:var(--white);padding:12px}.ds-setting-row{display:flex;align-items:center;gap:12px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:var(--text)}.ds-check{width:16px;height:16px;flex:none;border:1px solid var(--line-strong);border-radius:0;accent-color:var(--orange)}.ds-label{display:block;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;color:var(--ink)}.ds-input{width:100%;height:46px;background:var(--white);border:1px solid var(--line-strong);border-radius:0;padding:11px 14px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:16px;color:var(--text)}"
     },
     {
-      "name": "Scope Filter Tab",
-      "kind": "nav",
-      "refersTo": "nav-link-active",
-      "description": "The dashboard's function filter: text tabs with a 2px measurement-blue underline for the active scope and a series swatch per function.",
-      "html": "<nav class='ds-scope' aria-label='Scope'>\n  <a class='ds-scope-tab ds-scope-tab-active' href='#' aria-current='page'>All functions</a>\n  <a class='ds-scope-tab' href='#'><span class='ds-swatch' style='background: var(--series-1, #1f4e79)'></span>Sales</a>\n  <a class='ds-scope-tab' href='#'><span class='ds-swatch' style='background: var(--series-2, #1f6b76)'></span>Finance</a>\n  <a class='ds-scope-tab' href='#'><span class='ds-swatch' style='background: var(--series-3, #7a4e2d)'></span>IT</a>\n</nav>",
-      "css": ".ds-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-family: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif; }\n.ds-scope-tab { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 2px solid transparent; color: var(--muted, #59635f); font-size: 13px; font-weight: 500; text-decoration: none; transition: color 150ms ease, border-color 150ms ease; }\n.ds-scope-tab:hover { color: var(--ink, #15191a); }\n.ds-scope-tab:focus-visible { outline: 2px solid var(--measure, #1f4e79); outline-offset: 2px; }\n.ds-scope-tab-active { border-bottom-color: var(--measure, #1f4e79); color: var(--ink, #15191a); }\n.ds-swatch { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto; }"
+      "name": "Dialog",
+      "kind": "custom",
+      "refersTo": "dialog",
+      "description": "The one modal primitive: dimmed ink backdrop, flat white panel with a 2px black top rule.",
+      "html": "<div style=\"position:relative;height:220px;background:var(--grey-50)\"><div class=\"ds-dialog-backdrop\"></div><div class=\"ds-dialog-panel\"><h2 class=\"ds-dialog-title\">Replay log</h2><p class=\"ds-dialog-sub\">Reference Conversation replay \u00b7 issued 7 December 2026</p><p class=\"ds-body\">Examinee \u00b7 Turn 1</p></div></div>",
+      "css": ".ds-dialog-backdrop{position:absolute;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent)}.ds-dialog-panel{position:absolute;inset:24px 40px auto;background:var(--white);border-top:2px solid var(--ink);padding:18px 22px}.ds-dialog-title{margin:0;font-family:'Charis SIL',Charter,Georgia,serif;font-size:24px;font-weight:400;line-height:1.2;color:var(--ink)}.ds-dialog-sub{margin:3px 0 12px;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--muted)}.ds-body{margin:0;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:13px;color:var(--text)}"
+    },
+    {
+      "name": "Empty State",
+      "kind": "custom",
+      "refersTo": "empty-state",
+      "description": "What happened and what to do next, on a flat grey panel \u2014 never an illustration.",
+      "html": "<div class=\"ds-empty\"><div class=\"ds-empty-title\">No employee Attempts yet</div><div class=\"ds-empty-body\">An Attempt appears here when an employee finishes a Session.</div></div>",
+      "css": ".ds-empty{border:1px solid var(--line);background:var(--grey-50);padding:32px 16px;text-align:center}.ds-empty-title{font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:var(--ink)}.ds-empty-body{margin:4px auto 0;max-width:52ch;font-family:'Arimo',Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:var(--muted)}"
     }
   ],
   "narrative": {
-    "northStar": "The Evidence Plate",
-    "overview": "Prompting Fluency is built as a measurement instrument, and the instrument's printed output is the interface. Every headline number is an annotated figure: a plate with a figure reference, a title that says what was measured, the plot or table itself, band cut-lines at 60 and 80, a reading block in words, and a caption carrying `n`, the function count and the provenance of the scores. The category's KPI-card grid is refused rather than restyled — a number that cannot show the evidence that produced it has no place on the page.\n\nThe material world is cool plate-white on a slightly cooler paper ground, graphite ink, and hairline rules that do the separating work that shadows do elsewhere. Corners are square everywhere a datum lives; only controls that can be pressed carry a 2px radius. Surfaces are ranked, not equal: a plate is the ordinary bright working surface, a page may promote one plate to the focal surface with a hairline-strong edge and a paper head band, and anything whose job is to support, record or explain steps down to the panel tone for its body and a darker recessed band for its head and foot. Colour is a small, employed set: one measurement blue for interaction, selection, evidence links and the 60/80 band limits; one signal red for failure, error and a missed answer; a validated green that encodes only a gate that has passed, never a series; a pending ochre that likewise only encodes band state; and four series inks — blue, teal, umber, graphite — that exist only where a function or a dimension is being categorised. Type is a technical grotesque for language and a mono for data, and the mono is never a costume — it is where keys, units, hashes and figure references actually live.\n\nThe tone is laboratory, not terminal. Standard web controls stay standard: labelled buttons, native selects, checkboxes, disclosure rows, a sticky top bar. Nothing dresses up as an IDE, and nothing celebrates. A demo viewer reads the governing fact in ten seconds — each figure is one plate, each state is a word in a stamp, each eligibility claim has a gate column beside it. On the long pages the instrument then prints its own map: a numbered \"On this page\" rail in the left margin says where the evidence sits, and it is navigation only. The pages also name their own zones rather than leaving grouping to whitespace: an 11px mono label closed by a hairline rule opens each group of plates — Measurement, Record, Method on the dashboard — and the 48px between groups against the 24px inside one is what makes a zone legible before a single heading is read.",
+    "northStar": "The Measured Instrument",
+    "overview": "A measured assessment platform an enterprise puts in front of executives: a PwC Hong Kong\u2013corresponding visual system without PwC trademarks \u2014 white ground, charcoal type, a serif display voice, flat hairline surfaces, generous white space, and one orange used sparingly enough to stay meaningful. The interface never performs; the measurement is the performance.",
     "keyCharacteristics": [
-      "Cool plate-white ground, graphite ink, 1px hairline rules; no shadows on surfaces.",
-      "One dominant figure plate per page; the measurement strip sits beneath it, never above it.",
-      "Surfaces are ranked: an ordinary plate, at most one focal plate per page (hairline-strong edge, paper head band), and the recessed panel that carries evidence, reference and gate.",
-      "Page zones open with one 11px mono label on a hairline rule and separate at 48px; surfaces inside a zone sit 24px apart.",
-      "Long registers band every even row in the zebra tint and hover to the panel-strong tone, so rows scan without vertical rules.",
-      "Every figure carries its unit, sample size and provenance in the same plate.",
-      "Square corners on every data surface (0px); 2px radius only on buttons, inputs, selects and textareas.",
-      "Measurement blue and signal red for work and failure; green and ochre are band state only; blue, teal, umber and graphite carry the series.",
-      "A numbered section rail at `xl` on the dashboard and question log, navigation-only and absent below `xl`.",
-      "Technical grotesque for language, tabular mono for data; 11px is the functional floor.",
-      "Every icon is a drawn SVG path — chevron, disclosure sign, completed-run check, brand mark, favicon — never a glyph character.",
-      "Figure/table references (`Fig. 01`, `Table 01`) are real identifiers cited in page copy, not decoration."
+      "White ground, charcoal type, Charis SIL display over Arimo interface copy.",
+      "Flat hairline surfaces, 2px black and orange rules, no radius, no shadow, no cards.",
+      "One orange used for exactly four jobs: primary CTA fill, 2px section rule, active-nav underline, link/action hover.",
+      "State is a word plus a small square, never colour alone.",
+      "Tabular numerals wherever numbers are compared in a column.",
+      "One authored motion grammar; reduced-motion collapses it."
     ],
     "rules": [
       {
-        "name": "The One Blue, One Red Rule",
-        "body": "Measurement blue is the only colour interaction, selection and evidence links may use; signal red is reserved for failure, error and a missed answer. A second blue or a second red is a defect, not a variant.",
+        "name": "The One Voice Rule",
+        "body": "Orange may fill a small surface only for a primary CTA, the active-nav underline, the Submission card's warm field, and warning systems. It is never a whole-section background, a chart-only signal or decoration.",
         "section": "colors"
       },
       {
-        "name": "The Green Means Passed Rule",
-        "body": "Validated green is only ever a gate that has passed — Ready, Pass, Advanced, a completed run step, the Advanced segment of a band bar. It is never a chart series, a button, a link or a highlight; a chart's second series is teal, and teal is not a green state.",
-        "section": "colors"
-      },
-      {
-        "name": "The Colour Only Does Jobs Rule",
-        "body": "Green and ochre appear only as proficiency-band or gate state inside a stamp, a band bar or a completed step; blue, teal, umber and graphite appear only where a function or a dimension is being encoded — a swatch, a histogram bar, a segment of the dimension-weight bar, a row in the dimension profile. If a colour is not encoding a value, a band or a series, it is not in the system.",
-        "section": "colors"
-      },
-      {
-        "name": "The 11px Floor Rule",
-        "body": "No functional type in the DOM is smaller than 11px: mono labels, stamps, table heads, breadcrumbs, figure references and rail numbers sit at 11px. Body type starts at 12px and page copy at 13px. The floor applies inside SVG too — chart text is sized in viewBox units so the rendered band, tick, bin and axis labels clear 11px. The floor is absolute — a label that would need 10px is a label that is doing too much.",
+        "name": "The Measured Instrument Rule",
+        "body": "Every number is tabular and carries its unit; state is a word plus a marker, never a colour alone.",
         "section": "typography"
       },
       {
-        "name": "The Two-Voice Rule",
-        "body": "Schibsted Grotesk carries language — titles, prose, buttons, values. Fragment Mono carries data — labels, keys, hashes, units, figure references, model names, timestamps. Mono is never used for a paragraph, and the grotesque never for a key.",
-        "section": "typography"
-      },
-      {
-        "name": "The Tabular Figure Rule",
-        "body": "Every printed number is tabular: scores, counts, weights, times, tokens and hashes share one column width, so two rows of figures can be compared straight down without jitter. Tables get `font-variant-numeric: tabular-nums` globally; individual numerals use the `tnum` utility.",
-        "section": "typography"
-      },
-      {
-        "name": "The Figure-First Rule",
-        "body": "Every page is built around one dominant plate — `Fig. 01` on the dashboard, `Table 01` on the question log, `Form 01` on a question's configuration — and everything else is subordinate to it. A page whose first element is a grid of equal boxes has no thesis.",
-        "section": "layout"
-      },
-      {
-        "name": "The Evidence Column Rule",
-        "body": "A page that splits at `xl` gives the measurement the eight columns and gives the four to evidence — readiness gate, validation certificate, reading notes — answering \"what proves this number?\". It never holds a second measurement of equal rank; the examinee page is the one inversion, 5/7, because there the materials are the evidence and the response surface must dominate.",
-        "section": "layout"
-      },
-      {
-        "name": "The Rail Is Navigation Rule",
-        "body": "The section rail holds numbered anchors and nothing else — no stamps, no counts, no miniature figures, no summary plates. It exists to say where the evidence sits, so a rail that starts reporting numbers is a second dashboard growing in the margin. Below `xl` it disappears rather than compressing.",
-        "section": "layout"
-      },
-      {
-        "name": "The Labelled Zone Rule",
-        "body": "Every zone carries exactly one label — 11px mono uppercase on a hairline rule that runs to its column's edge — and the label names the zone, never the plate. It is a section mark beside the headings, not a kicker stacked above the heading that already names the thing. Zones separate at 48px and the surfaces inside a zone at 24px. A group head on a single plate is noise; a zone without one is an unmarked region.",
-        "section": "layout"
-      },
-      {
-        "name": "The One Focal Surface Rule",
-        "body": "A page promotes at most one surface to the focal treatment — plate-white body, hairline-strong edge, paper head band — and never two in the same zone. In the build that is the dashboard's `Fig. 01`, a question's validation certificate, the examinee's response surface, a result's measurement certificate and the new-question commit bar and the question log's register. Focal is a treatment, not a size: on a config page the authoring form still owns the most area, and the certificate carries the edge because it is the claim that settles the page. Two focal surfaces are two theses, and the reader has to choose between them.",
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces are flat at rest: depth comes from 1px hairlines, 2px rules and flat colour blocks. No radius, no shadow, no floating panel.",
         "section": "elevation"
       },
       {
-        "name": "The Receding Evidence Rule",
-        "body": "A surface whose job is to support, explain, record or gate takes the panel tone, never the focal one: the readiness gate, both section rails, the method and model plate, the question log's reference note, a config page's pipeline, test-case and lifecycle blocks, the materials panel, the agent-output appendix and the employee aside. Evidence recedes one step; it never competes with the figure it proves.",
-        "section": "elevation"
-      },
-      {
-        "name": "The Flat-Plate Rule",
-        "body": "Surfaces are flat at rest. Depth comes from the paper, plate, panel and sunk tonal steps and 1px hairlines; the only shadow token belongs to overlays above the page. A shadowed or lifted plate is a card and is not this system.",
-        "section": "elevation"
-      },
-      {
-        "name": "The Square Data Surface Rule",
-        "body": "Plates, tables, chart bars, swatches, stamps, status marks, checkboxes, bars and the rail are square (0px radius). A radius on a data surface reads as decoration and is refused.",
+        "name": "The One-Rule-Per-Head Rule",
+        "body": "A panel's own head is the section head: one 2px rule and one title. No group-label-plus-rule band sits above another rule.",
         "section": "shapes"
-      },
-      {
-        "name": "The 2px Pressable Rule",
-        "body": "Only controls that can be pressed — buttons, inputs, selects, textareas — carry a radius (2px). The radius is the affordance; it never appears on anything a figure lives on.",
-        "section": "shapes"
-      },
-      {
-        "name": "The Drawn Mark Rule",
-        "body": "Icons are drawn SVG paths at 10–24px with 1.2–1.8px strokes, stroked in `currentColor` so they inherit the text colour of their context. A glyph character or an icon font standing in for a mark is a defect, not a shortcut.",
-        "section": "shapes"
-      },
-      {
-        "name": "The Evidence-First Rule",
-        "body": "A figure never ships alone. Wherever a score is printed, its unit (`/ 100`), its sample size (`n = 58 attempts`) and its provenance (`seeded fixture scores computed by the live engine`) sit in the same plate — in the caption, the measurement cell's note, or the figure's reading block.",
-        "section": "components"
-      },
-      {
-        "name": "The No-Card Rule",
-        "body": "The container is a plate: flush to its grid column, hairline-bordered, square, with a head that names a figure and a body that holds the evidence. Its siblings are the same geometry a treatment apart — a panel that recedes for evidence, and the focal plate that carries the page's claim. It is not a rounded, shadowed card, and never one of four equal cards in a row — the KPI grid is refused.",
-        "section": "components"
-      },
-      {
-        "name": "The State Is a Stamp Rule",
-        "body": "State is a bordered stamp that prints its word — Ready, Not ready, Pass, Fail, Archived, Preview · not recorded — with a tinted ground and a 6px square mark for readiness. Colour never carries the state alone.",
-        "section": "components"
       }
     ],
     "dos": [
-      "Do print the unit, the sample size and the provenance in the same plate as every score (the Evidence-First Rule).",
-      "Do build each page around one dominant annotated plate and demote the rest to a measurement strip or an evidence column (the Figure-First Rule).",
-      "Do promote at most one surface per page to the focal treatment — hairline-strong edge, paper head band — and let everything that supports, records or gates it take the panel tone (the One Focal Surface Rule and the Receding Evidence Rule).",
-      "Do open each zone with one 11px mono label on a hairline rule, separate zones at 48px and the surfaces inside a zone at 24px, and keep the label a zone name rather than a kicker over the plate heading (the Labelled Zone Rule).",
-      "Do band every even table row with the zebra tint and hover rows to the panel tone, so a long register scans by row without vertical rules.",
-      "Do reference plates by number (`Fig. 01`, `Table 02`) and cite those numbers in the page's own copy when a filter or a reading applies to them.",
-      "Do open a long page with a numbered rail at `xl` — navigation only, no summary plates — and drop it entirely below `xl` (the Rail Is Navigation Rule).",
-      "Do keep every data surface square (0px) and reserve 2px for buttons, inputs, selects and textareas (the Square Data Surface Rule and the 2px Pressable Rule).",
-      "Do set labels, table heads, stamps, figure references and units in 11px mono uppercase at 0.09em, and keep body copy at 12px or larger (the 11px Floor Rule).",
-      "Do let a prose field grow to its content instead of clipping it into a fixed row — the judge instruction is a single-row field that measures itself.",
-      "Do make state a word in a stamp with a tinted ground, and use the square status mark only as an addition to that word.",
-      "Do use measurement blue for interaction, selection, evidence links and band cut-lines, and signal red strictly for failure (the One Blue, One Red Rule).",
-      "Do draw every mark as an SVG path — chevron, disclosure sign, completed-run check, brand, favicon — instead of typing a glyph (the Drawn Mark Rule).",
-      "Do reflow a figure on a phone instead of shrinking it: stacked band rows for the histogram, per-function dimension rows, per-field records for the tables.",
-      "Do theme the browser surfaces — selection, caret, scrollbar, focus ring, underline offset, placeholders — from the palette.",
-      "Do keep controls standard: labelled buttons, native selects and checkboxes, disclosure rows, a sticky top bar."
+      "Do use 8px spacing increments, 40px page gutters and 56\u201364px between sections.",
+      "Do keep body copy at 65\u201375ch and stack tables into labelled rows on narrow screens.",
+      "Do put one primary CTA per view and make every destructive action a secondary or danger control in its own zone.",
+      "Do keep agent output behind the sanitising markdown renderer."
     ],
     "donts": [
-      "Don't build a KPI-card grid, a row of equal metric cards, or a hero-metric band at the top of a page. Numbers belong in a plate with their evidence, or in the measurement strip beneath one.",
-      "Don't put a shadow, a lift, a gradient or a rounded corner on a plate, table, stamp, chart bar, strip cell or the rail.",
-      "Don't give two surfaces on one page — or two in one zone — the focal treatment; a second focal plate makes the first ambiguous.",
-      "Don't dress evidence in the focal treatment or a figure in the panel tone: the readiness gate, the rails, the reference notes and the appendices recede.",
-      "Don't put a group head on a single plate, repeat a zone name as the heading beneath it, or leave a zone unlabelled.",
-      "Don't introduce a second blue, a second red, or a decorative accent. Green and ochre are band and gate state; blue, teal, umber and graphite are series encoding.",
-      "Don't use validated green as a chart series, a button or a highlight — the second series is teal (#1f6b76), and green only ever means a gate passed (the Green Means Passed Rule).",
-      "Don't let the rail summarise the page: no stamps, counts, badges or duplicate figures in it (the Rail Is Navigation Rule).",
-      "Don't print a score, percentage or count without its unit and its `n` somewhere in the same plate.",
-      "Don't use colour as the only state carrier, and don't replace a stamp's word with a dot.",
-      "Don't use mono for running prose, or the grotesque for keys, hashes, units or figure references (the Two-Voice Rule).",
-      "Don't reduce functional type below 11px — in the DOM or inside an SVG — or let a label shrink instead of shortening its wording.",
-      "Don't clip a prose field into a fixed row where the sentence is the evidence.",
-      "Don't dress the interface as a terminal or an IDE: no shell prompts, no ASCII frames, no blinking cursors as decoration, no monospace-everything screens.",
-      "Don't import editorial cream-and-serif styling, gamification, mascots or celebration states into this instrument."
+      "Don't use uppercase, letter-spacing, text-transform, pills, shadows or rounded surfaces.",
+      "Don't use orange as body text, a section background or decoration.",
+      "Don't use mono for labels or provenance \u2014 only for code and the submitted prompt.",
+      "Don't use KPI cards, hero-metric rows, gradient text, glass or nested cards."
     ]
   }
 }
