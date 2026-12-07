@@ -2023,10 +2023,11 @@
     background: var(--white);
   }
   @media (max-width: 640px) {
-    /* Four config tabs must fit a 390px phone without clipping the last one. */
-    .mode-tab {
-      padding: 14px 12px;
-      font-size: 14px;
+    /* The four config tabs must fit a 390px phone: the last tab is never clipped
+       and the active tab is not scrolled out of view. */
+    .mode-strip .mode-tab {
+      padding: 14px 11px;
+      font-size: 13.5px;
     }
   }
   .mode-tab {
