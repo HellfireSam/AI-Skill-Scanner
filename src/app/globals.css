@@ -3335,13 +3335,6 @@
   .composer-attachments {
     margin-top: 8px;
   }
-  .composer-footer {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted);
-    text-align: center;
-    padding-top: 8px;
-  }
   .composer[data-disabled="true"] .composer-box {
     border-color: var(--line);
     background: var(--grey-50);

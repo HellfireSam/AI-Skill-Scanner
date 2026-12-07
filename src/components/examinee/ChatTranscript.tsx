@@ -368,10 +368,7 @@ export function ChatTranscript({
           return <AgentMessage key={item.key} item={item} onRegenerate={onRegenerate} />;
         })}
         {empty ? (
-          <p className="transcript-empty">
-            Send the first Turn. The agent is configured by the platform, so your message is a request to the agent —
-            not its system prompt.
-          </p>
+          <p className="transcript-empty">Send the first Turn.</p>
         ) : null}
       </div>
     </div>

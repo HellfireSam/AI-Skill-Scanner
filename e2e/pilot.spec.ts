@@ -126,6 +126,25 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // One Preview disclosure, in the session header — never repeated per plate.
       await expect(admin.getByText("Preview session — not recorded as an attempt")).toBeVisible();
       await expect(admin.getByText("Session started")).toBeVisible();
+      // #117: the preview page no longer explains how the surface is built, and
+      // the composer no longer narrates the fixed harness. The Preview disclosure
+      // and the one Standard-harness subline are retained.
+      await expect(admin.getByText("This is the real assessment experience")).toHaveCount(0);
+      await expect(admin.getByText("The Standard harness is fixed for this Question")).toHaveCount(0);
+      await expect(admin.getByText(/Conversation · Standard harness v/)).toBeVisible();
+      // #117: Session details keeps the operational facts — Provider Model, the
+      // Session token limit, tokens used and the start time — and drops the Harness
+      // Profile version, the config hash and the Provenance explanation.
+      await admin.getByRole("button", { name: "Session details" }).click();
+      const chatSessionDetails = admin.locator(".popover");
+      await expect(chatSessionDetails.getByText(/Model · /).first()).toBeVisible();
+      await expect(chatSessionDetails.getByText(/Session token limit · /).first()).toBeVisible();
+      await expect(chatSessionDetails.getByText(/Tokens used · /).first()).toBeVisible();
+      await expect(chatSessionDetails.getByText(/Started · /).first()).toBeVisible();
+      await expect(chatSessionDetails.getByText("Harness Profile")).toHaveCount(0);
+      await expect(chatSessionDetails.getByText(/config hash/i)).toHaveCount(0);
+      await expect(chatSessionDetails.getByText("Provenance")).toHaveCount(0);
+      await admin.keyboard.press("Escape");
       // The Preview Run starts a real Session and runs the real Standard harness.
       await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[0], 1);
       // Agent output renders through the sanitising markdown pipeline.
@@ -448,6 +467,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin opens the stored Attempt's evidence", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
+      // #117: the evidence register and the plate speak for themselves — the
+      // method subtitles are gone, while the audit provenance rows survive.
+      await expect(admin.getByText(/Every stored Attempt is an immutable record/)).toHaveCount(0);
       const attemptRow = admin
         .getByRole("row", { name: new RegExp(`Session #${employeeSessionId}\\b`) })
         .first();
@@ -458,6 +480,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // the page header owns Session state and the Preview disclosure.
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
+      // #117: the panel's provenance-policy subtitle is gone; the audit rows stay.
+      await expect(
+        admin.getByText("The frozen configuration, harness and model identity behind the evidence."),
+      ).toHaveCount(0);
+      await expect(admin.getByText("Harness Profile", { exact: true })).toBeVisible();
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();

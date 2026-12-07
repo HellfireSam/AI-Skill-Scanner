@@ -53,10 +53,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
   return (
     <section className="plate" aria-label="Session details">
       <div className="plate-head">
-        <SectionHeading
-          title="Session details"
-          subtitle="The frozen configuration, harness and model identity behind the evidence."
-        />
+        <SectionHeading title="Session details" />
         <span className="text-[13px] text-muted">Session #{evidence.sessionId}</span>
       </div>
       <div className="plate-body">

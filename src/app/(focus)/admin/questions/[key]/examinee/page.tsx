@@ -87,11 +87,6 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
         <div className="wrap">
           <PageHeader
             title={question.title}
-            subtitle={
-              question.type === "open_ended"
-                ? "This is the real assessment experience: a countdown, a single submission, a live agent, queued judging, and full scoring evidence. Your run is stored as a Preview Session — it never becomes an Attempt or appears in analytics."
-                : "This is the real assessment experience: a countdown, a single submission, and deterministic answer-key scoring. Your run is stored as a Preview Session — it never becomes an Attempt or appears in analytics."
-            }
             meta={
               <>
                 <TypeMark type={question.type} multiSelect={multiSelect} />
@@ -105,7 +100,6 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
               <div className="plate-head">
                 <SectionHeading
                   title="This question is not available to examinees yet"
-                  subtitle="A question must pass its readiness gate before it can be taken."
                 />
                 <StatusStamp status="not_ready" reason={readiness.reason} />
               </div>

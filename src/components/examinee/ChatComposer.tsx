@@ -224,10 +224,6 @@ export function ChatComposer({
             })}
           </div>
         ) : null}
-        <div className="composer-footer">
-          The Standard harness is fixed for this Question: system prompt, model and limits are set by the platform and
-          recorded in this Session&apos;s evidence. Only the active path is assessed.
-        </div>
       </form>
     </div>
   );

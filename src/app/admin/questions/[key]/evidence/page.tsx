@@ -40,7 +40,6 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
 
       <PageHeader
         title={`${question.title} · evidence`}
-        subtitle="Every stored Attempt is an immutable record: the evidence used to explain its result and to replay how the Session unfolded. Preview Sessions are kept separate because a preview never becomes an Attempt."
         meta={
           <>
             <TypeMark type={question.type} multiSelect={correctCount > 1} />

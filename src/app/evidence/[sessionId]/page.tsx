@@ -76,7 +76,6 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
         <main className="wrap">
           <PageHeader
             title="Evidence is frozen at finish"
-            subtitle="This Session is still active. Its Attempt or Preview record is created when it finishes, and the Evidence Plate reads only that stored record."
             actions={
               <Link href={homeHref} className="btn btn-secondary">
                 {admin ? "Back to the dashboard" : "Back to your home"}
@@ -123,13 +122,6 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
 
         <PageHeader
           title={evidence.questionTitle}
-          subtitle={
-            evidence.preview
-              ? "A Preview Session's stored record, section by section: the same evidence an Attempt keeps and its preview score, flagged because a preview never becomes an Attempt."
-              : evidence.questionType === "conversation"
-                ? "The stored record of this Conversation Session: the score at a glance, the field evidence behind it, the active path, the declared Submission and the guardrail verdicts."
-                : "The stored record of this Attempt: the score at a glance, the rubric field evidence behind it, the agent output and the configuration that produced it."
-          }
           meta={
             <>
               <TypeMark type={evidence.questionType} />
