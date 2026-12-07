@@ -117,6 +117,45 @@ export function conversationTemplateError(contract: ConversationTemplateContract
   return parts.join(" ");
 }
 
+/** The literal `{{name}}` snippet the workbench's chips insert (#109). */
+export function templateVariableSnippet(name: string): string {
+  return `{{${name}}}`;
+}
+
+export interface TemplateInsertion {
+  /** The template with the snippet inserted or appended. */
+  text: string;
+  /** Where the caret belongs after the insertion, immediately after the snippet. */
+  caret: number;
+}
+
+/**
+ * Inserts a template-variable snippet at the caret, or appends it when the field
+ * has no cursor (never focused). The selection is replaced when one is present.
+ * Indices are clamped to the text so a stale selection captured before a re-render
+ * cannot throw or land out of bounds, and a reversed selection still replaces the
+ * intended range. Pure so the workbench behaviour is testable without a browser.
+ */
+export function insertTemplateVariable(
+  text: string,
+  name: string,
+  selection: { start: number; end: number } | null = null,
+): TemplateInsertion {
+  const snippet = templateVariableSnippet(name);
+  const length = text.length;
+  if (selection === null) {
+    return { text: `${text}${snippet}`, caret: length + snippet.length };
+  }
+  const start = Math.min(Math.max(selection.start, 0), length);
+  const end = Math.min(Math.max(selection.end, 0), length);
+  const from = Math.min(start, end);
+  const to = Math.max(start, end);
+  return {
+    text: `${text.slice(0, from)}${snippet}${text.slice(to)}`,
+    caret: from + snippet.length,
+  };
+}
+
 /**
  * Substitutes the supplied values into a template. An unsupported placeholder is
  * left untouched (validation refuses it before it reaches the runtime), so the

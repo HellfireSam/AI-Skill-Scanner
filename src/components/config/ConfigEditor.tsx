@@ -34,6 +34,7 @@ import {
   conversationTemplateError,
   conversationTemplateVariables,
   deriveTemplateVariables,
+  insertTemplateVariable,
   renderConversationSystemPrompt,
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
@@ -179,6 +180,10 @@ export function ConfigEditor({
   const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
   const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
   const systemPromptRef = useRef<HTMLTextAreaElement>(null);
+  // The last known caret/selection. Chip buttons keep the textarea focused (their
+  // mouse-down is prevented), but the value is captured anyway so a re-render or a
+  // programmatic blur cannot lose the insertion point (#109).
+  const systemPromptSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
   const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
   const [tokenBudget, setTokenBudget] = useState(String(configuration?.budgets.tokenBudget ?? 10000));
@@ -218,20 +223,25 @@ export function ConfigEditor({
   const systemPromptError = conversationTemplateError(systemPromptContract);
   const previewTemplateValues = conversationTemplateValues(statement, materialItems, materialAssets);
   const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, previewTemplateValues);
-  const insertTemplateVariable = (name: string) => {
-    const snippet = `{{${name}}}`;
+  const rememberSystemPromptSelection = () => {
     const textarea = systemPromptRef.current;
-    // Append when the field has not been focused (there is no cursor to insert at).
-    if (!textarea || document.activeElement !== textarea) {
-      setSystemPrompt((current) => `${current}${snippet}`);
-      return;
-    }
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    setSystemPrompt(`${systemPrompt.slice(0, start)}${snippet}${systemPrompt.slice(end)}`);
+    if (!textarea) return;
+    systemPromptSelectionRef.current = {
+      start: textarea.selectionStart,
+      end: textarea.selectionEnd,
+    };
+  };
+  const insertTemplateVariableAtCaret = (name: string) => {
+    // Append only when the field has never held a caret; once the author has
+    // focused the prompt, a chip click inserts at their last cursor position.
+    const inserted = insertTemplateVariable(systemPrompt, name, systemPromptSelectionRef.current);
+    setSystemPrompt(inserted.text);
+    systemPromptSelectionRef.current = { start: inserted.caret, end: inserted.caret };
     requestAnimationFrame(() => {
+      const textarea = systemPromptRef.current;
+      if (!textarea) return;
       textarea.focus();
-      textarea.setSelectionRange(start + snippet.length, start + snippet.length);
+      textarea.setSelectionRange(inserted.caret, inserted.caret);
     });
   };
 
@@ -1329,7 +1339,10 @@ export function ConfigEditor({
                         key={name}
                         type="button"
                         className="btn btn-secondary btn-sm text-[13px]"
-                        onClick={() => insertTemplateVariable(name)}
+                        // Keep focus (and therefore the caret) in the textarea when
+                        // the chip is clicked (#109).
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => insertTemplateVariableAtCaret(name)}
                         title={`Insert {{${name}}} at the cursor`}
                       >
                         {`{{${name}}}`}
@@ -1348,7 +1361,14 @@ export function ConfigEditor({
                     ref={systemPromptRef}
                     className="textarea mt-2 min-h-[160px] text-[12.5px]"
                     value={systemPrompt}
-                    onChange={(event) => setSystemPrompt(event.target.value)}
+                    onChange={(event) => {
+                      setSystemPrompt(event.target.value);
+                      rememberSystemPromptSelection();
+                    }}
+                    onSelect={rememberSystemPromptSelection}
+                    onFocus={rememberSystemPromptSelection}
+                    onKeyUp={rememberSystemPromptSelection}
+                    onClick={rememberSystemPromptSelection}
                   />
                   {systemPromptError ? (
                     <p className="mt-1.5 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">

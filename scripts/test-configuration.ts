@@ -37,7 +37,9 @@ import {
   conversationTemplateError,
   conversationTemplateVariables,
   deriveTemplateVariables,
+  insertTemplateVariable,
   renderConversationSystemPrompt,
+  templateVariableSnippet,
 } from "../src/lib/conversation-template";
 import {
   canonicalConfigurationDocument,
@@ -963,6 +965,46 @@ function testTemplateContract(): void {
     deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}}"),
     ["questionContext", "materials"],
     "derived variables are unique and keep first-seen order",
+  );
+
+  // Chip insertion at the caret (#109): no browser involved — the workbench calls
+  // this pure seam with the textarea's last known selection.
+  console.log("Template-variable insertion (#109)");
+  equal(templateVariableSnippet("material_2"), "{{material_2}}", "a chip inserts the exact {{name}} snippet");
+  equal(
+    insertTemplateVariable("Lead with {{materials}}.", "material_1", { start: 10, end: 10 }),
+    { text: "Lead with {{material_1}}{{materials}}.", caret: 24 },
+    "a caret mid-text inserts at the caret and leaves the rest intact",
+  );
+  equal(
+    insertTemplateVariable("Summarise {{materials}}.", "questionContext", { start: 10, end: 23 }),
+    { text: "Summarise {{questionContext}}.", caret: 29 },
+    "a selection is replaced by the snippet",
+  );
+  equal(
+    insertTemplateVariable("Summary: ", "materials", null),
+    { text: "Summary: {{materials}}", caret: 22 },
+    "a click before the field was ever focused appends at the end",
+  );
+  equal(
+    insertTemplateVariable("", "materials", { start: 0, end: 0 }),
+    { text: "{{materials}}", caret: 13 },
+    "an empty prompt receives the snippet at position zero",
+  );
+  equal(
+    insertTemplateVariable("abcdef", "materials", { start: 8, end: 12 }),
+    { text: "abcdef{{materials}}", caret: 19 },
+    "a stale out-of-bounds selection clamps to the text end",
+  );
+  equal(
+    insertTemplateVariable("abcdef", "materials", { start: 4, end: 1 }),
+    { text: "a{{materials}}ef", caret: 14 },
+    "a reversed selection replaces the intended range in order",
+  );
+  equal(
+    insertTemplateVariable("Use ", "material_1", { start: 4, end: 4 }).text,
+    "Use {{material_1}}",
+    "the inserted snippet has clean boundaries against the surrounding text",
   );
 
   // The derived variable list stays in the fingerprint, so a prompt edit that
