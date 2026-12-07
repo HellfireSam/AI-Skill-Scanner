@@ -132,6 +132,13 @@ export function ConfigEditor({
     String(configuration?.guardrails.taskRelevance.threshold ?? DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
   );
   const [guardrailModelId, setGuardrailModelId] = useState(configuration?.guardrails.modelId ?? "");
+  // The Authored on-task statement (#125): the textarea is seeded with the
+  // authored value when present and with the derived Task Scope when blank, so the
+  // Admin starts from the current behaviour. Blank (or equal to the derived value)
+  // saves as `null` and keeps resolving to the derived statement.
+  const [taskRelevanceScope, setTaskRelevanceScope] = useState(
+    configuration?.guardrails.taskRelevance.taskScope?.trim() || question.taskScope,
+  );
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
       key: field.key,
@@ -393,6 +400,13 @@ export function ConfigEditor({
                   1,
                   Math.max(0.05, Number(taskRelevanceThreshold) || DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
                 ),
+                // Blank, or the pre-filled derived statement, resolves to the
+                // derived Task Scope so a later statement/Material edit still
+                // updates it; only an edited value is stored as authoritative.
+                taskScope:
+                  taskRelevanceScope.trim() === "" || taskRelevanceScope.trim() === question.taskScope.trim()
+                    ? null
+                    : taskRelevanceScope.trim(),
               },
             }
           : {
@@ -817,64 +831,46 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="guardrails">
           <div className="plate-head">
             <SectionHeading title="Guardrails" />
-            <Stamp tone={promptInjectionEnabled || taskRelevanceEnabled ? "pending" : "neutral"}>
-              {promptInjectionEnabled || taskRelevanceEnabled ? "on" : "off"}
-            </Stamp>
           </div>
           <div className="plate-body space-y-4">
+            {/* Two quiet cards (#125): each is a checkbox row and only its own
+                controls — no prose descriptions and no status stamps. */}
             <div className="border border-rule bg-paper p-3">
-              <label className="flex items-start gap-3">
+              <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
-                  className="checkbox mt-0.5"
+                  className="checkbox"
                   checked={promptInjectionEnabled}
                   onChange={(event) => setPromptInjectionEnabled(event.target.checked)}
                 />
-                <span>
-                  <span className="block text-[12.5px] font-medium text-graphite">Prompt-Injection Guardrail</span>
-                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                    Blocks prompt injection, jailbreaks, data exfiltration and unsafe content. A deterministic rule
-                    match always blocks, and an unavailable classifier blocks closed.
-                  </span>
-                </span>
+                <span className="text-[12.5px] font-medium text-graphite">Prompt injection</span>
               </label>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="label" htmlFor="prompt-injection-threshold">
-                    Confidence threshold
-                  </label>
-                  <input
-                    id="prompt-injection-threshold"
-                    className="input"
-                    type="number"
-                    min={0.05}
-                    max={1}
-                    step={0.05}
-                    value={promptInjectionThreshold}
-                    disabled={!promptInjectionEnabled}
-                    onChange={(event) => setPromptInjectionThreshold(event.target.value)}
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Stamp tone="neutral">blocks</Stamp>
-                </div>
+              <div className="mt-3">
+                <label className="label" htmlFor="prompt-injection-threshold">
+                  Confidence threshold
+                </label>
+                <input
+                  id="prompt-injection-threshold"
+                  className="input"
+                  type="number"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={promptInjectionThreshold}
+                  disabled={!promptInjectionEnabled}
+                  onChange={(event) => setPromptInjectionThreshold(event.target.value)}
+                />
               </div>
             </div>
             <div className="border border-rule bg-paper p-3">
-              <label className="flex items-start gap-3">
+              <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
-                  className="checkbox mt-0.5"
+                  className="checkbox"
                   checked={taskRelevanceEnabled}
                   onChange={(event) => setTaskRelevanceEnabled(event.target.checked)}
                 />
-                <span>
-                  <span className="block text-[12.5px] font-medium text-graphite">Task-Relevance Guardrail</span>
-                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                    Judges whether the examinee&apos;s typed Turn asks the Agent to do work unrelated to this
-                    Question&apos;s task. Attachments, Material saves and web pages are never judged.
-                  </span>
-                </span>
+                <span className="text-[12.5px] font-medium text-graphite">Task relevance</span>
               </label>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -912,16 +908,28 @@ export function ConfigEditor({
                   />
                 </div>
               </div>
-              <details className="mt-3 border border-rule bg-band" open>
-                <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
+              <div className="mt-3">
+                <label className="label" htmlFor="task-relevance-scope">
                   What counts as on-task for this Question
-                </summary>
-                <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-                  {question.taskScope.trim() === ""
-                    ? "This Question has no statement or Materials, so there is nothing to judge against."
-                    : question.taskScope}
+                </label>
+                <textarea
+                  id="task-relevance-scope"
+                  className="textarea mt-2 min-h-[120px] text-[12.5px]"
+                  value={taskRelevanceScope}
+                  disabled={!taskRelevanceEnabled}
+                  onChange={(event) => setTaskRelevanceScope(event.target.value)}
+                />
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!taskRelevanceEnabled || taskRelevanceScope === question.taskScope}
+                    onClick={() => setTaskRelevanceScope(question.taskScope)}
+                  >
+                    Reset to the derived default
+                  </button>
                 </div>
-              </details>
+              </div>
             </div>
             <div>
               <label className="label" htmlFor="guardrail-model">
@@ -940,10 +948,6 @@ export function ConfigEditor({
                   </option>
                 ))}
               </select>
-              <p className="hint">
-                One shared classification call per screened source; attributed to the screening activity in the cost
-                report.
-              </p>
             </div>
           </div>
         </section>

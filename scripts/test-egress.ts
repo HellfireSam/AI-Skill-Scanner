@@ -993,7 +993,7 @@ function guardedPort(options: {
     guardrails: {
       modelId: legacyScreening.modelId,
       promptInjection: { enabled: legacyScreening.enabled, threshold: legacyScreening.threshold },
-      taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+      taskRelevance: { enabled: false, action: "block", threshold: 0.7, taskScope: null },
     },
     harnessModelId: "deepseek-flash",
     relevanceClassifier: relevance.classifier,
@@ -1608,7 +1608,12 @@ function guardrailsFrom(policy: ScreeningPolicy): GuardrailPolicy {
   return {
     modelId: policy.modelId,
     promptInjection: { enabled: policy.enabled, threshold: policy.threshold },
-    taskRelevance: { enabled: policy.enabled && policy.detectOffTask, action: policy.action, threshold: policy.threshold },
+    taskRelevance: {
+      enabled: policy.enabled && policy.detectOffTask,
+      action: policy.action,
+      threshold: policy.threshold,
+      taskScope: null,
+    },
   };
 }
 

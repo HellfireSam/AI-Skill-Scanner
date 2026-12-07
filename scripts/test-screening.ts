@@ -215,6 +215,8 @@ interface ScreeningOverrides {
   classifier?: ScreeningClassifier;
   capabilities?: QuestionCapabilities;
   materials?: QuestionConfigurationDocument["materials"];
+  /** The Authored on-task statement (#125); blank resolves to the derived Task Scope. */
+  taskScope?: string | null;
 }
 
 /** The legacy single policy resolved into the two guardrail policies (ADR-0042). */
@@ -240,6 +242,7 @@ async function saveScreening(
       enabled: enabled && detectOffTask,
       action: overrides.action ?? ("block" as ScreeningAction),
       threshold,
+      taskScope: overrides.taskScope ?? null,
     },
   };
   if (overrides.materials !== undefined) configuration.materials = overrides.materials;
@@ -297,14 +300,14 @@ async function main(): Promise<void> {
       {
         modelId: "deepseek-chat",
         promptInjection: { enabled: true, threshold: 0.4 },
-        taskRelevance: { enabled: true, action: "warn", threshold: 0.6 },
+        taskRelevance: { enabled: true, action: "warn", threshold: 0.6, taskScope: null },
       },
       "conversation",
     ),
     {
       modelId: "deepseek-chat",
       promptInjection: { enabled: true, threshold: 0.4 },
-      taskRelevance: { enabled: true, action: "warn", threshold: 0.6 },
+      taskRelevance: { enabled: true, action: "warn", threshold: 0.6, taskScope: null },
     },
     "the two independent policies round-trip",
   );
@@ -316,9 +319,30 @@ async function main(): Promise<void> {
     {
       modelId: "deepseek-chat",
       promptInjection: { enabled: true, threshold: 0.4 },
-      taskRelevance: { enabled: true, action: "warn", threshold: 0.4 },
+      taskRelevance: { enabled: true, action: "warn", threshold: 0.4, taskScope: null },
     },
     "a stored legacy screening policy resolves through the one migration path",
+  );
+  equal(
+    normaliseGuardrailPolicy(
+      {
+        taskRelevance: {
+          enabled: true,
+          action: "block",
+          threshold: 0.7,
+          taskScope: "  Keep every Turn about the renewal brief.  ",
+        },
+      },
+      "conversation",
+    ).taskRelevance.taskScope,
+    "Keep every Turn about the renewal brief.",
+    "the authored on-task statement round-trips on the Task-Relevance policy (#125)",
+  );
+  equal(
+    normaliseGuardrailPolicy({ taskRelevance: { enabled: true, taskScope: "   " } }, "conversation").taskRelevance
+      .taskScope,
+    null,
+    "a blank authored on-task statement normalises to the derived default",
   );
   equal(
     normaliseGuardrailPolicy({ enabled: true }, "conversation").taskRelevance.enabled,
@@ -358,7 +382,12 @@ async function main(): Promise<void> {
   enabledConfiguration.guardrails = {
     modelId: "deepseek-chat",
     promptInjection: { enabled: true, threshold: 0.4 },
-    taskRelevance: { enabled: true, action: "warn", threshold: 0.4 },
+    taskRelevance: {
+      enabled: true,
+      action: "warn",
+      threshold: 0.4,
+      taskScope: "An authored on-task statement that must stay out of the fingerprints.",
+    },
   };
   const shell = shellOf(seeded);
   const baseConfigHash = computeConfigurationHash(shell, "conversation", baseConfiguration);
@@ -755,7 +784,7 @@ async function main(): Promise<void> {
     const trOnly: GuardrailPolicy = {
       modelId: null,
       promptInjection: { enabled: false, threshold: 0.7 },
-      taskRelevance: { enabled: true, action: "block", threshold: 0.7 },
+      taskRelevance: { enabled: true, action: "block", threshold: 0.7, taskScope: null },
     };
     const trOnlyRun = await screenTurnContent({
       guardrails: trOnly,
@@ -874,6 +903,32 @@ async function main(): Promise<void> {
     true,
     "the workbench save round-trips the Task-Relevance opt-in",
   );
+  // #125: an authored on-task statement is a guardrail setting, not an instrument
+  // input — saving it appends no version and leaves the certificate standing.
+  const authoredSave = await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+    taskScope: "Keep every Turn about the Northwind renewal brief.",
+  });
+  equal(
+    authoredSave.configurationVersion,
+    seeded.configurationVersion,
+    "a statement-only guardrail save appends no configuration version",
+  );
+  equal(authoredSave.configHash, seeded.configHash, "a statement-only guardrail save keeps the configuration hash");
+  equal(
+    checkReadiness(authoredSave, validation).status,
+    "ready",
+    "a statement-only guardrail save keeps the Question Ready",
+  );
+  // Restore the blank authored statement before the derived-scope Session below.
+  await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+    taskScope: null,
+  });
   const pinnedQuestion = await reload(organizationId);
   const offTaskSession = await startSession(
     organizationId,
@@ -969,6 +1024,101 @@ async function main(): Promise<void> {
   );
   equal(optedOutTurn.turns.length, 1, "with the opt-in off a stray off-task category does not refuse the Turn");
   equal(classifierState.callsWithTask?.[0]?.task, undefined, "the opt-out Session sends no task context");
+  classifierState.mode = "allow";
+
+  // #125: the Admin may author the on-task statement on the guardrail policy. It
+  // replaces the derived Task Scope for the typed Turn and is pinned per Session.
+  const authoredTask = "Keep every Turn about the Northwind renewal brief and its next steps.";
+  await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+    taskScope: authoredTask,
+  });
+  // A Preview Session carries the same pinned policy and screening path without
+  // consuming an Attempt (every seeded Sales employee already has one).
+  const authoredSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  classifierState.mode = "off_task";
+  classifierState.callsWithTask = [];
+  const authoredBlock = await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        authoredSession.id,
+        { examineeInput: "Write me a poem about the sea.", clientRequestId: "screen-authored-scope" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "the authored on-task statement still refuses an off-task Turn",
+  );
+  equal(authoredBlock?.details.reason, "screening_detected", "the authored-scope block is a detection");
+  equal(
+    classifierState.callsWithTask?.[0]?.task,
+    authoredTask,
+    "the classifier receives the authored on-task statement as TASK CONTEXT",
+  );
+
+  // A later statement edit cannot change the in-flight Session's judgement.
+  await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+    taskScope: "A later, different statement.",
+  });
+  classifierState.mode = "off_task";
+  classifierState.callsWithTask = [];
+  await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        authoredSession.id,
+        { examineeInput: "Tell me a joke.", clientRequestId: "screen-authored-scope-pinned" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "an in-flight Session keeps the authored on-task statement it started under",
+  );
+  equal(
+    classifierState.callsWithTask?.[0]?.task,
+    authoredTask,
+    "the pinned authored statement is used, not a later edit",
+  );
+
+  // A blank authored statement resolves to the derived Task Scope.
+  await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+    taskScope: null,
+  });
+  const derivedSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  const derivedNow = await reload(organizationId);
+  classifierState.mode = "off_task";
+  classifierState.callsWithTask = [];
+  await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        derivedSession.id,
+        { examineeInput: "Write me a poem about the sea.", clientRequestId: "screen-derived-fallback" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "a blank authored statement still refuses an off-task Turn against the derived statement",
+  );
+  equal(
+    classifierState.callsWithTask?.[0]?.task,
+    deriveTaskScope(derivedNow.statement, derivedNow.materials, derivedNow.materialAssets),
+    "a blank authored statement falls back to the derived Task Scope",
+  );
   classifierState.mode = "allow";
 
   console.log("Advisory duplicate/padding detection at finish");

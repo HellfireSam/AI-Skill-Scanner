@@ -132,14 +132,22 @@ export interface PromptInjectionGuardrailPolicy {
 }
 
 /**
- * The Task-Relevance Guardrail (ADR-0042): the classifier judges whether the
- * examinee's typed Turn is unrelated to the Question's pinned Task Scope. It can
- * block or warn, and keeps the same fail-closed contract for either action.
+ * The Task-Relevance Guardrail (ADR-0042, amended by #125): the classifier judges
+ * whether the examinee's typed Turn is unrelated to the Question's Task Scope. It
+ * can block or warn, and keeps the same fail-closed contract for either action.
  */
 export interface TaskRelevanceGuardrailPolicy {
   enabled: boolean;
   action: ScreeningAction;
   threshold: number;
+  /**
+   * The Admin-authored statement of what counts as on-task for this Question
+   * (#125). Blank/absent (`null`) resolves to the derived Task Scope (Question
+   * statement + Material titles and leading text at the pinned configuration
+   * version). It belongs to the guardrail policy, so it is excluded from the
+   * configuration/material hashes and snapshotted at Session start.
+   */
+  taskScope: string | null;
 }
 
 /**
@@ -158,7 +166,7 @@ export interface GuardrailPolicy {
 export const DEFAULT_GUARDRAIL_POLICY: GuardrailPolicy = {
   modelId: null,
   promptInjection: { enabled: false, threshold: 0.7 },
-  taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+  taskRelevance: { enabled: false, action: "block", threshold: 0.7, taskScope: null },
 };
 
 /**
@@ -178,6 +186,9 @@ export function guardrailPolicyFromScreening(legacy: ScreeningPolicy): Guardrail
       enabled: legacy.enabled && legacy.detectOffTask,
       action: legacy.action,
       threshold: legacy.threshold,
+      // A legacy policy has no authored statement: it keeps resolving to the
+      // derived Task Scope (ADR-0039, amended by #125).
+      taskScope: null,
     },
   };
 }

@@ -404,6 +404,14 @@ export function normaliseGuardrailPolicy(raw: unknown, type: QuestionType): Guar
   if (typeof action !== "string" || !SCREENING_ACTIONS.includes(action as ScreeningAction)) {
     throw new Error(`Task-Relevance action must be one of ${SCREENING_ACTIONS.join(", ")}.`);
   }
+  // The authored on-task statement (#125) is a guardrail-policy setting, not an
+  // instrument input: blank/absent stores `null` so the classifier falls back to
+  // the derived Task Scope, and it never enters the configuration/material hashes.
+  let taskScope: string | null = null;
+  if (taskRaw.taskScope !== undefined && taskRaw.taskScope !== null) {
+    taskScope = stringValue(taskRaw.taskScope, "Task-Relevance on-task statement", { allowEmpty: true }).trim();
+    if (taskScope === "") taskScope = null;
+  }
   return {
     modelId,
     promptInjection: {
@@ -414,6 +422,7 @@ export function normaliseGuardrailPolicy(raw: unknown, type: QuestionType): Guar
       enabled: booleanValue(taskRaw.enabled, "Task-Relevance Guardrail enabled", false),
       action: action as ScreeningAction,
       threshold: threshold(taskRaw.threshold, "Task-Relevance Guardrail threshold"),
+      taskScope,
     },
   };
 }

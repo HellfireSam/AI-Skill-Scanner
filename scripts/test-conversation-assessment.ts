@@ -248,7 +248,7 @@ function fixtureQuestion(): QuestionRecord {
       guardrails: {
         modelId: null,
         promptInjection: { enabled: false, threshold: 0.7 },
-        taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+        taskRelevance: { enabled: false, action: "block", threshold: 0.7, taskScope: null },
       },
       egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
       materials: [

@@ -220,7 +220,7 @@ A policy that constrains what a Session may do — the Session token limit, file
 _Avoid_: screening, filter, moderation
 
 **Guardrail Policy**:
-The per-Question settings for the two content guardrails — each independently enabled with its own confidence threshold and action, plus one shared catalog classification Model — the Prompt-Injection Guardrail and the Task-Relevance Guardrail (ADR-0042). It is stored outside the configuration and material hashes, like the Attempt Policy, so tuning a guardrail never invalidates a Validation record; a Session snapshots it at start. Both guardrails are opt-in per Question (ADR-0033, ADR-0039, amended by ADR-0042).
+The per-Question settings for the two content guardrails — each independently enabled with its own confidence threshold and action, plus one shared catalog classification Model — the Prompt-Injection Guardrail and the Task-Relevance Guardrail (ADR-0042). The Task-Relevance Guardrail also carries an optional **authored on-task statement**: when it is blank the classifier uses the derived Task Scope; when the Admin writes one it replaces the derived statement for the typed Turn, and it is snapshotted with the rest of the policy at Session start so a later edit cannot change an in-flight judgement (#125). The whole policy is stored outside the configuration and material hashes, like the Attempt Policy, so tuning a guardrail — including its authored statement — never invalidates a Validation record. Both guardrails are opt-in per Question (ADR-0033, ADR-0039, amended by ADR-0042 and #125).
 _Avoid_: screening, moderation settings, content filter
 
 **Guardrail Verdict**:
@@ -228,7 +228,7 @@ The recorded `guardrail_verdict` for one checked source: outcome, the determinis
 _Avoid_: screening verdict, flag, score
 
 **Task Scope**:
-The derived statement of what a Question is about — its statement plus the titles and leading text of its Material Items — used as the starting scope of the egress relevance policy and as the pinned task context of the Task-Relevance Guardrail. It is derived from the configuration version a Session pins, so an edit cannot change the judgement of an in-flight Session; an Admin can edit the egress copy but never authors a second one for the Task-Relevance Guardrail (ADR-0039).
+The statement of what a Question is about — its statement plus the titles and leading text of its Material Items — used as the starting scope of the egress relevance policy and as the fallback task context of the Task-Relevance Guardrail. The derived form is resolved from the configuration version a Session pins, so an edit cannot change the judgement of an in-flight Session. Since #125 an Admin may author the Task-Relevance Guardrail's on-task statement; a blank authored value keeps resolving to the derived Task Scope (ADR-0039, amended by #125).
 _Avoid_: prompt scope, context window
 
 **Rate limit**:

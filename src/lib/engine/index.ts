@@ -1335,9 +1335,14 @@ export async function submitTurn(
     // Off-task detection (ADR-0039) is opt-in and judged against the pinned
     // Question: `question` is resolved at the Session's configuration version, so
     // the statement and Materials the examinee was shown are the ones the
-    // classifier receives. Only the typed Turn is judged, never its documents.
+    // classifier receives. The Admin may author the statement on the guardrail
+    // policy (#125); a blank authored value falls back to the derived Task Scope.
+    // Only the typed Turn is judged, never its documents.
+    const authoredTaskScope = guardrails.taskRelevance.taskScope?.trim() ?? "";
     const taskScope = guardrails.taskRelevance.enabled
-      ? deriveTaskScope(question.statement, question.materials, question.materialAssets)
+      ? authoredTaskScope !== ""
+        ? authoredTaskScope
+        : deriveTaskScope(question.statement, question.materials, question.materialAssets)
       : undefined;
     screeningRun = await screenTurnContent({
       guardrails,

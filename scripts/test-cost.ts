@@ -370,7 +370,7 @@ async function main(): Promise<void> {
   configuration.guardrails = {
     modelId: null,
     promptInjection: { enabled: true, threshold: 0.7 },
-    taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+    taskRelevance: { enabled: false, action: "block", threshold: 0.7, taskScope: null },
   };
   const classifier = screeningClassifier();
   await saveQuestionConfiguration(
