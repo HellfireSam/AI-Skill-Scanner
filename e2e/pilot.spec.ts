@@ -417,8 +417,33 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       while ((await removeField.count()) > 0) await removeField.first().click();
       await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Validation" }).click();
+      // #130: the Reference Conversation is fully expanded — no collapse control and
+      // no turn-count stamp — and Turns can be added, reordered and removed while
+      // the typed text and labels travel with the Turn.
+      const referenceConversation = admin.locator("#reference-conversation");
+      await expect(referenceConversation.getByText(/^\d+ Turns?$/)).toHaveCount(0);
       await admin.getByRole("button", { name: "Add Turn" }).click();
       await admin.locator("#turn-input-0").fill(CREATED_QUESTION.referenceTurnInput);
+      await admin.locator("#turn-label-0").fill("Opening");
+      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 up" })).toBeDisabled();
+      await admin.getByRole("button", { name: "Add Turn" }).click();
+      await admin.locator("#turn-input-1").fill("A draft Turn to reorder.");
+      await admin.locator("#turn-label-1").fill("Draft");
+      await expect(referenceConversation.getByRole("button", { name: "Move Turn 2 down" })).toBeDisabled();
+      await referenceConversation.getByRole("button", { name: "Move Turn 2 up" }).click();
+      await expect(admin.locator("#turn-input-0")).toHaveValue("A draft Turn to reorder.");
+      await expect(admin.locator("#turn-label-0")).toHaveValue("Draft");
+      await expect(admin.locator("#turn-input-1")).toHaveValue(CREATED_QUESTION.referenceTurnInput);
+      // Move it back to the end and remove it, so the saved replay matches the
+      // committed acceptance fixtures.
+      await referenceConversation.getByRole("button", { name: "Move Turn 1 down" }).click();
+      await expect(admin.locator("#turn-input-0")).toHaveValue(CREATED_QUESTION.referenceTurnInput);
+      await expect(admin.locator("#turn-input-1")).toHaveValue("A draft Turn to reorder.");
+      await referenceConversation.getByRole("button", { name: "Remove" }).nth(1).click();
+      await expect(admin.locator("#turn-input-1")).toHaveCount(0);
+      // A single Turn is both first and last, so both move actions are disabled.
+      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 up" })).toBeDisabled();
+      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 down" })).toBeDisabled();
       await admin.locator("#reference-submission").fill(CREATED_QUESTION.referenceSubmission);
       await admin.getByRole("button", { name: "Save & validate" }).first().click();
       const createdValidation = admin.locator("#validation");

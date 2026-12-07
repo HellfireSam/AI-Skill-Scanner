@@ -1017,6 +1017,41 @@ function testTemplateContract(): void {
   );
 }
 
+async function testReferenceConversationAuthoring(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("Reference Conversation authoring: Turn order is a real edit (#130)");
+  const actor = { userId: admin.userId, name: admin.name };
+  const before = await reload(organizationId, "sales-northwind-client-brief");
+  const configuration = configurationOf(before);
+  const reference = configuration.referenceConversation;
+  if (!reference || reference.turns.length < 2) throw new Error("The seeded Reference Conversation needs two Turns.");
+  const originalInputs = reference.turns.map((turn) => turn.input);
+  // Move the first Turn to the end: the saved order is what the replay executes.
+  const reordered = [...reference.turns.slice(1), reference.turns[0]];
+  configuration.referenceConversation = { ...reference, turns: reordered };
+  const saved = await saveQuestionConfiguration(organizationId, before.key, actor, {
+    shell: shellOf(before),
+    configuration,
+  });
+  assert(
+    saved.configurationVersion === (before.configurationVersion ?? 0) + 1,
+    "reordering the Reference Conversation appends a configuration version",
+  );
+  assert(saved.configHash !== before.configHash, "reordering the Reference Conversation changes the configuration hash");
+  const reloaded = await reload(organizationId, before.key);
+  equal(
+    reloaded.configuration?.referenceConversation?.turns.map((turn) => turn.input),
+    [...originalInputs.slice(1), originalInputs[0]],
+    "the saved Turn order persists",
+  );
+  equal(
+    reloaded.material?.goldenScript?.turns.map((turn) => turn.input),
+    [...originalInputs.slice(1), originalInputs[0]],
+    "the derived replay and its expectations follow the saved Turn order",
+  );
+  const ready = checkReadiness(saved, await getLatestValidation(organizationId, saved.id));
+  equal(ready.status, "not_ready", "a Turn reorder drops the Question out of Ready for revalidation");
+}
+
 async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -1032,6 +1067,7 @@ async function main(): Promise<void> {
   await testSaveSemantics(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);
   await testConversationInstrument(organizationId, admin);
+  await testReferenceConversationAuthoring(organizationId, admin);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

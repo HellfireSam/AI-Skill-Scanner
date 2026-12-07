@@ -566,6 +566,15 @@ export function ConfigEditor({
   const addTurn = () => {
     setReferenceTurns((current) => [...current, { input: "" }]);
   };
+  const moveTurn = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    setReferenceTurns((current) => {
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
   const removeTurn = (index: number) => {
     setReferenceTurns((current) => current.filter((_, i) => i !== index));
   };
@@ -1374,12 +1383,9 @@ export function ConfigEditor({
             <section className="plate scroll-mt-20" id="reference-conversation">
               <div className="plate-head">
                 <SectionHeading title="Reference Conversation" />
-                <div className="flex items-center gap-2">
-                  <Stamp tone="neutral">{referenceTurns.length} Turn{referenceTurns.length === 1 ? "" : "s"}</Stamp>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={addTurn}>
-                    Add Turn
-                  </button>
-                </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={addTurn}>
+                  Add Turn
+                </button>
               </div>
               <div className="space-y-3 p-4 sm:p-5">
                 {referenceTurns.map((turn, index) => (
@@ -1404,9 +1410,29 @@ export function ConfigEditor({
                         onChange={(event) => updateTurn(index, { label: event.target.value })}
                       />
                     </div>
-                    <button type="button" className="btn btn-secondary btn-sm self-start" onClick={() => removeTurn(index)}>
-                      Remove
-                    </button>
+                    <div className="flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        aria-label={`Move Turn ${index + 1} up`}
+                        disabled={index === 0}
+                        onClick={() => moveTurn(index, -1)}
+                      >
+                        ↑<span className="sr-only"> up</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        aria-label={`Move Turn ${index + 1} down`}
+                        disabled={index === referenceTurns.length - 1}
+                        onClick={() => moveTurn(index, 1)}
+                      >
+                        ↓<span className="sr-only"> down</span>
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => removeTurn(index)}>
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 ))}
                 <div>
