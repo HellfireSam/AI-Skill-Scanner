@@ -265,8 +265,8 @@ function terminalItem(
 function inferredBranchAnchor(state: ConversationTranscriptState, turns: ConversationTurnView[]): number {
   const displaced = Object.values(state.turns).filter((turn) => !state.activePathTurnIds.includes(turn.id));
   const branchedTurn = turns.find((turn) => displaced.some((sibling) => sibling.parentTurnId === turn.parentTurnId));
-  if (!branchedTurn) return (turns.at(-1)?.seq ?? 0) + 0.25;
-  return (branchedTurn.agentSeq ?? branchedTurn.seq + 0.5) + 0.25;
+  if (!branchedTurn) return (turns.at(-1)?.promptSeq ?? 0) + 0.75;
+  return (branchedTurn.agentSeq ?? branchedTurn.promptSeq + 0.5) + 0.25;
 }
 
 /**
@@ -322,10 +322,10 @@ export function projectChat(
   const canRegenerate = state.capabilities.branching && state.status === "active" && !state.streaming;
 
   for (const [index, turn] of turns.entries()) {
-    push(turn.seq, {
+    push(turn.promptSeq, {
       kind: "user",
       key: `user:${turn.id}`,
-      seq: turn.seq,
+      seq: turn.promptSeq,
       turnId: turn.id,
       turnNumber: index + 1,
       input: turn.examineeInput ?? "",
@@ -333,10 +333,10 @@ export function projectChat(
       canEdit: state.capabilities.branching && state.status === "active" && !state.streaming,
     });
     if (turn.id === streamingTurnId) continue;
-    push(turn.agentSeq ?? turn.seq + 0.5, {
+    push(turn.agentSeq ?? turn.promptSeq + 0.5, {
       kind: "agent",
       key: `agent:${turn.id}`,
-      seq: turn.agentSeq ?? turn.seq,
+      seq: turn.agentSeq ?? turn.promptSeq + 0.5,
       turnId: turn.id,
       output: turn.agentOutput,
       tokensTotal: tokensTotal(turn),
@@ -404,7 +404,9 @@ export function projectChat(
   }
 
   if (state.error) {
-    push(AFTER_ERROR, {
+    // A failed-Turn notice is anchored where the attempt failed, not at the end:
+    // it must not slide below a prompt the examinee sends afterwards (#111).
+    push(state.error.seq, {
       kind: "system",
       key: "system:error",
       tone: "error",

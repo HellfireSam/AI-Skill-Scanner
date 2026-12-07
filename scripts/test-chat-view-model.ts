@@ -362,6 +362,74 @@ function main(): void {
   const firstAgentIndex = noticeItems.findIndex((item) => item.key === "agent:1");
   assert(warnIndex > firstAgentIndex, "a warning that landed after the reply renders after it, before the next Turn");
 
+  // #111: a Turn success replaces the Turn views from the snapshot; the Event
+  // anchors must survive it, or the notice falls to the end under the newer prompt.
+  const afterTurnSuccess = reduceTranscript(noticeState, {
+    type: "turn_succeeded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "First", "First reply"), turn(2, 1, 1, "Second", "Second reply")],
+      activePathTurnIds: [1, 2],
+    }),
+  });
+  const succeededItems = projectChat(afterTurnSuccess, CONTEXT);
+  const succeededWarn = succeededItems.findIndex((item) => item.key === "system:notice:3");
+  const secondUser = succeededItems.findIndex((item) => item.key === "user:2");
+  assert(
+    succeededWarn > succeededItems.findIndex((item) => item.key === "agent:1") && succeededWarn < secondUser,
+    "a warning recorded between two Turns stays between them after the next Turn succeeds",
+  );
+
+  const noticeBeforeReply = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null))),
+    event(2, "guardrail_verdict", {
+      outcome: "warn",
+      rule: "session_token_budget",
+      reason: "3,420 of 5,000 session tokens used.",
+    }),
+    event(3, "model_response", { agentOutput: "First reply" }),
+  ]);
+  equal(
+    projectChat(noticeBeforeReply, CONTEXT)
+      .filter((item) => item.kind === "system" && item.key.startsWith("system:notice"))
+      .map((item) => item.key),
+    ["system:notice:2"],
+    "a notice recorded before the reply is still shown",
+  );
+  const beforeReplyItems = projectChat(noticeBeforeReply, CONTEXT);
+  assert(
+    beforeReplyItems.findIndex((item) => item.key === "system:notice:2") <
+      beforeReplyItems.findIndex((item) => item.key === "agent:1"),
+    "a notice recorded before the reply renders before it",
+  );
+
+  const noticeAfterReply = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null))),
+    event(2, "model_response", { agentOutput: "First reply" }),
+    event(3, "guardrail_verdict", {
+      outcome: "warn",
+      rule: "session_token_budget",
+      reason: "Approaching the Session token limit.",
+    }),
+    event(4, "guardrail_verdict", {
+      outcome: "warn",
+      rule: "output_warning",
+      reason: "The reply was long.",
+    }),
+  ]);
+  const afterReplyItems = projectChat(noticeAfterReply, CONTEXT);
+  equal(
+    afterReplyItems
+      .filter((item) => item.kind === "system" && item.key.startsWith("system:notice"))
+      .map((item) => item.key),
+    ["system:notice:3", "system:notice:4"],
+    "several notices keep their recorded order instead of collapsing into one stack",
+  );
+  assert(
+    afterReplyItems.findIndex((item) => item.key === "system:notice:3") >
+      afterReplyItems.findIndex((item) => item.key === "agent:1"),
+    "a notice recorded after the reply renders after it",
+  );
+
   const blockedState = stateFromEvents([
     event(1, "user_prompt", turnPayload(turn(1, null, 0, "Too long", null))),
     event(2, "guardrail_verdict", { outcome: "block", rule: "max_turn_tokens", reason: "The Turn exceeded the output cap." }),
@@ -489,6 +557,60 @@ function main(): void {
   const failedItems = projectChat(failedState, CONTEXT);
   const failure = failedItems.find((item) => item.kind === "system" && item.key === "system:error");
   assert(failure?.kind === "system" && failure.dismissible === true && failure.tone === "error", "a failed Turn is a dismissible inline error");
+  // #111: a failed-Turn notice belongs to the attempt that failed, so a prompt sent
+  // afterwards renders below it rather than above a notice stuck at the end.
+  const failedThenNext = reduceTranscript(failedState, {
+    type: "event",
+    event: event(4, "user_prompt", turnPayload(turn(2, 1, 1, "Second", null))),
+  });
+  const failedThenNextItems = projectChat(failedThenNext, CONTEXT);
+  assert(
+    failedThenNextItems.findIndex((item) => item.key === "system:error") <
+      failedThenNextItems.findIndex((item) => item.key === "user:2"),
+    "a failed-Turn notice stays above the prompt the examinee sends afterwards",
+  );
+
+  console.log("Loaded Sessions keep their order (#111)");
+  const loadedState = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Loaded first", "Loaded first reply"), turn(2, 1, 1, "Loaded second", "Loaded second reply")],
+      activePathTurnIds: [1, 2],
+    }),
+  });
+  const loadedKeys = projectChat(loadedState, CONTEXT).map((item) => item.key);
+  const refreshedState = reduceTranscript(loadedState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Loaded first", "Loaded first reply"), turn(2, 1, 1, "Loaded second", "Loaded second reply")],
+      activePathTurnIds: [1, 2],
+    }),
+  });
+  equal(
+    projectChat(refreshedState, CONTEXT).map((item) => item.key),
+    loadedKeys,
+    "a snapshot refresh does not re-order the loaded transcript",
+  );
+  const laterNotice = reduceTranscript(refreshedState, {
+    type: "event",
+    event: event(11, "guardrail_verdict", {
+      outcome: "warn",
+      rule: "session_token_budget",
+      reason: "Approaching the Session token limit.",
+    }),
+  });
+  const laterItems = projectChat(laterNotice, CONTEXT);
+  assert(
+    laterItems.findIndex((item) => item.key === "system:notice:11") >
+      laterItems.findIndex((item) => item.key === "agent:2"),
+    "every loaded item precedes a later Event, so a new notice appends after them",
+  );
+  equal(
+    laterItems.filter((item) => item.kind === "user").map((item) => (item.kind === "user" ? item.input : "")),
+    ["Loaded first", "Loaded second"],
+    "loaded Turns keep their relative order",
+  );
+
 
   const finishedState = reduceTranscript(
     stateFromEvents([event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", "First reply"))), event(2, "model_response", { agentOutput: "First reply" })]),

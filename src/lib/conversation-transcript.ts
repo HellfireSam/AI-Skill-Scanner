@@ -56,7 +56,20 @@ export type ConnectionState = "idle" | "connecting" | "live" | "reconnecting" | 
 export interface ConversationTurnView {
   id: number;
   parentTurnId: number | null;
+  /**
+   * The Turn's ordinal inside the Session (the projection's `turns.seq`). It is the
+   * active-path tiebreaker, **not** an Event sequence: #111 moved message placement
+   * onto the real Event anchors below.
+   */
   seq: number;
+  /**
+   * The Event sequence of the `user_prompt` (or `branch_created`) frame that first
+   * delivered this Turn. Chat placement orders the examinee message against inline
+   * system notices by this anchor. A Session loaded from storage has no Event
+   * history on the client, so its Turns fall back to their ordinal — every loaded
+   * item necessarily precedes any new Event.
+   */
+  promptSeq: number;
   examineeInput: string | null;
   agentOutput: string | null;
   tokens: TokenUsage | null;
@@ -99,6 +112,12 @@ export interface GuardrailNotice {
 export interface ConversationError {
   code: string | null;
   message: string;
+  /**
+   * The Event watermark when the Turn attempt failed. The inline notice is placed
+   * here rather than unconditionally at the end, so a failure raised by one prompt
+   * stays under that prompt instead of moving below the next one (#111).
+   */
+  seq: number;
 }
 
 export interface SubmissionDraft {
@@ -186,31 +205,48 @@ export type TranscriptAction =
   | { type: "draft_artifacts"; artifactIds: number[] }
   | { type: "clear_error" };
 
-function fromSessionTurn(turn: SessionTurnState): ConversationTurnView {
+function fromSessionTurn(turn: SessionTurnState, promptSeq: number, agentSeq: number | null): ConversationTurnView {
   return {
     id: turn.id,
     parentTurnId: turn.parentTurnId,
     seq: turn.seq,
+    promptSeq,
     examineeInput: turn.examineeInput,
     agentOutput: turn.agentOutput,
     tokens: turn.tokens,
     agentDurationMs: turn.agentDurationMs,
     modelId: turn.modelId,
     createdAt: turn.createdAt,
-    agentSeq: null,
+    agentSeq,
     toolCalls: turn.toolCalls.map((call) => ({ ...call })),
     skillInvocations: turn.skillInvocations.map((invocation) => ({ ...invocation })),
     inputs: turn.inputs.map((input) => ({ ...input })),
   };
 }
 
-function turnsFromSession(session: SessionState): Record<number, ConversationTurnView> {
+/**
+ * Rebuild the Turn views from a Session snapshot without losing the Event anchors
+ * already observed (#111). A Turn keeps the `promptSeq`/`agentSeq` its Events
+ * established; only a Turn the client has never seen — a Session loaded from
+ * storage — falls back to its ordinal, which necessarily precedes any new Event.
+ * Re-running this on a Turn success or reconnect therefore cannot re-order the
+ * transcript or move a notice.
+ */
+function turnsFromSession(
+  session: SessionState,
+  existing: Record<number, ConversationTurnView> = {},
+): Record<number, ConversationTurnView> {
   const turns: Record<number, ConversationTurnView> = {};
-  for (const turn of session.turns) turns[turn.id] = fromSessionTurn(turn);
+  for (const turn of session.turns) {
+    const previous = existing[turn.id];
+    const promptSeq = previous?.promptSeq ?? turn.seq;
+    const agentSeq = previous?.agentSeq ?? (turn.agentOutput !== null ? promptSeq + 0.5 : null);
+    turns[turn.id] = fromSessionTurn(turn, promptSeq, agentSeq);
+  }
   return turns;
 }
 
-function turnFromEventPayload(payload: Record<string, unknown>): ConversationTurnView | null {
+function turnFromEventPayload(payload: Record<string, unknown>, anchor: number): ConversationTurnView | null {
   const raw = payload.turn as
     | {
         id?: unknown;
@@ -264,6 +300,7 @@ function turnFromEventPayload(payload: Record<string, unknown>): ConversationTur
     id: raw.id,
     parentTurnId: typeof raw.parentTurnId === "number" ? raw.parentTurnId : null,
     seq: typeof raw.seq === "number" ? raw.seq : 0,
+    promptSeq: anchor,
     examineeInput: typeof raw.examineeInput === "string" ? raw.examineeInput : null,
     agentOutput: typeof raw.agentOutput === "string" ? raw.agentOutput : null,
     tokens,
@@ -340,7 +377,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
   const next: ConversationTranscriptState = { ...state, lastEventSeq: event.seq };
   switch (event.kind) {
     case "user_prompt": {
-      const turn = turnFromEventPayload(event.payload);
+      const turn = turnFromEventPayload(event.payload, event.seq);
       if (!turn) return next;
       const turns = { ...state.turns, [turn.id]: { ...state.turns[turn.id], ...turn } };
       return {
@@ -353,7 +390,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       };
     }
     case "branch_created": {
-      const turn = turnFromEventPayload(event.payload);
+      const turn = turnFromEventPayload(event.payload, event.seq);
       const turns = turn ? { ...state.turns, [turn.id]: { ...state.turns[turn.id], ...turn } } : state.turns;
       const active = event.payload.activePathTurnIds;
       return {
@@ -565,6 +602,7 @@ export function reduceTranscript(
   switch (action.type) {
     case "session_loaded": {
       const { session } = action;
+      const turns = turnsFromSession(session, state.turns);
       return {
         ...state,
         sessionId: session.id,
@@ -577,7 +615,7 @@ export function reduceTranscript(
         configHash: session.configHash,
         startedAt: session.startedAt,
         tokenBudget: session.tokenBudget,
-        turns: turnsFromSession(session),
+        turns,
         activePathTurnIds: session.activePathTurnIds,
         lastEventSeq: Math.max(state.lastEventSeq, session.lastEventSeq),
         submission: {
@@ -587,7 +625,7 @@ export function reduceTranscript(
         artifacts: session.artifacts,
         streaming: false,
         streamingTurnId: null,
-        hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
+        hasBranched: state.hasBranched || isBranched(turns, session.activePathTurnIds),
       };
     }
     case "event":
@@ -607,6 +645,7 @@ export function reduceTranscript(
       };
     case "turn_succeeded": {
       const { session } = action;
+      const turns = turnsFromSession(session, state.turns);
       return {
         ...state,
         status: session.status,
@@ -617,7 +656,7 @@ export function reduceTranscript(
         configHash: session.configHash,
         startedAt: session.startedAt,
         tokenBudget: session.tokenBudget,
-        turns: turnsFromSession(session),
+        turns,
         activePathTurnIds: session.activePathTurnIds,
         submission: {
           text: session.submission?.text ?? state.submission.text,
@@ -628,7 +667,7 @@ export function reduceTranscript(
         streamingTurnId: null,
         connection: session.status === "active" ? state.connection : "closed",
         artifacts: session.artifacts,
-        hasBranched: state.hasBranched || isBranched(turnsFromSession(session), session.activePathTurnIds),
+        hasBranched: state.hasBranched || isBranched(turns, session.activePathTurnIds),
       };
     }
     case "turn_failed":
@@ -637,7 +676,9 @@ export function reduceTranscript(
         pending: null,
         streaming: false,
         streamingTurnId: null,
-        error: { code: action.code ?? null, message: action.message },
+        // Anchor the failure at the point it happened, not unconditionally at the
+        // end: a failure raised by one prompt must stay under it (#111).
+        error: { code: action.code ?? null, message: action.message, seq: state.lastEventSeq },
       };
     case "connection":
       return { ...state, connection: action.connection };

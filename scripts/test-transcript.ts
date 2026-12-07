@@ -277,9 +277,41 @@ function main(): void {
 
   const failedTurn = reduceTranscript(startedTurn, { type: "turn_failed", message: "The scanner rejected that.", code: "ARTIFACT_SCAN_BLOCKED" });
   assert(failedTurn.streaming === false && failedTurn.pending === null, "turn_failed ends the streaming state");
-  equal(failedTurn.error, { code: "ARTIFACT_SCAN_BLOCKED", message: "The scanner rejected that." }, "turn_failed records the machine-readable error");
+  equal(
+    failedTurn.error,
+    { code: "ARTIFACT_SCAN_BLOCKED", message: "The scanner rejected that.", seq: 2 },
+    "turn_failed records the machine-readable error anchored at the Event where it happened",
+  );
   const cleared = reduceTranscript(failedTurn, { type: "clear_error" });
   assert(cleared.error === null, "clear_error dismisses the error");
+
+  console.log("Event-sequence anchors (#111)");
+  equal(withTurn.turns[2]?.promptSeq, 3, "a user_prompt Event anchors the Turn's prompt at its Event sequence, not its ordinal");
+  equal(withTurn.turns[2]?.seq, 1, "the Turn ordinal stays the active-path tiebreaker");
+  equal(replied.turns[2]?.agentSeq, 4, "a model_response Event anchors the reply at its Event sequence");
+  const succeeded = reduceTranscript(replied, {
+    type: "turn_succeeded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello"), turn(2, 1, 1, "First turn", "Agent reply")],
+      activePathTurnIds: [1, 2],
+      lastEventSeq: 5,
+    }),
+  });
+  equal(succeeded.turns[2]?.promptSeq, 3, "a Turn success keeps the prompt Event anchor from the stream");
+  equal(succeeded.turns[2]?.agentSeq, 4, "a Turn success keeps the reply Event anchor from the stream");
+  const reloaded = load([turn(1, null, 0, "Hello", "Hello reply"), turn(2, 1, 1, "Next", "Next reply")], [1, 2], 9);
+  equal(reloaded.turns[1]?.promptSeq, 0, "a Session loaded from storage falls back to the Turn ordinal for placement");
+  equal(reloaded.turns[2]?.promptSeq, 1, "loaded Turns keep their ordinal order");
+  assert(reloaded.turns[1]?.agentSeq === 0.5, "a loaded reply sits just after its prompt");
+  const refreshed = reduceTranscript(reloaded, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello", "Hello reply"), turn(2, 1, 1, "Next", "Next reply")],
+      activePathTurnIds: [1, 2],
+      lastEventSeq: 9,
+    }),
+  });
+  equal(activeTranscript(refreshed).map((entry) => entry.id), [1, 2], "a snapshot refresh does not re-order the loaded Turns");
 
   console.log("Guardrail notices");
   const warned = reduceTranscript(loaded, {
