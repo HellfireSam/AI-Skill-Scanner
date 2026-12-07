@@ -13,17 +13,41 @@ export const ATTEMPT_AGGREGATION_LABELS: Record<AttemptAggregation, string> = {
 };
 
 export interface AttemptPolicy {
-  /** 1–5; only finished Attempts count against it. */
+  /**
+   * The typed, non-negative maximum number of finished Attempts (ADR-0017). Only
+   * finished Attempts count against it. Inert while `unlimitedAttempts` is true.
+   */
   maxAttempts: number;
+  /**
+   * Explicit "Unlimited attempts" policy value (#128): stored as its own value
+   * rather than a very large number, snapshotted on every Attempt and honoured by
+   * the Session start gate. Absent on legacy rows/snapshots, which resolve to
+   * false.
+   */
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
 }
 
-export const DEFAULT_ATTEMPT_POLICY: AttemptPolicy = { maxAttempts: 1, attemptAggregation: "highest" };
+export const DEFAULT_ATTEMPT_POLICY: AttemptPolicy = {
+  maxAttempts: 1,
+  unlimitedAttempts: false,
+  attemptAggregation: "highest",
+};
 
-/** Coerces a raw maxAttempts value into the supported 1–5 range. */
+/** Coerces a raw maxAttempts value into a typed non-negative whole number (#128). */
 export function clampMaxAttempts(value: number | undefined | null): number {
   if (value === undefined || value === null || !Number.isFinite(value)) return DEFAULT_ATTEMPT_POLICY.maxAttempts;
-  return Math.min(5, Math.max(1, Math.round(value)));
+  return Math.max(0, Math.round(value));
+}
+
+/** True when the Question accepts unlimited Attempts (ADR-0017, amended by #128). */
+export function isUnlimitedAttempts(policy: Pick<AttemptPolicy, "unlimitedAttempts">): boolean {
+  return policy.unlimitedAttempts === true;
+}
+
+/** The one reader-facing wording for the policy's maximum ("Unlimited" or a number). */
+export function attemptLimitText(policy: Pick<AttemptPolicy, "maxAttempts" | "unlimitedAttempts">): string {
+  return isUnlimitedAttempts(policy) ? "Unlimited" : String(policy.maxAttempts);
 }
 
 /** Narrows an unknown value to a supported aggregation. */
@@ -428,6 +452,8 @@ export interface QuestionRecord {
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
   maxAttempts: number;
+  /** The explicit Unlimited Attempts policy value (ADR-0017, amended by #128). */
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
   configHash: string;
   archived: boolean;
@@ -751,6 +777,8 @@ export interface QuestionInstrumentShell {
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
   maxAttempts: number;
+  /** The explicit Unlimited Attempts policy value (ADR-0017, amended by #128). */
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
   fields: RubricField[];
   options: McOption[];

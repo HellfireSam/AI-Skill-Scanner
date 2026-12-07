@@ -672,6 +672,7 @@ async function questionRowToRecord(
     // (ADR-0017): it is mutable per Question, so the row is authoritative even
     // when a pinned configuration version is being resolved.
     maxAttempts: row.maxAttempts,
+    unlimitedAttempts: row.unlimitedAttempts,
     attemptAggregation: row.attemptAggregation as AttemptAggregation,
     configHash: configurationRow?.configHash ?? row.configHash,
     archived: row.archived,
@@ -701,6 +702,7 @@ function selectQuestionWithFunction() {
       dimensionWeights: questions.dimensionWeights,
       capabilities: questions.capabilities,
       maxAttempts: questions.maxAttempts,
+      unlimitedAttempts: questions.unlimitedAttempts,
       attemptAggregation: questions.attemptAggregation,
       screeningPolicy: questions.screeningPolicy,
       egressPolicy: questions.egressPolicy,
@@ -934,6 +936,8 @@ export interface QuestionWriteInput {
   dimensionWeights: DimensionWeights;
   capabilities?: QuestionCapabilities;
   maxAttempts?: number;
+  /** The explicit Unlimited attempts policy value (#128). */
+  unlimitedAttempts?: boolean;
   attemptAggregation?: AttemptAggregation;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
@@ -998,6 +1002,7 @@ function shellFromValues(values: {
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
   maxAttempts: number;
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
   fields: RubricField[];
   options: Array<{ label: string; text: string; isCorrect: boolean }> | McOption[];
@@ -1010,6 +1015,7 @@ function shellFromValues(values: {
     dimensionWeights: values.dimensionWeights,
     capabilities: values.capabilities,
     maxAttempts: values.maxAttempts,
+    unlimitedAttempts: values.unlimitedAttempts === true,
     attemptAggregation: values.attemptAggregation,
     fields: values.fields,
     options: values.options.map((option, index) => ({
@@ -1056,6 +1062,7 @@ export async function createQuestion(
     if (suppliedTotal === 0) dimensionWeights = defaults.dimensionWeights;
   }
   const maxAttempts = clampMaxAttempts(input.maxAttempts);
+  const unlimitedAttempts = input.unlimitedAttempts === true;
   const attemptAggregation = normaliseAttemptAggregation(input.attemptAggregation);
   const shell = shellFromValues({
     type: input.type,
@@ -1065,6 +1072,7 @@ export async function createQuestion(
     dimensionWeights,
     capabilities,
     maxAttempts,
+    unlimitedAttempts,
     attemptAggregation,
     fields,
     options: input.options ?? [],
@@ -1096,6 +1104,7 @@ export async function createQuestion(
         dimensionWeights: JSON.stringify(dimensionWeights),
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
+        unlimitedAttempts,
         attemptAggregation,
         screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
@@ -1155,6 +1164,8 @@ export async function updateQuestion(
     hasImageInAgentContext(configuration?.materials ?? [], materialAssets),
   );
   const maxAttempts = clampMaxAttempts(patch.maxAttempts ?? existing.maxAttempts);
+  const unlimitedAttempts =
+    patch.unlimitedAttempts === undefined ? existing.unlimitedAttempts === true : patch.unlimitedAttempts === true;
   const attemptAggregation = normaliseAttemptAggregation(patch.attemptAggregation ?? existing.attemptAggregation);
   const statement = patch.statement ?? existing.statement;
   const timeLimitSeconds = patch.timeLimitSeconds ?? existing.timeLimitSeconds;
@@ -1169,6 +1180,7 @@ export async function updateQuestion(
     dimensionWeights,
     capabilities,
     maxAttempts,
+    unlimitedAttempts,
     attemptAggregation,
     fields,
     options: optionsForShell,
@@ -1207,6 +1219,7 @@ export async function updateQuestion(
         dimensionWeights: JSON.stringify(dimensionWeights),
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
+        unlimitedAttempts,
         attemptAggregation,
         screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,

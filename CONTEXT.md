@@ -158,7 +158,7 @@ The read-only record of a stored Attempt or Preview Session: its provenance (Har
 _Avoid_: results page, report card, transcript viewer
 
 **Attempt Policy**:
-The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average.
+The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is excluded from the configuration hash and snapshotted on every Attempt (ADR-0017).
 _Avoid_: retry setting, scoring mode
 
 ### Execution

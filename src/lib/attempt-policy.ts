@@ -9,7 +9,7 @@
  */
 
 import type { AttemptAggregation, AttemptPolicy, AttemptScoreFact } from "./types";
-import { DEFAULT_ATTEMPT_POLICY } from "./types";
+import { DEFAULT_ATTEMPT_POLICY, isUnlimitedAttempts } from "./types";
 
 export interface FinalScore {
   aggregation: AttemptAggregation;
@@ -25,7 +25,8 @@ export interface FinalScore {
 
 /** Whether another Attempt may be started under the policy (abandoned Sessions never count). */
 export function canStartAttempt(policy: AttemptPolicy, finishedAttempts: number): boolean {
-  return finishedAttempts < policy.maxAttempts;
+  // Unlimited is its own explicit policy value, not a very large number (#128).
+  return isUnlimitedAttempts(policy) || finishedAttempts < policy.maxAttempts;
 }
 
 /**

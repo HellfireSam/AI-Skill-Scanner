@@ -70,6 +70,7 @@ export function NewQuestionForm({
   const [options, setOptions] = useState(draftOptions());
   const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...DEFAULT_CAPABILITIES });
   const [maxAttempts, setMaxAttempts] = useState(String(DEFAULT_ATTEMPT_POLICY.maxAttempts));
+  const [unlimitedAttempts, setUnlimitedAttempts] = useState(false);
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
     DEFAULT_ATTEMPT_POLICY.attemptAggregation,
   );
@@ -129,6 +130,7 @@ export function NewQuestionForm({
           options: type === "multiple_choice" ? options : undefined,
           capabilities,
           maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+          unlimitedAttempts,
           attemptAggregation,
         }),
       });
@@ -441,25 +443,34 @@ export function NewQuestionForm({
         <section className="plate">
           <div className="plate-head">
             <SectionHeading title="Attempt policy" />
-            <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
+            <Stamp tone="neutral">
+              {unlimitedAttempts ? "Unlimited" : `${maxAttempts} max`} · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}
+            </Stamp>
           </div>
           <div className="plate-body grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="new-max-attempts">
                 Maximum attempts
               </label>
-              <select
+              <input
                 id="new-max-attempts"
-                className="select"
+                className="input"
+                type="number"
+                min={0}
+                step={1}
                 value={maxAttempts}
+                disabled={unlimitedAttempts}
                 onChange={(event) => setMaxAttempts(event.target.value)}
-              >
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <option key={value} value={String(value)}>
-                    {value} attempt{value === 1 ? "" : "s"}
-                  </option>
-                ))}
-              </select>
+              />
+              <label className="mt-2 flex items-center gap-2 text-[12px] text-graphite">
+                <input
+                  type="checkbox"
+                  className="checkbox"
+                  checked={unlimitedAttempts}
+                  onChange={(event) => setUnlimitedAttempts(event.target.checked)}
+                />
+                <span className="font-medium">Unlimited attempts</span>
+              </label>
             </div>
             <div>
               <label className="label" htmlFor="new-attempt-aggregation">

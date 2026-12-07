@@ -455,6 +455,8 @@ export interface ConfigurationWorkbench {
     dimensionWeights: QuestionRecord["dimensionWeights"];
     capabilities: QuestionRecord["capabilities"];
     maxAttempts: number;
+    /** True when the Attempt Policy is Unlimited (#128): `maxAttempts` is inert. */
+    unlimitedAttempts: boolean;
     attemptAggregation: QuestionRecord["attemptAggregation"];
     archived: boolean;
     fields: QuestionRecord["fields"];
@@ -533,6 +535,7 @@ export async function buildConfigurationWorkbench(
       dimensionWeights: question.dimensionWeights,
       capabilities: question.capabilities,
       maxAttempts: question.maxAttempts,
+      unlimitedAttempts: question.unlimitedAttempts === true,
       attemptAggregation: question.attemptAggregation,
       archived: question.archived,
       fields: question.fields,

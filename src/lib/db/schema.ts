@@ -165,6 +165,8 @@ export const questions = pgTable(
     capabilities: text("capabilities").notNull().default("{}"),
     /** Attempt Policy (ADR-0017): admin-editable, excluded from the config hash. */
     maxAttempts: integer("max_attempts").notNull().default(1),
+    /** Explicit Unlimited attempts value (ADR-0017, amended by #128). */
+    unlimitedAttempts: boolean("unlimited_attempts").notNull().default(false),
     attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
     /**
      * Screening Policy (ADR-0033): JSON {enabled, action, threshold, modelId}.
@@ -188,7 +190,7 @@ export const questions = pgTable(
   (table) => [
     check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice', 'conversation')`),
     check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
-    check("questions_max_attempts_check", sql`${table.maxAttempts} between 1 and 5`),
+    check("questions_max_attempts_check", sql`${table.maxAttempts} >= 0`),
     check("questions_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
     uniqueIndex("questions_org_key_unique").on(table.organizationId, table.key),
@@ -592,6 +594,8 @@ export const attempts = pgTable(
      * a snapshot so a later admin policy change never rewrites history.
      */
     maxAttempts: integer("max_attempts").notNull().default(1),
+    /** Explicit Unlimited attempts value snapshotted with the Attempt (ADR-0017, #128). */
+    unlimitedAttempts: boolean("unlimited_attempts").notNull().default(false),
     attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
     /**
      * Denormalised usage totals (ADR-0034): tokens and cost for the Attempt,
@@ -610,7 +614,7 @@ export const attempts = pgTable(
   },
   (table) => [
     check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed', 'unscored')`),
-    check("attempts_max_attempts_check", sql`${table.maxAttempts} between 1 and 5`),
+    check("attempts_max_attempts_check", sql`${table.maxAttempts} >= 0`),
     check("attempts_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     index("idx_attempts_question").on(table.questionId),
     index("idx_attempts_employee").on(table.employeeId),

@@ -50,7 +50,9 @@ export interface EmployeeReadyQuestion {
   /** Finished Attempts; abandoned Sessions never count. */
   attemptsUsed: number;
   maxAttempts: number;
-  /** `maxAttempts - attemptsUsed`, never negative. */
+  /** True when the Attempt Policy is Unlimited (#128): `maxAttempts` is inert. */
+  unlimitedAttempts: boolean;
+  /** `maxAttempts - attemptsUsed`, never negative; 0 when the policy is Unlimited. */
   remainingAttempts: number;
   /** True only when attempts remain and no active Session is in flight. */
   canStart: boolean;
@@ -84,6 +86,8 @@ export interface EmployeeQuestionAccess {
   readiness: Readiness;
   attemptsUsed: number;
   maxAttempts: number;
+  /** True when the Attempt Policy is Unlimited (#128): `maxAttempts` is inert. */
+  unlimitedAttempts: boolean;
   remainingAttempts: number;
   finalScore: FinalScore;
   /** A live Session to resume, or null. */
@@ -166,7 +170,8 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
         timeLimitSeconds: question.timeLimitSeconds,
         attemptsUsed,
         maxAttempts: question.maxAttempts,
-        remainingAttempts: Math.max(0, question.maxAttempts - attemptsUsed),
+        unlimitedAttempts: question.unlimitedAttempts === true,
+        remainingAttempts: question.unlimitedAttempts === true ? 0 : Math.max(0, question.maxAttempts - attemptsUsed),
         canStart:
           readiness.status === "ready" && activeSession === null && canStartAttempt(question, attemptsUsed),
         activeSessionId: activeSession?.sessionId ?? null,
@@ -215,7 +220,8 @@ export async function getEmployeeQuestionAccess(
     readiness,
     attemptsUsed,
     maxAttempts: question.maxAttempts,
-    remainingAttempts: Math.max(0, question.maxAttempts - attemptsUsed),
+    unlimitedAttempts: question.unlimitedAttempts === true,
+    remainingAttempts: question.unlimitedAttempts === true ? 0 : Math.max(0, question.maxAttempts - attemptsUsed),
     finalScore,
     activeSession: activeByQuestion.get(question.id) ?? null,
   };

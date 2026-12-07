@@ -112,6 +112,9 @@ export function ConfigEditor({
   // must not rewrite or refuse a stored whitelist (#120).
   const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...question.capabilities });
   const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
+  // Explicit Unlimited attempts policy value (#128): the typed maximum is inert
+  // while it is on, so the two settings cannot contradict.
+  const [unlimitedAttempts, setUnlimitedAttempts] = useState(question.unlimitedAttempts === true);
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
   // Two independent guardrail policies (ADR-0042): stored in the document but
   // excluded from the configuration hash, so tuning them never invalidates the
@@ -473,6 +476,7 @@ export function ConfigEditor({
         : undefined,
     capabilities,
     maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+    unlimitedAttempts,
     attemptAggregation,
     archived: question.archived,
   });
@@ -957,25 +961,34 @@ export function ConfigEditor({
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
           <SectionHeading title="Attempt policy" />
-          <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
+          <Stamp tone="neutral">
+            {unlimitedAttempts ? "Unlimited" : `${maxAttempts} max`} · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}
+          </Stamp>
         </div>
         <div className="plate-body grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="max-attempts">
               Maximum attempts
             </label>
-            <select
+            <input
               id="max-attempts"
-              className="select"
+              className="input"
+              type="number"
+              min={0}
+              step={1}
               value={maxAttempts}
+              disabled={unlimitedAttempts}
               onChange={(event) => setMaxAttempts(event.target.value)}
-            >
-              {[1, 2, 3, 4, 5].map((value) => (
-                <option key={value} value={String(value)}>
-                  {value} attempt{value === 1 ? "" : "s"}
-                </option>
-              ))}
-            </select>
+            />
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-graphite">
+              <input
+                type="checkbox"
+                className="checkbox"
+                checked={unlimitedAttempts}
+                onChange={(event) => setUnlimitedAttempts(event.target.checked)}
+              />
+              <span className="font-medium">Unlimited attempts</span>
+            </label>
           </div>
           <div>
             <label className="label" htmlFor="attempt-aggregation">

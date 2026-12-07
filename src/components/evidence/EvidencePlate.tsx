@@ -244,7 +244,10 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <div className="kv-row">
               <dt className="kv-key">Attempt policy</dt>
               <dd className="kv-val">
-                {attempt.maxAttempts} attempt{attempt.maxAttempts === 1 ? "" : "s"} · {attempt.attemptAggregation}
+                {attempt.unlimitedAttempts
+                  ? "Unlimited attempts"
+                  : `${attempt.maxAttempts} attempt${attempt.maxAttempts === 1 ? "" : "s"}`}{" "}
+                · {attempt.attemptAggregation}
               </dd>
             </div>
           ) : null}

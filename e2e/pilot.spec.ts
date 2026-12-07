@@ -176,6 +176,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(guardrails.getByRole("button", { name: "Reset to the derived default" })).toBeVisible();
       await expect(guardrails.getByLabel("Classification model")).toBeVisible();
       await expect(admin.locator("#screening")).toHaveCount(0);
+      // #128: the Attempt Policy maximum is a typed non-negative number with an
+      // explicit Unlimited attempts option (no 1–5 preset list).
+      const attemptPolicy = admin.locator("#attempt-policy");
+      await expect(attemptPolicy.locator("#max-attempts")).toHaveAttribute("type", "number");
+      await expect(attemptPolicy.getByLabel("Unlimited attempts")).toBeVisible();
+      await expect(attemptPolicy.locator("#max-attempts")).toBeEnabled();
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);

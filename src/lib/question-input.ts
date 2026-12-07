@@ -48,6 +48,8 @@ export interface ParsedQuestion {
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
   maxAttempts: number;
+  /** The explicit Unlimited attempts policy value (#128). */
+  unlimitedAttempts: boolean;
   attemptAggregation: AttemptAggregation;
   fields: ParsedField[];
   options?: ParsedOption[];
@@ -172,7 +174,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
 
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
   if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
@@ -246,6 +248,8 @@ export function parseQuestionBody(
   // Attempt Policy is admin-editable and deliberately excluded from the config
   // hash, so changing it does not invalidate the validation certificate.
   const maxAttempts = clampMaxAttempts(asNumber(body.maxAttempts) ?? existing?.maxAttempts);
+  const unlimitedAttempts =
+    typeof body.unlimitedAttempts === "boolean" ? body.unlimitedAttempts : existing?.unlimitedAttempts === true;
   const attemptAggregation = isAttemptAggregation(body.attemptAggregation)
     ? body.attemptAggregation
     : existing?.attemptAggregation ?? "highest";
@@ -265,6 +269,7 @@ export function parseQuestionBody(
       dimensionWeights: weights,
       capabilities,
       maxAttempts,
+      unlimitedAttempts,
       attemptAggregation,
       fields: fieldsResult.value,
       options,

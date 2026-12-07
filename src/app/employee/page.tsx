@@ -108,10 +108,10 @@ export default async function EmployeePage() {
                         </td>
                         <td className="whitespace-nowrap">
                           <span className="num font-medium text-ink">
-                            {row.attemptsUsed} of {row.maxAttempts}
+                            {row.attemptsUsed} of {row.unlimitedAttempts ? "Unlimited" : row.maxAttempts}
                           </span>
                           <span className="mt-1 block text-[13px] text-faint">
-                            {row.remainingAttempts} remaining
+                            {row.unlimitedAttempts ? "Unlimited" : `${row.remainingAttempts} remaining`}
                           </span>
                         </td>
                         <td className="hidden whitespace-nowrap sm:table-cell">
@@ -187,9 +187,9 @@ export default async function EmployeePage() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-faint">
                       <span>
-                        {row.attemptsUsed} of {row.maxAttempts} attempts
+                        {row.attemptsUsed} of {row.unlimitedAttempts ? "Unlimited" : row.maxAttempts} attempts
                       </span>
-                      <span>{row.remainingAttempts} remaining</span>
+                      <span>{row.unlimitedAttempts ? "Unlimited" : `${row.remainingAttempts} remaining`}</span>
                       {row.activeSessionId !== null ? <Stamp tone="pending">In progress</Stamp> : null}
                       {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                       {!row.canStart && row.activeSessionId === null ? <span>Limit reached</span> : null}

@@ -27,7 +27,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
   const access = await getEmployeeQuestionAccess(identity, key);
   if (!access) notFound();
 
-  const { question, readiness, attemptsUsed, maxAttempts, remainingAttempts, activeSession } = access;
+  const { question, readiness, attemptsUsed, maxAttempts, unlimitedAttempts, remainingAttempts, activeSession } = access;
   // An active Session is resumed even if the Question has since dropped out of
   // Ready: it was started under a snapshotted harness/config and its work must
   // never be lost. Only new Sessions are gated by the current readiness state.
@@ -48,7 +48,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
         identity={identity}
         title={question.title}
         heading="You have used every attempt for this Question"
-        body={`This Question allows ${maxAttempts} finished attempt${maxAttempts === 1 ? "" : "s"}, and ${attemptsUsed} ${attemptsUsed === 1 ? "has" : "have"} been recorded. Your Attempts and their evidence are available from your home page.`}
+        body={`This Question allows ${unlimitedAttempts ? "unlimited finished attempts" : `${maxAttempts} finished attempt${maxAttempts === 1 ? "" : "s"}`}, and ${attemptsUsed} ${attemptsUsed === 1 ? "has" : "have"} been recorded. Your Attempts and their evidence are available from your home page.`}
       />
     );
   }
@@ -107,7 +107,11 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
             <>
               <TypeMark type={question.type} multiSelect={multiSelect} />
               <Stamp tone={resuming ? "pending" : "measure"}>
-                {resuming ? "Resuming Session" : `Attempt ${attemptNumber} of ${maxAttempts}`}
+                {resuming
+                  ? "Resuming Session"
+                  : unlimitedAttempts
+                    ? `Attempt ${attemptNumber}`
+                    : `Attempt ${attemptNumber} of ${maxAttempts}`}
               </Stamp>
               <Stamp tone="neutral">{remainingAttempts} left</Stamp>
               <Stamp tone="neutral">

@@ -956,6 +956,7 @@ export function shellOf(question: {
   dimensionWeights: DimensionWeights;
   capabilities: QuestionCapabilities;
   maxAttempts: number;
+  unlimitedAttempts?: boolean;
   attemptAggregation: QuestionConfigurationSnapshot["shell"]["attemptAggregation"];
   fields: RubricField[];
   options: McOption[];
@@ -968,6 +969,7 @@ export function shellOf(question: {
     dimensionWeights: question.dimensionWeights,
     capabilities: question.capabilities,
     maxAttempts: question.maxAttempts,
+    unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
     fields: question.fields,
     options: question.options,

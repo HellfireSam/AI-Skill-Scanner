@@ -319,6 +319,8 @@ export interface AttemptSnapshot {
   rubricSnapshot: string;
   /** Attempt Policy snapshot in force when the Attempt was created (ADR-0017). */
   maxAttempts: number;
+  /** The explicit Unlimited attempts value snapshotted with the Attempt (#128). */
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
   weightedTotal: number | null;
   outputScore: number | null;
@@ -394,6 +396,8 @@ export interface SessionAttemptState {
   error: string | null;
   /** Attempt Policy snapshot in force when this Attempt was created. */
   maxAttempts: number;
+  /** The explicit Unlimited attempts value snapshotted with the Attempt (#128). */
+  unlimitedAttempts?: boolean;
   attemptAggregation: AttemptAggregation;
   /** Denormalised usage totals (ADR-0034). */
   tokensTotal: number;

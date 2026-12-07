@@ -51,6 +51,7 @@ import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } f
 import { canStartAttempt, resolveFinalScore } from "../src/lib/attempt-policy";
 import {
   DEFAULT_ATTEMPT_POLICY,
+  clampMaxAttempts,
   type AttemptAggregation,
   type AttemptScoreFact,
 } from "../src/lib/types";
@@ -305,6 +306,85 @@ async function main(): Promise<void> {
   );
   assert(retry.status === "active", "the employee can start again after an abandoned Session");
 
+  console.log("Unlimited Attempts (#128)");
+  // Pure gate arithmetic: Unlimited is its own policy value, not a large number.
+  assert(
+    canStartAttempt({ maxAttempts: 1, unlimitedAttempts: true, attemptAggregation: "highest" }, 100) === true,
+    "Unlimited allows a start past any finite maximum",
+  );
+  equal(clampMaxAttempts(12), 12, "the typed maximum accepts a number beyond the old 1-5 range");
+  equal(clampMaxAttempts(-3), 0, "a negative maximum clamps to the non-negative floor");
+  equal(clampMaxAttempts(2.6), 3, "the typed maximum rounds to a whole number");
+
+  const unlimitedPatch = await patchQuestionRoute(
+    patchRequest(adminCookie, probe.key, { maxAttempts: 12, unlimitedAttempts: true }),
+    { params: Promise.resolve({ key: probe.key }) },
+  );
+  assert(unlimitedPatch.status === 200, "the admin can set Unlimited attempts with a typed maximum");
+  const unlimitedProbe = await getQuestionByKey(organizationId, probe.key);
+  equal(unlimitedProbe?.unlimitedAttempts, true, "Unlimited is stored as an explicit policy value");
+  equal(unlimitedProbe?.maxAttempts, 12, "the typed maximum is stored as given");
+  equal(unlimitedProbe?.configHash, probeBefore, "Unlimited Attempts is excluded from the config hash");
+  const unlimitedValidation = await getLatestValidation(organizationId, probe.id);
+  assert(
+    checkReadiness(unlimitedProbe!, unlimitedValidation).status === "ready",
+    "an Unlimited Attempts save keeps the Question Ready",
+  );
+
+  // employeeA is already at the old finite maximum (2 finished Attempts).
+  equal(
+    await countAttemptsForEmployee(organizationId, employeeA.id, probe.id),
+    2,
+    "the employee starts at the previous finite maximum",
+  );
+  const third = await recordMcAttempt({
+    organizationId,
+    question: unlimitedProbe!,
+    employeeId: employeeA.id,
+    correct: true,
+    clock,
+  });
+  equal(
+    await countAttemptsForEmployee(organizationId, employeeA.id, probe.id),
+    3,
+    "an Unlimited Question lets the employee start past the previous finite limit",
+  );
+  const unlimitedSnapshot = await getSessionProjectionSnapshot(organizationId, third.sessionId);
+  equal(unlimitedSnapshot.attempt?.unlimitedAttempts, true, "the Attempt snapshots the Unlimited policy value");
+  equal(unlimitedSnapshot.attempt?.maxAttempts, 12, "the Attempt snapshots the typed maximum");
+  const unlimitedFacts = await listAttemptScoreFacts(organizationId, employeeA.id, probe.id);
+  equal(unlimitedFacts.length, 3, "all three Attempts are score facts under Unlimited");
+  equal(
+    resolveFinalScore(unlimitedFacts, "highest").attemptCount,
+    3,
+    "Final Score aggregation is unchanged under Unlimited",
+  );
+  equal(
+    resolveFinalScore(unlimitedFacts, "highest").finalScore,
+    Math.max(...unlimitedFacts.map((fact) => fact.weightedTotal ?? 0)),
+    "the highest Attempt still resolves the Final Score under Unlimited",
+  );
+  const latestAfterUnlimited = resolveFinalScore(unlimitedFacts, "latest");
+
+  // Lowering a finite maximum after Attempts exist still blocks new starts.
+  const finitePatch = await patchQuestionRoute(
+    patchRequest(adminCookie, probe.key, { maxAttempts: 2, unlimitedAttempts: false }),
+    { params: Promise.resolve({ key: probe.key }) },
+  );
+  assert(finitePatch.status === 200, "the admin can switch Unlimited back off");
+  const finiteProbe = await getQuestionByKey(organizationId, probe.key);
+  equal(finiteProbe?.unlimitedAttempts, false, "the finite policy is stored again");
+  await expectEngineError(
+    "ATTEMPT_LIMIT_REACHED",
+    () =>
+      startSession(
+        organizationId,
+        { questionKey: probe.key, origin: "examinee", employeeId: employeeA.id },
+        { clock: clock.clock },
+      ),
+    "lowering a finite maximum after Attempts exist still blocks a new start",
+  );
+
   console.log("Conversation Attempts are scored asynchronously and have no Final Score before the judge lands");
   const conversationEmployee = salesEmployees[0];
   const conversationClock = makeClock("2026-04-03T09:00:00.000Z");
@@ -362,8 +442,8 @@ async function main(): Promise<void> {
   );
   assert(employeeAFinal !== undefined, "the dashboard has a Final Score row for the employee/Question");
   equal(employeeAFinal?.aggregation, "latest", "the Final Score row uses the policy in force");
-  equal(employeeAFinal?.finalScore, latest.finalScore, "the dashboard Final Score matches the policy derivation");
-  equal(employeeAFinal?.attemptCount, 2, "the Final Score row counts both Attempts");
+  equal(employeeAFinal?.finalScore, latestAfterUnlimited.finalScore, "the dashboard Final Score matches the policy derivation");
+  equal(employeeAFinal?.attemptCount, 3, "the Final Score row counts every Attempt");
   const conversationFinal = dashboard.finalScores.find(
     (row) => row.employeeId === conversationEmployee.id && row.questionKey === conversationQuestion.key,
   );
@@ -379,9 +459,9 @@ async function main(): Promise<void> {
     patchRequest(adminCookie, probe.key, { maxAttempts: 9, attemptAggregation: "bogus" }),
     { params: Promise.resolve({ key: probe.key }) },
   );
-  assert(invalidPatch.status === 200, "out-of-range policy values are clamped rather than corrupting the record");
+  assert(invalidPatch.status === 200, "an unknown aggregation falls back rather than corrupting the record");
   const clamped = await getQuestionByKey(organizationId, probe.key);
-  equal(clamped?.maxAttempts, 5, "maxAttempts is clamped to 5");
+  equal(clamped?.maxAttempts, 9, "the typed maximum is stored as given (no 1-5 preset range)");
   assert(
     (["first", "latest", "highest", "average"] as AttemptAggregation[]).includes(clamped!.attemptAggregation),
     "an unknown aggregation falls back to a valid one",

@@ -795,6 +795,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         scoredAt: toIso(attemptRow.scoredAt),
         error: attemptRow.error,
         maxAttempts: attemptRow.maxAttempts,
+        unlimitedAttempts: attemptRow.unlimitedAttempts,
         attemptAggregation: attemptRow.attemptAggregation as SessionAttemptState["attemptAggregation"],
         tokensTotal: attemptRow.tokensTotal,
         costAmount: attemptRow.costAmount,

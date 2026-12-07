@@ -132,6 +132,8 @@ export function scoringAttemptInsertValues(args: {
     liveTestCaseId: session.liveTestCaseId,
     rubricSnapshot: session.rubricSnapshot,
     maxAttempts: question.maxAttempts,
+    // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
+    unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
     weightedTotal: null,
     outputScore: null,
@@ -169,6 +171,8 @@ export function attemptInsertValues(args: {
     liveTestCaseId: session.liveTestCaseId,
     rubricSnapshot: session.rubricSnapshot,
     maxAttempts: question.maxAttempts,
+    // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
+    unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
     // A scored synchronous Attempt (Multiple Choice) makes no model call; an
     // Open-Ended Attempt is created in `scoring` before judging (ADR-0034).
@@ -217,6 +221,8 @@ export function unscoredAttemptInsertValues(args: {
     liveTestCaseId: session.liveTestCaseId,
     rubricSnapshot: session.rubricSnapshot,
     maxAttempts: question.maxAttempts,
+    // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
+    unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
     weightedTotal: null,
     outputScore: null,
@@ -265,6 +271,8 @@ export function scoringConversationAttemptInsertValues(args: {
     liveTestCaseId: session.liveTestCaseId,
     rubricSnapshot: session.rubricSnapshot,
     maxAttempts: question.maxAttempts,
+    // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
+    unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
     weightedTotal: null,
     outputScore: null,

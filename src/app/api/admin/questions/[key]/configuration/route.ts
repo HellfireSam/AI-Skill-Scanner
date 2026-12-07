@@ -72,6 +72,7 @@ export async function PUT(request: Request, context: { params: Promise<{ key: st
           dimensionWeights: parsed.value.dimensionWeights,
           capabilities: parsed.value.capabilities,
           maxAttempts: parsed.value.maxAttempts,
+          unlimitedAttempts: parsed.value.unlimitedAttempts,
           attemptAggregation: parsed.value.attemptAggregation,
           fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
           ...(shellRaw.options !== undefined ? { options: parsed.value.options } : {}),

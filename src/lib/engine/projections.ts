@@ -134,6 +134,7 @@ export function attemptRowToSnapshot(row: AttemptRow): AttemptSnapshot {
     error: row.error,
     rubricSnapshot: row.rubricSnapshot,
     maxAttempts: row.maxAttempts,
+    unlimitedAttempts: row.unlimitedAttempts,
     attemptAggregation: row.attemptAggregation as AttemptSnapshot["attemptAggregation"],
     weightedTotal: row.weightedTotal,
     outputScore: row.outputScore,
