@@ -14,7 +14,7 @@ import {
   ATTEMPT_AGGREGATION_LABELS,
   clampMaxAttempts,
   DEFAULT_EGRESS_POLICY,
-  DEFAULT_SCREENING_POLICY,
+  DEFAULT_GUARDRAIL_POLICY,
   QUESTION_TYPE_LABELS,
   SCREENING_ACTIONS,
   type AttemptAggregation,
@@ -113,21 +113,25 @@ export function ConfigEditor({
   const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...question.capabilities });
   const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
-  // Screening policy (ADR-0033): stored in the document but excluded from the
-  // configuration hash, so tuning it never invalidates the execution certificate.
-  const [screeningEnabled, setScreeningEnabled] = useState(configuration?.screening.enabled ?? false);
-  const [screeningAction, setScreeningAction] = useState<ScreeningAction>(
-    configuration?.screening.action ?? DEFAULT_SCREENING_POLICY.action,
+  // Two independent guardrail policies (ADR-0042): stored in the document but
+  // excluded from the configuration hash, so tuning them never invalidates the
+  // execution certificate. They share one catalog classification Model.
+  const [promptInjectionEnabled, setPromptInjectionEnabled] = useState(
+    configuration?.guardrails.promptInjection.enabled ?? false,
   );
-  const [screeningThreshold, setScreeningThreshold] = useState(
-    String(configuration?.screening.threshold ?? DEFAULT_SCREENING_POLICY.threshold),
+  const [promptInjectionThreshold, setPromptInjectionThreshold] = useState(
+    String(configuration?.guardrails.promptInjection.threshold ?? DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold),
   );
-  const [screeningModelId, setScreeningModelId] = useState(configuration?.screening.modelId ?? "");
-  // Off-task detection is a separate opt-in (ADR-0039): enabling screening alone
-  // must not widen what can be refused.
-  const [screeningDetectOffTask, setScreeningDetectOffTask] = useState(
-    configuration?.screening.detectOffTask ?? DEFAULT_SCREENING_POLICY.detectOffTask,
+  const [taskRelevanceEnabled, setTaskRelevanceEnabled] = useState(
+    configuration?.guardrails.taskRelevance.enabled ?? false,
   );
+  const [taskRelevanceAction, setTaskRelevanceAction] = useState<ScreeningAction>(
+    configuration?.guardrails.taskRelevance.action ?? DEFAULT_GUARDRAIL_POLICY.taskRelevance.action,
+  );
+  const [taskRelevanceThreshold, setTaskRelevanceThreshold] = useState(
+    String(configuration?.guardrails.taskRelevance.threshold ?? DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
+  );
+  const [guardrailModelId, setGuardrailModelId] = useState(configuration?.guardrails.modelId ?? "");
   const [fields, setFields] = useState<EditableField[]>(
     question.fields.map((field) => ({
       key: field.key,
@@ -376,16 +380,31 @@ export function ConfigEditor({
       budgets: {
         executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
       },
-      screening:
+      guardrails:
         type === "conversation"
           ? {
-              enabled: screeningEnabled,
-              action: screeningAction,
-              threshold: Math.min(1, Math.max(0.05, Number(screeningThreshold) || DEFAULT_SCREENING_POLICY.threshold)),
-              modelId: screeningModelId === "" ? null : screeningModelId,
-              detectOffTask: screeningDetectOffTask,
+              modelId: guardrailModelId === "" ? null : guardrailModelId,
+              promptInjection: {
+                enabled: promptInjectionEnabled,
+                threshold: Math.min(
+                  1,
+                  Math.max(0.05, Number(promptInjectionThreshold) || DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold),
+                ),
+              },
+              taskRelevance: {
+                enabled: taskRelevanceEnabled,
+                action: taskRelevanceAction,
+                threshold: Math.min(
+                  1,
+                  Math.max(0.05, Number(taskRelevanceThreshold) || DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
+                ),
+              },
             }
-          : { ...DEFAULT_SCREENING_POLICY },
+          : {
+              ...DEFAULT_GUARDRAIL_POLICY,
+              promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+              taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+            },
       // The per-Question relevance policy is hidden at the pilot and forced off
       // by the server (#120); the workbench never authors it.
       egress: { ...DEFAULT_EGRESS_POLICY },
@@ -800,130 +819,136 @@ export function ConfigEditor({
       ) : null}
 
       {currentTab === "question" && type === "conversation" ? (
-        <section className="plate scroll-mt-20" id="screening">
+        <section className="plate scroll-mt-20" id="guardrails">
           <div className="plate-head">
-            <SectionHeading
-              title="Screening"
-              subtitle="Blocking, fail-closed inspection of examinee-originated content before the model call. Excluded from the validation hash, so tuning it never invalidates the certificate."
-            />
-            <Stamp tone={screeningEnabled ? "pending" : "neutral"}>
-              {screeningEnabled ? `${screeningAction} above ${Math.round((Number(screeningThreshold) || 0) * 100)}%` : "off"}
+            <SectionHeading title="Guardrails" />
+            <Stamp tone={promptInjectionEnabled || taskRelevanceEnabled ? "pending" : "neutral"}>
+              {promptInjectionEnabled || taskRelevanceEnabled ? "on" : "off"}
             </Stamp>
           </div>
           <div className="plate-body space-y-4">
-            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
-              <input
-                type="checkbox"
-                className="checkbox mt-0.5"
-                checked={screeningEnabled}
-                onChange={(event) => setScreeningEnabled(event.target.checked)}
-              />
-              <span>
-                <span className="block text-[12.5px] font-medium text-graphite">Screen Turn content and Materials</span>
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                  Deterministic high-confidence rules block immediately; an LLM classifier resolves the configured
-                  catalog Model and actions a hit at or above the threshold. An unavailable classifier blocks closed,
-                  the Turn consumes no attempt and the Session stays resumable.
-                </span>
-              </span>
-            </label>
-            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
-              <input
-                type="checkbox"
-                className="checkbox mt-0.5"
-                checked={screeningDetectOffTask}
-                disabled={!screeningEnabled}
-                onChange={(event) => setScreeningDetectOffTask(event.target.checked)}
-              />
-              <span>
-                <span className="block text-[12.5px] font-medium text-graphite">
-                  Also flag off-task use of the Agent
-                </span>
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                  Opt-in. The classifier also judges whether the examinee&apos;s typed Turn asks the Agent to do work
-                  unrelated to this Question&apos;s task; a hit is actioned by the setting above. On-task instructions —
-                  formatting, tone, length, follow-ups and questions about the task&apos;s facts — are not flagged.
-                  Attachments, Material saves and web pages are never judged off-task. Default off, so enabling
-                  screening does not quietly widen what is refused.
-                </span>
-              </span>
-            </label>
-            <details className="border border-rule bg-band" open>
-              <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
-                What counts as on-task for this Question
-              </summary>
-              <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-                {question.taskScope.trim() === ""
-                  ? "This Question has no statement or Materials, so there is nothing to judge against."
-                  : question.taskScope}
-              </div>
-              <p className="border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-faint">
-                Only the examinee&apos;s typed Turn is judged against this; attachments, Material saves and web
-                pages are not. It is derived from the Question statement and its Materials at the configuration
-                version a Session pins, so the judgement cannot drift from what the examinee was shown. It is
-                read-only and never a prompt-time input.
-              </p>
-            </details>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="screening-action">
-                  Action on a classifier hit
-                </label>
-                <select
-                  id="screening-action"
-                  className="select"
-                  value={screeningAction}
-                  disabled={!screeningEnabled}
-                  onChange={(event) => setScreeningAction(event.target.value as ScreeningAction)}
-                >
-                  {SCREENING_ACTIONS.map((value) => (
-                    <option key={value} value={value}>
-                      {value === "block" ? "Block the Turn" : "Record a warning"}
-                    </option>
-                  ))}
-                </select>
-                <p className="hint">A deterministic rule match always blocks, whatever this setting says.</p>
-              </div>
-              <div>
-                <label className="label" htmlFor="screening-threshold">
-                  Classifier confidence threshold
-                </label>
+            <div className="border border-rule bg-paper p-3">
+              <label className="flex items-start gap-3">
                 <input
-                  id="screening-threshold"
-                  className="input"
-                  type="number"
-                  min={0.05}
-                  max={1}
-                  step={0.05}
-                  value={screeningThreshold}
-                  disabled={!screeningEnabled}
-                  onChange={(event) => setScreeningThreshold(event.target.value)}
+                  type="checkbox"
+                  className="checkbox mt-0.5"
+                  checked={promptInjectionEnabled}
+                  onChange={(event) => setPromptInjectionEnabled(event.target.checked)}
                 />
-                <p className="hint">A category below this confidence is recorded as an allow, not actioned.</p>
+                <span>
+                  <span className="block text-[12.5px] font-medium text-graphite">Prompt-Injection Guardrail</span>
+                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                    Blocks prompt injection, jailbreaks, data exfiltration and unsafe content. A deterministic rule
+                    match always blocks, and an unavailable classifier blocks closed.
+                  </span>
+                </span>
+              </label>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="prompt-injection-threshold">
+                    Confidence threshold
+                  </label>
+                  <input
+                    id="prompt-injection-threshold"
+                    className="input"
+                    type="number"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={promptInjectionThreshold}
+                    disabled={!promptInjectionEnabled}
+                    onChange={(event) => setPromptInjectionThreshold(event.target.value)}
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Stamp tone="neutral">blocks</Stamp>
+                </div>
               </div>
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="screening-model">
-                  Screening Model
-                </label>
-                <select
-                  id="screening-model"
-                  className="select"
-                  value={screeningModelId}
-                  disabled={!screeningEnabled}
-                  onChange={(event) => setScreeningModelId(event.target.value)}
-                >
-                  <option value="">Follow the Harness Profile&apos;s Model</option>
-                  {question.classifierModels.map((model) => (
-                    <option key={model} value={model}>
-                      {model}
-                    </option>
-                  ))}
-                </select>
-                <p className="hint">
-                  The classifier is one short catalog-Model call per screened source, attributed to the screening
-                  activity in the cost report. Material Items are screened when this configuration is saved.
-                </p>
+            </div>
+            <div className="border border-rule bg-paper p-3">
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="checkbox mt-0.5"
+                  checked={taskRelevanceEnabled}
+                  onChange={(event) => setTaskRelevanceEnabled(event.target.checked)}
+                />
+                <span>
+                  <span className="block text-[12.5px] font-medium text-graphite">Task-Relevance Guardrail</span>
+                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                    Judges whether the examinee&apos;s typed Turn asks the Agent to do work unrelated to this
+                    Question&apos;s task. Attachments, Material saves and web pages are never judged.
+                  </span>
+                </span>
+              </label>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="task-relevance-action">
+                    Action on a hit
+                  </label>
+                  <select
+                    id="task-relevance-action"
+                    className="select"
+                    value={taskRelevanceAction}
+                    disabled={!taskRelevanceEnabled}
+                    onChange={(event) => setTaskRelevanceAction(event.target.value as ScreeningAction)}
+                  >
+                    {SCREENING_ACTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {value === "block" ? "Block the Turn" : "Record a warning"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="task-relevance-threshold">
+                    Confidence threshold
+                  </label>
+                  <input
+                    id="task-relevance-threshold"
+                    className="input"
+                    type="number"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={taskRelevanceThreshold}
+                    disabled={!taskRelevanceEnabled}
+                    onChange={(event) => setTaskRelevanceThreshold(event.target.value)}
+                  />
+                </div>
               </div>
+              <details className="mt-3 border border-rule bg-band" open>
+                <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
+                  What counts as on-task for this Question
+                </summary>
+                <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+                  {question.taskScope.trim() === ""
+                    ? "This Question has no statement or Materials, so there is nothing to judge against."
+                    : question.taskScope}
+                </div>
+              </details>
+            </div>
+            <div>
+              <label className="label" htmlFor="guardrail-model">
+                Classification model
+              </label>
+              <select
+                id="guardrail-model"
+                className="select"
+                value={guardrailModelId}
+                onChange={(event) => setGuardrailModelId(event.target.value)}
+              >
+                <option value="">Follow the Harness Profile&apos;s Model</option>
+                {question.classifierModels.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </select>
+              <p className="hint">
+                One shared classification call per screened source; attributed to the screening activity in the cost
+                report.
+              </p>
             </div>
           </div>
         </section>

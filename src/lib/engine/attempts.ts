@@ -7,7 +7,7 @@
  */
 
 import type { attempts } from "../db/schema";
-import { DEFAULT_EGRESS_POLICY, DEFAULT_SCREENING_POLICY } from "../types";
+import { DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY } from "../types";
 import type { UsageTotals } from "../cost";
 import type { Dimension, EgressPolicy, EvaluationResult, QuestionRecord } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
@@ -49,7 +49,7 @@ export function buildRubricSnapshot(
     networkEgress: extras.networkEgress ?? { enabled: false, credentialConfigured: false },
     // The screening policy is mutable per Question policy (ADR-0033), so the
     // Session pins the policy it started under like the Attempt Policy.
-    screening: question.material?.screening ?? DEFAULT_SCREENING_POLICY,
+    guardrails: question.material?.guardrails ?? DEFAULT_GUARDRAIL_POLICY,
     // The egress relevance policy is mutable per Question and excluded from the
     // hashes (ADR-0037, #54); the Session pins the policy it started under.
     egressPolicy: extras.egressPolicy ?? question.material?.egress ?? DEFAULT_EGRESS_POLICY,

@@ -367,7 +367,11 @@ async function main(): Promise<void> {
   const current = await getQuestionByKey(organizationId, CONVERSATION_KEY);
   if (!current?.configuration) throw new Error("The Conversation configuration is missing.");
   const configuration = structuredClone(current.configuration);
-  configuration.screening = { enabled: true, action: "block", threshold: 0.7, modelId: null, detectOffTask: false };
+  configuration.guardrails = {
+    modelId: null,
+    promptInjection: { enabled: true, threshold: 0.7 },
+    taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+  };
   const classifier = screeningClassifier();
   await saveQuestionConfiguration(
     organizationId,

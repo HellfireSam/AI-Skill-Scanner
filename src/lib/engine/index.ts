@@ -63,9 +63,10 @@ import {
   liveTestCase,
   normaliseEgressPolicy,
   normaliseScreeningPolicy,
+  normaliseGuardrailPolicy,
 } from "../question-configuration";
 import { bandOf, clamp } from "../scoring";
-import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_SCREENING_POLICY, HARNESS_LIMIT_DEFAULTS, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type QuestionRecord, type ScreeningPolicy, type TokenUsage } from "../types";
+import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, HARNESS_LIMIT_DEFAULTS, guardrailsEnabled, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type GuardrailPolicy, type QuestionRecord, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
   buildRubricSnapshot,
@@ -464,7 +465,7 @@ async function skillTools(
   const guard = createGuardedEgressPort({
     port: egress,
     egressPolicy,
-    screeningPolicy: rules.screening,
+    guardrails: rules.guardrails,
     harnessModelId: material.harness.model.id,
     relevanceClassifier: options.relevanceClassifier ?? defaultRelevanceClassifier(),
     screeningClassifier: options.screeningClassifier ?? defaultScreeningClassifier(),
@@ -606,7 +607,7 @@ interface SessionInteractionRules {
   /** Governed network egress enablement and credential presence at start (ADR-0037). */
   networkEgress: { enabled: boolean; credentialConfigured: boolean };
   /** The screening policy in force when the Session started (ADR-0033). */
-  screening: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   /** The egress relevance policy in force when the Session started (ADR-0037, #54). */
   egress: EgressPolicy;
 }
@@ -619,7 +620,7 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
     capabilities: DEFAULT_CAPABILITIES,
     skillExecutionEnabled: false,
     networkEgress: { enabled: false, credentialConfigured: false },
-    screening: { ...DEFAULT_SCREENING_POLICY },
+    guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
     egress: { ...DEFAULT_EGRESS_POLICY },
   };
   if (!session.rubricSnapshot) return fallback;
@@ -634,6 +635,8 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
       maxTurns?: number | null;
       skillExecutionEnabled?: boolean;
       networkEgress?: { enabled?: unknown; credentialConfigured?: unknown } | null;
+      guardrails?: unknown;
+      /** The retired single screening policy: normalised through the one migration path (ADR-0042). */
       screening?: unknown;
       egressPolicy?: unknown;
     };
@@ -644,10 +647,12 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
         enabled: parsed.networkEgress?.enabled === true,
         credentialConfigured: parsed.networkEgress?.credentialConfigured === true,
       },
-      screening:
-        parsed.screening === undefined
-          ? fallback.screening
-          : normaliseScreeningPolicy(parsed.screening, "conversation"),
+      guardrails:
+        parsed.guardrails !== undefined
+          ? normaliseGuardrailPolicy(parsed.guardrails, "conversation")
+          : parsed.screening !== undefined
+            ? normaliseGuardrailPolicy(parsed.screening, "conversation")
+            : { ...fallback.guardrails },
       egress:
         parsed.egressPolicy === undefined
           ? fallback.egress
@@ -1252,7 +1257,7 @@ export async function submitTurn(
   // The pinned screening policy (ADR-0033), snapshotted at Session start like the
   // Attempt Policy. It is enforced engine-side on every Turn input and Tool
   // argument, not hidden in the UI; a later policy save cannot change it.
-  const screeningPolicy = rules.screening;
+  const guardrails = rules.guardrails;
   const toolScreeningVerdicts: ScreeningVerdict[] = [];
 
   // Files Out: the built-in Tool set for this Turn. The toolkit stages the bytes
@@ -1282,7 +1287,7 @@ export async function submitTurn(
           // so they are screened before the handler runs. A block is fed back to
           // the model as a failed Tool result and never executes (ADR-0033).
           const argumentVerdict = screenToolArguments({
-            policy: screeningPolicy,
+            guardrails,
             toolName: call.name,
             arguments: call.arguments,
           });
@@ -1334,16 +1339,16 @@ export async function submitTurn(
     durationMs: number;
     cost: ReturnType<typeof computeCostSnapshot>;
   }> = [];
-  if (question.type === "conversation" && screeningPolicy.enabled) {
+  if (question.type === "conversation" && guardrailsEnabled(guardrails)) {
     // Off-task detection (ADR-0039) is opt-in and judged against the pinned
     // Question: `question` is resolved at the Session's configuration version, so
     // the statement and Materials the examinee was shown are the ones the
     // classifier receives. Only the typed Turn is judged, never its documents.
-    const taskScope = screeningPolicy.detectOffTask
+    const taskScope = guardrails.taskRelevance.enabled
       ? deriveTaskScope(question.statement, question.materials, question.materialAssets)
       : undefined;
     screeningRun = await screenTurnContent({
-      policy: screeningPolicy,
+      guardrails,
       harnessModelId: material?.harness.model.id ?? "",
       classifier: options.screeningClassifier ?? defaultScreeningClassifier(),
       input: {

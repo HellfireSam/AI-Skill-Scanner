@@ -90,7 +90,7 @@ import { seedDemoData } from "../src/lib/seed";
 import { buildCostReport } from "../src/lib/cost-report";
 import { initialTranscriptState, reduceTranscript } from "../src/lib/conversation-transcript";
 import { resetTestDatabase, withEnvAsync } from "./test-helpers";
-import type { EgressPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../src/lib/types";
+import type { EgressPolicy, GuardrailPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../src/lib/types";
 import {
   SkillInvocationError,
   createSkillToolkit,
@@ -984,10 +984,17 @@ function guardedPort(options: {
 }) {
   const relevance = options.relevance ?? relevanceStub();
   const screening = options.screening ?? screeningStub();
+  // The legacy single screening policy maps one-to-one onto the Prompt-Injection
+  // Guardrail, which is the only one that judges external content (ADR-0042).
+  const legacyScreening = { ...DEFAULT_SCREENING_POLICY, ...(options.screeningPolicy ?? {}) };
   const guard = createGuardedEgressPort({
     port: fixturePort(options.fixtures),
     egressPolicy: { ...DEFAULT_EGRESS_POLICY, ...(options.egressPolicy ?? {}) },
-    screeningPolicy: { ...DEFAULT_SCREENING_POLICY, ...(options.screeningPolicy ?? {}) },
+    guardrails: {
+      modelId: legacyScreening.modelId,
+      promptInjection: { enabled: legacyScreening.enabled, threshold: legacyScreening.threshold },
+      taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+    },
     harnessModelId: "deepseek-flash",
     relevanceClassifier: relevance.classifier,
     screeningClassifier: screening.classifier,
@@ -1591,16 +1598,25 @@ function shellFor(question: NonNullable<Awaited<ReturnType<typeof getQuestionByK
   };
 }
 
+/** The legacy single screening policy resolved into the two guardrail policies (ADR-0042). */
+function guardrailsFrom(policy: ScreeningPolicy): GuardrailPolicy {
+  return {
+    modelId: policy.modelId,
+    promptInjection: { enabled: policy.enabled, threshold: policy.threshold },
+    taskRelevance: { enabled: policy.enabled && policy.detectOffTask, action: policy.action, threshold: policy.threshold },
+  };
+}
+
 function configWithEgress(
   configuration: QuestionConfigurationDocument,
   skills: string[],
   egress: typeof DEFAULT_EGRESS_POLICY,
-  screening = configuration.screening,
+  guardrails = configuration.guardrails,
 ): QuestionConfigurationDocument {
   return {
     ...configuration,
     harness: { ...configuration.harness, skills },
-    screening,
+    guardrails,
     egress,
   };
 }
@@ -1886,7 +1902,7 @@ async function databaseTests(): Promise<void> {
             seeded.configuration,
             ["web-research"],
             { enabled: false, scope: "", threshold: 0.7, modelId: null },
-            { enabled: true, action: "block", threshold: 0.7, modelId: null, detectOffTask: false },
+            guardrailsFrom({ enabled: true, action: "block", threshold: 0.7, modelId: null, detectOffTask: false }),
           ),
         },
         { actor: { userId: null, name: "operator" } },
@@ -1954,7 +1970,7 @@ async function databaseTests(): Promise<void> {
               beforeSteps.configuration,
               ["web-research"],
               { ...DEFAULT_EGRESS_POLICY },
-              { ...DEFAULT_SCREENING_POLICY },
+              guardrailsFrom(DEFAULT_SCREENING_POLICY),
             ),
             harness: {
               ...beforeSteps.configuration.harness,
@@ -2009,7 +2025,7 @@ async function databaseTests(): Promise<void> {
               beforeSteps.configuration,
               ["web-research"],
               { ...DEFAULT_EGRESS_POLICY },
-              { ...DEFAULT_SCREENING_POLICY },
+              guardrailsFrom(DEFAULT_SCREENING_POLICY),
             ),
             harness: {
               ...beforeSteps.configuration.harness,
@@ -2052,7 +2068,7 @@ async function databaseTests(): Promise<void> {
             current.configuration,
             ["web-research"],
             { ...DEFAULT_EGRESS_POLICY },
-            { ...DEFAULT_SCREENING_POLICY },
+            guardrailsFrom(DEFAULT_SCREENING_POLICY),
           ),
         },
         { actor: { userId: null, name: "operator" } },
@@ -2065,7 +2081,7 @@ async function databaseTests(): Promise<void> {
             current.configuration,
             ["web-research"],
             pinnedPolicy,
-            { ...DEFAULT_SCREENING_POLICY },
+            guardrailsFrom(DEFAULT_SCREENING_POLICY),
           ),
         },
         { actor: { userId: null, name: "operator" } },
@@ -2091,7 +2107,7 @@ async function databaseTests(): Promise<void> {
             current.configuration,
             ["web-research"],
             { ...DEFAULT_EGRESS_POLICY },
-            { ...DEFAULT_SCREENING_POLICY },
+            guardrailsFrom(DEFAULT_SCREENING_POLICY),
           ),
         },
         { actor: { userId: null, name: "operator" } },
@@ -2141,7 +2157,7 @@ async function databaseTests(): Promise<void> {
             current.configuration,
             ["web-research"],
             { enabled: true, scope: "", threshold: 0.7, modelId: null },
-            { ...DEFAULT_SCREENING_POLICY },
+            guardrailsFrom(DEFAULT_SCREENING_POLICY),
           ),
         },
         { actor: { userId: null, name: "operator" } },

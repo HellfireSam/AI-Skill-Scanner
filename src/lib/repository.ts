@@ -49,6 +49,7 @@ import {
   configurationSnapshot,
   defaultConfigurationFor,
   normaliseEgressPolicy,
+  normaliseGuardrailPolicy,
   normaliseScreeningPolicy,
   shellOf,
   upgradeLegacyMaterials,
@@ -72,16 +73,17 @@ import type {
   SettledValidationResult,
   ValidationCaseResult,
   ValidationFingerprint,
-  ScreeningPolicy,
   EgressPolicy,
+  GuardrailPolicy,
   ValidationRecord,
   ValidationStatus,
 } from "./types";
 import {
   clampMaxAttempts,
   DEFAULT_CAPABILITIES,
-  DEFAULT_SCREENING_POLICY,
+  DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_EGRESS_POLICY,
+  guardrailPolicyFromScreening,
   normaliseAttemptAggregation,
   normaliseCapabilities,
 } from "./types";
@@ -329,23 +331,33 @@ export function encodeCapabilities(capabilities: QuestionCapabilities): string {
  * per Question and excluded from the configuration hash, so it lives on the
  * Question row while the configuration document carries its authored shape.
  */
-export function parseScreeningPolicy(raw: string | null, type: QuestionType): ScreeningPolicy {
-  if (!raw) return { ...DEFAULT_SCREENING_POLICY };
+export function parseGuardrailPolicy(raw: string | null, type: QuestionType): GuardrailPolicy {
+  const empty: GuardrailPolicy = {
+    ...DEFAULT_GUARDRAIL_POLICY,
+    promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+    taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+  };
+  if (!raw) return empty;
   try {
-    return normaliseScreeningPolicy(JSON.parse(raw) as unknown, type);
+    const parsed = JSON.parse(raw) as unknown;
+    // A pre-change row stored the single screening policy: normalise it through
+    // the one migration path (ADR-0042).
+    if (parsed && typeof parsed === "object" && !("promptInjection" in parsed) && !("taskRelevance" in parsed)) {
+      if (type !== "conversation") return empty;
+      return guardrailPolicyFromScreening(normaliseScreeningPolicy(parsed, type));
+    }
+    return normaliseGuardrailPolicy(parsed, type);
   } catch {
-    return { ...DEFAULT_SCREENING_POLICY };
+    return empty;
   }
 }
 
 /** The canonical JSON stored in `questions.screening_policy`. */
-export function encodeScreeningPolicy(policy: ScreeningPolicy): string {
+export function encodeGuardrailPolicy(policy: GuardrailPolicy): string {
   return JSON.stringify({
-    enabled: policy.enabled,
-    action: policy.action,
-    threshold: policy.threshold,
     modelId: policy.modelId,
-    detectOffTask: policy.detectOffTask,
+    promptInjection: { ...policy.promptInjection },
+    taskRelevance: { ...policy.taskRelevance },
   });
 }
 
@@ -617,7 +629,7 @@ async function questionRowToRecord(
       ? null
       : {
           ...versionConfiguration,
-          screening: parseScreeningPolicy(row.screeningPolicy, type),
+          guardrails: parseGuardrailPolicy(row.screeningPolicy, type),
           egress: parseEgressPolicy(row.egressPolicy, type),
         };
   const fields = shell?.fields ?? (await loadFields(row.id));
@@ -1087,7 +1099,7 @@ export async function createQuestion(
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
         attemptAggregation,
-        screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
+        screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
         configHash: hashes.configHash,
         archived: false,
@@ -1198,7 +1210,7 @@ export async function updateQuestion(
         capabilities: encodeCapabilities(capabilities),
         maxAttempts,
         attemptAggregation,
-        screeningPolicy: configuration ? encodeScreeningPolicy(configuration.screening) : null,
+        screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
         configHash: hashes.configHash,
         archived: patch.archived ?? existing.archived,

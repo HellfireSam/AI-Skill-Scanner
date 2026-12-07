@@ -17,9 +17,9 @@
 
 import { createProviderForModel, findCatalogModel, isFixtureProviderMode, resolveProviderCatalog } from "../provider";
 import type {
+  GuardrailPolicy,
   ScreeningCategory,
   ScreeningCategoryConfidence,
-  ScreeningPolicy,
   TokenUsage,
 } from "../types";
 import { deterministicScreening } from "./rules";
@@ -130,9 +130,9 @@ export function parseClassifierOutput(output: string): ScreeningCategoryConfiden
   return [...byCategory.entries()].map(([category, confidence]) => ({ category, confidence }));
 }
 
-/** The catalog Model the classifier runs: the policy override or the Harness model. */
-export function resolveScreeningModelId(policy: ScreeningPolicy, harnessModelId: string): string {
-  return policy.modelId ?? harnessModelId;
+/** The catalog Model the shared classifier runs: the policy override or the Harness model. */
+export function resolveScreeningModelId(guardrails: GuardrailPolicy, harnessModelId: string): string {
+  return guardrails.modelId ?? harnessModelId;
 }
 
 /**

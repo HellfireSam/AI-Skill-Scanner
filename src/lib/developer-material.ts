@@ -21,7 +21,7 @@ import path from "node:path";
 import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256, sha256Bytes } from "./hash";
-import { DEFAULT_SCREENING_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
+import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
 import { resolveSessionTokenLimit } from "./session-limits";
 import type {
   ConversationGoldenScript,
@@ -478,7 +478,7 @@ function parseMaterial(key: string, dir: string): DeveloperMaterial {
     // The seed-migration source predates the database config document; the
     // seeded configuration pins screening off so its recorded replay stays
     // byte-identical (ADR-0033).
-    screening: { ...DEFAULT_SCREENING_POLICY },
+    guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
     egress: { ...DEFAULT_EGRESS_POLICY },
   };
 }

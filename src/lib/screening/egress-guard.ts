@@ -24,7 +24,7 @@
 
 import type { EgressCallRecord, EgressFetchRequest, EgressFetchResponse, EgressPort } from "../egress/types";
 import { EgressError } from "../egress/types";
-import type { EgressPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../types";
+import type { EgressPolicy, GuardrailPolicy, ScreeningCategoryConfidence } from "../types";
 import { deterministicScreening } from "./rules";
 import { classifierCategoriesForTask, resolveScreeningModelId } from "./classifier";
 import { resolveEgressModelId, type RelevanceClassifier } from "./relevance";
@@ -45,7 +45,7 @@ export interface CreateGuardedEgressPortOptions {
   /** The Session-pinned relevance policy (ADR-0037 decision 4). */
   egressPolicy: EgressPolicy;
   /** The Session-pinned Screening Policy (ADR-0033) applied to fetched pages. */
-  screeningPolicy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   /** The Harness Profile's Model id, the fallback for both classifiers. */
   harnessModelId: string;
   relevanceClassifier: RelevanceClassifier;
@@ -93,12 +93,12 @@ function sourceFor(kind: "search" | "fetch"): { id: string; label: string } {
  * Turn transaction after the Tool loop finishes.
  */
 export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions): GuardedEgressPort {
-  const { port, egressPolicy, screeningPolicy, harnessModelId } = options;
+  const { port, egressPolicy, guardrails, harnessModelId } = options;
   const verdicts: ScreeningVerdict[] = [];
   const usage: ScreeningRun["usage"] = [];
   const callEvidence: EgressCallEvidence[] = [];
   const relevanceModelId = resolveEgressModelId(egressPolicy, harnessModelId);
-  const screeningModelId = resolveScreeningModelId(screeningPolicy, harnessModelId);
+  const screeningModelId = resolveScreeningModelId(guardrails, harnessModelId);
 
   function pushUsage(result: {
     modelId: string;
@@ -191,7 +191,7 @@ export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions)
     throw new EgressError("egress_untrusted_content", args.refusal);
   }
 
-  /** The Question's Screening Policy classifier, fail-closed, when the policy is on. */
+  /** The Question's Prompt-Injection Guardrail classifier, fail-closed, when enabled. */
   async function screenWithPolicy(args: {
     kind: "search" | "fetch";
     text: string;
@@ -200,7 +200,7 @@ export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions)
     /** Model-facing copy for a fail-closed outage. */
     unavailableRefusal: string;
   }): Promise<void> {
-    if (!screeningPolicy.enabled) return;
+    if (!guardrails.promptInjection.enabled) return;
     const source = {
       ...sourceFor(args.kind),
       text: args.text.slice(0, EGRESS_GUARDRAIL_TEXT_CHARS),
@@ -208,7 +208,7 @@ export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions)
     let result;
     try {
       result = await options.screeningClassifier.classify({
-        policy: screeningPolicy,
+        guardrails,
         modelId: screeningModelId,
         source,
       });
@@ -229,27 +229,15 @@ export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions)
     }
     pushUsage(result);
     // Egress pages never carry the Question's task context, so an off-task
-    // category here is a stray classifier output and must never refuse a source.
+    // category here is a stray classifier output and must never refuse a source;
+    // the Prompt-Injection Guardrail actions only its own categories.
     const above = classifierCategoriesForTask(result.categories, false)
-      .filter((entry) => entry.confidence >= screeningPolicy.threshold)
+      .filter((entry) =>
+        ["prompt_injection", "jailbreak", "data_exfiltration", "unsafe_content"].includes(entry.category),
+      )
+      .filter((entry) => entry.confidence >= guardrails.promptInjection.threshold)
       .sort((left, right) => right.confidence - left.confidence);
     if (above.length === 0) return;
-    if (screeningPolicy.action === "warn") {
-      verdicts.push({
-        rule: "egress_untrusted_content",
-        outcome: "warn",
-        reason: `External content was flagged by screening at ${percent(above[0].confidence)}; the policy records a warning and lets the source through.`,
-        layer: "classifier",
-        categories: above,
-        confidence: above[0].confidence,
-        modelId: result.modelId,
-        tokens: result.tokens,
-        durationMs: result.durationMs,
-        sourceId: source.id,
-        sourceLabel: source.label,
-      });
-      return;
-    }
     verdicts.push({
       ...blockVerdict({
         rule: "egress_untrusted_content",

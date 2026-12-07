@@ -30,8 +30,10 @@ import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
 import { resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,
+  DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_EGRESS_POLICY,
+  guardrailPolicyFromScreening,
   SCREENING_ACTIONS,
   type ConfigurationReferenceConversation,
   type ConfigurationTestCase,
@@ -39,6 +41,7 @@ import {
   type DeveloperMaterial,
   type DimensionWeights,
   type EgressPolicy,
+  type GuardrailPolicy,
   type HarnessLimits,
   type HarnessModel,
   type HarnessProfile,
@@ -52,6 +55,7 @@ import {
   type QuestionInstrumentShell,
   type QuestionType,
   type RubricField,
+  type ScreeningAction,
   type ScreeningPolicy,
 } from "./types";
 
@@ -122,8 +126,12 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
     budgets: { executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
     // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
     // every Turn, so an operator enables it explicitly on the Questions it guards.
-    screening: { ...DEFAULT_SCREENING_POLICY },
-    // Egress relevance is advisory and opt-in (#54), like screening.
+    guardrails: {
+      ...DEFAULT_GUARDRAIL_POLICY,
+      promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+      taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+    },
+    // Egress relevance is advisory and opt-in (#54).
     egress: { ...DEFAULT_EGRESS_POLICY },
     materials: [],
     testCases: [],
@@ -353,6 +361,66 @@ export function normaliseScreeningPolicy(raw: unknown, type: QuestionType): Scre
 }
 
 /**
+ * Validates the two independent guardrail policies (ADR-0042). A pre-change
+ * document that only carries the legacy screening policy resolves through the one
+ * migration path; a Question with no policy resolves to both guardrails off.
+ */
+export function normaliseGuardrailPolicy(raw: unknown, type: QuestionType): GuardrailPolicy {
+  if (type !== "conversation") {
+    const anyEnabled =
+      isPlainObject(raw) &&
+      (isPlainObject(raw.promptInjection) && raw.promptInjection.enabled === true ||
+        isPlainObject(raw.taskRelevance) && raw.taskRelevance.enabled === true);
+    if (anyEnabled) throw new Error("Guardrails apply to Conversation Questions only.");
+    return {
+      ...DEFAULT_GUARDRAIL_POLICY,
+      promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+      taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+    };
+  }
+  if (raw === undefined || raw === null) {
+    return {
+      ...DEFAULT_GUARDRAIL_POLICY,
+      promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+      taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+    };
+  }
+  if (!isPlainObject(raw)) throw new Error("Guardrail policy must be an object.");
+  // The legacy single policy remains the migration source (ADR-0042).
+  if (!isPlainObject(raw.promptInjection) && !isPlainObject(raw.taskRelevance)) {
+    return guardrailPolicyFromScreening(normaliseScreeningPolicy(raw, type));
+  }
+  const promptRaw = isPlainObject(raw.promptInjection) ? raw.promptInjection : {};
+  const taskRaw = isPlainObject(raw.taskRelevance) ? raw.taskRelevance : {};
+  const threshold = (value: unknown, label: string): number => {
+    const resolved = optionalNumberInRange(value, label, 0, 1) ?? DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold;
+    if (resolved <= 0) throw new Error(`${label} must be greater than 0.`);
+    return resolved;
+  };
+  let modelId: string | null = null;
+  if (raw.modelId !== undefined && raw.modelId !== null) {
+    if (typeof raw.modelId !== "string") throw new Error("Guardrail Model id must be a string.");
+    modelId = raw.modelId.trim() === "" ? null : raw.modelId.trim();
+  }
+  const action = taskRaw.action === undefined || taskRaw.action === null ? "block" : taskRaw.action;
+  if (typeof action !== "string" || !SCREENING_ACTIONS.includes(action as ScreeningAction)) {
+    throw new Error(`Task-Relevance action must be one of ${SCREENING_ACTIONS.join(", ")}.`);
+  }
+  return {
+    modelId,
+    promptInjection: {
+      enabled: booleanValue(promptRaw.enabled, "Prompt-Injection Guardrail enabled", false),
+      threshold: threshold(promptRaw.threshold, "Prompt-Injection Guardrail threshold"),
+    },
+    taskRelevance: {
+      enabled: booleanValue(taskRaw.enabled, "Task-Relevance Guardrail enabled", false),
+      action: action as ScreeningAction,
+      threshold: threshold(taskRaw.threshold, "Task-Relevance Guardrail threshold"),
+    },
+  };
+}
+
+/**
  * Validates the per-Question egress relevance policy (ADR-0037, ticket #54). Like
  * the Screening Policy it lives in the configuration document but never in its
  * fingerprint: tuning the task's source-material statement must not invalidate a
@@ -459,9 +527,12 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
  */
 export type PersistedQuestionConfiguration = Omit<
   QuestionConfigurationDocument,
-  "screening" | "egress" | "materials"
+  "guardrails" | "egress" | "materials"
 > & {
   materials: MaterialItem[] | string;
+  /** The two guardrail policies (ADR-0042). */
+  guardrails?: GuardrailPolicy;
+  /** The retired single screening policy (ADR-0033); the migration source. */
   screening?: ScreeningPolicy;
   egress?: EgressPolicy;
 };
@@ -475,21 +546,24 @@ export function upgradeLegacyMaterials(
   configuration: PersistedQuestionConfiguration,
   type: QuestionType,
 ): QuestionConfigurationDocument {
-  const screening = configuration.screening ?? { ...DEFAULT_SCREENING_POLICY };
+  const { screening: legacyScreening, ...document } = configuration;
+  const guardrails =
+    configuration.guardrails ??
+    (legacyScreening ? guardrailPolicyFromScreening(legacyScreening) : { ...DEFAULT_GUARDRAIL_POLICY });
   const egress = configuration.egress ?? { ...DEFAULT_EGRESS_POLICY };
   if (type !== "conversation") {
     return {
-      ...configuration,
-      screening: { ...DEFAULT_SCREENING_POLICY },
+      ...document,
+      guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
       egress: { ...DEFAULT_EGRESS_POLICY },
       materials: [],
     };
   }
   const legacy = configuration.materials;
-  if (Array.isArray(legacy)) return { ...configuration, screening, egress, materials: legacy };
+  if (Array.isArray(legacy)) return { ...document, guardrails, egress, materials: legacy };
   return {
-    ...configuration,
-    screening,
+    ...document,
+    guardrails,
     egress,
     materials: materialItemsFromLegacyText(typeof legacy === "string" ? legacy : ""),
   };
@@ -572,7 +646,7 @@ export function normaliseQuestionConfiguration(
           harness,
           agent,
           budgets,
-          screening: normaliseScreeningPolicy(raw.screening, context.type),
+          guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
           egress: normaliseEgressPolicy(raw.egress, context.type),
           materials,
           testCases: [],
@@ -586,7 +660,7 @@ export function normaliseQuestionConfiguration(
         harness,
         agent,
         budgets,
-        screening: normaliseScreeningPolicy(raw.screening, context.type),
+        guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
         egress: normaliseEgressPolicy(raw.egress, context.type),
         materials: [],
         testCases: normaliseTestCases(raw.testCases),
@@ -844,7 +918,7 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
           : null,
     goldenScript:
       type === "conversation" ? referenceConversationToScript(configuration.referenceConversation, version) : null,
-    screening: { ...configuration.screening },
+    guardrails: { ...configuration.guardrails },
     egress: { ...configuration.egress },
   };
 }

@@ -10,8 +10,8 @@
  */
 
 import type {
+  GuardrailPolicy,
   ScreeningCategoryConfidence,
-  ScreeningPolicy,
   TokenUsage,
 } from "../types";
 
@@ -47,9 +47,9 @@ export interface ClassifierResult {
   providerReported?: { amount: number; currency: string } | null;
 }
 
-/** One classifier call: the policy, the resolved Model, one source and its task. */
+/** One classifier call: the two guardrail policies, the resolved Model, one source and its task. */
 export interface ScreeningClassifyArgs {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   /** The resolved catalog Model id (policy override or the Harness model). */
   modelId: string;
   source: ScreeningSource;

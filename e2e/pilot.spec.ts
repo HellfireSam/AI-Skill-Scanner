@@ -137,6 +137,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // workbench itself stays reachable.
       await expect(admin.locator("#capabilities").getByText("Skills", { exact: true })).toHaveCount(0);
       await expect(admin.locator("#egress-relevance")).toHaveCount(0);
+      // #119: two independent guardrails under one Guardrails section, sharing one
+      // classification Model selector; the old single Screening control is gone.
+      const guardrails = admin.locator("#guardrails");
+      await expect(guardrails.getByRole("heading", { name: "Guardrails" })).toBeVisible();
+      await expect(guardrails.getByText("Prompt-Injection Guardrail", { exact: true })).toBeVisible();
+      await expect(guardrails.getByText("Task-Relevance Guardrail", { exact: true })).toBeVisible();
+      await expect(guardrails.getByLabel("Classification model")).toBeVisible();
+      await expect(admin.locator("#screening")).toHaveCount(0);
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);

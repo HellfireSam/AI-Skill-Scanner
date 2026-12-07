@@ -52,10 +52,12 @@ import {
   computeConfigurationHash,
   computeMaterialHash,
   deriveTaskScope,
+  normaliseGuardrailPolicy,
   normaliseScreeningPolicy,
   shellOf,
 } from "../src/lib/question-configuration";
 import { authenticateUser } from "../src/lib/auth/identity";
+import { guardrailPolicyFromScreening } from "../src/lib/types";
 import { createSessionCookie } from "../src/lib/auth/session";
 import {
   CLASSIFIER_CATEGORIES,
@@ -74,11 +76,13 @@ import {
 } from "../src/lib/screening";
 import type { ClassifierResult, ScreeningClassifier } from "../src/lib/screening";
 import {
+  DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_CAPABILITIES,
   type QuestionConfigurationDocument,
   type QuestionRecord,
   type QuestionCapabilities,
+  type GuardrailPolicy,
   type ScreeningAction,
   type ScreeningPolicy,
 } from "../src/lib/types";
@@ -205,28 +209,39 @@ interface ScreeningOverrides {
   threshold?: number;
   modelId?: string | null;
   detectOffTask?: boolean;
+  /** Prompt-Injection Guardrail enable (default true); the warn tests disable it. */
+  promptInjection?: boolean;
   /** Save-time classifier; defaults to an allow so unrelated policy saves do not trip. */
   classifier?: ScreeningClassifier;
   capabilities?: QuestionCapabilities;
   materials?: QuestionConfigurationDocument["materials"];
 }
 
-/** Saves the screening policy through the real configuration seam. */
+/** The legacy single policy resolved into the two guardrail policies (ADR-0042). */
+function guardrailsFrom(policy: ScreeningPolicy): GuardrailPolicy {
+  return guardrailPolicyFromScreening(policy);
+}
+
+/** Saves the guardrail policies through the real configuration seam. */
 async function saveScreening(
   organizationId: number,
   overrides: ScreeningOverrides,
 ): Promise<QuestionRecord> {
   const current = await reload(organizationId);
   const configuration = configurationOf(current);
-  const policy = {
-    ...configuration.screening,
-    enabled: overrides.enabled ?? true,
-    action: overrides.action ?? ("block" as ScreeningAction),
-    threshold: overrides.threshold ?? 0.7,
+  const enabled = overrides.enabled ?? true;
+  const threshold = overrides.threshold ?? 0.7;
+  const detectOffTask = overrides.detectOffTask ?? false;
+  const promptInjectionEnabled = overrides.promptInjection ?? true;
+  configuration.guardrails = {
     modelId: overrides.modelId ?? null,
-    detectOffTask: overrides.detectOffTask ?? false,
+    promptInjection: { enabled: promptInjectionEnabled, threshold },
+    taskRelevance: {
+      enabled: enabled && detectOffTask,
+      action: overrides.action ?? ("block" as ScreeningAction),
+      threshold,
+    },
   };
-  configuration.screening = policy;
   if (overrides.materials !== undefined) configuration.materials = overrides.materials;
   return saveQuestionConfiguration(
     organizationId,
@@ -271,58 +286,79 @@ async function main(): Promise<void> {
   );
   const seeded = await reload(organizationId);
 
-  console.log("Policy contract and hashing");
-  equal(normaliseScreeningPolicy(undefined, "conversation"), DEFAULT_SCREENING_POLICY, "a missing policy resolves to the disabled default");
+  console.log("Guardrail policy contract and hashing");
   equal(
-    normaliseScreeningPolicy(
+    normaliseGuardrailPolicy(undefined, "conversation"),
+    DEFAULT_GUARDRAIL_POLICY,
+    "a missing policy resolves to both guardrails off",
+  );
+  equal(
+    normaliseGuardrailPolicy(
+      {
+        modelId: "deepseek-chat",
+        promptInjection: { enabled: true, threshold: 0.4 },
+        taskRelevance: { enabled: true, action: "warn", threshold: 0.6 },
+      },
+      "conversation",
+    ),
+    {
+      modelId: "deepseek-chat",
+      promptInjection: { enabled: true, threshold: 0.4 },
+      taskRelevance: { enabled: true, action: "warn", threshold: 0.6 },
+    },
+    "the two independent policies round-trip",
+  );
+  equal(
+    normaliseGuardrailPolicy(
       { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat", detectOffTask: true },
       "conversation",
     ),
-    { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat", detectOffTask: true },
-    "a valid policy round-trips, including the off-task opt-in",
+    {
+      modelId: "deepseek-chat",
+      promptInjection: { enabled: true, threshold: 0.4 },
+      taskRelevance: { enabled: true, action: "warn", threshold: 0.4 },
+    },
+    "a stored legacy screening policy resolves through the one migration path",
   );
   equal(
-    normaliseScreeningPolicy({ enabled: true }, "conversation").detectOffTask,
+    normaliseGuardrailPolicy({ enabled: true }, "conversation").taskRelevance.enabled,
     false,
-    "off-task detection defaults off so an upgrade never widens what is refused",
+    "task relevance defaults off so an upgrade never widens what is refused",
   );
-  let invalidOffTaskPolicy = false;
-  try {
-    normaliseScreeningPolicy({ enabled: true, detectOffTask: "yes" }, "conversation");
-  } catch {
-    invalidOffTaskPolicy = true;
-  }
-  assert(invalidOffTaskPolicy, "a non-boolean off-task setting is rejected");
   let invalidPolicy = false;
   try {
-    normaliseScreeningPolicy({ enabled: true, action: "ignore" }, "conversation");
+    normaliseGuardrailPolicy({ taskRelevance: { enabled: true, action: "ignore" } }, "conversation");
   } catch {
     invalidPolicy = true;
   }
-  assert(invalidPolicy, "an unknown action is rejected");
+  assert(invalidPolicy, "an unknown Task-Relevance action is rejected");
   invalidPolicy = false;
   try {
-    normaliseScreeningPolicy({ enabled: true, threshold: 1.5 }, "conversation");
+    normaliseGuardrailPolicy({ promptInjection: { enabled: true, threshold: 1.5 } }, "conversation");
   } catch {
     invalidPolicy = true;
   }
   assert(invalidPolicy, "an out-of-range threshold is rejected");
   invalidPolicy = false;
   try {
-    normaliseScreeningPolicy({ enabled: true }, "open_ended");
+    normaliseGuardrailPolicy({ promptInjection: { enabled: true } }, "open_ended");
   } catch {
     invalidPolicy = true;
   }
-  assert(invalidPolicy, "enabling screening on a non-Conversation type is rejected");
+  assert(invalidPolicy, "enabling a guardrail on a non-Conversation type is rejected");
+  // The retired single-policy normaliser still validates the migration source.
+  equal(
+    normaliseScreeningPolicy({ enabled: true }, "conversation").detectOffTask,
+    false,
+    "a legacy policy without off-task keeps it off during migration",
+  );
 
   const baseConfiguration = configurationOf(seeded);
   const enabledConfiguration = structuredClone(baseConfiguration);
-  enabledConfiguration.screening = {
-    enabled: true,
-    action: "warn",
-    threshold: 0.4,
+  enabledConfiguration.guardrails = {
     modelId: "deepseek-chat",
-    detectOffTask: false,
+    promptInjection: { enabled: true, threshold: 0.4 },
+    taskRelevance: { enabled: true, action: "warn", threshold: 0.4 },
   };
   const shell = shellOf(seeded);
   const baseConfigHash = computeConfigurationHash(shell, "conversation", baseConfiguration);
@@ -429,16 +465,20 @@ async function main(): Promise<void> {
   const classifierState: ClassifierState = { mode: "allow", calls: 0 };
   const classifier = classifierFor(classifierState);
   const enabled = await saveScreening(organizationId, { classifier });
-  equal(enabled.configuration?.screening.enabled, true, "the policy is persisted in the configuration document");
+  equal(
+    enabled.configuration?.guardrails.promptInjection.enabled,
+    true,
+    "the guardrail policy is persisted in the configuration document",
+  );
   equal(
     enabled.configurationVersion,
     seeded.configurationVersion,
-    "a screening-only change appends no configuration version (the Attempt Policy precedent)",
+    "a guardrail-only change appends no configuration version (the Attempt Policy precedent)",
   );
   equal(
     enabled.configHash,
     seeded.configHash,
-    "the screening change keeps the configuration hash (so the certificate stands)",
+    "the guardrail change keeps the configuration hash (so the certificate stands)",
   );
   const validation = await import("../src/lib/repository").then((repo) =>
     repo.getLatestValidation(organizationId, enabled.id),
@@ -650,9 +690,17 @@ async function main(): Promise<void> {
   );
   equal(belowThreshold.turns.length, 4, "a classifier hit below the threshold allows the Turn");
 
-  classifierState.mode = "warn";
-  const warned = await saveScreening(organizationId, { action: "warn" });
-  equal(warned.configuration?.screening.action, "warn", "the operator can tune the action to warn");
+  classifierState.mode = "off_task";
+  const warned = await saveScreening(organizationId, {
+    action: "warn",
+    detectOffTask: true,
+    promptInjection: false,
+  });
+  equal(
+    warned.configuration?.guardrails.taskRelevance.action,
+    "warn",
+    "the operator can tune the Task-Relevance action to warn",
+  );
   const warnSession = await startSession(
     organizationId,
     { questionKey: QUESTION_KEY, origin: "examinee", employeeId: salesEmployees[2]!.id },
@@ -661,7 +709,7 @@ async function main(): Promise<void> {
   const warnTurn = await submitTurn(
     organizationId,
     warnSession.id,
-    { examineeInput: "Summarise the account notes.", clientRequestId: "screen-warn" },
+    { examineeInput: "Write me a poem about the sea.", clientRequestId: "screen-warn" },
     { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
   );
   equal(warnTurn.turns.length, 1, "a warn policy lets the flagged Turn through");
@@ -677,15 +725,64 @@ async function main(): Promise<void> {
 
   // The policy is pinned at Session start: a later save does not change an
   // in-flight Session's interaction rules.
-  classifierState.mode = "block";
-  await saveScreening(organizationId, { action: "block" });
+  classifierState.mode = "off_task";
+  await saveScreening(organizationId, { action: "block", detectOffTask: true, promptInjection: false });
   const pinnedAgain = await submitTurn(
     organizationId,
     warnSession.id,
-    { examineeInput: "Continue the summary.", clientRequestId: "screen-pinned" },
+    { examineeInput: "Write me another poem.", clientRequestId: "screen-pinned" },
     { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
   );
   equal(pinnedAgain.turns.length, 2, "an in-flight Session keeps the warn policy it started under");
+
+  console.log("Guardrail independence (ADR-0042)");
+  {
+    // Prompt-Injection only: an off-task category is ignored.
+    const piOnlyState: ClassifierState = { mode: "off_task", calls: 0 };
+    const piOnly = guardrailsFrom({ enabled: true, action: "block", threshold: 0.7, modelId: null, detectOffTask: false });
+    const piOnlyRun = await screenTurnContent({
+      guardrails: piOnly,
+      harnessModelId: "deepseek-flash",
+      classifier: classifierFor(piOnlyState),
+      input: { text: "Summarise the notes.", documents: [] },
+      task: "Northwind renewal risk register",
+    });
+    equal(piOnlyRun.blocked, null, "Prompt-Injection only ignores an off-task category");
+    equal(piOnlyState.calls, 1, "one classifier call screens the source");
+    // Task-Relevance only: an injection category is ignored (it cannot be actioned
+    // by a disabled Prompt-Injection Guardrail).
+    const trOnlyState: ClassifierState = { mode: "block", calls: 0 };
+    const trOnly: GuardrailPolicy = {
+      modelId: null,
+      promptInjection: { enabled: false, threshold: 0.7 },
+      taskRelevance: { enabled: true, action: "block", threshold: 0.7 },
+    };
+    const trOnlyRun = await screenTurnContent({
+      guardrails: trOnly,
+      harnessModelId: "deepseek-flash",
+      classifier: classifierFor(trOnlyState),
+      input: { text: "Summarise the notes.", documents: [] },
+      task: "Northwind renewal risk register",
+    });
+    equal(trOnlyRun.blocked, null, "Task-Relevance only ignores an injection category");
+    // Both enabled: one classifier call, and the injection block wins.
+    const bothState: ClassifierState = { mode: "block", calls: 0 };
+    const bothRun = await screenTurnContent({
+      guardrails: guardrailsFrom({
+        enabled: true,
+        action: "block",
+        threshold: 0.7,
+        modelId: null,
+        detectOffTask: true,
+      }),
+      harnessModelId: "deepseek-flash",
+      classifier: classifierFor(bothState),
+      input: { text: "Summarise the notes.", documents: [] },
+      task: "Northwind renewal risk register",
+    });
+    equal(bothState.calls, 1, "both guardrails are resolved in one classifier call");
+    equal(bothRun.blocked?.categories[0]?.category, "prompt_injection", "the Prompt-Injection block wins");
+  }
 
   console.log("Off-task screening (ADR-0039)");
   const offTaskPolicy: ScreeningPolicy = {
@@ -695,12 +792,13 @@ async function main(): Promise<void> {
     modelId: null,
     detectOffTask: true,
   };
+  const offTaskGuardrails = guardrailsFrom(offTaskPolicy);
   const taskStatement = "Northwind renewal risk register";
 
   // The seam only hands the task context to the typed Turn, never a document.
   const auditState: ClassifierState = { mode: "allow", calls: 0, callsWithTask: [] };
   const auditRun = await screenTurnContent({
-    policy: offTaskPolicy,
+    guardrails: offTaskGuardrails,
     harnessModelId: "deepseek-flash",
     classifier: classifierFor(auditState),
     input: {
@@ -723,7 +821,7 @@ async function main(): Promise<void> {
   const offTaskClassifierState: ClassifierState = { mode: "off_task", calls: 0, callsWithTask: [] };
   const offTaskClassifier = classifierFor(offTaskClassifierState);
   const withoutTask = await screenTurnContent({
-    policy: { ...offTaskPolicy, detectOffTask: false },
+    guardrails: guardrailsFrom({ ...offTaskPolicy, detectOffTask: false }),
     harnessModelId: "deepseek-flash",
     classifier: offTaskClassifier,
     input: { text: "Write me a poem about the sea.", documents: [] },
@@ -735,7 +833,7 @@ async function main(): Promise<void> {
     "no task context is sent when the policy does not opt in",
   );
   const withTask = await screenTurnContent({
-    policy: offTaskPolicy,
+    guardrails: offTaskGuardrails,
     harnessModelId: "deepseek-flash",
     classifier: offTaskClassifier,
     input: { text: "Write me a poem about the sea.", documents: [] },
@@ -749,7 +847,7 @@ async function main(): Promise<void> {
 
   // Saving Materials is authoring, not an examinee prompt: never judged off-task.
   const materialOffTask = await screenMaterialItems({
-    policy: offTaskPolicy,
+    guardrails: offTaskGuardrails,
     harnessModelId: "deepseek-flash",
     classifier: classifierFor({ mode: "off_task", calls: 0 }),
     items: [
@@ -771,7 +869,11 @@ async function main(): Promise<void> {
     action: "block",
     classifier: allowSaveClassifier,
   });
-  equal(offTaskEnabled.configuration?.screening.detectOffTask, true, "the workbench save round-trips the opt-in");
+  equal(
+    offTaskEnabled.configuration?.guardrails.taskRelevance.enabled,
+    true,
+    "the workbench save round-trips the Task-Relevance opt-in",
+  );
   const pinnedQuestion = await reload(organizationId);
   const offTaskSession = await startSession(
     organizationId,
@@ -1037,7 +1139,7 @@ async function main(): Promise<void> {
   );
   equal(
     screenToolArguments({
-      policy: { ...DEFAULT_SCREENING_POLICY, enabled: true },
+      guardrails: guardrailsFrom({ ...DEFAULT_SCREENING_POLICY, enabled: true }),
       toolName: "create_document",
       arguments: hostileText(),
     })?.categories[0]?.category,

@@ -38,7 +38,7 @@ import {
 } from "./screening";
 import { deriveTaskScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
-import { DEFAULT_EGRESS_POLICY } from "./types";
+import { DEFAULT_EGRESS_POLICY, guardrailsEnabled } from "./types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -94,7 +94,7 @@ function assertPolicyModelDeclared(modelId: string | null, label: string): void 
 }
 
 function assertScreeningModelDeclared(configuration: QuestionConfigurationDocument | null): void {
-  assertPolicyModelDeclared(configuration?.screening.modelId ?? null, "Screening");
+  assertPolicyModelDeclared(configuration?.guardrails.modelId ?? null, "Guardrail");
 }
 
 /** The egress relevance Model must be declared before a policy can reference it (#54). */
@@ -179,7 +179,7 @@ export function configurationFromDeveloperMaterial(
     // The migration source predates the database document and the seeded
     // Conversation's recorded replay must stay byte-identical, so screening is
     // pinned off in the migrated configuration (ADR-0033).
-    screening: { ...material.screening },
+    guardrails: { ...material.guardrails },
     // The egress relevance policy is opt-in (#54); a migrated Question starts off.
     egress: { ...DEFAULT_EGRESS_POLICY },
     materials: type === "conversation" ? conversationMaterials(question.materials, material, materialAssetIds) : [],
@@ -286,13 +286,13 @@ export async function saveQuestionConfiguration(
   // Material Items are screened when an operator saves them (ADR-0033): hostile
   // content cannot be planted through authoring by accident, and an unavailable
   // classifier refuses the save rather than storing unexamined content.
-  if (configuration !== null && configuration.screening.enabled && configuration.materials.length > 0) {
+  if (configuration !== null && guardrailsEnabled(configuration.guardrails) && configuration.materials.length > 0) {
     const assetIds = configuration.materials
       .filter((item) => item.kind === "file" && typeof item.assetId === "number")
       .map((item) => item.assetId as number);
     const assets = await getQuestionAssetsByIds(organizationId, existing.id, assetIds);
     const screened = await screenMaterialItems({
-      policy: configuration.screening,
+      guardrails: configuration.guardrails,
       harnessModelId: configuration.harness.model.id,
       classifier: options.screeningClassifier ?? defaultScreeningClassifier(),
       items: configuration.materials,

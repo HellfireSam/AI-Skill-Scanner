@@ -246,7 +246,11 @@ function fixtureQuestion(): QuestionRecord {
       },
       agent: { name: "Account Brief Writer", description: "Works across Turns." },
       budgets: { executionBudgetMs: fixture.payload.evidence.executionBudgetMs },
-      screening: { enabled: false, action: "block", threshold: 0.7, modelId: null, detectOffTask: false },
+      guardrails: {
+        modelId: null,
+        promptInjection: { enabled: false, threshold: 0.7 },
+        taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+      },
       egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
       materials: [
         {

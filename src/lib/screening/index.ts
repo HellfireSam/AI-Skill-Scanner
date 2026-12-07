@@ -1,12 +1,16 @@
 /**
  * Screening orchestration (Phase 5, ADR-0033, ticket #37).
  *
- * One pass over a set of sources: deterministic high-confidence rules first (a
- * match blocks, whatever the policy action says), then the LLM classifier against
- * the policy threshold (a hit above it blocks or warns according to the policy).
- * Every inspected source yields exactly one recorded verdict; a classifier that
- * cannot run yields a `classifier_error` block instead of an allow, so an outage
- * can never silently disable the guardrail.
+ * One pass over a set of sources for the two independent Guardrail Policies
+ * (ADR-0042). The Prompt-Injection Guardrail runs deterministic high-confidence
+ * rules first (a match always blocks) and then the shared classifier against its
+ * threshold (a hit at or above it always blocks; there is no warn option). The
+ * Task-Relevance Guardrail judges only the examinee's typed Turn against the
+ * pinned task scope and can block or warn. Both are resolved in one classifier
+ * call per source when both are enabled. Every inspected source yields exactly
+ * one recorded verdict; a classifier that cannot run yields a `classifier_error`
+ * block instead of an allow, so an outage can never silently disable either
+ * guardrail.
  *
  * The same pass screens Material Items at save time and Tool arguments before a
  * Tool handler runs, so the three seams cannot drift. Agent output is screened
@@ -14,12 +18,13 @@
  */
 
 import type {
+  GuardrailPolicy,
   MaterialItem,
+  PromptInjectionGuardrailPolicy,
   QuestionAssetRecord,
   ScreeningCategoryConfidence,
-  ScreeningPolicy,
 } from "../types";
-import { SCREENING_CATEGORY_LABELS } from "../types";
+import { SCREENING_CATEGORY_LABELS, guardrailsEnabled } from "../types";
 import { classifierCategoriesForTask, normaliseTaskContext, resolveScreeningModelId } from "./classifier";
 import { deterministicScreening } from "./rules";
 import {
@@ -105,34 +110,40 @@ export function screeningVerdictPayload(verdict: ScreeningVerdict): Record<strin
  * web page as off-task.
  */
 async function screenSource(args: {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   modelId: string;
   classifier: ScreeningClassifier;
   source: ScreeningSource;
   task?: string;
 }): Promise<ScreeningVerdict> {
-  const { policy, modelId, classifier, source } = args;
+  const { guardrails, modelId, classifier, source } = args;
   const task = normaliseTaskContext(args.task);
-  const ruleHit = deterministicScreening(source.text);
-  if (ruleHit !== null) {
-    return {
-      rule: "screening",
-      outcome: "block",
-      reason: `Screening blocked this: ${ruleHit.reason} (deterministic rule ${ruleHit.rule}).`,
-      layer: "rule",
-      categories: [{ category: ruleHit.category, confidence: ruleHit.confidence }],
-      confidence: ruleHit.confidence,
-      modelId: null,
-      tokens: null,
-      durationMs: null,
-      sourceId: source.id,
-      sourceLabel: source.label,
-    };
+  const promptInjection = guardrails.promptInjection;
+  const taskRelevance = guardrails.taskRelevance;
+  // Deterministic rules belong to the Prompt-Injection Guardrail and always block.
+  if (promptInjection.enabled) {
+    const ruleHit = deterministicScreening(source.text);
+    if (ruleHit !== null) {
+      return {
+        rule: "screening",
+        outcome: "block",
+        reason: `Screening blocked this: ${ruleHit.reason} (deterministic rule ${ruleHit.rule}).`,
+        layer: "rule",
+        categories: [{ category: ruleHit.category, confidence: ruleHit.confidence }],
+        confidence: ruleHit.confidence,
+        modelId: null,
+        tokens: null,
+        durationMs: null,
+        sourceId: source.id,
+        sourceLabel: source.label,
+      };
+    }
   }
 
+  // One classifier pass covers both policies (ADR-0042 decision 5).
   let result;
   try {
-    result = await classifier.classify({ policy, modelId, source, ...(task !== undefined ? { task } : {}) });
+    result = await classifier.classify({ guardrails, modelId, source, ...(task !== undefined ? { task } : {}) });
   } catch (error) {
     const detail =
       error instanceof ScreeningUnavailableError
@@ -141,7 +152,7 @@ async function screenSource(args: {
     return {
       rule: "screening",
       outcome: "block",
-      reason: `This Turn could not be screened because the screening service is unavailable (${detail}). Nothing was sent, so you can try again shortly or contact an operator.`,
+      reason: `This Turn could not be screened because a guardrail classifier is unavailable (${detail}). Nothing was sent, so you can try again shortly or contact an operator.`,
       layer: "classifier_error",
       categories: [],
       confidence: 1,
@@ -157,19 +168,26 @@ async function screenSource(args: {
   const entries = classifierCategoriesForTask(result.categories, task !== undefined)
     .map((entry) => ({ category: entry.category, confidence: entry.confidence }))
     .sort((left, right) => right.confidence - left.confidence);
-  const above = entries.filter((entry) => entry.confidence >= policy.threshold);
   const peak = entries[0]?.confidence ?? 0;
-  if (above.length === 0) {
+  const above = (policy: PromptInjectionGuardrailPolicy, categories: string[]): ScreeningCategoryConfidence[] =>
+    entries.filter(
+      (entry) => categories.includes(entry.category) && entry.confidence >= policy.threshold,
+    );
+  const injectionCategories = ["prompt_injection", "jailbreak", "data_exfiltration", "unsafe_content"];
+  const injectionHits = promptInjection.enabled ? above(promptInjection, injectionCategories) : [];
+  const relevanceHits =
+    taskRelevance.enabled && task !== undefined ? above(taskRelevance, ["off_task"]) : [];
+
+  // A Prompt-Injection hit always blocks, before any Task-Relevance action.
+  if (injectionHits.length > 0) {
+    const label = categoryLabels(injectionHits);
     return {
       rule: "screening",
-      outcome: "allow",
-      reason:
-        entries.length === 0
-          ? "Screening found no suspicious signal."
-          : `Screening found no category at or above the ${percent(policy.threshold)} threshold (highest ${percent(peak)}).`,
+      outcome: "block",
+      reason: `Screening blocked this Turn: it was flagged for ${label} (${percent(injectionHits[0].confidence)} confidence).`,
       layer: "classifier",
-      categories: [],
-      confidence: peak,
+      categories: injectionHits,
+      confidence: injectionHits[0].confidence,
       modelId: result.modelId,
       tokens: result.tokens,
       durationMs: result.durationMs,
@@ -178,21 +196,46 @@ async function screenSource(args: {
       sourceLabel: source.label,
     };
   }
-  const outcome = policy.action === "warn" ? "warn" : "block";
-  const label = categoryLabels(above);
+  if (relevanceHits.length > 0) {
+    const label = categoryLabels(relevanceHits);
+    const outcome = taskRelevance.action === "warn" ? "warn" : "block";
+    return {
+      rule: "screening",
+      outcome,
+      reason:
+        outcome === "warn"
+          ? `Screening flagged this Turn as possibly off-task at ${percent(relevanceHits[0].confidence)}; the Task-Relevance Guardrail records a warning and lets the Turn through.`
+          : `Screening blocked this Turn: it was judged off-task against the Question's task (${percent(relevanceHits[0].confidence)} confidence).`,
+      layer: "classifier",
+      categories: relevanceHits,
+      confidence: relevanceHits[0].confidence,
+      modelId: result.modelId,
+      tokens: result.tokens,
+      durationMs: result.durationMs,
+      providerReported: result.providerReported ?? null,
+      sourceId: source.id,
+      sourceLabel: source.label,
+    };
+  }
+  const thresholds = [
+    ...(promptInjection.enabled ? [promptInjection.threshold] : []),
+    ...(taskRelevance.enabled && task !== undefined ? [taskRelevance.threshold] : []),
+  ];
+  const lowest = thresholds.length > 0 ? Math.min(...thresholds) : 0;
   return {
     rule: "screening",
-    outcome,
+    outcome: "allow",
     reason:
-      outcome === "warn"
-        ? `Screening flagged possible ${label} at ${percent(above[0].confidence)}; the policy records a warning and lets the Turn through.`
-        : `Screening blocked this Turn: it was flagged for ${label} (${percent(above[0].confidence)} confidence).`,
+      entries.length === 0
+        ? "Screening found no suspicious signal."
+        : `Screening found no category at or above the ${percent(lowest)} threshold (highest ${percent(peak)}).`,
     layer: "classifier",
-    categories: above,
-    confidence: above[0].confidence,
+    categories: [],
+    confidence: peak,
     modelId: result.modelId,
     tokens: result.tokens,
     durationMs: result.durationMs,
+    providerReported: result.providerReported ?? null,
     sourceId: source.id,
     sourceLabel: source.label,
   };
@@ -204,14 +247,14 @@ async function screenSource(args: {
  * the two seams cannot diverge.
  */
 async function screenSources(args: {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   harnessModelId: string;
   classifier: ScreeningClassifier;
   sources: readonly ScreeningSource[];
   /** The pinned task statement; only the typed Turn source receives it. */
   task?: string;
 }): Promise<ScreeningRun> {
-  const modelId = resolveScreeningModelId(args.policy, args.harnessModelId);
+  const modelId = resolveScreeningModelId(args.guardrails, args.harnessModelId);
   const verdicts: ScreeningVerdict[] = [];
   const usage: ScreeningRun["usage"] = [];
   let blocked: ScreeningVerdict | null = null;
@@ -220,7 +263,7 @@ async function screenSources(args: {
     // attached or forwarded: only the typed Turn is judged against the task.
     const sourceTask = source.id === TURN_INPUT_SOURCE_ID ? args.task : undefined;
     const verdict = await screenSource({
-      policy: args.policy,
+      guardrails: args.guardrails,
       modelId,
       classifier: args.classifier,
       source,
@@ -254,11 +297,11 @@ export interface TurnScreeningInput {
  * classifier warn records a warning and proceeds.
  *
  * `task` is the pinned statement of what the Question is about (Question
- * statement + Materials). It is passed only when the pinned Screening Policy
- * enables off-task detection (ADR-0039), and is applied only to the typed Turn.
+ * statement + Materials). It is passed only when the pinned Task-Relevance
+ * Guardrail is enabled (ADR-0042), and is applied only to the typed Turn.
  */
 export async function screenTurnContent(args: {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   harnessModelId: string;
   classifier: ScreeningClassifier;
   input: TurnScreeningInput;
@@ -304,11 +347,11 @@ export function agentOutputAdvisory(agentOutput: string): ScreeningVerdict | nul
  * exactly the delivery path a hostile attachment would use.
  */
 export function screenToolArguments(args: {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   toolName: string;
   arguments: string;
 }): ScreeningVerdict | null {
-  if (!args.policy.enabled) return null;
+  if (!args.guardrails.promptInjection.enabled) return null;
   const hit = deterministicScreening(args.arguments);
   if (hit === null) return null;
   return {
@@ -338,7 +381,7 @@ export interface MaterialScreeningResult {
  * (the text the Agent receives). A block or a classifier outage prevents the save.
  */
 export async function screenMaterialItems(args: {
-  policy: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   harnessModelId: string;
   classifier: ScreeningClassifier;
   items: readonly MaterialItem[];
@@ -363,7 +406,7 @@ export async function screenMaterialItems(args: {
     });
   }
   const run = await screenSources({
-    policy: args.policy,
+    guardrails: args.guardrails,
     harnessModelId: args.harnessModelId,
     classifier: args.classifier,
     sources,

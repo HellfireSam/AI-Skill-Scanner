@@ -108,11 +108,9 @@ export interface ScreeningPolicy {
 }
 
 /**
- * Screening is opt-in per Question: the classifier spends tokens on every Turn,
- * so a deployment enables it on the Conversation Questions it wants guarded. The
- * shape still exists on every document so an operator can turn it on without a
- * migration. A migrated/seeded Question pins it off to keep its recorded replay
- * byte-identical.
+ * The legacy single screening policy (ADR-0033, amended by ADR-0039). It is no
+ * longer authored: it is the migration source for the two independent guardrail
+ * policies (ADR-0042) and is still the shape stored on pre-change Question rows.
  */
 export const DEFAULT_SCREENING_POLICY: ScreeningPolicy = {
   enabled: false,
@@ -121,6 +119,73 @@ export const DEFAULT_SCREENING_POLICY: ScreeningPolicy = {
   modelId: null,
   detectOffTask: false,
 };
+
+/**
+ * The Prompt-Injection Guardrail (ADR-0042): deterministic rules plus the
+ * classifier judges prompt injection, jailbreaks, exfiltration and unsafe content.
+ * It always blocks, has no warn option, and fails closed on a classifier outage.
+ */
+export interface PromptInjectionGuardrailPolicy {
+  enabled: boolean;
+  /** Confidence (0–1) a classifier hit must reach; deterministic rules ignore it. */
+  threshold: number;
+}
+
+/**
+ * The Task-Relevance Guardrail (ADR-0042): the classifier judges whether the
+ * examinee's typed Turn is unrelated to the Question's pinned Task Scope. It can
+ * block or warn, and keeps the same fail-closed contract for either action.
+ */
+export interface TaskRelevanceGuardrailPolicy {
+  enabled: boolean;
+  action: ScreeningAction;
+  threshold: number;
+}
+
+/**
+ * The two independent Guardrail Policies (ADR-0042). They share one catalog
+ * classification Model and one classifier call per screened source, stay outside
+ * the configuration/material hashes and are snapshotted at Session start. They
+ * apply to Conversation Questions only.
+ */
+export interface GuardrailPolicy {
+  /** Shared catalog classification Model; `null` follows the Harness Profile. */
+  modelId: string | null;
+  promptInjection: PromptInjectionGuardrailPolicy;
+  taskRelevance: TaskRelevanceGuardrailPolicy;
+}
+
+export const DEFAULT_GUARDRAIL_POLICY: GuardrailPolicy = {
+  modelId: null,
+  promptInjection: { enabled: false, threshold: 0.7 },
+  taskRelevance: { enabled: false, action: "block", threshold: 0.7 },
+};
+
+/**
+ * Resolves the stored legacy screening policy into the two guardrail policies
+ * (ADR-0042). A pre-change row's enable/action/threshold/model seed the
+ * Prompt-Injection Guardrail; its off-task opt-in, action and threshold seed the
+ * Task-Relevance Guardrail. This is the one migration path, lensient on purpose.
+ */
+export function guardrailPolicyFromScreening(legacy: ScreeningPolicy): GuardrailPolicy {
+  return {
+    modelId: legacy.modelId,
+    promptInjection: {
+      enabled: legacy.enabled,
+      threshold: legacy.threshold,
+    },
+    taskRelevance: {
+      enabled: legacy.enabled && legacy.detectOffTask,
+      action: legacy.action,
+      threshold: legacy.threshold,
+    },
+  };
+}
+
+/** True when either guardrail needs the classifier (so one pass can cover both). */
+export function guardrailsEnabled(policy: GuardrailPolicy): boolean {
+  return policy.promptInjection.enabled || policy.taskRelevance.enabled;
+}
 
 /**
  * The per-Question relevance policy for governed network egress (ADR-0037,
@@ -668,11 +733,11 @@ export interface QuestionConfigurationDocument {
   agent: AgentIdentity;
   budgets: QuestionBudgets;
   /**
-   * Conversation only: blocking, fail-closed screening of examinee-originated
-   * content (ADR-0033). Excluded from the configuration and material hashes, so
-   * enabling or tuning it never invalidates a stored Validation.
+   * Conversation only: the two independent, fail-closed guardrail policies
+   * (ADR-0042). Excluded from the configuration and material hashes, so tuning
+   * them never invalidates a stored Validation.
    */
-  screening: ScreeningPolicy;
+  guardrails: GuardrailPolicy;
   /**
    * Conversation only: the advisory relevance policy for networked Tools
    * (ADR-0037, #54). Excluded from the configuration and material hashes, like
@@ -739,8 +804,8 @@ export interface DeveloperMaterial {
   liveTestCaseId: string | null;
   /** Conversation only: the Reference Conversation replayed during Validation. */
   goldenScript: ConversationGoldenScript | null;
-  /** Conversation only: the screening policy in force for this configuration (ADR-0033). */
-  screening: ScreeningPolicy;
+  /** Conversation only: the two guardrail policies in force for this configuration (ADR-0042). */
+  guardrails: GuardrailPolicy;
   /** Conversation only: the egress relevance policy in force for this configuration (#54). */
   egress: EgressPolicy;
 }
