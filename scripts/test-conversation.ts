@@ -335,6 +335,15 @@ async function main(): Promise<void> {
       seededValidation?.expectations?.submission !== null,
     "the seeded Conversation certificate stores its Golden Script replay expectations",
   );
+  assert(
+    (seededValidation?.results ?? []).some(
+      (result) =>
+        Array.isArray(result.replayInput?.turns) &&
+        (result.replayInput?.turns?.length ?? 0) > 0 &&
+        typeof result.replayInput?.submission === "string",
+    ),
+    "the stored Conversation cases snapshot the Turn inputs and declared Submission (#118)",
+  );
   assert(question.capabilities.branching === true, "branching is enabled on the seeded Conversation");
   assert(
     question.capabilities.filesIn === false &&
@@ -359,6 +368,13 @@ async function main(): Promise<void> {
       conversationRunner: runner,
       conversationJudgeRunner: recordedConversationJudgeRunner(),
     });
+    assert(
+      outcome.results.some(
+        (result) =>
+          (result.replayInput?.turns?.length ?? 0) > 0 && result.replayInput?.submission !== undefined,
+      ),
+      "the replay result snapshots the Reference Conversation inputs and Submission (#118)",
+    );
     await insertValidation(organizationId, {
       questionId: current.id,
       configHash: outcome.configHash,

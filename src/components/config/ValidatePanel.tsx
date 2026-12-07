@@ -2,9 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { VALIDATION_IN_PROGRESS_REASON, isValidationInFlight, type ValidationRecord } from "@/lib/types";
+import {
+  VALIDATION_IN_PROGRESS_REASON,
+  isValidationInFlight,
+  type ValidationCaseResult,
+  type ValidationRecord,
+} from "@/lib/types";
 import { triggerValidation } from "@/lib/validation-trigger";
-import { ReplayExpectations } from "@/components/config/ReplayExpectations";
+
 import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
 import { SectionHeading, Stamp, StatusStamp } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
@@ -23,8 +28,6 @@ interface Props {
   initialPrevious: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
-  /** Standing notes about what the certificate does not cover (ADR-0031). */
-  certificateNotes?: string[];
 }
 
 function elapsedLabel(createdAt: string, nowMs: number): string {
@@ -34,12 +37,15 @@ function elapsedLabel(createdAt: string, nowMs: number): string {
 }
 
 /**
- * The execution certificate (ADR-0025).
+ * The Validation panel and its stored Result (ADR-0025, ticket #118).
  *
  * Validation is an execution gate: it passes when the replay completes and every
- * Rubric Field returns a judgement. The Reference Answer's score is printed per
- * Test Case as a suggestive baseline with a drift note — never as a pass line and
- * never with a pass/fail stamp.
+ * Rubric Field returns a judgement. The surface uses plain names — the panel is
+ * **Validation**, the settled record is the **Result**, and the action is always
+ * **Run validation**. The Result shows only the facts an Admin acts on (issued
+ * date, classification Model, Reference Score and drift, and one expandable row
+ * per Test Case) and expands each case into Input → Output → field judgements
+ * from the replay input snapshotted into the stored result.
  */
 export function ValidatePanel({
   questionKey,
@@ -51,7 +57,6 @@ export function ValidatePanel({
   initialValidation,
   initialPrevious,
   initialRun,
-  certificateNotes = [],
 }: Props) {
   const router = useRouter();
   const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
@@ -145,47 +150,29 @@ export function ValidatePanel({
   const caseScores = referenceScoresOf(validation);
   const drift = validation ? referenceDrift(validation, previous) : null;
 
+  /** A field's judged value in the words its Scoring type uses (ticket #118). */
+  const fieldValueLabel = (field: ValidationCaseResult["fields"][number]): string => {
+    if (field.kind === "boolean") {
+      const numeric = typeof field.value === "boolean" ? (field.value ? 1 : 0) : Number(field.value ?? 0);
+      return numeric >= Math.max(1, field.target) ? "Yes" : "No";
+    }
+    if (field.kind === "count_at_most") return `${String(field.value ?? "—")} (max ${field.target})`;
+    return `${String(field.value ?? "—")} of ${field.target} required`;
+  };
+
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
       <div className="plate-head">
-        <SectionHeading
-          title="Execution certificate"
-          subtitle={
-            questionType === "conversation"
-              ? "Ready is gated by a settled replay of the Reference Conversation for the current configuration, harness and model."
-              : "Ready is gated by a settled execution of the Reference Answer for the current configuration, harness and model."
-          }
-        />
+        <SectionHeading title="Validation" />
         <StatusStamp status={servedStatus} reason={servedReason} />
       </div>
 
       <div className="plate-body space-y-3">
         <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
-        {certificateNotes.length > 0 ? (
-          <div role="note">
-            <p className="text-[13px] font-bold text-ink">Certificate scope</p>
-            {certificateNotes.map((note) => (
-              <p key={note} className="mt-1 text-[12px] leading-relaxed text-muted">
-                {note}
-              </p>
-            ))}
-          </div>
-        ) : null}
         {running ? <p className="text-[12px] leading-relaxed text-measure">{VALIDATION_IN_PROGRESS_REASON}</p> : null}
 
-        {questionType === "multiple_choice" ? (
-          <p className="hint">
-            Multiple choice questions are scored by their answer key, so no pipeline validation is required. Edit the
-            key in the answer options.
-          </p>
-        ) : (
+        {questionType === "multiple_choice" ? null : (
           <>
-            <p className="hint">
-              {questionType === "conversation"
-                ? "Replays the Reference Conversation through the Harness Profile and checks its derived expectations (completion within limits, an accepted Submission, no guardrail block). It runs as a background worker job and makes real model calls."
-                : "Replays the Reference Answer through the Harness Profile and Judging Pipeline on every Test Case. Ready requires the replay to complete with a judgement for every Rubric Field; the Reference Answer's score is recorded as a baseline, not a pass line. It runs as a background worker job and makes real model calls."}
-            </p>
-
             {!structuralOk ? (
               <div className="note note-warn">
                 <span className="note-title">Structurally blocked</span>
@@ -194,7 +181,7 @@ export function ValidatePanel({
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="btn btn-secondary btn-sm" disabled={busy || running} onClick={() => void start()}>
-                  {running ? "Validation running…" : validation ? "Replay validation" : "Run validation"}
+                  {running ? "Validation running…" : "Run validation"}
                 </button>
                 {running && run ? (
                   <span className="inline-flex items-center gap-2">
@@ -223,10 +210,6 @@ export function ValidatePanel({
                   </span>
                 </div>
                 <div className="kv-row">
-                  <span className="kv-key">Harness</span>
-                  <span className="kv-val text-[12px]">v{run.harnessVersion ?? "—"}</span>
-                </div>
-                <div className="kv-row">
                   <span className="kv-key">Model</span>
                   <span className="kv-val text-[12px]">{run.modelId ?? "—"}</span>
                 </div>
@@ -245,7 +228,7 @@ export function ValidatePanel({
       {validation ? (
         <div className="border-t border-rule">
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-            <span className="text-[13px] font-bold text-ink">Certificate</span>
+            <span className="text-[13px] font-bold text-ink">Result</span>
             <span className={statusMarkerClass(VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone)}>
               {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
             </span>
@@ -253,12 +236,11 @@ export function ValidatePanel({
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
             <div className="kv-row">
               <span className="kv-key">Issued</span>
-              <span className="kv-val">
-                {new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}
-                {validation.actorName ? (
-                  <span className="ml-2 text-[11.5px] text-muted">by {validation.actorName}</span>
-                ) : null}
-              </span>
+              <span className="kv-val">{new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Classification model</span>
+              <span className="kv-val text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
             {questionType !== "conversation" ? (
               <div className="kv-row">
@@ -269,32 +251,9 @@ export function ValidatePanel({
                   {drift ? (
                     <span className="mt-1 block text-[13px] text-pending">{driftNote(drift)}</span>
                   ) : (
-                    <span className="mt-1 block text-[13px] text-faint">
-                      no earlier run at this configuration
-                    </span>
+                    <span className="mt-1 block text-[13px] text-faint">no earlier run at this configuration</span>
                   )}
                 </span>
-              </div>
-            ) : null}
-            <div className="kv-row">
-              <span className="kv-key">Material</span>
-              <span className="kv-val text-[12px]">{validation.materialHash.slice(0, 16)}…</span>
-            </div>
-            <div className="kv-row">
-              <span className="kv-key">Configuration</span>
-              <span className="kv-val text-[12px]">{validation.configHash.slice(0, 16)}…</span>
-            </div>
-            <div className="kv-row">
-              <span className="kv-key">Harness</span>
-              <span className="kv-val text-[12px]">v{validation.harnessVersion ?? "—"}</span>
-            </div>
-            <div className="kv-row">
-              <span className="kv-key">Model</span>
-              <span className="kv-val text-[12px]">{validation.modelId ?? "—"}</span>
-            </div>
-            {validation.expectations ? (
-              <div className="sm:col-span-2">
-                <ReplayExpectations expectations={validation.expectations} />
               </div>
             ) : null}
           </div>
@@ -305,30 +264,63 @@ export function ValidatePanel({
                   <span className="text-[12px] font-medium text-graphite">{result.label}</span>
                   <span className="flex items-center gap-3">
                     {questionType !== "conversation" ? (
-                      <span className="text-[11.5px] text-graphite">
-                        score {formatScore(caseScores[index] ?? null)}
-                      </span>
+                      <span className="text-[11.5px] text-graphite">score {formatScore(caseScores[index] ?? null)}</span>
                     ) : null}
-                    <Stamp tone={result.passed ? "ready" : "danger"}>
-                      {result.passed ? "Judged" : "No judgement"}
-                    </Stamp>
+                    <Stamp tone={result.passed ? "ready" : "danger"}>{result.passed ? "Judged" : "No judgement"}</Stamp>
                   </span>
                 </summary>
-                <div className="space-y-1.5 border-t border-rule px-3 py-2.5">
+                <div className="space-y-2.5 border-t border-rule px-3 py-2.5">
                   {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
-                  {questionType === "conversation" && result.agentOutput ? (
-                    <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
+                  {result.replayInput ? (
+                    <div className="space-y-2">
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Input</div>
+                        {result.replayInput.testCaseInput !== undefined ? (
+                          <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.testCaseInput}</pre>
+                        ) : null}
+                        {result.replayInput.referenceAnswer !== undefined ? (
+                          <>
+                            <div className="mt-1 text-[11px] text-faint">Reference answer</div>
+                            <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.referenceAnswer}</pre>
+                          </>
+                        ) : null}
+                        {(result.replayInput.turns ?? []).length > 0 ? (
+                          <ol className="mt-1 list-decimal space-y-1 pl-5 text-[12px] text-graphite">
+                            {(result.replayInput.turns ?? []).map((turn, turnIndex) => (
+                              <li key={`${result.testCaseId}-turn-${turnIndex}`}>{turn}</li>
+                            ))}
+                          </ol>
+                        ) : null}
+                        {result.replayInput.submission !== undefined ? (
+                          <>
+                            <div className="mt-1 text-[11px] text-faint">Declared submission</div>
+                            <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.submission}</pre>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+                  {result.agentOutput ? (
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Output</div>
+                      <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
+                    </div>
                   ) : null}
                   {result.model ? <p className="text-[13px] text-faint">model: {result.model}</p> : null}
-                  {[...result.fields, ...result.promptFields].map((field) => (
-                    <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
-                      <span className="text-muted">{field.label}</span>
-                      <span className="text-graphite">
-                        {String(field.value)} / {field.kind === "boolean" ? (field.target ? "required" : "n/a") : field.target}
-                        <span className="text-faint"> · {formatScore(field.score)}</span>
-                      </span>
+                  {[...result.fields, ...result.promptFields].length > 0 ? (
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Field judgements</div>
+                      {[...result.fields, ...result.promptFields].map((field) => (
+                        <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
+                          <span className="text-muted">{field.label}</span>
+                          <span className="text-graphite">
+                            {fieldValueLabel(field)}
+                            <span className="text-faint"> · {formatScore(field.score)}</span>
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  ) : null}
                 </div>
               </details>
             ))}
@@ -337,9 +329,7 @@ export function ValidatePanel({
       ) : (
         <div className="plate-foot">
           <span className="margin-note">
-            {questionType === "multiple_choice"
-              ? "No pipeline validation applies to answer-key scoring."
-              : "No execution certificate stored for this configuration yet."}
+            {questionType === "multiple_choice" ? "No pipeline validation applies to answer-key scoring." : "No Result stored for this configuration yet."}
           </span>
         </div>
       )}

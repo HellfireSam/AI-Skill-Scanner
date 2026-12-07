@@ -133,6 +133,9 @@ export async function evaluateQuestionPipeline(
         testCaseId: testCase.id,
         label: testCase.label,
         passed,
+        // Snapshot what this case actually replayed so the stored result explains
+        // itself after the configuration changes (ticket #118).
+        replayInput: { testCaseInput: testCase.input, referenceAnswer: testCase.goldenAnswer },
         agentOutput: response.agentOutput ?? null,
         fields,
         promptFields: promptFieldResults,
@@ -151,6 +154,7 @@ export async function evaluateQuestionPipeline(
         testCaseId: testCase.id,
         label: testCase.label,
         passed: false,
+        replayInput: { testCaseInput: testCase.input, referenceAnswer: testCase.goldenAnswer },
         agentOutput: null,
         fields: [],
         promptFields: [],

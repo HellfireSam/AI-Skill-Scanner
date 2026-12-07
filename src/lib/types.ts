@@ -847,6 +847,23 @@ export interface EvaluationResult {
   judge?: ConversationJudgeIdentity | null;
 }
 
+/**
+ * What a Validation run actually replayed for one case, snapshotted into the
+ * stored result (ticket #118). The live configuration can change after a
+ * certificate is issued, so joining against it at read time would misrepresent
+ * history; the result keeps the text the replay saw.
+ */
+export interface ValidationReplayInput {
+  /** Open-Ended Prompt: the Test Case input material the Agent received. */
+  testCaseInput?: string;
+  /** Open-Ended Prompt: the Reference Answer replayed as the examinee prompt. */
+  referenceAnswer?: string;
+  /** Conversation: the ordered Reference Conversation Turn inputs. */
+  turns?: string[];
+  /** Conversation: the Submission the replay declared. */
+  submission?: string;
+}
+
 export interface ValidationCaseResult {
   testCaseId: string;
   label: string;
@@ -876,6 +893,11 @@ export interface ValidationCaseResult {
    * from the certificate; Validation never persists the bytes.
    */
   artifacts?: string[];
+  /**
+   * The replay input this case was run against, recorded at Validation time
+   * (ticket #118). Absent on certificates issued before the field existed.
+   */
+  replayInput?: ValidationReplayInput;
 }
 
 /**

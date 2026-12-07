@@ -93,6 +93,12 @@ export async function evaluateConversationGoldenScript(
   if (!script) throw new ConversationValidationError("The material has no Golden Script.");
   const limits = material.harness.limits;
   const expectations = script.expectations;
+  // The replay input snapshotted into every stored case result (ticket #118): the
+  // ordered Reference Conversation inputs and the declared Submission the run saw.
+  const replayInput = {
+    turns: script.turns.map((turn) => turn.input),
+    submission: expectations.submission ?? "",
+  };
   const results: ValidationCaseResult[] = [];
   const messages: { role: "user" | "assistant"; content: string }[] = [];
 
@@ -151,6 +157,7 @@ export async function evaluateConversationGoldenScript(
         testCaseId: `turn-${index + 1}`,
         label,
         passed: error === null,
+        replayInput: { ...replayInput, turns: replayInput.turns.slice(0, index + 1) },
         agentOutput: run.agentOutput,
         fields: [],
         promptFields: [],
@@ -165,6 +172,7 @@ export async function evaluateConversationGoldenScript(
         testCaseId: `turn-${index + 1}`,
         label,
         passed: false,
+        replayInput: { ...replayInput, turns: replayInput.turns.slice(0, index + 1) },
         agentOutput: null,
         fields: [],
         promptFields: [],
@@ -400,6 +408,10 @@ async function assessReferenceConversation(
       testCaseId: CONVERSATION_ASSESSMENT_CASE_ID,
       label: "Reference Conversation assessment",
       passed,
+      replayInput: {
+        turns: material.goldenScript?.turns.map((turn) => turn.input) ?? [],
+        submission,
+      },
       agentOutput: null,
       fields: fieldResults.output,
       promptFields: fieldResults.prompt,

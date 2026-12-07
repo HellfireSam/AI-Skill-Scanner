@@ -456,6 +456,16 @@ async function main(): Promise<void> {
     }, 60_000);
     assert(settled !== null && settled.status === "passed", "the worker runs the queued Validation and it passes");
     equal(settled?.results.length, material.manifest.testCases.length, "every Test Case is recorded");
+    assert(
+      settled?.results.every(
+        (result) =>
+          result.replayInput?.testCaseInput ===
+            material.manifest.testCases.find((testCase) => testCase.id === result.testCaseId)?.input &&
+          result.replayInput?.referenceAnswer ===
+            material.manifest.testCases.find((testCase) => testCase.id === result.testCaseId)?.goldenAnswer,
+      ) === true,
+      "each stored case snapshots the Test Case input and Reference Answer it replayed (#118)",
+    );
     assert(settled?.results.every((result) => result.passed) === true, "every per-case result passes the execution gate");
     assert(
       settled?.results.every((result) => typeof result.referenceScore === "number") === true,

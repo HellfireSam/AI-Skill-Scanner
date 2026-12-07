@@ -212,6 +212,22 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       });
       await admin.reload();
       await expect(admin.getByText("Ready", { exact: true }).first()).toBeVisible();
+      // #118: the surface is Validation, the settled record is Result, and the
+      // internal provenance/certificate-scope rows are gone.
+      const settledPanel = admin.locator("#validation");
+      await expect(settledPanel.getByRole("heading", { name: "Validation" })).toBeVisible();
+      await expect(settledPanel.getByText("Result", { exact: true })).toBeVisible();
+      await expect(admin.getByText("Execution certificate")).toHaveCount(0);
+      await expect(admin.getByText("Certificate scope")).toHaveCount(0);
+      await expect(settledPanel.getByText("Material", { exact: true })).toHaveCount(0);
+      await expect(settledPanel.getByText("Configuration", { exact: true })).toHaveCount(0);
+      // A case expands into the Input → Output → field judgement chain from the
+      // replay input snapshotted into the stored result.
+      const firstCase = settledPanel.locator("details").first();
+      await firstCase.locator("summary").click();
+      await expect(firstCase.getByText("Input", { exact: true })).toBeVisible();
+      await expect(firstCase.getByText("Output", { exact: true })).toBeVisible();
+      await expect(firstCase.getByText("Field judgements", { exact: true })).toBeVisible();
     });
 
     await test.step("an admin creates and configures a Question with no developer directory", async () => {
