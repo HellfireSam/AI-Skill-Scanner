@@ -240,9 +240,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Conversation exercises the judge-backed certificate in the offline G11
       // suite instead.
       await admin.getByRole("tab", { name: "Scoring" }).click();
-      const removeField = admin.getByRole("button", { name: "Remove" });
-      while ((await removeField.count()) > 0) await removeField.first().click();
-      await expect(removeField).toHaveCount(0);
+      // The Rubric Field table is filtered by Output/Prompt view, so removing
+      // every field means emptying both views.
+      for (const view of ["Output", "Prompt"]) {
+        await admin
+          .getByRole("group", { name: "Rubric field view" })
+          .getByRole("button", { name: new RegExp(`^${view}`) })
+          .click();
+        const removeField = admin.getByRole("button", { name: "Remove" });
+        while ((await removeField.count()) > 0) await removeField.first().click();
+      }
+      await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Validation" }).click();
       await admin.getByRole("button", { name: "Add Turn" }).click();
       await admin.locator("#turn-input-0").fill(CREATED_QUESTION.referenceTurnInput);

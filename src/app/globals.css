@@ -1128,6 +1128,162 @@
     gap: 8px;
   }
 
+  /* compact segmented view switch (Scoring tab) --------------------- */
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+  }
+  .segmented button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 10px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .segmented button + button {
+    border-left: 1px solid var(--line-strong);
+  }
+  .segmented button:hover:not([aria-pressed="true"]) {
+    color: var(--ink);
+    background: var(--grey-50);
+  }
+  .segmented button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--white);
+  }
+  .segmented .segmented-count {
+    margin-left: 4px;
+    font-size: 10.5px;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Rubric Field table: summary row + expandable detailed editor ------ */
+  .rubric-table th {
+    padding-top: 0;
+    padding-bottom: 10px;
+    font-size: 12px;
+  }
+  .rubric-table td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    vertical-align: top;
+  }
+  .rubric-table tr.is-open > td {
+    background: var(--grey-50);
+    border-bottom-color: var(--line);
+  }
+  .rubric-field-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .rubric-field-toggle:hover {
+    color: var(--orange-deep);
+  }
+  .rubric-field-toggle:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .rubric-field-toggle .rubric-field-chevron {
+    flex: none;
+    width: 12px;
+    font-size: 10px;
+    color: var(--faint);
+  }
+  .rubric-field-preview {
+    margin-top: 3px;
+    padding-left: 20px;
+    max-width: 64ch;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rubric-table .rubric-meta {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .rubric-table .rubric-meta-sub {
+    font-size: 10.5px;
+    color: var(--faint);
+    margin-top: 1px;
+  }
+  .rubric-table {
+    table-layout: fixed;
+    min-width: 720px;
+  }
+  .rubric-table .rubric-source {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rubric-table .rubric-remove {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    color: var(--faint);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .rubric-table .rubric-remove:hover {
+    color: var(--error);
+  }
+  .rubric-editor-row > td {
+    background: var(--grey-50);
+    padding: 18px 16px 20px;
+  }
+  .rubric-editor-row .rubric-editor-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .rubric-editor-row .rubric-editor-foot .mono-key {
+    max-width: 60ch;
+  }
+  .rubric-empty {
+    border: 1px dashed var(--line-strong);
+    background: var(--grey-50);
+    padding: 22px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
   /* Dimension weight allocation ruler -------------------------------- */
   .weight-ruler {
     position: relative;
