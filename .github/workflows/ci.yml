@@ -81,6 +81,11 @@ jobs:
       - name: Scoring editor logic tests
         run: npm run test:scoring-editor
 
+      # Rubric-table display words (#121): Scoring type wording and the
+      # source-reference plain-text mapping (pure, no browser or database).
+      - name: Rubric display logic tests
+        run: npm run test:rubric-display
+
       # Resizable question panes: the clamp/pointer/keyboard/persistence maths the
       # single-turn Materials split and the Conversation rail share.
       - name: Split-pane logic tests

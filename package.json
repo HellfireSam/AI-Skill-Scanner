@@ -24,6 +24,7 @@
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:questions": "tsx scripts/test-question-input.ts",
     "test:scoring-editor": "tsx scripts/test-scoring-editor.ts",
+    "test:rubric-display": "tsx scripts/test-rubric-display.ts",
     "test:split-pane": "tsx scripts/test-split-pane.ts",
     "test:parity": "tsx scripts/parity/check.ts",
     "parity:generate": "tsx scripts/parity/generate.ts",

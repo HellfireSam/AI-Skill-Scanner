@@ -21,10 +21,7 @@ export default async function NewQuestionPage() {
         <span>/</span>
         <span>New question</span>
       </nav>
-      <PageHeader
-        title="Create a question"
-        subtitle="Admins author the design and rubric. The scoring pipeline itself is implemented by developers behind the scenes."
-      />
+      <PageHeader title="Create a question" />
       <NewQuestionForm
         functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         defaultOpenWeights={defaultWeights("open_ended")}

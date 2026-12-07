@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
 import { mergeLibraryFields, weightTotal } from "@/lib/scoring-editor";
+import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { DangerZone } from "@/components/config/DangerZone";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
@@ -318,7 +319,15 @@ export function ConfigEditor({
   };
 
   const updateField = (index: number, patch: Partial<EditableField>) => {
-    setFields((current) => current.map((field, fieldIndex) => (fieldIndex === index ? { ...field, ...patch } : field)));
+    setFields((current) =>
+      current.map((field, fieldIndex) => {
+        if (fieldIndex !== index) return field;
+        const next = { ...field, ...patch };
+        // A Yes/No field has no meaningful target; switching it keeps the stored
+        // shape at 1 while count fields retain their numeric target (#121).
+        return { ...next, target: normaliseFieldTarget(next.kind, next.target) };
+      }),
+    );
   };
 
   const addField = (dimension: FieldDimension) => {
@@ -448,7 +457,7 @@ export function ConfigEditor({
             label: field.label,
             description: field.description,
             kind: field.kind,
-            target: Number(field.target) || 0,
+            target: normaliseFieldTarget(field.kind, Number(field.target) || 0),
             weight: Number(field.weight) || 1,
             dimension: field.dimension,
             // The instrument authoring columns are Conversation-only; an
@@ -485,8 +494,8 @@ export function ConfigEditor({
       setMessage({
         kind: "ok",
         text: typeChanged
-          ? "Saved. The question type changed, so incompatible configuration was cleared and the stored certificate is stale — validate to restore Ready."
-          : "Saved. An instrument change appends a configuration version and drops Ready until it is validated; display-only edits keep the certificate.",
+          ? "A configuration version was appended; no validation was queued. The type change cleared incompatible configuration."
+          : "A configuration version was appended; no validation was queued.",
       });
       return true;
     } catch (error) {
@@ -512,8 +521,8 @@ export function ConfigEditor({
       kind: "ok",
       text:
         result.kind === "queued"
-          ? "Saved and queued. The worker is replaying the current configuration; Ready returns when the certificate settles."
-          : "Saved. A validation run was already queued for this Question.",
+          ? "A configuration version was appended and a validation was queued."
+          : "A configuration version was appended; a validation run was already queued.",
     });
     router.refresh();
   };
@@ -589,10 +598,6 @@ export function ConfigEditor({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
-        <p className="max-w-[46ch] text-[11.5px] leading-snug text-muted">
-          One save for the whole instrument. An instrument change appends a configuration version and requires
-          revalidation; display edits keep the certificate.
-        </p>
         <div className="flex flex-wrap items-center gap-2">
           {saveButton}
           <details className="relative">
@@ -623,10 +628,7 @@ export function ConfigEditor({
       {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
-          <SectionHeading
-            title="Question design"
-            subtitle="Operator-owned content. Shown to the examinee and consumed by the engine."
-          />
+          <SectionHeading title="Question design" />
         </div>
 
         {typeChanged ? (
@@ -706,19 +708,12 @@ export function ConfigEditor({
                 value={nRuns}
                 onChange={(event) => setNRuns(event.target.value)}
               />
-              <p className="hint">
-                N independent agent runs. Execution time = mean; tokens = sum; rubric values = consensus (median /
-                majority).
-              </p>
             </div>
           ) : null}
           <div className="sm:col-span-2">
-            <div className="flex items-center justify-between gap-3">
-              <label className="label" htmlFor="statement">
-                Problem statement (shown to examinee)
-              </label>
-              <span className="text-[13px] text-muted">markdown / plain text</span>
-            </div>
+            <label className="label" htmlFor="statement">
+              Problem statement (shown to examinee)
+            </label>
             <textarea
               id="statement"
               className="textarea min-h-[200px] text-[12.5px]"
@@ -749,7 +744,6 @@ export function ConfigEditor({
             <label className="label" htmlFor="desired">
               Desired answer — worked example
             </label>
-            <p className="hint mb-1.5">Shown to the examinee as material; never used for scoring.</p>
             <textarea
               id="desired"
               className="textarea min-h-[120px] text-[12.5px]"
@@ -757,12 +751,6 @@ export function ConfigEditor({
               onChange={(event) => setDesiredAnswer(event.target.value)}
             />
           </div>
-        </div>
-        <div className="plate-foot">
-          <p className="margin-note">
-            Question key <span className="text-graphite">{question.key}</span> is immutable and links this question to
-            its pipeline.
-          </p>
         </div>
       </section>
       ) : null}
@@ -1134,10 +1122,7 @@ export function ConfigEditor({
       {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
-          <SectionHeading
-            title="Attempt policy"
-            subtitle="Controls how many Attempts an employee may take and how their Final Score is resolved. Excluded from the validation hash."
-          />
+          <SectionHeading title="Attempt policy" />
           <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
         </div>
         <div className="plate-body grid gap-4 sm:grid-cols-2">
@@ -1157,10 +1142,6 @@ export function ConfigEditor({
                 </option>
               ))}
             </select>
-            <p className="hint">
-              Only finished Attempts count. Opening or abandoning a Session never consumes one; the maximum can also be
-              lowered after Attempts exist, which blocks new starts.
-            </p>
           </div>
           <div>
             <label className="label" htmlFor="attempt-aggregation">
@@ -1178,9 +1159,6 @@ export function ConfigEditor({
                 </option>
               ))}
             </select>
-            <p className="hint">
-              Stored Attempt scores are never rewritten; the policy snapshot on each Attempt keeps history truthful.
-            </p>
           </div>
         </div>
       </section>
@@ -1190,10 +1168,7 @@ export function ConfigEditor({
         <div className="space-y-6">
           <section className="plate scroll-mt-20" id="agent">
             <div className="plate-head">
-              <SectionHeading
-                title="Agent configuration"
-                subtitle="How the Agent Under Test runs: the approved model, sampling, agent identity and the budgets scoring is measured against."
-              />
+              <SectionHeading title="Agent configuration" />
               <Stamp tone="neutral">{modelId}</Stamp>
             </div>
             <div className="plate-body grid gap-4 sm:grid-cols-2">
@@ -1213,7 +1188,6 @@ export function ConfigEditor({
                     </option>
                   ))}
                 </select>
-                <p className="hint">Only models on the deployment allowlist are accepted on save.</p>
               </div>
               <div>
                 <label className="label" htmlFor="agent-temperature">
@@ -1294,7 +1268,6 @@ export function ConfigEditor({
                         value={reasoningEffort}
                         onChange={(event) => setReasoningEffort(event.target.value)}
                       />
-                      <p className="hint">Sent to the provider for reasoning models; hidden reasoning counts against the Session token limit.</p>
                     </div>
                   </div>
                 ) : null}
@@ -1352,13 +1325,7 @@ export function ConfigEditor({
                     <p className="mt-1.5 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">
                       {systemPromptError}
                     </p>
-                  ) : (
-                    <p className="hint mt-1.5">
-                      Unknown {"{{variables}}"} and unavailable Material identifiers are rejected on save and report
-                      Not Ready. Conversation only: an Open-Ended Prompt&apos;s system role is the examinee&apos;s own
-                      prompt.
-                    </p>
-                  )}
+                  ) : null}
                   <details className="mt-2 border border-rule bg-paper">
                     <summary className="disclosure cursor-pointer px-2 py-1.5 text-[12px] font-medium text-graphite">
                       Preview what the Agent receives
@@ -1373,10 +1340,7 @@ export function ConfigEditor({
           </section>
           <section className="plate scroll-mt-20" id="budgets">
             <div className="plate-head">
-              <SectionHeading
-                title="Budgets"
-                subtitle="The Session token limit is the one token number: it caps the whole Session and Token Efficiency is scored against it. Execution Time is scored against the execution budget."
-              />
+              <SectionHeading title="Budgets" />
             </div>
             <div className="plate-body grid gap-4 sm:grid-cols-2">
               <div>
@@ -1397,10 +1361,6 @@ export function ConfigEditor({
                     }))
                   }
                 />
-                <p className="hint">
-                  Caps every Turn and every model call, hidden reasoning included, and is the Token Efficiency
-                  scoring budget. There is no Turn cap: the examinee works until this limit is spent.
-                </p>
               </div>
               <div>
                 <label className="label" htmlFor="execution-budget">
@@ -1420,10 +1380,7 @@ export function ConfigEditor({
           </section>
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
-              <SectionHeading
-                title="Limits"
-                subtitle="The guardrails the engine enforces on every Turn and Submission."
-              />
+              <SectionHeading title="Limits" />
               <button
                 type="button"
                 className="disclosure text-[13px] text-muted"
@@ -1463,18 +1420,10 @@ export function ConfigEditor({
                 ))}
                 <div className="sm:col-span-2 lg:col-span-3">
                   <div className="label">Tool steps (reserved)</div>
-                  <p className="text-[12.5px] leading-relaxed text-muted">
-                    {limits.maxSteps} · stored and read-only until tool execution ships; it is not editable in the console.
-                  </p>
+                  <p className="text-[12.5px] leading-relaxed text-muted">{limits.maxSteps}</p>
                 </div>
               </div>
-            ) : (
-              <div className="plate-foot">
-                <span className="margin-note">
-                  {limits.maxOutputChars} output chars · {limits.maxSteps} tool steps (reserved, read-only)
-                </span>
-              </div>
-            )}
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -1484,10 +1433,7 @@ export function ConfigEditor({
           {type === "open_ended" ? (
             <section className="plate scroll-mt-20" id="test-cases">
               <div className="plate-head">
-                <SectionHeading
-                  title="Test cases and Reference Answers"
-                  subtitle="Validation replays every Test Case's Reference Answer through the harness and judge. At least one is required before Ready."
-                />
+                <SectionHeading title="Test cases and Reference Answers" />
                 <div className="flex items-center gap-2">
                   <Stamp tone="neutral">{testCases.length} case{testCases.length === 1 ? "" : "s"}</Stamp>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={addTestCase}>
@@ -1560,10 +1506,6 @@ export function ConfigEditor({
                           <label className="label" htmlFor={`tc-answer-${index}`}>
                             Reference Answer (the prompt Validation replays)
                           </label>
-                          <p className="hint mb-1.5">
-                            A suggestive baseline, never a pass line: the replay must complete and every field must be
-                            judged.
-                          </p>
                           <textarea
                             id={`tc-answer-${index}`}
                             className="textarea min-h-[140px] text-[12.5px]"
@@ -1598,10 +1540,7 @@ export function ConfigEditor({
           {type === "conversation" ? (
             <section className="plate scroll-mt-20" id="reference-conversation">
               <div className="plate-head">
-                <SectionHeading
-                  title="Reference Conversation"
-                  subtitle="The ordered Turn inputs and declared Submission Validation replays. Its technical expectations are derived, never edited."
-                />
+                <SectionHeading title="Reference Conversation" />
                 <div className="flex items-center gap-2">
                   <Stamp tone="neutral">{referenceTurns.length} Turn{referenceTurns.length === 1 ? "" : "s"}</Stamp>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={addTurn}>
@@ -1641,7 +1580,6 @@ export function ConfigEditor({
                   <label className="label" htmlFor="reference-submission">
                     Declared Submission
                   </label>
-                  <p className="hint mb-1.5">The Submission the replay declares before finishing; required for a Conversation Attempt.</p>
                   <textarea
                     id="reference-submission"
                     className="textarea min-h-[120px] text-[12.5px]"
@@ -1649,11 +1587,6 @@ export function ConfigEditor({
                     onChange={(event) => setReferenceSubmission(event.target.value)}
                   />
                 </div>
-                <p className="hint">
-                  The replay must complete within the harness limits, declare the Submission above, produce no tool calls
-                  or Artifacts in the pilot, and hit no guardrail block. These expectations are derived from this
-                  Reference Conversation and cannot be misconfigured by hand.
-                </p>
               </div>
             </section>
           ) : null}
@@ -1661,11 +1594,6 @@ export function ConfigEditor({
       ) : null}
 
       </div>
-
-      <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
-        Rubric fields, weights, runs, the harness and the Question type are instrument inputs: a change appends a
-        configuration version and the execution certificate stays stale until it is revalidated.
-      </p>
     </div>
   );
 }

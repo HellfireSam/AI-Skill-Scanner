@@ -51,20 +51,15 @@ function Toggle({
   checked,
   onChange,
   label,
-  hint,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
-  hint: string;
 }) {
   return (
     <label className="flex items-start gap-2 text-[12px] text-graphite">
       <input type="checkbox" className="mt-[3px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span>
-        <span className="font-medium">{label}</span>
-        <span className="block text-[13px] leading-snug text-muted">{hint}</span>
-      </span>
+      <span className="font-medium">{label}</span>
     </label>
   );
 }
@@ -175,12 +170,6 @@ export function MaterialsEditor({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="label">Materials — ordered, disclosed items</div>
-          <p className="hint">
-            Conversation only. Each item independently chooses its channels: shown on the problem screen, downloadable
-            as the original file, and/or included in the Agent&apos;s <code>{"{{materials}}"}</code> context. A PNG/JPEG
-            image joins those channels too: an image in the Agent context is delivered natively by a vision-capable
-            Model. Text-only Questions render exactly as before.
-          </p>
         </div>
         <span className="text-[13px] text-muted">{items.length} item{items.length === 1 ? "" : "s"}</span>
       </div>
@@ -240,7 +229,6 @@ export function MaterialsEditor({
                   <textarea
                     className="textarea min-h-[120px] text-[12px]"
                     aria-label={`Material item ${index + 1} text`}
-                    placeholder="Authored background the examinee and/or the Agent receives."
                     value={item.text ?? ""}
                     onChange={(event) => update(index, { text: event.target.value })}
                   />
@@ -267,10 +255,6 @@ export function MaterialsEditor({
                                 className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
                               />
                             ) : null}
-                            <p className="mt-1 text-[13px] text-muted">
-                              Image Asset · no text extraction. An image in the Agent context is delivered natively on
-                              every model call and requires a vision-capable Model.
-                            </p>
                           </>
                         ) : (
                           <>
@@ -301,23 +285,16 @@ export function MaterialsEditor({
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Toggle
                     label="Shown on screen"
-                    hint="Render this item on the problem screen."
                     checked={item.disclosure.shownToExaminee}
                     onChange={(value) => updateDisclosure(index, "shownToExaminee", value)}
                   />
                   <Toggle
                     label="Downloadable"
-                    hint="Expose the original file through a signed link."
                     checked={item.disclosure.downloadable}
                     onChange={(value) => updateDisclosure(index, "downloadable", value)}
                   />
                   <Toggle
                     label="In Agent context"
-                    hint={
-                      asset && isImageMimeType(asset.mimeType)
-                        ? "Deliver this image natively to a vision-capable Model on every Turn."
-                        : "Include this item in the rendered {{materials}} context."
-                    }
                     checked={item.disclosure.inAgentContext}
                     onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
                   />

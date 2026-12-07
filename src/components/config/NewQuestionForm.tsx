@@ -8,7 +8,6 @@ import {
   clampMaxAttempts,
   DEFAULT_ATTEMPT_POLICY,
   DEFAULT_CAPABILITIES,
-  FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
   type AttemptAggregation,
   type DimensionWeights,
@@ -19,6 +18,7 @@ import {
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
 import { weightTotal } from "@/lib/scoring-editor";
+import { SCORING_TYPES, normaliseFieldTarget } from "@/lib/rubric-display";
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
@@ -119,7 +119,13 @@ export function NewQuestionForm({
           desiredAnswer,
           timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
           dimensionWeights: weights,
-          fields: type === "open_ended" ? fields : [],
+          fields:
+            type === "open_ended"
+              ? fields.map((field) => ({
+                  ...field,
+                  target: normaliseFieldTarget(field.kind, field.target),
+                }))
+              : [],
           options: type === "multiple_choice" ? options : undefined,
           capabilities,
           maxAttempts: clampMaxAttempts(Number(maxAttempts)),
@@ -142,35 +148,9 @@ export function NewQuestionForm({
 
   return (
     <div className="space-y-6">
-      <section className="panel">
-        <div className="plate-head">
-          <SectionHeading
-            title="What happens next"
-            subtitle="The gate is deliberate: nothing is takeable until it passes."
-          />
-        </div>
-        <div className="plate-body grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            "The question is created as Not Ready unless it is fully specified.",
-            "A new Question starts with default configuration. Configure the harness, Test Cases and Reference Answer in the workbench.",
-            "You replay validation from Config View; when it passes, the question becomes Ready.",
-            "Multiple choice questions are Ready once the key and weights are set; Conversations need a settled Reference Conversation replay.",
-          ].map((step, index) => (
-            <div key={step} className="flex items-start gap-3">
-              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong text-[13px] text-muted">
-                {index + 1}
-              </span>
-              <span className="text-[12px] leading-relaxed text-muted">{step}</span>
-            </div>
-          ))}
-        </div>
-      </section>
         <section className="plate">
           <div className="plate-head">
-            <SectionHeading
-              title="Question design"
-              subtitle="Admin-authored content. The statement and worked example are shown to the examinee; the engine consumes them too."
-            />
+            <SectionHeading title="Question design" />
             <Stamp tone="neutral">
               {QUESTION_TYPE_LABELS[type]}
             </Stamp>
@@ -234,11 +214,6 @@ export function NewQuestionForm({
                 onChange={(event) => setTimeMinutes(event.target.value)}
               />
             </div>
-            <div className="flex items-end">
-              <p className="hint mb-1">
-                Runs per evaluation, rubric fields and answer keys are configured in the Config View after creation.
-              </p>
-            </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="new-statement">
                 Problem statement (shown to examinee)
@@ -278,10 +253,7 @@ export function NewQuestionForm({
         {type === "open_ended" ? (
           <section className="plate">
             <div className="plate-head">
-              <SectionHeading
-                title="Rubric fields"
-                subtitle="Prompt elements are pre-filled. Every Rubric Field is judged by the shared judging engine."
-              />
+              <SectionHeading title="Rubric fields" />
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -353,21 +325,24 @@ export function NewQuestionForm({
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="label">Kind</label>
+                    <label className="label">Scoring type</label>
                     <select
                       className="select"
                       value={field.kind}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        const kind = event.target.value as FieldKind;
                         setFields((current) =>
                           current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, kind: event.target.value as FieldKind } : item,
+                            itemIndex === index
+                              ? { ...item, kind, target: normaliseFieldTarget(kind, item.target) }
+                              : item,
                           ),
-                        )
-                      }
+                        );
+                      }}
                     >
-                      {Object.entries(FIELD_KIND_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
+                      {SCORING_TYPES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
                         </option>
                       ))}
                     </select>
@@ -379,10 +354,7 @@ export function NewQuestionForm({
         ) : type === "multiple_choice" ? (
           <section className="plate">
             <div className="plate-head">
-              <SectionHeading
-                title="Answer options"
-                subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
-              />
+              <SectionHeading title="Answer options" />
               <Stamp tone="neutral">
                 {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
               </Stamp>
@@ -444,10 +416,7 @@ export function NewQuestionForm({
         {type === "conversation" ? (
           <section className="plate">
             <div className="plate-head">
-              <SectionHeading
-                title="Capabilities"
-                subtitle="Only branching is usable in the pilot. The other features are stored enforcement seams for later phases."
-              />
+              <SectionHeading title="Capabilities" />
               <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
             </div>
             <div className="plate-body space-y-2">
@@ -465,20 +434,13 @@ export function NewQuestionForm({
                   </span>
                 </span>
               </label>
-              <p className="text-[12px] leading-relaxed text-muted">
-                Files in/out, images and Skills stay off in the pilot; they are enabled in the instrument configuration
-                Profile and Question capabilities in later phases.
-              </p>
             </div>
           </section>
         ) : null}
 
         <section className="plate">
           <div className="plate-head">
-            <SectionHeading
-              title="Attempt policy"
-              subtitle="How many Attempts an employee may take and how their Final Score is resolved. Excluded from the validation hash."
-            />
+            <SectionHeading title="Attempt policy" />
             <Stamp tone="neutral">{maxAttempts} max · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}</Stamp>
           </div>
           <div className="plate-body grid gap-4 sm:grid-cols-2">
@@ -526,10 +488,7 @@ export function NewQuestionForm({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
-          The question opens in Config View to finish its rubric fields and runs.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
         <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={saving}>
           {saving ? "Creating…" : "Create question"}
         </button>
