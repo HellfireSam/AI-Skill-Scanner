@@ -8,7 +8,6 @@ import {
   clampMaxAttempts,
   DEFAULT_ATTEMPT_POLICY,
   DEFAULT_CAPABILITIES,
-  DIMENSION_LABELS,
   FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
   type AttemptAggregation,
@@ -19,6 +18,7 @@ import {
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
+import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
@@ -45,14 +45,6 @@ interface DraftField {
   weight: number;
   dimension: FieldDimension;
 }
-
-const WEIGHT_TONES: Record<string, string> = {
-  output: "var(--measure)",
-  prompt: "var(--measure-deep)",
-  token_efficiency: "var(--series-2)",
-  time_spent: "var(--series-3)",
-  execution_time: "var(--graphite)",
-};
 
 function draftOptions() {
   return ["A", "B", "C", "D"].map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
@@ -84,6 +76,12 @@ export function NewQuestionForm({
   const [error, setError] = useState<string | null>(null);
 
   const applicable = applicableDimensions(type);
+  const defaultWeightsFor = (questionType: QuestionType): DimensionWeights =>
+    questionType === "open_ended"
+      ? defaultOpenWeights
+      : questionType === "multiple_choice"
+        ? defaultMcWeights
+        : defaultConversationWeights;
   const correctCount = options.filter((option) => option.isCorrect).length;
   const weightSum = useMemo(
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
@@ -269,52 +267,13 @@ export function NewQuestionForm({
         </section>
 
         {applicable.length > 0 ? (
-        <section className="plate">
-          <div className="plate-head">
-            <SectionHeading
-              title="Dimension weights"
-              subtitle="Applicable weights must sum to 100. Defaults come from the question type; fine-tune later in Config View."
-            />
-            <Stamp tone={Math.abs(weightSum - 100) < 0.01 ? "ready" : "danger"}>sum {weightSum}%</Stamp>
-          </div>
-          <div className="plate-body">
-            <div className="mb-5 flex h-2 w-full border border-rule bg-paper" aria-hidden="true">
-              {applicable.map((dimension) => {
-                const value = Number(weights[dimension]) || 0;
-                return value > 0 ? (
-                  <div
-                    key={dimension}
-                    style={{ width: `${(value / Math.max(weightSum, 1)) * 100}%`, backgroundColor: WEIGHT_TONES[dimension] }}
-                    title={`${DIMENSION_LABELS[dimension]} ${value}%`}
-                  />
-                ) : null;
-              })}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {applicable.map((dimension) => (
-                <div key={dimension}>
-                  <label className="label" htmlFor={`new-weight-${dimension}`}>
-                    {DIMENSION_LABELS[dimension]}
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id={`new-weight-${dimension}`}
-                      type="number"
-                      min={0}
-                      max={100}
-                      className="input"
-                      value={weights[dimension]}
-                      onChange={(event) =>
-                        setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
-                      }
-                    />
-                    <span className="text-[13px] text-faint">%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+          <WeightsSection
+            applicable={applicable}
+            weights={weights}
+            weightSum={weightSum}
+            setWeights={setWeights}
+            onResetWeights={() => setWeights({ ...defaultWeightsFor(type) })}
+          />
         ) : null}
 
         {type === "open_ended" ? (
