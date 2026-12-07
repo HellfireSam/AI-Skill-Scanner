@@ -5,12 +5,13 @@
  * The plate is shared by the admin Evidence View and an employee reviewing their
  * own Attempt through the same route. It never offers an action and never prints
  * a score for an unscored Conversation Attempt: it prints what the engine froze —
- * provenance, the active transcript with per-Turn tokens/latency/model, tool
- * calls, Artifacts, guardrail verdicts and the confirmed final response — or, for
- * a scored Question Type, the stored EvaluationResult with dimension and field
- * evidence.
- * Signed download URLs are passed in from the page so this component stays free
- * of server-only signing code.
+ * provenance, the active transcript with per-Turn tokens/latency/model and
+ * Artifacts, and the confirmed final response — or, for a scored Question Type,
+ * the stored EvaluationResult with dimension and field evidence. Guardrail
+ * warnings, blocks and refused prompts are read inline in the Transcript where
+ * they happened (issue #141), never in a separate table. Signed download URLs
+ * are passed in from the page so this component stays free of server-only
+ * signing code.
  *
  * Readers arrive with a question ("why this score?", "what did I write?", "which
  * guardrails fired?"), so the record opens as an Overview and the other sections
@@ -28,7 +29,18 @@ import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/Sc
 import { EvidenceSections, type EvidenceSectionDefinition } from "@/components/evidence/EvidenceSections";
 import { MeasureCell, MeasureStrip, SectionHeading, Stamp } from "@/components/ui";
 import type { SessionEvidence } from "@/lib/engine/evidence";
+import type {
+  ConversationTurnEvidence,
+  RecordedGuardrailVerdict,
+  RefusedAttemptState,
+} from "@/lib/engine/types";
+import { evidenceTranscriptEntries } from "@/lib/evidence-transcript";
 import { formatBytes, formatScore, formatUtcTimestamp } from "@/lib/format";
+import {
+  guardrailRuleLabel,
+  refusedAttemptNotice,
+  screeningCategoryLabel,
+} from "@/lib/guardrail-notices";
 import {
   ARTIFACT_KIND_COPY,
   ARTIFACT_SCAN_STATUS_COPY,
@@ -317,131 +329,64 @@ function ArtifactRows({
   );
 }
 
-/** Guardrail verdicts: the authoritative Event-log copy, shared by every type. */
-function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guardrailVerdicts"] }) {
+/**
+ * One recorded guardrail warning or block, read inline where it happened (#141).
+ *
+ * Only warn/block verdicts ever reach this component: the shared copy map names
+ * the rule (or the screening categories), the reason says why, and a classifier
+ * outage keeps its unavailable marker. Allow verdicts are everyday bookkeeping and
+ * are never rendered.
+ */
+export function InlineGuardrailNotice({ verdict }: { verdict: RecordedGuardrailVerdict }) {
+  const outcome = GUARDRAIL_OUTCOME_COPY[verdict.outcome];
+  const ruleCopy = guardrailRuleLabel(verdict.rule);
+  // The rule and a category can carry the same words (Duplicate submission): show
+  // each human-readable label once, in the shared copy.
+  const categories = [
+    ...new Set((verdict.categories ?? []).map((category) => screeningCategoryLabel(category))),
+  ].filter((label) => label !== ruleCopy);
   return (
-    <section className="plate" aria-label="Guardrail verdicts">
-      <div className="plate-head">
-        <SectionHeading
-          title="Guardrail verdicts"
-          subtitle="The engine's recorded Allowed, Warned and Blocked decisions, in Event order."
-        />
-        <Stamp tone="neutral">{verdicts.length} recorded</Stamp>
+    <div className={`note ${verdict.outcome === "block" ? "note-danger" : "note-warn"}`}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <Stamp tone={outcome.tone}>{outcome.label}</Stamp>
+        <span className="note-title">{ruleCopy}</span>
       </div>
-      <div className="table-wrap">
-        <table className="data-table min-w-[520px]">
-          <thead>
-            <tr>
-              <th className="w-[70px]">Event</th>
-              <th className="w-[170px]">Rule</th>
-              <th className="w-[100px]">Outcome</th>
-              <th>Reason</th>
-            </tr>
-          </thead>
-          <tbody>
-            {verdicts.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="text-[12px] text-muted">
-                  No guardrail verdicts were recorded.
-                </td>
-              </tr>
-            ) : (
-              verdicts.map((verdict) => (
-                <tr key={`${verdict.seq}:${verdict.rule}`}>
-                  <td className="num text-[13px] text-faint">{verdict.seq}</td>
-                  <td className="text-[13px] text-graphite">
-                    {verdict.rule}
-                    {verdict.layer ? (
-                      <span className="mt-0.5 block font-sans text-[10.5px] text-faint">{verdict.layer}</span>
-                    ) : null}
-                  </td>
-                  <td>
-                    <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>
-                      {GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}
-                    </Stamp>
-                    {verdict.unavailable ? (
-                      <span className="mt-1 block text-[13px] text-pending">screener unavailable</span>
-                    ) : null}
-                  </td>
-                  <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">
-                    {verdict.reason}
-                    {verdict.source ? (
-                      <span className="mt-0.5 block text-[10.5px] text-faint">{verdict.source.label}</span>
-                    ) : null}
-                    {verdict.categories && verdict.categories.length > 0 ? (
-                      <span className="mt-0.5 block text-[10.5px] text-faint">
-                        {verdict.categories.join(", ")}
-                        {verdict.confidence !== undefined
-                          ? ` · ${Math.round(verdict.confidence * 100)}% confidence`
-                          : ""}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+      {categories.length > 0 ? (
+        <p className="text-[11.5px] leading-relaxed text-faint">{categories.join(", ")}</p>
+      ) : null}
+      <p className="text-[12.5px] leading-relaxed text-graphite">{verdict.reason}</p>
+      {verdict.source ? (
+        <p className="mt-1 text-[11.5px] text-faint">Source: {verdict.source.label}</p>
+      ) : null}
+      {verdict.unavailable ? (
+        <p className="mt-1 text-[12px] text-pending">Screening unavailable</p>
+      ) : null}
+    </div>
   );
 }
 
 /**
- * Refused Turn attempts (#112): the examinee's input verbatim and the verdict that
- * refused it. A refused attempt is retained evidence, never a Turn — it has no Turn
- * number, consumes no Attempt and is outside the Active Path and the score.
+ * A refused Turn input (#112), read inline in the Transcript (#141): the examinee's
+ * input verbatim, flagged as not counted, with the one grouped violation notice
+ * that names why it was refused. It has no Turn number and changed no score.
  */
-export function RefusedAttemptsPlate({ attempts }: { attempts: SessionEvidence["refusedAttempts"] }) {
+export function RefusedPromptInline({ attempt }: { attempt: RefusedAttemptState }) {
+  const notice = refusedAttemptNotice(attempt);
+  const toneClass = notice.tone === "error" ? "note-danger" : notice.tone === "warn" ? "note-warn" : "";
   return (
-    <section className="plate" aria-label="Refused attempts">
-      <div className="plate-head">
-        <SectionHeading
-          title="Refused attempts"
-          subtitle="Turn inputs a guardrail refused before recording. The input and the refusing verdicts stay as evidence; no Turn, Attempt or score was created."
-        />
-        <Stamp tone="neutral">{attempts.length} refused</Stamp>
+    <div className="border-b border-rule px-4 py-3 last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <span className="text-[13px] text-measure">Examinee</span>
+        <Stamp tone="pending">Not counted toward the Attempt</Stamp>
       </div>
-      <div className="space-y-4">
-        {attempts.map((attempt) => (
-          <div key={`refused:${attempt.seq}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[13px] font-bold text-ink">Event {attempt.seq}</span>
-              <span className="text-[12px] text-faint">
-                not counted toward the Attempt
-              </span>
-            </div>
-            <p className="mono-block mt-1 whitespace-pre-wrap text-[12px]">
-              {attempt.input.trim() === "" ? "(no text)" : attempt.input}
-            </p>
-            <ul className="mt-2 space-y-1.5">
-              {attempt.verdicts.map((verdict, index) => (
-                <li
-                  key={`${attempt.seq}:${verdict.rule}:${index}`}
-                  className="text-[12px] leading-relaxed text-muted"
-                >
-                  <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>
-                    {GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}
-                  </Stamp>{" "}
-                  <span className="text-graphite">{verdict.rule}</span>
-                  {verdict.layer ? <span className="text-faint"> · {verdict.layer}</span> : null}
-                  {verdict.unavailable ? <span className="text-pending"> · screener unavailable</span> : null}
-                  <span className="mt-0.5 block">{verdict.reason}</span>
-                  {verdict.categories && verdict.categories.length > 0 ? (
-                    <span className="mt-0.5 block text-[10.5px] text-faint">
-                      {verdict.categories.join(", ")}
-                      {verdict.confidence !== undefined
-                        ? ` · ${Math.round(verdict.confidence * 100)}% confidence`
-                        : ""}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+      <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+        {attempt.input.trim() === "" ? "(no text)" : attempt.input}
+      </p>
+      <div className={`note mt-2 ${toneClass}`}>
+        <span className="note-title">{notice.title}</span>
+        <p className="text-[12.5px] leading-relaxed text-graphite">{notice.text}</p>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -522,12 +467,6 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
             ? (conversation?.tokens.total ?? 0).toLocaleString()
             : `${(conversation?.tokens.total ?? 0).toLocaleString()} of ${evidence.tokenLimit.toLocaleString()}`
         }
-        hint="every Turn, including displaced branches, against the Session token limit"
-      />
-      <MeasureCell
-        label="Guardrail verdicts"
-        value={evidence.guardrailVerdicts.length}
-        hint="recorded allow / warn / block decisions"
       />
       <MeasureCell
         label="Refused attempts"
@@ -572,15 +511,113 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
   );
 }
 
-/** The active path: one record per Turn, with tokens, latency and tool evidence. */
-function ActivePathPlate({
+/** One recorded Turn: the examinee's input, the Agent's reply and the measures. */
+function TurnRecord({
   evidence,
+  turn,
+  turnNumber,
   artifactUrls,
   assetUrls,
 }: {
   evidence: SessionEvidence;
+  turn: ConversationTurnEvidence;
+  turnNumber: number;
   artifactUrls: Record<number, string>;
   assetUrls: Record<number, string>;
+}) {
+  return (
+    <div className="border-b border-rule px-4 py-3 last:border-b-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[13px] text-measure">Examinee</span>
+        <span className="text-[13px] text-faint">
+          Turn {turnNumber} · #{turn.turnId}
+        </span>
+      </div>
+      <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+        {turn.examineeInput ?? "—"}
+      </p>
+      {turn.inputs.length > 0 ? (
+        <div className="mt-2 border border-rule bg-paper px-3 py-2">
+          <span className="text-[13px] text-faint">File inputs</span>
+          <ul className="mt-1.5 space-y-1.5">
+            {turn.inputs.map((input, inputIndex) => {
+              const url =
+                input.artifactId !== null
+                  ? artifactUrls[input.artifactId]
+                  : input.questionAssetId !== null
+                    ? assetUrls[input.questionAssetId]
+                    : undefined;
+              return (
+                <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
+                  {input.kind === "image" && url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={url} alt={input.filename} className="h-12 w-12 border border-rule object-cover" />
+                  ) : null}
+                  <span className="text-[13px] text-muted">
+                    {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
+                    {formatBytes(input.sizeBytes)}
+                    {input.extractedCharacterCount !== null
+                      ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
+                      : " · native image part"}
+                  </span>
+                  {url ? (
+                    <a
+                      className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                      href={url}
+                    >
+                      Download
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+      <div className="mt-2 border-t border-rule pt-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[13px] text-graphite">Agent</span>
+          <span className="text-[13px] tabular-nums text-faint">
+            {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
+            {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
+            {turn.modelId ? ` · ${turn.modelId}` : ""}
+          </span>
+        </div>
+        <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
+          {turn.agentOutput ?? "No reply recorded."}
+        </p>
+        {turn.artifactIds.length > 0 ? (
+          <div className="mt-2 border-t border-rule pt-2">
+            <span className="text-[13px] text-faint">Turn Artifacts</span>
+            <ArtifactRows
+              evidence={evidence}
+              artifactIds={turn.artifactIds}
+              artifactUrls={artifactUrls}
+              emptyLabel="No Artifact metadata available."
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The active path in the order the record was written: the Turns, the guardrail
+ * warnings and blocks that fired between them, and the refused prompts that were
+ * never Turns (#141). Tool calls and Skill invocations stay recorded but are not
+ * rendered here: the application is temporarily hiding that debug detail.
+ */
+function ActivePathPlate({
+  evidence,
+  artifactUrls,
+  assetUrls,
+  turnEventSeqs,
+}: {
+  evidence: SessionEvidence;
+  artifactUrls: Record<number, string>;
+  assetUrls: Record<number, string>;
+  turnEventSeqs?: Record<number, number>;
 }) {
   const conversation = evidence.conversation;
   if (!conversation) {
@@ -591,129 +628,48 @@ function ActivePathPlate({
       </div>
     );
   }
+  const entries = evidenceTranscriptEntries({
+    turns: conversation.turns,
+    verdicts: evidence.guardrailVerdicts,
+    refusedAttempts: evidence.refusedAttempts,
+    ...(turnEventSeqs ? { turnEventSeqs } : {}),
+  });
+  const turnNumbers = new Map(conversation.turns.map((turn, index) => [turn.turnId, index + 1]));
   return (
     <section className="plate-focus" aria-label="Conversation transcript evidence">
       <div className="plate-head">
         <SectionHeading
           title="Active path"
-          subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency."
+          subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency. A guardrail warning, a block or a refused prompt sits where it was recorded."
         />
         <Stamp tone="neutral">{conversation.activePathTurnIds.length} Turn records</Stamp>
       </div>
       <div>
-        {conversation.turns.length === 0 ? (
+        {conversation.turns.length === 0 && evidence.refusedAttempts.length === 0 ? (
           <p className="px-4 py-4 text-[12.5px] text-muted">No Turns were recorded on the active path.</p>
         ) : null}
-        {conversation.turns.map((turn, index) => (
-          <div key={turn.turnId} className="border-b border-rule px-4 py-3 last:border-b-0">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[13px] text-measure">Examinee</span>
-              <span className="text-[13px] text-faint">
-                Turn {index + 1} · #{turn.turnId}
-              </span>
-            </div>
-            <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
-              {turn.examineeInput ?? "—"}
-            </p>
-            {turn.inputs.length > 0 ? (
-              <div className="mt-2 border border-rule bg-paper px-3 py-2">
-                <span className="text-[13px] text-faint">File inputs</span>
-                <ul className="mt-1.5 space-y-1.5">
-                  {turn.inputs.map((input, inputIndex) => {
-                    const url =
-                      input.artifactId !== null
-                        ? artifactUrls[input.artifactId]
-                        : input.questionAssetId !== null
-                          ? assetUrls[input.questionAssetId]
-                          : undefined;
-                    return (
-                      <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
-                        {input.kind === "image" && url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={url} alt={input.filename} className="h-12 w-12 border border-rule object-cover" />
-                        ) : null}
-                        <span className="text-[13px] text-muted">
-                          {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
-                          {formatBytes(input.sizeBytes)}
-                          {input.extractedCharacterCount !== null
-                            ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
-                            : " · native image part"}
-                        </span>
-                        {url ? (
-                          <a
-                            className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                            href={url}
-                          >
-                            Download
-                          </a>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
+        {entries.map((entry) => {
+          if (entry.kind === "turn") {
+            return (
+              <TurnRecord
+                key={entry.key}
+                evidence={evidence}
+                turn={entry.turn}
+                turnNumber={turnNumbers.get(entry.turn.turnId) ?? 1}
+                artifactUrls={artifactUrls}
+                assetUrls={assetUrls}
+              />
+            );
+          }
+          if (entry.kind === "notice") {
+            return (
+              <div key={entry.key} className="border-b border-rule px-4 py-3 last:border-b-0">
+                <InlineGuardrailNotice verdict={entry.verdict} />
               </div>
-            ) : null}
-            <div className="mt-2 border-t border-rule pt-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[13px] text-graphite">Agent</span>
-                <span className="text-[13px] tabular-nums text-faint">
-                  {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
-                  {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
-                  {turn.modelId ? ` · ${turn.modelId}` : ""}
-                </span>
-              </div>
-              <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
-                {turn.agentOutput ?? "No reply recorded."}
-              </p>
-              <div className="mt-2 border-t border-rule pt-2">
-                <span className="text-[13px] text-faint">Tool calls</span>
-                {turn.toolCalls.length === 0 ? (
-                  <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
-                ) : (
-                  <ul className="mt-1 space-y-1">
-                    {turn.toolCalls.map((call, callIndex) => (
-                      <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 text-[13px] text-muted">
-                        TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
-                        {call.error ? ` · ${call.error}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className="mt-2 border-t border-rule pt-2">
-                <span className="text-[13px] text-faint">Skill invocations</span>
-                {turn.skillInvocations.length === 0 ? (
-                  <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
-                ) : (
-                  <ul className="mt-1 space-y-1">
-                    {turn.skillInvocations.map((invocation, invocationIndex) => (
-                      <li
-                        key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
-                        className="pl-4 text-[13px] text-muted"
-                      >
-                        SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
-                        {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`} · hash{" "}
-                        {invocation.skillHash.slice(0, 8)}
-                        {invocation.arguments ? ` · args ${invocation.arguments}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              {turn.artifactIds.length > 0 ? (
-                <div className="mt-2 border-t border-rule pt-2">
-                  <span className="text-[13px] text-faint">Turn Artifacts</span>
-                  <ArtifactRows
-                    evidence={evidence}
-                    artifactIds={turn.artifactIds}
-                    artifactUrls={artifactUrls}
-                    emptyLabel="No Artifact metadata available."
-                  />
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ))}
+            );
+          }
+          return <RefusedPromptInline key={entry.key} attempt={entry.attempt} />;
+        })}
       </div>
       {conversation.displacedTurnIds.length > 0 ? (
         <div className="plate-foot">
@@ -746,10 +702,7 @@ function SubmissionPlate({
     <section aria-label="Submission evidence">
       <div className="plate">
         <div className="plate-head">
-          <SectionHeading
-            title="Confirmed final response"
-            subtitle="The last Agent reply on the Active Path, with the files the Agent generated on it."
-          />
+          <SectionHeading title="Confirmed final response" />
         </div>
         <div className="plate-body">
           {submission && submission.text.trim().length > 0 ? (
@@ -793,7 +746,7 @@ function SubmissionPlate({
 function NonConversationScoring({ result, tokenGoal }: { result: EvaluationResult; tokenGoal: number | null }) {
   return (
     <div className="space-y-6">
-      <ScoreSummary result={result} tokenGoal={tokenGoal} />
+      <ScoreSummary result={result} tokenGoal={tokenGoal} omitJudgeFooter />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
       <FieldEvidenceForDimension
         result={result}
@@ -817,12 +770,18 @@ export function EvidencePlate({
   evidence,
   artifactUrls,
   assetUrls = {},
+  turnEventSeqs,
 }: {
   evidence: SessionEvidence;
   /** App-signed short-lived download URL per Artifact id, minted by the page. */
   artifactUrls: Record<number, string>;
   /** App-signed short-lived download URL per forwarded Question Asset id. */
   assetUrls?: Record<number, string>;
+  /**
+   * The prompt Event sequence per Turn id, derived from the Session's Event log by
+   * the page. It places inline guardrail facts at the position they were recorded.
+   */
+  turnEventSeqs?: Record<number, number>;
 }) {
   const conversation = evidence.questionType === "conversation";
   const result = evidence.result;
@@ -855,7 +814,7 @@ export function EvidencePlate({
         label: "Scoring",
         content: (
           <div className="space-y-6">
-            <ScoreSummary result={result} tokenGoal={evidence.tokenGoal} />
+            <ScoreSummary result={result} tokenGoal={evidence.tokenGoal} omitJudgeFooter />
             <FieldEvidenceForDimension
               result={result}
               dimension="output"
@@ -876,7 +835,14 @@ export function EvidencePlate({
     sections.push({
       id: "transcript",
       label: "Transcript",
-      content: <ActivePathPlate evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />,
+      content: (
+        <ActivePathPlate
+          evidence={evidence}
+          artifactUrls={artifactUrls}
+          assetUrls={assetUrls}
+          turnEventSeqs={turnEventSeqs}
+        />
+      ),
     });
     sections.push({
       id: "deliverable",
@@ -899,34 +865,11 @@ export function EvidencePlate({
     });
   }
 
-  if (evidence.refusedAttempts.length > 0) {
-    sections.push({
-      id: "refused",
-      label: "Refused attempts",
-      content: <RefusedAttemptsPlate attempts={evidence.refusedAttempts} />,
-    });
-  }
-
-  if (evidence.guardrailVerdicts.length > 0) {
-    sections.push({
-      id: "checks",
-      label: "Checks",
-      content: <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />,
-    });
-  }
-
   sections.push({
     id: "session",
     label: "Session details",
     content: <ProvenancePlate evidence={evidence} />,
   });
 
-  return (
-    <div className="space-y-6">
-      <EvidenceSections sections={sections} />
-      <p className="text-[13px] leading-relaxed text-faint">
-        Read-only evidence. Scores are never recalculated here; every figure is the stored record of the Session.
-      </p>
-    </div>
-  );
+  return <EvidenceSections sections={sections} />;
 }

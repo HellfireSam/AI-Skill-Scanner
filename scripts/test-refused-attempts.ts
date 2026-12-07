@@ -1,29 +1,44 @@
 /**
- * Refused Turn attempts (#112): the Event payload contract and the Evidence Plate
- * rendering.
+ * Refused Turn attempts (#112): the Event payload contract and the Evidence Plate's
+ * inline rendering (#141).
  *
  * A guardrail refusal is retained as Session evidence — the examinee's input
  * verbatim and the verdict(s) that refused it — but it is never a Turn, an Attempt
  * or part of the Active Path. This suite pins the one payload/decoder seam the
- * engine writes and the two read models consume, then renders the shipping
- * `RefusedAttemptsPlate` through `react-dom/server` and asserts the facts a reader
- * must see: the verbatim input, the refusing rule, categories, confidence, layer,
- * the screening-unavailable marker and the Event position.
+ * engine writes and the two read models consume, then renders the shipping inline
+ * Transcript pieces through `react-dom/server`: a refused prompt prints its input
+ * verbatim with the one grouped violation notice and the not-counted flag, and an
+ * inline warn/block verdict prints its outcome, human-readable rule/category copy,
+ * reason, source and screening-unavailable marker. Allow verdicts are never
+ * rendered; the ordering itself is pinned in the evidence suite.
  *
  * No database, browser or network.
  *
  * Run with: npm run test:refused-attempts
  */
 
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { InterruptedAttemptsPlate, RefusedAttemptsPlate } from "../src/components/evidence/EvidencePlate";
+import {
+  InlineGuardrailNotice,
+  InterruptedAttemptsPlate,
+  RefusedPromptInline,
+} from "../src/components/evidence/EvidencePlate";
 import {
   decodeRefusedAttemptEvent,
   refusedAttemptPayload,
   refusedAttemptsFromEvents,
 } from "../src/lib/engine/refused-attempts";
-import type { SessionEvent } from "../src/lib/engine/types";
+import type { RecordedGuardrailVerdict, SessionEvent } from "../src/lib/engine/types";
+
+/** The rendered text of a shipping component, with React's SSR comments removed. */
+function renderedText(element: ReactElement): string {
+  return renderToStaticMarkup(element)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 let passed = 0;
 let failed = 0;
@@ -137,8 +152,8 @@ function testPayloadContract(): void {
   equal(attempts.map((attempt) => attempt.seq), [2, 4], "refused attempts are returned in Event order");
 }
 
-function testPlateRendering(): void {
-  console.log("The Evidence Plate renders each refused attempt");
+function testInlineRefusedRendering(): void {
+  console.log("The Evidence Plate renders a refused prompt inline");
   const attempts = refusedAttemptsFromEvents([
     event(7, "turn_refused", refusedAttemptPayload(SCREENING_REFUSAL)),
     event(9, "turn_refused", {
@@ -157,24 +172,73 @@ function testPlateRendering(): void {
       ],
     }),
   ]);
-  const html = renderToStaticMarkup(createElement(RefusedAttemptsPlate, { attempts }));
-  // React SSR separates interpolated text nodes with comments; compare the
-  // rendered text, not the markup.
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  assert(text.includes("Refused attempts"), "the plate has one Refused attempts section");
-  assert(text.includes(SCREENING_REFUSAL.input), "the refused input is printed verbatim");
-  assert(text.includes("Event 7") && text.includes("Event 9"), "each refused attempt prints its Event position");
-  assert(text.includes("prompt_injection, jailbreak"), "the category labels are printed");
-  assert(text.includes("96% confidence"), "the confidence is printed");
-  assert(text.includes("classifier_error"), "the producing layer is printed");
-  assert(text.includes("screener unavailable"), "a screening outage is visibly unavailable");
-  assert(text.includes("not counted toward the Attempt"), "the flagged input is marked as not counted");
-  assert(text.includes("session_token_cap") === false, "an unrelated rule is not printed");
-  equal((text.match(/Refused attempts/g) ?? []).length, 1, "the section title renders once");
+  const refusal = attempts[0];
+  const outage = attempts[1];
+  if (!refusal || !outage) throw new Error("The refused-attempt fixtures did not decode.");
+
+  const screeningText = renderedText(createElement(RefusedPromptInline, { attempt: refusal }));
+  assert(screeningText.includes(SCREENING_REFUSAL.input), "the refused input is printed verbatim");
+  assert(screeningText.includes("Not counted toward the Attempt"), "the refused input is marked as not counted");
+  equal(screeningText.includes("Event 7"), false, "the inline refusal prints no Event row");
+  assert(screeningText.includes("Prompt injection, Jailbreak"), "the grouped notice names the violation in human words");
+  assert(
+    screeningText.includes(SCREENING_REFUSAL.verdicts[0].reason),
+    "the grouped notice carries the recorded reason",
+  );
+  equal(
+    (screeningText.match(/Not counted toward the Attempt/g) ?? []).length,
+    1,
+    "the not-counted flag renders once",
+  );
+
+  const outageText = renderedText(createElement(RefusedPromptInline, { attempt: outage }));
+  assert(outageText.includes("Screening unavailable"), "a classifier outage is visibly unavailable");
+  assert(outageText.includes("The screener is unavailable"), "the outage notice keeps its reason");
+}
+
+function testInlineGuardrailRendering(): void {
+  console.log("The Evidence Plate renders warn and block verdicts inline (#141)");
+  const warn: RecordedGuardrailVerdict = {
+    seq: 14,
+    rule: "session_token_cap",
+    outcome: "warn",
+    reason: "This Conversation has used 57,600 of its 64,000 Session token limit; wrap up soon.",
+  };
+  const warnText = renderedText(createElement(InlineGuardrailNotice, { verdict: warn }));
+  assert(warnText.includes("Warned"), "a warning verdict carries its outcome word");
+  assert(warnText.includes("Session token limit"), "a cap warning names the real limit");
+  assert(warnText.includes(warn.reason), "the warning carries the recorded reason");
+  equal(warnText.includes("Blocked"), false, "a warning is not labelled as a block");
+
+  const block: RecordedGuardrailVerdict = {
+    seq: 17,
+    rule: "screening",
+    outcome: "block",
+    reason: "This Turn was refused because it matched a prompt-injection rule.",
+    source: { id: "turn", label: "Your Turn" },
+    categories: ["prompt_injection", "jailbreak"],
+    unavailable: true,
+  };
+  const blockText = renderedText(createElement(InlineGuardrailNotice, { verdict: block }));
+  assert(blockText.includes("Blocked"), "a block verdict carries its outcome word");
+  assert(blockText.includes("Screening"), "a block names the rule that fired");
+  assert(blockText.includes("Prompt injection, Jailbreak"), "screening categories read in human words");
+  assert(blockText.includes("Source: Your Turn"), "a recorded source label is printed");
+  assert(blockText.includes("Screening unavailable"), "a classifier outage keeps its unavailable marker");
+
+  const capBlock = renderedText(
+    createElement(InlineGuardrailNotice, {
+      verdict: {
+        seq: 20,
+        rule: "tool_step_limit",
+        outcome: "block",
+        reason: "The Turn reached the Tool-step limit and was refused.",
+      },
+    }),
+  );
+  assert(capBlock.includes("Blocked"), "a cap alert carries its outcome word");
+  assert(capBlock.includes("Tool step limit"), "a Tool-step cap alert names the real limit");
+  assert(capBlock.includes("The Turn reached the Tool-step limit"), "a cap alert keeps its reason");
 }
 
 function testInterruptedPlateRendering(): void {
@@ -205,7 +269,8 @@ function testInterruptedPlateRendering(): void {
 function main(): void {
   console.log("Refused and interrupted Turn attempts (#112, #108)\n");
   testPayloadContract();
-  testPlateRendering();
+  testInlineRefusedRendering();
+  testInlineGuardrailRendering();
   testInterruptedPlateRendering();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

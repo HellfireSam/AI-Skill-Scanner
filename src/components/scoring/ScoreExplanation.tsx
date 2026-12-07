@@ -102,9 +102,19 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
  * `tokenGoal` is the Goal token usage the Attempt was scored against (ADR-0044),
  * passed by the Evidence Plate so its Scoring explanation states the target. The
  * examinee's live result page omits it: the examinee surface never reveals the
- * goal.
+ * goal. `omitJudgeFooter` lets a record that already carries its own provenance
+ * (the Evidence Plate) drop the judge/calibration footer.
  */
-export function ScoreSummary({ result, tokenGoal }: { result: EvaluationResult; tokenGoal?: number | null }) {
+export function ScoreSummary({
+  result,
+  tokenGoal,
+  omitJudgeFooter = false,
+}: {
+  result: EvaluationResult;
+  tokenGoal?: number | null;
+  /** A record that already carries its own provenance can drop the judge/calibration footer. */
+  omitJudgeFooter?: boolean;
+}) {
   const explanation = explainScore(result, { tokenGoal });
   const judged = [...result.fieldResults, ...result.promptFieldResults];
   const notElicited = judged.filter((field) => field.elicited === false).length;
@@ -189,7 +199,7 @@ export function ScoreSummary({ result, tokenGoal }: { result: EvaluationResult; 
           </p>
         ) : null}
       </div>
-      {judge ? (
+      {judge && !omitJudgeFooter ? (
         <div className="plate-foot">
           <p className="text-[12px] leading-relaxed text-faint">
             Judged by {judge.modelId} · protocol v{judge.protocolVersion} · {judge.passes} pass
