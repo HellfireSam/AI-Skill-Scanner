@@ -186,9 +186,11 @@ signed Artifact link; a forwarded Material resolves its signed Asset link inside
 carried it), generated deliverables landing only on the agent Turn that produced them, activity
 steps from Tool calls and Skill invocations including failed outcomes, inline system notices
 anchored to their Event sequence (a budget warning that landed after a reply renders after it; a
-blocked Turn renders "Limit reached"), the branch notice counting displaced Turns while only the
-active path is shown, the optimistic/working state for an appended Turn and the live tool steps,
-and the dismissible Turn failure, finish, expiry, connection-failure and finish-error notices.
+guardrail block names its own limit or violation instead of a generic "Limit reached"), a refused
+prompt that stays where it was written, flagged and grouped into one violation notice, the branch
+notice counting displaced Turns while only the active path is shown, the optimistic/working state
+for an appended Turn and the live tool steps, and the dismissible Turn failure, finish, expiry,
+connection-failure and finish-error notices.
 
 ## Chat markdown sanitiser (spec #63, W2.1)
 

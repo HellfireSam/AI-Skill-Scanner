@@ -243,10 +243,35 @@ function turnsFromSession(
   existing: Record<number, ConversationTurnView> = {},
 ): Record<number, ConversationTurnView> {
   const turns: Record<number, ConversationTurnView> = {};
-  for (const turn of session.turns) {
+  const ordered = [...session.turns].sort((a, b) => a.seq - b.seq);
+  const knownAnchors = Object.values(existing).flatMap((turn) => [
+    turn.promptSeq,
+    ...(turn.agentSeq !== null ? [turn.agentSeq] : []),
+  ]);
+  const knownBase = knownAnchors.length > 0 ? Math.max(...knownAnchors) : null;
+  let unseen = 0;
+  for (const turn of ordered) {
     const previous = existing[turn.id];
-    const promptSeq = previous?.promptSeq ?? turn.seq;
-    const agentSeq = previous?.agentSeq ?? (turn.agentOutput !== null ? promptSeq + 0.5 : null);
+    let promptSeq: number;
+    let agentSeq: number | null;
+    if (previous) {
+      // Anchors already observed from the Event stream are never recomputed.
+      promptSeq = previous.promptSeq;
+      agentSeq = previous.agentSeq;
+    } else if (knownBase !== null) {
+      // A snapshot that arrives mid-stream (a Turn success or a reconnect) can
+      // carry a Turn whose `user_prompt` frame has not reached the client yet. Its
+      // ordinal would interleave with older Event-anchored Turns, so place it just
+      // after the last Event already observed — before any future Event.
+      promptSeq = knownBase + 0.001 + unseen * 0.0002;
+      agentSeq = turn.agentOutput !== null ? promptSeq + 0.0001 : null;
+      unseen += 1;
+    } else {
+      // First load from storage: the ordinal fallback is exact here, because every
+      // loaded item necessarily precedes any new Event.
+      promptSeq = turn.seq;
+      agentSeq = turn.agentOutput !== null ? promptSeq + 0.5 : null;
+    }
     turns[turn.id] = fromSessionTurn(turn, promptSeq, agentSeq);
   }
   return turns;

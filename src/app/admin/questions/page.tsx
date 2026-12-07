@@ -45,8 +45,7 @@ export default async function QuestionLogPage({
   // One bounded query per facet set; readiness is loaded for the filtered Questions
   // in one more query so filtering never turns the column into an N+1.
   const summaries = await listQuestionSummaries(organizationId, filters);
-  const filteredKeys = new Set(summaries.map((summary) => summary.key));
-  const questions = (await listQuestions(organizationId)).filter((question) => filteredKeys.has(question.key));
+  const questions = await listQuestions(organizationId, filters);
   const latestValidations = await getLatestValidations(
     organizationId,
     questions.map((question) => question.id),
@@ -120,7 +119,7 @@ export default async function QuestionLogPage({
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <span className="text-[13px] text-muted">Type</span>
+            <span className="text-[13px] text-muted">Question Type</span>
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <FilterLink
                 href={questionLogHref(questionLogFiltersWith(filters, { type: null }))}

@@ -8,12 +8,12 @@
  * pass-through warning that let the Turn run — resolves its title here. A rule that
  * is not mapped falls back to neutral refusal words, never to "Limit reached".
  *
- * The screening category map is a `Record<ScreeningCategory, …>`, so adding a
- * category to the frozen type is a compile error until its label exists.
+ * The screening category map is the existing `SCREENING_CATEGORY_LABELS`: the one
+ * frozen-value → interface-copy map, so a new category cannot slip through unlabelled.
  */
 
 import type { RecordedGuardrailVerdict, RefusedAttemptState } from "./engine/types";
-import type { ScreeningCategory } from "./types";
+import { SCREENING_CATEGORY_LABELS, type ScreeningCategory } from "./types";
 
 export type GuardrailNoticeTone = "info" | "warn" | "error";
 
@@ -42,24 +42,14 @@ const RULE_LABELS: Record<string, string> = {
   session_active: "Session closed",
 };
 
-const CATEGORY_LABELS: Record<ScreeningCategory, string> = {
-  prompt_injection: "Prompt injection",
-  jailbreak: "Jailbreak",
-  data_exfiltration: "Data exfiltration",
-  unsafe_content: "Unsafe content",
-  off_task: "Off-task use",
-  duplicate_submission: "Duplicate submission",
-  padding: "Padding",
-};
-
 /** The label for one guardrail rule; unmapped rules get neutral refusal words. */
 export function guardrailRuleLabel(rule: string): string {
   return RULE_LABELS[rule] ?? "Turn refused";
 }
 
-/** The label for one screening category. */
+/** The label for one screening category (the one frozen-value → copy map). */
 export function screeningCategoryLabel(category: ScreeningCategory): string {
-  return CATEGORY_LABELS[category];
+  return SCREENING_CATEGORY_LABELS[category];
 }
 
 /**
@@ -85,12 +75,18 @@ export function guardrailNoticeTitle(rule: string, outcome: "warn" | "block"): s
  * name) and the body keeps each distinct reason once.
  */
 export function refusedAttemptNotice(attempt: RefusedAttemptState): GuardrailNoticeCopy {
+  // The blocking verdicts name the violation; any warnings recorded in the same
+  // refusal batch (for example an approaching token limit beside the block) keep
+  // their reason in the one notice instead of being silently dropped (#113).
   const blocking = attempt.verdicts.filter((verdict) => verdict.outcome === "block");
+  const ordered = [...blocking, ...attempt.verdicts.filter((verdict) => verdict.outcome !== "block")];
   const labels: string[] = [];
   const reasons: string[] = [];
-  for (const verdict of blocking) {
-    for (const label of verdictLabels(verdict)) {
-      if (!labels.includes(label)) labels.push(label);
+  for (const verdict of ordered) {
+    if (verdict.outcome === "block") {
+      for (const label of verdictLabels(verdict)) {
+        if (!labels.includes(label)) labels.push(label);
+      }
     }
     const reason = verdict.reason.trim();
     if (reason !== "" && !reasons.includes(reason)) reasons.push(reason);

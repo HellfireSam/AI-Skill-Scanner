@@ -763,6 +763,7 @@ function main(): void {
     verdicts: [
       { ...refusalVerdict, categories: ["prompt_injection", "jailbreak"], reason: "Matched injection and jailbreak rules." },
       { ...refusalVerdict, seq: 7, rule: "screening", unavailable: true, categories: [], reason: "The screener is unavailable; the Turn was refused rather than run unscreened." },
+      { seq: 7, rule: "session_token_cap", outcome: "warn", reason: "Approaching the Session token limit." },
     ],
     verdictSeqs: [6],
   };
@@ -770,6 +771,7 @@ function main(): void {
   assert(groupedNotice.title.includes("Prompt injection") && groupedNotice.title.includes("Jailbreak"), "grouped verdicts name each violation");
   assert(groupedNotice.title.includes("Screening unavailable"), "a screening outage reads as unavailable in the grouped notice");
   assert(groupedNotice.text.includes("Matched injection and jailbreak rules.") && groupedNotice.text.includes("The screener is unavailable"), "grouped verdicts keep each distinct reason once");
+  assert(groupedNotice.text.includes("Approaching the Session token limit."), "a warning recorded in the same refusal batch stays in the one grouped notice");
 
   // The address/read-model path: a reload rebuilds the same flagged prompt.
   const reloadedRefused = reduceTranscript(initialTranscriptState, {

@@ -391,11 +391,23 @@ export function ConversationRunner({
         setTimeout(() => composerRef.current?.focus(), 0);
       } catch (error) {
         const failure = error as Error & { code?: string };
-        dispatch({ type: "turn_failed", message: failure.message, code: failure.code ?? null });
+        if (failure.code === "GUARDRAIL_BLOCKED") {
+          // The refusal is retained Session evidence (a flagged prompt and its one
+          // notice). Refresh the read model so it renders even when the SSE frame
+          // is late or the stream is down (#113); the reducer clears the streaming
+          // state and never shows the generic Turn-failure notice for a refusal.
+          try {
+            await loadSession(state.sessionId);
+          } catch {
+            dispatch({ type: "turn_failed", message: failure.message, code: failure.code });
+          }
+        } else {
+          dispatch({ type: "turn_failed", message: failure.message, code: failure.code ?? null });
+        }
         setTimeout(() => composerRef.current?.focus(), 0);
       }
     },
-    [branching, composer, forwardedIds, pendingInputs, state.sessionId, state.status, state.streaming, state.turns],
+    [branching, composer, forwardedIds, loadSession, pendingInputs, state.sessionId, state.status, state.streaming, state.turns],
   );
 
   const uploadTurnInputs = useCallback(

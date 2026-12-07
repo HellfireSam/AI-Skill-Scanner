@@ -36,6 +36,7 @@ import {
   deriveTemplateVariables,
   insertTemplateVariable,
   renderConversationSystemPrompt,
+  templateVariableSnippet,
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
@@ -235,12 +236,15 @@ export function ConfigEditor({
     // focused the prompt, a chip click inserts at their last cursor position.
     const inserted = insertTemplateVariable(systemPrompt, name, systemPromptSelectionRef.current);
     setSystemPrompt(inserted.text);
-    systemPromptSelectionRef.current = { start: inserted.caret, end: inserted.caret };
     requestAnimationFrame(() => {
       const textarea = systemPromptRef.current;
       if (!textarea) return;
       textarea.focus();
       textarea.setSelectionRange(inserted.caret, inserted.caret);
+      // Record the caret *after* focus and the range are set: focus() fires the
+      // textarea's onFocus handler, which reads the stale selection and would
+      // otherwise clobber the advancing caret on repeated chip clicks.
+      systemPromptSelectionRef.current = { start: inserted.caret, end: inserted.caret };
     });
   };
 
@@ -1340,9 +1344,9 @@ export function ConfigEditor({
                         // the chip is clicked (#109).
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => insertTemplateVariableAtCaret(name)}
-                        title={`Insert {{${name}}} at the cursor`}
+                        title={`Insert ${templateVariableSnippet(name)} at the cursor`}
                       >
-                        {`{{${name}}}`}
+                        {templateVariableSnippet(name)}
                       </button>
                     ))}
                   </div>

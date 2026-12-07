@@ -25,6 +25,7 @@ import {
   getLatestValidation,
   getLatestValidations,
   listQuestionSummaries,
+  listQuestions,
 } from "../src/lib/repository";
 import { seedDemoData } from "../src/lib/seed";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
@@ -133,7 +134,7 @@ function testUrlContract(): void {
   console.log("Summaries and search semantics");
   equal(
     describeQuestionLogFilters({ functionSlug: "finance", type: "conversation", keyword: "margin" }, "Finance"),
-    ["Function: Finance", 'Type: Conversation', 'Keyword: "margin"'],
+    ["Function: Finance", 'Question Type: Conversation', 'Keyword: "margin"'],
     "the active-filter description names each facet in the interface vocabulary",
   );
   equal(
@@ -166,6 +167,11 @@ async function testDataLayer(organizationId: number): Promise<void> {
     assert(
       rows.every((row) => row.functionSlug === functionSlug),
       `every ${functionSlug} row carries the selected Function`,
+    );
+    equal(
+      (await listQuestions(organizationId, { functionSlug, type: null, keyword: "" })).length,
+      expected,
+      "the filtered Question records use the same builder as the summary list",
     );
   }
 

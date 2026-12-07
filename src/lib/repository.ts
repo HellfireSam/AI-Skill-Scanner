@@ -749,9 +749,32 @@ export async function getQuestionById(organizationId: number, questionId: number
   return loadScopedQuestion(organizationId, questionId);
 }
 
-export async function listQuestions(organizationId: number): Promise<QuestionRecord[]> {
+/**
+ * The one Question-log filter builder (#105): the summary list the page renders and
+ * the full Question records it resolves readiness from apply the exact same three
+ * facets in SQL, so the page never loads the bank and re-filters it in memory. A
+ * facet that is null contributes no constraint; the keyword is escaped and matched
+ * case-insensitively against the title and the Question key.
+ */
+function questionLogWhere(organizationId: number, filters: QuestionLogFilters) {
+  const conditions = [eq(questions.organizationId, organizationId)];
+  if (filters.functionSlug !== null) conditions.push(eq(functions.slug, filters.functionSlug));
+  if (filters.type !== null) conditions.push(eq(questions.type, filters.type));
+  if (filters.keyword !== "") {
+    const pattern = questionLogKeywordPattern(filters.keyword);
+    conditions.push(
+      sql`(${questions.title} ILIKE ${pattern} OR ${questions.key} ILIKE ${pattern})`,
+    );
+  }
+  return and(...conditions);
+}
+
+export async function listQuestions(
+  organizationId: number,
+  filters: QuestionLogFilters = EMPTY_QUESTION_LOG_FILTERS,
+): Promise<QuestionRecord[]> {
   const rows = await selectQuestionWithFunction()
-    .where(eq(questions.organizationId, organizationId))
+    .where(questionLogWhere(organizationId, filters))
     .orderBy(asc(functions.sortOrder), asc(questions.createdAt));
   return Promise.all(rows.map((row) => questionRowToRecord(row)));
 }
@@ -760,53 +783,32 @@ export async function listQuestionSummaries(
   organizationId: number,
   filters: QuestionLogFilters = EMPTY_QUESTION_LOG_FILTERS,
 ): Promise<QuestionSummaryRow[]> {
-  // One builder composes the Question log's facets (#105): the page and any future
-  // list resolve the same semantics in SQL, never by shipping the whole bank to
-  // the client. A facet that is null contributes no constraint.
-  const conditions = [sql`q.organization_id = ${organizationId}`];
-  if (filters.functionSlug !== null) conditions.push(sql`f.slug = ${filters.functionSlug}`);
-  if (filters.type !== null) conditions.push(sql`q.type = ${filters.type}`);
-  if (filters.keyword !== "") {
-    const pattern = questionLogKeywordPattern(filters.keyword);
-    conditions.push(sql`(q.title ILIKE ${pattern} OR q.key ILIKE ${pattern})`);
-  }
-  const result = await getDb().execute<{
-    id: number;
-    key: string;
-    title: string;
-    type: QuestionType;
-    functionId: number;
-    functionSlug: string;
-    functionName: string;
-    timeLimitSeconds: number;
-    archived: boolean;
-    attempts: number;
-    avgTotal: number | null;
-    correctCount: number;
-  }>(sql`
-    SELECT q.id,
-           q.key,
-           q.title,
-           q.type,
-           q.function_id AS "functionId",
-           f.slug AS "functionSlug",
-           f.name AS "functionName",
-           q.time_limit_seconds AS "timeLimitSeconds",
-           q.archived,
-           COUNT(a.id)::int AS attempts,
-           AVG(a.weighted_total) AS "avgTotal",
-           (SELECT COUNT(*)::int FROM mc_options o WHERE o.question_id = q.id AND o.is_correct) AS "correctCount"
-    FROM questions q
-    JOIN functions f ON f.id = q.function_id
-    LEFT JOIN attempts a ON a.question_id = q.id
-    WHERE ${sql.join(conditions, sql` AND `)}
-    GROUP BY q.id, f.id, f.sort_order, q.created_at
-    ORDER BY f.sort_order, q.created_at`);
-  return result.rows.map((row) => ({
+  const rows = await getDb()
+    .select({
+      id: questions.id,
+      key: questions.key,
+      title: questions.title,
+      type: questions.type,
+      functionId: questions.functionId,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+      timeLimitSeconds: questions.timeLimitSeconds,
+      archived: questions.archived,
+      attempts: sql<number>`count(${attempts.id})::int`,
+      avgTotal: sql<string | null>`avg(${attempts.weightedTotal})`,
+      correctCount: sql<number>`(SELECT COUNT(*)::int FROM mc_options o WHERE o.question_id = ${questions.id} AND o.is_correct)`,
+    })
+    .from(questions)
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(attempts, eq(attempts.questionId, questions.id))
+    .where(questionLogWhere(organizationId, filters))
+    .groupBy(questions.id, functions.id, functions.sortOrder, questions.createdAt)
+    .orderBy(asc(functions.sortOrder), asc(questions.createdAt));
+  return rows.map((row) => ({
     id: row.id,
     key: row.key,
     title: row.title,
-    type: row.type,
+    type: row.type as QuestionType,
     functionId: row.functionId,
     functionSlug: row.functionSlug,
     functionName: row.functionName,

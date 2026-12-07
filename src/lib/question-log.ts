@@ -14,7 +14,7 @@
  * hand-edited or truncated URL yields the unfiltered or partially filtered view.
  */
 
-import type { QuestionType } from "./types";
+import { QUESTION_TYPE_LABELS, type QuestionType } from "./types";
 
 export interface QuestionLogFilters {
   /** The resolved Function slug, or null for every Function. */
@@ -98,7 +98,7 @@ export function questionLogHref(filters: QuestionLogFilters): string {
 
 /**
  * Human phrases naming exactly the active facets, e.g. `["Function: Finance",
- * `Type: Conversation", `Keyword: "margin"`]`. The empty-result state uses them so
+ * `Question Type: Conversation", `Keyword: "margin"`]`. The empty-result state uses them so
  * it can state which filters are active instead of blaming an empty bank.
  */
 export function describeQuestionLogFilters(
@@ -107,14 +107,14 @@ export function describeQuestionLogFilters(
 ): string[] {
   const parts: string[] = [];
   if (filters.functionSlug !== null) parts.push(`Function: ${functionName ?? filters.functionSlug}`);
-  if (filters.type !== null) parts.push(`Type: ${questionTypeFilterLabel(filters.type)}`);
+  if (filters.type !== null) parts.push(`Question Type: ${questionTypeFilterLabel(filters.type)}`);
   if (filters.keyword !== "") parts.push(`Keyword: "${filters.keyword}"`);
   return parts;
 }
 
-/** The Type facet's link label. */
+/** The Type facet's link label: the canonical Question Type copy, never a variant. */
 export function questionTypeFilterLabel(type: QuestionType): string {
-  return type === "multiple_choice" ? "Multiple choice" : type === "open_ended" ? "Open-ended" : "Conversation";
+  return QUESTION_TYPE_LABELS[type];
 }
 
 /**

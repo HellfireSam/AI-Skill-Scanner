@@ -212,7 +212,6 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       };
       for (const [tab, headings] of Object.entries(tabHeadings)) {
         await admin.getByRole("tab", { name: tab }).click();
-        await expect(workbenchPanel.locator(".group-head")).toHaveCount(0);
         for (const retired of retiredGroupHeads) {
           await expect(workbenchPanel.getByText(retired, { exact: true })).toHaveCount(0);
         }

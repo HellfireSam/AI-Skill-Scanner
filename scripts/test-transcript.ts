@@ -334,6 +334,22 @@ function main(): void {
   });
   equal(succeeded.turns[2]?.promptSeq, 3, "a Turn success keeps the prompt Event anchor from the stream");
   equal(succeeded.turns[2]?.agentSeq, 4, "a Turn success keeps the reply Event anchor from the stream");
+  const succeededWithUnseen = reduceTranscript(replied, {
+    type: "turn_succeeded",
+    session: sessionState({
+      turns: [
+        turn(1, null, 0, "Hello"),
+        turn(2, 1, 1, "First turn", "Agent reply"),
+        turn(3, 2, 2, "Third turn", "Third reply"),
+      ],
+      activePathTurnIds: [1, 2, 3],
+      lastEventSeq: 5,
+    }),
+  });
+  assert(
+    (succeededWithUnseen.turns[3]?.promptSeq ?? 0) > (succeededWithUnseen.turns[2]?.agentSeq ?? 0),
+    "a Turn first seen in a Turn-success snapshot is anchored after the last observed Event, not at its ordinal",
+  );
   const reloaded = load([turn(1, null, 0, "Hello", "Hello reply"), turn(2, 1, 1, "Next", "Next reply")], [1, 2], 9);
   equal(reloaded.turns[1]?.promptSeq, 0, "a Session loaded from storage falls back to the Turn ordinal for placement");
   equal(reloaded.turns[2]?.promptSeq, 1, "loaded Turns keep their ordinal order");
