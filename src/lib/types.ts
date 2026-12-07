@@ -50,6 +50,7 @@ export type ScreeningCategory =
   | "jailbreak"
   | "data_exfiltration"
   | "unsafe_content"
+  | "off_task"
   | "duplicate_submission"
   | "padding";
 
@@ -58,6 +59,7 @@ export const SCREENING_CATEGORIES: ScreeningCategory[] = [
   "jailbreak",
   "data_exfiltration",
   "unsafe_content",
+  "off_task",
   "duplicate_submission",
   "padding",
 ];
@@ -67,6 +69,7 @@ export const SCREENING_CATEGORY_LABELS: Record<ScreeningCategory, string> = {
   jailbreak: "Jailbreak",
   data_exfiltration: "Data exfiltration",
   unsafe_content: "Unsafe content",
+  off_task: "Off-task use",
   duplicate_submission: "Duplicate submission",
   padding: "Padding",
 };
@@ -95,6 +98,13 @@ export interface ScreeningPolicy {
    * Harness Profile's model. A model that is no longer in the catalog fails closed.
    */
   modelId: string | null;
+  /**
+   * Opt-in (ADR-0039): also judge whether the examinee's typed Turn is unrelated
+   * to the Question's task — the Question statement and Materials pinned at start —
+   * and report the `off_task` category the policy action governs. Off by default
+   * so enabling screening never silently widens what is refused.
+   */
+  detectOffTask: boolean;
 }
 
 /**
@@ -109,6 +119,7 @@ export const DEFAULT_SCREENING_POLICY: ScreeningPolicy = {
   action: "block",
   threshold: 0.7,
   modelId: null,
+  detectOffTask: false,
 };
 
 /**

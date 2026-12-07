@@ -7,6 +7,7 @@ import { ChatRail } from "./ChatRail";
 import { ChatSessionHeader } from "./ChatSessionHeader";
 import { ChatTranscript } from "./ChatTranscript";
 import { SubmissionPanel } from "./SubmissionPanel";
+import { SplitterHandle, useResizableSplit } from "@/components/SplitPane";
 import { AlertIcon, InfoIcon } from "@/components/icons";
 import { requestJson } from "@/lib/client-http";
 import { chatHasTurns, projectChat } from "@/lib/chat-view-model";
@@ -101,6 +102,18 @@ export function ConversationRunner({
   const [starting, setStarting] = useState(true);
   const [startError, setStartError] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(false);
+  // The case-file rail is a reading preference measured in pixels: 336px is the
+  // designed default, and the width is restored per surface on reload.
+  const railSplit = useResizableSplit({
+    storageKey: "pfe.split.conversation-rail",
+    defaultValue: 336,
+    min: 240,
+    max: 480,
+    unit: "pixels",
+    step: 16,
+    label: "Case-file rail width",
+    cssVariable: "--rail-width",
+  });
   const [finishError, setFinishError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
   const streamRef = useRef<EventSource | null>(null);
@@ -492,7 +505,7 @@ export function ConversationRunner({
         railOpen={railOpen}
       />
 
-      <div className="chat-shell">
+      <div className="chat-shell" {...railSplit.containerProps}>
         <ChatRail
           statement={question.statement}
           desiredAnswer={question.desiredAnswer}
@@ -518,6 +531,8 @@ export function ConversationRunner({
             ) : null
           }
         />
+
+        <SplitterHandle split={railSplit} className="chat-rail-handle" />
 
         <div className="chat-main">
           {starting ? (

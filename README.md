@@ -46,7 +46,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Files In/Images In Turn inputs (documents as text, images as native parts, forwarded document/image Materials, evidence, G7) | **Built** — Phase 4/5 (#35, ADR-0031; #45; `test:files`) |
 | Skills: registered packages, per-Question whitelist, recorded Tool invocations, G8; sample `table-analysis`, `business-dates` and `data-extraction` packages | **Built** — Phase 5 (#36, ADR-0035; #46–#48; `test:skills`) |
 | Governed network egress: one auditable port (HTTPS/DNS/redirect/timeout/caps), `network: true` + async Skill contract, offline fixture replay, masked Platform record, G6 network guard; `web-research` `search_web` + `fetch_page`; per-Question `EgressPolicy` relevance warning, fail-closed untrusted-content screening, `egress_call` evidence and `egress` usage/cost activity | **Built** — #50–#54, ADR-0037; `test:egress` |
-| Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding, G9 | **Built** — Phase 5 (#37, ADR-0033; `test:screening`) |
+| Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding, opt-in off-task use detection, G9 | **Built** — Phase 5 (#37, ADR-0033; #92/#94, ADR-0039; `test:screening`) |
 | Usage/cost snapshots, denormalised totals and read-only cost dashboards | **Built** — Phase 5 (#38, ADR-0034; `test:cost`, manual `load:cost`) |
 | Retention and deletion | **Deferred** — ADR-0018; the pilot stays internal only |
 | Conversation assessment framework | **Built — ADR-0036** (configuration-driven rubric, [instrument](docs/conversation-scoring-rubric.md), protocol v3, execution certificate); calibration pending (spec #55, tickets #56–#62) |
@@ -68,7 +68,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
 - **Visual design system:** [DESIGN.md](DESIGN.md)
 - **Engineering hand-off:** [HANDOFF.md](HANDOFF.md)
-- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0038 define the current design; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036 is the designed Conversation assessment instrument, ADR-0037 governs network egress for Tools and ADR-0038 covers the reasoning budget and the bounded empty-reply retry.)
+- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0038 define the current design; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036 is the designed Conversation assessment instrument, ADR-0037 governs network egress for Tools, ADR-0038 covers the reasoning budget and the bounded empty-reply retry, and ADR-0039 adds the opt-in off-task screening category.)
 - Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
 
 ## Running locally

@@ -340,6 +340,7 @@ export function encodeScreeningPolicy(policy: ScreeningPolicy): string {
     action: policy.action,
     threshold: policy.threshold,
     modelId: policy.modelId,
+    detectOffTask: policy.detectOffTask,
   });
 }
 

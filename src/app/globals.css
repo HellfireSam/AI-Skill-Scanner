@@ -1097,6 +1097,69 @@
     background: transparent;
   }
 
+  /* resizable split panes (single-turn Exam Question surface) ------ */
+  /* The divider is 24px of hit area; the visible line is a 1px hairline centred
+     in it, promoted to a 2px orange rule on hover, focus and drag. Below the
+     desktop breakpoint the panes stack and the divider is not rendered. */
+  .split-pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .split-pane.is-dragging {
+    cursor: col-resize;
+    user-select: none;
+  }
+  .split-pane-handle {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .split-pane {
+      grid-template-columns:
+        minmax(0, calc(var(--split-fraction, 0.4167) * 100%))
+        24px
+        minmax(0, 1fr);
+      gap: 0;
+    }
+    .split-pane-handle {
+      display: block;
+      align-self: stretch;
+    }
+  }
+  .split-handle {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .split-handle::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    transform: translateX(-50%);
+    background: var(--line);
+    transition: width 120ms var(--ease), background 120ms var(--ease);
+  }
+  .split-handle:hover::after,
+  .split-handle:focus-visible::after,
+  .split-handle.is-dragging::after {
+    width: 2px;
+    background: var(--orange);
+  }
+  .split-handle:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .split-handle.is-dragging {
+    background: var(--orange-wash);
+  }
+
   /* one-line scoring section head (config workbench) --------------- */
   .plate-head-inline {
     flex-wrap: nowrap;
@@ -2435,11 +2498,13 @@
   }
 
   /* shell --------------------------------------------------------- */
+  /* The rail width is a user preference (see `useResizableSplit`): 336px is the
+     designed default, the 12px column after it is the drag handle. */
   .chat-shell {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 336px minmax(0, 1fr);
+    grid-template-columns: var(--rail-width, 336px) 12px minmax(320px, 1fr);
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
   }
@@ -2451,11 +2516,16 @@
     overflow: hidden;
     background: var(--white);
   }
+  .chat-rail-handle {
+    background: var(--grey-50);
+  }
+  .chat-rail-handle::after {
+    background: var(--line-strong);
+  }
 
   /* case-file rail ------------------------------------------------ */
   .rail {
     background: var(--grey-50);
-    border-right: 1px solid var(--line);
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -3317,7 +3387,7 @@
   /* narrow screens ------------------------------------------------ */
   @media (max-width: 1023px) {
     .chat-shell {
-      grid-template-columns: 288px minmax(0, 1fr);
+      grid-template-columns: min(var(--rail-width, 288px), 288px) 12px minmax(320px, 1fr);
     }
     .session-meta {
       gap: 16px;
@@ -3372,6 +3442,9 @@
     }
     .chat-shell {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .chat-rail-handle {
+      display: none;
     }
     .rail {
       display: none;

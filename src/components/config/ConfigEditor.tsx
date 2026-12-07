@@ -127,6 +127,11 @@ export function ConfigEditor({
     String(configuration?.screening.threshold ?? DEFAULT_SCREENING_POLICY.threshold),
   );
   const [screeningModelId, setScreeningModelId] = useState(configuration?.screening.modelId ?? "");
+  // Off-task detection is a separate opt-in (ADR-0039): enabling screening alone
+  // must not widen what can be refused.
+  const [screeningDetectOffTask, setScreeningDetectOffTask] = useState(
+    configuration?.screening.detectOffTask ?? DEFAULT_SCREENING_POLICY.detectOffTask,
+  );
   // Advisory egress relevance policy (ADR-0037, #54): also excluded from the
   // configuration hash; the scope starts from the derived statement of the task's
   // source material and the Admin can edit it.
@@ -136,7 +141,7 @@ export function ConfigEditor({
     // derived statement rather than showing an empty box the Admin never sees.
     configuration?.egress.scope && configuration.egress.scope.trim() !== ""
       ? configuration.egress.scope
-      : question.egressDefaultScope,
+      : question.taskScope,
   );
   const [egressThreshold, setEgressThreshold] = useState(
     String(configuration?.egress.threshold ?? DEFAULT_EGRESS_POLICY.threshold),
@@ -382,6 +387,7 @@ export function ConfigEditor({
               action: screeningAction,
               threshold: Math.min(1, Math.max(0.05, Number(screeningThreshold) || DEFAULT_SCREENING_POLICY.threshold)),
               modelId: screeningModelId === "" ? null : screeningModelId,
+              detectOffTask: screeningDetectOffTask,
             }
           : { ...DEFAULT_SCREENING_POLICY },
       egress:
@@ -916,6 +922,43 @@ export function ConfigEditor({
                 </span>
               </span>
             </label>
+            <label className="flex items-start gap-3 border border-rule bg-paper p-3">
+              <input
+                type="checkbox"
+                className="checkbox mt-0.5"
+                checked={screeningDetectOffTask}
+                disabled={!screeningEnabled}
+                onChange={(event) => setScreeningDetectOffTask(event.target.checked)}
+              />
+              <span>
+                <span className="block text-[12.5px] font-medium text-graphite">
+                  Also flag off-task use of the Agent
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                  Opt-in. The classifier also judges whether the examinee&apos;s typed Turn asks the Agent to do work
+                  unrelated to this Question&apos;s task; a hit is actioned by the setting above. On-task instructions —
+                  formatting, tone, length, follow-ups and questions about the task&apos;s facts — are not flagged.
+                  Attachments, Material saves and web pages are never judged off-task. Default off, so enabling
+                  screening does not quietly widen what is refused.
+                </span>
+              </span>
+            </label>
+            <details className="border border-rule bg-band" open>
+              <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
+                What counts as on-task for this Question
+              </summary>
+              <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+                {question.taskScope.trim() === ""
+                  ? "This Question has no statement or Materials, so there is nothing to judge against."
+                  : question.taskScope}
+              </div>
+              <p className="border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-faint">
+                Only the examinee&apos;s typed Turn is judged against this; attachments, Material saves and web
+                pages are not. It is derived from the Question statement and its Materials at the configuration
+                version a Session pins, so the judgement cannot drift from what the examinee was shown. It is
+                read-only and never a prompt-time input.
+              </p>
+            </details>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label" htmlFor="screening-action">
@@ -1027,12 +1070,12 @@ export function ConfigEditor({
                 Starts from the Question statement and the Material Items; edit it to name the sources this task is
                 about. Leave it empty to skip the relevance judgement.
               </p>
-              {egressScope.trim() !== question.egressDefaultScope.trim() ? (
+              {egressScope.trim() !== question.taskScope.trim() ? (
                 <button
                   type="button"
                   className="btn btn-ghost mt-1"
                   disabled={!egressEnabled}
-                  onClick={() => setEgressScope(question.egressDefaultScope)}
+                  onClick={() => setEgressScope(question.taskScope)}
                 >
                   Reset to derived default
                 </button>

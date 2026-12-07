@@ -58,7 +58,7 @@ import {
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
 import {
-  deriveEgressScope,
+  deriveTaskScope,
   liveTestCase,
   normaliseEgressPolicy,
   normaliseScreeningPolicy,
@@ -423,7 +423,7 @@ async function skillTools(
     rules.egress.enabled && rules.egress.scope.trim() === ""
       ? {
           ...rules.egress,
-          scope: deriveEgressScope(question.statement, question.materials, question.materialAssets),
+          scope: deriveTaskScope(question.statement, question.materials, question.materialAssets),
         }
       : rules.egress;
   const guard = createGuardedEgressPort({
@@ -1219,6 +1219,13 @@ export async function submitTurn(
     cost: ReturnType<typeof computeCostSnapshot>;
   }> = [];
   if (question.type === "conversation" && screeningPolicy.enabled) {
+    // Off-task detection (ADR-0039) is opt-in and judged against the pinned
+    // Question: `question` is resolved at the Session's configuration version, so
+    // the statement and Materials the examinee was shown are the ones the
+    // classifier receives. Only the typed Turn is judged, never its documents.
+    const taskScope = screeningPolicy.detectOffTask
+      ? deriveTaskScope(question.statement, question.materials, question.materialAssets)
+      : undefined;
     screeningRun = await screenTurnContent({
       policy: screeningPolicy,
       harnessModelId: material?.harness.model.id ?? "",
@@ -1227,6 +1234,7 @@ export async function submitTurn(
         text: input.examineeInput ?? "",
         documents: screeningDocumentsFor(turnInputPlan),
       },
+      ...(taskScope !== undefined ? { task: taskScope } : {}),
     });
     screeningUsage = screeningRun.usage.map((entry) => ({
       activity: "screening" as const,

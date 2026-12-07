@@ -26,7 +26,7 @@ import type { EgressCallRecord, EgressFetchRequest, EgressFetchResponse, EgressP
 import { EgressError } from "../egress/types";
 import type { EgressPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../types";
 import { deterministicScreening } from "./rules";
-import { resolveScreeningModelId } from "./classifier";
+import { classifierCategoriesForTask, resolveScreeningModelId } from "./classifier";
 import { resolveEgressModelId, type RelevanceClassifier } from "./relevance";
 import type { ScreeningClassifier, ScreeningRun, ScreeningVerdict } from "./types";
 
@@ -228,7 +228,9 @@ export function createGuardedEgressPort(options: CreateGuardedEgressPortOptions)
       throw new EgressError("egress_untrusted_content_unavailable", args.unavailableRefusal);
     }
     pushUsage(result);
-    const above = result.categories
+    // Egress pages never carry the Question's task context, so an off-task
+    // category here is a stray classifier output and must never refuse a source.
+    const above = classifierCategoriesForTask(result.categories, false)
       .filter((entry) => entry.confidence >= screeningPolicy.threshold)
       .sort((left, right) => right.confidence - left.confidence);
     if (above.length === 0) return;

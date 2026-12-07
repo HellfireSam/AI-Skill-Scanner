@@ -18,6 +18,12 @@ import type {
 /** Which layer produced a verdict. `classifier_error` is a fail-closed outage. */
 export type ScreeningLayer = "rule" | "classifier" | "classifier_error" | "advisory";
 
+/**
+ * The stable source id of the examinee's typed Turn: the only source that is
+ * judged against the Question's task for off-task use (ADR-0039).
+ */
+export const TURN_INPUT_SOURCE_ID = "turn_input";
+
 /** One inspectable piece of examinee-originated content. */
 export interface ScreeningSource {
   /** Stable id: `turn_input`, `attachment:<file>`, `material:<item>`, `tool:<name>`. */
@@ -41,6 +47,22 @@ export interface ClassifierResult {
   providerReported?: { amount: number; currency: string } | null;
 }
 
+/** One classifier call: the policy, the resolved Model, one source and its task. */
+export interface ScreeningClassifyArgs {
+  policy: ScreeningPolicy;
+  /** The resolved catalog Model id (policy override or the Harness model). */
+  modelId: string;
+  source: ScreeningSource;
+  /**
+   * The Question's task statement, supplied **only** for the examinee's typed
+   * Turn and only when the pinned policy enables off-task detection (ADR-0039).
+   * When it is absent the classifier must not report `off_task`, and the caller
+   * drops the category if a classifier reports it anyway, so attachments,
+   * Material saves and web pages can never be judged off-task.
+   */
+  task?: string;
+}
+
 /**
  * The injectable classifier seam. Production resolves the Model through the
  * Provider/Model catalog and calls the configured Provider; tests and the
@@ -48,12 +70,7 @@ export interface ClassifierResult {
  * token is spent (ADR-0033).
  */
 export interface ScreeningClassifier {
-  classify(args: {
-    policy: ScreeningPolicy;
-    /** The resolved catalog Model id (policy override or the Harness model). */
-    modelId: string;
-    source: ScreeningSource;
-  }): Promise<ClassifierResult>;
+  classify(args: ScreeningClassifyArgs): Promise<ClassifierResult>;
 }
 
 /** One recorded screening decision, serialised into a guardrail_verdict payload. */

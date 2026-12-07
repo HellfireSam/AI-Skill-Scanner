@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring`, `test:questions` and `test:scoring-editor` pass unchanged. | Built; runs in CI |
+| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor` and `test:split-pane` pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
@@ -14,7 +14,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
-| **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence and the policy's hash exclusion. | **Built** — `test:screening` (#37, ADR-0033) |
+| **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only. | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
 | **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, ADR-0036); calibration pending |
 
@@ -24,6 +24,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 npm run test:scoring         # deterministic scoring-engine and score-explanation tests
 npm run test:questions       # question-input tests
 npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic
+npm run test:split-pane      # resizable pane clamp/pointer/keyboard/persistence logic
 ```
 
 These are pure-function tests. They do not catch a moved end-to-end behaviour; G2 does.
@@ -774,8 +775,13 @@ screening-only save leaves an in-flight Session on its pinned policy; Material
 Items are screened on save with a refusal on a block or outage; Tool arguments are
 screened before the shipped Tool loop executes them; Agent output records an
 advisory warning only and never blocks; duplicate/padding detection is advisory at
-finish and recorded in evidence; the HTTP boundary returns 423; and a G3
-projection rebuild keeps the frozen screening evidence. The suite also joins
+finish and recorded in evidence; the opt-in off-task category (ADR-0039) is
+judged only for the typed Turn and only when the pinned policy enables it — the
+engine passes the pinned task statement, another seam's stray `off_task` is
+ignored, an off-task hit blocks or warns by the same threshold/action and is
+recorded with its category, and an in-flight Session keeps its pinned opt-in;
+the HTTP boundary returns 423; and a G3 projection rebuild keeps the frozen
+screening evidence. The suite also joins
 the G4 route contract (the blocked Turn is part of the machine-readable error
 contract).
 
@@ -1031,7 +1037,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 **Quality** — against a Postgres 16 service container:
 
 ```
-npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions → G1 test:scoring-editor
+npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions → G1 test:scoring-editor → G1 test:split-pane
       → G2 test:parity → test:config → test:provider → test:extraction
       → test:materials → test:files → test:tools → G8 test:skills → test:egress → G9 test:screening
       → test:cost → G5 test:acceptance-fixtures

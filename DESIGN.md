@@ -314,7 +314,9 @@ Archived marker wherever it appears.
   readiness reason, model and certificate state appear once each; provenance and history live in one
   **Configuration provenance** disclosure. Permanent education prose is helper copy; warnings are
   reserved for actions that need one; destructive actions stay in the archive/delete zone; action errors
-  stay beside their action.
+  stay beside their action. The **Screening** section carries the opt-in to judge off-task use of the
+  Agent, and shows the derived task statement the classifier judges against read-only, so "on-task" is
+  inspectable rather than hidden.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
@@ -364,7 +366,10 @@ The Examinee View is what an employee takes and what an admin previews: identica
 disclosure for the admin.
 
 **Single-Turn runners** (Multiple Choice, Open-Ended) keep the page shell: a serif question title and
-ledge, the Statement/Materials, one response surface, a countdown, and the result view. The result view
+ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
+Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
+vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
+restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. The result view
 shows the weighted total and band, the dimension scores as a labelled flat strip, the answer key or the
 same explanatory field sections the Evidence Plate's Scoring section uses (measurement, formatted score
 and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
@@ -375,10 +380,11 @@ has no app chrome:
 - **Session header**: 2px orange rule, back link, question title (serif) + one harness/model line, the one
   Preview disclosure, time remaining, recorded Turn count, a keyboard-operable **Session details** popover
   (model, harness, Turn and Session token caps, config hash, started) and Exit.
-- **Case-file rail** (336px, grey): the Question brief with the desired-answer disclosure; Materials with
-  download and forward-into-a-Turn; the Submission editor with revision autosave, replace/remove, the
-  finish rule and a read-only state once finished. On narrow screens the rail becomes a full-screen
-  dialog sheet opened from **Brief** and closed from inside.
+- **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
+  the keyboard; double-click restores the default): the Question brief with the desired-answer disclosure;
+  Materials with download and forward-into-a-Turn; the Submission editor with revision autosave,
+  replace/remove, the finish rule and a read-only state once finished. On narrow screens the rail becomes
+  a full-screen dialog sheet opened from **Brief** and closed from inside.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
   their files/Materials inside, `You · Turn n` metadata and an edit icon. Agent replies carry a 28px
   outlined agent mark, token/latency metadata, copy and capability-gated regenerate icon actions, the
@@ -413,6 +419,9 @@ fabricated score.
 - Every control has a visible focus ring; menus, disclosures and sheets are keyboard operable; the session
   sheet exposes dialog semantics and moves focus to its close control; messages announce politely
   (`aria-live`), and state is never carried by colour alone (the word accompanies the marker).
+- Both resizable pane dividers are `separator` controls: focusable, Arrow keys step the size, Home/End reach
+  the bounds, the current width is announced and storage restores it; a double-click resets the default.
+  Their bounds keep both panes usable, and the divider is absent where the panes stack.
 - `prefers-reduced-motion` is honoured globally.
 - No page scrolls horizontally. Tables stack into labelled rows on narrow screens; the chat rail becomes a
   sheet; long markdown tables scroll within their own message.

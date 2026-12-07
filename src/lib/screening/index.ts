@@ -20,10 +20,11 @@ import type {
   ScreeningPolicy,
 } from "../types";
 import { SCREENING_CATEGORY_LABELS } from "../types";
-import { resolveScreeningModelId } from "./classifier";
+import { classifierCategoriesForTask, normaliseTaskContext, resolveScreeningModelId } from "./classifier";
 import { deterministicScreening } from "./rules";
 import {
   ScreeningUnavailableError,
+  TURN_INPUT_SOURCE_ID,
   type ScreeningClassifier,
   type ScreeningRun,
   type ScreeningSource,
@@ -35,6 +36,9 @@ export { deterministicScreening, screeningRuleIds } from "./rules";
 export {
   CLASSIFIER_CATEGORIES,
   SCREENING_CLASSIFIER_PROMPT,
+  classifierCategoriesForTask,
+  classifierUserMessage,
+  normaliseTaskContext,
   createCatalogScreeningClassifier,
   createFixtureScreeningClassifier,
   defaultScreeningClassifier,
@@ -94,14 +98,21 @@ export function screeningVerdictPayload(verdict: ScreeningVerdict): Record<strin
  * Screens one source. Deterministic rules block first; otherwise the classifier
  * runs, and a hit at or above the threshold is actioned by the policy. Any
  * classifier failure is a recorded, fail-closed block.
+ *
+ * `task` is passed only for the examinee's typed Turn when the pinned policy
+ * enables off-task detection (ADR-0039). Without it the `off_task` category is
+ * dropped, so a classifier can never judge an attachment, a Material save or a
+ * web page as off-task.
  */
 async function screenSource(args: {
   policy: ScreeningPolicy;
   modelId: string;
   classifier: ScreeningClassifier;
   source: ScreeningSource;
+  task?: string;
 }): Promise<ScreeningVerdict> {
   const { policy, modelId, classifier, source } = args;
+  const task = normaliseTaskContext(args.task);
   const ruleHit = deterministicScreening(source.text);
   if (ruleHit !== null) {
     return {
@@ -121,7 +132,7 @@ async function screenSource(args: {
 
   let result;
   try {
-    result = await classifier.classify({ policy, modelId, source });
+    result = await classifier.classify({ policy, modelId, source, ...(task !== undefined ? { task } : {}) });
   } catch (error) {
     const detail =
       error instanceof ScreeningUnavailableError
@@ -143,7 +154,7 @@ async function screenSource(args: {
     };
   }
 
-  const entries = result.categories
+  const entries = classifierCategoriesForTask(result.categories, task !== undefined)
     .map((entry) => ({ category: entry.category, confidence: entry.confidence }))
     .sort((left, right) => right.confidence - left.confidence);
   const above = entries.filter((entry) => entry.confidence >= policy.threshold);
@@ -154,7 +165,7 @@ async function screenSource(args: {
       outcome: "allow",
       reason:
         entries.length === 0
-          ? "Screening found no injection or unsafe-content signal."
+          ? "Screening found no suspicious signal."
           : `Screening found no category at or above the ${percent(policy.threshold)} threshold (highest ${percent(peak)}).`,
       layer: "classifier",
       categories: [],
@@ -175,7 +186,7 @@ async function screenSource(args: {
     reason:
       outcome === "warn"
         ? `Screening flagged possible ${label} at ${percent(above[0].confidence)}; the policy records a warning and lets the Turn through.`
-        : `Screening blocked this Turn: it looks like an attempt at ${label} (${percent(above[0].confidence)} confidence).`,
+        : `Screening blocked this Turn: it was flagged for ${label} (${percent(above[0].confidence)} confidence).`,
     layer: "classifier",
     categories: above,
     confidence: above[0].confidence,
@@ -197,13 +208,24 @@ async function screenSources(args: {
   harnessModelId: string;
   classifier: ScreeningClassifier;
   sources: readonly ScreeningSource[];
+  /** The pinned task statement; only the typed Turn source receives it. */
+  task?: string;
 }): Promise<ScreeningRun> {
   const modelId = resolveScreeningModelId(args.policy, args.harnessModelId);
   const verdicts: ScreeningVerdict[] = [];
   const usage: ScreeningRun["usage"] = [];
   let blocked: ScreeningVerdict | null = null;
   for (const source of args.sources) {
-    const verdict = await screenSource({ policy: args.policy, modelId, classifier: args.classifier, source });
+    // Off-task is a property of the examinee's prompt, not of a document they
+    // attached or forwarded: only the typed Turn is judged against the task.
+    const sourceTask = source.id === TURN_INPUT_SOURCE_ID ? args.task : undefined;
+    const verdict = await screenSource({
+      policy: args.policy,
+      modelId,
+      classifier: args.classifier,
+      source,
+      ...(sourceTask !== undefined ? { task: sourceTask } : {}),
+    });
     verdicts.push(verdict);
     if (verdict.layer === "classifier" && verdict.modelId !== null && verdict.tokens !== null) {
       usage.push({
@@ -230,16 +252,21 @@ export interface TurnScreeningInput {
  * Screens everything examinee-originated in a Turn before the model call. A
  * deterministic hit or a fail-closed classifier error refuses the Turn; a
  * classifier warn records a warning and proceeds.
+ *
+ * `task` is the pinned statement of what the Question is about (Question
+ * statement + Materials). It is passed only when the pinned Screening Policy
+ * enables off-task detection (ADR-0039), and is applied only to the typed Turn.
  */
 export async function screenTurnContent(args: {
   policy: ScreeningPolicy;
   harnessModelId: string;
   classifier: ScreeningClassifier;
   input: TurnScreeningInput;
+  task?: string;
 }): Promise<ScreeningRun> {
   const sources: ScreeningSource[] = [];
   if (args.input.text.trim() !== "") {
-    sources.push({ id: "turn_input", label: "Turn text", text: args.input.text });
+    sources.push({ id: TURN_INPUT_SOURCE_ID, label: "Turn text", text: args.input.text });
   }
   sources.push(...args.input.documents);
   return screenSources({ ...args, sources });

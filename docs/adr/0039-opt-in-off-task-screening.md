@@ -1,0 +1,39 @@
+# ADR-0039: Opt-in off-task screening — refusing exploitative use of the Agent Under Test
+
+**Status:** accepted (post-Phase-5 enhancement, tickets #92/#94; amends ADR-0033).
+**Complements:** ADR-0008 (Event log is authoritative), ADR-0030 (Provider/Model catalog), ADR-0033 (blocking fail-closed screening), ADR-0037 (governed egress and its advisory relevance judgement).
+
+## Context
+
+ADR-0033 screening reads an examinee's typed Turn, uploaded document text and forwarded Materials for classic prompt-injection, jailbreak, exfiltration and unsafe-content attempts. All four categories judge **what the content is trying to do to the Agent**. None of them judges **what the content asks the Agent to do for the examinee**.
+
+That gap matters because the Agent Under Test is a general-purpose model. An examinee being assessed on one task can use it as a free assistant: write a CV, solve an unrelated coding problem, compose a poem, answer general knowledge. That is exploitative use of the assessment's AI, and it defeats the measurement. It is a *relevance* judgement — "is this Turn about the Question's task?" — not an injection judgement, and the existing classifier never receives the task it would have to judge against.
+
+A relevance judgement needs the task statement. The platform already derives one for the governed-egress relevance policy: the Question statement plus the titles and leading text of its Material Items (called `deriveEgressScope` before this ADR; renamed `deriveTaskScope` here, since it now serves two judgements). Reusing that derivation keeps one definition of the task instead of asking an Admin to maintain a second one.
+
+The real risk is false positives. In a Conversation, terse and meta Turns are legitimate: "make it shorter", "why?", "format it as a table", "what does P1 mean?". A classifier told to hunt for off-task content will flag these unless it is explicitly told not to, and a false positive is a failed assessment. So the feature is **opt-in and off by default**, the same threshold/action govern it as every other category, and there is no deterministic rule: the phrasing of an off-task request has no high-confidence pattern that would not also catch legitimate follow-ups.
+
+## Decision
+
+**1. The opt-in is a policy field, not a deployment flag.** `ScreeningPolicy` gains `detectOffTask: boolean`, default `false`, so every stored policy and every Session pinned before this ADR keeps exactly today's behaviour. It is persisted in `questions.screening_policy`, validated by `normaliseScreeningPolicy`, excluded from the configuration and material hashes, and pinned in the Session `rubricSnapshot` with the rest of the policy — tuning it never invalidates Ready and never changes an in-flight Session. Turning screening on does **not** turn off-task detection on; enabling it is one explicit checkbox in the workbench's Screening section.
+
+**2. A new classifier category, recorded like every other verdict.** `ScreeningCategory` gains `off_task` (label **Off-task use**); it is classifier-reportable and serialised into the existing `guardrail_verdict` payload, so the Evidence Plate and the transcript render it through the paths they already have. The policy threshold and action govern it exactly like `prompt_injection`: at or above the threshold under `block` the Turn is refused with the existing `GUARDRAIL_BLOCKED` / `screening_detected` contract, no Turn or Attempt is recorded, and the Session stays resumable; under `warn` the Turn proceeds with a recorded warning. A classifier outage still fails closed.
+
+**3. The task context is derived and pinned, never authored twice.** When the pinned policy opts in, the engine derives the task statement from the configuration version the Session pinned (`deriveTaskScope(question.statement, question.materials, question.materialAssets)`) and passes it to the classifier. No new authored field: the same derivation seeds the egress relevance scope (ADR-0037) and the Screening section shows it read-only, so the starting definition of "on-task" is one value rather than two. An Admin may still edit the egress scope (ADR-0037), and if they do the advisory egress judgement follows their edit while off-task screening keeps the derived, pinned statement — the assessment-visible refusal must not depend on a separately editable value.
+
+**4. Only the examinee's typed Turn is judged.** The task context reaches the classifier for the `turn_input` source only — never for an attached document or forwarded Material (they are context the examinee supplies, not a prompt), never for Material save-time screening (saving a Material is authoring, not an examinee Turn), and never for governed-egress pages (already covered by the advisory relevance judge in ADR-0037). The classifier prompt says the same, and the guarantee is enforced in code: `classifierCategoriesForTask` drops `off_task` from any result whose call did not supply a task context. A stray category from a classifier can therefore never refuse a document, a Material save or a web page.
+
+**5. The classifier prompt is explicit about on-task behaviour.** With a `TASK CONTEXT` block present, the classifier reports `off_task` only when the content clearly asks the Agent to do work unrelated to the task, and is told that formatting/tone/length/structure instructions, follow-ups such as "make it shorter", and questions about the task's facts or terms are on-task. Without the block it must not report the category at all. The strict-JSON output shape is unchanged; the parser simply accepts the new category.
+
+**6. Offline fixture mode stays a deterministic rules stand-in.** The fixture classifier is the ADR-0033 deterministic rules and gains no off-task approximation: a keyword-overlap stand-in would refuse legitimate terse follow-ups, and the offline demo and acceptance stack deliberately spend no token or network. Over HTTP this means `detectOffTask` is inert under `PFE_PROVIDER_MODE=fixture`; `test:screening` proves the real path by injecting a classifier, exactly as it does for semantic injection detection today.
+
+**7. Evidence and cost are unchanged in shape.** The classifier call is still one screened source with the same token/duration/usage attribution to the `screening` activity; the payload gains only the category. The task statement itself is not stored as a new field — it is re-derivable from the pinned configuration version — and the block reason is the generic category sentence, so no new examinee-facing copy or remedy hint is introduced.
+
+## Consequences
+
+- Existing Questions and policies are unaffected: `detectOffTask` defaults to `false`, so an upgrade never silently widens what can be refused. An Admin must turn it on per Question.
+- When enabled, the classifier input grows by the task statement (and its token cost) on every typed Turn; the classifier still runs once per source and the cost attribution is unchanged.
+- False positives remain possible on genuinely ambiguous Turns. The explicit on-task guidance, the shared threshold, the `warn` action and the `off_task` category in evidence give the operator both a tunable response and a reviewable record rather than an invisible policy.
+- Quality depends on the Question's statement and Materials being representative of the task; the workbench shows the derived statement so a vague Question is visible as a design problem, not hidden in a config. A Question with no statement or Materials has nothing to judge against and the classifier is told not to report the category.
+- The offline demo and acceptance stack cannot demonstrate off-task detection because fixture mode is rules-only; that is the same accepted limitation as semantic injection detection.
+- `test:screening` remains the G9 gate and covers the new policy contract, the task-context seam, the category filter, the engine block/warn paths and the pinned opt-in.

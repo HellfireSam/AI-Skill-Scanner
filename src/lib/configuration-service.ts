@@ -36,7 +36,7 @@ import {
   screenMaterialItems,
   type ScreeningClassifier,
 } from "./screening";
-import { deriveEgressScope } from "./question-configuration";
+import { deriveTaskScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
 import { DEFAULT_EGRESS_POLICY } from "./types";
 import type {
@@ -216,7 +216,7 @@ export async function saveQuestionConfiguration(
       ...configuration,
       egress: {
         ...configuration.egress,
-        scope: deriveEgressScope(input.shell.statement ?? existing.statement, configuration.materials, assets),
+        scope: deriveTaskScope(input.shell.statement ?? existing.statement, configuration.materials, assets),
       },
     };
   }
@@ -407,8 +407,12 @@ export interface ConfigurationWorkbench {
     skillExecutionEnabled: boolean;
     /** The read-only catalog Models the screening and egress classifiers may select. */
     classifierModels: string[];
-    /** The derived starting statement of the task's source material (#54). */
-    egressDefaultScope: string;
+    /**
+     * The derived statement of what the Question is about (statement + Materials).
+     * It seeds the egress relevance scope (#54) and is the pinned task context of
+     * off-task screening (ADR-0039); it is never authored as a second value.
+     */
+    taskScope: string;
     desiredAnswer: string;
     timeLimitSeconds: number;
     nRuns: number;
@@ -482,7 +486,7 @@ export async function buildConfigurationWorkbench(
       availableSkills: listSkills(),
       skillExecutionEnabled: isSkillExecutionEnabled(),
       classifierModels: resolveProviderCatalog().models.map((model) => model.id),
-      egressDefaultScope: deriveEgressScope(
+      taskScope: deriveTaskScope(
         question.statement,
         question.configuration?.materials ?? [],
         question.materialAssets,

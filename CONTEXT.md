@@ -204,16 +204,20 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection and prompt-injection screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; duplicate and padding detection is advisory only (ADR-0033).
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, prompt-injection screening and opt-in off-task screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; duplicate and padding detection is advisory only (ADR-0033). Off-task screening is per-Question opt-in: the classifier judges whether the examinee's typed Turn is unrelated to the Question's task and records the `off_task` category, which the same block/warn action and threshold govern (ADR-0039).
 _Avoid_: filter, moderation
 
 **Screening Policy**:
-The per-Question choice of whether examinee-originated content is screened, whether a classifier hit blocks or warns, the classifier confidence threshold, and the optional catalog Screening Model. It is stored in the configuration document's shape but resolved from the Question row and deliberately excluded from the configuration and material hashes, like the Attempt Policy; a Session snapshots it at start. Screening is opt-in per Question (ADR-0033).
+The per-Question choice of whether examinee-originated content is screened, whether a classifier hit blocks or warns, the classifier confidence threshold, the optional catalog Screening Model, and whether off-task use of the Agent is also judged. It is stored in the configuration document's shape but resolved from the Question row and deliberately excluded from the configuration and material hashes, like the Attempt Policy; a Session snapshots it at start. Screening is opt-in per Question (ADR-0033); off-task detection is a second, separately opted-in widening of the same classifier (ADR-0039).
 _Avoid_: moderation settings, content filter
 
 **Screening Verdict**:
 The recorded `guardrail_verdict` for one screened source: outcome, the deterministic rule or classifier layer, categories and confidence, the catalog Model and the classifier's token usage. A `classifier_error` verdict is a fail-closed block marked unavailable, distinct from a detection.
 _Avoid_: flag, score
+
+**Task Scope**:
+The derived statement of what a Question is about — its statement plus the titles and leading text of its Material Items — used as the starting scope of the egress relevance policy and as the pinned task context of off-task screening. It is derived from the configuration version a Session pins, so an edit cannot change the judgement of an in-flight Session; an Admin can edit the egress copy but never authors a second one for screening (ADR-0039).
+_Avoid_: prompt scope, context window
 
 **Rate limit**:
 The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, Submission revisions, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.

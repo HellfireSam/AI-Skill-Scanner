@@ -81,6 +81,11 @@ jobs:
       - name: Scoring editor logic tests
         run: npm run test:scoring-editor
 
+      # Resizable question panes: the clamp/pointer/keyboard/persistence maths the
+      # single-turn Materials split and the Conversation rail share.
+      - name: Split-pane logic tests
+        run: npm run test:split-pane
+
       # G2: the frozen legacy oracle must reproduce offline (no DB, key or Python).
       - name: G2 parity oracle
         run: npm run test:parity

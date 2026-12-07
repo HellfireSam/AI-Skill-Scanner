@@ -1855,7 +1855,7 @@ async function databaseTests(): Promise<void> {
             seeded.configuration,
             ["web-research"],
             { enabled: false, scope: "", threshold: 0.7, modelId: null },
-            { enabled: true, action: "block", threshold: 0.7, modelId: null },
+            { enabled: true, action: "block", threshold: 0.7, modelId: null, detectOffTask: false },
           ),
         },
         { actor: { userId: null, name: "operator" } },

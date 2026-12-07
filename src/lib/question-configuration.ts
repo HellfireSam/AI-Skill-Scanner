@@ -336,7 +336,14 @@ export function normaliseScreeningPolicy(raw: unknown, type: QuestionType): Scre
     if (typeof raw.modelId !== "string") throw new Error("Screening Model id must be a string.");
     modelId = raw.modelId.trim() === "" ? null : raw.modelId.trim();
   }
-  return { enabled, action: action as ScreeningPolicy["action"], threshold, modelId };
+  // Off-task detection is an explicit opt-in (ADR-0039): a stored policy that
+  // predates it resolves to off, so an upgrade never widens what is refused.
+  const detectOffTask = booleanValue(
+    raw.detectOffTask,
+    "Screening off-task detection",
+    DEFAULT_SCREENING_POLICY.detectOffTask,
+  );
+  return { enabled, action: action as ScreeningPolicy["action"], threshold, modelId, detectOffTask };
 }
 
 /**
@@ -370,12 +377,13 @@ export function normaliseEgressPolicy(raw: unknown, type: QuestionType): EgressP
 }
 
 /**
- * Derives the starting statement of a Question's source material for the egress
- * relevance policy (#54): the Question statement plus the titles and leading text
- * of every Material Item. The Admin edits the derived text in the workbench, so
- * this is a starting point, never a hidden runtime value.
+ * Derives the statement of what a Question is about: the Question statement plus
+ * the titles and leading text of every Material Item. It seeds the egress
+ * relevance scope (#54), which the Admin may edit, and is the pinned task context
+ * of off-task screening (ADR-0039), which is always derived and never authored
+ * separately so the refusal cannot depend on an editable value.
  */
-export function deriveEgressScope(
+export function deriveTaskScope(
   statement: string,
   materials: readonly MaterialItem[],
   assets: readonly QuestionAssetRecord[] = [],

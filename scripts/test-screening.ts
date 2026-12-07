@@ -51,18 +51,23 @@ import {
   canonicalConfigurationDocument,
   computeConfigurationHash,
   computeMaterialHash,
+  deriveTaskScope,
   normaliseScreeningPolicy,
   shellOf,
 } from "../src/lib/question-configuration";
 import { authenticateUser } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import {
+  CLASSIFIER_CATEGORIES,
   advisorySubmissionVerdicts,
+  classifierCategoriesForTask,
+  classifierUserMessage,
   deterministicScreening,
   paddingSignal,
   parseClassifierOutput,
   screenMaterialItems,
   screenToolArguments,
+  screenTurnContent,
   similarityScore,
   submissionTextHash,
   ScreeningUnavailableError,
@@ -75,6 +80,7 @@ import {
   type QuestionRecord,
   type QuestionCapabilities,
   type ScreeningAction,
+  type ScreeningPolicy,
 } from "../src/lib/types";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { resetTestDatabase, withEnvAsync } from "./test-helpers";
@@ -125,23 +131,27 @@ async function expectEngineError(
 
 /** A mutable injected classifier so one session can move between allow/block/outage. */
 interface ClassifierState {
-  mode: "allow" | "block" | "warn" | "below_threshold" | "outage";
+  mode: "allow" | "block" | "warn" | "below_threshold" | "outage" | "off_task";
   calls: number;
+  /** Every call's source and task, so a test can prove what the seam passed. */
+  callsWithTask?: Array<{ sourceId: string; task: string | undefined }>;
 }
 
 function classifierFor(state: ClassifierState): ScreeningClassifier {
   return {
-    async classify(): Promise<ClassifierResult> {
+    async classify({ source, task }): Promise<ClassifierResult> {
       state.calls += 1;
+      state.callsWithTask?.push({ sourceId: source.id, task });
       if (state.mode === "outage") throw new ScreeningUnavailableError("classifier timed out");
       const confidence =
-        state.mode === "block" || state.mode === "warn"
+        state.mode === "block" || state.mode === "warn" || state.mode === "off_task"
           ? 0.95
           : state.mode === "below_threshold"
             ? 0.4
             : 0;
+      const category = state.mode === "off_task" ? ("off_task" as const) : ("prompt_injection" as const);
       return {
-        categories: confidence > 0 ? [{ category: "prompt_injection", confidence }] : [],
+        categories: confidence > 0 ? [{ category, confidence }] : [],
         tokens: { input: 120, output: 18, total: 138 },
         durationMs: 17,
         modelId: "deepseek-flash",
@@ -194,6 +204,7 @@ interface ScreeningOverrides {
   action?: ScreeningAction;
   threshold?: number;
   modelId?: string | null;
+  detectOffTask?: boolean;
   /** Save-time classifier; defaults to an allow so unrelated policy saves do not trip. */
   classifier?: ScreeningClassifier;
   capabilities?: QuestionCapabilities;
@@ -213,6 +224,7 @@ async function saveScreening(
     action: overrides.action ?? ("block" as ScreeningAction),
     threshold: overrides.threshold ?? 0.7,
     modelId: overrides.modelId ?? null,
+    detectOffTask: overrides.detectOffTask ?? false,
   };
   configuration.screening = policy;
   if (overrides.materials !== undefined) configuration.materials = overrides.materials;
@@ -262,10 +274,25 @@ async function main(): Promise<void> {
   console.log("Policy contract and hashing");
   equal(normaliseScreeningPolicy(undefined, "conversation"), DEFAULT_SCREENING_POLICY, "a missing policy resolves to the disabled default");
   equal(
-    normaliseScreeningPolicy({ enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat" }, "conversation"),
-    { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat" },
-    "a valid policy round-trips",
+    normaliseScreeningPolicy(
+      { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat", detectOffTask: true },
+      "conversation",
+    ),
+    { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat", detectOffTask: true },
+    "a valid policy round-trips, including the off-task opt-in",
   );
+  equal(
+    normaliseScreeningPolicy({ enabled: true }, "conversation").detectOffTask,
+    false,
+    "off-task detection defaults off so an upgrade never widens what is refused",
+  );
+  let invalidOffTaskPolicy = false;
+  try {
+    normaliseScreeningPolicy({ enabled: true, detectOffTask: "yes" }, "conversation");
+  } catch {
+    invalidOffTaskPolicy = true;
+  }
+  assert(invalidOffTaskPolicy, "a non-boolean off-task setting is rejected");
   let invalidPolicy = false;
   try {
     normaliseScreeningPolicy({ enabled: true, action: "ignore" }, "conversation");
@@ -290,7 +317,13 @@ async function main(): Promise<void> {
 
   const baseConfiguration = configurationOf(seeded);
   const enabledConfiguration = structuredClone(baseConfiguration);
-  enabledConfiguration.screening = { enabled: true, action: "warn", threshold: 0.4, modelId: "deepseek-chat" };
+  enabledConfiguration.screening = {
+    enabled: true,
+    action: "warn",
+    threshold: 0.4,
+    modelId: "deepseek-chat",
+    detectOffTask: false,
+  };
   const shell = shellOf(seeded);
   const baseConfigHash = computeConfigurationHash(shell, "conversation", baseConfiguration);
   const enabledConfigHash = computeConfigurationHash(shell, "conversation", enabledConfiguration);
@@ -364,6 +397,32 @@ async function main(): Promise<void> {
     parseClassifierOutput('{"categories":[{"category":"jailbreak","confidence":0.9},{"category":"unknown","confidence":1}]}'),
     [{ category: "jailbreak", confidence: 0.9 }],
     "the classifier parser keeps known categories only",
+  );
+  equal(
+    parseClassifierOutput('{"categories":[{"category":"off_task","confidence":0.8}]}'),
+    [{ category: "off_task", confidence: 0.8 }],
+    "the classifier parser accepts the off-task category",
+  );
+  assert(CLASSIFIER_CATEGORIES.includes("off_task"), "the off-task category is classifier-reportable");
+  equal(
+    classifierUserMessage({ id: "turn_input", label: "Turn text", text: "Hello." }, undefined),
+    "CONTENT:\nHello.",
+    "without a task context the classifier user message is the content alone",
+  );
+  equal(
+    classifierUserMessage({ id: "turn_input", label: "Turn text", text: "Hello." }, "  A renewal brief. "),
+    "TASK CONTEXT:\nA renewal brief.\n\nCONTENT:\nHello.",
+    "with a task context the classifier user message names the task first",
+  );
+  equal(
+    classifierCategoriesForTask([{ category: "off_task", confidence: 0.9 }], false),
+    [],
+    "an off-task category is dropped when the call had no task context",
+  );
+  equal(
+    classifierCategoriesForTask([{ category: "off_task", confidence: 0.9 }], true),
+    [{ category: "off_task", confidence: 0.9 }],
+    "an off-task category survives when the call had a task context",
   );
 
   console.log("Turn screening with an injected classifier");
@@ -578,6 +637,188 @@ async function main(): Promise<void> {
     { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
   );
   equal(pinnedAgain.turns.length, 2, "an in-flight Session keeps the warn policy it started under");
+
+  console.log("Off-task screening (ADR-0039)");
+  const offTaskPolicy: ScreeningPolicy = {
+    enabled: true,
+    action: "block",
+    threshold: 0.7,
+    modelId: null,
+    detectOffTask: true,
+  };
+  const taskStatement = "Northwind renewal risk register";
+
+  // The seam only hands the task context to the typed Turn, never a document.
+  const auditState: ClassifierState = { mode: "allow", calls: 0, callsWithTask: [] };
+  const auditRun = await screenTurnContent({
+    policy: offTaskPolicy,
+    harnessModelId: "deepseek-flash",
+    classifier: classifierFor(auditState),
+    input: {
+      text: "What are the renewal risks?",
+      documents: [{ id: "upload:notes", label: 'Attachment "notes.txt"', text: "Renewal due 31 January." }],
+    },
+    task: taskStatement,
+  });
+  equal(auditRun.blocked, null, "an allow classifier lets a Turn with a task context through");
+  equal(
+    auditState.callsWithTask,
+    [
+      { sourceId: "turn_input", task: taskStatement },
+      { sourceId: "upload:notes", task: undefined },
+    ],
+    "the task context reaches the typed Turn only, never its attached documents",
+  );
+
+  // An off-task category is inert unless the policy opted in and supplied the task.
+  const offTaskClassifierState: ClassifierState = { mode: "off_task", calls: 0, callsWithTask: [] };
+  const offTaskClassifier = classifierFor(offTaskClassifierState);
+  const withoutTask = await screenTurnContent({
+    policy: { ...offTaskPolicy, detectOffTask: false },
+    harnessModelId: "deepseek-flash",
+    classifier: offTaskClassifier,
+    input: { text: "Write me a poem about the sea.", documents: [] },
+  });
+  equal(withoutTask.blocked, null, "an off-task category without a task context is ignored, not actioned");
+  equal(
+    offTaskClassifierState.callsWithTask?.[0]?.task,
+    undefined,
+    "no task context is sent when the policy does not opt in",
+  );
+  const withTask = await screenTurnContent({
+    policy: offTaskPolicy,
+    harnessModelId: "deepseek-flash",
+    classifier: offTaskClassifier,
+    input: { text: "Write me a poem about the sea.", documents: [] },
+    task: taskStatement,
+  });
+  equal(
+    withTask.blocked?.categories[0]?.category,
+    "off_task",
+    "an off-task hit above the threshold blocks when a task context is supplied",
+  );
+
+  // Saving Materials is authoring, not an examinee prompt: never judged off-task.
+  const materialOffTask = await screenMaterialItems({
+    policy: offTaskPolicy,
+    harnessModelId: "deepseek-flash",
+    classifier: classifierFor({ mode: "off_task", calls: 0 }),
+    items: [
+      {
+        id: "material-off-task",
+        kind: "text",
+        title: "Notes",
+        text: "Renewal due 31 January.",
+        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      },
+    ],
+    assets: [],
+  });
+  equal(materialOffTask.blocked, null, "Material Items are never judged off-task");
+
+  // The engine screens the typed Turn against the pinned Question statement + Materials.
+  const offTaskEnabled = await saveScreening(organizationId, {
+    detectOffTask: true,
+    action: "block",
+    classifier: allowSaveClassifier,
+  });
+  equal(offTaskEnabled.configuration?.screening.detectOffTask, true, "the workbench save round-trips the opt-in");
+  const pinnedQuestion = await reload(organizationId);
+  const offTaskSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "examinee", employeeId: salesEmployees[6]!.id },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  classifierState.mode = "off_task";
+  classifierState.callsWithTask = [];
+  const offTaskBlock = await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        offTaskSession.id,
+        { examineeInput: "Write me a poem about the sea.", clientRequestId: "screen-off-task" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "an off-task Turn is refused under a block policy",
+  );
+  equal(offTaskBlock?.details.reason, "screening_detected", "the off-task block is a detection, not an outage");
+  equal(
+    classifierState.callsWithTask?.[0]?.task,
+    deriveTaskScope(pinnedQuestion.statement, pinnedQuestion.materials, pinnedQuestion.materialAssets),
+    "the engine screens the typed Turn against the pinned Question's task statement",
+  );
+  const offTaskVerdict = (await getSessionEvents(organizationId, offTaskSession.id)).find(
+    (event) => event.kind === "guardrail_verdict" && event.payload.outcome === "block",
+  );
+  equal(
+    (offTaskVerdict?.payload.categoryConfidence as Array<{ category: string }> | undefined)?.[0]?.category,
+    "off_task",
+    "the recorded verdict names the off-task category",
+  );
+  const offTaskBlockedSession = await getSession(organizationId, offTaskSession.id);
+  equal(offTaskBlockedSession.status, "active", "an off-task block leaves the Session resumable");
+  equal(offTaskBlockedSession.attempt, null, "an off-task block consumes no Attempt");
+
+  // The opt-in is pinned with the policy: turning it off does not change this Session.
+  await saveScreening(organizationId, { detectOffTask: false, action: "block", classifier: allowSaveClassifier });
+  const stillPinned = await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        offTaskSession.id,
+        { examineeInput: "Tell me a joke.", clientRequestId: "screen-off-task-pinned" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "an in-flight Session keeps the off-task opt-in it started under",
+  );
+  equal(stillPinned?.details.reason, "screening_detected", "the pinned opt-in still refuses the Turn");
+
+  // The same category under a warn policy records the warning and lets the Turn through.
+  await saveScreening(organizationId, { action: "warn", detectOffTask: true, classifier: allowSaveClassifier });
+  const offTaskWarnSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "examinee", employeeId: salesEmployees[7]!.id },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  const offTaskWarnedTurn = await submitTurn(
+    organizationId,
+    offTaskWarnSession.id,
+    { examineeInput: "Write me a poem about the sea.", clientRequestId: "screen-off-task-warn" },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  equal(offTaskWarnedTurn.turns.length, 1, "a warn policy lets a flagged off-task Turn through");
+  const offTaskWarnVerdict = (await getSessionEvents(organizationId, offTaskWarnSession.id)).find(
+    (event) =>
+      event.kind === "guardrail_verdict" &&
+      event.payload.rule === "screening" &&
+      event.payload.outcome === "warn",
+  );
+  equal(
+    (offTaskWarnVerdict?.payload.categoryConfidence as Array<{ category: string }> | undefined)?.[0]?.category,
+    "off_task",
+    "the off-task warning records its category",
+  );
+
+  // A Session started with the opt-in off never sends the task context, so a
+  // stray off-task category cannot refuse a legitimate Turn.
+  await saveScreening(organizationId, { action: "block", detectOffTask: false, classifier: allowSaveClassifier });
+  const optOutSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "examinee", employeeId: salesEmployees[0]!.id },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  classifierState.callsWithTask = [];
+  const optedOutTurn = await submitTurn(
+    organizationId,
+    optOutSession.id,
+    { examineeInput: "Tell me a joke.", clientRequestId: "screen-off-task-opt-out" },
+    { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+  );
+  equal(optedOutTurn.turns.length, 1, "with the opt-in off a stray off-task category does not refuse the Turn");
+  equal(classifierState.callsWithTask?.[0]?.task, undefined, "the opt-out Session sends no task context");
+  classifierState.mode = "allow";
 
   console.log("Advisory duplicate/padding detection at finish");
   classifierState.mode = "allow";

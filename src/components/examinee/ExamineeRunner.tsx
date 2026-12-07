@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { EvaluationResult, QuestionType } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
+import { SplitPane, SplitterHandle, useResizableSplit } from "@/components/SplitPane";
 import { MaterialList } from "./MaterialList";
 import { Stamp } from "@/components/ui";
 
@@ -134,6 +135,19 @@ export function ExamineeRunner({
   const submittedRef = useRef(false);
   const stateRef = useRef({ prompt, selected, phase });
   stateRef.current = { prompt, selected, phase };
+  // The Materials | Response split is a reading preference: a fraction of the
+  // container so it scales with the viewport, restored per surface on reload.
+  // The default reproduces the designed 5/12 split.
+  const materialsSplit = useResizableSplit({
+    storageKey: "pfe.split.question-materials",
+    defaultValue: 5 / 12,
+    min: 0.25,
+    max: 0.65,
+    unit: "fraction",
+    step: 0.02,
+    label: "Materials panel width",
+    cssVariable: "--split-fraction",
+  });
 
   /** Reuses the resumed Session when the Employee View passed one, else starts a fresh one. */
   const openSession = useCallback(async (): Promise<number> => {
@@ -366,8 +380,8 @@ export function ExamineeRunner({
 
   return (
     <div className="space-y-6">
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <section className="panel min-w-0 xl:col-span-5" aria-labelledby="materials-title">
+      <SplitPane split={materialsSplit}>
+        <section className="panel min-w-0" aria-labelledby="materials-title">
           <div className="plate-head">
             <div>
               <h2 className="section-title" id="materials-title">
@@ -393,7 +407,9 @@ export function ExamineeRunner({
           </div>
         </section>
 
-        <section className="plate-focus min-w-0 xl:col-span-7" aria-labelledby="response-title">
+        <SplitterHandle split={materialsSplit} className="split-pane-handle" />
+
+        <section className="plate-focus min-w-0" aria-labelledby="response-title">
           <div className="plate-head !items-center">
             <div>
               <h2 className="section-title" id="response-title">
@@ -622,7 +638,7 @@ export function ExamineeRunner({
             </div>
           ) : null}
         </section>
-      </div>
+      </SplitPane>
 
       {phase === "result" && result ? <EvaluationResultView result={result} /> : null}
     </div>
