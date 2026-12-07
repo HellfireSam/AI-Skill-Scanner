@@ -40,7 +40,6 @@ import {
   rebuildSessionProjections,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import { buildConfigurationWorkbench, ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { getLatestValidation, getQuestionByKey, updateQuestion } from "../src/lib/repository";
@@ -825,7 +824,6 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   const after = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
   equal(after, before, "the G3 rebuild restores the Turn's Skill invocations from the Event log");
 
-  await updateSubmission(organizationId, session.id, { text: "Renewal brief submitted" });
   await finishSession(organizationId, session.id, {});
   const evidence = await getSessionEvidence(organizationId, session.id);
   equal(evidence.conversation?.turns[0]?.skillInvocations.length, 1, "the frozen evidence carries the invocation");
@@ -870,7 +868,6 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   await rebuildSessionProjections(organizationId, sampleSession.id);
   const sampleAfter = JSON.stringify(await getSessionProjectionSnapshot(organizationId, sampleSession.id));
   equal(sampleAfter, sampleBefore, "the G3 rebuild restores the sample package's invocation");
-  await updateSubmission(organizationId, sampleSession.id, { text: "Amounts summarised." });
   await finishSession(organizationId, sampleSession.id, {});
   const sampleEvidence = await getSessionEvidence(organizationId, sampleSession.id);
   equal(
@@ -952,7 +949,6 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   await rebuildSessionProjections(organizationId, networkRun.started.id);
   const networkAfter = JSON.stringify(await getSessionProjectionSnapshot(organizationId, networkRun.started.id));
   equal(networkAfter, networkBefore, "the G3 rebuild restores the networked invocations from the Event log");
-  await updateSubmission(organizationId, networkRun.started.id, { text: "Researched brief submitted." });
   await finishSession(organizationId, networkRun.started.id, {});
   const networkEvidence = await getSessionEvidence(organizationId, networkRun.started.id);
   equal(

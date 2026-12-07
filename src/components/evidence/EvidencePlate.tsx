@@ -6,8 +6,9 @@
  * own Attempt through the same route. It never offers an action and never prints
  * a score for an unscored Conversation Attempt: it prints what the engine froze —
  * provenance, the active transcript with per-Turn tokens/latency/model, tool
- * calls, Artifacts, guardrail verdicts and the Submission — or, for a scored
- * Question Type, the stored EvaluationResult with dimension and field evidence.
+ * calls, Artifacts, guardrail verdicts and the confirmed final response — or, for
+ * a scored Question Type, the stored EvaluationResult with dimension and field
+ * evidence.
  * Signed download URLs are passed in from the page so this component stays free
  * of server-only signing code.
  *
@@ -557,7 +558,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
       <div className="note note-danger">
         <span className="note-title">{ATTEMPT_STATUS_COPY.failed.label}</span>
         The judge did not produce a result{evidence.judgeError ? `: ${evidence.judgeError}` : "."} No score is
-        invented; the transcript, Submission and guardrails remain the stored evidence.
+        invented; the transcript, the confirmed final response and the guardrails remain the stored evidence.
       </div>
     );
   }
@@ -565,7 +566,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
     <div className="note">
       <span className="note-title">{ATTEMPT_STATUS_COPY.unscored.label}</span>
       {evidence.questionType === "conversation"
-        ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, Submission and guardrail verdicts remain its evidence."
+        ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, the confirmed final response and the guardrail verdicts remain its evidence."
         : "This Session has no stored EvaluationResult. The Event log retains the Session record."}
     </div>
   );
@@ -727,7 +728,11 @@ function ActivePathPlate({
   );
 }
 
-/** The Submission stored at finish, with its scanned Artifacts. */
+/**
+ * The Submission confirmed at finish (#143): the final Agent reply on the Active
+ * Path, with the files the Agent generated on that path. A historical Attempt
+ * keeps whatever Submission it stored; nothing is backfilled or recomputed.
+ */
 function SubmissionPlate({
   evidence,
   artifactUrls,
@@ -741,22 +746,25 @@ function SubmissionPlate({
     <section aria-label="Submission evidence">
       <div className="plate">
         <div className="plate-head">
-          <SectionHeading title="Declared deliverable" subtitle="The Submission stored at finish, with its scanned Artifacts." />
+          <SectionHeading
+            title="Confirmed final response"
+            subtitle="The last Agent reply on the Active Path, with the files the Agent generated on it."
+          />
         </div>
         <div className="plate-body">
           {submission && submission.text.trim().length > 0 ? (
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{submission.text}</p>
           ) : (
-            <p className="text-[12.5px] text-muted">No Submission text was stored.</p>
+            <p className="text-[12.5px] text-muted">No final reply was stored.</p>
           )}
           <div className="mt-3 border-t border-rule pt-3">
-            <span className="text-[13px] text-muted">Attachments</span>
+            <span className="text-[13px] text-muted">Generated files</span>
             <div className="mt-2">
               <ArtifactRows
                 evidence={evidence}
                 artifactIds={attachmentIds}
                 artifactUrls={artifactUrls}
-                emptyLabel="No files were attached to the Submission."
+                emptyLabel="No files were generated on the Active Path."
               />
             </div>
           </div>
@@ -776,13 +784,6 @@ function SubmissionPlate({
             </div>
           ) : null}
         </div>
-        {!submission ? (
-          <div className="plate-foot">
-            <p className="text-[13px] leading-relaxed text-faint">
-              A Conversation Attempt cannot exist without a declared Submission; a Session without one is not an Attempt.
-            </p>
-          </div>
-        ) : null}
       </div>
     </section>
   );
@@ -859,7 +860,7 @@ export function EvidencePlate({
               result={result}
               dimension="output"
               title="Deliverable fields"
-              lead="Scored from the declared Submission. Each field measures one requirement of the deliverable."
+              lead="Scored from the confirmed final response. Each field measures one requirement of the deliverable."
             />
             <FieldEvidenceForDimension
               result={result}

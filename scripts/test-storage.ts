@@ -45,7 +45,6 @@ import {
   recordArtifact,
   startSession,
   submitTurn,
-  updateSubmission,
   verifyEventChain,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
@@ -59,7 +58,6 @@ import { FileSystemObjectStorage } from "../src/lib/storage/filesystem";
 import { getObjectStorage, getObjectStorageConfig, resetObjectStorageForTests } from "../src/lib/storage";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { POST as uploadRoute, GET as listArtifactsRoute } from "../src/app/api/sessions/[id]/artifacts/route";
-import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
 import { POST as finishRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { GET as downloadRoute } from "../src/app/api/artifacts/[id]/download/route";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
@@ -613,7 +611,7 @@ async function main(): Promise<void> {
   const oversizeBody = await body<{ code: string }>(oversize);
   assert(oversize.status === 413 && oversizeBody.code === "ARTIFACT_TOO_LARGE", "HTTP: an oversize upload is rejected with a code");
 
-  console.log("Submission Artifacts and finish rule");
+  console.log("Submission Artifacts and the composed deliverable (#143)");
   const foreignEmployee = await createExaminee(
     organizationId,
     adminIdentity.userId,
@@ -627,32 +625,10 @@ async function main(): Promise<void> {
   });
   assert(foreignUpload.status === 403, "HTTP: a colleague cannot upload to another employee's Session");
 
-  const unknownArtifact = await submissionRoute(
-    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [999_999] }, "PUT"),
-    { params: Promise.resolve({ id: String(httpSessionId) }) },
-  );
-  assert(unknownArtifact.status === 422, "HTTP: attaching an unknown Artifact id is rejected");
-  const attach = await submissionRoute(
-    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [httpArtifact.id] }, "PUT"),
-    { params: Promise.resolve({ id: String(httpSessionId) }) },
-  );
-  const attachBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(attach);
-  assert(attach.status === 200 && attachBody.session.submission.artifactIds.includes(httpArtifact.id), "HTTP: a clean Artifact attaches to the Submission");
-  const detach = await submissionRoute(
-    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [] }, "PUT"),
-    { params: Promise.resolve({ id: String(httpSessionId) }) },
-  );
-  const detachBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(detach);
-  assert(detach.status === 200 && detachBody.session.submission.artifactIds.length === 0, "HTTP: an attached Artifact can be removed before finish");
-  const replace = await submissionRoute(
-    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "", artifactIds: [httpArtifact.id] }, "PUT"),
-    { params: Promise.resolve({ id: String(httpSessionId) }) },
-  );
-  const replaceBody = await body<{ ok: boolean; session: { submission: { artifactIds: number[] } } }>(replace);
-  assert(replace.status === 200 && replaceBody.session.submission.artifactIds.includes(httpArtifact.id), "HTTP: a removed Artifact can be attached again before finish");
-
-  // The HTTP session used the default (real) provider for its Turn; add one via
-  // the engine with the offline runner so the session has an active path.
+  // The manual Submission editor and its write route are retired (#143). An
+  // uploaded Session Artifact is stored evidence; it is never attached to the
+  // composed Submission, which is the final Agent reply plus the Artifacts the
+  // Agent generated on the Active Path.
   const httpSessionState = await getSession(organizationId, httpSessionId);
   assert(httpSessionState.status === "active", "the HTTP Session is still active after the uploads");
   await submitTurn(
@@ -665,16 +641,27 @@ async function main(): Promise<void> {
     params: Promise.resolve({ id: String(httpSessionId) }),
   });
   const finishBody = await body<{ ok: boolean; session: { status: string; attempt: { status: string } | null } }>(finishResponse);
-  // The seeded Conversation is instrumented (ADR-0036), so a file-only Submission
-  // finishes into a `scoring` Attempt awaiting the queued protocol v3 judge.
-  assert(finishResponse.status === 200 && finishBody.session.attempt?.status === "scoring", "HTTP: a file-only Submission satisfies the finish rule and stores a scoring Attempt");
+  // The seeded Conversation is instrumented (ADR-0036), so finishing with at least
+  // one Turn scores — and queues — a `scoring` Attempt with the composed Submission.
+  assert(
+    finishResponse.status === 200 && finishBody.session.attempt?.status === "scoring",
+    "HTTP: a Turn is all the finish rule needs and it stores a scoring Attempt",
+  );
   const evidenceProjection = await getSessionProjectionSnapshot(organizationId, httpSessionId);
   const evidence = JSON.parse(evidenceProjection.attempt?.evidenceJson ?? "null") as {
     artifactIds: number[];
-    submission: { artifactIds: number[] } | null;
+    submission: { text: string; artifactIds: number[] } | null;
   } | null;
-  assert(evidence?.submission?.artifactIds.includes(httpArtifact.id) === true, "the Attempt evidence keeps the Submission Artifacts");
-  assert(evidence?.artifactIds.includes(httpArtifact.id) === true, "the Attempt evidence records the Session artifacts");
+  equal(evidence?.submission?.text, "Replay reply.", "the Attempt Submission is the final Agent reply on the Active Path");
+  equal(evidence?.submission?.artifactIds, [], "an uploaded Session Artifact never joins the composed Submission");
+  assert(
+    evidence?.artifactIds.includes(httpArtifact.id) === true,
+    "the uploaded Artifact stays in Session evidence even though it is not the deliverable",
+  );
+  assert(
+    !(await getSessionEvents(organizationId, httpSessionId)).some((event) => event.kind === "submission_updated"),
+    "no submission_updated Event is written for a new Session",
+  );
 
   console.log("Count cap, content addressing across Sessions, G3");
   const capEmployee = salesEmployees[3];

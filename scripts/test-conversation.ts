@@ -12,10 +12,11 @@
  * - the engine enforces the Harness Profile Turn, session-token and output caps
  *   and records user-visible guardrail verdicts;
  * - Turn submission is idempotent per client request id;
- * - the Submission is editable until finish and a Conversation Attempt is only
- *   created with one; the finished Attempt is unscored and carries the frozen
- *   evidence contract (active path, per-Turn tokens and latency, Submission,
- *   guardrails, harness/config/model provenance);
+ * - the examinee declares nothing: the Submission is composed from the Active Path
+ *   at finish (the final Agent reply plus the generated Artifacts on that path),
+ *   so a Conversation Attempt exists after any finish with a Turn; the finished
+ *   Attempt carries the frozen evidence contract (active path, per-Turn tokens and
+ *   latency, composed Submission, guardrails, harness/config/model provenance);
  * - Preview Sessions persist and never become Attempts;
  * - the SSE endpoint streams Events with the Event sequence as the frame id and
  *   the Event kind as the type, and resumes after a given sequence number;
@@ -38,13 +39,13 @@ import {
   getSession,
   getSessionEvents,
   getSessionEventsAfter,
+  getSessionEvidence,
   getSessionProjectionSnapshot,
   interruptSessionTurn,
   rebuildSessionProjections,
   recordArtifact,
   startSession,
   submitTurn,
-  updateSubmission,
   verifyEventChain,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner, ConversationAgentRunnerArgs } from "../src/lib/engine";
@@ -52,7 +53,6 @@ import type { SessionEngineError } from "../src/lib/engine/types";
 import { SessionEngineError as EngineError } from "../src/lib/engine/types";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
-import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
 import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
 import { streamEndFrame } from "../src/lib/engine/sse";
@@ -79,7 +79,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { renderHarnessSystemPrompt } from "../src/lib/harness";
-import { buildDocument } from "../src/lib/tools/builders";
 import type { ConversationJudgeRequest } from "../src/lib/judge";
 import { requestKey } from "../src/lib/provider";
 import type { FixtureBundle } from "../src/lib/provider";
@@ -653,85 +652,44 @@ async function main(): Promise<void> {
     "the admin-authored Material Items are stored and read back for the Conversation",
   );
 
-  console.log("Submission and unscored Attempt");
-  await expectEngineError(
-    "SUBMISSION_REQUIRED",
-    () =>
-      finishSession(organizationId, started.id, {
-        clock: clock.clock,
-        judgeDispatcher: captureDispatcher,
-      }),
-    "finishing without a Submission is rejected",
-  );
-  clock.advance(20_000);
-  let submitted = await updateSubmission(
-    organizationId,
-    started.id,
-    { text: "Draft brief: the renewal is at risk before 31 January." },
-    { clock: clock.clock },
-  );
-  assert(submitted.submission?.text.startsWith("Draft brief") === true, "the Submission is recorded");
-  clock.advance(20_000);
-  console.log("A file Submission reaches the protocol v3 judge payload");
-  const workbook = buildDocument({
-    format: "xlsx",
-    filename: "q3_margin_bridge",
-    title: "Q3 margin bridge",
-    sheets: [
-      { name: "Bridge", headers: ["Line", "Points"], rows: [["Price", "-0.8"], ["Mix", "-1.1"]] },
-      { name: "Notes", headers: ["Note"], rows: [["One-off EMEA rebate accrued in Q2."]] },
-    ],
-  });
-  const workbookArtifact = await recordArtifact(
+  console.log("Composing the Submission at finish (#143)");
+  const finalReply = "Agent reply 4 to the account brief request.";
+  // The examinee declares nothing. A manual Submission attachment is retired, so
+  // an uploaded Session Artifact stays evidence but never joins the deliverable.
+  const manualArtifact = await recordArtifact(
     organizationId,
     started.id,
     {
-      filename: "q3_margin_bridge.xlsx",
-      declaredMimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      bytes: workbook.bytes,
+      filename: "draft-notes.txt",
+      declaredMimeType: "text/plain",
+      bytes: new TextEncoder().encode("Draft notes the examinee uploaded by hand."),
     },
     { clock: clock.clock },
   );
-  assert(
-    workbookArtifact.extractedText !== null && workbookArtifact.extractedText.includes("-0.8") === true,
-    "an uploaded Submission workbook is extracted once at record time",
-  );
-  submitted = await updateSubmission(
-    organizationId,
-    started.id,
-    { text: "Final brief: renewal at risk; the margin bridge workbook is attached.", artifactIds: [workbookArtifact.id] },
-    { clock: clock.clock },
-  );
-  assert(
-    submitted.submission?.artifactIds.includes(workbookArtifact.id) === true,
-    "the Submission attaches the recorded workbook Artifact",
-  );
-  assert(submitted.submission?.text.startsWith("Final brief") === true, "the Submission is editable until finish");
-  const submissionEvents = (await getSessionEvents(organizationId, started.id)).filter(
-    (event) => event.kind === "submission_updated",
-  );
-  equal(submissionEvents.length, 2, "every Submission revision is an Event");
   clock.advance(10_000);
   const finished = await finishSession(organizationId, started.id, {
     clock: clock.clock,
     judgeDispatcher: captureDispatcher,
   });
-  assert(finished.status === "finished", "the Conversation finishes");
+  assert(finished.status === "finished", "the Conversation finishes with at least one Turn and no typed Submission");
   assert(finished.attempt !== null, "a finished examinee Conversation creates an Attempt");
   assert(finished.attempt?.status === "scoring", "the instrumented Conversation Attempt is created in scoring");
   assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
   assert(capturedJobs.length === 1, "finishing enqueues exactly one v3 judge job");
   const judgeRequest = capturedJobs[0].request as ConversationJudgeRequest;
-  equal(judgeRequest.submission.attachments.length, 1, "the v3 payload carries the Submission attachment");
-  assert(
-    judgeRequest.submission.attachments[0]?.text.includes("Price") === true &&
-      judgeRequest.submission.attachments[0]?.text.includes("-1.1") === true,
-    "the judge receives the workbook's extracted cells, not an empty attachment",
+  equal(judgeRequest.activePath.length, 1, "the v3 payload judges the Active Path only");
+  equal(
+    judgeRequest.submission.text,
+    finalReply,
+    "the v3 payload carries the final Agent reply on the Active Path as the deliverable",
   );
-  assert(
-    judgeRequest.submission.attachments[0]?.text.includes("One-off EMEA rebate accrued in Q2.") === true,
-    "the judge receives every sheet of the submitted workbook",
+  equal(
+    judgeRequest.submission.attachments.length,
+    0,
+    "an uploaded Session Artifact is not an Agent-generated deliverable attachment",
   );
+  equal(finished.submission?.text, finalReply, "the Session stores the composed Submission");
+  equal(finished.submission?.artifactIds, [], "the composed Submission attaches no Artifacts here");
   assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band before the judge lands");
 
   const projection = await getSessionProjectionSnapshot(organizationId, started.id);
@@ -740,7 +698,7 @@ async function main(): Promise<void> {
     displacedTurnIds: number[];
     turns: { turnId: number; tokens: { total: number }; latencyMs: number | null }[];
     artifactIds: number[];
-    submission: { text: string } | null;
+    submission: { text: string; artifactIds: number[] } | null;
     guardrailVerdicts: { rule: string }[];
     harnessVersion: number;
     configHash: string;
@@ -752,8 +710,9 @@ async function main(): Promise<void> {
   equal(evidence?.activePathTurnIds, finished.activePathTurnIds, "evidence records the active path");
   assert((evidence?.displacedTurnIds.length ?? 0) === finished.turns.length - finished.activePathTurnIds.length, "evidence records the displaced Turns");
   assert(evidence?.turns.every((turn) => turn.tokens.total === 150 && turn.latencyMs === 240) === true, "evidence records per-Turn tokens and latency");
-  assert(evidence?.submission?.text.startsWith("Final brief") === true, "evidence records the stored Submission");
-  equal(evidence?.artifactIds, [workbookArtifact.id], "evidence records the Session's Artifact ids, including the Submission attachment");
+  equal(evidence?.submission?.text, finalReply, "the frozen evidence records the composed Submission text");
+  equal(evidence?.submission?.artifactIds, [], "the frozen evidence records no non-generated attachment");
+  equal(evidence?.artifactIds, [manualArtifact.id], "evidence still records every Session Artifact");
   assert((evidence?.guardrailVerdicts.length ?? 0) > 0, "evidence records the guardrail verdicts");
   assert(evidence?.harnessVersion === question.material?.harness.version, "evidence records the harness version");
   assert((evidence?.configHash.length ?? 0) === 64, "evidence records the config hash");
@@ -762,15 +721,46 @@ async function main(): Promise<void> {
     typeof evidence?.startedAt === "string" && typeof evidence?.endedAt === "string",
     "evidence records Session start and end timestamps",
   );
-  equal(
-    (await getSessionEvents(organizationId, started.id)).map((event) => event.kind).slice(-1),
-    ["session_finished"],
-    "the finish is recorded as session_finished",
+  const finishedEvents = await getSessionEvents(organizationId, started.id);
+  equal(finishedEvents.map((event) => event.kind).slice(-1), ["session_finished"], "the finish is recorded as session_finished");
+  assert(
+    !finishedEvents.some((event) => event.kind === "submission_updated"),
+    "no submission_updated Event is written for a new Session",
   );
 
   const finishedRebuild = await rebuildSessionProjections(organizationId, started.id);
   equal(finishedRebuild.attempt?.evidenceJson, projection.attempt?.evidenceJson, "G3: the Attempt evidence rebuilds");
-  equal(finishedRebuild.session.submission?.text, "Final brief: renewal at risk; the margin bridge workbook is attached.", "G3: the final Submission rebuilds");
+  equal(finishedRebuild.session.submission?.text, finalReply, "G3: the composed Submission rebuilds from the finishing Event");
+  equal(finishedRebuild.session.submission?.artifactIds, [], "G3: the composed attachment ids rebuild");
+  equal(
+    finishedRebuild.session.submission?.updatedAt,
+    projection.session.submission?.updatedAt,
+    "G3: the Submission revision time rebuilds from the finishing Event",
+  );
+
+  console.log("The finish gate is one Turn and nothing else");
+  const noTurnEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "No Turn Employee",
+    "no.turn@northstar-demo.com",
+  );
+  const noTurn = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: noTurnEmployee.employeeId ?? -1 },
+    { clock: clock.clock, conversationAgentRunner: runner },
+  );
+  await expectEngineError(
+    "INVALID_INPUT",
+    () => finishSession(organizationId, noTurn.id, { clock: clock.clock, judgeDispatcher: captureDispatcher }),
+    "a zero-Turn finish is still refused",
+  );
+  equal(
+    (await getSession(organizationId, noTurn.id, { clock: clock.clock })).status,
+    "active",
+    "a refused zero-Turn finish leaves the Session active with no Attempt",
+  );
 
   console.log("Preview Sessions never become Attempts");
   const previewMaterial = fakeRunner(() => "Preview reply.");
@@ -785,7 +775,6 @@ async function main(): Promise<void> {
     { examineeInput: "Preview the brief flow.", clientRequestId: "preview-1" },
     { clock: clock.clock, conversationAgentRunner: previewMaterial.runner },
   );
-  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: clock.clock });
   const previewFinished = await finishSession(organizationId, preview.id, {
     clock: clock.clock,
     judgeDispatcher: captureDispatcher,
@@ -794,6 +783,12 @@ async function main(): Promise<void> {
   assert(previewFinished.origin === "preview", "the Preview origin is persisted");
   assert(previewFinished.attempt === null, "a Preview Session never becomes an Attempt");
   assert((await getSessionProjectionSnapshot(organizationId, preview.id)).attempt === null, "no Attempt row exists for the Preview");
+  equal(previewFinished.submission?.text, "Preview reply.", "the Preview composes the same Submission from its final reply");
+  equal(
+    (await getSessionEvidence(organizationId, preview.id)).conversation?.submission?.text,
+    "Preview reply.",
+    "the derived Preview evidence records the composed final reply",
+  );
 
   console.log("Guardrail caps");
   // A Conversation has no Turn cap (ADR-0043): it accepts as many Turns as the
@@ -901,15 +896,9 @@ async function main(): Promise<void> {
   equal(exhaustedState.status, "active", "the limit leaves the Session resumable, not finished");
   equal(exhaustedState.refusedAttempts.length, 1, "the refused Turn is retained as evidence, not as a Turn");
   equal(exhaustedState.refusedAttempts[0]?.verdicts[0]?.rule, "session_token_cap", "the refused attempt names the limit");
-  // Finishing is never blocked by the Session token limit: the examinee can still
-  // declare a Submission and submit what they have.
+  // Finishing is never blocked by the Session token limit: the examinee submits
+  // the conversation they have.
   clock.advance(1_000);
-  await updateSubmission(
-    organizationId,
-    tokenSession.id,
-    { text: "Submitted at the Session token limit." },
-    { clock: clock.clock },
-  );
   const finishedAtLimit = await finishSession(organizationId, tokenSession.id, { clock: clock.clock });
   equal(finishedAtLimit.status, "finished", "the examinee can finish and submit what they have at the limit");
 
@@ -1076,14 +1065,13 @@ async function main(): Promise<void> {
   );
   equal(recovered.turns.length, 1, "the Session is resumable and the next Turn can be sent");
   assert(!(await interruptSessionTurn(organizationId, stoppable.id)), "a Stop with no running Turn is a no-op");
-  await updateSubmission(organizationId, stoppable.id, { text: "Finished after an interrupted Turn." }, { clock: stopClock.clock });
   const finishedAfterStop = await finishSession(organizationId, stoppable.id, {
     clock: stopClock.clock,
     judgeDispatcher: captureDispatcher,
   });
   equal(finishedAfterStop.status, "finished", "an interrupted attempt does not block finishing and submitting");
 
-  console.log("Expiry semantics");
+  console.log("Expiry semantics (#143)");
   const expiryEmployee = salesEmployees[4];
   const expiryClock = makeClock("2026-02-03T09:00:00.000Z");
   const expiryRunner = fakeRunner(() => "Expiry reply.");
@@ -1098,14 +1086,28 @@ async function main(): Promise<void> {
     { examineeInput: "Start the brief.", clientRequestId: "expiry-1" },
     { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
   );
-  await updateSubmission(organizationId, expired.id, { text: "Expiry submission." }, { clock: expiryClock.clock });
   expiryClock.advance(question.timeLimitSeconds * 1000 + 1);
   const expiredState = await getSession(organizationId, expired.id, {
     clock: expiryClock.clock,
     judgeDispatcher: captureDispatcher,
   });
   assert(expiredState.status === "expired", "a Conversation past its time limit expires");
-  assert(expiredState.attempt?.status === "scoring", "an expired Conversation with Turns and a Submission creates a scoring Attempt");
+  assert(
+    expiredState.attempt?.status === "scoring",
+    "an expired Conversation with at least one Turn creates a judged Attempt with the composed Submission",
+  );
+  equal(expiredState.submission?.text, "Expiry reply.", "the expired Session stores the composed Submission");
+  equal(
+    (await getSessionEvidence(organizationId, expired.id, { clock: expiryClock.clock })).conversation?.submission?.text,
+    "Expiry reply.",
+    "the expired Attempt's frozen evidence records the composed Submission",
+  );
+  assert(
+    !(await getSessionEvents(organizationId, expired.id)).some(
+      (event) => event.payload.reason === "time_limit_no_submission",
+    ),
+    "the retired time_limit_no_submission abandon reason is never written",
+  );
 
   const abandonedEmployee = salesEmployees[5];
   const abandoned = await startSession(
@@ -1113,16 +1115,17 @@ async function main(): Promise<void> {
     { questionKey: question.key, origin: "examinee", employeeId: abandonedEmployee.id },
     { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
   );
-  await submitTurn(
-    organizationId,
-    abandoned.id,
-    { examineeInput: "Only a turn, no submission.", clientRequestId: "abandoned-1" },
-    { clock: expiryClock.clock, conversationAgentRunner: expiryRunner.runner },
-  );
   expiryClock.advance(question.timeLimitSeconds * 1000 + 1);
   const abandonedState = await getSession(organizationId, abandoned.id, { clock: expiryClock.clock });
-  assert(abandonedState.status === "abandoned", "an expired Conversation with no Submission is abandoned");
-  assert(abandonedState.attempt === null, "no Conversation Attempt exists without a declared Submission");
+  assert(abandonedState.status === "abandoned", "an expired Conversation with zero Turns stays Abandoned");
+  assert(abandonedState.attempt === null, "a zero-Turn expiry creates no Attempt");
+  assert(abandonedState.submission === null, "a zero-Turn expiry stores no Submission");
+  const abandonedEvents = await getSessionEvents(organizationId, abandoned.id);
+  equal(
+    abandonedEvents.filter((event) => event.kind === "session_expired").map((event) => event.payload.reason),
+    ["time_limit"],
+    "the zero-Turn expiry records the time_limit reason",
+  );
 
   console.log("HTTP session API and SSE");
   installConversationProviderFixture({
@@ -1235,11 +1238,13 @@ async function main(): Promise<void> {
   assert(regenerateResponse.status === 200 && regenerateBody.ok, "HTTP: regenerating a Turn appends a retained sibling");
   assert(regenerateBody.session.turns.length === 3, "HTTP: both branches are retained in the transcript");
 
-  const submissionResponse = await submissionRoute(
-    jsonRequest(httpCookie, `/api/sessions/${httpSessionId}/submission`, { text: "HTTP submission." }, "PUT"),
-    { params: Promise.resolve({ id: String(httpSessionId) }) },
+  // The Submission write route is gone (#143): the finish composes the Submission,
+  // so the resumed-stream checks below use the branch Events instead.
+  const httpEventsBeforeFinish = await getSessionEvents(organizationId, httpSessionId);
+  assert(
+    !httpEventsBeforeFinish.some((event) => event.kind === "submission_updated"),
+    "HTTP: no submission_updated Event is written for a new Session",
   );
-  assert(submissionResponse.status === 200, "HTTP: the Submission route records a revision");
   const resumeAbort = new AbortController();
   const resumeStream = await eventsRoute(
     getRequest(httpCookie, `/api/sessions/${httpSessionId}/events?after=${lastSeen}`, resumeAbort.signal),
@@ -1247,7 +1252,7 @@ async function main(): Promise<void> {
   );
   const resumed = await collectSse(
     resumeStream,
-    (frames) => frames.some((frame) => frame.event === "submission_updated"),
+    (frames) => frames.some((frame) => frame.event === "branch_created"),
     resumeAbort,
   );
   assert(resumed.frames.length > 0, "HTTP: a resumed SSE stream delivers new Events");
@@ -1260,7 +1265,7 @@ async function main(): Promise<void> {
     getRequest(httpCookie, `/api/sessions/${httpSessionId}/events`, undefined, { "last-event-id": String(lastSeen) }),
     { params: Promise.resolve({ id: String(httpSessionId) }) },
   );
-  const headerRead = await collectSse(headerStream, (frames) => frames.some((frame) => frame.event === "submission_updated"));
+  const headerRead = await collectSse(headerStream, (frames) => frames.some((frame) => frame.event === "branch_created"));
   equal(headerRead.frames[0].id, lastSeen + 1, "HTTP: Last-Event-ID resumes after the header's sequence number");
 
   // ADR-0020 addendum: the header wins over a stale query parameter, so a
@@ -1274,7 +1279,7 @@ async function main(): Promise<void> {
   );
   const precedenceRead = await collectSse(
     precedenceStream,
-    (frames) => frames.some((frame) => frame.event === "submission_updated"),
+    (frames) => frames.some((frame) => frame.event === "branch_created"),
     precedenceAbort,
   );
   equal(
@@ -1290,8 +1295,11 @@ async function main(): Promise<void> {
   const finishBody = await body<{ ok: boolean; session: { status: string; attempt: { status: string } | null } }>(
     finishResponse,
   );
-  assert(finishResponse.status === 200 && finishBody.ok, "HTTP: the finish route closes the Conversation");
+  assert(finishResponse.status === 200 && finishBody.ok, "HTTP: the finish route closes the Conversation without a typed Submission");
   assert(finishBody.session.attempt?.status === "scoring", "HTTP: the finished instrumented Attempt is scoring");
+  const httpFinishedState = await getSession(organizationId, httpSessionId);
+  equal(httpFinishedState.submission?.text, "HTTP edited reply.", "HTTP: the finish composes the final Active-Path reply");
+  equal(httpFinishedState.submission?.artifactIds, [], "HTTP: the composed Submission attaches no Artifacts here");
 
   const terminalAbort = new AbortController();
   const terminalStream = await eventsRoute(

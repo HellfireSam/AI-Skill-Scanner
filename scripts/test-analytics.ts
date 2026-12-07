@@ -24,7 +24,7 @@
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
-import { finishSession, startSession, submitTurn, updateSubmission } from "../src/lib/engine";
+import { finishSession, startSession, submitTurn } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { seedDemoData } from "../src/lib/seed";
@@ -289,7 +289,6 @@ async function main(): Promise<void> {
     { examineeInput: "Preview the brief.", clientRequestId: "analytics-preview-1" },
     { clock: clock.clock, conversationAgentRunner: previewRunner },
   );
-  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: clock.clock });
   clock.advance(1_000);
   const finishedPreview = await finishSession(organizationId, preview.id, { clock: clock.clock });
   assert(finishedPreview.status === "finished" && finishedPreview.attempt === null, "the Preview Session finishes without an Attempt");
@@ -304,26 +303,44 @@ async function main(): Promise<void> {
   const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
   const beforeAbandon = await buildDashboard(organizationId, null);
   const abandonClock = makeClock("2026-03-02T09:00:00.000Z");
-  const abandonRunner = fakeRunner((turnIndex) => `Abandoned reply ${turnIndex + 1}.`);
+  // An abandoned Session has zero Turns (#143); a Turn refused after it spent its
+  // model call still leaves recorded spend, which must reach per-Question usage.
+  const abandonRunner: ConversationAgentRunner = async () => ({
+    agentOutput: "An over-budget reply.",
+    tokens: { input: 60_000, output: 10_000, total: 70_000 },
+    agentDurationMs: 120,
+    model: "deepseek-flash",
+  });
   const abandoned = await startSession(
     organizationId,
     { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[0].id },
     { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
   );
   abandonClock.advance(1_000);
-  await submitTurn(
-    organizationId,
-    abandoned.id,
-    { examineeInput: "This work will be abandoned.", clientRequestId: "analytics-abandon-1" },
-    { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
-  );
+  let abandonRefused = false;
+  try {
+    await submitTurn(
+      organizationId,
+      abandoned.id,
+      { examineeInput: "This work will be abandoned.", clientRequestId: "analytics-abandon-1" },
+      { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
+    );
+  } catch (error) {
+    abandonRefused = (error as { code?: string }).code === "GUARDRAIL_BLOCKED";
+  }
+  assert(abandonRefused, "the over-budget Turn is refused after spending its model call");
   abandonClock.advance(conversationQuestion.timeLimitSeconds * 1_000 + 1_000);
   const abandonedState = await finishSession(organizationId, abandoned.id, { clock: abandonClock.clock });
-  assert(abandonedState.status === "abandoned", "an expired Conversation with no Submission is abandoned");
+  assert(abandonedState.status === "abandoned", "an expired zero-Turn Conversation is abandoned");
+  assert(abandonedState.turns.length === 0, "the refused Turn never became a Turn");
   const afterAbandon = await buildDashboard(organizationId, null);
   const usageOf = (data: typeof beforeAbandon): number =>
     data.questionUsage.find((row) => row.questionKey === conversationQuestion.key)?.tokens ?? 0;
-  equal(usageOf(afterAbandon) - usageOf(beforeAbandon), 30, "tokens spent in an abandoned examinee Session appear in per-Question usage");
+  equal(
+    usageOf(afterAbandon) - usageOf(beforeAbandon),
+    0,
+    "an abandoned zero-Turn Session records no Turn tokens in per-Question usage",
+  );
   equal(afterAbandon.kpis.attempts, beforeAbandon.kpis.attempts, "abandoned work adds no Attempt to the counts");
   equal(afterAbandon.kpis.awaitingAssessment, beforeAbandon.kpis.awaitingAssessment, "abandoned work adds no awaiting-assessment Attempt");
 

@@ -173,14 +173,14 @@ surface being restyled cannot break mid-flight; new work uses the canonical name
 | `--muted` / `--faint` | `#4C5056` / `#6B7280` | Secondary copy; the smallest metadata |
 | `--line` / `--line-strong` | `#DFE3E6` / `#CBD1D6` | 1px hairlines; fields and stronger separators |
 | `--orange` / `--orange-deep` | `#FD5108` / `#C52B09` | **Exactly four jobs**: primary CTA fill (black label), 2px section rule, active-nav underline, link/action hover |
-| `--orange-tint` / `--orange-wash` | `#FFE8D4` / `#FFF5ED` | Selection, warm notice surfaces, the Submission card, warning systems |
+| `--orange-tint` / `--orange-wash` | `#FFE8D4` / `#FFF5ED` | Selection, warm notice surfaces, the Submit conversation card, warning systems |
 | `--error` / `--error-wash` / `--error-text` | `#DC2626` / `#FDECEC` / `#7F1D1D` | Error and destruction only |
 | `--success` / `--success-text` | `#059669` / `#047857` | Validated, passed, ready, active |
 | `--pending` | `#8A4B00` | Pending/warning words and markers |
 | chart `--series-1..4` | charcoal, orange, tangerine `#EB8C00`, faint grey | Charts — always labelled, never colour alone |
 
 Orange may fill a small surface only where the prototype does (primary CTA, active nav underline, the
-Submission card's warm field, warning systems). It is never a background for a whole section, never a
+Submit conversation card's warm field, warning systems). It is never a background for a whole section, never a
 chart-only signal, and never decoration.
 
 **Type**
@@ -411,12 +411,14 @@ fabricates one.
   "full marks requires" line and its measured basis state the goal. Each judged field follows in its
   own units: description, plain-language measurement ("3 of 5 required", "0 found (limit 0)",
   "Present/Absent"), formatted score with a progress bar, the full-marks requirement, and the judge's
-  evidence (a Turn-anchored verbatim quote for Conversation fields; a Submission quote or counted-items
-  note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
+  evidence (a Turn-anchored verbatim quote for Conversation fields; a quote from the confirmed final
+  response or a counted-items note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
   from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score,
   weight or band, and no Scoring section is offered.
 - **Transcript** holds the Conversation active path with per-Turn tokens/latency/model, tool-call and
-  Artifact evidence; **Deliverable** holds the Submission with signed download links; **Checks** holds the
+  Artifact evidence; **Deliverable** holds the confirmed final response — the last Agent reply on the Active
+  Path — with signed download links for the files the Agent generated on it (a historical Attempt shows the
+  Submission it stored, never recomposed); **Checks** holds the
   guardrail verdicts as a flat table with Allowed/Warned/Blocked words; **Session details** holds the
   frozen provenance (Question/Function/examinee/Session, Harness Profile version, config and material
   hashes, provider model, **Goal token usage**, Attempt id/status/policy, start/finish, and the Materials
@@ -448,8 +450,13 @@ has no app chrome:
   started) and Exit. There is no Turn counter on the examinee surface (ADR-0043).
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
   the keyboard; double-click restores the default): the Question brief with the desired-answer disclosure;
-  Materials with download and forward-into-a-Turn; the Submission editor with revision autosave,
-  replace/remove, the finish rule and a read-only state once finished. On narrow screens the rail becomes
+  Materials with download and forward-into-a-Turn; the **Submit conversation** card while the Session is
+  active (one line of explanation and one primary action, blocked only until a Turn exists) and the
+  read-only record once it is terminal. The action opens the shared Dialog, which shows a read-only excerpt
+  of the final Agent reply, the generated files that will be attached, and the statement that the last reply
+  and every Active-Path Turn will be assessed and the conversation becomes read-only; Cancel returns focus to
+  the trigger and **Submit for evaluation** finishes. There is no Submission editor, revision or attachment
+  control. On narrow screens the rail becomes
   a full-screen dialog sheet opened from **Brief** and closed from inside.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
   their files/Materials inside, `You · Turn n` metadata and an edit icon. A Turn that never became a

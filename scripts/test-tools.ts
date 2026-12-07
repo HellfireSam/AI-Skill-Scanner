@@ -38,7 +38,6 @@ import {
   rebuildSessionProjections,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
 import { createLocalExtractionPort } from "../src/lib/extraction";
@@ -540,7 +539,6 @@ async function main(): Promise<void> {
     );
 
     console.log("Evidence and rebuildability");
-    await updateSubmission(organizationId, session.id, { text: "Here is the brief." });
     await finishSession(organizationId, session.id);
     const evidence = await getSessionEvidence(organizationId, session.id);
     const evidenceTurn = evidence.conversation?.turns[0];

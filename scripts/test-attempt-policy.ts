@@ -29,7 +29,6 @@ import {
   getSessionProjectionSnapshot,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
@@ -405,12 +404,6 @@ async function main(): Promise<void> {
     conversationSession.id,
     { examineeInput: "Draft the brief.", clientRequestId: "policy-conv-1" },
     { clock: conversationClock.clock, conversationAgentRunner: conversationRunner },
-  );
-  await updateSubmission(
-    organizationId,
-    conversationSession.id,
-    { text: "Final brief." },
-    { clock: conversationClock.clock },
   );
   conversationClock.advance(2_000);
   const finishedConversation = await finishSession(organizationId, conversationSession.id, { clock: conversationClock.clock });

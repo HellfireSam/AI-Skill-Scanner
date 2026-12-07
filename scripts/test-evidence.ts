@@ -35,12 +35,12 @@ import {
   finishSession,
   getSession,
   getSessionAccess,
+  getSessionEvents,
   getSessionEvidence,
   getSessionProjectionSnapshot,
   recordArtifact,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
@@ -174,8 +174,8 @@ async function main(): Promise<void> {
     conversation?.turns.every((turn) => turn.modelId === "deepseek-flash") === true,
     "every evidenced Turn records the provider model id",
   );
-  assert((conversation?.submission?.text.length ?? 0) > 0, "the evidence records the stored Submission");
-  equal(conversation?.submission?.artifactIds, [], "the seeded Conversation Submission has no attachments");
+  assert((conversation?.submission?.text.length ?? 0) > 0, "the evidence records the composed final reply");
+  equal(conversation?.submission?.artifactIds, [], "the seeded Conversation reply has no generated files");
   assert((conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records the guardrail verdicts");
   assert(
     conversation?.guardrailVerdicts.every((verdict) => typeof verdict.rule === "string" && verdict.reason.length > 0) === true,
@@ -282,7 +282,7 @@ async function main(): Promise<void> {
   assert((oeEvidence.result?.tokens?.total ?? 0) > 0, "an Open-Ended result carries Agent Under Test tokens");
   assert((oeEvidence.result?.judgeDurationMs ?? null) !== null, "an Open-Ended result carries the judge duration");
 
-  console.log("Artifacts and guardrail verdicts reach the evidence");
+  console.log("The composed deliverable reaches the evidence (#143)");
   const artifactClock = makeClock("2026-04-01T09:00:00.000Z");
   const artifactRunner = fakeRunner((turnIndex) => `Artifact reply ${turnIndex + 1}.`);
   const artifactSession = await startSession(
@@ -297,6 +297,8 @@ async function main(): Promise<void> {
     { examineeInput: "Draft the brief.", clientRequestId: "evidence-artifact-turn" },
     { clock: artifactClock.clock, conversationAgentRunner: artifactRunner },
   );
+  // A manual Submission attachment is retired (#143): the uploaded Artifact is
+  // stored Session evidence, but it is never the deliverable.
   const artifact = await recordArtifact(
     organizationId,
     artifactSession.id,
@@ -307,25 +309,56 @@ async function main(): Promise<void> {
     },
     { clock: artifactClock.clock },
   );
-  await updateSubmission(
-    organizationId,
-    artifactSession.id,
-    { text: "", artifactIds: [artifact.id] },
-    { clock: artifactClock.clock },
-  );
   artifactClock.advance(1_000);
   await finishSession(organizationId, artifactSession.id, { clock: artifactClock.clock });
   const artifactEvidence = await getSessionEvidence(organizationId, artifactSession.id);
   equal(artifactEvidence.artifacts.map((entry) => entry.filename), ["renewal-brief.txt"], "the evidence lists the Session Artifacts");
-  equal(artifactEvidence.conversation?.submission?.artifactIds, [artifact.id], "the evidence Submission keeps its Artifact ids");
+  equal(
+    artifactEvidence.conversation?.submission?.text,
+    "Artifact reply 1.",
+    "the evidence Submission is the final Agent reply on the Active Path",
+  );
+  equal(
+    artifactEvidence.conversation?.submission?.artifactIds,
+    [],
+    "an uploaded Artifact never joins the composed Submission",
+  );
   equal(
     artifactEvidence.conversation?.turns[0].artifactIds,
     [],
-    "per-Turn Artifact ids are recorded separately from Submission Artifacts",
+    "the uploaded Artifact was not produced by a Turn, so no Turn records it",
+  );
+  assert(
+    !(await getSessionEvents(organizationId, artifactSession.id)).some((event) => event.kind === "submission_updated"),
+    "no submission_updated Event is written for a new Session",
   );
   const signedUrl = createArtifactDownloadUrl(artifact.id, organizationId).url;
   assert(signedUrl.includes(`/api/artifacts/${artifact.id}/download`) && signedUrl.includes("sig="), "the plate can sign a short-lived Artifact download");
   assert(!signedUrl.includes("secret"), "a signed download never exposes the signing secret");
+
+  console.log("Files-Out Attempts attach the files the Agent generated on the Active Path");
+  const workbookQuestion = await getQuestionByKey(organizationId, "sales-pipeline-commit-model-workbook");
+  if (!workbookQuestion) throw new Error("The seeded workbook Conversation Question is missing.");
+  const workbookRows = await listEvidenceSessions(organizationId, { questionId: workbookQuestion.id });
+  const workbookRow = workbookRows.find((row) => row.attemptId !== null);
+  assert(workbookRow !== undefined, "a seeded Files-Out Conversation Attempt exists");
+  if (!workbookRow) throw new Error("The seeded Files-Out Conversation Attempt is missing.");
+  const workbookEvidence = await getSessionEvidence(organizationId, workbookRow.sessionId);
+  const workbookAttachmentIds = workbookEvidence.conversation?.submission?.artifactIds ?? [];
+  const activeTurnArtifactIds = new Set(
+    (workbookEvidence.conversation?.turns ?? []).flatMap((turn) => turn.artifactIds),
+  );
+  assert(workbookAttachmentIds.length > 0, "a Files-Out Attempt's Submission attaches the generated files");
+  assert(
+    workbookAttachmentIds.every((artifactId) => activeTurnArtifactIds.has(artifactId)),
+    "every attached file was generated on a Turn on the Active Path",
+  );
+  assert(
+    workbookAttachmentIds.every(
+      (artifactId) => workbookEvidence.artifacts.find((entry) => entry.id === artifactId)?.kind === "generated",
+    ),
+    "the attached files are Agent-generated Artifacts, not Turn inputs",
+  );
 
   console.log("Blocked guardrail verdicts are visible evidence");
   const capClock = makeClock("2026-04-02T09:00:00.000Z");
@@ -365,7 +398,6 @@ async function main(): Promise<void> {
       ),
     "the session-token cap blocks the next Turn",
   );
-  await updateSubmission(organizationId, capSession.id, { text: "Wrapped up at the cap." }, { clock: capClock.clock });
   await finishSession(organizationId, capSession.id, { clock: capClock.clock });
   const capEvidence = await getSessionEvidence(organizationId, capSession.id);
   assert((capEvidence.conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records guardrail verdicts");
@@ -419,7 +451,6 @@ async function main(): Promise<void> {
     { examineeInput: "Preview the brief flow.", clientRequestId: "evidence-preview-1" },
     previewOptions,
   );
-  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, previewOptions);
   previewClock.advance(1_000);
   const finishedPreview = await finishSession(organizationId, preview.id, previewOptions);
   assert(finishedPreview.attempt === null, "the Preview Session never becomes an Attempt");
@@ -430,7 +461,11 @@ async function main(): Promise<void> {
   assert(previewEvidence.employee === null, "a Preview Session is not attributed to an employee");
   assert(previewEvidence.attempt === null, "a Preview Session has no Attempt");
   assert(previewEvidence.conversation !== null, "a Conversation Preview derives the same evidence shape from the Session");
-  equal(previewEvidence.conversation?.submission?.text, "Preview submission.", "the Preview evidence records its Submission");
+  equal(
+    previewEvidence.conversation?.submission?.text,
+    "Preview reply 1.",
+    "the Preview evidence records the composed final reply",
+  );
   assert(previewEvidence.result === null, "a Preview awaiting its judge fabricates no result");
   equal((await getSession(organizationId, preview.id)).judgeStatus, "pending", "the Preview Session records pending judging");
   const previewMc = await startSession(organizationId, { questionKey: mcQuestion.key, origin: "preview" }, { clock: previewClock.clock });

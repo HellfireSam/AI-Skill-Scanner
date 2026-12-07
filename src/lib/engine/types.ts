@@ -88,6 +88,11 @@ export type EventKind =
   | "turn_refused"
   | "turn_interrupted"
   | "branch_created"
+  /**
+   * Retired for new Sessions (#143): the Submission is composed at finish and is
+   * never revised. The kind and its projection replay stay so a historical
+   * Session, which recorded a declared Submission, still rebuilds and renders.
+   */
   | "submission_updated"
   | "judging_started"
   | "judging_completed"
@@ -140,7 +145,13 @@ export interface InterruptedAttemptState {
   elapsedMs: number;
 }
 
-/** The examinee's declared deliverable for a Conversation Session. */
+/**
+ * The deliverable confirmed at finish for a Conversation Session (#143): the
+ * final Agent reply on the Active Path plus the Agent-generated Artifacts whose
+ * producing Turn is on that path. Composed by the engine at finish; the shape is
+ * unchanged from the retired declared Submission so stored evidence, the judge
+ * payload and the Evidence Plate do not move.
+ */
 export interface SubmissionSnapshot {
   text: string;
   artifactIds: number[];
@@ -170,7 +181,10 @@ export interface SessionSnapshot {
   rubricSnapshot: string;
   judgeStatus: JudgeStatus | null;
   judgeError: string | null;
-  /** Conversation Submission; null until the examinee declares one. */
+  /**
+   * Conversation Submission; null until finish composes it from the Active Path.
+   * A historical Session may carry the declared Submission it stored (#143).
+   */
   submission: SubmissionSnapshot | null;
   timeLimitSeconds: number;
   startedAt: string;
@@ -436,7 +450,7 @@ export interface ConversationEvidence {
   /** Turns retained in the Event log but outside the active transcript. */
   displacedTurnIds: number[];
   turns: ConversationTurnEvidence[];
-  /** Session-level Artifact ids (Submission Artifacts in the pilot). */
+  /** Every Session Artifact id, in Event order (Turn inputs and generated files). */
   artifactIds: number[];
   submission: SubmissionSnapshot | null;
   guardrailVerdicts: RecordedGuardrailVerdict[];
@@ -500,9 +514,9 @@ export interface SessionState {
    * Turn cap: a Conversation runs until this limit is spent.
    */
   tokenUsage: SessionTokenUsage;
-  /** Conversation Submission, editable until finish. */
+  /** The Submission confirmed at finish; null while the Session is active. */
   submission: SubmissionSnapshot | null;
-  /** Every Artifact stored with this Session (Submission Artifacts in the pilot). */
+  /** Every Artifact stored with this Session (Turn inputs and generated files). */
   artifacts: SessionArtifactState[];
   /** The stored EvaluationResult for preview and finished Sessions, if any. */
   result: EvaluationResult | null;
@@ -563,12 +577,6 @@ export interface UploadedArtifactInput {
   bytes: Uint8Array;
 }
 
-export interface UpdateSubmissionInput {
-  text?: string | null;
-  /** Artifact ids already recorded for this Session (#18 checks they are clean). */
-  artifactIds?: number[];
-}
-
 /** Injected clock so expiry and timestamps are testable without sleeping. */
 export type Clock = () => string;
 
@@ -587,7 +595,6 @@ export type SessionEngineErrorCode =
   | "SESSION_ACTIVE"
   | "UNSUPPORTED_QUESTION_TYPE"
   | "GUARDRAIL_BLOCKED"
-  | "SUBMISSION_REQUIRED"
   | "BRANCHING_DISABLED"
   | "TURN_CONFLICT"
   | "TURN_INTERRUPTED"
@@ -618,7 +625,6 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   SESSION_ACTIVE: 409,
   UNSUPPORTED_QUESTION_TYPE: 422,
   GUARDRAIL_BLOCKED: 423,
-  SUBMISSION_REQUIRED: 422,
   BRANCHING_DISABLED: 422,
   TURN_CONFLICT: 409,
   TURN_INTERRUPTED: 409,

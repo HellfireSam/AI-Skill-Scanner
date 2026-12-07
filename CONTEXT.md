@@ -76,7 +76,7 @@ A Question Type in which the examinee writes a single prompt that the Agent Unde
 _Avoid_: free text, essay
 
 **Conversation**:
-A Question Type in which the examinee works with the Agent Under Test over multiple Turns, may branch by editing or regenerating earlier Turns, and declares a Submission.
+A Question Type in which the examinee works with the Agent Under Test over multiple Turns and may branch by editing or regenerating earlier Turns. The examinee prompts until the Agent's reply is the output they want and then submits the conversation; there is no separate written deliverable.
 _Avoid_: chat, dialogue
 
 **Capability**:
@@ -92,7 +92,7 @@ The admin-authored, per-Test-Case answer replayed during Validation. It is a sug
 _Avoid_: golden prompt, expected output
 
 **Reference Conversation**:
-The admin-authored ordered sequence of examinee Turn inputs and the Submission declared for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary).
+The admin-authored ordered sequence of examinee Turn inputs for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary).
 _Avoid_: golden conversation, test script
 
 **Desired Answer**:
@@ -130,15 +130,15 @@ A Turn the examinee stopped while the Agent Under Test was still replying: the i
 _Avoid_: cancelled Turn, aborted Turn, stopped Turn
 
 **Active Path**:
-The root-to-active-leaf chain of Turns in a Conversation Session. It is the transcript that will be assessed; Turns displaced by a branch stay in the Event log but leave the Active Path.
+The root-to-active-leaf chain of Turns in a Conversation Session. It is the transcript that will be assessed, and the deliverable is confirmed from it: the final Agent reply on the path is the text, and the files the Agent generated on the path are the attachments. Turns displaced by a branch stay in the Event log but leave the Active Path, so their replies and generated files are never submitted.
 _Avoid_: branch, thread, current conversation
 
 **Submission**:
-The deliverable an examinee declares as their answer to a Conversation Session: text and optional attached files. A Session has at most one Submission, editable until the Session finishes.
-_Avoid_: answer, output
+The deliverable confirmed at finish for a Conversation Session: the final Agent reply on the Active Path plus the Artifacts the Agent generated on that path. The examinee declares nothing — the Session Engine composes it at finish in one place shared with the judge payload and evidence — and it is fixed once the Session is terminal. It keeps the stored shape of text plus Artifact ids, so a historical Attempt keeps the Submission it stored and is never re-composed or backfilled. A Conversation Attempt exists only when the Session has at least one Turn.
+_Avoid_: declared answer, final submission, draft
 
 **Artifact**:
-Any file or image stored with a Session, identified by a content hash and by what it is for: a Submission attachment, a Turn input the examinee sent into the conversation, or a file the Agent Under Test generated. In the Chat surface a generated Artifact renders as a **Deliverables** download card inside the agent's Turn; the **Deliverable** scoring dimension is the examinee's Submission, and the two are never the same thing.
+Any file or image stored with a Session, identified by a content hash and by what it is for: a Turn input the examinee sent into the conversation, or a file the Agent Under Test generated. In the Chat surface a generated Artifact renders as a **Deliverables** download card inside the agent's Turn, and the generated Artifacts on the Active Path are the files attached to the **Submission** at finish; the **Deliverable** scoring dimension is that confirmed final response, not the download cards themselves. A historical Session may also carry a manual Submission attachment recorded before confirm-and-submit; new Sessions never create one.
 _Avoid_: file, attachment
 
 **Event**:
@@ -146,7 +146,7 @@ An immutable, ordered record of something that happened in a Session. The Event 
 _Avoid_: log entry, message
 
 **Attempt**:
-One examinee's finished Session of one Question, storing its Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it. A Preview Session is not an Attempt.
+One examinee's finished Session of one Question, storing its Dimension Scores and Weighted Total where scoring applies, its confirmed Submission, and the evidence needed to assess it. A Preview Session is not an Attempt.
 _Avoid_: submission, record, run
 
 **Preview Run**:
@@ -154,7 +154,7 @@ An admin's Session of a Question through the Examinee View. It is flagged as a p
 _Avoid_: test run, admin attempt
 
 **Evidence Plate**:
-The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts, any Refused Attempts and the Submission, plus the dimension and field evidence for a scored type. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
+The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts, any Refused Attempts and the confirmed final response with its generated files, plus the dimension and field evidence for a scored type. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: results page, report card, transcript viewer
 
 **Attempt Policy**:
@@ -232,7 +232,7 @@ The statement of what a Question is about — its statement plus the titles and 
 _Avoid_: prompt scope, context window
 
 **Rate limit**:
-The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, Submission revisions, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.
+The per-user, sliding-window cap on state-changing API requests (starts, Turns, finishes, uploads, admin writes). Exceeding it is a machine-readable `429 RATE_LIMITED` with `Retry-After`, distinct from a Session Guardrail block.
 _Avoid_: throttle, quota
 
 **Usage Record**:
@@ -262,11 +262,11 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Open-Ended Prompt scores all three, and Conversation scores the Submission under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041).
+One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Open-Ended Prompt scores all three, and Conversation scores the confirmed final response and its generated files under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041, ADR-0045).
 _Avoid_: scoring axis
 
 **Output Scoring**:
-Scoring of the output produced in a run: the Agent Under Test's output for an Open-Ended Prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's declared Submission for a Conversation.
+Scoring of the output produced in a run: the Agent Under Test's output for an Open-Ended Prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's confirmed final response for a Conversation (the last Agent reply on the Active Path plus the files the Agent generated there).
 _Avoid_: result scoring
 
 **Prompt Scoring**:
@@ -306,7 +306,7 @@ The proportion of repeated judge passes that return the same verdict for a Rubri
 _Avoid_: confidence score, certainty
 
 **Assessment**:
-The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the declared Submission scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
+The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the confirmed final response scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
 _Avoid_: grading, review, scoring tab
 
 **Not assessed**:
@@ -370,7 +370,7 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Chat surface**:
-The Examinee View of a Conversation in focus mode: a session header, the case-file rail (brief, Materials, Submission), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer. **Chat** names this interface, never the Question Type, which is **Conversation**.
+The Examinee View of a Conversation in focus mode: a session header, the case-file rail (brief, Materials, the Submit conversation card), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer. **Chat** names this interface, never the Question Type, which is **Conversation**.
 _Avoid_: chat question, transcript page
 
 **Session details**:

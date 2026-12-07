@@ -10,6 +10,7 @@
 import type { ScreeningCategory, ScreeningCategoryConfidence, TokenUsage } from "../types";
 import { SCREENING_CATEGORIES } from "../types";
 import { decodeAgentRuns, decodeSkillInvocations, decodeToolCalls, decodeTokens, decodeTurnInputs } from "./turn-evidence";
+import { composeConversationSubmission } from "./submission";
 import { isGuardrailOutcome } from "./types";
 import type {
   AgentRunEvidence,
@@ -214,6 +215,11 @@ export function guardrailVerdictsFromEvents(events: SessionEvent[]): RecordedGua
  * Freezes the Conversation evidence contract on the Attempt at finish. Every
  * value here is also present in the Event log; this snapshot is a convenience for
  * the evidence views and the deferred assessment framework.
+ *
+ * The Submission falls back to the one composition from the Active Path (#143)
+ * when the Session projection has none: a historical Session without a stored
+ * Submission still derives the deliverable the current product would submit,
+ * and a new Session stores the composed value at finish so the stored record wins.
  */
 export function buildConversationEvidence(args: {
   session: SessionSnapshot;
@@ -225,13 +231,16 @@ export function buildConversationEvidence(args: {
 }): ConversationEvidence {
   const { session, turns, activePath, artifacts, events, endedAt } = args;
   const split = conversationTurnSplit(turns);
+  const submission =
+    session.submission ??
+    composeConversationSubmission({ activePath, artifacts, updatedAt: endedAt });
   return {
     variant: "conversation",
     activePathTurnIds: split.activePathTurnIds,
     displacedTurnIds: split.displacedTurnIds,
     turns: activePath.map((turn) => turnEvidence(turn, artifacts)),
     artifactIds: artifacts.map((artifact) => artifact.id),
-    submission: session.submission,
+    submission,
     guardrailVerdicts: guardrailVerdictsFromEvents(events),
     tokens: totalSessionTokens(turns),
     harnessVersion: session.harnessVersion,

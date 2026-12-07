@@ -54,6 +54,9 @@ export function Dialog({
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         event.preventDefault();
+        // A modal is the topmost layer: an Escape that closes it must not also
+        // close a sheet underneath it (the mobile case-file rail, #143).
+        event.stopPropagation();
         onCloseRef.current();
         return;
       }
@@ -84,6 +87,9 @@ export function Dialog({
   return (
     <div
       className="dialog-backdrop"
+      // Above the mobile case-file rail sheet (z-index 95): a dialog opened from
+      // the rail must sit on top of it, not behind it (#143).
+      style={{ zIndex: 100 }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
