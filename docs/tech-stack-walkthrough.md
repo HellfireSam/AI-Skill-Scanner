@@ -1171,11 +1171,13 @@ const events = provider.stream({
   model: harness.model.id,
   temperature: harness.model.temperature,
   topP: harness.model.topP,
+  // The lower of the two caps; a reasoning-only empty reply is retried once at
+  // the Turn budget (ADR-0038).
   maxTokens: Math.min(harness.model.maxTokens, harness.limits.maxTokensPerTurn),
 });
 ```
 
-Two behaviours worth understanding:
+Three behaviours worth understanding:
 
 - **Open-Ended:** `systemPrompt` is `null`, so the *examinee's prompt becomes the system
   message* — preserving score parity with the legacy system. The harness contributes only
@@ -1183,6 +1185,11 @@ Two behaviours worth understanding:
 - **Conversation:** the harness system prompt is rendered with `{{questionContext}}` and
   `{{materials}}`; the active-path history is replayed as `user`/`assistant` messages
   (`conversationMessages`, `src/lib/engine/strategies/conversation.ts:15-30`).
+- **Reasoning budget (ADR-0038):** reasoning tokens count against the request's
+  `max_tokens`. When the lower of `Max output tokens` and `Tokens per Turn` is
+  model-bound and the provider returns no visible text with `finishReason: "length"`
+  and no completed Tool call, the seam retries once at the Turn budget; the failure
+  otherwise names both caps.
 
 ---
 

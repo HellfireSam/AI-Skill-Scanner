@@ -68,7 +68,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
 - **Visual design system:** [DESIGN.md](DESIGN.md)
 - **Engineering hand-off:** [HANDOFF.md](HANDOFF.md)
-- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0037 define the current design; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036 is the designed Conversation assessment instrument and ADR-0037 governs network egress for Tools.)
+- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0038 define the current design; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036 is the designed Conversation assessment instrument, ADR-0037 governs network egress for Tools and ADR-0038 covers the reasoning budget and the bounded empty-reply retry.)
 - Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
 
 ## Running locally

@@ -55,6 +55,8 @@ The workbench edits this configuration in the database; this file documents the 
 | `skills` | Whitelisted skills (Phase 5). |
 | `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. `maxOutputChars` caps one Conversation reply (an oversized reply is discarded and the Turn is blocked with a recorded verdict); `maxTurnInputChars` caps one examinee Turn input; `maxSubmissionChars` caps the Submission; `maxFilesPerSubmission` caps Submission Artifacts. Optional fields default to 16000, 8000, 20000 and 3. |
 
+The provider request's completion cap is the **lower of `model.maxTokens` and `limits.maxTokensPerTurn`**, and reasoning tokens count against it. When a reasoning-only reply exhausts a model-bound cap, the harness retries once at the larger Turn budget before failing; the failure message names both fields (whether or not the retry ran). The Conversation session budget should be sized for `maxTurns ×` the expected per-Turn output. Raise both budgets (or lower the reasoning effort) when validation reports a reasoning-only empty reply.
+
 The workbench's **Agent** tab edits this configuration (the repository file is the seed source only). Editing it appends a configuration version, drops Ready and requires a replay; the aside shows the execution certificate and offers the replay action.
 
 ## manifest.json

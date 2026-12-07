@@ -770,10 +770,15 @@ async function main(): Promise<void> {
   );
 
   const tokenEmployee = salesEmployees[2];
-  const tokenRunner = fakeRunner(
-    (turnIndex) => `Token reply ${turnIndex + 1}.`,
-    { input: 4_000, output: 1_000, total: 5_000 },
-  );
+  // Derive the synthetic per-turn usage from the Question's configured cap so the
+  // test keeps crossing 80% and then 100% when the budget is tuned.
+  const sessionTokenCap = material?.harness.limits.maxSessionTokens ?? 12_000;
+  const tokenPerTurn = Math.ceil(sessionTokenCap * 0.45);
+  const tokenRunner = fakeRunner((turnIndex) => `Token reply ${turnIndex + 1}.`, {
+    input: tokenPerTurn - 1_000,
+    output: 1_000,
+    total: tokenPerTurn,
+  });
   const tokenSession = await startSession(
     organizationId,
     { questionKey: question.key, origin: "examinee", employeeId: tokenEmployee.id },

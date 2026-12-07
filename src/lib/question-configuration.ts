@@ -73,7 +73,11 @@ export type ConfigurationResult =
 export const DEFAULT_TOKEN_BUDGET = 10_000;
 export const DEFAULT_EXECUTION_BUDGET_MS = 15_000;
 
-const DEFAULT_HARNESS_MODEL = { temperature: 0, maxTokens: 1200 };
+// Reasoning models count hidden thinking against `maxTokens`; a 1,200-token
+// completion budget can be spent before any visible text is written, which made a
+// new Conversation Question fail its first live Validation. 4,000 leaves headroom
+// for hidden reasoning plus a visible reply; the operator can still tune it.
+const DEFAULT_HARNESS_MODEL = { temperature: 0, maxTokens: 4000 };
 
 function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   const model: HarnessModel = {

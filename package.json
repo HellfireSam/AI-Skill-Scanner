@@ -5,6 +5,7 @@
   "description": "MVP for an enterprise Prompting Fluency Evaluation Platform",
   "scripts": {
     "dev": "next dev -p 3100",
+    "prototype:scoring": "next dev -p 3200",
     "build": "next build",
     "start": "next start -p 3100",
     "web": "tsx scripts/web.ts",
@@ -26,6 +27,7 @@
     "parity:generate": "tsx scripts/parity/generate.ts",
     "test:config": "tsx scripts/test-config.ts",
     "test:question-bank": "tsx scripts/test-question-bank.ts",
+    "test:harness": "tsx scripts/test-harness.ts",
     "test:db": "tsx scripts/test-db.ts",
     "test:persistence": "tsx scripts/test-persistence.ts",
     "test:operator-console": "tsx scripts/test-operator-console.ts",

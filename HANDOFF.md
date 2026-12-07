@@ -20,7 +20,7 @@ A single document for the engineer taking this repository over: what the platfor
 | Design of record | [docs/architecture-session-engine.md](docs/architecture-session-engine.md) |
 | Plan | [docs/implementation-plan.md](docs/implementation-plan.md) with phases, gates and a status table |
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |
-| Decisions | [docs/adr/](docs/adr/) — 0001–0007 legacy, 0008–0037 current (ADR-0033 screening, ADR-0034 cost reporting, ADR-0035 Skills, ADR-0036 designed Conversation assessment, ADR-0037 governed network egress) |
+| Decisions | [docs/adr/](docs/adr/) — 0001–0007 legacy, 0008–0038 current (ADR-0033 screening, ADR-0034 cost reporting, ADR-0035 Skills, ADR-0036 designed Conversation assessment, ADR-0037 governed network egress, ADR-0038 reasoning budget/retry) |
 | Product truth | [PRODUCT.md](PRODUCT.md) |
 | Visual system | [DESIGN.md](DESIGN.md) |
 | Developer material contract | [docs/pipeline-contract.md](docs/pipeline-contract.md) |
@@ -527,7 +527,7 @@ Six phases, each with exit criteria and gates: 0 design lockdown (done), 1 found
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |
 | Product truth | [PRODUCT.md](PRODUCT.md) |
 | Visual system | [DESIGN.md](DESIGN.md) |
-| Decisions 0008–0037 | [docs/adr/](docs/adr/), including ADR-0019 (fetch-based provider adapter), ADR-0020 (Conversation turn tree, SSE and unscored evidence), ADR-0028 (Material Items/assets/pinning), ADR-0029 (document extraction port), ADR-0030 (Provider/Model catalog), ADR-0031 (Files In/Images In and Turn-input Artifacts), ADR-0032 (Files Out Tool loop/builders), ADR-0033 (blocking fail-closed screening), ADR-0034 (Cost Snapshots and usage reports) and ADR-0035 (Skill packages and recorded Tool invocations); ADR-0037 (governed network egress for Tools) |
+| Decisions 0008–0038 | [docs/adr/](docs/adr/), including ADR-0019 (fetch-based provider adapter), ADR-0020 (Conversation turn tree, SSE and unscored evidence), ADR-0028 (Material Items/assets/pinning), ADR-0029 (document extraction port), ADR-0030 (Provider/Model catalog), ADR-0031 (Files In/Images In and Turn-input Artifacts), ADR-0032 (Files Out Tool loop/builders), ADR-0033 (blocking fail-closed screening), ADR-0034 (Cost Snapshots and usage reports), ADR-0035 (Skill packages and recorded Tool invocations), ADR-0037 (governed network egress for Tools) and ADR-0038 (reasoning budget and empty-reply retry) |
 | Governed network egress and guardrails (ADR-0037, #50–#54) | `src/lib/egress/` (port, address/DNS rules, transport, fixtures, search seam, framing), `src/lib/screening/egress-guard.ts`, `src/lib/screening/relevance.ts`, `questions.egress_policy`, `usage_records.activity = 'egress'`, `src/lib/skills/web-research.ts`, `data/egress-fixtures/`, `scripts/test-egress.ts`, `scripts/generate-egress-fixtures.ts`, Platform record `egress`, [docs/skill-catalogue.md](docs/skill-catalogue.md) |
 | Screening and cost visibility | `src/lib/screening/`, `src/lib/cost.ts`, `src/lib/cost-report.ts`, `src/app/admin/cost/page.tsx`, `src/app/api/admin/cost/route.ts`, `questions.screening_policy`, `usage_records`, `scripts/test-screening.ts`, `scripts/test-cost.ts`, `scripts/load-cost.ts`, ADR-0033/0034 |
 | Developer material | [docs/pipeline-contract.md](docs/pipeline-contract.md) |

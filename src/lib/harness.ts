@@ -94,9 +94,63 @@ export function renderHarnessSystemPrompt(
   return renderConversationSystemPrompt(template, templateVariables);
 }
 
+/** One model call's normalised outcome, before the visible-reply check. */
+interface HarnessRunAttempt {
+  output: string;
+  usage: TokenUsage;
+  model: string;
+  finishReason: string | null;
+  steps: number;
+  toolCalls: AgentToolCall[];
+  providerCost: { amount: number; currency: string } | null;
+}
+
 /**
- * Runs the Agent Under Test once. Retries/timeouts belong to the provider
- * adapter; a terminal provider error is surfaced as `AgentRunError`.
+ * The failure text for a run that produced no visible text. When the provider
+ * reports `length`, the completion budget was consumed before any content was
+ * written — a reasoning model can spend all of it on hidden thinking — so the
+ * message names the two budgets that form the cap and the operation that fixes it.
+ */
+function missingReplyMessage(args: {
+  attempt: HarnessRunAttempt | null;
+  attempts: number;
+  firstBudget: number;
+  modelBudget: number;
+  turnBudget: number;
+  budgetExhausted: boolean;
+  reasoningDeclared: boolean;
+}): string {
+  const { attempt, attempts, firstBudget, modelBudget, turnBudget, budgetExhausted, reasoningDeclared } = args;
+  if (!budgetExhausted) return "The Agent Under Test returned an empty response.";
+  if (attempt !== null && attempt.toolCalls.length > 0) {
+    return (
+      "The Agent Under Test's reply was cut off after a Tool call with no final answer. " +
+      "The completion budget is the lower of Max output tokens " +
+      `(${modelBudget.toLocaleString()}) and Tokens per Turn (${turnBudget.toLocaleString()}); ` +
+      "raise both budgets or reduce the Tool output."
+    );
+  }
+  const retried = attempts > 1;
+  const firstClause = reasoningDeclared
+    ? `hidden reasoning consumed the ${firstBudget.toLocaleString()}-token output budget before writing any content`
+    : `the ${firstBudget.toLocaleString()}-token output budget was exhausted before any visible text was written`;
+  return (
+    "The Agent Under Test returned no visible reply: " +
+    firstClause +
+    (retried ? ` (a retry with the ${turnBudget.toLocaleString()}-token Turn budget also produced no visible text)` : "") +
+    ". The request cap is the lower of Max output tokens " +
+    `(${modelBudget.toLocaleString()}) and Tokens per Turn (${turnBudget.toLocaleString()}); ` +
+    "raise both budgets or lower the reasoning effort."
+  );
+}
+
+/**
+ * Runs the Agent Under Test for one Turn or Validation replay.
+ *
+ * Transport retries/timeouts belong to the provider adapter (ADR-0019); this seam
+ * adds one bounded, semantic retry: a reasoning-only empty reply that hit a
+ * model-bound completion cap is retried once at the larger Turn budget (ADR-0038).
+ * A terminal provider error is surfaced as `AgentRunError`.
  */
 export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResult> {
   const { harness } = args;
@@ -131,82 +185,116 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     ...(args.history ?? []),
     { role: "user" as const, content: args.testCaseInput },
   ];
-  const events = provider.stream({
-    systemPrompt,
-    messages,
-    model: resolved?.providerModelId ?? harness.model.id,
-    temperature: harness.model.temperature,
-    topP: harness.model.topP,
-    maxTokens: Math.min(harness.model.maxTokens, harness.limits.maxTokensPerTurn),
-    // Reasoning models count thinking tokens against `maxTokens`; without the
-    // Harness Profile's declared effort the provider default can spend the whole
-    // Turn budget on hidden reasoning and return no visible text.
-    reasoningEffort: harness.model.reasoningEffort,
-    // The Tool loop is the adapter's existing bounded loop; the Harness Profile
-    // supplies the step cap and the engine supplies the executors.
-    ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
-    ...(args.tools && args.tools.length > 0 && args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
-  });
 
-  let output = "";
-  let usage: TokenUsage = { input: 0, output: 0, total: 0 };
-  let model = harness.model.id;
-  let finishReason: string | null = null;
-  let steps = 1;
-  let providerCost: { amount: number; currency: string } | null = null;
-  const toolCalls: AgentToolCall[] = [];
-  const pendingCalls = new Map<string, AgentToolCall>();
-  for await (const event of events) {
-    if (event.type === "token") {
-      output += event.text;
-    } else if (event.type === "tool_call_start") {
-      const call: AgentToolCall = { id: event.id, name: event.name, arguments: "", ok: true };
-      pendingCalls.set(event.id, call);
-      toolCalls.push(call);
-    } else if (event.type === "tool_call_end") {
-      const call = pendingCalls.get(event.id);
-      if (call) call.arguments = event.arguments;
-    } else if (event.type === "tool_result") {
-      const call = pendingCalls.get(event.id);
-      if (call) {
-        call.ok = event.ok;
-        if (event.result !== undefined) call.result = event.result;
-        if (event.error !== undefined) call.error = event.error;
+  const modelBudget = harness.model.maxTokens;
+  const turnBudget = harness.limits.maxTokensPerTurn;
+  // The request cap is the lower of the model's sampling cap and the Turn budget.
+  // Reasoning models count hidden thinking against `maxTokens`, so a model-bound
+  // cap can be spent entirely on reasoning and return no visible text — while the
+  // operator's larger Turn budget never reaches the request. When the model cap is
+  // the binding one, retry once at the Turn budget (the documented per-Turn output
+  // limit) before failing the run. A Turn-bound cap cannot escalate further.
+  const budgets = [Math.min(modelBudget, turnBudget)];
+  if (budgets[0] < turnBudget) budgets.push(turnBudget);
+
+  const runOnce = async (maxTokens: number): Promise<HarnessRunAttempt> => {
+    const events = provider.stream({
+      systemPrompt,
+      messages,
+      model: resolved?.providerModelId ?? harness.model.id,
+      temperature: harness.model.temperature,
+      topP: harness.model.topP,
+      maxTokens,
+      // Reasoning models count thinking tokens against `maxTokens`; without the
+      // Harness Profile's declared effort the provider default can spend the whole
+      // Turn budget on hidden reasoning and return no visible text.
+      reasoningEffort: harness.model.reasoningEffort,
+      // The Tool loop is the adapter's existing bounded loop; the Harness Profile
+      // supplies the step cap and the engine supplies the executors.
+      ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
+      ...(args.tools && args.tools.length > 0 && args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
+    });
+
+    let output = "";
+    let usage: TokenUsage = { input: 0, output: 0, total: 0 };
+    let model = harness.model.id;
+    let finishReason: string | null = null;
+    let steps = 1;
+    let providerCost: { amount: number; currency: string } | null = null;
+    const toolCalls: AgentToolCall[] = [];
+    const pendingCalls = new Map<string, AgentToolCall>();
+    for await (const event of events) {
+      if (event.type === "token") {
+        output += event.text;
+      } else if (event.type === "tool_call_start") {
+        const call: AgentToolCall = { id: event.id, name: event.name, arguments: "", ok: true };
+        pendingCalls.set(event.id, call);
+        toolCalls.push(call);
+      } else if (event.type === "tool_call_end") {
+        const call = pendingCalls.get(event.id);
+        if (call) call.arguments = event.arguments;
+      } else if (event.type === "tool_result") {
+        const call = pendingCalls.get(event.id);
+        if (call) {
+          call.ok = event.ok;
+          if (event.result !== undefined) call.result = event.result;
+          if (event.error !== undefined) call.error = event.error;
+        }
+      } else if (event.type === "done") {
+        output = event.output.length > 0 ? event.output : output;
+        usage = event.usage;
+        providerCost = event.usage.cost ?? null;
+        model = event.model;
+        finishReason = event.finishReason;
+        steps = event.steps;
+      } else if (event.type === "error") {
+        if (event.code === "step_limit") {
+          throw new AgentRunError(
+            "step_limit",
+            `The Agent Under Test reached the Tool step limit (${args.maxSteps ?? "configured"}) without a final answer.`,
+          );
+        }
+        throw new AgentRunError(event.code, event.message);
       }
-    } else if (event.type === "done") {
-      output = event.output.length > 0 ? event.output : output;
-      usage = event.usage;
-      providerCost = event.usage.cost ?? null;
-      model = event.model;
-      finishReason = event.finishReason;
-      steps = event.steps;
-    } else if (event.type === "error") {
-      if (event.code === "step_limit") {
-        throw new AgentRunError(
-          "step_limit",
-          `The Agent Under Test reached the Tool step limit (${args.maxSteps ?? "configured"}) without a final answer.`,
-        );
-      }
-      throw new AgentRunError(event.code, event.message);
     }
+    return { output, usage, model, finishReason, steps, toolCalls, providerCost };
+  };
+
+  // The returned usage is the final attempt's: a reasoning-only first attempt is
+  // retried rather than counted, so the Turn guardrail and evidence do not
+  // double-count a call that produced no answer. The retry is bounded to one.
+  let attempt: HarnessRunAttempt | null = null;
+  let attempts = 0;
+  let budgetExhausted = false;
+  for (const budget of budgets) {
+    attempts += 1;
+    attempt = await runOnce(budget);
+    if (attempt.output.trim() !== "") break;
+    if (attempt.finishReason === "length") budgetExhausted = true;
+    const reasoningOnly = attempt.finishReason === "length" && attempt.toolCalls.length === 0;
+    if (!reasoningOnly || attempts >= budgets.length) break;
   }
-  if (!output.trim()) {
-    // A `length` finish with no content is the reasoning-model failure mode: the
-    // token cap was spent on hidden thinking, so the raw "empty response" message
-    // would send an operator looking for a provider outage instead of a budget.
-    const message =
-      finishReason === "length"
-        ? "The Agent Under Test returned no visible reply: it hit the output token cap before writing any content (hidden reasoning can consume the whole budget). Lower the reasoning effort or raise the Turn token budget."
-        : "The Agent Under Test returned an empty response.";
-    throw new AgentRunError("invalid_response", message);
+  if (!attempt || attempt.output.trim() === "") {
+    throw new AgentRunError(
+      "invalid_response",
+      missingReplyMessage({
+        attempt,
+        attempts,
+        firstBudget: budgets[0],
+        modelBudget,
+        turnBudget,
+        budgetExhausted,
+        reasoningDeclared: (harness.model.reasoningEffort ?? "").trim() !== "",
+      }),
+    );
   }
   return {
-    agentOutput: output,
-    tokens: usage,
+    agentOutput: attempt.output,
+    tokens: attempt.usage,
     agentDurationMs: Math.max(Date.now() - started, 1),
-    model,
-    steps,
-    toolCalls,
-    ...(providerCost !== null ? { providerCost } : {}),
+    model: attempt.model,
+    steps: attempt.steps,
+    toolCalls: attempt.toolCalls,
+    ...(attempt.providerCost !== null ? { providerCost: attempt.providerCost } : {}),
   };
 }

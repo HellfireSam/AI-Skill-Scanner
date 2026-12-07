@@ -7,14 +7,14 @@
   "model": {
     "id": "deepseek-flash",
     "temperature": 0.2,
-    "maxTokens": 1400,
+    "maxTokens": 4000,
     "reasoningEffort": "low"
   },
   "skills": [],
   "limits": {
     "maxTurns": 10,
-    "maxTokensPerTurn": 1400,
-    "maxSessionTokens": 16000,
+    "maxTokensPerTurn": 4000,
+    "maxSessionTokens": 64000,
     "maxFileBytes": 5242880,
     "maxSteps": 6,
     "maxOutputChars": 6000,

@@ -304,7 +304,15 @@ async function main(): Promise<void> {
 
   console.log("Blocked guardrail verdicts are visible evidence");
   const capClock = makeClock("2026-04-02T09:00:00.000Z");
-  const capRunner = fakeRunner((turnIndex) => `Cap reply ${turnIndex + 1}.`, { input: 6000, output: 1000, total: 7000 });
+  // Two Turns must fit before the third blocks, so each Turn uses 60% of the
+  // configured cap: the budget can be tuned without rewriting this scenario.
+  const evidenceSessionCap = conversationQuestion?.material?.harness.limits.maxSessionTokens ?? 12_000;
+  const evidencePerTurn = Math.ceil(evidenceSessionCap * 0.6);
+  const capRunner = fakeRunner((turnIndex) => `Cap reply ${turnIndex + 1}.`, {
+    input: evidencePerTurn - 1_000,
+    output: 1_000,
+    total: evidencePerTurn,
+  });
   const capSession = await startSession(
     organizationId,
     { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[1].id },

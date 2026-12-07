@@ -1458,6 +1458,10 @@ export function ConfigEditor({
                   value={maxTokens}
                   onChange={(event) => setMaxTokens(event.target.value)}
                 />
+                <p className="hint">
+                  The per-call cap. Hidden reasoning counts against it; the request uses the lower of this and Tokens
+                  per Turn, and a reasoning-only reply that exhausts this cap is retried once at the Turn budget.
+                </p>
               </div>
               <div>
                 <label className="label" htmlFor="agent-name">
@@ -1682,6 +1686,12 @@ export function ConfigEditor({
                         setLimits((current) => ({ ...current, [key]: Math.max(1, Math.round(Number(event.target.value) || 1)) }))
                       }
                     />
+                    {key === "maxTokensPerTurn" ? (
+                      <p className="hint">
+                        The per-Turn output cap, including hidden reasoning. The request uses the lower of this and
+                        Max output tokens; raise both when validation reports a reasoning-only empty reply.
+                      </p>
+                    ) : null}
                   </div>
                 ))}
                 <div className="sm:col-span-2 lg:col-span-3">

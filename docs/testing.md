@@ -419,6 +419,8 @@ docker compose -f infra/compose.yml up -d postgres
 ```bash
 npm run db:migrate        # apply the versioned migrations (repeatable deploy step)
 npm run test:config       # typed boot configuration; no database needed
+npm run test:harness      # reasoning-budget retry contract; no database needed
+npm run test:question-bank # Conversation material-list/rubric seed contract; no database needed
 npm run test:db           # migrations, schema types/checks/cascades, health endpoint; needs Postgres
 npm run test:persistence  # offline demo seed, Organization scoping, admin reads; needs Postgres
 ```
