@@ -80,7 +80,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build).
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build). The Skills Capability is registered but not exposed in the Config View at the pilot: no Question may whitelist or execute a Skill, while document generation remains a Files Out Tool and is unaffected.
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -100,8 +100,12 @@ The admin-authored worked example attached to a Question and shown to examinees 
 _Avoid_: expected output
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a kind, target, weight, dimension, an elicitation declaration and a source reference (ADR-0036).
+A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension, an elicitation declaration and a source reference (ADR-0036).
 _Avoid_: metric, criterion, KPI
+
+**Scoring type**:
+The shape of the value a Rubric Field's judge returns: Yes/No, Count at least or Count at most. It determines the score curve and whether a target applies; a Yes/No field has no target. (The legacy code name `kind` refers to this value.)
+_Avoid_: kind, field type
 
 ### Sessions and evidence
 
@@ -118,7 +122,7 @@ One examinee input together with everything the Agent Under Test produces in res
 _Avoid_: message, exchange, round
 
 **Refused Attempt**:
-A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the screening-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Evidence Plate prints it.
+A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the guardrail-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Evidence Plate prints it.
 _Avoid_: blocked message, error turn, rejected Turn, failed Turn
 
 **Interrupted Attempt**:
@@ -172,7 +176,7 @@ A Provider's selectable model, identified by its provider model id and carrying 
 _Avoid_: engine, LLM
 
 **Model Capability**:
-A declared property of a Model that a Question's Capabilities must agree with — vision for Images In, tools for Skills, reasoning effort for the Harness Profile.
+A declared property of a Model that a Question's Capabilities must agree with — vision for Images In, tools for the Agent Under Test, reasoning effort for the Harness Profile.
 _Avoid_: feature, flag
 
 **Provider/Model Catalog**:
@@ -180,7 +184,7 @@ The deployment-owned declarative list of Providers and Models, each Model's capa
 _Avoid_: model list, provider config
 
 **Harness Profile**:
-The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
+The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
 **Configuration Version**:
@@ -188,7 +192,7 @@ One immutable, numbered snapshot of a Question's instrument — its shell and sc
 _Avoid_: revision, draft, diff
 
 **Skill**:
-A versioned, developer-defined capability package registered in the repository: instructions plus one or more Tools with in-process handlers (synchronous, or asynchronous when the package declares network use) and a content hash. A Question's allowed Skills form its Skill whitelist (`capabilities.skills`), validated against the read-only registry at save and Ready; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` and projected onto the Turn. `SKILL_EXECUTION_ENABLED` gates whitelisting and execution and is snapshotted at Session start. No Skill executes arbitrary code at the pilot (ADR-0016, re-confirmed by ADR-0035).
+A versioned, developer-defined capability package registered in the repository: instructions plus one or more Tools with in-process handlers (synchronous, or asynchronous when the package declares network use) and a content hash. A Question's allowed Skills form its Skill whitelist (`capabilities.skills`), validated against the read-only registry at save and Ready; every invocation is recorded as `skill_invoked` plus `tool_call`/`tool_result` and projected onto the Turn. `SKILL_EXECUTION_ENABLED` gates whitelisting and execution and is snapshotted at Session start. No Skill executes arbitrary code at the pilot (ADR-0016, re-confirmed by ADR-0035). At the pilot the Skill whitelist is not exposed in the Config View and no Skill executes; document generation remains a Files Out Tool and is unaffected.
 _Avoid_: tool, plugin
 
 **Networked Skill package**:
@@ -196,7 +200,7 @@ A Skill whose manifest declares `network: true` because at least one Tool needs 
 _Avoid_: online skill, internet skill
 
 **Governed network egress port**:
-The single seam (`src/lib/egress/`) through which a Tool may reach the internet, and the only module that opens a network connection. It enforces HTTPS-only transport, DNS resolution with a private/loopback/link-local/metadata denylist and pinned resolution, re-validated redirects, timeouts, byte/character caps, a content-type allowlist, per-Turn/per-Session call budgets and offline fixture replay; every external call is recorded as an `egress_call` Event and one immutable `egress` usage row, and search results/page text are framed as untrusted external data. The guardrail layer on top runs the deterministic screening rules on every search batch and page, the Question's Screening Policy classifier when enabled, and the advisory relevance judgement. `NETWORK_EGRESS_ENABLED` (default off) and the credential presence are snapshotted at Session start (ADR-0037).
+The single seam (`src/lib/egress/`) through which a Tool may reach the internet, and the only module that opens a network connection. It enforces HTTPS-only transport, DNS resolution with a private/loopback/link-local/metadata denylist and pinned resolution, re-validated redirects, timeouts, byte/character caps, a content-type allowlist, per-Turn/per-Session call budgets and offline fixture replay; every external call is recorded as an `egress_call` Event and one immutable `egress` usage row, and search results/page text are framed as untrusted external data. The guardrail layer on top runs the deterministic prompt-injection rules on every search batch and page, the Question's Prompt-Injection Guardrail classifier when enabled, and the advisory relevance judgement. `NETWORK_EGRESS_ENABLED` (default off) and the credential presence are snapshotted at Session start (ADR-0037).
 _Avoid_: proxy, gateway, fetch client
 
 **Egress fixture**:
@@ -204,7 +208,7 @@ A recorded external-call response committed under `data/egress-fixtures/` and ke
 _Avoid_: mock, stub response
 
 **Egress Policy**:
-The per-Question relevance policy for networked Tools — whether the advisory relevance classifier runs, its authored scope statement, its confidence threshold and its optional catalog Model — stored on the Question row, excluded from the configuration/material hashes and snapshotted at Session start. A low score records a neutral "source notice" warning for the examinee and in evidence; it can never block. Authored in the workbench, with the scope derived by default from the Question statement and Materials (ADR-0037 decision 4, ticket #54).
+The per-Question relevance policy for networked Tools — whether the advisory relevance classifier runs, its authored scope statement, its confidence threshold and its optional catalog Model — stored on the Question row, excluded from the configuration/material hashes and snapshotted at Session start. A low score records a neutral "source notice" warning for the examinee and in evidence; it can never block. Authored in the workbench, with the scope derived by default from the Question statement and Materials (ADR-0037 decision 4, ticket #54). Not exposed in the Config View at the pilot; the policy is forced off while hidden.
 _Avoid_: domain allowlist
 
 **Tool**:
@@ -212,19 +216,19 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, prompt-injection screening and opt-in off-task screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; a refused input is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033). Off-task screening is per-Question opt-in: the classifier judges whether the examinee's typed Turn is unrelated to the Question's task and records the `off_task` category, which the same block/warn action and threshold govern (ADR-0039).
-_Avoid_: filter, moderation
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, and content guardrails — and records a `guardrail_verdict` Event when it fires. The content guardrails are two independent policies (ADR-0042): the **Prompt-Injection Guardrail** blocks prompt injection, jailbreaks, data exfiltration and unsafe content; deterministic rules always block, a classifier hit at or above its threshold always blocks, and a classifier outage blocks closed. The **Task-Relevance Guardrail** judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope; its action defaults to block and may be set to warn. A blocked input consumes no Attempt, leaves the Session resumable, and is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033).
+_Avoid_: screening, filter, moderation
 
-**Screening Policy**:
-The per-Question choice of whether examinee-originated content is screened, whether a classifier hit blocks or warns, the classifier confidence threshold, the optional catalog Screening Model, and whether off-task use of the Agent is also judged. It is stored in the configuration document's shape but resolved from the Question row and deliberately excluded from the configuration and material hashes, like the Attempt Policy; a Session snapshots it at start. Screening is opt-in per Question (ADR-0033); off-task detection is a second, separately opted-in widening of the same classifier (ADR-0039).
-_Avoid_: moderation settings, content filter
+**Guardrail Policy**:
+The per-Question settings for the two content guardrails — each independently enabled with its own confidence threshold and action, plus one shared catalog classification Model — the Prompt-Injection Guardrail and the Task-Relevance Guardrail (ADR-0042). It is stored outside the configuration and material hashes, like the Attempt Policy, so tuning a guardrail never invalidates a Validation record; a Session snapshots it at start. Both guardrails are opt-in per Question (ADR-0033, ADR-0039, amended by ADR-0042).
+_Avoid_: screening, moderation settings, content filter
 
-**Screening Verdict**:
-The recorded `guardrail_verdict` for one screened source: outcome, the deterministic rule or classifier layer, categories and confidence, the catalog Model and the classifier's token usage. A `classifier_error` verdict is a fail-closed block marked unavailable, distinct from a detection.
-_Avoid_: flag, score
+**Guardrail Verdict**:
+The recorded `guardrail_verdict` for one checked source: outcome, the deterministic rule or classifier layer, categories and confidence, the catalog Model and the classifier's token usage. A `classifier_error` verdict is a fail-closed block marked unavailable, distinct from a detection.
+_Avoid_: screening verdict, flag, score
 
 **Task Scope**:
-The derived statement of what a Question is about — its statement plus the titles and leading text of its Material Items — used as the starting scope of the egress relevance policy and as the pinned task context of off-task screening. It is derived from the configuration version a Session pins, so an edit cannot change the judgement of an in-flight Session; an Admin can edit the egress copy but never authors a second one for screening (ADR-0039).
+The derived statement of what a Question is about — its statement plus the titles and leading text of its Material Items — used as the starting scope of the egress relevance policy and as the pinned task context of the Task-Relevance Guardrail. It is derived from the configuration version a Session pins, so an edit cannot change the judgement of an in-flight Session; an Admin can edit the egress copy but never authors a second one for the Task-Relevance Guardrail (ADR-0039).
 _Avoid_: prompt scope, context window
 
 **Rate limit**:
@@ -232,11 +236,11 @@ The per-user, sliding-window cap on state-changing API requests (starts, Turns, 
 _Avoid_: throttle, quota
 
 **Usage Record**:
-One immutable row in `usage_records` per model usage event (Agent Under Test, judge, screening or extraction), carrying the Organization, Session, Question, employee, Turn and Attempt links, token counts, duration and its Cost Snapshot. The cost/token/price fields never change (the Attempt link is filled when the Attempt is created), and the Session/Turn/Attempt projections can be rebuilt without touching it (ADR-0034).
+One immutable row in `usage_records` per model usage event (Agent Under Test, judge, guardrail classification or extraction), carrying the Organization, Session, Question, employee, Turn and Attempt links, token counts, duration and its Cost Snapshot. The cost/token/price fields never change (the Attempt link is filled when the Attempt is created), and the Session/Turn/Attempt projections can be rebuilt without touching it (ADR-0034).
 _Avoid_: log entry, meter
 
 **Usage Activity**:
-Where a usage event's tokens and cost came from: Agent Under Test, judge, screening or extraction. The Cost Report splits every total by this dimension (ADR-0034).
+Where a usage event's tokens and cost came from: Agent Under Test, judge, guardrail classification or extraction. The Cost Report splits every total by this dimension (ADR-0034).
 _Avoid_: category, bucket
 
 **Cost Snapshot**:
@@ -258,7 +262,7 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the five axes a Question is scored on: Output Scoring, Prompt Scoring, Token Efficiency, Time Spent, Execution Time. Which dimensions apply depends on the Question Type. Conversation applies to all five dimensions under the assessment instrument (ADR-0036): the Submission under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`), and the three computed dimensions.
+One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Open-Ended Prompt scores all three, and Conversation scores the Submission under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041).
 _Avoid_: scoring axis
 
 **Output Scoring**:
@@ -272,14 +276,6 @@ _Avoid_: prompt quality
 **Token Efficiency**:
 Scoring of the number of tokens consumed when executing the prompt.
 _Avoid_: token usage
-
-**Time Spent**:
-Scoring of the time the examinee takes to write and submit the prompt.
-_Avoid_: writing time
-
-**Execution Time**:
-Scoring of the time taken to execute the prompt.
-_Avoid_: latency
 
 **Dimension Score**:
 A single Scoring Dimension's normalised score for an Attempt, from 0 to 100.
@@ -298,7 +294,7 @@ The label applied to a Weighted Total for dashboard display: Developing below 60
 _Avoid_: grade, level
 
 **Repeat Count**:
-The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs, Execution Time is their mean and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
+The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
 _Avoid_: retries, attempts
 
 **Judge**:
@@ -310,7 +306,7 @@ The proportion of repeated judge passes that return the same verdict for a Rubri
 _Avoid_: confidence score, certainty
 
 **Assessment**:
-The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the declared Submission scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and the three computed dimensions, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
+The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the declared Submission scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
 _Avoid_: grading, review, scoring tab
 
 **Not assessed**:
@@ -328,7 +324,7 @@ _Avoid_: maturity, version
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as an execution certificate. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the execution certificate states that accepted gap (Phase 4, #35; ADR-0031).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as a Validation record. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the stored Validation record notes that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:
@@ -346,7 +342,7 @@ The per-Function catalog of Questions in the Admin View, showing each Question's
 _Avoid_: question bank, question list
 
 **Admin View**:
-The Function-grouped dashboard, Question Log, People, per-Question Config View, read-only Question configuration register and read-only Platform record used by administrators.
+The Function-grouped dashboard, Question Log, People, per-Question Config View and question evidence used by administrators. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
 _Avoid_: back office
 
 **People**:
@@ -354,19 +350,19 @@ The Admin View surface for Employee accounts: creating an Invite, assigning a Fu
 _Avoid_: employees tab, user management, HR directory
 
 **Config View**:
-The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the execution certificate in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields.
+The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the current Validation status in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields.
 _Avoid_: edit screen
 
 **Configuration Register**:
-The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, budgets, Test Case count, readiness, execution certificate and Reference Score.
+The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, budgets, Test Case count, readiness, Validation status and Reference Score. Hidden from navigation at the pilot, with the surface and its code retained.
 _Avoid_: config list, settings page
 
 **Platform Record**:
-The read-only view of a deployment's operational settings — provider, approved models, judging, queue, HTTP boundary, storage and scanning — that reports secrets only as configured or not configured.
+The read-only view of a deployment's operational settings — provider, approved models, judging, queue, HTTP boundary, storage and scanning — that reports secrets only as configured or not configured. Hidden from navigation at the pilot, with the surface and its code retained.
 _Avoid_: environment page, admin settings
 
 **Operator Console**:
-The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, evidence) stays available to the role.
+The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, evidence) stays available to the role. At the pilot the Settings menu and its three read-only pages (Usage & cost, Configuration Register, Platform Record) are additionally hidden behind a default-off settings flag; their code is retained.
 _Avoid_: admin panel, back office
 
 **Examinee View**:
@@ -378,7 +374,7 @@ The Examinee View of a Conversation in focus mode: a session header, the case-fi
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The collapsible provenance disclosure on an evidence or chat surface: configuration version, harness and config hashes, provider model, attempt identity/policy and start/finish. It is one disclosure per surface, so provenance is auditable without repeating it in the page's headings or stamps.
+The disclosure of a Session's operational facts: on the chat surface the provider model, Turn cap, session token budget and start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish. It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:

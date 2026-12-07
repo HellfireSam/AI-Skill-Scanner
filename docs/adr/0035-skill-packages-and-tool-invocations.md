@@ -1,6 +1,6 @@
 # ADR-0035: Developer-defined Skill packages, the per-Question whitelist and recorded Tool invocations
 
-**Status:** accepted (Phase 5, ticket #36)
+**Status:** accepted (Phase 5, ticket #36). At the pilot the Skill whitelist is not exposed in the Config View and no Skill executes; the code and `SKILL_EXECUTION_ENABLED` gate are retained (admin-surface cleanup wave).
 **Complements:** ADR-0016 (no code execution or sandbox — re-confirmed here), ADR-0019 (fetch-based provider adapter and its bounded Tool loop), ADR-0030 (Provider/Model catalog), ADR-0032 (Files Out through the bounded Tool loop).
 
 ## Context

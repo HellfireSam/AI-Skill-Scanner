@@ -1,0 +1,14 @@
+# Two independent guardrails: Prompt Injection and Task Relevance
+
+**Status:** accepted (7 December 2026; admin-surface cleanup wave). Amends ADR-0033 and ADR-0039; leaves ADR-0037's egress relevance judgement separate and hidden at the pilot.
+
+ADR-0033 introduced one blocking, fail-closed screening policy for prompt injection, jailbreaks, data exfiltration and unsafe content, and ADR-0039 added off-task detection as an opt-in widening of that same policy: one enable, one action, one threshold and one model. The Admin-facing name was "Screening", while the evidence surface already called the same verdicts **Guardrail verdicts**, and the two judgements could not be tuned independently. We considered keeping one policy with two toggles (rejected: the action and threshold still couple), keeping two policies but separate classifier calls (rejected: two paid calls per Turn where one suffices), and two independent policies resolved in one classifier pass (chosen).
+
+The content guardrails are now two independent **Guardrail Policies**, each with its own enabled flag, confidence threshold and action, sharing one catalog classification Model and one classifier call per screened source when both are enabled:
+
+- **Prompt-Injection Guardrail** — deterministic rules and the classifier judge prompt injection, jailbreaks, exfiltration and unsafe content. A deterministic match always blocks, a classifier hit at or above the threshold always blocks, and an unavailable classifier blocks closed. It has no warn option.
+- **Task-Relevance Guardrail** — the classifier judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope. Its action defaults to **block** and may be set to warn. It remains Conversation-only and never judges attachments, Material saves or web pages.
+
+Both policies stay outside the configuration and material hashes, are snapshotted at Session start and keep the existing fail-closed and Refused Attempt contract. The stored legacy screening policy remains the migration source; the runtime resolves the two guardrail policies from the Question row. The admin vocabulary becomes **Guardrails**, matching the evidence surface, while code identifiers keep the `screening` name for now — the rename is deliberately UI-facing only so this change does not churn every module and ADR that documents the engine.
+
+Consequences: the configuration document and read model carry two guardrail policies with a fallback from the legacy shape; the Config View shows two cards, each with its own controls, and no explanatory paragraph; one classifier call covers both categories when both are enabled. Network-egress relevance (ADR-0037) stays a separate, advisory, per-Question policy and is hidden and forced off at the pilot, so it is neither of these two guardrails.

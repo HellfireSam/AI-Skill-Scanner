@@ -1,6 +1,6 @@
 # ADR-0033: Blocking, fail-closed screening of examinee-originated content
 
-**Status:** accepted (Phase 5, ticket #37); **amended by [ADR-0039](0039-opt-in-off-task-screening.md)** (opt-in `off_task` category), which adds the policy field and the task-context seam without changing the two-layer, fail-closed contract below.
+**Status:** accepted (Phase 5, ticket #37); **amended by [ADR-0039](0039-opt-in-off-task-screening.md)** (opt-in `off_task` category), which adds the policy field and the task-context seam without changing the two-layer, fail-closed contract below. **Amended by [ADR-0042](0042-two-independent-guardrails.md)**, which splits the single policy into the Prompt-Injection Guardrail and the Task-Relevance Guardrail and renames the admin-facing vocabulary to Guardrails.
 **Complements:** ADR-0008 (Event log is authoritative), ADR-0019 (fetch-based provider adapter), ADR-0029 (document extraction port), ADR-0030 (Provider/Model catalog), ADR-0035 (Skill packages and recorded Tool invocations).
 
 ## Context
