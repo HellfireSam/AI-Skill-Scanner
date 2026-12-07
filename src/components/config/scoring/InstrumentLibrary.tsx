@@ -10,8 +10,10 @@
  * cannot be selected twice; the immutable field key is what prevents it.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CheckIcon, CloseIcon } from "@/components/icons";
 import { groupInstrumentFields, type InstrumentGroup } from "@/lib/scoring-editor";
+import { fieldDimensionLabel } from "./labels";
 import type { EditableField } from "./types";
 
 type LibraryQuestionType = "open_ended" | "conversation";
@@ -34,13 +36,42 @@ export function InstrumentLibrary({
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<InstrumentGroup | "All">("All");
   const [selected, setSelected] = useState<string[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
+  // The dialog owns the keyboard while open: focus starts on the filter, Tab is
+  // contained, and Escape closes it. Focus is returned to the trigger by the
+  // parent after the dialog unmounts.
   useEffect(() => {
+    searchRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const root: HTMLDivElement = dialog;
     function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    root.addEventListener("keydown", onKeyDown);
+    return () => root.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
   const groups = useMemo(() => groupInstrumentFields(fields, type), [fields, type]);
@@ -76,7 +107,13 @@ export function InstrumentLibrary({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="library-dialog" role="dialog" aria-modal="true" aria-labelledby="library-title">
+      <div
+        className="library-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="library-title"
+        ref={dialogRef}
+      >
         <div className="library-head">
           <div className="min-w-0">
             <h2 className="library-title" id="library-title">
@@ -98,19 +135,19 @@ export function InstrumentLibrary({
             </p>
           </div>
           <button type="button" className="library-close" onClick={onClose} aria-label="Close the default scoring options">
-            ✕
+            <CloseIcon className="icon icon-sm" />
           </button>
         </div>
 
         <div className="library-tools">
           <input
+            ref={searchRef}
             type="search"
             className="input"
             placeholder="Filter fields, descriptions or source references"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Filter default scoring options"
-            autoFocus
           />
           <div className="library-tabs" role="group" aria-label="Filter by group">
             <button type="button" aria-pressed={group === "All"} onClick={() => setGroup("All")}>
@@ -150,7 +187,7 @@ export function InstrumentLibrary({
                   >
                     {isIncluded ? (
                       <span className="library-check-included" aria-hidden="true">
-                        ✓
+                        <CheckIcon className="icon icon-sm" />
                       </span>
                     ) : (
                       <input
@@ -165,7 +202,7 @@ export function InstrumentLibrary({
                       <span className="library-row-description">{field.description}</span>
                     </span>
                     <span className="library-row-meta">
-                      <span className="weight-chip-label">{field.dimension === "output" ? "Output" : "Prompt"}</span>
+                      <span className="weight-chip-label">{fieldDimensionLabel(type, field.dimension)}</span>
                       {type === "conversation" ? (
                         <span className="weight-chip-label">
                           {field.elicitation === "conditional" ? "Conditional" : "Required"}

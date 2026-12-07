@@ -31,6 +31,7 @@ export function ScoringTab(props: ScoringTabProps) {
     <>
       {applicable.length > 0 ? (
         <WeightsSection
+          type={type}
           applicable={applicable}
           weights={weights}
           weightSum={weightSum}

@@ -248,7 +248,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(weightChips).toHaveCount(5);
       const beforeWeights = await weightChips.allTextContents();
       const boundary = admin.getByRole("slider", {
-        name: /Adjust the boundary between Output Scoring and Prompt Scoring/,
+        name: /Adjust the boundary between Deliverable and Conversation/,
       });
       await boundary.focus();
       await admin.keyboard.press("ArrowRight");
@@ -273,7 +273,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
       // The Rubric Field table is filtered by Output/Prompt view, so removing
       // every field means emptying both views.
-      for (const view of ["Output", "Prompt"]) {
+      for (const view of ["Deliverable", "Conversation"]) {
         await admin
           .getByRole("group", { name: "Rubric field view" })
           .getByRole("button", { name: new RegExp(`^${view}`) })

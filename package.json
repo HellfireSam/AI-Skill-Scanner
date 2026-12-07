@@ -20,7 +20,7 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "prelint": "npm run guard:legacy",
     "lint": "eslint .",
-    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts",
+    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts && tsx scripts/test-scoring-editor.ts",
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:questions": "tsx scripts/test-question-input.ts",
     "test:scoring-editor": "tsx scripts/test-scoring-editor.ts",

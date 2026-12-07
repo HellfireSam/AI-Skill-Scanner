@@ -675,6 +675,40 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     "the round-trip adds exactly the selected documented field",
   );
 
+  // The library-added field is an ordinary Rubric Field afterwards: a later
+  // detailed edit to it must round-trip too.
+  if (libraryField) {
+    const editedLibraryFields = libraryRoundTripFields.map((field) =>
+      field.key === libraryField.key
+        ? {
+            ...field,
+            label: "Withholds unnecessary sensitive material",
+            target: 5,
+            weight: 2.5,
+            sourceRef: "self-edited",
+          }
+        : field,
+    );
+    const libraryEditSave = await workbenchPutRoute(
+      request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
+        question: { ...baseShell, fields: editedLibraryFields },
+        configuration: configurationOf(libraryQuestion),
+      }),
+      { params: Promise.resolve({ key: libraryQuestion.key }) },
+    );
+    assert(libraryEditSave.status === 200, "the later detailed edit of the library field saves");
+    const rereadEdited = await reload(organizationId, libraryQuestion.key);
+    const editedLibraryField = rereadEdited.fields.find((field) => field.key === libraryField.key);
+    assert(editedLibraryField !== undefined, "the edited library field survives the round-trip");
+    if (editedLibraryField) {
+      equal(editedLibraryField.label, "Withholds unnecessary sensitive material", "the library field label edit round-trips");
+      equal(editedLibraryField.target, 5, "the library field target edit round-trips");
+      equal(editedLibraryField.weight, 2.5, "the library field weight edit round-trips");
+      equal(editedLibraryField.sourceRef, "self-edited", "the library field provenance edit round-trips");
+      equal(editedLibraryField.elicitation, "conditional", "the library field keeps its authored elicitation");
+    }
+  }
+
   const httpRollback = await rollbackRoute(
     request("POST", `/api/admin/questions/${current.key}/configuration/rollback`, cookie, { version: 2 }),
     { params: Promise.resolve({ key: current.key }) },

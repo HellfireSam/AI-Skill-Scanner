@@ -13,6 +13,7 @@ import {
   mergeLibraryFields,
   moveWeightBoundary,
   nudgeWeightBoundary,
+  normaliseWeightTotal,
   weightTotal,
 } from "../src/lib/scoring-editor";
 import type { Dimension, DimensionWeights } from "../src/lib/types";
@@ -90,6 +91,23 @@ const noMove = moveWeightBoundary(conversation, FIVE, 4, 10);
 equal(noMove, conversation, "an out-of-range boundary is a no-op");
 
 // ---------------------------------------------------------------------------
+console.log("normalising an invalid stored total");
+const balanced = normaliseWeightTotal({ ...conversation, output: 40, prompt: 40 }, FIVE);
+equal(weightTotal(balanced, FIVE), 100, "a non-100 envelope is rescaled to 100");
+equal(balanced.output, balanced.prompt, "equal shares stay equal when the total is rescaled");
+const legacyTotal = normaliseWeightTotal(
+  { output: 50, prompt: 50, token_efficiency: 0, time_spent: 0, execution_time: 0 },
+  FIVE,
+);
+equal(weightTotal(legacyTotal, FIVE), 100, "a partial envelope balances across every applicable Dimension");
+equal(legacyTotal.time_spent, 0, "a zero-weight Dimension stays at zero");
+const zeroEnvelope = normaliseWeightTotal(
+  { output: 0, prompt: 0, token_efficiency: 0, time_spent: 0, execution_time: 0 },
+  FIVE,
+);
+equal(weightTotal(zeroEnvelope, FIVE), 100, "an all-zero envelope balances to equal shares");
+equal(normaliseWeightTotal(conversation, []), conversation, "no applicable Dimensions leaves the weights alone");
+
 console.log("keyboard nudges and formatting");
 equal(nudgeWeightBoundary(conversation, FIVE, 0, 1).output, 36, "a nudge moves the boundary one point");
 equal(nudgeWeightBoundary(conversation, FIVE, 0, 5).output, 40, "a shifted nudge moves five points");

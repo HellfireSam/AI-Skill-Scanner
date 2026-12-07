@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring` 39/39 and `test:questions` 16/16 pass unchanged. | Built; runs in CI |
+| **G1 — unit baseline** | `test:scoring`, `test:questions` and `test:scoring-editor` pass unchanged. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
@@ -21,8 +21,9 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 ## G1 — unit baseline
 
 ```bash
-npm run test:scoring    # 39 deterministic scoring-engine tests
-npm run test:questions  # 16 question-input tests
+npm run test:scoring         # deterministic scoring-engine tests
+npm run test:questions       # question-input tests
+npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic
 ```
 
 These are pure-function tests. They do not catch a moved end-to-end behaviour; G2 does.
@@ -1027,7 +1028,7 @@ CI (`.github/workflows/ci.yml`) runs three jobs.
 **Quality** — against a Postgres 16 service container:
 
 ```
-npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions
+npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions → G1 test:scoring-editor
       → G2 test:parity → test:config → test:provider → test:extraction
       → test:materials → test:files → test:tools → G8 test:skills → test:egress → G9 test:screening
       → test:cost → G5 test:acceptance-fixtures

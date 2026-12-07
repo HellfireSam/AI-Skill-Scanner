@@ -31,6 +31,7 @@ export interface EditableOption {
 }
 
 export interface WeightsSectionProps {
+  type: QuestionType;
   applicable: Dimension[];
   weights: DimensionWeights;
   weightSum: number;

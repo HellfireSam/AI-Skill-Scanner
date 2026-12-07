@@ -1235,6 +1235,15 @@
     table-layout: fixed;
     min-width: 720px;
   }
+  @media (max-width: 1023px) {
+    .rubric-table {
+      table-layout: auto;
+      min-width: 0;
+    }
+    .rubric-table .rubric-editor-row > td {
+      padding: 14px 0 16px;
+    }
+  }
   .rubric-table .rubric-source {
     font-family: var(--mono);
     font-size: 10.5px;
@@ -1293,7 +1302,7 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: rgba(0, 0, 0, 0.4);
+    background: color-mix(in srgb, var(--ink) 40%, transparent);
   }
   .library-dialog {
     display: flex;
@@ -1301,7 +1310,7 @@
     width: min(820px, 100%);
     max-height: 86vh;
     background: var(--white);
-    border-top: 3px solid var(--orange);
+    border-top: 2px solid var(--ink);
   }
   .library-head {
     display: flex;
@@ -1467,9 +1476,6 @@
     margin-top: 2px;
     background: var(--success);
     color: var(--white);
-    font-size: 10.5px;
-    font-weight: 700;
-    line-height: 1;
   }
   .weight-chip-label {
     display: inline-flex;
@@ -1507,9 +1513,19 @@
   }
 
   /* Dimension weight allocation ruler -------------------------------- */
+  .weight-ruler-scroll {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
   .weight-ruler {
     position: relative;
     padding: 4px 7px 0;
+  }
+  @media (max-width: 680px) {
+    .weight-ruler {
+      min-width: 520px;
+    }
   }
   .weight-ruler-bar {
     display: flex;
@@ -1549,6 +1565,11 @@
   }
   .weight-grip.is-dragging {
     background: var(--orange);
+  }
+  .weight-grip.is-disabled {
+    cursor: default;
+    border-color: var(--line-strong);
+    background: var(--grey-50);
   }
   .weight-grip:focus-visible {
     outline: 2px solid var(--ink);
@@ -1605,29 +1626,11 @@
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
-  .weight-chip-note {
-    border-style: dashed;
-    color: var(--muted);
-    font-size: 11.5px;
-    gap: 6px;
-  }
-  .weight-chip-sep {
-    display: inline-block;
-    width: 2px;
-    height: 10px;
-    background: var(--line-strong);
-  }
   .weight-swatch {
     flex: none;
     width: 11px;
     height: 11px;
-    border: 1px solid rgba(0, 0, 0, 0.16);
-  }
-  .weight-help {
-    margin-top: 10px;
-    font-size: 11.5px;
-    line-height: 1.5;
-    color: var(--muted);
+    border: 1px solid var(--line-strong);
   }
   @media (max-width: 900px) {
     .plate-head-inline {
@@ -1638,6 +1641,11 @@
     }
     .plate-head-inline .plate-note {
       display: none;
+    }
+    .plate-head-inline .plate-actions {
+      flex-wrap: wrap;
+      width: 100%;
+      margin-left: 0;
     }
   }
 

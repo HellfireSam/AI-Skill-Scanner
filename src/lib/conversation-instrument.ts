@@ -44,13 +44,18 @@ function dimensionWeightsOf(catalogue: ConversationRubricCatalogue): DimensionWe
   return weights;
 }
 
+/** The catalogue a Question resolves to: its own seed file, else the default. */
+function resolveCatalogue(questionKey?: string): ConversationRubricCatalogue {
+  return questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
+}
+
 /**
  * The enabled instrument for a new Conversation Question: the Question's own
  * seed catalogue (`questions/<key>/rubric.json`) when it has one, otherwise the
  * committed default catalogue.
  */
 export function conversationInstrumentDefaults(questionKey?: string): ConversationInstrumentDefaults {
-  const catalogue = questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
+  const catalogue = resolveCatalogue(questionKey);
   return {
     instrumentVersion: catalogue.instrumentVersion,
     dimensionWeights: dimensionWeightsOf(catalogue),
@@ -64,7 +69,7 @@ export function conversationInstrumentDefaults(questionKey?: string): Conversati
  * file, it scores from the pinned database configuration.
  */
 export function conversationInstrumentCatalogue(questionKey?: string): ConversationInstrumentCatalogue {
-  const catalogue = questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
+  const catalogue = resolveCatalogue(questionKey);
   return {
     instrumentVersion: catalogue.instrumentVersion,
     fields: [...catalogue.fields].sort((a, b) => a.sortOrder - b.sortOrder),

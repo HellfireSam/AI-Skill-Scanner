@@ -70,6 +70,40 @@ export function nudgeWeightBoundary(
   return moveWeightBoundary(weights, dimensions, boundaryIndex, (Number(weights[left]) || 0) + delta);
 }
 
+/**
+ * Rescale the applicable Dimensions back to exactly 100, preserving their
+ * proportions. A stored total that is not 100 (a legacy/hand-edited value) would
+ * otherwise be unsaveable now that typed weight inputs are retired; the Scoring
+ * tab offers this as "Balance to 100". The all-zero envelope falls back to equal
+ * shares.
+ */
+export function normaliseWeightTotal(
+  weights: DimensionWeights,
+  dimensions: readonly Dimension[],
+): DimensionWeights {
+  if (dimensions.length === 0) return weights;
+  const total = weightTotal(weights, dimensions);
+  const next: DimensionWeights = { ...weights };
+  if (total <= 0) {
+    const base = Math.floor(100 / dimensions.length);
+    dimensions.forEach((dimension, index) => {
+      next[dimension] = index === dimensions.length - 1 ? 100 - base * (dimensions.length - 1) : base;
+    });
+    return next;
+  }
+  let assigned = 0;
+  dimensions.forEach((dimension, index) => {
+    if (index === dimensions.length - 1) {
+      next[dimension] = Math.max(0, Number((100 - assigned).toFixed(2)));
+      return;
+    }
+    const value = Math.round(((Number(weights[dimension]) || 0) / total) * 100);
+    next[dimension] = value;
+    assigned += value;
+  });
+  return next;
+}
+
 /** Format a weight for display: `35`, `12.5` (never `35.0`). */
 export function formatWeight(value: number): string {
   if (!Number.isFinite(value)) return "0";

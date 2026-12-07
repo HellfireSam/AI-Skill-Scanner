@@ -18,6 +18,7 @@ import {
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
+import { weightTotal } from "@/lib/scoring-editor";
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
@@ -83,10 +84,7 @@ export function NewQuestionForm({
         ? defaultMcWeights
         : defaultConversationWeights;
   const correctCount = options.filter((option) => option.isCorrect).length;
-  const weightSum = useMemo(
-    () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
-    [applicable, weights],
-  );
+  const weightSum = useMemo(() => weightTotal(weights, applicable), [applicable, weights]);
 
   const changeType = (next: QuestionType) => {
     setType(next);
@@ -268,6 +266,7 @@ export function NewQuestionForm({
 
         {applicable.length > 0 ? (
           <WeightsSection
+            type={type}
             applicable={applicable}
             weights={weights}
             weightSum={weightSum}

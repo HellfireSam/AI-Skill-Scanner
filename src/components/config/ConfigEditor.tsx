@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
-import { mergeLibraryFields } from "@/lib/scoring-editor";
+import { mergeLibraryFields, weightTotal } from "@/lib/scoring-editor";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { DangerZone } from "@/components/config/DangerZone";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
@@ -231,10 +231,7 @@ export function ConfigEditor({
   };
 
   const applicable = applicableDimensions(type);
-  const weightSum = useMemo(
-    () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
-    [applicable, weights],
-  );
+  const weightSum = useMemo(() => weightTotal(weights, applicable), [applicable, weights]);
   // The default library is the documented instrument for this Question Type:
   // the pinned Conversation catalogue (per-Question where it exists) or the
   // built-in Open-Ended prompt elements. Multiple Choice has no rubric.

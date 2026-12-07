@@ -10,11 +10,16 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { DIMENSION_LABELS, type Dimension } from "@/lib/types";
+import {
+  CONVERSATION_DIMENSION_LABELS,
+  DIMENSION_LABELS,
+  type Dimension,
+} from "@/lib/types";
 import {
   displayWidths,
   formatWeight,
   moveWeightBoundary,
+  normaliseWeightTotal,
   nudgeWeightBoundary,
 } from "@/lib/scoring-editor";
 import { Stamp } from "@/components/ui";
@@ -28,7 +33,7 @@ interface DimensionTone {
 
 const DIMENSION_TONE: Record<Dimension, DimensionTone> = {
   output: { background: "var(--series-1)", text: "var(--white)" },
-  prompt: { background: "var(--measure)", text: "var(--ink)" },
+  prompt: { background: "var(--orange)", text: "var(--ink)" },
   token_efficiency: { background: "var(--series-3)", text: "var(--ink)" },
   time_spent: { background: "var(--series-4)", text: "var(--white)" },
   execution_time: { background: "var(--line-strong)", text: "var(--ink)" },
@@ -36,7 +41,15 @@ const DIMENSION_TONE: Record<Dimension, DimensionTone> = {
 
 const TICKS = [0, 25, 50, 75, 100];
 
-export function WeightsSection({ applicable, weights, weightSum, setWeights, onResetWeights }: WeightsSectionProps) {
+export function WeightsSection({
+  type,
+  applicable,
+  weights,
+  weightSum,
+  setWeights,
+  onResetWeights,
+}: WeightsSectionProps) {
+  const labels = type === "conversation" ? CONVERSATION_DIMENSION_LABELS : DIMENSION_LABELS;
   const barRef = useRef<HTMLDivElement>(null);
   const weightsRef = useRef(weights);
   weightsRef.current = weights;
@@ -100,11 +113,21 @@ export function WeightsSection({ applicable, weights, weightSum, setWeights, onR
         <Stamp tone={sumOk ? "ready" : "danger"} title="Applicable Dimension weights must sum to 100">
           sum {formatWeight(weightSum)}%
         </Stamp>
+        {sumOk ? null : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setWeights(normaliseWeightTotal(weights, applicable))}
+          >
+            Balance to 100
+          </button>
+        )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onResetWeights}>
           Reset to defaults
         </button>
       </ScoringSectionHead>
       <div className="plate-body">
+        <div className="weight-ruler-scroll">
         <div className="weight-ruler" ref={barRef}>
           <div className="weight-ruler-bar">
             {applicable.map((dimension, index) => {
@@ -118,7 +141,7 @@ export function WeightsSection({ applicable, weights, weightSum, setWeights, onR
                     backgroundColor: tone.background,
                     color: tone.text,
                   }}
-                  title={`${DIMENSION_LABELS[dimension]}: ${formatWeight(weights[dimension])}%`}
+                  title={`${labels[dimension]}: ${formatWeight(weights[dimension])}%`}
                 >
                   {widths[index] >= 10 ? `${formatWeight(weights[dimension])}%` : ""}
                 </div>
@@ -126,33 +149,49 @@ export function WeightsSection({ applicable, weights, weightSum, setWeights, onR
             })}
           </div>
 
-          {boundaries.map((offset, index) => (
-            <button
-              key={`boundary-${index}`}
-              type="button"
-              className={`weight-grip ${dragging === index ? "is-dragging" : ""}`}
-              style={{ left: `calc(${offset}% - 7px)` }}
-              role="slider"
-              aria-orientation="horizontal"
-              aria-label={`Adjust the boundary between ${DIMENSION_LABELS[applicable[index]]} and ${DIMENSION_LABELS[applicable[index + 1]]}`}
-              aria-valuemin={0}
-              aria-valuemax={Math.round((Number(weights[applicable[index]]) || 0) + (Number(weights[applicable[index + 1]]) || 0))}
-              aria-valuenow={Math.round(Number(weights[applicable[index]]) || 0)}
-              aria-valuetext={`${DIMENSION_LABELS[applicable[index]]} ${formatWeight(weights[applicable[index]])}%, ${DIMENSION_LABELS[applicable[index + 1]]} ${formatWeight(weights[applicable[index + 1]])}%`}
-              title={`${DIMENSION_LABELS[applicable[index]]} ${formatWeight(weights[applicable[index]])}% · ${DIMENSION_LABELS[applicable[index + 1]]} ${formatWeight(weights[applicable[index + 1]])}% — drag or use arrow keys`}
-              onPointerDown={startDrag(index)}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowLeft") {
-                  event.preventDefault();
-                  setWeights(nudgeWeightBoundary(weights, applicable, index, event.shiftKey ? -5 : -1));
-                }
-                if (event.key === "ArrowRight") {
-                  event.preventDefault();
-                  setWeights(nudgeWeightBoundary(weights, applicable, index, event.shiftKey ? 5 : 1));
-                }
-              }}
-            />
-          ))}
+          {boundaries.map((offset, index) => {
+            const left = applicable[index];
+            const right = applicable[index + 1];
+            const pairSum = Math.round((Number(weights[left]) || 0) + (Number(weights[right]) || 0));
+            if (pairSum <= 0) {
+              return (
+                <span
+                  key={`boundary-${index}`}
+                  className="weight-grip is-disabled"
+                  style={{ left: `calc(${offset}% - 7px)` }}
+                  title={`${labels[left]} and ${labels[right]} are both 0 — no weight to trade`}
+                  aria-hidden="true"
+                />
+              );
+            }
+            return (
+              <button
+                key={`boundary-${index}`}
+                type="button"
+                className={`weight-grip ${dragging === index ? "is-dragging" : ""}`}
+                style={{ left: `calc(${offset}% - 7px)` }}
+                role="slider"
+                aria-orientation="horizontal"
+                aria-label={`Adjust the boundary between ${labels[left]} and ${labels[right]}`}
+                aria-valuemin={0}
+                aria-valuemax={pairSum}
+                aria-valuenow={Math.round(Number(weights[left]) || 0)}
+                aria-valuetext={`${labels[left]} ${formatWeight(weights[left])}%, ${labels[right]} ${formatWeight(weights[right])}%`}
+                title={`${labels[left]} ${formatWeight(weights[left])}% · ${labels[right]} ${formatWeight(weights[right])}% — drag or use arrow keys`}
+                onPointerDown={startDrag(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    setWeights(nudgeWeightBoundary(weights, applicable, index, event.shiftKey ? -5 : -1));
+                  }
+                  if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    setWeights(nudgeWeightBoundary(weights, applicable, index, event.shiftKey ? 5 : 1));
+                  }
+                }}
+              />
+            );
+          })}
 
           <div className="weight-ticks" aria-hidden="true">
             {TICKS.map((tick) => (
@@ -166,6 +205,7 @@ export function WeightsSection({ applicable, weights, weightSum, setWeights, onR
             ))}
           </div>
         </div>
+        </div>
 
         <div className="weight-chips">
           {applicable.map((dimension) => (
@@ -175,21 +215,12 @@ export function WeightsSection({ applicable, weights, weightSum, setWeights, onR
                 style={{ backgroundColor: DIMENSION_TONE[dimension].background }}
                 aria-hidden="true"
               />
-              <span className="weight-chip-name">{DIMENSION_LABELS[dimension]}</span>
+              <span className="weight-chip-name">{labels[dimension]}</span>
               <span className="weight-chip-pct">{formatWeight(weights[dimension])}%</span>
             </span>
           ))}
-          <span className="weight-chip weight-chip-note">
-            Judged · Output + Prompt
-            <span className="weight-chip-sep" />
-            measured · tokens, time, execution
-          </span>
         </div>
 
-        <p className="weight-help">
-          Both judged Dimensions and the engine-measured Dimensions share one 100% envelope. Inapplicable Dimensions
-          for this Question Type are not shown and are saved unchanged.
-        </p>
       </div>
     </section>
   );
