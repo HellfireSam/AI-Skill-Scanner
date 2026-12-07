@@ -1107,9 +1107,14 @@ async function guardrailTests(): Promise<void> {
       screeningPolicy: { enabled: true, action: "warn", threshold: 0.7 },
       screening,
     });
-    const response = await guard.port.fetch({ url: "https://example.com/reports/q3-2025" });
-    assert(response.text.includes("Q3 2025 revenue"), "a warn-action policy lets the page through");
-    equal(guard.verdicts()[0]?.outcome, "warn", "a warn-action hit is recorded as a warning");
+    // The Prompt-Injection Guardrail has no warn option (ADR-0042): a legacy
+    // warn-action policy cannot soften a prompt-injection hit.
+    await throwsEgress(
+      () => guard.port.fetch({ url: "https://example.com/reports/q3-2025" }),
+      "egress_untrusted_content",
+      "the Prompt-Injection Guardrail always blocks, even when a legacy policy said warn",
+    );
+    equal(guard.verdicts()[0]?.outcome, "block", "the injection hit is recorded as a block");
   }
 
   {
