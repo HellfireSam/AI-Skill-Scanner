@@ -8,6 +8,7 @@ import {
   type QuestionType,
   type RubricField,
 } from "./types";
+import { resolveTokenGoals } from "./session-limits";
 
 /**
  * The Config View's Limits form state: the stored limits over the defaults.
@@ -19,6 +20,50 @@ import {
  */
 export function limitsFormState(stored: HarnessLimits | null | undefined): HarnessLimits {
   return { ...HARNESS_LIMIT_DEFAULTS, ...(stored ?? {}) };
+}
+
+/**
+ * Builds the Harness limits the Config View's save path sends (#144). The Goal
+ * token usage is included only when the stored document already records one or
+ * the form value differs from the resolved default (the current Session token
+ * limit). A Question with no recorded goal therefore saved unchanged stays
+ * goal-less: identical bytes, no hash change, no configuration version.
+ *
+ * The goal/limit refusal is not re-derived here: the save path runs the shared
+ * `tokenGoalViolationOf` over the returned object, the same predicate the API and
+ * the Ready gate use.
+ */
+export function limitsSavePayload(
+  form: HarnessLimits,
+  stored: HarnessLimits | null | undefined,
+): HarnessLimits {
+  const goalRecorded = resolveTokenGoals(stored).goalRecorded;
+  const { goalSessionTokens, ...withoutGoal } = form;
+  const goalAuthored =
+    goalSessionTokens !== undefined && (goalRecorded || goalSessionTokens !== form.maxSessionTokens);
+  return goalAuthored && goalSessionTokens !== undefined
+    ? { ...withoutGoal, goalSessionTokens }
+    : withoutGoal;
+}
+
+/**
+ * **Reset to defaults** for the Limits section (#144): the numbers the section
+ * authors go back to `HARNESS_LIMIT_DEFAULTS` and any explicit Goal token usage is
+ * dropped, so the goal resolves to the Session token limit again. The Engine-only
+ * caps the section does not render (`maxSteps`, `maxFilesPerTurn`) keep their
+ * stored values — a visible Reset must not silently rewrite a hidden number.
+ */
+export function limitsResetFormState(current: HarnessLimits): HarnessLimits {
+  const { goalSessionTokens: _goal, ...withoutGoal } = current;
+  return {
+    ...withoutGoal,
+    maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    maxOutputChars: HARNESS_LIMIT_DEFAULTS.maxOutputChars,
+    maxTurnInputChars: HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
+    maxSubmissionChars: HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
+    maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
+    maxFilesPerSubmission: HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+  };
 }
 
 export function slugify(input: string): string {

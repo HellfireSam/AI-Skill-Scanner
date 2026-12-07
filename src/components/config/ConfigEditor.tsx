@@ -2,7 +2,14 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { defaultPromptFields, defaultWeights, limitsFormState } from "@/lib/question-config";
+import {
+  defaultPromptFields,
+  defaultWeights,
+  limitsFormState,
+  limitsResetFormState,
+  limitsSavePayload,
+} from "@/lib/question-config";
+import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { applicableDimensions } from "@/lib/scoring";
 import { mergeLibraryFields, weightTotal } from "@/lib/scoring-editor";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
@@ -78,6 +85,11 @@ const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
 function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
+}
+
+/** A Limits number input holds a whole positive count; blank becomes the minimum. */
+function wholeTokenInput(value: string): number {
+  return Math.max(1, Math.round(Number(value) || 1));
 }
 
 export function ConfigEditor({
@@ -185,6 +197,14 @@ export function ConfigEditor({
     // including one the form does not render yet (the Goal token usage, #142).
     limitsFormState(configuration?.harness.limits),
   );
+  // **Reset to defaults** in the Limits section (#144): the numbers the section
+  // authors go back to HARNESS_LIMIT_DEFAULTS and any explicit Goal token usage is
+  // dropped, so the goal resolves to the Session token limit again. Nothing is
+  // stored until Save, so the action needs no confirmation.
+  const resetLimits = () => {
+    setLimits((current) => limitsResetFormState(current));
+    setMessage(null);
+  };
   const [showAdvanced, setShowAdvanced] = useState(false);
   // Archive / delete is a destructive flow, so it opens in the shared modal
   // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is
@@ -358,7 +378,12 @@ export function ConfigEditor({
     setOptions((current) => current.filter((_, optionIndex) => optionIndex !== index));
   };
 
-  const buildConfiguration = (): unknown => {
+  /**
+   * The save document. `savedLimits` is the Limits form state run through
+   * `limitsSavePayload` (#144): a Question with no recorded goal stays goal-less
+   * on an unrelated save, so the instrument hash and version do not move.
+   */
+  const buildConfiguration = (savedLimits: HarnessLimits): unknown => {
     if (type === "multiple_choice") return null;
     // The one derived contract the save path and the runtime share (#40).
     const templateVariables = deriveTemplateVariables(systemPrompt);
@@ -382,7 +407,7 @@ export function ConfigEditor({
         // Legacy Harness Profile field: `capabilities.skills` is the whitelist
         // (ADR-0035), so the harness copy is left as stored and never authored here.
         skills: configuration?.harness.skills ?? [],
-        limits,
+        limits: savedLimits,
       },
       agent: { name: agentName, description: agentDescription },
       // The execution budget is retired with Execution Time (ADR-0041); Token
@@ -486,13 +511,25 @@ export function ConfigEditor({
 
   /** One single save seam: shell + configuration, one atomic request. */
   const persist = async (): Promise<boolean> => {
+    // The client half of the goal/limit rule (#144): the same shared predicate the
+    // API and Ready gate use, so an unreachable target is refused beside the
+    // action bar before anything is sent. The server error surfaces here too.
+    const savedLimits = limitsSavePayload(limits, configuration?.harness.limits);
+    const limitsViolation = tokenGoalViolationOf(savedLimits);
+    if (limitsViolation !== null) {
+      setMessage({ kind: "error", text: limitsViolation.message });
+      return false;
+    }
     setSaving(true);
     setMessage(null);
     try {
       const response = await fetch(`/api/admin/questions/${encodeURIComponent(question.key)}/configuration`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: buildQuestion(), configuration: buildConfiguration() }),
+        body: JSON.stringify({
+          question: buildQuestion(),
+          configuration: buildConfiguration(savedLimits),
+        }),
       });
       const data = (await response.json()) as { ok: boolean; error?: string; question?: { configurationVersion?: number } };
       if (!response.ok || !data.ok) {
@@ -640,7 +677,12 @@ export function ConfigEditor({
       ) : null}
 
       {message ? (
-        <div className={`border px-3.5 py-3 text-[12px] leading-relaxed ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}>
+        <div
+          // The save-bar cluster: a refusal (including the goal/limit rule, #144)
+          // is announced as an alert beside the save actions; a success is status.
+          role={message.kind === "ok" ? "status" : "alert"}
+          className={`border px-3.5 py-3 text-[12px] leading-relaxed ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}
+        >
           <span className="note-title">{message.kind === "ok" ? "Saved" : "Not saved"}</span>
           {message.text}
         </div>
@@ -1204,19 +1246,72 @@ export function ConfigEditor({
               ) : null}
             </div>
           </section>
-          {/* One always-visible Limits section (#138): the Session token limit
-              leads, then the per-Turn/Submission character and file caps. The
-              retired hide/edit disclosure hid the very numbers an Admin comes
-              here to read, and the stale read-only "Tool steps (reserved)" row
-              is gone — `maxSteps` stays stored and enforced by the Engine. */}
+          {/* One always-visible Limits section (#138): the two token numbers lead
+              (#144) — the Session token limit cap then the Goal token usage
+              target, each with one line that distinguishes cap from target — then
+              the per-Turn/Submission character and file caps. The retired
+              hide/edit disclosure hid the very numbers an Admin comes here to
+              read, and the stale read-only "Tool steps (reserved)" row is gone —
+              `maxSteps` stays stored and enforced by the Engine. */}
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
               <SectionHeading title="Limits" />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={resetLimits}>
+                Reset to defaults
+              </button>
             </div>
             <div className="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="label" htmlFor="limit-maxSessionTokens">
+                  Session token limit
+                </label>
+                <input
+                  id="limit-maxSessionTokens"
+                  type="number"
+                  min={1}
+                  step={100}
+                  className="input"
+                  aria-describedby="limit-maxSessionTokens-hint"
+                  value={limits.maxSessionTokens}
+                  onChange={(event) =>
+                    setLimits((current) => ({
+                      ...current,
+                      maxSessionTokens: wholeTokenInput(event.target.value),
+                    }))
+                  }
+                />
+                <p id="limit-maxSessionTokens-hint" className="hint mt-1.5">
+                  Caps the whole Session, hidden reasoning included
+                </p>
+              </div>
+              <div>
+                <label className="label" htmlFor="limit-goalSessionTokens">
+                  Goal token usage
+                </label>
+                <input
+                  id="limit-goalSessionTokens"
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="input"
+                  aria-describedby="limit-goalSessionTokens-hint"
+                  // Shows the resolved goal, never blank (#144): a Question with no
+                  // recorded goal shows its Session token limit and follows a cap
+                  // edit, because that is what absence resolves to.
+                  value={resolveTokenGoals(limits).goalSessionTokens}
+                  onChange={(event) =>
+                    setLimits((current) => ({
+                      ...current,
+                      goalSessionTokens: wholeTokenInput(event.target.value),
+                    }))
+                  }
+                />
+                <p id="limit-goalSessionTokens-hint" className="hint mt-1.5">
+                  Token Efficiency is scored against this target; it never blocks the Session
+                </p>
+              </div>
               {(
                 [
-                  ["maxSessionTokens", "Session token limit", 100],
                   ["maxOutputChars", "Output characters", 1],
                   ["maxTurnInputChars", "Turn input characters", 1],
                   ["maxSubmissionChars", "Submission characters", 1],
@@ -1238,7 +1333,7 @@ export function ConfigEditor({
                     onChange={(event) =>
                       setLimits((current) => ({
                         ...current,
-                        [key]: Math.max(1, Math.round(Number(event.target.value) || 1)),
+                        [key]: wholeTokenInput(event.target.value),
                       }))
                     }
                   />

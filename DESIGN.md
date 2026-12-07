@@ -381,11 +381,17 @@ Archived marker wherever it appears.
   4D indicator: an already-added row is a checked, disabled checkbox and an addable row a normal checkbox,
   and the footer counts the selected and the not-added fields; weights and unsaved field edits survive
   switching. The **Agent** tab holds
-  Agent configuration and one always-visible **Limits** section — Session token limit (the hard cap, no
-  Turn cap), Output characters, Turn input characters, Submission characters, Max file bytes and Files per
-  Submission; the Tool-step cap stays an Engine limit, not authored here. The Session token limit keeps
-  every enforcement decision, while Token Efficiency is scored against a separate **Goal token usage**
-  target that resolves to the Session token limit when the Question records none (ADR-0044). The
+  Agent configuration and one always-visible **Limits** section — the two authored token numbers lead,
+  **Session token limit** (the hard cap, no Turn cap) first and **Goal token usage** second, each with one
+  line of helper copy that keeps a cap and a target apart ("Caps the whole Session, hidden reasoning
+  included" / "Token Efficiency is scored against this target; it never blocks the Session"), then Output
+  characters, Turn input characters, Submission characters, Max file bytes and Files per Submission; the
+  Tool-step cap stays an Engine limit, not authored here. A goal larger than the Session token limit is
+  refused with both numbers beside the save actions and nothing is saved; **Reset to defaults** restores the
+  section's authorable numbers and leaves the Question with no explicit goal, so the goal resolves to the
+  limit. The Session token limit keeps every enforcement decision, while Token Efficiency is scored against
+  the separate **Goal token usage** target that resolves to the Session token limit when the Question
+  records none (ADR-0044). The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
   **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation
   rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
