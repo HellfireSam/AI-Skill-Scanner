@@ -2461,7 +2461,8 @@
     transition: stroke-dasharray 150ms var(--ease);
   }
   .session-token-warning {
-    color: var(--measure);
+    /* Warning is the pending tone, never the four-job orange (#140). */
+    color: var(--pending);
   }
   .session-token-exhausted {
     color: var(--error);
@@ -2479,7 +2480,8 @@
     color: currentColor;
   }
   .session-token-center-used {
-    font-size: 10px;
+    /* Functional text: the design floor is 11.5px (DESIGN §2). */
+    font-size: 11.5px;
   }
   .session-token-state {
     font-size: 12px;
@@ -3576,7 +3578,9 @@
   .dialog-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 90;
+    /* Above the mobile case-file rail sheet's 95, so a dialog opened from the
+       rail sits on top of it (#143). */
+    z-index: 100;
     display: flex;
     align-items: center;
     justify-content: center;

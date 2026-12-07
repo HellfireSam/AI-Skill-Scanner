@@ -2737,6 +2737,7 @@ export async function getSessionEvidence(
   // The Goal token usage the Session pinned at start (ADR-0044). Evidence reads
   // the frozen snapshot, never the current configuration; a snapshot written
   // before the two-number model falls back to the pinned Session token limit.
+  // Unlike scoring, the read model tolerates a Session with no pinned limit.
   const pinnedTokenGoals = tokenGoalsFromRubricSnapshot(projection.session.rubricSnapshot);
   const tokenGoal = pinnedTokenGoals?.goalSessionTokens ?? session.tokenUsage.limit;
   return buildSessionEvidence({

@@ -10,7 +10,7 @@ import { canReadSession, parseSessionId } from "@/lib/engine/http";
 import { getSessionAccess, getSessionEvidence, getSessionEvents } from "@/lib/engine";
 import { turnEventSeqsFromEvents } from "@/lib/evidence-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
-import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
+import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence" };
@@ -133,7 +133,7 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
             <>
               <TypeMark type={evidence.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
-              {evidence.preview ? <Stamp tone="pending">Preview, not an Attempt</Stamp> : null}
+              {evidence.preview ? <Stamp tone="pending">{PREVIEW_NOT_ATTEMPT_LABEL}</Stamp> : null}
               {evidence.result?.band ? <BandStamp band={evidence.result.band} /> : null}
               {evidence.questionType === "conversation" ? (
                 evidence.result ? (

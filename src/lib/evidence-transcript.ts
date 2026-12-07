@@ -67,21 +67,33 @@ function turnPositions(
   // No Event log to anchor against: the Active Path order is the record order.
   if (firstAnchored < 0) return turns.map((_turn, index) => index);
 
-  const positions: number[] = anchors.map((anchor) => anchor ?? 0);
-  let previous = anchors[firstAnchored] as number;
-  positions[firstAnchored] = previous;
-  for (let index = firstAnchored + 1; index < positions.length; index += 1) {
+  // Fill each run of unanchored Turns with evenly spaced positions strictly
+  // between its two anchored neighbours, so several unanchored Turns in a row
+  // never share one slot (notices must be orderable against a stable position).
+  const positions: number[] = new Array(turns.length).fill(0);
+  let index = 0;
+  let left: number | null = null;
+  while (index < anchors.length) {
     const anchor = anchors[index];
-    if (anchor === null) {
-      positions[index] = previous + 0.5;
-    } else {
-      previous = anchor;
+    if (anchor !== null) {
       positions[index] = anchor;
+      left = anchor;
+      index += 1;
+      continue;
     }
-  }
-  // Leading Turns without an anchor sit just before the first anchored Turn.
-  for (let index = firstAnchored - 1; index >= 0; index -= 1) {
-    positions[index] = (anchors[firstAnchored] as number) - (firstAnchored - index) * 0.5;
+    let end = index;
+    while (end < anchors.length && anchors[end] === null) end += 1;
+    const count = end - index;
+    const right = end < anchors.length ? (anchors[end] as number) : null;
+    if (left !== null && right !== null) {
+      const step = (right - left) / (count + 1);
+      for (let offset = 0; offset < count; offset += 1) positions[index + offset] = left + step * (offset + 1);
+    } else if (left !== null) {
+      for (let offset = 0; offset < count; offset += 1) positions[index + offset] = left + (offset + 1) * 0.5;
+    } else {
+      for (let offset = 0; offset < count; offset += 1) positions[index + offset] = (right as number) - (count - offset) * 0.5;
+    }
+    index = end;
   }
   return positions;
 }

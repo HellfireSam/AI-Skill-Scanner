@@ -4,16 +4,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { DownloadIcon, FileIcon } from "@/components/icons";
 import { requestJson, type ClientHttpError } from "@/lib/client-http";
-import { composeConversationSubmission } from "@/lib/engine/submission";
+import { composeConversationSubmission, type ComposableTurn } from "@/lib/engine/submission";
 import type { SessionArtifactState, SessionState, SessionStatus } from "@/lib/engine/types";
 import { formatBytes } from "@/lib/format";
 import { finishBlocker, SUBMISSION_TURNS_MESSAGE } from "@/lib/submission-draft";
-import { SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
-
-interface ActivePathTurn {
-  id: number;
-  agentOutput: string | null;
-}
+import { PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
 interface Props {
   sessionId: number;
@@ -21,7 +16,7 @@ interface Props {
   /** The Submission composed at finish; null while the Session is active. */
   submission: { text: string; artifactIds: number[] } | null;
   /** The Active Path, root to leaf, from the Session read model. */
-  activePath: ActivePathTurn[];
+  activePath: ComposableTurn[];
   /** Every Artifact stored with the Session, from the Session read model. */
   artifacts: SessionArtifactState[];
   preview?: boolean;
@@ -37,7 +32,7 @@ function submittedStateView(args: { status: SessionStatus; preview: boolean }): 
   className: string;
 } {
   if (args.preview && args.status === "finished") {
-    return { label: "Preview — not an Attempt", className: statusMarkerClass("pending") };
+    return { label: PREVIEW_NOT_ATTEMPT_LABEL, className: statusMarkerClass("pending") };
   }
   const terminal = SESSION_STATUS_COPY[args.status] ?? SESSION_STATUS_COPY.abandoned;
   return { label: terminal.label, className: statusMarkerClass(terminal.tone) };
@@ -195,7 +190,7 @@ export function SubmitConversationCard({
             disabled={blocker !== null}
             aria-haspopup="dialog"
           >
-            Submit for evaluation
+            Submit conversation
           </button>
         </div>
       )}

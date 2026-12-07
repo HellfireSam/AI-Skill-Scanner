@@ -23,7 +23,8 @@ import {
   sectionAnnouncement,
   sectionFromHash,
 } from "../src/lib/section-switcher";
-import type { Dimension, DimensionWeights } from "../src/lib/types";
+import { limitsFormState } from "../src/lib/question-config";
+import { HARNESS_LIMIT_DEFAULTS, type Dimension, type DimensionWeights } from "../src/lib/types";
 
 let passed = 0;
 let failed = 0;
@@ -204,6 +205,19 @@ equal(
   sectionAnnouncement(0, 1, "Deliverable 5"),
   "Section 1 of 1: Deliverable 5",
   "the count in a tab label is announced too",
+);
+
+// ---------------------------------------------------------------------------
+console.log("Limits form state keeps keys the form does not render (#142)");
+const storedLimits = limitsFormState({ ...HARNESS_LIMIT_DEFAULTS, maxSessionTokens: 5_000, goalSessionTokens: 2_500 });
+equal(storedLimits.maxSessionTokens, 5_000, "the stored Session token limit is kept");
+equal(storedLimits.goalSessionTokens, 2_500, "an authored Goal token usage survives the form round trip");
+const legacyLimits = limitsFormState(null);
+equal(legacyLimits.goalSessionTokens, undefined, "a legacy profile does not invent a goal");
+equal(
+  legacyLimits.maxSessionTokens,
+  HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+  "the defaults fill a missing profile",
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -1,11 +1,25 @@
 import {
   DEFAULT_WEIGHTS,
+  HARNESS_LIMIT_DEFAULTS,
   type DimensionWeights,
   type FieldKind,
+  type HarnessLimits,
   type McOption,
   type QuestionType,
   type RubricField,
 } from "./types";
+
+/**
+ * The Config View's Limits form state: the stored limits over the defaults.
+ *
+ * Every key the stored Harness Profile carries must survive the round trip,
+ * including ones the form does not render yet (the Goal token usage, ADR-0044),
+ * because the save path PUTs the whole object back. An enumerated key list here
+ * silently dropped an authored goal and re-versioned the instrument (#142).
+ */
+export function limitsFormState(stored: HarnessLimits | null | undefined): HarnessLimits {
+  return { ...HARNESS_LIMIT_DEFAULTS, ...(stored ?? {}) };
+}
 
 export function slugify(input: string): string {
   const slug = input

@@ -185,7 +185,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // #143: the Preview Run uses the same confirm-and-submit flow as the
       // employee. The confirmation names what will be assessed; confirming closes
       // the Session without ever creating an Attempt.
-      await admin.getByRole("button", { name: "Submit for evaluation" }).click();
+      await admin.getByRole("button", { name: "Submit conversation" }).click();
       const previewDialog = admin.getByRole("dialog", { name: "Submit conversation" });
       await expect(previewDialog).toBeVisible();
       await expect(previewDialog.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
@@ -700,7 +700,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await test.step("employee confirms and submits the conversation", async () => {
       // #143: there is no Submission editor. The rail offers one Submit
       // conversation card; its action opens the shared confirmation Dialog.
-      const submitTrigger = employee.getByRole("button", { name: "Submit for evaluation" });
+      const submitTrigger = employee.getByRole("button", { name: "Submit conversation" });
       await expect(submitTrigger).toBeVisible();
       await submitTrigger.click();
       const submitDialog = employee.getByRole("dialog", { name: "Submit conversation" });

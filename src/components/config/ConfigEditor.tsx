@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
+import { defaultPromptFields, defaultWeights, limitsFormState } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
 import { mergeLibraryFields, weightTotal } from "@/lib/scoring-editor";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
@@ -29,7 +29,6 @@ import {
   type QuestionType,
   type ScreeningAction,
 } from "@/lib/types";
-import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
 import {
   conversationTemplateContract,
   conversationTemplateError,
@@ -181,17 +180,11 @@ export function ConfigEditor({
   const systemPromptSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
   const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
-  const [limits, setLimits] = useState<HarnessLimits>({
-    maxSessionTokens: configuration?.harness.limits.maxSessionTokens ?? HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
-    maxFileBytes: configuration?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes,
-    maxSteps: configuration?.harness.limits.maxSteps ?? HARNESS_LIMIT_DEFAULTS.maxSteps,
-    maxOutputChars: configuration?.harness.limits.maxOutputChars ?? HARNESS_LIMIT_DEFAULTS.maxOutputChars,
-    maxTurnInputChars: configuration?.harness.limits.maxTurnInputChars ?? HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
-    maxSubmissionChars: configuration?.harness.limits.maxSubmissionChars ?? HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
-    maxFilesPerSubmission:
-      configuration?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
-    maxFilesPerTurn: configuration?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
-  });
+  const [limits, setLimits] = useState<HarnessLimits>(() =>
+    // Stored limits over defaults: every stored key survives the save round trip,
+    // including one the form does not render yet (the Goal token usage, #142).
+    limitsFormState(configuration?.harness.limits),
+  );
   const [showAdvanced, setShowAdvanced] = useState(false);
   // Archive / delete is a destructive flow, so it opens in the shared modal
   // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is

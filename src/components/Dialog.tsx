@@ -100,9 +100,6 @@ export function Dialog({
   return createPortal(
     <div
       className="dialog-backdrop"
-      // Above the mobile case-file rail sheet (z-index 95): a dialog opened from
-      // the rail must sit on top of it, not behind it (#143).
-      style={{ zIndex: 100 }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

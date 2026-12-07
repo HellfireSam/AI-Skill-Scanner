@@ -8,7 +8,7 @@ import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
-import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
+import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Evidence register" };
@@ -147,7 +147,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
               title="Preview Sessions"
               subtitle="Admin runs, never Attempts. An admin Preview Run is a real Session with its real harness and evidence; it is flagged here and never appears in Attempt counts or analytics."
             />
-            <Stamp tone="pending">Preview · not recorded as an Attempt</Stamp>
+            <Stamp tone="pending">{PREVIEW_NOT_ATTEMPT_LABEL}</Stamp>
           </div>
           <div className="table-wrap">
             <table className="data-table min-w-[760px]">

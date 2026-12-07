@@ -82,6 +82,13 @@ export const ARTIFACT_SCAN_STATUS_COPY: Record<ArtifactScanStatus, StateCopy> = 
 export const ARCHIVED_STATE: StateCopy = { label: "Archived", tone: "pending" };
 
 /**
+ * The one Preview disclosure (DESIGN §8). Every surface that flags a Preview
+ * Session prints exactly this sentence: a comma, not a middot or an em dash, so
+ * the disclosure never reads as a separator or a dot leader.
+ */
+export const PREVIEW_NOT_ATTEMPT_LABEL = "Preview, not an Attempt";
+
+/**
  * The CSS class for a state marker. The tone vocabulary (`ready|pending|danger|
  * neutral`) maps to the four shipped `.status-*` classes here, so no caller has to
  * remember that "danger" renders as `status-blocked` and "neutral" as `status-idle`.

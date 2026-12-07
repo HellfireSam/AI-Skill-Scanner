@@ -299,11 +299,13 @@ export function ReplayLogDialog({
         ),
     });
 
-    if (withReplay && (withReplay.fields.length > 0 || withReplay.promptFields.length > 0)) {
-      sections.push({
-        id: "scoring",
-        label: "Scoring",
-        content: (
+    // Every Conversation replay has the three named sections (#139); a run that
+    // stored no judged field explains that here rather than dropping the section.
+    sections.push({
+      id: "scoring",
+      label: "Scoring",
+      content:
+        withReplay && (withReplay.fields.length > 0 || withReplay.promptFields.length > 0) ? (
           <div className="space-y-6">
             <FieldEvidenceGroups
               outputFields={withReplay.fields}
@@ -311,9 +313,12 @@ export function ReplayLogDialog({
               conversation
             />
           </div>
+        ) : (
+          <p className="text-[12.5px] leading-relaxed text-muted">
+            No judged field evidence was stored for this replay.
+          </p>
         ),
-      });
-    }
+    });
   } else {
     sections.push({
       id: "replay",

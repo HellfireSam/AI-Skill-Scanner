@@ -134,7 +134,7 @@ export function resolveTokenGoals(
   const recorded = positiveWhole(limits?.goalSessionTokens);
   return {
     sessionTokenLimit,
-    goalSessionTokens: recorded ?? sessionTokenLimit,
+    goalSessionTokens: resolveGoalSessionTokens(limits?.goalSessionTokens, limits?.maxSessionTokens),
     goalRecorded: recorded !== null,
   };
 }
