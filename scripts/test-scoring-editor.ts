@@ -1,6 +1,8 @@
 /**
  * Unit tests for the Scoring-tab authoring logic: the Dimension weight
- * allocation ruler and the documented instrument library.
+ * allocation ruler and the documented instrument library, plus the pure
+ * navigation behind the shared section switcher (#139) that the rubric groups
+ * are read with.
  *
  * Run with: npm run test:scoring-editor
  */
@@ -16,6 +18,11 @@ import {
   normaliseWeightTotal,
   weightTotal,
 } from "../src/lib/scoring-editor";
+import {
+  nextSectionId,
+  sectionAnnouncement,
+  sectionFromHash,
+} from "../src/lib/section-switcher";
 import type { Dimension, DimensionWeights } from "../src/lib/types";
 
 let passed = 0;
@@ -169,6 +176,35 @@ equal(merged.fields.map((field) => field.key ?? ""), ["conv_audience", "", "conv
 equal(current.length, 2, "merge does not mutate the current list");
 const unchanged = mergeLibraryFields(current, [{ key: "conv_audience", label: "Defines the audience" }]);
 equal(unchanged.added, [], "re-adding an included field adds nothing");
+
+console.log("section switcher navigation (shared primitive)");
+const SECTIONS = ["deliverable", "conversation"];
+equal(nextSectionId(SECTIONS, "deliverable", "ArrowRight"), "conversation", "Right moves to the next section");
+equal(nextSectionId(SECTIONS, "conversation", "ArrowRight"), "deliverable", "Right wraps from the last section");
+equal(nextSectionId(SECTIONS, "deliverable", "ArrowLeft"), "conversation", "Left wraps from the first section");
+equal(nextSectionId(SECTIONS, "conversation", "ArrowLeft"), "deliverable", "Left moves to the previous section");
+equal(nextSectionId(SECTIONS, "conversation", "Home"), "deliverable", "Home jumps to the first section");
+equal(nextSectionId(SECTIONS, "deliverable", "End"), "conversation", "End jumps to the last section");
+equal(nextSectionId(SECTIONS, "deliverable", "Tab"), null, "an unrelated key moves nowhere");
+equal(nextSectionId(SECTIONS, "missing", "ArrowRight"), null, "a stale active section moves nowhere");
+equal(nextSectionId([], "deliverable", "ArrowRight"), null, "an empty tab set moves nowhere");
+
+equal(sectionFromHash("#scoring"), "scoring", "a plain hash names its section");
+equal(sectionFromHash("#evidence-scoring", "evidence-"), "scoring", "a namespaced hash is unwrapped for the alias");
+equal(sectionFromHash("#scoring", "evidence-"), "scoring", "a plain hash still works beside an alias prefix");
+equal(sectionFromHash("#"), null, "an empty hash names no section");
+equal(sectionFromHash(""), null, "a missing hash names no section");
+
+equal(
+  sectionAnnouncement(1, 3, "Transcript"),
+  "Section 2 of 3: Transcript",
+  "the change is announced with its position and label",
+);
+equal(
+  sectionAnnouncement(0, 1, "Deliverable 5"),
+  "Section 1 of 1: Deliverable 5",
+  "the count in a tab label is announced too",
+);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

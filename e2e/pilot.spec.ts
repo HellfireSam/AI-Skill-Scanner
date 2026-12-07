@@ -340,20 +340,42 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(settledPanel.locator("details")).toHaveCount(0);
       const replayTrigger = settledPanel.getByRole("button", { name: "View replay log" });
       await expect(replayTrigger).toBeVisible();
+      // #139: switching the dialog's sections must never write the URL hash.
+      const urlBeforeReplay = admin.url();
       await replayTrigger.click();
       const replayDialog = admin.getByRole("dialog", { name: "Replay log" });
       await expect(replayDialog).toBeVisible();
+      // The dialog is sectioned like the Evidence Plate — Overview, Transcript and
+      // Scoring — and opens on Overview, which carries the dimension roll-up and
+      // the judge identity.
+      const overviewTab = replayDialog.getByRole("tab", { name: "Overview" });
+      const transcriptTab = replayDialog.getByRole("tab", { name: "Transcript" });
+      const scoringTab = replayDialog.getByRole("tab", { name: "Scoring" });
+      await expect(overviewTab).toHaveAttribute("aria-selected", "true");
+      await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
+      await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
+      await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
       // The stored replay interleaves each examinee Turn with the Agent reply and
-      // ends with the declared Submission.
+      // ends with the declared Submission — read in the Transcript section only.
+      await transcriptTab.click();
+      await expect(transcriptTab).toHaveAttribute("aria-selected", "true");
       await expect(replayDialog.getByText("Examinee · Turn 1")).toBeVisible();
       await expect(replayDialog.getByText("Agent", { exact: true }).first()).toBeVisible();
       await expect(replayDialog.getByText("Examinee · Declared Submission")).toBeVisible();
-      // The dimension roll-up and the per-field judge evidence are grouped, with
-      // the judge identity in the footer.
-      await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
-      await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
+      // Exactly one section is mounted and the URL hash never changes inside the dialog.
+      await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toHaveCount(0);
+      expect(admin.url()).toBe(urlBeforeReplay);
+      // Keyboard: End/Home and Left/Right move the tab set.
+      await transcriptTab.focus();
+      await admin.keyboard.press("End");
+      await expect(scoringTab).toHaveAttribute("aria-selected", "true");
       await expect(replayDialog.getByRole("heading", { name: "Deliverable field evidence" })).toBeVisible();
-      await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
+      await admin.keyboard.press("Home");
+      await expect(overviewTab).toHaveAttribute("aria-selected", "true");
+      await admin.keyboard.press("ArrowRight");
+      await expect(transcriptTab).toHaveAttribute("aria-selected", "true");
+      // The section change is announced politely to assistive technology.
+      await expect(replayDialog.locator('[aria-live="polite"]')).toHaveText(/Section 2 of 3: Transcript/);
       // Escape closes and focus returns to the trigger.
       await admin.keyboard.press("Escape");
       await expect(admin.getByRole("dialog", { name: "Replay log" })).toHaveCount(0);
@@ -446,10 +468,41 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       );
       expect(weightTotal).toBe(100);
 
+      // #139: the rubric groups are read one at a time through the shared section
+      // switcher — Deliverable and Conversation with their field counts, the first
+      // group default. The weights ruler above is unaffected by a switch.
+      const deliverableGroup = admin.getByRole("tab", { name: /^Deliverable \d+$/ });
+      const conversationGroup = admin.getByRole("tab", { name: /^Conversation \d+$/ });
+      await expect(deliverableGroup).toHaveAttribute("aria-selected", "true");
+      await expect(conversationGroup).toHaveAttribute("aria-selected", "false");
+      // Only the active group's fields, empty state and "Add blank field" action render.
+      await expect(admin.getByText("States the required facts and figures")).toBeVisible();
+      await expect(admin.getByText("Clarifies the goal before asking for work")).toHaveCount(0);
+      await expect(admin.getByRole("button", { name: "Add blank deliverable field" })).toBeVisible();
+      await expect(admin.getByRole("button", { name: "Add blank conversation field" })).toHaveCount(0);
+      const weightsAtSwitch = await weightChips.allTextContents();
+      await conversationGroup.click();
+      await expect(conversationGroup).toHaveAttribute("aria-selected", "true");
+      await expect(admin.getByText("Clarifies the goal before asking for work")).toBeVisible();
+      await expect(admin.getByText("States the required facts and figures")).toHaveCount(0);
+      await expect(admin.getByRole("button", { name: "Add blank conversation field" })).toBeVisible();
+      await expect(admin.getByRole("button", { name: "Add blank deliverable field" })).toHaveCount(0);
+      // The bounded weight ruler is untouched by the section switch.
+      await expect(weightChips).toHaveText(weightsAtSwitch);
+      await deliverableGroup.click();
+      await expect(deliverableGroup).toHaveAttribute("aria-selected", "true");
+
       await admin.locator(".rubric-field-toggle").first().click();
       const detailedLabel = admin.locator('.rubric-editor-row input[aria-label$="label"]');
       await expect(detailedLabel).toBeVisible();
       await detailedLabel.fill("Clarifies the goal before asking for work");
+      // #139: an unsaved field edit survives switching groups and coming back.
+      await conversationGroup.click();
+      await expect(detailedLabel).toHaveCount(0);
+      await deliverableGroup.click();
+      await expect(admin.locator('.rubric-editor-row input[aria-label$="label"]')).toHaveValue(
+        "Clarifies the goal before asking for work",
+      );
       // #126: the stored elicitation declaration reads as Applies to in the
       // expanded editor; the internal word is gone.
       await expect(admin.getByRole("columnheader", { name: "Applies to" }).first()).toBeVisible();
@@ -465,15 +518,18 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("button", { name: /^Add 1 field/ }).click();
       await expect(admin.getByRole("dialog")).toHaveCount(0);
 
-      // #126: the Rubric Fields plate groups by dimension — Deliverable and
-      // Conversation headings with their counts — and the flat-table view toggle
-      // is gone, so removing every field means emptying both groups at once.
+      // #139: each rubric section is read — and emptied — on its own; the tabs
+      // carry their field counts, and the flat-table view toggle stays gone.
       await expect(admin.getByRole("group", { name: "Rubric field view" })).toHaveCount(0);
-      await expect(admin.getByRole("heading", { name: "Deliverable", exact: true })).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "Conversation", exact: true })).toBeVisible();
-      const removeField = admin.getByRole("button", { name: "Remove" });
-      while ((await removeField.count()) > 0) await removeField.first().click();
-      await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
+      for (const group of [deliverableGroup, conversationGroup]) {
+        await group.click();
+        const removeField = admin.getByRole("button", { name: "Remove" });
+        while ((await removeField.count()) > 0) await removeField.first().click();
+        await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
+      }
+      // The counts update live as the groups empty.
+      await expect(admin.getByRole("tab", { name: "Deliverable 0" })).toBeVisible();
+      await expect(admin.getByRole("tab", { name: "Conversation 0" })).toBeVisible();
       await admin.getByRole("tab", { name: "Validation" }).click();
       // #130: the Reference Conversation is fully expanded — no collapse control and
       // no turn-count stamp — and Turns can be added, reordered and removed while
