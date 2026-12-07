@@ -139,8 +139,6 @@ export function attemptRowToSnapshot(row: AttemptRow): AttemptSnapshot {
     outputScore: row.outputScore,
     promptScore: row.promptScore,
     tokenScore: row.tokenScore,
-    timeScore: row.timeScore,
-    executionScore: row.executionScore,
     createdAt: toIso(row.createdAt) as string,
   };
 }

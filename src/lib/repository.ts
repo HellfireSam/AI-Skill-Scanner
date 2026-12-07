@@ -136,8 +136,6 @@ export interface AttemptFact {
   outputScore: number | null;
   promptScore: number | null;
   tokenScore: number | null;
-  timeScore: number | null;
-  executionScore: number | null;
   createdAt: string;
 }
 
@@ -1811,8 +1809,6 @@ export async function insertAttempt(
     outputScore: number | null;
     promptScore: number | null;
     tokenScore: number | null;
-    timeScore: number | null;
-    executionScore: number | null;
     createdAt?: string;
   },
 ): Promise<number> {
@@ -1844,8 +1840,6 @@ export async function insertAttempt(
       outputScore: input.outputScore,
       promptScore: input.promptScore,
       tokenScore: input.tokenScore,
-      timeScore: input.timeScore,
-      executionScore: input.executionScore,
       createdAt,
     })
     .returning({ id: attempts.id });
@@ -1865,8 +1859,6 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
       outputScore: attempts.outputScore,
       promptScore: attempts.promptScore,
       tokenScore: attempts.tokenScore,
-      timeScore: attempts.timeScore,
-      executionScore: attempts.executionScore,
       createdAt: attempts.createdAt,
     })
     .from(attempts)
@@ -1894,8 +1886,6 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     outputScore: row.outputScore,
     promptScore: row.promptScore,
     tokenScore: row.tokenScore,
-    timeScore: row.timeScore,
-    executionScore: row.executionScore,
     createdAt: row.createdAt,
   }));
 }

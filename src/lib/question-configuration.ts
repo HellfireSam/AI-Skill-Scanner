@@ -33,6 +33,7 @@ import {
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_EGRESS_POLICY,
+  JUDGE_EXECUTION_TIMING_MS,
   guardrailPolicyFromScreening,
   SCREENING_ACTIONS,
   type ConfigurationReferenceConversation,
@@ -74,8 +75,6 @@ export type ConfigurationResult =
 // ---------------------------------------------------------------------------
 // Defaults
 // ---------------------------------------------------------------------------
-
-export const DEFAULT_EXECUTION_BUDGET_MS = 15_000;
 
 // The provider completion cap is internal (ADR-0043); only sampling is authored
 // on the model. A low starting reasoning effort keeps a new Question's first
@@ -123,7 +122,6 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
           ? "The account-brief writing agent the examinee works with."
           : "The agent that executes the examinee's prompt.",
     },
-    budgets: { executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
     // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
     // every Turn, so an operator enables it explicitly on the Questions it guards.
     guardrails: {
@@ -620,23 +618,21 @@ export function normaliseQuestionConfiguration(
     // their identifiers (`{{material_N}}`), so save validation checks one document
     // contract against the same items the author authored (#40–#41).
     const materials = context.type === "conversation" ? normaliseMaterialItems(raw.materials, context.type) : [];
-    const budgetsRaw = isPlainObject(raw.budgets) ? raw.budgets : {};
+    // A pre-change document carried a `budgets` block: its legacy `tokenBudget`
+    // is still read as the Harness Profile fallback (ADR-0043), and the retired
+    // execution budget is ignored (ADR-0041).
+    const legacyBudgetsRaw = isPlainObject(raw.budgets) ? raw.budgets : {};
     const harness = normaliseHarness(
       raw.harness,
       context.type,
       approvedModels,
       context.type === "conversation" ? availableMaterialIdentifiers(materials) : [],
-      budgetsRaw.tokenBudget,
+      legacyBudgetsRaw.tokenBudget,
     );
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
     const agent = {
       name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
       description: stringValue(agentRaw.description ?? "", "Agent description", { allowEmpty: true }).trim(),
-    };
-    const budgets = {
-      executionBudgetMs: positiveNumber(budgetsRaw.executionBudgetMs ?? DEFAULT_EXECUTION_BUDGET_MS, "Execution budget", {
-        integer: true,
-      }),
     };
     if (context.type === "conversation") {
       const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
@@ -645,7 +641,6 @@ export function normaliseQuestionConfiguration(
         value: {
           harness,
           agent,
-          budgets,
           guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
           egress: normaliseEgressPolicy(raw.egress, context.type),
           materials,
@@ -659,7 +654,6 @@ export function normaliseQuestionConfiguration(
       value: {
         harness,
         agent,
-        budgets,
         guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
         egress: normaliseEgressPolicy(raw.egress, context.type),
         materials: [],
@@ -729,7 +723,9 @@ export function canonicalConfigurationDocument(
       limits: { ...configuration.harness.limits },
     },
     agent: { ...configuration.agent },
-    budgets: { ...configuration.budgets },
+    // The retired execution-budget field (ADR-0041) is deliberately absent: the
+    // document has no budget block, so every stored configuration hash changes
+    // once and Ready is re-issued by re-seeding.
     // `screening` and `egress` are deliberately absent (ADR-0033; ADR-0037 #54):
     // they are mutable per-Question policies, not instrument inputs, and Validation
     // replays trusted reference content without them. Excluding them keeps a
@@ -896,7 +892,9 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
       key: questionKey,
       version,
       supportedFields,
-      executionBudgetMs: configuration.budgets.executionBudgetMs,
+      // Kept only as an operational timing fact for the judge payload; the
+      // Execution Time dimension and its budget are retired (ADR-0041).
+      executionBudgetMs: JUDGE_EXECUTION_TIMING_MS,
       agent: { ...configuration.agent },
       testCases,
     },

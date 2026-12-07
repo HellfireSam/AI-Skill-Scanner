@@ -414,8 +414,12 @@ export const sessions = pgTable(
     /** The effective Conversation system prompt and the live Test Case it saw. */
     effectivePrompt: text("effective_prompt"),
     liveTestCaseId: text("live_test_case_id"),
-    /** Developer-material budgets snapshotted at start, used to score fairly later. */
+    /** Session token limit snapshotted at start (Token Efficiency, ADR-0043). */
     tokenBudget: integer("token_budget"),
+    /**
+     * Operational timing fact for the judge payload only; Execution Time is
+     * retired as a Scoring Dimension (ADR-0041) and this column is never scored.
+     */
     executionBudgetMs: integer("execution_budget_ms"),
     /** Rubric/config snapshot for this Session version; judging scores against it. */
     rubricSnapshot: text("rubric_snapshot"),
@@ -602,8 +606,6 @@ export const attempts = pgTable(
     outputScore: doublePrecision("output_score"),
     promptScore: doublePrecision("prompt_score"),
     tokenScore: doublePrecision("token_score"),
-    timeScore: doublePrecision("time_score"),
-    executionScore: doublePrecision("execution_score"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [

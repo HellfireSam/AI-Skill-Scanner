@@ -232,6 +232,8 @@ function parseManifest(key: string, dir: string): ParsedManifest {
     typeof raw.tokenBudget === "number" && Number.isFinite(raw.tokenBudget) && raw.tokenBudget > 0
       ? raw.tokenBudget
       : undefined;
+  // Operational timing fact for the judge payload only: Execution Time is retired
+  // as a Scoring Dimension (ADR-0041) and no score is computed against it.
   const executionBudgetMs =
     typeof raw.executionBudgetMs === "number" && raw.executionBudgetMs > 0 ? raw.executionBudgetMs : 15000;
   const agent = raw.agent as { name?: unknown; description?: unknown } | undefined;
@@ -533,7 +535,7 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
   }
   const dimensionWeights: Record<string, number> = {};
   for (const [dimension, value] of Object.entries(weightsRaw as Record<string, unknown>)) {
-    if (!RUBRIC_DIMENSIONS.has(dimension) && dimension !== "token_efficiency" && dimension !== "time_spent" && dimension !== "execution_time") {
+    if (!RUBRIC_DIMENSIONS.has(dimension) && dimension !== "token_efficiency") {
       throw new Error(`rubric.dimensionWeights.${dimension} is not a Scoring Dimension.`);
     }
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {

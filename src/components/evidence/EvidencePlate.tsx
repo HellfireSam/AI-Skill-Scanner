@@ -34,7 +34,7 @@ import {
   ATTEMPT_STATUS_COPY,
   GUARDRAIL_OUTCOME_COPY,
 } from "@/lib/vocabulary";
-import { formatDuration } from "@/lib/scoring";
+import { displayWeightedTotal, formatDuration } from "@/lib/scoring";
 import { QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
 
 /** A short, printable fingerprint: the first 16 hex characters. */
@@ -49,7 +49,7 @@ function shortHash(hash: string): string {
  */
 function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
   const attempt = evidence.attempt;
-  const scoredTotal = attempt?.weightedTotal ?? evidence.result?.weightedTotal ?? null;
+  const scoredTotal = evidence.result ? displayWeightedTotal(evidence.result) : (attempt?.weightedTotal ?? null);
   return (
     <section className="plate" aria-label="Session details">
       <div className="plate-head">

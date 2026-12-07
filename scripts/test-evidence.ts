@@ -237,8 +237,14 @@ async function main(): Promise<void> {
     "the stored result records which judge Model scored the Attempt",
   );
   assert(
-    (scoredConversationEvidence.result?.dimensions.length ?? 0) === 5,
-    "the scored Conversation reuses the five frozen dimensions",
+    (scoredConversationEvidence.result?.dimensions.length ?? 0) === 3,
+    "the scored Conversation reuses the three-dimension model",
+  );
+  assert(
+    (scoredConversationEvidence.result?.dimensions ?? []).every(
+      (dimension) => !["time_spent", "execution_time"].includes(dimension.dimension as string),
+    ),
+    "the stored Conversation result carries no retired time dimension",
   );
 
   console.log("Scored Attempt evidence explains the score");

@@ -314,7 +314,7 @@ Which prompt is most likely to make the agent return valid JSON that always cont
 
 Option A is too vague about structure. Option C invites commentary after the JSON, breaking parsing. Option D contradicts the required field types and enum values.`,
     fields: [],
-    dimensionWeights: { output: 80, prompt: 0, token_efficiency: 0, time_spent: 20, execution_time: 0 },
+    dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
     options: [
       {
         label: "A",
@@ -523,7 +523,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
       { key: "format_lines", label: "Follows the output contract", description: "Count lines with all four fields in the exact order and delimiters, CLASS one of finance/operating/insufficient, and a TERM value that is a number of months or unknown.", kind: "count_at_least", target: 7, weight: 1, dimension: "output" },
       { key: "no_invented_data", label: "Adds no invented facts", description: "Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease.", kind: "count_at_most", target: 0, weight: 1, dimension: "output" },
     ],
-    dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
+    dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
   },
   {
     key: "it-aurora-incident-postmortem",
@@ -584,7 +584,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
       { key: "format_compliance", label: "Follows the output contract", description: "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
       { key: "evidence_quoted", label: "Quotes the evidence", description: "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
     ],
-    dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
+    dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
     demoAttempts: 5,
   },
   {

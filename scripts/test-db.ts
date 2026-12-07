@@ -102,11 +102,9 @@ async function main(): Promise<void> {
       timeLimitSeconds: 600,
       nRuns: 2,
       dimensionWeights: JSON.stringify({
-        output: 35,
-        prompt: 25,
+        output: 50,
+        prompt: 35,
         token_efficiency: 15,
-        time_spent: 15,
-        execution_time: 10,
       }),
       configHash: "abc123",
       createdAt: iso,
@@ -156,12 +154,12 @@ async function main(): Promise<void> {
       rubricSnapshot: "{}",
       weightedTotal: 79.1,
       outputScore: 75.5,
-      timeScore: 100,
       createdAt: iso,
     })
     .returning();
   assert(attempt.weightedTotal === 79.1, "double precision round-trips the weighted total exactly");
   assert(attempt.outputScore === 75.5, "double precision round-trips a dimension score exactly");
+  assert(!("timeScore" in attempt) && !("executionScore" in attempt), "the retired time score columns are not in the read model");
 
   console.log("constraints and cascades");
   let rejectedInvalidType = false;

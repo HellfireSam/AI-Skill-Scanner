@@ -38,82 +38,78 @@ function equal(actual: unknown, expected: unknown, message: string): void {
   );
 }
 
-const FIVE: Dimension[] = ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
-const MC: Dimension[] = ["output", "time_spent"];
-const conversation: DimensionWeights = { output: 35, prompt: 35, token_efficiency: 10, time_spent: 10, execution_time: 10 };
+const THREE: Dimension[] = ["output", "prompt", "token_efficiency"];
+const MC: Dimension[] = ["output"];
+const conversation: DimensionWeights = { output: 45, prompt: 45, token_efficiency: 10 };
 
 // ---------------------------------------------------------------------------
 console.log("weight totals and display widths");
-equal(weightTotal(conversation, FIVE), 100, "five-dimension total is 100");
-equal(weightTotal({ ...conversation }, MC), 45, "only applicable dimensions contribute");
-equal(weightTotal({ output: 0, prompt: 0, token_efficiency: 0, time_spent: 0, execution_time: 0 }, FIVE), 0, "all-zero total is zero");
+equal(weightTotal(conversation, THREE), 100, "three-dimension total is 100");
+equal(weightTotal(conversation, MC), 45, "only applicable dimensions contribute");
+equal(weightTotal({ output: 0, prompt: 0, token_efficiency: 0 }, THREE), 0, "all-zero total is zero");
 
-equal(displayWidths(conversation, FIVE), [35, 35, 10, 10, 10], "a 100 total maps straight to widths");
+equal(displayWidths(conversation, THREE), [45, 45, 10], "a 100 total maps straight to widths");
 equal(
-  displayWidths({ output: 40, prompt: 30, token_efficiency: 10, time_spent: 10, execution_time: 10 }, FIVE),
-  [40, 30, 10, 10, 10],
+  displayWidths({ output: 40, prompt: 40, token_efficiency: 20 }, THREE),
+  [40, 40, 20],
   "widths follow stored values",
 );
-const legacyWidths = displayWidths({ ...conversation, output: 50, prompt: 50 }, FIVE);
+const legacyWidths = displayWidths({ ...conversation, output: 50, prompt: 50 }, THREE);
 assert(Math.abs(legacyWidths.reduce((sum, value) => sum + value, 0) - 100) < 0.001, "a non-100 stored total is normalised for display");
-const zeroWidths = displayWidths({ output: 0, prompt: 0, token_efficiency: 0, time_spent: 0, execution_time: 0 }, FIVE);
-assert(zeroWidths.every((width) => Math.abs(width - 20) < 0.001), "an all-zero total renders equal shares");
+const zeroWidths = displayWidths({ output: 0, prompt: 0, token_efficiency: 0 }, THREE);
+assert(zeroWidths.every((width) => Math.abs(width - 100 / 3) < 0.001), "an all-zero total renders equal shares");
 equal(displayWidths(conversation, []), [], "no applicable dimensions renders no widths");
 
 // ---------------------------------------------------------------------------
 console.log("moving a boundary");
-const moved = moveWeightBoundary(conversation, FIVE, 0, 45);
-equal(moved.output, 45, "moving the first boundary sets the left dimension");
-equal(moved.prompt, 25, "the right neighbour gives up exactly the traded weight");
-equal(weightTotal(moved, FIVE), 100, "paired trading preserves the applicable total");
-equal(
-  [moved.token_efficiency, moved.time_spent, moved.execution_time],
-  [10, 10, 10],
-  "distant dimensions are untouched",
-);
+const moved = moveWeightBoundary(conversation, THREE, 0, 55);
+equal(moved.output, 55, "moving the first boundary sets the left dimension");
+equal(moved.prompt, 35, "the right neighbour gives up exactly the traded weight");
+equal(weightTotal(moved, THREE), 100, "paired trading preserves the applicable total");
+equal(moved.token_efficiency, 10, "distant dimensions are untouched");
 
-const clampedLeft = moveWeightBoundary(conversation, FIVE, 0, -50);
-equal([clampedLeft.output, clampedLeft.prompt], [0, 70], "the boundary cannot go below zero");
-const clampedRight = moveWeightBoundary(conversation, FIVE, 0, 500);
-equal([clampedRight.output, clampedRight.prompt], [70, 0], "the boundary cannot pass the pair sum");
-const rounded = moveWeightBoundary(conversation, FIVE, 0, 37.6);
-equal([rounded.output, rounded.prompt], [38, 32], "moves step in whole percentages");
-equal(weightTotal(rounded, FIVE), 100, "rounding preserves the total");
+const clampedLeft = moveWeightBoundary(conversation, THREE, 0, -50);
+equal([clampedLeft.output, clampedLeft.prompt], [0, 90], "the boundary cannot go below zero");
+const clampedRight = moveWeightBoundary(conversation, THREE, 0, 500);
+equal([clampedRight.output, clampedRight.prompt], [90, 0], "the boundary cannot pass the pair sum");
+const rounded = moveWeightBoundary(conversation, THREE, 0, 37.6);
+equal([rounded.output, rounded.prompt], [38, 52], "moves step in whole percentages");
+equal(weightTotal(rounded, THREE), 100, "rounding preserves the total");
 
-const lastBoundary = moveWeightBoundary(conversation, FIVE, 3, 4);
-equal([lastBoundary.time_spent, lastBoundary.execution_time], [4, 16], "the final boundary trades the last pair");
-equal(weightTotal(lastBoundary, FIVE), 100, "the final pair also preserves the total");
+const lastBoundary = moveWeightBoundary(conversation, THREE, 1, 40);
+equal([lastBoundary.prompt, lastBoundary.token_efficiency], [40, 15], "the final boundary trades the last pair");
+equal(weightTotal(lastBoundary, THREE), 100, "the final pair also preserves the total");
 
-const zeroSide = moveWeightBoundary({ ...conversation, token_efficiency: 0, time_spent: 10 }, FIVE, 2, 7);
-equal([zeroSide.token_efficiency, zeroSide.time_spent], [7, 3], "a boundary beside a zero dimension still trades with its pair");
-equal(zeroSide.prompt, 35, "trading beside a zero dimension leaves the other dimensions alone");
-const noMove = moveWeightBoundary(conversation, FIVE, 4, 10);
+const zeroSide = moveWeightBoundary({ ...conversation, prompt: 0, token_efficiency: 10 }, THREE, 1, 7);
+equal([zeroSide.prompt, zeroSide.token_efficiency], [7, 3], "a boundary beside a zero dimension still trades with its pair");
+equal(zeroSide.output, 45, "trading beside a zero dimension leaves the other dimensions alone");
+const noMove = moveWeightBoundary(conversation, THREE, 3, 10);
 equal(noMove, conversation, "an out-of-range boundary is a no-op");
 
 // ---------------------------------------------------------------------------
 console.log("normalising an invalid stored total");
-const balanced = normaliseWeightTotal({ ...conversation, output: 40, prompt: 40 }, FIVE);
-equal(weightTotal(balanced, FIVE), 100, "a non-100 envelope is rescaled to 100");
+const balanced = normaliseWeightTotal({ ...conversation, output: 40, prompt: 40 }, THREE);
+equal(weightTotal(balanced, THREE), 100, "a non-100 envelope is rescaled to 100");
 equal(balanced.output, balanced.prompt, "equal shares stay equal when the total is rescaled");
-const legacyTotal = normaliseWeightTotal(
-  { output: 50, prompt: 50, token_efficiency: 0, time_spent: 0, execution_time: 0 },
-  FIVE,
+const partialEnvelope = normaliseWeightTotal(
+  { output: 50, prompt: 50, token_efficiency: 0 },
+  THREE,
 );
-equal(weightTotal(legacyTotal, FIVE), 100, "a partial envelope balances across every applicable Dimension");
-equal(legacyTotal.time_spent, 0, "a zero-weight Dimension stays at zero");
+equal(weightTotal(partialEnvelope, THREE), 100, "a partial envelope balances across every applicable Dimension");
+equal(partialEnvelope.token_efficiency, 0, "a zero-weight Dimension stays at zero");
 const zeroEnvelope = normaliseWeightTotal(
-  { output: 0, prompt: 0, token_efficiency: 0, time_spent: 0, execution_time: 0 },
-  FIVE,
+  { output: 0, prompt: 0, token_efficiency: 0 },
+  THREE,
 );
-equal(weightTotal(zeroEnvelope, FIVE), 100, "an all-zero envelope balances to equal shares");
+equal(weightTotal(zeroEnvelope, THREE), 100, "an all-zero envelope balances to equal shares");
 equal(normaliseWeightTotal(conversation, []), conversation, "no applicable Dimensions leaves the weights alone");
 
 console.log("keyboard nudges and formatting");
-equal(nudgeWeightBoundary(conversation, FIVE, 0, 1).output, 36, "a nudge moves the boundary one point");
-equal(nudgeWeightBoundary(conversation, FIVE, 0, 5).output, 40, "a shifted nudge moves five points");
-equal(nudgeWeightBoundary(conversation, FIVE, 0, -100).output, 0, "a nudge clamps at zero");
-equal(nudgeWeightBoundary(conversation, FIVE, 0, 1).prompt, 34, "a nudge trades with the pair partner");
-equal(formatWeight(35), "35", "whole percentages format without a decimal");
+equal(nudgeWeightBoundary(conversation, THREE, 0, 1).output, 46, "a nudge moves the boundary one point");
+equal(nudgeWeightBoundary(conversation, THREE, 0, 5).output, 50, "a shifted nudge moves five points");
+equal(nudgeWeightBoundary(conversation, THREE, 0, -100).output, 0, "a nudge clamps at zero");
+equal(nudgeWeightBoundary(conversation, THREE, 0, 1).prompt, 44, "a nudge trades with the pair partner");
+equal(formatWeight(45), "45", "whole percentages format without a decimal");
 equal(formatWeight(12.5), "12.5", "legacy decimal weights keep one decimal");
 equal(formatWeight(12.5001), "12.5", "formatting is stable for floating point noise");
 equal(formatWeight(Number.NaN), "0", "a non-number formats as zero");

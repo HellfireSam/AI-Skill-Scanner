@@ -76,22 +76,18 @@ function dimensionScore(result: EvaluationResult, dimension: Dimension): number 
   return result.dimensions.find((entry) => entry.dimension === dimension)?.score ?? null;
 }
 
-/** The eight stored score columns for a scored Attempt. */
+/** The four stored score columns for a scored Attempt (ADR-0041). */
 export function scoringColumns(result: EvaluationResult): {
   weightedTotal: number;
   outputScore: number | null;
   promptScore: number | null;
   tokenScore: number | null;
-  timeScore: number | null;
-  executionScore: number | null;
 } {
   return {
     weightedTotal: result.weightedTotal ?? 0,
     outputScore: dimensionScore(result, "output"),
     promptScore: dimensionScore(result, "prompt"),
     tokenScore: dimensionScore(result, "token_efficiency"),
-    timeScore: dimensionScore(result, "time_spent"),
-    executionScore: dimensionScore(result, "execution_time"),
   };
 }
 
@@ -141,8 +137,6 @@ export function scoringAttemptInsertValues(args: {
     outputScore: null,
     promptScore: null,
     tokenScore: null,
-    timeScore: null,
-    executionScore: null,
     createdAt: now,
   };
 }
@@ -228,8 +222,6 @@ export function unscoredAttemptInsertValues(args: {
     outputScore: null,
     promptScore: null,
     tokenScore: null,
-    timeScore: null,
-    executionScore: null,
     createdAt: now,
   };
 }
@@ -278,8 +270,6 @@ export function scoringConversationAttemptInsertValues(args: {
     outputScore: null,
     promptScore: null,
     tokenScore: null,
-    timeScore: null,
-    executionScore: null,
     createdAt: now,
   };
 }

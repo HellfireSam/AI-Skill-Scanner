@@ -134,9 +134,10 @@ export interface ConfigurationFromMaterialOptions {
 /**
  * Converts the seeded developer material into the database configuration
  * document. The migration preserves every effective input — harness, test cases,
- * Reference Answers, Reference Conversation, materials, agent identity and
- * budgets — so the committed provider fixtures and the offline acceptance
- * journey keep replaying the same instrument (user story 52/62).
+ * Reference Answers, Reference Conversation, materials and agent identity — so
+ * the committed provider fixtures and the offline acceptance journey keep
+ * replaying the same instrument (user story 52/62). The execution budget is
+ * retired (ADR-0041) and is not migrated.
  */
 export function configurationFromDeveloperMaterial(
   question: { type: QuestionRecord["type"]; materials: string },
@@ -171,11 +172,9 @@ export function configurationFromDeveloperMaterial(
   return {
     harness: material.harness,
     agent: { ...material.manifest.agent },
-    // Token Efficiency is scored against the Harness Profile's one Session token
-    // limit (ADR-0043), so no separate token budget is stored here.
-    budgets: {
-      executionBudgetMs: material.manifest.executionBudgetMs,
-    },
+    // The execution budget is retired with Execution Time (ADR-0041) and Token
+    // Efficiency is scored against the Harness Profile's one Session token limit
+    // (ADR-0043), so no budget is stored in the configuration document.
     // The migration source predates the database document and the seeded
     // Conversation's recorded replay must stay byte-identical, so screening is
     // pinned off in the migrated configuration (ADR-0033).

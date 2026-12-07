@@ -23,6 +23,7 @@ import type {
   ConversationJudgeTurn,
 } from "./protocol-v3";
 import type { QuestionAssetRecord, QuestionRecord, TokenUsage } from "../types";
+import { JUDGE_EXECUTION_TIMING_MS } from "../types";
 
 export interface PinnedTurn {
   id: number;
@@ -60,8 +61,12 @@ export interface BuildConversationJudgePayloadArgs {
   endedAt: string;
   /** Client-measured writing time when recorded; else the wall clock is used. */
   timeSpentMs?: number | null;
-  /** The Session's pinned budgets (fall back to the configuration document). */
+  /** The Session's pinned Session token limit (Token Efficiency budget, ADR-0043). */
   tokenBudget?: number | null;
+  /**
+   * Operational timing fact for the judged evidence; Execution Time is retired
+   * (ADR-0041), so this number is never scored.
+   */
   executionBudgetMs?: number | null;
 }
 
@@ -162,7 +167,7 @@ export function prepareConversationJudgePayload(
     timeSpentMs: args.timeSpentMs ?? wallClockMs,
     timeLimitSeconds: question.timeLimitSeconds,
     agentDurationMs: args.turns.reduce((sum, turn) => sum + (turn.agentDurationMs ?? 0), 0),
-    executionBudgetMs: args.executionBudgetMs ?? configuration.budgets.executionBudgetMs,
+    executionBudgetMs: args.executionBudgetMs ?? JUDGE_EXECUTION_TIMING_MS,
   };
 
   return {

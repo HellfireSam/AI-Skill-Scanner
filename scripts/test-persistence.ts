@@ -21,7 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
-import { closeDb, getDb } from "../src/lib/db/client";
+import { closeDb, getDb, getPool } from "../src/lib/db/client";
 import { loadFixtures } from "../src/lib/fixtures";
 import { runMigrations } from "../src/lib/db/migrate";
 import { attempts, events, functions, organizations, sessions, validations } from "../src/lib/db/schema";
@@ -34,6 +34,7 @@ import {
   insertAttempt,
   listEmployees,
   listFunctions,
+  listAttemptFacts,
   listQuestionSummaries,
   listQuestions,
   updateQuestion,
@@ -78,6 +79,23 @@ async function main(): Promise<void> {
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
+
+  console.log("retired time score columns (ADR-0041)");
+  const attemptColumns = await getPool().query<{ column_name: string }>(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'attempts'",
+  );
+  const attemptColumnNames = attemptColumns.rows.map((row) => row.column_name);
+  assert(
+    !attemptColumnNames.includes("time_score") && !attemptColumnNames.includes("execution_score"),
+    "the attempts table has no time_score or execution_score column",
+  );
+  const attemptFacts = await listAttemptFacts(summary.organization.id);
+  assert(
+    attemptFacts.length > 0 &&
+      !("timeScore" in attemptFacts[0]) &&
+      !("executionScore" in attemptFacts[0]),
+    "the Attempt read model carries no retired dimension scores",
+  );
   // 58 Phase 3 Attempts + 4 instrumented Northwind + 40 question-bank/file-work
   // demo Attempts = 102 scored, plus the 8 pre-instrument Conversation Attempts.
   const expectedAttempts = 110;
@@ -320,8 +338,6 @@ async function main(): Promise<void> {
       outputScore: null,
       promptScore: null,
       tokenScore: null,
-      timeScore: null,
-      executionScore: null,
     });
   } catch {
     crossTenantAttemptRejected = true;

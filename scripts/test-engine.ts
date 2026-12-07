@@ -255,6 +255,11 @@ async function main(): Promise<void> {
     "every Dimension Score matches the legacy scoring path",
   );
   assert(finished.result?.mc?.correct === true, "the answer-key correctness is recorded");
+  equal(
+    finished.result?.dimensions.map((dimension) => dimension.dimension),
+    ["output"],
+    "Multiple Choice Selection scores Output Scoring only",
+  );
   equal(finished.result?.preview, false, "a real examinee Attempt is not flagged as a preview");
   assert(finished.attempt?.band === expected.band, "the Attempt summary exposes the band");
   const finishEvents = await getSessionEvents(organizationId, started.id);
@@ -893,6 +898,17 @@ async function main(): Promise<void> {
   assert(oeJudged?.judgeStatus === "completed", "applying the judge result completes judging");
   assert(oeJudged?.attempt?.status === "scored", "the Attempt becomes scored");
   assert(oeJudged?.attempt?.weightedTotal === 100, "the moved scoring math yields the expected Weighted Total");
+  equal(
+    oeJudged?.result?.dimensions.map((dimension) => dimension.dimension),
+    ["output", "prompt", "token_efficiency"],
+    "an Open-Ended result scores the three dimensions",
+  );
+  assert(
+    (oeJudged?.result?.dimensions ?? []).every(
+      (dimension) => !["time_spent", "execution_time"].includes(dimension.dimension as string),
+    ),
+    "a stored Open-Ended result carries no retired time dimension",
+  );
   assert(oeJudged?.scoring === false, "the Session is no longer scoring");
   assert(oeJudged?.result?.preview === false, "an examinee result is not a preview");
   assert(oeJudged?.turns[0]?.tokens?.total === 150, "the Turn records aggregated token usage");

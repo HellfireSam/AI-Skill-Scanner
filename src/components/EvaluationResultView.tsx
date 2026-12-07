@@ -1,5 +1,5 @@
 import type { DimensionScore, EvaluationResult, FieldResult, McResultDetail } from "@/lib/types";
-import { formatDuration } from "@/lib/scoring";
+import { bandOf, currentDimensions, displayWeightedTotal, formatDuration } from "@/lib/scoring";
 import { BandStamp, SectionHeading, Stamp } from "@/components/ui";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
 import { scoreColor } from "@/lib/score-colour";
@@ -25,12 +25,16 @@ export function MeasurementCertificate({
   const defaultSubtitle = result.preview
     ? "One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt."
     : "One attempt, scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score.";
+  // A legacy five-dimension result is shown on the three-dimension model: its
+  // retired axes are filtered out and the total is renormalised (ADR-0041).
+  const total = displayWeightedTotal(result);
+  const band = bandOf(total) ?? result.band;
   return (
     <section className="plate-focus" id="result">
       <div className="plate-head">
         <SectionHeading title="Measurement certificate" subtitle={subtitle ?? defaultSubtitle} />
         <div className="flex flex-wrap items-center gap-2">
-          <BandStamp band={result.band} />
+          <BandStamp band={band} />
           {result.preview ? <Stamp tone="measure">Preview Session · not an Attempt</Stamp> : null}
         </div>
       </div>
@@ -40,11 +44,11 @@ export function MeasurementCertificate({
             <div className="measure-label">Weighted total</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-[56px] font-medium leading-none text-ink tabular-nums">
-                {formatScore(result.weightedTotal)}
+                {formatScore(total)}
               </span>
               <span className="text-[12px] text-faint">/ 100</span>
             </div>
-            <div className="mt-2 text-[13px] text-faint">{result.band} · weighted average</div>
+            <div className="mt-2 text-[13px] text-faint">{band} · weighted average</div>
           </div>
           <div className="min-w-[240px] flex-1">
             <div className="kv">
@@ -78,9 +82,11 @@ export function MeasurementCertificate({
   );
 }
 
-/** The five-cell dimension readout, with each dimension's weight and basis. */
+/** The dimension readout, with each dimension's weight and basis. */
 export function DimensionScores({ dimensions }: { dimensions: DimensionScore[] }) {
-  const scored = dimensions.filter((dimension) => dimension.applicable || dimension.score !== null);
+  const scored = currentDimensions(dimensions).filter(
+    (dimension) => dimension.applicable || dimension.score !== null,
+  );
   return (
     <section className="plate">
       <div className="plate-head">
@@ -89,7 +95,7 @@ export function DimensionScores({ dimensions }: { dimensions: DimensionScore[] }
           subtitle="Each dimension is normalised to 0–100, then weighted into the total."
         />
       </div>
-      <div className={scored.length > 2 ? "measure-strip-5 !border-t-0" : "measure-strip-2 !border-t-0"}>
+      <div className={scored.length >= 3 ? "measure-strip-3 !border-t-0" : "measure-strip-2 !border-t-0"}>
         {scored.map((dimension) => (
           <div key={dimension.dimension} className="measure-cell">
             <div className="flex items-baseline justify-between gap-2">

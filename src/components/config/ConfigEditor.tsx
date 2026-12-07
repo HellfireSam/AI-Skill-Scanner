@@ -169,9 +169,6 @@ export function ConfigEditor({
   const systemPromptSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
   const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
-  const [executionBudgetSeconds, setExecutionBudgetSeconds] = useState(
-    String(Math.round((configuration?.budgets.executionBudgetMs ?? 15000) / 1000)),
-  );
   const [limits, setLimits] = useState<HarnessLimits>({
     maxSessionTokens: configuration?.harness.limits.maxSessionTokens ?? HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
     maxFileBytes: configuration?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes,
@@ -375,11 +372,9 @@ export function ConfigEditor({
         limits,
       },
       agent: { name: agentName, description: agentDescription },
-      // Token Efficiency is scored against the Session token limit authored on
-      // the Agent tab, so no separate token budget is authored here (ADR-0043).
-      budgets: {
-        executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
-      },
+      // The execution budget is retired with Execution Time (ADR-0041); Token
+      // Efficiency is scored against the Session token limit authored on the
+      // Agent tab, so no budget is authored here (ADR-0043).
       guardrails:
         type === "conversation"
           ? {
@@ -1173,9 +1168,9 @@ export function ConfigEditor({
               ) : null}
             </div>
           </section>
-          <section className="plate scroll-mt-20" id="budgets">
+          <section className="plate scroll-mt-20" id="session-limits">
             <div className="plate-head">
-              <SectionHeading title="Budgets" />
+              <SectionHeading title="Session limits" />
             </div>
             <div className="plate-body grid gap-4 sm:grid-cols-2">
               <div>
@@ -1195,20 +1190,6 @@ export function ConfigEditor({
                       maxSessionTokens: Math.max(1, Math.round(Number(event.target.value) || 1)),
                     }))
                   }
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="execution-budget">
-                  Execution budget (seconds)
-                </label>
-                <input
-                  id="execution-budget"
-                  type="number"
-                  min={1}
-                  step={1}
-                  className="input"
-                  value={executionBudgetSeconds}
-                  onChange={(event) => setExecutionBudgetSeconds(event.target.value)}
                 />
               </div>
             </div>

@@ -1,6 +1,6 @@
 # `it-prompt-reconciliation-techniques` — IT, Multiple Choice (single select)
 
-**Status:** design, 6 December 2026 — **implemented and seeded (ticket #77), Ready in the demo from the deterministic answer key**. Type **Multiple Choice Selection**, single answer (exactly one option marked correct). Scored by the engine's answer key: 100 for the single correct option, 0 otherwise, with Time Spent as the second dimension. This is a compact [question bank](README.md) item; it exists to cover the type with a genuine design judgement rather than a definition recall.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #77), Ready in the demo from the deterministic answer key**. Type **Multiple Choice Selection**, single answer (exactly one option marked correct). Scored by the engine's answer key: 100 for the single correct option, 0 otherwise, with Output Scoring as the only dimension (ADR-0041). This is a compact [question bank](README.md) item; it exists to cover the type with a genuine design judgement rather than a definition recall.
 
 **One line.** Given two systems of record that disagree by 50, the examinee must choose the prompt that would make an agent produce a *defensible* reconciliation, not an average, a guess, or an imposed "source of truth".
 
@@ -17,7 +17,7 @@
 | Time limit | 240 s |
 | Capabilities | none |
 | Attempt Policy | 1 attempt (default) |
-| Dimension weights | default Multiple Choice: output 80 / time_spent 20 |
+| Dimension weights | default Multiple Choice: output 100 |
 
 ## 2. Question statement (verbatim, examinee-facing)
 
@@ -52,6 +52,6 @@
 ## 5. Validation and calibration notes
 
 - **Readiness** for a Multiple Choice Question is the deterministic answer key: exactly one option marked correct, at least two options, and the statement never reveals which. No model call is needed.
-- **Time:** 4 minutes for a short scenario and four options; Time Spent carries 20% and is generous.
+- **Time:** 4 minutes for a short scenario and four options; the Time Limit is an operational constraint, not a scored dimension.
 - **Item analysis (post-pilot):** if the item is too easy (p > 0.85 with a single correct option), replace option D with a second plausible-but-wrong structure — for example a prompt that *does* reconcile definitions but averages the residuals — so the discrimination comes from the reconciliation structure rather than from noticing that B is the only detailed option.
 - **Parallel form:** the same structure can be reused with a finance reconciliation (ledger vs bank statement) or an HR headcount reconciliation (HRIS vs payroll), with the same correct structure and different distractors.

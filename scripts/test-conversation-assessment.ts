@@ -223,7 +223,7 @@ function fixtureQuestion(): QuestionRecord {
     desiredAnswer: "",
     timeLimitSeconds: fixture.payload.evidence.timeLimitSeconds,
     nRuns: 1,
-    dimensionWeights: { output: 35, prompt: 35, token_efficiency: 10, time_spent: 10, execution_time: 10 },
+    dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
     capabilities: fixture.payload.configuration.capabilities,
     maxAttempts: 1,
     attemptAggregation: "highest",
@@ -245,7 +245,6 @@ function fixtureQuestion(): QuestionRecord {
         limits: fixture.payload.configuration.limits,
       },
       agent: { name: "Account Brief Writer", description: "Works across Turns." },
-      budgets: { executionBudgetMs: fixture.payload.evidence.executionBudgetMs },
       guardrails: {
         modelId: null,
         promptInjection: { enabled: false, threshold: 0.7 },
@@ -882,7 +881,6 @@ async function testConversationScoringMath(): Promise<void> {
     },
     timeSpentMs: 300_000,
     tokenBudget: 10_000,
-    executionBudgetMs: 60_000,
     now: new Date(1_700_000_400_000).toISOString(),
   });
   equal(result.type, "conversation", "the stored result is a Conversation result");
@@ -907,7 +905,7 @@ async function testConversationScoringMath(): Promise<void> {
     null,
     "a not-elicited field carries no score",
   );
-  equal(result.weightedTotal, 100, "the five weighted dimensions produce the Weighted Total");
+  equal(result.weightedTotal, 100, "the three weighted dimensions produce the Weighted Total");
   equal(result.band, "Advanced", "the Weighted Total maps to the existing bands");
 
   const missed = scoreConversationAttempt({
@@ -917,7 +915,6 @@ async function testConversationScoringMath(): Promise<void> {
     verdicts: { conv_goal_before_work: { value: false, elicited: true } },
     timeSpentMs: 300_000,
     tokenBudget: 10_000,
-    executionBudgetMs: 60_000,
     now: new Date(1_700_000_400_000).toISOString(),
   });
   assert(

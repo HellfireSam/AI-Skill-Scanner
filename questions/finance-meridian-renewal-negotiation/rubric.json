@@ -1,11 +1,9 @@
 {
   "instrumentVersion": "finance-meridian-renewal-negotiation@0.1",
   "dimensionWeights": {
-    "output": 35,
-    "prompt": 35,
-    "token_efficiency": 10,
-    "time_spent": 10,
-    "execution_time": 10
+    "output": 45,
+    "prompt": 45,
+    "token_efficiency": 10
   },
   "fields": [
     {

@@ -66,7 +66,7 @@ import {
   normaliseGuardrailPolicy,
 } from "../question-configuration";
 import { bandOf, clamp } from "../scoring";
-import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, HARNESS_LIMIT_DEFAULTS, guardrailsEnabled, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type GuardrailPolicy, type QuestionRecord, type TokenUsage } from "../types";
+import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, HARNESS_LIMIT_DEFAULTS, JUDGE_EXECUTION_TIMING_MS, guardrailsEnabled, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type GuardrailPolicy, type QuestionRecord, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
   buildRubricSnapshot,
@@ -762,21 +762,13 @@ function questionForScoring(
   }
 }
 
-function budgetsForSession(
-  session: SessionSnapshot,
-  question: QuestionRecord,
-): { tokenBudget: number; executionBudgetMs: number } {
-  if (session.tokenBudget !== null && session.executionBudgetMs !== null) {
-    return { tokenBudget: session.tokenBudget, executionBudgetMs: session.executionBudgetMs };
-  }
+function tokenBudgetForSession(session: SessionSnapshot, question: QuestionRecord): number {
+  if (session.tokenBudget !== null) return session.tokenBudget;
   const material = materialFor(question);
   if (!material) {
-    throw new SessionEngineError("NOT_READY", "The Session has no Open-Ended scoring budgets.");
+    throw new SessionEngineError("NOT_READY", "The Session has no Token Efficiency budget.");
   }
-  return {
-    tokenBudget: material.harness.limits.maxSessionTokens,
-    executionBudgetMs: material.manifest.executionBudgetMs,
-  };
+  return material.harness.limits.maxSessionTokens;
 }
 
 async function loadSessionState(organizationId: number, sessionId: number): Promise<SessionState> {
@@ -2373,7 +2365,7 @@ async function finalizeSession(
           if (row.extractedText) attachmentTexts[row.id] = row.extractedText;
         }
         const budgetToken = session.tokenBudget ?? question.configuration?.harness.limits.maxSessionTokens ?? 0;
-        const budgetExecution = session.executionBudgetMs ?? question.configuration?.budgets.executionBudgetMs ?? 0;
+        const budgetExecution = session.executionBudgetMs ?? JUDGE_EXECUTION_TIMING_MS;
         const payload = prepareConversationJudgePayload({
           question,
           turns: turns.map((turn) => ({
@@ -3154,7 +3146,7 @@ export async function applyJudgeOutcome(
       prompt: turn.examineeInput ?? "",
       response,
       timeSpentMs: turn.timeSpentMs ?? 0,
-      budgets: budgetsForSession(session, question),
+      tokenBudget: tokenBudgetForSession(session, question),
       preview: session.origin === "preview",
       now,
     });
@@ -3313,8 +3305,6 @@ async function applyConversationJudgeOutcome(
     }
     const verdicts = (run.response.fields ?? {}) as Record<string, ConversationFieldVerdict>;
     const budgetToken = session.tokenBudget ?? scoringQuestion.configuration?.harness.limits.maxSessionTokens ?? 0;
-    const budgetExecution =
-      session.executionBudgetMs ?? scoringQuestion.configuration?.budgets.executionBudgetMs ?? 0;
     const result = scoreConversationAttempt({
       question: scoringQuestion,
       session,
@@ -3324,7 +3314,6 @@ async function applyConversationJudgeOutcome(
       judgeDurationMs: run.response.judgeDurationMs,
       timeSpentMs: conversationTimeSpentMs(session.startedAt, now),
       tokenBudget: budgetToken,
-      executionBudgetMs: budgetExecution,
       now,
       judge: {
         modelId: conversationJudgeUsageModelId(),

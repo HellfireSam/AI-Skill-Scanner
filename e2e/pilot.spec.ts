@@ -110,6 +110,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "People" })).toBeVisible();
+      // #122: three dimensions only — the retired time dimensions never render.
+      await expect(admin.getByText("Time Spent", { exact: true })).toHaveCount(0);
+      await expect(admin.getByText("Execution Time", { exact: true })).toHaveCount(0);
+      await expect(admin.getByText("Token Efficiency", { exact: true }).first()).toBeVisible();
       await expect(admin.getByRole("navigation", { name: "Function scope" })).toBeVisible();
       await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
       // #120: the pilot hides the operator Settings pages; no Settings trigger
@@ -303,7 +307,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // documented default library adds a field with its authored defaults.
       await expect(admin.getByRole("heading", { name: "Scoring weights" })).toBeVisible();
       const weightChips = admin.locator(".weight-chip-pct");
-      await expect(weightChips).toHaveCount(5);
+      // Three scoring dimensions: Output, Prompt and Token Efficiency (#122).
+      await expect(weightChips).toHaveCount(3);
       const beforeWeights = await weightChips.allTextContents();
       const boundary = admin.getByRole("slider", {
         name: /Adjust the boundary between Deliverable and Conversation/,

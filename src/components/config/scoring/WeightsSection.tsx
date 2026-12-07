@@ -35,8 +35,6 @@ const DIMENSION_TONE: Record<Dimension, DimensionTone> = {
   output: { background: "var(--series-1)", text: "var(--white)" },
   prompt: { background: "var(--orange)", text: "var(--ink)" },
   token_efficiency: { background: "var(--series-3)", text: "var(--ink)" },
-  time_spent: { background: "var(--series-4)", text: "var(--white)" },
-  execution_time: { background: "var(--line-strong)", text: "var(--ink)" },
 };
 
 const TICKS = [0, 25, 50, 75, 100];
@@ -106,10 +104,7 @@ export function WeightsSection({
 
   return (
     <section className="plate scroll-mt-20" id="weights">
-      <ScoringSectionHead
-        title="Scoring weights"
-        note="Drag a boundary; only its two adjacent Dimensions trade weight."
-      >
+      <ScoringSectionHead title="Scoring weights">
         <Stamp tone={sumOk ? "ready" : "danger"} title="Applicable Dimension weights must sum to 100">
           sum {formatWeight(weightSum)}%
         </Stamp>
@@ -177,7 +172,7 @@ export function WeightsSection({
                 aria-valuemax={pairSum}
                 aria-valuenow={Math.round(Number(weights[left]) || 0)}
                 aria-valuetext={`${labels[left]} ${formatWeight(weights[left])}%, ${labels[right]} ${formatWeight(weights[right])}%`}
-                title={`${labels[left]} ${formatWeight(weights[left])}% · ${labels[right]} ${formatWeight(weights[right])}% — drag or use arrow keys`}
+                title={`${labels[left]} ${formatWeight(weights[left])}% · ${labels[right]} ${formatWeight(weights[right])}%`}
                 onPointerDown={startDrag(index)}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowLeft") {

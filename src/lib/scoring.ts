@@ -1,8 +1,10 @@
 import {
   DIMENSION_LABELS,
+  DIMENSIONS,
   type Dimension,
   type DimensionScore,
   type DimensionWeights,
+  type EvaluationResult,
   type FieldJudgement,
   type FieldResult,
   type ProficiencyBand,
@@ -20,13 +22,13 @@ export function round(n: number, digits = 1): number {
   return Math.round(n * f) / f;
 }
 
-/** Which scoring dimensions apply to a question type. */
+/** Which scoring dimensions apply to a question type (ADR-0041). */
 export function applicableDimensions(type: QuestionType): Dimension[] {
-  if (type === "multiple_choice") return ["output", "time_spent"];
-  // Conversation reuses the five-dimension envelope (ADR-0036): the two judged
-  // dimensions score the Submission and the Active-Path Turn inputs, and the
-  // other three are the engine's computed measurements.
-  return ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
+  if (type === "multiple_choice") return ["output"];
+  // Open-Ended and Conversation both score the judged dimensions plus Token
+  // Efficiency; a Conversation's `output` is the Deliverable and `prompt` the
+  // Active-Path Turn behaviour (ADR-0036).
+  return ["output", "prompt", "token_efficiency"];
 }
 
 /** Score a single rubric field value from 0 to 100. */
@@ -118,36 +120,6 @@ export function tokenEfficiencyScore(
   };
 }
 
-export function timeSpentScore(
-  timeSpentMs: number,
-  timeLimitSeconds: number,
-): { score: number | null; basis: string } {
-  const limitMs = timeLimitSeconds * 1000;
-  if (limitMs <= 0) return { score: null, basis: "No time limit configured." };
-  const ratio = clamp(timeSpentMs / limitMs, 0, 1);
-  // Full marks at or below half the limit, falling linearly to zero at the limit.
-  const score = clamp(2 * (1 - ratio), 0, 1) * 100;
-  return {
-    score: round(score),
-    basis: `${formatDuration(timeSpentMs)} spent of a ${formatDuration(limitMs)} limit`,
-  };
-}
-
-export function executionTimeScore(
-  agentDurationMs: number | null,
-  executionBudgetMs: number,
-): { score: number | null; basis: string } {
-  if (agentDurationMs === null || executionBudgetMs <= 0) {
-    return { score: null, basis: "No execution timing reported." };
-  }
-  const ratio = clamp(agentDurationMs / executionBudgetMs, 0, 1);
-  const score = clamp(2 * (1 - ratio), 0, 1) * 100;
-  return {
-    score: round(score),
-    basis: `Agent ran in ${formatDuration(agentDurationMs)} against a ${formatDuration(executionBudgetMs)} budget`,
-  };
-}
-
 export function dimensionEntry(
   dimension: Dimension,
   weight: number,
@@ -172,6 +144,26 @@ export function weightedTotalFrom(dimensions: DimensionScore[]): number | null {
   if (totalWeight <= 0) return null;
   const total = applicable.reduce((sum, d) => sum + (d.score ?? 0) * d.weight, 0) / totalWeight;
   return round(total);
+}
+
+/**
+ * The dimensions the current three-dimension model scores. A legacy stored
+ * result can still carry `time_spent` / `execution_time`; display surfaces filter
+ * those out so a retired axis is never shown or counted (ADR-0041).
+ */
+export function currentDimensions(dimensions: DimensionScore[]): DimensionScore[] {
+  return dimensions.filter((entry) => (DIMENSIONS as readonly string[]).includes(entry.dimension));
+}
+
+/**
+ * A stored result's total for display. A legacy five-dimension result keeps its
+ * three surviving dimensions and the shown total is renormalised over them, so a
+ * stored row can never present a total that mixes the two models.
+ */
+export function displayWeightedTotal(result: EvaluationResult): number | null {
+  const dimensions = currentDimensions(result.dimensions);
+  if (dimensions.length === result.dimensions.length) return result.weightedTotal;
+  return weightedTotalFrom(dimensions);
 }
 
 /** The band threshold the product's scale starts each band at. */
@@ -230,8 +222,8 @@ export function validateWeights(
   weights: DimensionWeights,
 ): { ok: boolean; error?: string } {
   const dims = applicableDimensions(type);
-  // Every type now has applicable dimensions: Multiple Choice two, Conversation
-  // and Open-Ended the five-dimension envelope (ADR-0036).
+  // Every type has applicable dimensions now (ADR-0041): Multiple Choice one,
+  // Open-Ended and Conversation all three.
   if (dims.length === 0) return { ok: true };
   const total = dims.reduce((sum, dim) => sum + (weights[dim] ?? 0), 0);
   if (total <= 0) return { ok: false, error: "Applicable dimension weights must sum to more than zero." };

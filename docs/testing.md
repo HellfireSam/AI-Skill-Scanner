@@ -412,7 +412,7 @@ that drives the engine facade and the authenticated HTTP boundary:
 - **Scoring parity:** Multiple Choice results through the engine replay the frozen
   `data/parity/multiple-choice-cases.json` bundle (10 cases) byte-for-byte: single-select
   correct/wrong/extra selection, multi-select all/partial/negative/all-options, empty
-  selection, and the Time Spent endpoints. The offline `test:parity` check also
+  selection, and the recorded time-limit endpoints. The offline `test:parity` check also
   reproduces that bundle from the legacy scorer.
 - **Open-Ended async judging:** the engine runs the Agent Under Test through the
   provider seam, records `model_request`/`model_response`/`usage` Events, finishes
@@ -507,7 +507,7 @@ proves, with no provider key, network or token spend:
   elicited, records the Reference Score (never a Ready threshold) with drift, and re-baselines when
   the judge Model or protocol changes;
 - finishing an instrumented Conversation creates a `scoring` Attempt and enqueues v3 in the same
-  transaction (a dispatch failure rolls both back), the judge result scores the five dimensions and
+  transaction (a dispatch failure rolls both back), the judge result scores the three dimensions and
   stores per-field evidence with Turn anchors, judge usage is attributed to the judge Model, a
   replayed job never double-scores, a terminal failure records `failed` with no fabricated score,
   the stale sweep fails a lost job, an instrumented Preview Session enqueues the same v3 job and

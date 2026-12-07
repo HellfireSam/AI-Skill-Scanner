@@ -210,7 +210,7 @@ Kubernetes, no Jest/Vitest. Each absence is a readability trade-off for a pilot.
 │   │   ├── storage/            # object storage port + memory/S3 adapters
 │   │   ├── scanner/            # malware scanning port + adapters
 │   │   ├── repository.ts       # organization-scoped queries
-│   │   ├── scoring.ts          # five dimensions, weighted total, bands
+│   │   ├── scoring.ts          # three dimensions, weighted total, bands
 │   │   ├── readiness.ts        # derived "Ready" gate
 │   │   ├── validation.ts       # golden-answer replay
 │   │   └── ...                 # question-config, seed, analytics, logging, ...
@@ -534,7 +534,7 @@ too because it reads the session.
 | App chrome | `AppTopbar.tsx`, `NavLinks.tsx` (`PrimaryNav`, `SettingsMenu`), `Menu.tsx`, `AccountMenu.tsx`, `icons.tsx`, `auth-actions.ts` | utility strip + wordmark header, three-link primary nav, operator Settings menu, account menu, one authored 24px icon set |
 | Layout/nav | `AutoGrowTextarea.tsx` | auto-growing textarea |
 | Examinee | `examinee/ExamineeRunner.tsx`, `ConversationRunner.tsx`, `SubmissionPanel.tsx` | the real test-taking surface (also used for preview) |
-| Results | `EvaluationResultView.tsx` | five dimension scores, evidence, agent output |
+| Results | `EvaluationResultView.tsx` | three dimension scores, evidence, agent output |
 | Config | `config/*` | question editor, rubric/weights, harness read-only panel, golden script, validation trigger, danger zone, employee access |
 
 The same `ExamineeRunner`/`ConversationRunner` are used for an employee's real run and for an
@@ -1349,23 +1349,23 @@ change invalidates Ready (see §12).
 
 ## 11. Scoring, Attempt Policy and Proficiency Bands
 
-### 11.1 The five Scoring Dimensions
+### 11.1 The three Scoring Dimensions
 
 | Dimension | Label | Applies to | Basis |
 |---|---|---|---|
 | `output` | Output Scoring | all scored types | rubric fields judged on the agent output / answer key |
-| `prompt` | Prompt Scoring | Open-Ended | rubric fields about the examinee's prompt itself |
-| `token_efficiency` | Token Efficiency | Open-Ended | tokens used vs the Session token limit |
-| `time_spent` | Time Spent | MC + Open-Ended | examinee writing time vs time limit |
-| `execution_time` | Execution Time | Open-Ended | agent wall-clock vs execution budget |
+| `prompt` | Prompt Scoring | Open-Ended and Conversation | rubric fields about the examinee's prompt or Active-Path Turns |
+| `token_efficiency` | Token Efficiency | Open-Ended and Conversation | tokens used vs the Session token limit |
+
+Time Spent and Execution Time are retired (ADR-0041); session duration and agent latency stay operational evidence.
 
 Which dimensions apply is one small function (`src/lib/scoring.ts:24-29`):
 
 ```ts
 export function applicableDimensions(type: QuestionType): Dimension[] {
-  if (type === "multiple_choice") return ["output", "time_spent"];
-  if (type === "conversation") return [];              // unscored until ADR-0036 ships
-  return ["output", "prompt", "token_efficiency", "time_spent", "execution_time"];
+  if (type === "multiple_choice") return ["output"];
+  // Open-Ended and Conversation score all three (ADR-0036, ADR-0041).
+  return ["output", "prompt", "token_efficiency"];
 }
 ```
 
@@ -1392,8 +1392,7 @@ export function weightedTotalFrom(dimensions: DimensionScore[]): number | null {
 Bands (`:175-181`): **Developing < 60**, **Proficient 60–79**, **Advanced ≥ 80**.
 
 Configuration is validated: only applicable dimensions count, and they must sum to 100
-(`validateWeights`, `:196-213`). The UI shows the default weights (Open-Ended 35/25/15/15/10;
-MC 80/20) from `src/lib/types.ts:150-168`.
+(`validateWeights`, `:196-213`). The UI shows the default weights (Open-Ended 50/35/15; MC 100 Output; Conversation 45/45/10) from `src/lib/types.ts`.
 
 ### 11.2 Repeat Count aggregation
 
@@ -1582,7 +1581,7 @@ the provider adapter. The finish transaction creates a `scoring` Attempt and enq
 `judge.run` (diagram in §8.5). The response has no result, so the UI polls `GET /api/sessions/
 {id}` every 2 s until `judgeStatus` becomes `completed` or `failed`
 (`src/components/examinee/ExamineeRunner.tsx:199-240`). When the worker finishes,
-`applyJudgeOutcome` computes the five dimension scores, Weighted Total and band, stores the
+`applyJudgeOutcome` computes the three dimension scores, Weighted Total and band, stores the
 `EvaluationResult` JSON, and appends `judging_completed`.
 
 ### 14.4 Conversation with branching and SSE

@@ -324,8 +324,6 @@ export interface AttemptSnapshot {
   outputScore: number | null;
   promptScore: number | null;
   tokenScore: number | null;
-  timeScore: number | null;
-  executionScore: number | null;
   createdAt: string;
 }
 

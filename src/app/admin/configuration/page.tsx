@@ -62,7 +62,7 @@ export default async function ConfigurationRegisterPage({
     <div>
       <PageHeader
         title="Configuration register"
-        subtitle="The instrument across every Question: effective model and limits, budgets, Test Case count, readiness, execution certificate and Reference Score. Read-only; open a Question to edit it."
+        subtitle="The instrument across every Question: effective model and limits, Test Case count, readiness, execution certificate and Reference Score. Read-only; open a Question to edit it."
       />
 
       <SummaryBand
@@ -135,7 +135,7 @@ export default async function ConfigurationRegisterPage({
                       <th className="min-w-[160px]">Readiness</th>
                       <th className="min-w-[140px]">Instrument</th>
                       <th className="min-w-[170px]">Agent</th>
-                      <th className="min-w-[105px]">Budgets</th>
+                      <th className="min-w-[120px]">Session tokens</th>
                       <th className="right min-w-[110px]">Test cases</th>
                       <th className="min-w-[130px]">Certificate</th>
                       <th className="right min-w-[120px]">Reference score</th>
@@ -202,17 +202,11 @@ export default async function ConfigurationRegisterPage({
                               </span>
                             )}
                           </td>
-                          <td data-label="Budgets">
+                          <td data-label="Session tokens">
                             <div className="text-[13px] leading-relaxed whitespace-nowrap">
                               <div>
                                 <span className="text-muted">session tokens</span>{" "}
                                 <span className="num">{row.budgets.sessionTokenLimit?.toLocaleString() ?? "—"}</span>
-                              </div>
-                              <div>
-                                <span className="text-muted">exec</span>{" "}
-                                <span className="num">
-                                  {row.budgets.executionBudgetMs ? `${row.budgets.executionBudgetMs}ms` : "—"}
-                                </span>
                               </div>
                             </div>
                           </td>

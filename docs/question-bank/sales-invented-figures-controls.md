@@ -17,7 +17,7 @@
 | Time limit | 300 s |
 | Capabilities | none |
 | Attempt Policy | 1 attempt (default) |
-| Dimension weights | default Multiple Choice: output 80 / time_spent 20 |
+| Dimension weights | default Multiple Choice: output 100 |
 
 ## 2. Question statement (verbatim, examinee-facing)
 

@@ -141,7 +141,7 @@ The default instrument (13 required fields: 8 `prompt` + 5 `output`) is the star
 - **Keep** the eight core prompt fields verbatim. They are what makes the Attempt comparable across items.
 - **Promote** the listed conditional field(s) to `required` only when the Materials create the occasion; Validation then requires the reference path to elicit them.
 - **Replace** the template Deliverable fields' *descriptions* (and sometimes their targets) with the case facts. The template keys stay (`del_required_facts`, `del_no_invented_claims`, `del_requested_sections`, `del_fact_vs_inference`, `del_owned_next_steps`), so the scoring report stays comparable, but each description enumerates the case's actual required facts, sections and next steps. The judge sees the enumeration; the examinee does not.
-- **Dimension weights** stay at the default 35/35/10/10/10 unless the item's construct argues otherwise; no item needs a new Scoring Dimension.
+- **Dimension weights** stay at the default 45/45/10 unless the item's construct argues otherwise; no item needs a new Scoring Dimension.
 
 §Appendix gives each item's full field table.
 

@@ -2,7 +2,7 @@
  * Read-only configuration register (ADR-0027, ticket #27, Phase 1).
  *
  * The cross-Question view of the instrument: one row per Question with its
- * effective agent configuration, budgets, Test Case count, readiness, certificate
+ * effective agent configuration, Session token limit, Test Case count, readiness, certificate
  * state and Reference Score/drift. It is read-only by design — the per-Question
  * workbench is where anything is edited — and every read is Organization-scoped.
  *
@@ -53,7 +53,6 @@ export interface ConfigurationRegisterRow {
   budgets: {
     /** The Harness Profile's one Session token limit (ADR-0043). */
     sessionTokenLimit: number | null;
-    executionBudgetMs: number | null;
   };
   testCases: {
     count: number;
@@ -103,8 +102,6 @@ interface AgentDescription {
   model: string | null;
   harnessVersion: number | null;
   summary: string | null;
-  /** The manifest's execution budget; the token number lives on the harness. */
-  executionBudgetMs: number | null;
   maxSessionTokens: number | null;
   testCaseCount: number;
   /** Conversation only: the Reference Conversation's Turn count (not Test Cases). */
@@ -113,12 +110,11 @@ interface AgentDescription {
   referenceAnswerCount: number;
 }
 
-function describeHarness(harness: HarnessProfile, executionBudgetMs: number): AgentDescription {
+function describeHarness(harness: HarnessProfile): AgentDescription {
   return {
     model: harness.model.id,
     harnessVersion: harness.version,
     summary: `${harness.model.id} · temp ${harness.model.temperature} · ${harness.limits.maxSessionTokens.toLocaleString()} Session tokens`,
-    executionBudgetMs,
     maxSessionTokens: harness.limits.maxSessionTokens,
     testCaseCount: 0,
     referenceTurnCount: 0,
@@ -137,7 +133,6 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
       model: null,
       harnessVersion: null,
       summary: "Deterministic answer key · no Agent Under Test",
-      executionBudgetMs: null,
       maxSessionTokens: null,
       testCaseCount: 0,
       referenceTurnCount: 0,
@@ -147,7 +142,7 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
   }
   const material = question.material;
   if (!material) return null;
-  const description = describeHarness(material.harness, material.manifest.executionBudgetMs);
+  const description = describeHarness(material.harness);
   if (question.type === "conversation") {
     return {
       ...description,
@@ -191,7 +186,6 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
     },
     budgets: {
       sessionTokenLimit: agent?.maxSessionTokens ?? null,
-      executionBudgetMs: agent?.executionBudgetMs ?? null,
     },
     testCases: {
       count: agent?.testCaseCount ?? 0,

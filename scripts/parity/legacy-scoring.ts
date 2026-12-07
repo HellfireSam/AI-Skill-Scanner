@@ -18,10 +18,8 @@ import {
   bandOf,
   clamp,
   dimensionEntry,
-  executionTimeScore,
   fieldResultsFor,
   round,
-  timeSpentScore,
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "../../src/lib/scoring";
@@ -71,10 +69,8 @@ export function scoreMultipleChoice(
   const options = question.options;
   const correctOptionIds = options.filter((option) => option.isCorrect).map((option) => option.id);
   const correctness = mcCorrectnessScore(options, selectedOptionIds);
-  const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, correctness.score, correctness.basis),
-    dimensionEntry("time_spent", question.dimensionWeights.time_spent, time.score, time.basis),
   ];
   const weightedTotal = weightedTotalFrom(dimensions);
   return {
@@ -128,15 +124,11 @@ export function scoreOpenEnded(args: {
   // The frozen pre-cutover scorer's budget was the manifest token budget; the
   // single Session token limit carries the same number under ADR-0043.
   const token = tokenEfficiencyScore(response.tokens ?? null, material.harness.limits.maxSessionTokens);
-  const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
-  const execution = executionTimeScore(response.agentDurationMs ?? null, material.manifest.executionBudgetMs);
 
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, outputAgg.score, outputAgg.basis),
     dimensionEntry("prompt", question.dimensionWeights.prompt, promptAgg.score, promptAgg.basis),
     dimensionEntry("token_efficiency", question.dimensionWeights.token_efficiency, token.score, token.basis),
-    dimensionEntry("time_spent", question.dimensionWeights.time_spent, time.score, time.basis),
-    dimensionEntry("execution_time", question.dimensionWeights.execution_time, execution.score, execution.basis),
   ];
   const weightedTotal = weightedTotalFrom(dimensions);
   return {

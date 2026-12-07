@@ -2,12 +2,12 @@
  * Multiple Choice Selection scoring, owned by the Session Engine.
  *
  * The legacy scoring math moved here rather than being rewritten: single-select
- * 100/0, multi-select negative marking floored at zero, and the Time Spent
- * dimension. `scripts/parity/legacy-scoring.ts` keeps an independent frozen copy
- * for the G2 oracle so parity stays a real comparison.
+ * 100/0 and multi-select negative marking floored at zero. Output Scoring is the
+ * only applicable dimension (ADR-0041). `scripts/parity/legacy-scoring.ts` keeps
+ * an independent frozen copy for the G2 oracle so parity stays a real comparison.
  */
 
-import { bandOf, clamp, dimensionEntry, round, timeSpentScore, weightedTotalFrom } from "../scoring";
+import { bandOf, clamp, dimensionEntry, round, weightedTotalFrom } from "../scoring";
 import type { DimensionScore, EvaluationResult, McOption, QuestionRecord } from "../types";
 
 /** The engine owns Session origin and attempt timestamps, so the scorer does not set them. */
@@ -49,10 +49,8 @@ export function scoreMultipleChoice(
   const options = question.options;
   const correctOptionIds = options.filter((option) => option.isCorrect).map((option) => option.id);
   const correctness = mcCorrectnessScore(options, selectedOptionIds);
-  const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, correctness.score, correctness.basis),
-    dimensionEntry("time_spent", question.dimensionWeights.time_spent, time.score, time.basis),
   ];
   const weightedTotal = weightedTotalFrom(dimensions);
   return {

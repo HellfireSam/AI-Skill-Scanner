@@ -109,8 +109,6 @@ const DIMENSION_COLUMN: Record<Dimension, string> = {
   output: "outputScore",
   prompt: "promptScore",
   token_efficiency: "tokenScore",
-  time_spent: "timeScore",
-  execution_time: "executionScore",
 };
 
 export async function buildDashboard(

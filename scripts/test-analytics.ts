@@ -41,8 +41,12 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
 const SEEDED_SCORED_ATTEMPTS = 102;
 const SEEDED_AWAITING_ATTEMPTS = 8;
 const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
-/** The four scored Conversation Attempts land across all three bands. */
-const SEEDED_CONVERSATION_BANDS = { Developing: 1, Proficient: 1, Advanced: 2 };
+/**
+ * The four scored Conversation Attempts under the three-dimension model
+ * (ADR-0041): retiring Time Spent and Execution Time lowers one fixture from
+ * Proficient to Developing without changing any field judgement.
+ */
+const SEEDED_CONVERSATION_BANDS = { Developing: 2, Proficient: 0, Advanced: 2 };
 const SEEDED_CONVERSATION_SCORED = 4;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
 /** Sales scores 20 Open-Ended Attempts, the four scored Conversations, the Kestrel and pipeline demo Attempts. */

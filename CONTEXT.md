@@ -188,7 +188,7 @@ The operator-owned, versioned configuration that defines how the Agent Under Tes
 _Avoid_: config, settings, prompt template
 
 **Configuration Version**:
-One immutable, numbered snapshot of a Question's instrument — its shell and scoring fields, Harness Profile, agent identity, execution budget, Materials, Test Cases and Reference Conversation — saved by an actor. A save that changes an instrument input appends a version; display metadata does not. Rollback appends a new version from an old snapshot rather than rewriting history, and Ready requires a Validation executed against the current version.
+One immutable, numbered snapshot of a Question's instrument — its shell and scoring fields, Harness Profile, agent identity, Materials, Test Cases and Reference Conversation — saved by an actor. A save that changes an instrument input appends a version; display metadata does not. Rollback appends a new version from an old snapshot rather than rewriting history, and Ready requires a Validation executed against the current version. The retired execution budget (ADR-0041) is not part of the snapshot.
 _Avoid_: revision, draft, diff
 
 **Skill**:
@@ -354,7 +354,7 @@ The tabbed admin workbench for one Question: Question, Scoring, Agent and Valida
 _Avoid_: edit screen
 
 **Configuration Register**:
-The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, execution budget, Test Case count, readiness, Validation status and Reference Score. Hidden from navigation at the pilot, with the surface and its code retained.
+The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and Session token limit, Test Case count, readiness, Validation status and Reference Score. Hidden from navigation at the pilot, with the surface and its code retained.
 _Avoid_: config list, settings page
 
 **Platform Record**:

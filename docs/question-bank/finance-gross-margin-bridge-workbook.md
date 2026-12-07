@@ -95,7 +95,7 @@ Eight core prompt fields (verbatim from the default catalogue), `conv_sensitive_
 | `del_no_confidential` | count_at_most | 0 | output | no credit-hold customer, receivables figure or escalation |
 | `del_requested_sections` | count_at_least | 5 | output | Bridge, Mix, Price, Cost, Notes with the policy's headings |
 
-Dimension weights stay at 35/35/10/10/10. All fields are judged from the Active Path (prompt) or the **submitted workbook's extracted cells** (output) — no formatting, formula or chart claim is made anywhere (file-work rule F6).
+Dimension weights stay at 45/45/10. All fields are judged from the Active Path (prompt) or the **submitted workbook's extracted cells** (output) — no formatting, formula or chart claim is made anywhere (file-work rule F6).
 
 ---
 

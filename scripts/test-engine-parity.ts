@@ -389,10 +389,7 @@ async function main(): Promise<void> {
       prompt: edgeFixture.prompt,
       response,
       timeSpentMs: edgeFixture.baseTimeSpentMs,
-      budgets: {
-        tokenBudget: edgeMaterial.harness.limits.maxSessionTokens,
-        executionBudgetMs: edgeMaterial.manifest.executionBudgetMs,
-      },
+      tokenBudget: edgeMaterial.harness.limits.maxSessionTokens,
       preview: true,
       now: "2026-03-01T09:00:00.000Z",
     });

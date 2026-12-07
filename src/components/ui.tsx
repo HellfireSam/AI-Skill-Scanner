@@ -156,7 +156,7 @@ export function MeasureStrip({
   variant = "four",
 }: {
   children: React.ReactNode;
-  /** The five-cell readout used by the pilot dashboard's scored/awaiting split. */
+  /** The multi-cell readout used by the dashboard's scored/awaiting splits. */
   variant?: "four" | "five";
 }) {
   return <div className={variant === "five" ? "measure-strip-5" : "measure-strip"}>{children}</div>;

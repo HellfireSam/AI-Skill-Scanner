@@ -18,9 +18,9 @@
 | Capabilities | `branching: true`; files in/images in/files out/skills off (text-in, Submission text only) |
 | Attempt Policy | 1 attempt (default) |
 | Session token limit | 16,000 |
-| Execution budget | 45,000 ms |
+| Execution budget (operational timing, not scored) | 45,000 ms |
 | nRuns | 1 |
-| Dimension weights | default Conversation 35/35/10/10/10 |
+| Dimension weights | default Conversation 45/45/10 |
 
 **Desired Answer shipped to examinees** (display only, not scoring ground truth):
 

@@ -958,6 +958,7 @@
   /* legacy measure strip reads as the same summary band */
   .measure-strip,
   .measure-strip-2,
+  .measure-strip-3,
   .measure-strip-5 {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -968,6 +969,9 @@
   @media (min-width: 1024px) {
     .measure-strip {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .measure-strip-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .measure-strip-5 {
       grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -1,10 +1,11 @@
 /**
  * Open-Ended Prompt scoring, owned by the Session Engine.
  *
- * This is the legacy scoring math moved rather than rewritten: five Dimensions,
- * applicable weights, field scores, weight renormalisation over surviving
- * dimensions, Weighted Total and Proficiency Bands. The frozen oracle keeps an
- * independent reference under `scripts/parity/legacy-scoring.ts`.
+ * This is the legacy scoring math moved rather than rewritten: three Dimensions
+ * (ADR-0041 — Output Scoring, Prompt Scoring and Token Efficiency), applicable
+ * weights, field scores, weight renormalisation over surviving dimensions, the
+ * Weighted Total and Proficiency Bands. The frozen oracle keeps an independent
+ * reference under `scripts/parity/legacy-scoring.ts`.
  *
  * The same module aggregates N judged Repeat Count runs into the recorded
  * `AttemptRunResult` the scorer consumes (ADR-0012/ADR-0015).
@@ -16,9 +17,7 @@ import {
   aggregateFields,
   bandOf,
   dimensionEntry,
-  executionTimeScore,
   fieldResultsFor,
-  timeSpentScore,
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "../scoring";
@@ -32,17 +31,13 @@ import type {
 } from "../types";
 import type { AgentRunEvidence } from "./types";
 
-export interface OpenEndedBudgets {
-  tokenBudget: number;
-  executionBudgetMs: number;
-}
-
 export interface ScoreOpenEndedInput {
   question: QuestionRecord;
   prompt: string;
   response: AttemptRunResult;
   timeSpentMs: number;
-  budgets: OpenEndedBudgets;
+  /** Token Efficiency is scored against the Session token limit (ADR-0043). */
+  tokenBudget: number;
   preview: boolean;
   /** Injected clock timestamp; defaults to now. */
   now?: string;
@@ -50,7 +45,7 @@ export interface ScoreOpenEndedInput {
 
 /** Scores one Open-Ended Prompt Attempt from its aggregated run evidence. */
 export function scoreOpenEndedAttempt(input: ScoreOpenEndedInput): EvaluationResult {
-  const { question, prompt, response, timeSpentMs, budgets, preview } = input;
+  const { question, prompt, response, timeSpentMs, tokenBudget, preview } = input;
   const warnings: string[] = [...(response.warnings ?? [])];
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
@@ -58,16 +53,12 @@ export function scoreOpenEndedAttempt(input: ScoreOpenEndedInput): EvaluationRes
   const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
   const outputAgg = aggregateFields(fieldResults, "output");
   const promptAgg = aggregateFields(promptFieldResults, "prompt");
-  const token = tokenEfficiencyScore(response.tokens ?? null, budgets.tokenBudget);
-  const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
-  const execution = executionTimeScore(response.agentDurationMs ?? null, budgets.executionBudgetMs);
+  const token = tokenEfficiencyScore(response.tokens ?? null, tokenBudget);
 
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, outputAgg.score, outputAgg.basis),
     dimensionEntry("prompt", question.dimensionWeights.prompt, promptAgg.score, promptAgg.basis),
     dimensionEntry("token_efficiency", question.dimensionWeights.token_efficiency, token.score, token.basis),
-    dimensionEntry("time_spent", question.dimensionWeights.time_spent, time.score, time.basis),
-    dimensionEntry("execution_time", question.dimensionWeights.execution_time, execution.score, execution.basis),
   ];
   const weightedTotal = weightedTotalFrom(dimensions);
   return {

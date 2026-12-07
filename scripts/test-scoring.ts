@@ -8,10 +8,10 @@ import {
   applicableDimensions,
   bandOf,
   conversationInstrumentError,
-  executionTimeScore,
+  currentDimensions,
+  displayWeightedTotal,
   fieldResultsFor,
   fieldScore,
-  timeSpentScore,
   tokenEfficiencyScore,
   validateWeights,
   weightedTotalFrom,
@@ -19,7 +19,14 @@ import {
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
 import { explainField, explainScore } from "../src/lib/score-explanation";
-import { DEFAULT_WEIGHTS, type EvaluationResult, type FieldResult, type RubricField } from "../src/lib/types";
+import {
+  DEFAULT_WEIGHTS,
+  type Dimension,
+  type DimensionScore,
+  type EvaluationResult,
+  type FieldResult,
+  type RubricField,
+} from "../src/lib/types";
 
 let passed = 0;
 let failed = 0;
@@ -36,6 +43,10 @@ function assert(condition: boolean, message: string): void {
 
 function close(actual: number | null, expected: number, tolerance = 0.05): boolean {
   return actual !== null && Math.abs(actual - expected) <= tolerance;
+}
+
+function equalWeights(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
 }
 
 function field(overrides: Partial<RubricField>): RubricField {
@@ -76,33 +87,20 @@ assert(close(aggregate.score, (50 * 3 + 100 * 1) / 4), "aggregateFields uses fie
 const missing = fieldResultsFor([field({ key: "z" })], {}, []);
 assert(missing[0]?.value === null && missing[0]?.score === null, "missing judgement is reported, not invented");
 
-console.log("timeSpentScore");
-assert(close(timeSpentScore(0, 600).score, 100), "instant submission scores 100");
-assert(close(timeSpentScore(300_000, 600).score, 100), "half the limit scores 100");
-assert(close(timeSpentScore(450_000, 600).score, 50), "three quarters of the limit scores 50");
-assert(close(timeSpentScore(600_000, 600).score, 0), "using the whole limit scores 0");
-
 console.log("tokenEfficiencyScore");
 assert(close(tokenEfficiencyScore({ input: 300, output: 200, total: 500 }, 1000).score, 100), "under budget scores 100");
 assert(close(tokenEfficiencyScore({ input: 1000, output: 1000, total: 2000 }, 1000).score, 50), "double budget scores 50");
 assert(tokenEfficiencyScore(null, 1000).score === null, "missing token usage is not scored");
 
-console.log("executionTimeScore");
-assert(close(executionTimeScore(20_000, 40_000).score, 100), "half the execution budget scores 100");
-assert(close(executionTimeScore(30_000, 40_000).score, 50), "three quarters of the execution budget scores 50");
-assert(executionTimeScore(null, 40_000).score === null, "missing execution time is not scored");
-
 console.log("weightedTotalFrom");
 const dimensions = [
-  dimensionEntry("output", 35, 80, "x"),
-  dimensionEntry("prompt", 25, 100, "x"),
+  dimensionEntry("output", 50, 80, "x"),
+  dimensionEntry("prompt", 35, 100, "x"),
   dimensionEntry("token_efficiency", 15, 100, "x"),
-  dimensionEntry("time_spent", 15, 50, "x"),
-  dimensionEntry("execution_time", 10, 100, "x"),
 ];
-assert(close(weightedTotalFrom(dimensions), 85.5), "weighted total across all five dimensions");
-const mcDimensions = [dimensionEntry("output", 80, 0, "x"), dimensionEntry("time_spent", 20, 100, "x")];
-assert(close(weightedTotalFrom(mcDimensions), 20), "multiple choice weighted total uses only applicable dimensions");
+assert(close(weightedTotalFrom(dimensions), 90), "weighted total across the three dimensions");
+const mcDimensions = [dimensionEntry("output", 100, 0, "x")];
+assert(close(weightedTotalFrom(mcDimensions), 0), "multiple choice weighted total uses only its applicable dimension");
 assert(
   weightedTotalFrom([dimensionEntry("output", 100, null, "x")]) === null,
   "no applicable scored dimension yields null total",
@@ -144,14 +142,12 @@ function evaluationResult(overrides: Partial<EvaluationResult>): EvaluationResul
     timeSpentMs: 60_000,
     timeLimitSeconds: 600,
     dimensions: [
-      dimensionEntry("output", 35, 28.3, "5 fields"),
-      dimensionEntry("prompt", 35, 28.6, "7 fields"),
-      dimensionEntry("token_efficiency", 10, 100, "200 of 10,000 tokens"),
-      dimensionEntry("time_spent", 10, 100, "1m 00s of a 10m 00s limit"),
-      dimensionEntry("execution_time", 10, 100, "20s of a 40s budget"),
+      dimensionEntry("output", 50, 40, "5 fields"),
+      dimensionEntry("prompt", 35, 80, "7 fields"),
+      dimensionEntry("token_efficiency", 15, 100, "200 of 10,000 tokens"),
     ],
-    weightedTotal: 49.9,
-    band: "Developing",
+    weightedTotal: 63,
+    band: "Proficient",
     fieldResults: [],
     promptFieldResults: [],
     mc: null,
@@ -253,41 +249,39 @@ assert(
 
 console.log("explainScore");
 const partial = explainScore(evaluationResult({}));
-assert(partial.total !== null && close(partial.total, 49.9), "explainScore keeps the stored weighted total");
-assert(partial.band === "Developing", "explainScore keeps the stored band");
-assert(partial.dimensions.length === 5, "explainScore explains every dimension that applies");
+assert(partial.total !== null && close(partial.total, 63), "explainScore keeps the stored weighted total");
+assert(partial.band === "Proficient", "explainScore keeps the stored band");
+assert(partial.dimensions.length === 3, "explainScore explains every dimension that applies");
 const deliverable = partial.dimensions.find((entry) => entry.dimension === "output");
-assert(deliverable?.weightShare === 35, "the weight share is the configured 35%");
-assert(deliverable !== undefined && close(deliverable.pointsEarned, 9.9), "points earned are score x weight share");
-assert(deliverable !== undefined && close(deliverable.pointsAvailable, 25.1), "points available are the remainder of the weight");
+assert(deliverable?.weightShare === 50, "the weight share is the configured 50%");
+assert(deliverable !== undefined && close(deliverable.pointsEarned, 20), "points earned are score x weight share");
+assert(deliverable !== undefined && close(deliverable.pointsAvailable, 30), "points available are the remainder of the weight");
 assert(
   close(partial.earned + partial.available, 100),
   "earned plus available points account for the whole scale",
 );
 assert(
-  partial.nextBand?.band === "Proficient" && close(partial.nextBand.pointsNeeded, 10.1),
+  partial.nextBand?.band === "Advanced" && close(partial.nextBand.pointsNeeded, 17),
   "the next band names the points still needed",
 );
 const advanced = explainScore(evaluationResult({
-  weightedTotal: 85.5,
+  weightedTotal: 100,
   band: "Advanced",
   dimensions: [
-    dimensionEntry("output", 35, 80, "x"),
-    dimensionEntry("prompt", 25, 100, "x"),
+    dimensionEntry("output", 50, 100, "x"),
+    dimensionEntry("prompt", 35, 100, "x"),
     dimensionEntry("token_efficiency", 15, 100, "x"),
-    dimensionEntry("time_spent", 15, 50, "x"),
-    dimensionEntry("execution_time", 10, 100, "x"),
   ],
 }));
-assert(close(advanced.total ?? 0, 85.5), "a full-marks-plus result keeps its total");
-assert(close(advanced.earned, 85.5), "the earned points of the worked example reproduce its total");
+assert(close(advanced.total ?? 0, 100), "a full-marks-plus result keeps its total");
+assert(close(advanced.earned, 100), "the earned points of the worked example reproduce its total");
 assert(advanced.nextBand === null, "Advanced is the highest band, so no next-band gap is given");
 const excluded = explainScore(evaluationResult({
   weightedTotal: 0,
   band: "Developing",
   dimensions: [
-    dimensionEntry("output", 100, null, "No rubric fields configured."),
-    dimensionEntry("time_spent", 100, 0, "Used the whole limit"),
+    dimensionEntry("output", 50, null, "No rubric fields configured."),
+    dimensionEntry("token_efficiency", 50, 0, "Used the whole limit"),
   ],
 }));
 assert(excluded.dimensions.length === 1, "a dimension with no score is excluded from the contribution table");
@@ -295,14 +289,12 @@ assert(close(excluded.dimensions[0]?.weightShare ?? 0, 100), "excluded weight is
 assert(excluded.nextBand?.band === "Proficient" && close(excluded.nextBand.pointsNeeded, 60), "a zero total needs the whole next band");
 assert(excluded.fullMarks.includes("100"), "the explanation states that full marks is 100");
 const renormalised = explainScore(evaluationResult({
-  weightedTotal: 83.9,
+  weightedTotal: 88.2,
   band: "Advanced",
   dimensions: [
-    dimensionEntry("output", 35, 80, "x"),
-    dimensionEntry("prompt", 25, 100, "x"),
-    dimensionEntry("token_efficiency", 15, 100, "x"),
-    dimensionEntry("time_spent", 15, 50, "x"),
-    dimensionEntry("execution_time", 10, null, "No execution timing reported."),
+    dimensionEntry("output", 50, 80, "x"),
+    dimensionEntry("prompt", 35, 100, "x"),
+    dimensionEntry("token_efficiency", 15, null, "No token usage reported."),
   ],
 }));
 assert(
@@ -318,22 +310,68 @@ assert(
   "earned plus available still account for the whole scale after renormalisation",
 );
 
-console.log("validateWeights");
-assert(validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 }).ok, "default open-ended weights are valid");
-assert(!validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 9 }).ok, "weights that do not sum to 100 are rejected");
-assert(validateWeights("multiple_choice", { output: 80, prompt: 0, token_efficiency: 0, time_spent: 20, execution_time: 0 }).ok, "default multiple-choice weights are valid");
-
-console.log("conversation instrument (ADR-0036, #59)");
+console.log("legacy five-dimension results");
+const retired = (dimension: string, weight: number): DimensionScore => ({
+  dimension: dimension as Dimension,
+  label: dimension === "time_spent" ? "Time Spent" : "Execution Time",
+  score: 100,
+  weight,
+  applicable: true,
+  basis: "retired",
+});
+const legacyResult = evaluationResult({
+  weightedTotal: 70,
+  dimensions: [...dimensions, retired("time_spent", 15), retired("execution_time", 10)],
+});
+assert(currentDimensions(legacyResult.dimensions).length === 3, "retired time dimensions are filtered from display");
 assert(
-  applicableDimensions("conversation").length === 5,
-  "Conversation applies to the five-dimension envelope",
+  close(displayWeightedTotal(legacyResult), 90),
+  "a legacy total is renormalised over the three current dimensions",
+);
+assert(
+  close(explainScore(legacyResult).earned, 90),
+  "a legacy score explanation matches the derived three-dimension total",
+);
+
+console.log("seeded defaults");
+for (const type of ["open_ended", "multiple_choice", "conversation"] as const) {
+  const applicable = applicableDimensions(type);
+  const sum = applicable.reduce((total, dimension) => total + DEFAULT_WEIGHTS[type][dimension], 0);
+  assert(close(sum, 100), `${type} seeded defaults sum to 100 over applicable dimensions`);
+  assert(validateWeights(type, DEFAULT_WEIGHTS[type]).ok, `${type} seeded defaults are valid`);
+}
+equalWeights(DEFAULT_WEIGHTS.open_ended, { output: 50, prompt: 35, token_efficiency: 15 }, "open-ended defaults are 50/35/15");
+equalWeights(DEFAULT_WEIGHTS.multiple_choice, { output: 100, prompt: 0, token_efficiency: 0 }, "multiple choice defaults are 100 Output");
+equalWeights(DEFAULT_WEIGHTS.conversation, { output: 45, prompt: 45, token_efficiency: 10 }, "conversation defaults are 45/45/10");
+assert(applicableDimensions("multiple_choice").join(",") === "output", "Multiple Choice applies Only Output Scoring");
+assert(
+  applicableDimensions("open_ended").join(",") === "output,prompt,token_efficiency",
+  "Open-Ended applies all three dimensions",
+);
+
+console.log("validateWeights");
+assert(validateWeights("open_ended", DEFAULT_WEIGHTS.open_ended).ok, "default open-ended weights are valid");
+assert(
+  !validateWeights("open_ended", { output: 50, prompt: 35, token_efficiency: 14 }).ok,
+  "weights that do not sum to 100 are rejected",
+);
+assert(validateWeights("multiple_choice", DEFAULT_WEIGHTS.multiple_choice).ok, "default multiple-choice weights are valid");
+assert(
+  !validateWeights("multiple_choice", { output: 99, prompt: 0, token_efficiency: 0 }).ok,
+  "Multiple Choice weights must total 100",
+);
+
+console.log("conversation instrument (ADR-0036, #59; ADR-0041)");
+assert(
+  applicableDimensions("conversation").length === 3,
+  "Conversation applies to the three-dimension envelope",
 );
 assert(
   validateWeights("conversation", DEFAULT_WEIGHTS.conversation).ok,
   "the Conversation default weights are valid",
 );
 assert(
-  !validateWeights("conversation", { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 }).ok,
+  !validateWeights("conversation", { output: 45, prompt: 45, token_efficiency: 9 }).ok,
   "Conversation weights must total 100",
 );
 const conversationField = field({
@@ -370,7 +408,7 @@ assert(
 assert(
   conversationInstrumentError(
     [conversationField],
-    { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 },
+    { output: 45, prompt: 45, token_efficiency: 9 },
   ) !== null,
   "invalid dimension weights are refused",
 );

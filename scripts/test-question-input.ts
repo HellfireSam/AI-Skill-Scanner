@@ -21,13 +21,11 @@ function assert(condition: boolean, message: string): void {
 }
 
 const openWeights: DimensionWeights = {
-  output: 35,
-  prompt: 25,
+  output: 50,
+  prompt: 35,
   token_efficiency: 15,
-  time_spent: 15,
-  execution_time: 10,
 };
-const mcWeights: DimensionWeights = { output: 80, prompt: 0, token_efficiency: 0, time_spent: 20, execution_time: 0 };
+const mcWeights: DimensionWeights = { output: 100, prompt: 0, token_efficiency: 0 };
 
 const outputField: RubricField = {
   key: "risks_identified",
@@ -86,11 +84,9 @@ const openRecord: QuestionRecord = {
 };
 
 const conversationWeights: DimensionWeights = {
-  output: 35,
-  prompt: 35,
+  output: 45,
+  prompt: 45,
   token_efficiency: 10,
-  time_spent: 10,
-  execution_time: 10,
 };
 
 const conversationRecord: QuestionRecord = {
@@ -149,7 +145,7 @@ const badElicitation = parseQuestionBody(
 );
 assert(!badElicitation.ok, "an unknown elicitation value is rejected");
 const badConversationWeights = parseQuestionBody(
-  { type: "conversation", dimensionWeights: { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 } },
+  { type: "conversation", dimensionWeights: { output: 45, prompt: 45, token_efficiency: 9 } },
   conversationRecord,
 );
 assert(!badConversationWeights.ok, "Conversation weights that do not total 100 are rejected on save");

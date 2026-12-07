@@ -98,7 +98,7 @@ const JUDGE_STAGES = [
   {
     at: 12,
     label: "Computing dimension scores",
-    detail: "The shared scoring engine normalises all five dimensions and the weighted total.",
+    detail: "The shared scoring engine normalises the three dimensions and the weighted total.",
   },
 ];
 

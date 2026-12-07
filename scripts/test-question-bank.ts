@@ -114,7 +114,7 @@ const multiDisclosure = [
 
 const customRubric = {
   instrumentVersion: "question-bank-test@0.1",
-  dimensionWeights: { output: 40, prompt: 40, token_efficiency: 10, time_spent: 5, execution_time: 5 },
+  dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
   fields: [
     {
       key: "bank_test_field",
@@ -374,7 +374,7 @@ async function main(): Promise<void> {
     defaults.fields.length === 1 && defaults.fields[0].key === "bank_test_field",
     "the enabled instrument is the Question's required field, not the default catalogue",
   );
-  assert(defaults.dimensionWeights.output === 40, "the Question's dimension weights are used");
+  assert(defaults.dimensionWeights.output === 45, "the Question's dimension weights are used");
   const fallback = loadQuestionRubricCatalogue("conv-legacy");
   assert(
     fallback.instrumentVersion === loadDefaultConversationRubricCatalogue().instrumentVersion,

@@ -10,17 +10,15 @@
 
 ## 1. The claim being scored
 
-A Conversation Attempt is assessed as **the declared deliverable plus the examinee's prompting behaviour across the Active Path**, scored on the product's five existing dimensions — `output`, `prompt`, `token_efficiency`, `time_spent` and `execution_time` — now made applicable to the Conversation type. It is not a full "AI fluency placement": under a fixed Harness Profile the platform cannot evidence Delegation–Platform Awareness or Diligence–Transparency, and it does not try (see [research/conversation-assessment.md §11.2](research/conversation-assessment.md#L682)).
+A Conversation Attempt is assessed as **the declared deliverable plus the examinee's prompting behaviour across the Active Path**, scored on the product's three existing dimensions (ADR-0041) — `output`, `prompt` and `token_efficiency` — made applicable to the Conversation type. Time Spent and Execution Time are retired as Scoring Dimensions: session duration and Agent latency remain operational facts. It is not a full "AI fluency placement": under a fixed Harness Profile the platform cannot evidence Delegation–Platform Awareness or Diligence–Transparency, and it does not try (see [research/conversation-assessment.md §11.2](research/conversation-assessment.md#L682)).
 
 ### Dimension overview
 
 | Dimension (display label for Conversation) | What it measures | Unit | Default weight | Judged or computed |
 | --- | --- | --- | --- | --- |
-| `output` — **Deliverable** | the Submission against case-specific delivery fields | Submission text + extracted attachment text | 35 | judged |
-| `prompt` — **Conversation** | the examinee's Turn inputs against process fields | Active-Path Turn inputs | 35 | judged |
+| `output` — **Deliverable** | the Submission against case-specific delivery fields | Submission text + extracted attachment text | 45 | judged |
+| `prompt` — **Conversation** | the examinee's Turn inputs against process fields | Active-Path Turn inputs | 45 | judged |
 | `token_efficiency` — **Token Efficiency** | session token use against the Session token limit | engine measurement | 10 | computed |
-| `time_spent` — **Time Spent** | session duration against the time limit | engine measurement | 10 | computed |
-| `execution_time` — **Execution Time** | summed Agent Under Test latency against the execution budget | engine measurement | 10 | computed |
 
 Dimension weights sum to 100, are stored per Question and are admin-editable; the values above are the seed defaults. Within a dimension the default field weight is 1; a dimension score is the weight-renormalised mean of its judged fields, and the Weighted Total is the weight-renormalised mean of applicable dimensions (the product's existing arithmetic). Proficiency Bands are the product's existing **Developing < 60 / Proficient 60–79 / Advanced ≥ 80** — these bands are the platform's own scale, **not** a framework's levels, and are tuned only by a product decision.
 
@@ -118,33 +116,9 @@ Not a judged rubric: a deterministic measurement of real consumption. **Conversa
 
 ---
 
-## 5. Dimension `time_spent` — Time Spent (computed)
+## 5. Operational timing is not scored
 
-**Conversation basis:** Session start to finish (wall clock), against the Question's time limit.
-
-| Rule | Value |
-| --- | --- |
-| Field | session duration in milliseconds |
-| Limit | the Question's time limit |
-| Score | full marks at or below half the limit, falling linearly to 0 at the limit: `clamp(2 × (1 − duration/limit), 0, 1) × 100` |
-| Evidence shown | "Xm Ys spent of a Zm limit" |
-
-*Inspiration: **platform legacy, self-designed**. Codility and TestDome use time as a hard constraint ("expires and auto-submits"), not as a graded efficiency score; the curve is this product's own policy and should be described as such.*
-
----
-
-## 6. Dimension `execution_time` — Execution Time (computed)
-
-**Conversation basis:** the summed Agent Under Test latency across every model run in the Session, against the Question's execution budget (a session budget for this type, not a per-Turn one).
-
-| Rule | Value |
-| --- | --- |
-| Field | summed agent latency in milliseconds (all Turns) |
-| Budget | the Question's execution budget |
-| Score | full marks at or below half the budget, falling linearly to 0 at the budget: `clamp(2 × (1 − latency/budget), 0, 1) × 100` |
-| Evidence shown | "Agent ran in Xs against a Ys budget" |
-
-*Inspiration: **platform legacy, self-designed**. No external framework scores agent latency; Anthropic's evaluation guidance treats response time as an operational metric, which is the closest precedent, not a scoring rubric.*
+**Retired by [ADR-0041](adr/0041-three-dimension-scoring.md).** Session duration and Agent Under Test latency are still recorded as operational facts — the Question's Time Limit, the examinee countdown, per-Turn write and agent durations, judge duration and Turn latency rendering — but they no longer carry a Scoring Dimension, a weight or a score. The Question's execution budget is retired with Execution Time.
 
 ---
 
@@ -157,8 +131,8 @@ Not a judged rubric: a deterministic measurement of real consumption. **Conversa
 | Deliverable (`output`) | the Submission's correctness, completeness and structure | self-designed, case facts; Codility's per-task criterion pattern | local, case-specific |
 | Conversation (`prompt`) | Description (Product/Process/Performance), Discernment (Product/Process/Performance), Delegation (Problem Awareness/Task Delegation), Diligence (Creation/Deployment edge) | Anthropic 4D sub-competencies + 24 indicators; Index markers as priors; Scan evidence rules and descriptor discipline; AISA/CheckEval scoring patterns | framework-derived, platform-authored |
 | Token Efficiency | real token consumption | platform legacy (self-designed) | local |
-| Time Spent | session duration | platform legacy (self-designed) | local |
-| Execution Time | agent latency | platform legacy (self-designed) | local |
+
+Time Spent and Execution Time are retired (ADR-0041) and have no construct row.
 
 ### 7.2 Source legend
 
@@ -199,7 +173,7 @@ Not a judged rubric: a deterministic measurement of real consumption. **Conversa
 
 The design goal is that the instrument can be **tuned without modifying a lot of the code**. That is achieved by making the whole rubric *configuration data* under the existing configuration-version machinery, and keeping only the scoring *mechanism* in code.
 
-**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the five dimensions, expose the Scoring tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Evidence Plate with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
+**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the three dimensions, expose the Scoring tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Evidence Plate with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
 
 ### 9.1 Tuning surface
 
@@ -230,8 +204,8 @@ The runtime reads rubric fields from the database; the JSON below is the **seed/
 {
   "instrumentVersion": "conversation-default@0.1",
   "dimensionWeights": {
-    "output": 35, "prompt": 35,
-    "token_efficiency": 10, "time_spent": 10, "execution_time": 10
+    "output": 45, "prompt": 45,
+    "token_efficiency": 10
   },
   "fields": [
     {
@@ -289,11 +263,9 @@ This is the full default catalogue in the shape §9.2 describes — one object p
 {
   "instrumentVersion": "conversation-default@0.1",
   "dimensionWeights": {
-    "output": 35,
-    "prompt": 35,
-    "token_efficiency": 10,
-    "time_spent": 10,
-    "execution_time": 10
+    "output": 45,
+    "prompt": 45,
+    "token_efficiency": 10
   },
   "fields": [
     { "key": "conv_goal_before_work", "label": "Clarifies the goal before asking for work", "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "elicitation": "required", "sourceRef": "4d-indicators@2025#9", "sortOrder": 10 },

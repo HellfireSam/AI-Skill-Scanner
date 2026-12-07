@@ -428,8 +428,6 @@ export type AttemptProjectionPatch = Partial<
     | "outputScore"
     | "promptScore"
     | "tokenScore"
-    | "timeScore"
-    | "executionScore"
   >
 >;
 

@@ -179,7 +179,7 @@ function main(): void {
         !("maxTokens" in harness.model) && !("maxTokensPerTurn" in harness.limits) && !("maxTurns" in harness.limits),
         "the retired authored fields are normalised away",
       );
-      assert(!("tokenBudget" in normalised.value.budgets), "no separate token budget survives");
+      assert(!("budgets" in normalised.value), "the retired budgets block is not stored");
     }
     const legacyWithoutLimit = {
       ...legacy,

@@ -5,12 +5,12 @@
  * documented instrument-library grouping/merge live here, free of React and of
  * the database. They are covered by `test:scoring-editor`.
  *
- * Vocabulary: a **Dimension** is one of the five scoring envelope slots; the
- * **applicable dimensions** of a Question Type are the ones it scores. A
- * **Rubric Field** belongs to the Output or Prompt dimension. The **4D group** of
- * a Conversation field is derived from the pinned Anthropic indicator number in
- * its source reference; the ranges are fixed by the 24-indicator inventory
- * (`docs/research/conversation-assessment.md` §2.4).
+ * Vocabulary: a **Dimension** is one of the three scoring envelope slots
+ * (ADR-0041); the **applicable dimensions** of a Question Type are the ones it
+ * scores. A **Rubric Field** belongs to the Output or Prompt dimension. The
+ * **4D group** of a Conversation field is derived from the pinned Anthropic
+ * indicator number in its source reference; the ranges are fixed by the
+ * 24-indicator inventory (`docs/research/conversation-assessment.md` §2.4).
  */
 
 import type { Dimension, DimensionWeights, FieldDimension, QuestionType } from "./types";

@@ -36,7 +36,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 93.8,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -44,7 +44,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 25,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -55,25 +55,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,122 of 5,000 Session tokens (42% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "3m 00s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 5.3s against a 25s budget"
         }
       ],
-      "weightedTotal": 79.1,
+      "weightedTotal": 70.7,
       "band": "Proficient",
       "fieldResults": [
         {
@@ -195,7 +179,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -203,7 +187,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -214,25 +198,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "1,354 of 5,000 Session tokens (27% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 76.7,
-          "weight": 15,
-          "applicable": true,
-          "basis": "6m 10s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 2.7s against a 25s budget"
         }
       ],
-      "weightedTotal": 96.5,
+      "weightedTotal": 100,
       "band": "Advanced",
       "fieldResults": [
         {
@@ -354,7 +322,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -362,7 +330,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 75,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -373,25 +341,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "1,524 of 5,000 Session tokens (30% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "4m 00s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 3.3s against a 25s budget"
         }
       ],
-      "weightedTotal": 93.8,
+      "weightedTotal": 91.3,
       "band": "Advanced",
       "fieldResults": [
         {
@@ -513,7 +465,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 75,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -521,7 +473,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 50,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -532,25 +484,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,622 of 5,000 Session tokens (52% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "1m 50s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 9.4s against a 25s budget"
         }
       ],
-      "weightedTotal": 78.8,
+      "weightedTotal": 70,
       "band": "Proficient",
       "fieldResults": [
         {
@@ -672,7 +608,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 75,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -680,7 +616,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 25,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -691,25 +627,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,010 of 5,000 Session tokens (40% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "1m 10s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 4.9s against a 25s budget"
         }
       ],
-      "weightedTotal": 72.5,
+      "weightedTotal": 61.3,
       "band": "Proficient",
       "fieldResults": [
         {
@@ -831,7 +751,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -839,7 +759,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -850,22 +770,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,424 of 5,000 Session tokens (48% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "4m 50s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 5.9s against a 25s budget"
         }
       ],
       "weightedTotal": 100,
@@ -990,7 +894,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "5 fields · weights sum to 5"
         },
@@ -998,7 +902,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "8 fields · weights sum to 8"
         },
@@ -1009,22 +913,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,120 of 6,000 Session tokens (35% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "5m 00s spent of a 15m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 15s against a 30s budget"
         }
       ],
       "weightedTotal": 100,
@@ -1209,7 +1097,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "5 fields · weights sum to 5"
         },
@@ -1217,7 +1105,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "8 fields · weights sum to 8"
         },
@@ -1228,22 +1116,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,120 of 6,000 Session tokens (35% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "5m 30s spent of a 15m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 15s against a 30s budget"
         }
       ],
       "weightedTotal": 100,
@@ -1428,7 +1300,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "5 fields · weights sum to 5"
         },
@@ -1436,7 +1308,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "8 fields · weights sum to 8"
         },
@@ -1447,22 +1319,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,120 of 6,000 Session tokens (35% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "6m 00s spent of a 15m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 15s against a 30s budget"
         }
       ],
       "weightedTotal": 100,
@@ -1647,7 +1503,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "5 fields · weights sum to 5"
         },
@@ -1655,7 +1511,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "8 fields · weights sum to 8"
         },
@@ -1666,22 +1522,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,120 of 6,000 Session tokens (35% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "6m 30s spent of a 15m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 15s against a 30s budget"
         }
       ],
       "weightedTotal": 100,
@@ -1866,7 +1706,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "5 fields · weights sum to 5"
         },
@@ -1874,7 +1714,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "8 fields · weights sum to 8"
         },
@@ -1885,22 +1725,6 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,120 of 6,000 Session tokens (35% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "7m 00s spent of a 15m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 15s against a 30s budget"
         }
       ],
       "weightedTotal": 100,
@@ -2085,7 +1909,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 62.5,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2093,7 +1917,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 75,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2104,26 +1928,10 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,237 of 2,500 Session tokens (89% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "3m 15s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 9.8s against a 25s budget"
         }
       ],
-      "weightedTotal": 80.6,
-      "band": "Advanced",
+      "weightedTotal": 72.5,
+      "band": "Proficient",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2244,7 +2052,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2252,7 +2060,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2263,25 +2071,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "3,650 of 2,500 Session tokens (146% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 71.7,
-          "weight": 15,
-          "applicable": true,
-          "basis": "6m 25s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 70.9,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 16.1s against a 25s budget"
         }
       ],
-      "weightedTotal": 88.1,
+      "weightedTotal": 95.3,
       "band": "Advanced",
       "fieldResults": [
         {
@@ -2403,7 +2195,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2411,7 +2203,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 75,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2422,25 +2214,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,518 of 2,500 Session tokens (101% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "4m 10s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 10.7s against a 25s budget"
         }
       ],
-      "weightedTotal": 93.6,
+      "weightedTotal": 91.1,
       "band": "Advanced",
       "fieldResults": [
         {
@@ -2562,7 +2338,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 50,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2570,7 +2346,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 50,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2581,26 +2357,10 @@
           "weight": 15,
           "applicable": true,
           "basis": "894 of 2,500 Session tokens (36% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "2m 00s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 5.6s against a 25s budget"
         }
       ],
-      "weightedTotal": 70,
-      "band": "Proficient",
+      "weightedTotal": 57.5,
+      "band": "Developing",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2721,7 +2481,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 50,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2729,7 +2489,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 25,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2740,26 +2500,10 @@
           "weight": 15,
           "applicable": true,
           "basis": "1,164 of 2,500 Session tokens (47% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "1m 15s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 6.4s against a 25s budget"
         }
       ],
-      "weightedTotal": 63.8,
-      "band": "Proficient",
+      "weightedTotal": 48.8,
+      "band": "Developing",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2880,7 +2624,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 100,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -2888,7 +2632,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -2899,25 +2643,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "3,801 of 2,500 Session tokens (152% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 98.3,
-          "weight": 15,
-          "applicable": true,
-          "basis": "5m 05s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 62.3,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 17.2s against a 25s budget"
         }
       ],
-      "weightedTotal": 90.8,
+      "weightedTotal": 94.9,
       "band": "Advanced",
       "fieldResults": [
         {
@@ -3851,7 +3579,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 50,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "3 fields · weights sum to 6"
         },
@@ -3859,7 +3587,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 75,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "4 fields · weights sum to 4"
         },
@@ -3870,25 +3598,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,237 of 2,500 Session tokens (89% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "3m 15s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 9.8s against a 25s budget"
         }
       ],
-      "weightedTotal": 76.3,
+      "weightedTotal": 66.3,
       "band": "Proficient",
       "fieldResults": [
         {
@@ -4004,7 +3716,7 @@
           "dimension": "output",
           "label": "Output Scoring",
           "score": 62.5,
-          "weight": 35,
+          "weight": 50,
           "applicable": true,
           "basis": "4 fields · weights sum to 8"
         },
@@ -4012,7 +3724,7 @@
           "dimension": "prompt",
           "label": "Prompt Scoring",
           "score": 100,
-          "weight": 25,
+          "weight": 35,
           "applicable": true,
           "basis": "3 fields · weights sum to 3"
         },
@@ -4023,25 +3735,9 @@
           "weight": 15,
           "applicable": true,
           "basis": "2,237 of 2,500 Session tokens (89% used)"
-        },
-        {
-          "dimension": "time_spent",
-          "label": "Time Spent",
-          "score": 100,
-          "weight": 15,
-          "applicable": true,
-          "basis": "3m 15s spent of a 10m 00s limit"
-        },
-        {
-          "dimension": "execution_time",
-          "label": "Execution Time",
-          "score": 100,
-          "weight": 10,
-          "applicable": true,
-          "basis": "Agent ran in 9.8s against a 25s budget"
         }
       ],
-      "weightedTotal": 86.9,
+      "weightedTotal": 81.3,
       "band": "Advanced",
       "fieldResults": [
         {

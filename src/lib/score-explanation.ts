@@ -14,7 +14,7 @@
  */
 
 import { formatScore } from "./format";
-import { nextBandFrom, round } from "./scoring";
+import { bandOf, currentDimensions, displayWeightedTotal, nextBandFrom, round } from "./scoring";
 import {
   type Dimension,
   type DimensionScore,
@@ -103,8 +103,6 @@ const STATE_LABEL: Record<FieldJudgementState, string> = {
 const JUDGED_FULL_MARKS = "Every field meets its target.";
 const MEASURED_FULL_MARKS: Record<Exclude<Dimension, "output" | "prompt">, string> = {
   token_efficiency: "Stay inside the Session token limit.",
-  time_spent: "Finish within half the time limit.",
-  execution_time: "Run the agent within half the execution budget.",
 };
 
 function fieldFullMarks(kind: FieldKind, target: number): string {
@@ -204,29 +202,32 @@ function explainDimension(
 export function explainScore(result: EvaluationResult): ScoreExplanation {
   // Same applicability rule as weightedTotalFrom (scoring.ts): a dimension
   // contributes only when it is applicable and scored. Using a different rule
-  // here could explain a total the score did not use.
-  const applicable = result.dimensions.filter((dimension) => dimension.applicable && dimension.score !== null);
+  // here could explain a total the score did not use. A legacy five-dimension
+  // result is filtered to the three current dimensions first (ADR-0041).
+  const dimensionsInModel = currentDimensions(result.dimensions);
+  const applicable = dimensionsInModel.filter((dimension) => dimension.applicable && dimension.score !== null);
   const appliedWeight = applicable.reduce((sum, dimension) => sum + dimension.weight, 0);
   const dimensions = applicable.map((dimension) => explainDimension(result, dimension, appliedWeight));
-  const excluded = result.dimensions
+  const excluded = dimensionsInModel
     .filter((dimension) => !dimension.applicable || dimension.score === null)
     .map((dimension) => explainDimension(result, dimension, appliedWeight));
+  const total = displayWeightedTotal(result);
   const earned = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsEarned, 0));
   const available = round(100 - earned);
   const judged = result.type !== "multiple_choice";
   return {
-    total: result.weightedTotal,
-    totalLabel: formatScore(result.weightedTotal),
-    band: result.band,
+    total,
+    totalLabel: formatScore(total),
+    band: bandOf(total) ?? result.band,
     howComputed:
       "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
     fullMarks: judged
-      ? "Full marks is 100: every judged field meets its target and the measured dimensions run at full marks."
-      : "Full marks is 100: select exactly the correct options and finish within half the time limit.",
+      ? "Full marks is 100: every judged field meets its target and Token Efficiency stays inside the Session limit."
+      : "Full marks is 100: select exactly the correct options.",
     dimensions,
     excluded,
     earned,
     available,
-    nextBand: nextBandFrom(result.weightedTotal),
+    nextBand: nextBandFrom(total),
   };
 }

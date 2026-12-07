@@ -184,8 +184,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     "the Reference Conversation expectations are derived, never hand-edited",
   );
   // The Conversation instrument (ADR-0036, #59): the enabled default catalogue is
-  // migrated as data, with the two authoring columns, and the five-dimension
-  // weights; the eight conditional fields are opt-in and not seeded.
+  // migrated as data, with the two authoring columns, and the three-dimension
+  // weights (ADR-0041); the eight conditional fields are opt-in and not seeded.
   equal(conversation.fields.length, 13, "the seeded Conversation Question carries the 13 enabled default fields");
   equal(
     conversation.fields.filter((field) => field.dimension === "prompt").length,
@@ -207,8 +207,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   );
   equal(
     JSON.stringify(conversation.dimensionWeights),
-    JSON.stringify({ output: 35, prompt: 35, token_efficiency: 10, time_spent: 10, execution_time: 10 }),
-    "the seeded Conversation Question carries the 35/35/10/10/10 default weights",
+    JSON.stringify({ output: 45, prompt: 45, token_efficiency: 10 }),
+    "the seeded Conversation Question carries the 45/45/10 default weights",
   );
   const workbench = await buildConfigurationWorkbench(organizationId, question.key);
   assert(
@@ -383,7 +383,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     shell: {
       ...shellOf(question),
       type: "conversation",
-      dimensionWeights: { output: 0, prompt: 0, token_efficiency: 0, time_spent: 0, execution_time: 0 },
+      dimensionWeights: { output: 0, prompt: 0, token_efficiency: 0 },
       fields: [],
     },
     configuration: null,
@@ -550,7 +550,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   const badHttpSave = await workbenchPutRoute(
     request("PUT", `/api/admin/questions/${current.key}/configuration`, cookie, {
       question: shellOf(current),
-      configuration: { harness: { model: { id: "unapproved-model" } }, agent: {}, budgets: {} },
+      configuration: { harness: { model: { id: "unapproved-model" } }, agent: {} },
     }),
     { params: Promise.resolve({ key: current.key }) },
   );
@@ -743,15 +743,13 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     "the 8 conditional fields are not enabled by default",
   );
   const check = validateWeights("conversation", {
-    output: 35,
-    prompt: 35,
+    output: 45,
+    prompt: 45,
     token_efficiency: 10,
-    time_spent: 10,
-    execution_time: 10,
   });
-  assert(check.ok, "the default 35/35/10/10/10 weights sum to 100");
+  assert(check.ok, "the default 45/45/10 weights sum to 100");
   assert(
-    !validateWeights("conversation", { output: 35, prompt: 35, token_efficiency: 10, time_spent: 0, execution_time: 10 }).ok,
+    !validateWeights("conversation", { output: 45, prompt: 45, token_efficiency: 9 }).ok,
     "Conversation weights that do not sum to 100 are refused",
   );
 
@@ -775,8 +773,8 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   );
   equal(created.fields.length, 13, "a new Conversation Question starts from the enabled default instrument");
   equal(created.configurationVersion, 1, "the instrument is part of configuration version 1");
-  equal(created.dimensionWeights.output, 35, "the default output weight is 35");
-  equal(created.dimensionWeights.execution_time, 10, "the default execution-time weight is 10");
+  equal(created.dimensionWeights.output, 45, "the default output weight is 45");
+  equal(created.dimensionWeights.token_efficiency, 10, "the default Token Efficiency weight is 10");
   assert(
     created.fields.every((field) => field.elicitation === "required" && field.sourceRef !== null),
     "the seeded default fields carry elicitation and source references",

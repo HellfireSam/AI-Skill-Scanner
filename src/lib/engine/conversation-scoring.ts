@@ -8,18 +8,17 @@
  * Plate and the Employee View read one shape. It never calls a model.
  *
  * A field the task did not occasion is **not elicited**: it carries no score and
- * is excluded from its dimension aggregate (never scored zero). The five
- * dimensions reuse the existing curves, so no new score scheme is introduced.
+ * is excluded from its dimension aggregate (never scored zero). The three
+ * dimensions reuse the existing curves (ADR-0041), so no new score scheme is
+ * introduced; session duration and agent latency stay operational evidence.
  */
 
 import {
   aggregateFields,
   bandOf,
   dimensionEntry,
-  executionTimeScore,
   fieldScore,
   NO_EVIDENCE_TEXT,
-  timeSpentScore,
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "../scoring";
@@ -113,10 +112,9 @@ export interface ScoreConversationAttemptArgs {
   /** Judge-client warnings (missing fields, ignored extras) to store with the result. */
   judgeWarnings?: string[];
   judgeDurationMs?: number;
-  /** Session wall-clock duration in milliseconds. */
+  /** Session wall-clock duration in milliseconds (operational evidence, not scored). */
   timeSpentMs: number;
   tokenBudget: number;
-  executionBudgetMs: number;
   now: string;
   /** The judge identity that judged this Attempt (ADR-0036, #57). */
   judge?: ConversationJudgeIdentity | null;
@@ -125,8 +123,7 @@ export interface ScoreConversationAttemptArgs {
 /**
  * Builds the stored `EvaluationResult` for a scored Conversation Attempt: the two
  * judged dimensions (Deliverable from the Submission, Conversation from the
- * Active Path) plus the three engine-computed dimensions, the Weighted Total and
- * the Band.
+ * Active Path) plus Token Efficiency, the Weighted Total and the Band (ADR-0041).
  */
 export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): EvaluationResult {
   const { question, session, turns, verdicts, now } = args;
@@ -142,8 +139,6 @@ export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): Ev
   const outputAggregate = aggregateFields(fields.output, "output");
   const promptAggregate = aggregateFields(fields.prompt, "prompt");
   const tokenAggregate = tokenEfficiencyScore(tokens, args.tokenBudget);
-  const timeAggregate = timeSpentScore(args.timeSpentMs, question.timeLimitSeconds);
-  const executionAggregate = executionTimeScore(agentDurationMs, args.executionBudgetMs);
   const dimensions = [
     dimensionEntry("output", weights.output, outputAggregate.score, outputAggregate.basis, CONVERSATION_DIMENSION_LABELS.output),
     dimensionEntry("prompt", weights.prompt, promptAggregate.score, promptAggregate.basis, CONVERSATION_DIMENSION_LABELS.prompt),
@@ -153,14 +148,6 @@ export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): Ev
       tokenAggregate.score,
       tokenAggregate.basis,
       CONVERSATION_DIMENSION_LABELS.token_efficiency,
-    ),
-    dimensionEntry("time_spent", weights.time_spent, timeAggregate.score, timeAggregate.basis, CONVERSATION_DIMENSION_LABELS.time_spent),
-    dimensionEntry(
-      "execution_time",
-      weights.execution_time,
-      executionAggregate.score,
-      executionAggregate.basis,
-      CONVERSATION_DIMENSION_LABELS.execution_time,
     ),
   ];
   const weightedTotal = weightedTotalFrom(dimensions);

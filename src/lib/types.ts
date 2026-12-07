@@ -279,16 +279,13 @@ export const EMPTY_WEIGHTS: DimensionWeights = {
   output: 0,
   prompt: 0,
   token_efficiency: 0,
-  time_spent: 0,
-  execution_time: 0,
 };
 
-export type Dimension =
-  | "output"
-  | "prompt"
-  | "token_efficiency"
-  | "time_spent"
-  | "execution_time";
+/**
+ * The three Scoring Dimensions (ADR-0041). Time Spent and Execution Time are
+ * retired: they are operational timing facts, never scored.
+ */
+export type Dimension = "output" | "prompt" | "token_efficiency";
 
 /** Display names for the three Question Types (shared by admin surfaces). */
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
@@ -297,20 +294,12 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   conversation: "Conversation",
 };
 
-export const DIMENSIONS: Dimension[] = [
-  "output",
-  "prompt",
-  "token_efficiency",
-  "time_spent",
-  "execution_time",
-];
+export const DIMENSIONS: Dimension[] = ["output", "prompt", "token_efficiency"];
 
 export const DIMENSION_LABELS: Record<Dimension, string> = {
   output: "Output Scoring",
   prompt: "Prompt Scoring",
   token_efficiency: "Token Efficiency",
-  time_spent: "Time Spent",
-  execution_time: "Execution Time",
 };
 
 /**
@@ -323,15 +312,12 @@ export const CONVERSATION_DIMENSION_LABELS: Record<Dimension, string> = {
   output: "Deliverable",
   prompt: "Conversation",
   token_efficiency: "Token Efficiency",
-  time_spent: "Time Spent",
-  execution_time: "Execution Time",
 };
 
 export const DIMENSION_SHORT: Record<Dimension, string> = {
   output: "Output",
-  prompt: "Prompt",  token_efficiency: "Tokens",
-  time_spent: "Write time",
-  execution_time: "Exec time",
+  prompt: "Prompt",
+  token_efficiency: "Tokens",
 };
 
 export type FieldKind = "count_at_least" | "count_at_most" | "boolean";
@@ -362,34 +348,30 @@ export interface DimensionWeights {
   output: number;
   prompt: number;
   token_efficiency: number;
-  time_spent: number;
-  execution_time: number;
 }
 
+/**
+ * Seed defaults (ADR-0041): Open-Ended 50/35/15, Multiple Choice 100 Output and
+ * Conversation 45/45/10. Applicable weights always sum to 100.
+ */
 export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
   open_ended: {
-    output: 35,
-    prompt: 25,
+    output: 50,
+    prompt: 35,
     token_efficiency: 15,
-    time_spent: 15,
-    execution_time: 10,
   },
   multiple_choice: {
-    output: 80,
+    output: 100,
     prompt: 0,
     token_efficiency: 0,
-    time_spent: 20,
-    execution_time: 0,
   },
-  // Conversation reuses the five-dimension envelope (ADR-0036): `output` scores
-  // the declared Submission, `prompt` the examinee's Active-Path Turn inputs,
-  // and the remaining three are the engine's computed measurements.
+  // Conversation reuses the three-dimension envelope (ADR-0036): `output` scores
+  // the declared Submission, `prompt` the examinee's Active-Path Turn inputs and
+  // `token_efficiency` is the engine's one computed measurement.
   conversation: {
-    output: 35,
-    prompt: 35,
+    output: 45,
+    prompt: 45,
     token_efficiency: 10,
-    time_spent: 10,
-    execution_time: 10,
   },
 };
 
@@ -486,11 +468,19 @@ export interface DeveloperMaterialItem {
   bytes?: Uint8Array;
 }
 
-/** Developer-owned manifest: what the Judging Pipeline can score and its budgets. */
+/**
+ * The operational execution-timing figure kept for the judge payload only.
+ * Execution Time is no longer a Scoring Dimension (ADR-0041): this number is a
+ * timing fact in the judged evidence and no score is computed against it.
+ */
+export const JUDGE_EXECUTION_TIMING_MS = 15_000;
+
+/** Developer-owned manifest: what the Judging Pipeline can score and its timing facts. */
 export interface QuestionManifest {
   key: string;
   version: number;
   supportedFields: string[];
+  /** Operational timing fact for the judge payload; never scored (ADR-0041). */
   executionBudgetMs: number;
   agent: { name: string; description: string };
   testCases: DeveloperTestCase[];
@@ -630,15 +620,6 @@ export interface AgentIdentity {
   description: string;
 }
 
-/**
- * Budgets the question's execution is measured against. The Token Efficiency
- * budget is the Harness Profile's single Session token limit (ADR-0043), so no
- * separate token number is authored here.
- */
-export interface QuestionBudgets {
-  executionBudgetMs: number;
-}
-
 /** The per-Material-Item channel choices (ADR-0028). */
 export interface MaterialDisclosure {
   /** Render as text on the examinee's problem screen. */
@@ -731,7 +712,6 @@ export interface QuestionAssetRecord {
 export interface QuestionConfigurationDocument {
   harness: HarnessProfile;
   agent: AgentIdentity;
-  budgets: QuestionBudgets;
   /**
    * Conversation only: the two independent, fail-closed guardrail policies
    * (ADR-0042). Excluded from the configuration and material hashes, so tuning
