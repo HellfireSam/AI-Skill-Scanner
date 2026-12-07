@@ -60,6 +60,9 @@ export interface SessionEvidence {
   functionName: string;
   origin: SessionOrigin;
   status: SessionStatus;
+  /** The Session's judging state, so a pending/failed score is never invented. */
+  judgeStatus: SessionState["judgeStatus"];
+  judgeError: string | null;
   preview: boolean;
   employee: EvidenceEmployee | null;
   harnessVersion: number | null;
@@ -203,6 +206,8 @@ export function buildSessionEvidence(args: {
     functionName,
     origin: session.origin,
     status: session.status,
+    judgeStatus: session.judgeStatus,
+    judgeError: session.judgeError,
     preview,
     employee,
     harnessVersion: session.harnessVersion,

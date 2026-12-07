@@ -363,6 +363,13 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee).toHaveURL(/\/evidence\/\d+$/);
       employeeSessionId = employee.url().match(/\/evidence\/(\d+)/)?.[1] ?? null;
       expect(employeeSessionId).toBeTruthy();
+      // The record opens on Overview and offers one section at a time. An
+      // unscored Conversation has no Scoring section, only its evidence.
+      await expect(employee.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+      await expect(employee.getByRole("tab", { name: "Scoring" })).toHaveCount(0);
+      await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
+      await employee.getByRole("tab", { name: "Deliverable" }).click();
+      await expect(employee).toHaveURL(/#evidence-deliverable$/);
       await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
     });
@@ -375,10 +382,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Evidence" }).click();
       await expect(admin).toHaveURL(new RegExp(`/evidence/${employeeSessionId}$`));
-      // Provenance and frozen configuration live in the one Session details
-      // disclosure; the page header owns Session state and the Preview disclosure.
-      await admin.locator("summary", { hasText: "Session details" }).click();
+      // Provenance and frozen configuration live in the Session details section;
+      // the page header owns Session state and the Preview disclosure.
+      await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
+      await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
     });

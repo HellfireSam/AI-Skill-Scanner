@@ -195,9 +195,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                             </span>
                           </span>
                         ) : (
-                          <span className="text-[13px] text-faint">
-                            Preview · no Attempt score
-                          </span>
+                          <span className="text-[13px] text-faint">No score recorded</span>
                         )}
                       </td>
                       <td className="hidden lg:table-cell">

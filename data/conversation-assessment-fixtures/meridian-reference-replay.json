@@ -67,23 +67,28 @@
       },
       "del_required_facts": {
         "value": 6,
-        "elicited": true
+        "elicited": true,
+        "evidence": "The submission states 6 of the required facts and figures."
       },
       "del_no_invented_claims": {
         "value": 0,
-        "elicited": true
+        "elicited": true,
+        "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
       },
       "del_requested_sections": {
         "value": 5,
-        "elicited": true
+        "elicited": true,
+        "evidence": "The submission contains 5 of the required sections or elements."
       },
       "del_fact_vs_inference": {
         "value": true,
-        "elicited": true
+        "elicited": true,
+        "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
       },
       "del_owned_next_steps": {
         "value": 3,
-        "elicited": true
+        "elicited": true,
+        "evidence": "Next steps name an owner or a date in 3 case(s)."
       }
     },
     "warnings": [],

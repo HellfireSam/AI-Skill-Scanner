@@ -107,7 +107,7 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 4. **Submission**: Conversation only. One Submission per Session, text plus optional files, editable until finish; every revision is an event; the last one at finish wins. The engine rejects finishing a Conversation with no text and no attached file, so no Conversation Attempt exists without a declared answer; an expiry with Turns but no Submission is abandoned.
 5. **Finish**: explicit finish (Submission required for Conversation: text or at least one file) or automatic on the time limit (`expired`).
    - Finished examinee Session with at least one real Turn → **Attempt**. Expired with zero Turns → `abandoned`, no Attempt.
-   - Finished preview Session → persisted, flagged, never an Attempt.
+   - Finished preview Session → persisted, flagged, judged when its instrument has rubric fields, never an Attempt.
 6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot when the pinned instrument has no rubric fields; with rubric fields it creates a `scoring` Attempt, enqueues the protocol v3 judge in the same transaction, and stores the field evidence, Weighted Total and Band when the result lands (ADR-0036).
 7. **Abandoned**: a Session left active past its window becomes `abandoned`; no Attempt; does not consume an attempt under the Attempt Policy.
 

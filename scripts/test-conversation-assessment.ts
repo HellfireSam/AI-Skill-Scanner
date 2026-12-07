@@ -362,6 +362,11 @@ async function testWorkerAndInjection(): Promise<void> {
       (verdicts.conv_final_check.elicitReason ?? "").includes("never required"),
       "a not-elicited field carries its reason",
     );
+    assert(
+      (verdicts.del_required_facts?.evidence ?? "").includes("submission"),
+      "an elicited Deliverable verdict carries its Submission evidence note",
+    );
+    equal(verdicts.del_required_facts?.quote, undefined, "a Deliverable verdict carries no Turn quote");
     equal(verdicts.conv_goal_before_work.agreement, 1, "repeat passes report judge agreement");
     assert(
       everyConversationFieldJudged(request, run.response),
@@ -459,6 +464,18 @@ async function testMalformedReplies(): Promise<void> {
           },
         }),
       "a not-elicited verdict without a reason is rejected",
+    );
+    await rejects(
+      () =>
+        validateConversationJudgeResponse(baseRequest, {
+          protocolVersion: 3,
+          ok: true,
+          fields: {
+            ...fixture.response.fields,
+            del_required_facts: { value: 3, elicited: true },
+          },
+        }),
+      "an elicited Deliverable verdict without evidence is rejected",
     );
     await rejects(
       () =>
@@ -672,6 +689,7 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
       fields[field.key] = {
         value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
         elicited: true,
+        evidence: `Submission evidence for ${field.key}: the statement is in the declared deliverable.`,
         agreement: 1,
       };
     } else {
@@ -805,7 +823,11 @@ async function testConversationScoringMath(): Promise<void> {
     verdicts: {
       conv_goal_before_work: { value: true, elicited: true, turnId: 1, quote: "I need a renewal brief" },
       conv_final_check: { value: false, elicited: false, elicitReason: "No occasion" },
-      del_required_facts: { value: 3, elicited: true },
+      del_required_facts: {
+        value: 3,
+        elicited: true,
+        evidence: "The declared brief states the renewal date and the verified seat count.",
+      },
     },
     timeSpentMs: 300_000,
     tokenBudget: 10_000,
@@ -823,6 +845,11 @@ async function testConversationScoringMath(): Promise<void> {
   );
   equal(result.dimensions.find((dimension) => dimension.dimension === "output")?.score, 100, "the Submission scores full marks");
   equal(result.fieldResults.length, 1, "output fields are stored separately from prompt fields");
+  equal(
+    result.fieldResults[0]?.evidence,
+    "The declared brief states the renewal date and the verified seat count.",
+    "a Deliverable field stores the judge's evidence note, never a placeholder",
+  );
   equal(result.promptFieldResults.length, 2, "prompt fields are stored as prompt evidence");
   equal(
     result.promptFieldResults.find((field) => field.key === "conv_final_check")?.score,
@@ -1099,6 +1126,12 @@ async function partB(): Promise<void> {
     storedPrompt.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),
     "per-field evidence keeps its Turn anchor and verbatim quote",
   );
+  assert(
+    (judgedResult?.fieldResults ?? []).every(
+      (field) => field.evidence.length > 0 && field.evidence !== "No evidence returned.",
+    ),
+    "every Deliverable field stores judge evidence text",
+  );
   const eventsAfterJudge = await getSessionEvents(organizationId, first.sessionId);
   assert(eventsAfterJudge.some((event) => event.kind === "judging_started"), "judging_started is recorded");
   assert(eventsAfterJudge.some((event) => event.kind === "judging_completed"), "judging_completed is recorded");
@@ -1199,8 +1232,9 @@ async function partB(): Promise<void> {
   equal(sweptState.attempt?.status, "failed", "the sweep records a terminal failure");
   equal(sweptState.result, null, "the swept Attempt has no fabricated score");
 
-  // 8. A Preview Session is never scored and never enqueues a judge job.
-  const jobsBeforePreview = captured.length;
+  // 8. A Preview Session is judged but never becomes an Attempt (ticket #87): it
+  // enqueues the same v3 job, stores a preview-flagged result and leaves attempts
+  // and analytics untouched.
   const previewOptions = {
     clock: clock.clock,
     conversationAgentRunner: conversationAgentRunnerFixture(),
@@ -1215,11 +1249,61 @@ async function partB(): Promise<void> {
   await submitTurn(organizationId, preview.id, { examineeInput: "A preview turn", clientRequestId: "preview-1" }, previewOptions);
   clock.advance(10_000);
   await updateSubmission(organizationId, preview.id, { text: "A preview submission." }, previewOptions);
+  const jobsBeforePreview = captured.length;
   await finishSession(organizationId, preview.id, previewOptions);
   const previewState = await getSession(organizationId, preview.id, { clock: clock.clock });
   equal(previewState.attempt, null, "a Preview Session creates no Attempt");
-  equal(captured.length, jobsBeforePreview, "a Preview Session enqueues no judge job");
-  equal(previewState.result, null, "a Preview Session is never scored");
+  equal(captured.length, jobsBeforePreview + 1, "a finished instrumented Preview enqueues exactly one judge job");
+  const previewJob = captured[captured.length - 1];
+  equal(previewJob.metadata.sessionId, preview.id, "the Preview job is scoped to its Session");
+  equal(previewJob.metadata.attemptId, undefined, "the Preview job carries no Attempt id");
+  equal(previewJob.metadata.source, `preview:${preview.id}`, "the Preview job carries preview provenance");
+  assert(previewState.scoring, "the Preview Session is in the scoring state while the judge runs");
+  equal(previewState.result, null, "no preview score is fabricated while the judge runs");
+  await beginJudging(previewJob.metadata, { clock: clock.clock });
+  await applyJudgeOutcome(previewJob.metadata, judgeRunFor(previewJob.request as ConversationJudgeRequest), {
+    clock: clock.clock,
+  });
+  const scoredPreview = await getSession(organizationId, preview.id, { clock: clock.clock });
+  equal(scoredPreview.attempt, null, "judging a Preview never creates an Attempt");
+  equal(scoredPreview.judgeStatus, "completed", "the judged Preview records its completed judging");
+  assert(scoredPreview.result?.preview === true, "the Preview result is stored and flagged as not an Attempt");
+  const previewEvidence = await getSessionEvidence(organizationId, preview.id);
+  assert(previewEvidence.preview === true, "the Preview evidence stays flagged");
+  assert(previewEvidence.attempt === null, "the Preview evidence carries no Attempt");
+  assert(
+    typeof previewEvidence.result?.weightedTotal === "number",
+    "the Evidence Plate exposes the preview's stored result",
+  );
+  const previewSeq = scoredPreview.lastEventSeq;
+  await applyJudgeOutcome(previewJob.metadata, judgeRunFor(previewJob.request as ConversationJudgeRequest), {
+    clock: clock.clock,
+  });
+  equal(
+    (await getSession(organizationId, preview.id, { clock: clock.clock })).lastEventSeq,
+    previewSeq,
+    "replaying the Preview judgement is idempotent",
+  );
+
+  // 8b. A terminal judge failure on a Preview records failed with no score, and
+  // the stale sweep treats a pending preview like any other pending Session.
+  const failedPreview = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "preview" },
+    previewOptions,
+  );
+  clock.advance(60_000);
+  await submitTurn(organizationId, failedPreview.id, { examineeInput: "A failing preview turn", clientRequestId: "preview-fail-1" }, previewOptions);
+  clock.advance(10_000);
+  await updateSubmission(organizationId, failedPreview.id, { text: "A failing preview submission." }, previewOptions);
+  await finishSession(organizationId, failedPreview.id, previewOptions);
+  await applyJudgeFailure(captured[captured.length - 1].metadata, new Error("preview judge unavailable"), {
+    clock: clock.clock,
+  });
+  const failedPreviewState = await getSession(organizationId, failedPreview.id, { clock: clock.clock });
+  equal(failedPreviewState.attempt, null, "a failed Preview judgement still creates no Attempt");
+  equal(failedPreviewState.judgeStatus, "failed", "a terminal Preview failure is recorded");
+  equal(failedPreviewState.result, null, "a failed Preview judgement stores no fabricated score");
 
   // 9. Dispatch failure rolls the finish back: no Attempt, no job, Session active.
   let failDispatch = true;

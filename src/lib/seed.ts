@@ -558,6 +558,7 @@ function conversationJudgeRunFor(
     }
     const verdict: ConversationFieldVerdict = { value: recorded.value, elicited: recorded.elicited };
     if (recorded.elicitReason !== undefined) verdict.elicitReason = recorded.elicitReason;
+    if (recorded.evidence !== undefined) verdict.evidence = recorded.evidence;
     if (recorded.turn !== undefined) {
       const turn = request.activePath[recorded.turn - 1];
       if (!turn) {

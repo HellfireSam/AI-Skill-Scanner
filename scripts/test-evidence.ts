@@ -43,6 +43,8 @@ import {
   updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
+import type { JudgeDispatcher } from "../src/lib/engine";
+import type { JudgeJobData } from "../src/lib/queue/judge";
 import { SessionEngineError } from "../src/lib/engine/types";
 import { canReadSession } from "../src/lib/engine/http";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
@@ -351,29 +353,46 @@ async function main(): Promise<void> {
   console.log("Preview Sessions expose evidence without becoming Attempts");
   const previewClock = makeClock("2026-04-03T09:00:00.000Z");
   const previewRunner = fakeRunner((turnIndex) => `Preview reply ${turnIndex + 1}.`);
+  // An instrumented Conversation Preview queues judging like an Attempt (ticket
+  // #87); the test captures the job so the preview stays deterministic and no
+  // worker applies a score in this suite.
+  const previewJobs: JudgeJobData[] = [];
+  const previewDispatcher: JudgeDispatcher = {
+    async enqueue(_tx, job) {
+      previewJobs.push(job);
+    },
+  };
+  const previewOptions = {
+    clock: previewClock.clock,
+    conversationAgentRunner: previewRunner,
+    judgeDispatcher: previewDispatcher,
+  };
   const preview = await startSession(
     organizationId,
     { questionKey: conversationQuestion.key, origin: "preview" },
-    { clock: previewClock.clock, conversationAgentRunner: previewRunner },
+    previewOptions,
   );
   previewClock.advance(1_000);
   await submitTurn(
     organizationId,
     preview.id,
     { examineeInput: "Preview the brief flow.", clientRequestId: "evidence-preview-1" },
-    { clock: previewClock.clock, conversationAgentRunner: previewRunner },
+    previewOptions,
   );
-  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, { clock: previewClock.clock });
+  await updateSubmission(organizationId, preview.id, { text: "Preview submission." }, previewOptions);
   previewClock.advance(1_000);
-  const finishedPreview = await finishSession(organizationId, preview.id, { clock: previewClock.clock });
+  const finishedPreview = await finishSession(organizationId, preview.id, previewOptions);
   assert(finishedPreview.attempt === null, "the Preview Session never becomes an Attempt");
+  equal(previewJobs.length, 1, "an instrumented Conversation Preview queues exactly one judge job");
+  equal(previewJobs[0]?.metadata.sessionId, preview.id, "the Preview judge job is scoped to its Session");
   const previewEvidence = await getSessionEvidence(organizationId, preview.id);
   assert(previewEvidence.preview === true, "the evidence flags a Preview Session");
   assert(previewEvidence.employee === null, "a Preview Session is not attributed to an employee");
   assert(previewEvidence.attempt === null, "a Preview Session has no Attempt");
   assert(previewEvidence.conversation !== null, "a Conversation Preview derives the same evidence shape from the Session");
   equal(previewEvidence.conversation?.submission?.text, "Preview submission.", "the Preview evidence records its Submission");
-  assert(previewEvidence.result === null, "the Preview Conversation has no fabricated result");
+  assert(previewEvidence.result === null, "a Preview awaiting its judge fabricates no result");
+  equal((await getSession(organizationId, preview.id)).judgeStatus, "pending", "the Preview Session records pending judging");
   const previewMc = await startSession(organizationId, { questionKey: mcQuestion.key, origin: "preview" }, { clock: previewClock.clock });
   previewClock.advance(1_000);
   const mcOption = await getQuestionByKey(organizationId, mcQuestion.key);

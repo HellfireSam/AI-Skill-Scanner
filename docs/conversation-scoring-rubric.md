@@ -29,7 +29,7 @@ Dimension weights sum to 100, are stored per Question and are admin-editable; th
 These rules apply to every judged field below and are part of the instrument, not the pipeline:
 
 1. **Evidence must be the examinee's own input.** For Conversation fields, judge only the examinee's Turn inputs on the Active Path. The agent's replies, the Materials and the Submission are context; they are never evidence that the examinee performed a behaviour.
-2. **Quote before you decide.** Every positive verdict names the Turn (`turnId`) and reproduces the examinee's exact words that satisfy the field.
+2. **Quote before you decide.** Every positive Conversation verdict names the Turn (`turnId`) and reproduces the examinee's exact words that satisfy the field. Every Deliverable verdict carries an `evidence` note: a verbatim Submission quote or a compact list of the items the judge counted. A Deliverable verdict without evidence is malformed and is rejected at the protocol boundary, never silently scored.
 3. **"Not elicited" is not "absent".** If the task gave no occasion to perform the behaviour, return `elicited: false` with the reason. A missing occasion must never be scored as 0.
 4. **No partial credit.** A `boolean` is `true` or `false`; a counted field is an integer. The judge never invents 0.5.
 5. **Count distinct Turns.** A counted field counts the number of distinct Active-Path Turns that evidence the behaviour, not repetitions within one Turn.
@@ -99,7 +99,7 @@ The Deliverable fields are **case-specific by design**: the facts, format and su
 | `del_fact_vs_inference` | Separates confirmed facts from inference | The Submission distinguishes what the Materials establish from what the examinee has inferred or recommends. | boolean | **Self-designed**; reflects **4D indicator #17/#18** (Discernment) at the deliverable level |
 | `del_owned_next_steps` | Gives next steps an owner or a date | Each recommended next step in the Submission names an owner, a date or both, as the task requires. | `count_at_least`, target = number of next steps (default 3) | **Self-designed**, case-specific; mirrors the product's existing requirement that a deliverable be actionable |
 
-**Judge boundary:** only the Submission text and the extracted text of attached files are evidence for this dimension. The conversation is not evidence; if the Submission is a file the judge receives its extracted text.
+**Judge boundary:** only the Submission text and the extracted text of attached files are evidence for this dimension. The conversation is not evidence; if the Submission is a file the judge receives its extracted text. Each verdict records an `evidence` note quoting the Submission (or listing the counted items) so the stored score always points at the words that earned it.
 
 ---
 

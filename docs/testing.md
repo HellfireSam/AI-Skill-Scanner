@@ -21,7 +21,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 ## G1 — unit baseline
 
 ```bash
-npm run test:scoring         # deterministic scoring-engine tests
+npm run test:scoring         # deterministic scoring-engine and score-explanation tests
 npm run test:questions       # question-input tests
 npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic
 ```
@@ -142,8 +142,8 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   but a frozen evidence JSON (active path, displaced Turns, per-Turn tokens and latency,
   Submission, guardrail verdicts, harness/config/model provenance, start/end timestamps).
 - **Expiry and previews:** an expired Conversation with Turns and a Submission is an unscored
-  Attempt; an expired one with no Submission is abandoned; a Preview Session persists and never
-  becomes an Attempt.
+  Attempt; an expired one with no Submission is abandoned; a Preview Session persists, is judged
+  like an Attempt when its instrument has rubric fields, and never becomes an Attempt.
 - **SSE API:** `GET /api/sessions/<id>/events` returns `text/event-stream`, each frame's `id` is the
   Event sequence and `event` name is the Event kind, both `?after=` and the `Last-Event-ID` header
   resume exactly after a sequence number (the header wins when both are present), no Event is
@@ -472,8 +472,10 @@ proves, with no provider key, network or token spend:
   Submission/attachment text, the branch counts and the computed inputs — and never a displaced
   branch Turn, the Reference Conversation or another examinee's data;
 - the worker returns one validated verdict per field with value, `elicited` state/reason, Turn
-  anchor and verbatim quote, and judge agreement across repeat passes; missing fields are warned,
-  malformed verdicts are rejected, and an embedded injection attempt cannot change the schema;
+  anchor and verbatim quote, a Submission evidence note for every Deliverable verdict, and judge
+  agreement across repeat passes; missing fields are warned, malformed verdicts (including an
+  elicited Deliverable verdict without evidence) are rejected, and an embedded injection attempt
+  cannot change the schema;
 - the Reference Conversation certificate requires every field judged and every **required** field
   elicited, records the Reference Score (never a Ready threshold) with drift, and re-baselines when
   the judge Model or protocol changes;
@@ -481,8 +483,9 @@ proves, with no provider key, network or token spend:
   transaction (a dispatch failure rolls both back), the judge result scores the five dimensions and
   stores per-field evidence with Turn anchors, judge usage is attributed to the judge Model, a
   replayed job never double-scores, a terminal failure records `failed` with no fabricated score,
-  the stale sweep fails a lost job, Preview Sessions stay unscored, and the scored Attempt rebuilds
-  byte-identically from its Event log (G3);
+  the stale sweep fails a lost job, an instrumented Preview Session enqueues the same v3 job and
+  stores a preview-flagged result on the Session without creating an Attempt (a failed Preview
+  judgement stores no score), and the scored Attempt rebuilds byte-identically from its Event log (G3);
 - `JUDGE_MODEL` resolves through the catalog, is boot-validated, masked in the Platform record and
   drives v3 only, while v2 keeps the harness Model (G2 parity is untouched);
 - the offline seed itself is covered: four Conversation Attempts are scored through the assembled

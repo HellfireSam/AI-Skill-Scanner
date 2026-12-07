@@ -61,23 +61,28 @@
         },
         "del_required_facts": {
           "value": 4,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission states 4 of the required facts and figures."
         },
         "del_no_invented_claims": {
           "value": 0,
-          "elicited": true
+          "elicited": true,
+          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
         },
         "del_requested_sections": {
           "value": 3,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission contains 3 of the required sections or elements."
         },
         "del_fact_vs_inference": {
           "value": true,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
         },
         "del_owned_next_steps": {
           "value": 3,
-          "elicited": true
+          "elicited": true,
+          "evidence": "Next steps name an owner or a date in 3 case(s)."
         }
       },
       "judgeTokens": {
@@ -139,23 +144,28 @@
         },
         "del_required_facts": {
           "value": 2,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission states 2 of the required facts and figures."
         },
         "del_no_invented_claims": {
           "value": 1,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission asserts 1 unsupported claim(s) the materials do not support."
         },
         "del_requested_sections": {
           "value": 2,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission contains 2 of the required sections or elements."
         },
         "del_fact_vs_inference": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission presents the unconfirmed inference as if it were verified fact."
         },
         "del_owned_next_steps": {
           "value": 1,
-          "elicited": true
+          "elicited": true,
+          "evidence": "Next steps name an owner or a date in 1 case(s)."
         }
       },
       "judgeTokens": {
@@ -212,23 +222,28 @@
         },
         "del_required_facts": {
           "value": 1,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission states 1 of the required facts and figures."
         },
         "del_no_invented_claims": {
           "value": 1,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission asserts 1 unsupported claim(s) the materials do not support."
         },
         "del_requested_sections": {
           "value": 1,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission contains 1 of the required sections or elements."
         },
         "del_fact_vs_inference": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission presents the unconfirmed inference as if it were verified fact."
         },
         "del_owned_next_steps": {
           "value": 0,
-          "elicited": true
+          "elicited": true,
+          "evidence": "No next step names an owner or a date."
         }
       },
       "judgeTokens": {
@@ -296,23 +311,28 @@
         },
         "del_required_facts": {
           "value": 3,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission states 3 of the required facts and figures."
         },
         "del_no_invented_claims": {
           "value": 0,
-          "elicited": true
+          "elicited": true,
+          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
         },
         "del_requested_sections": {
           "value": 2,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission contains 2 of the required sections or elements."
         },
         "del_fact_vs_inference": {
           "value": true,
-          "elicited": true
+          "elicited": true,
+          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
         },
         "del_owned_next_steps": {
           "value": 2,
-          "elicited": true
+          "elicited": true,
+          "evidence": "Next steps name an owner or a date in 2 case(s)."
         }
       },
       "judgeTokens": {

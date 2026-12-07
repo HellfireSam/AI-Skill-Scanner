@@ -20,3 +20,14 @@ export function formatUtcTimestamp(value: string | null | undefined, options: { 
   const time = options.seconds ? iso.slice(11, 19) : iso.slice(11, 16);
   return `${iso.slice(0, 10)} ${time} UTC`;
 }
+
+/**
+ * One score formatter for every surface: an integer prints as-is, anything else
+ * to one decimal place, and a missing score as an em dash. Keeping this in the
+ * pure formatter module lets the scoring explanation and the React primitives
+ * format the same number identically.
+ */
+export function formatScore(score: number | null): string {
+  if (score === null) return "—";
+  return Number.isInteger(score) ? String(score) : score.toFixed(1);
+}

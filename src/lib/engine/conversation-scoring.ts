@@ -64,7 +64,9 @@ export function conversationFieldResult(
     target: field.target,
     weight: field.weight,
     value: verdict?.value ?? null,
-    evidence: verdict?.quote ?? verdict?.elicitReason ?? verdict?.evidence ?? "No evidence returned.",
+    // Prompt verdicts are anchored to the examinee's verbatim words; Deliverable
+    // verdicts carry the judge's Submission evidence note instead (ticket #88).
+    evidence: verdict?.quote ?? verdict?.evidence ?? verdict?.elicitReason ?? "No evidence returned.",
     score: null,
   };
   if (!verdict) {

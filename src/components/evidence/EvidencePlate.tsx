@@ -1,6 +1,6 @@
 /**
  * The Evidence Plate: one read-only record for a stored Attempt or Preview
- * Session (ticket #22, ADR-0020).
+ * Session (ticket #22, ADR-0020), arranged as clickable sections (ticket #89).
  *
  * The plate is shared by the admin Evidence View and an employee reviewing their
  * own Attempt through the same route. It never offers an action and never prints
@@ -10,10 +10,16 @@
  * Question Type, the stored EvaluationResult with dimension and field evidence.
  * Signed download URLs are passed in from the page so this component stays free
  * of server-only signing code.
+ *
+ * Readers arrive with a question ("why this score?", "what did I write?", "which
+ * guardrails fired?"), so the record opens as an Overview and the other sections
+ * are one click away rather than a long scroll below it.
  */
 
-import { EvaluationResultView } from "@/components/EvaluationResultView";
-import { BandStamp, MeasureCell, MeasureStrip, SectionHeading, Stamp, formatScore } from "@/components/ui";
+import { AnswerKey, AgentOutputPanel, DimensionScores, MeasurementCertificate } from "@/components/EvaluationResultView";
+import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
+import { EvidenceSections, type EvidenceSectionDefinition } from "@/components/evidence/EvidenceSections";
+import { MeasureCell, MeasureStrip, SectionHeading, Stamp, formatScore } from "@/components/ui";
 import type { SessionEvidence } from "@/lib/engine/evidence";
 import { formatBytes, formatUtcTimestamp } from "@/lib/format";
 import {
@@ -23,11 +29,7 @@ import {
   GUARDRAIL_OUTCOME_COPY,
 } from "@/lib/vocabulary";
 import { formatDuration } from "@/lib/scoring";
-import {
-  CONVERSATION_DIMENSION_NOTE,
-  QUESTION_TYPE_LABELS,
-  type ProficiencyBand,
-} from "@/lib/types";
+import { QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
 
 /** A short, printable fingerprint: the first 16 hex characters. */
 function shortHash(hash: string): string {
@@ -35,22 +37,22 @@ function shortHash(hash: string): string {
 }
 
 /**
- * Provenance and frozen configuration, in the one Session details disclosure this
- * surface gets. The page header owns the Session's state and Preview disclosure;
- * this block owns the audit values and is collapsible so the evidence below leads.
+ * Provenance and frozen configuration. It is its own section because an audit
+ * read is deliberately a different task from reading the result: the Session
+ * details stay one click away and never push the record down the page.
  */
 function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
   const attempt = evidence.attempt;
   const scoredTotal = attempt?.weightedTotal ?? evidence.result?.weightedTotal ?? null;
   return (
-    <details className="panel" aria-label="Session details">
-      <summary className="plate-head cursor-pointer">
+    <section className="plate" aria-label="Session details">
+      <div className="plate-head">
         <SectionHeading
           title="Session details"
-          subtitle="The frozen configuration, harness and model identity behind the evidence below."
+          subtitle="The frozen configuration, harness and model identity behind the evidence."
         />
         <span className="text-[13px] text-muted">Session #{evidence.sessionId}</span>
-      </summary>
+      </div>
       <div className="plate-body">
         <dl className="kv">
           <div className="kv-row">
@@ -252,7 +254,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             : "This record is the evidence behind the Attempt: the frozen transcript or scoring result, its limits and the model that produced it."}
         </p>
       </div>
-    </details>
+    </section>
   );
 }
 
@@ -279,8 +281,8 @@ function ArtifactRows({
           <span className="min-w-0">
             <span className="block truncate text-[12.5px] text-ink">{artifact.filename}</span>
             <span className="text-[13px] text-faint">
-              {ARTIFACT_KIND_COPY[artifact.kind]} · 
-              {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} · {ARTIFACT_SCAN_STATUS_COPY[artifact.scanStatus].label}
+              {ARTIFACT_KIND_COPY[artifact.kind]} · {artifact.mimeType} · {formatBytes(artifact.sizeBytes)} ·{" "}
+              {ARTIFACT_SCAN_STATUS_COPY[artifact.scanStatus].label}
             </span>
           </span>
           {artifactUrls[artifact.id] ? (
@@ -336,11 +338,11 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
                     ) : null}
                   </td>
                   <td>
-                    <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>{GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}</Stamp>
+                    <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>
+                      {GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}
+                    </Stamp>
                     {verdict.unavailable ? (
-                      <span className="mt-1 block text-[13px] text-pending">
-                        screener unavailable
-                      </span>
+                      <span className="mt-1 block text-[13px] text-pending">screener unavailable</span>
                     ) : null}
                   </td>
                   <td className="max-w-[46ch] text-[12px] leading-relaxed text-muted">
@@ -367,111 +369,89 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
   );
 }
 
-/** Per-field Conversation evidence with Turn anchors (ADR-0036, #61). */
-function ConversationAssessmentPlate({ evidence }: { evidence: SessionEvidence }) {
-  const result = evidence.result;
-  if (!result) return null;
-  const judged = [...result.promptFieldResults, ...result.fieldResults];
-  const fieldsFor = (dimension: "prompt" | "output") =>
-    dimension === "prompt" ? result.promptFieldResults : result.fieldResults;
-  const judge = result.judge ?? null;
+/**
+ * The headline of a scored Conversation: the certificate, the dimension readout
+ * and the session's measured facts. The field-by-field judgement is the Scoring
+ * section; this is the answer at a glance.
+ */
+function ScoredOverview({ evidence }: { evidence: SessionEvidence }) {
+  const result = evidence.result as EvaluationResult;
   return (
-    <section className="plate scroll-mt-20" id="assessment" aria-label="Conversation assessment evidence">
-      <div className="plate-head">
-        <SectionHeading
-          title="Conversation instrument"
-          subtitle={CONVERSATION_DIMENSION_NOTE}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <BandStamp band={result.band} />
-          {judge ? (
-            <Stamp tone="neutral">
-              {judge.modelId} · v{judge.protocolVersion} · {judge.passes} pass{judge.passes === 1 ? "" : "es"}
-              {typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : ""}
-            </Stamp>
-          ) : null}
-        </div>
-      </div>
-      <div className="plate-body space-y-5">
-        <MeasureStrip>
-          {result.dimensions.map((dimension) => (
-            <MeasureCell
-              key={dimension.dimension}
-              label={dimension.label}
-              value={dimension.score === null ? "—" : dimension.score}
-              hint={`${dimension.weight}% weight · ${dimension.basis}`}
-            />
-          ))}
-        </MeasureStrip>
-        {(["prompt", "output"] as const).map((dimension) => (
-          <div key={dimension}>
-            <div className="group-head">
-              <span className="group-label">{dimension === "prompt" ? "Conversation" : "Deliverable"} fields</span>
-              <span className="group-rule" />
-            </div>
-            {fieldsFor(dimension).length === 0 ? (
-              <p className="text-[12.5px] text-muted">No fields configured for this dimension.</p>
-            ) : (
-              <div className="divide-y divide-rule border border-rule bg-paper">
-                {fieldsFor(dimension).map((field) => (
-                  <div key={field.key} className="px-4 py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[13px] font-medium text-ink">{field.label}</span>
-                      <span className="text-[13px] text-faint">
-                        {field.kind === "boolean"
-                          ? field.value === null
-                            ? "—"
-                            : field.value === true
-                              ? "true"
-                              : "false"
-                          : String(field.value ?? "—")}{" "}
-                        · {field.score === null ? "not scored" : `${field.score}`}
-                      </span>
-                    </div>
-                    {field.elicited === false ? (
-                      <p className="mt-1 border border-pending bg-pending-tint px-2 py-1 text-[12px] text-graphite">
-                        <span className="note-title">Not elicited</span>
-                        {field.elicitReason ?? "The task did not occasion this behaviour."}
-                      </p>
-                    ) : field.quote ? (
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                        {field.turnId !== undefined ? `Turn #${field.turnId} · ` : ""}“{field.quote}”
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-[12.5px] text-muted">{field.evidence}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        {result.warnings.length > 0 ? (
-          <div className="note note-warn">
-            <span className="note-title">Judge warnings</span>
-            <ul className="mt-1 space-y-1">
-              {result.warnings.map((warning) => (
-                <li key={warning} className="text-[12px]">
-                  {warning}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-    </section>
+    <div className="space-y-6">
+      <MeasurementCertificate result={result} />
+      <DimensionScores dimensions={result.dimensions} />
+      <ConversationFactsStrip evidence={evidence} />
+    </div>
   );
 }
 
-/** Conversation evidence: the active path, per-Turn evidence and the Submission. */
-function ConversationEvidenceBody({
+/** The Session counts a Conversation reader checks first. */
+function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
+  const conversation = evidence.conversation;
+  return (
+    <MeasureStrip>
+      <MeasureCell
+        label="Active Turns"
+        value={conversation?.activePathTurnIds.length ?? 0}
+        hint="the path that was assessed"
+      />
+      <MeasureCell
+        label="Displaced Turns"
+        value={conversation?.displacedTurnIds.length ?? 0}
+        hint="retained in the Event log, outside the active path"
+      />
+      <MeasureCell
+        label="Session tokens"
+        value={(conversation?.tokens.total ?? 0).toLocaleString()}
+        hint="every Turn, including displaced branches"
+      />
+      <MeasureCell
+        label="Guardrail verdicts"
+        value={evidence.guardrailVerdicts.length}
+        hint="recorded allow / warn / block decisions"
+      />
+    </MeasureStrip>
+  );
+}
+
+/** What the record says when no Assessment exists: never a fabricated score. */
+function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
+  if (evidence.judgeStatus === "pending") {
+    return (
+      <div className="note">
+        <span className="note-title">Scoring in progress</span>
+        The judge is scoring this Session. The result appears here when it lands; no score is shown while it runs.
+      </div>
+    );
+  }
+  if (evidence.judgeStatus === "failed") {
+    return (
+      <div className="note note-danger">
+        <span className="note-title">Assessment failed</span>
+        The judge did not produce a result{evidence.judgeError ? `: ${evidence.judgeError}` : "."} No score is
+        invented; the transcript, Submission and guardrails remain the stored evidence.
+      </div>
+    );
+  }
+  return (
+    <div className="note">
+      <span className="note-title">{evidence.attempt?.status === "unscored" ? "Not assessed" : "No score recorded"}</span>
+      {evidence.questionType === "conversation"
+        ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, Submission and guardrail verdicts remain its evidence."
+        : "This Session has no stored EvaluationResult. The Event log retains the Session record."}
+    </div>
+  );
+}
+
+/** The active path: one record per Turn, with tokens, latency and tool evidence. */
+function ActivePathPlate({
   evidence,
   artifactUrls,
-  assetUrls = {},
+  assetUrls,
 }: {
   evidence: SessionEvidence;
   artifactUrls: Record<number, string>;
-  assetUrls?: Record<number, string>;
+  assetUrls: Record<number, string>;
 }) {
   const conversation = evidence.conversation;
   if (!conversation) {
@@ -482,225 +462,232 @@ function ConversationEvidenceBody({
       </div>
     );
   }
-  const submission = conversation.submission;
-  const attachmentIds = submission?.artifactIds ?? [];
   return (
-    <div className="space-y-6">
-      <MeasureStrip>
-        <MeasureCell label="Active Turns" value={conversation.activePathTurnIds.length} hint="the path that would be assessed" />
-        <MeasureCell
-          label="Displaced Turns"
-          value={conversation.displacedTurnIds.length}
-          hint="retained in the Event log, outside the active path"
+    <section className="plate-focus" aria-label="Conversation transcript evidence">
+      <div className="plate-head">
+        <SectionHeading
+          title="Active path"
+          subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency."
         />
-        <MeasureCell
-          label="Session tokens"
-          value={conversation.tokens.total.toLocaleString()}
-          hint="every Turn, including displaced branches"
-        />
-        <MeasureCell
-          label="Guardrail verdicts"
-          value={evidence.guardrailVerdicts.length}
-          hint="recorded allow / warn / block decisions"
-        />
-      </MeasureStrip>
-
-      <section className="plate-focus" aria-label="Conversation transcript evidence">
-        <div className="plate-head">
-          <SectionHeading
-            title="Active path"
-            subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency."
-          />
-          <Stamp tone="neutral">{conversation.activePathTurnIds.length} Turn records</Stamp>
-        </div>
-        <div>
-          {conversation.turns.length === 0 ? (
-            <p className="px-4 py-4 text-[12.5px] text-muted">No Turns were recorded on the active path.</p>
-          ) : null}
-          {conversation.turns.map((turn, index) => (
-            <div key={turn.turnId} className="border-b border-rule px-4 py-3 last:border-b-0">
+        <Stamp tone="neutral">{conversation.activePathTurnIds.length} Turn records</Stamp>
+      </div>
+      <div>
+        {conversation.turns.length === 0 ? (
+          <p className="px-4 py-4 text-[12.5px] text-muted">No Turns were recorded on the active path.</p>
+        ) : null}
+        {conversation.turns.map((turn, index) => (
+          <div key={turn.turnId} className="border-b border-rule px-4 py-3 last:border-b-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[13px] text-measure">Examinee</span>
+              <span className="text-[13px] text-faint">
+                Turn {index + 1} · #{turn.turnId}
+              </span>
+            </div>
+            <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+              {turn.examineeInput ?? "—"}
+            </p>
+            {turn.inputs.length > 0 ? (
+              <div className="mt-2 border border-rule bg-paper px-3 py-2">
+                <span className="text-[13px] text-faint">File inputs</span>
+                <ul className="mt-1.5 space-y-1.5">
+                  {turn.inputs.map((input, inputIndex) => {
+                    const url =
+                      input.artifactId !== null
+                        ? artifactUrls[input.artifactId]
+                        : input.questionAssetId !== null
+                          ? assetUrls[input.questionAssetId]
+                          : undefined;
+                    return (
+                      <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
+                        {input.kind === "image" && url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={url} alt={input.filename} className="h-12 w-12 border border-rule object-cover" />
+                        ) : null}
+                        <span className="text-[13px] text-muted">
+                          {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
+                          {formatBytes(input.sizeBytes)}
+                          {input.extractedCharacterCount !== null
+                            ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
+                            : " · native image part"}
+                        </span>
+                        {url ? (
+                          <a
+                            className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
+                            href={url}
+                          >
+                            Download
+                          </a>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+            <div className="mt-2 border-t border-rule pt-2">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[13px] text-measure">Examinee</span>
-                <span className="text-[13px] text-faint">
-                  Turn {index + 1} · #{turn.turnId}
+                <span className="text-[13px] text-graphite">Agent</span>
+                <span className="text-[13px] tabular-nums text-faint">
+                  {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
+                  {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
+                  {turn.modelId ? ` · ${turn.modelId}` : ""}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
-                {turn.examineeInput ?? "—"}
+              <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
+                {turn.agentOutput ?? "No reply recorded."}
               </p>
-              {turn.inputs.length > 0 ? (
-                <div className="mt-2 border border-rule bg-paper px-3 py-2">
-                  <span className="text-[13px] text-faint">File inputs</span>
-                  <ul className="mt-1.5 space-y-1.5">
-                    {turn.inputs.map((input, inputIndex) => {
-                      const url =
-                        input.artifactId !== null
-                          ? artifactUrls[input.artifactId]
-                          : input.questionAssetId !== null
-                            ? assetUrls[input.questionAssetId]
-                            : undefined;
-                      return (
-                        <li key={`${input.filename}:${inputIndex}`} className="flex flex-wrap items-center gap-2">
-                          {input.kind === "image" && url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={url}
-                              alt={input.filename}
-                              className="h-12 w-12 border border-rule object-cover"
-                            />
-                          ) : null}
-                          <span className="text-[13px] text-muted">
-                            {input.source === "material" ? "MATERIAL" : "ATTACHED"} · {input.filename} · {input.mimeType} ·{" "}
-                            {formatBytes(input.sizeBytes)}
-                            {input.extractedCharacterCount !== null
-                              ? ` · ${input.extractedCharacterCount.toLocaleString()} chars extracted`
-                              : " · native image part"}
-                          </span>
-                          {url ? (
-                            <a
-                              className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                              href={url}
-                            >
-                              Download
-                            </a>
-                          ) : null}
-                        </li>
-                      );
-                    })}
+              <div className="mt-2 border-t border-rule pt-2">
+                <span className="text-[13px] text-faint">Tool calls</span>
+                {turn.toolCalls.length === 0 ? (
+                  <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
+                ) : (
+                  <ul className="mt-1 space-y-1">
+                    {turn.toolCalls.map((call, callIndex) => (
+                      <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 text-[13px] text-muted">
+                        TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
+                        {call.error ? ` · ${call.error}` : ""}
+                      </li>
+                    ))}
                   </ul>
+                )}
+              </div>
+              <div className="mt-2 border-t border-rule pt-2">
+                <span className="text-[13px] text-faint">Skill invocations</span>
+                {turn.skillInvocations.length === 0 ? (
+                  <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
+                ) : (
+                  <ul className="mt-1 space-y-1">
+                    {turn.skillInvocations.map((invocation, invocationIndex) => (
+                      <li
+                        key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
+                        className="pl-4 text-[13px] text-muted"
+                      >
+                        SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
+                        {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`} · hash{" "}
+                        {invocation.skillHash.slice(0, 8)}
+                        {invocation.arguments ? ` · args ${invocation.arguments}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {turn.artifactIds.length > 0 ? (
+                <div className="mt-2 border-t border-rule pt-2">
+                  <span className="text-[13px] text-faint">Turn Artifacts</span>
+                  <ArtifactRows
+                    evidence={evidence}
+                    artifactIds={turn.artifactIds}
+                    artifactUrls={artifactUrls}
+                    emptyLabel="No Artifact metadata available."
+                  />
                 </div>
               ) : null}
-              <div className="mt-2 border-t border-rule pt-2">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[13px] text-graphite">Agent</span>
-                  <span className="text-[13px] tabular-nums text-faint">
-                    {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
-                    {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
-                    {turn.modelId ? ` · ${turn.modelId}` : ""}
-                  </span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
-                  {turn.agentOutput ?? "No reply recorded."}
-                </p>
-                <div className="mt-2 border-t border-rule pt-2">
-                  <span className="text-[13px] text-faint">Tool calls</span>
-                  {turn.toolCalls.length === 0 ? (
-                    <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
-                  ) : (
-                    <ul className="mt-1 space-y-1">
-                      {turn.toolCalls.map((call, callIndex) => (
-                        <li key={`tool:${call.id ?? "call"}:${callIndex}`} className="pl-4 text-[13px] text-muted">
-                          TOOL · {call.name} · {call.ok === false ? "failed" : "ok"}
-                          {call.error ? ` · ${call.error}` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="mt-2 border-t border-rule pt-2">
-                  <span className="text-[13px] text-faint">Skill invocations</span>
-                  {turn.skillInvocations.length === 0 ? (
-                    <p className="mt-1 text-[12px] text-muted">None recorded for this Turn.</p>
-                  ) : (
-                    <ul className="mt-1 space-y-1">
-                      {turn.skillInvocations.map((invocation, invocationIndex) => (
-                        <li
-                          key={`skill:${invocation.callId ?? "skill"}:${invocationIndex}`}
-                          className="pl-4 text-[13px] text-muted"
-                        >
-                          SKILL · {invocation.skill}@{invocation.skillVersion} · {invocation.tool} ·{" "}
-                          {invocation.ok ? "ok" : `failed${invocation.error ? `: ${invocation.error}` : ""}`} · hash{" "}
-                          {invocation.skillHash.slice(0, 8)}
-                          {invocation.arguments ? ` · args ${invocation.arguments}` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                {turn.artifactIds.length > 0 ? (
-                  <div className="mt-2 border-t border-rule pt-2">
-                    <span className="text-[13px] text-faint">Turn Artifacts</span>
-                    <ArtifactRows
-                      evidence={evidence}
-                      artifactIds={turn.artifactIds}
-                      artifactUrls={artifactUrls}
-                      emptyLabel="No Artifact metadata available."
-                    />
-                  </div>
-                ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+      {conversation.displacedTurnIds.length > 0 ? (
+        <div className="plate-foot">
+          <p className="text-[12px] leading-relaxed text-muted">
+            {conversation.displacedTurnIds.length} displaced Turn
+            {conversation.displacedTurnIds.length === 1 ? "" : "s"} remain in the Event log (ids{" "}
+            {conversation.displacedTurnIds.join(", ")}) and are not part of the assessed active path.
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** The Submission stored at finish, with its scanned Artifacts. */
+function SubmissionPlate({
+  evidence,
+  artifactUrls,
+}: {
+  evidence: SessionEvidence;
+  artifactUrls: Record<number, string>;
+}) {
+  const submission = evidence.conversation?.submission ?? null;
+  const attachmentIds = submission?.artifactIds ?? [];
+  return (
+    <section aria-label="Submission evidence">
+      <div className="plate">
+        <div className="plate-head">
+          <SectionHeading title="Declared deliverable" subtitle="The Submission stored at finish, with its scanned Artifacts." />
+        </div>
+        <div className="plate-body">
+          {submission && submission.text.trim().length > 0 ? (
+            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{submission.text}</p>
+          ) : (
+            <p className="text-[12.5px] text-muted">No Submission text was stored.</p>
+          )}
+          <div className="mt-3 border-t border-rule pt-3">
+            <span className="text-[13px] text-muted">Attachments</span>
+            <div className="mt-2">
+              <ArtifactRows
+                evidence={evidence}
+                artifactIds={attachmentIds}
+                artifactUrls={artifactUrls}
+                emptyLabel="No files were attached to the Submission."
+              />
+            </div>
+          </div>
+          {evidence.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
+            <div className="mt-3 border-t border-rule pt-3">
+              <span className="text-[13px] text-muted">Other Session Artifacts</span>
+              <div className="mt-2">
+                <ArtifactRows
+                  evidence={evidence}
+                  artifactIds={evidence.artifacts
+                    .map((artifact) => artifact.id)
+                    .filter((id) => !attachmentIds.includes(id))}
+                  artifactUrls={artifactUrls}
+                  emptyLabel="None."
+                />
               </div>
             </div>
-          ))}
+          ) : null}
         </div>
-        {conversation.displacedTurnIds.length > 0 ? (
+        {!submission ? (
           <div className="plate-foot">
-            <p className="text-[12px] leading-relaxed text-muted">
-              {conversation.displacedTurnIds.length} displaced Turn
-              {conversation.displacedTurnIds.length === 1 ? "" : "s"} remain in the Event log (ids{" "}
-              {conversation.displacedTurnIds.join(", ")}) and are not part of the assessed active path.
+            <p className="text-[13px] leading-relaxed text-faint">
+              A Conversation Attempt cannot exist without a declared Submission; a Session without one is not an Attempt.
             </p>
           </div>
         ) : null}
-      </section>
-
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-7">
-          <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />
-        </div>
-
-        <section className="min-w-0 xl:col-span-5" aria-label="Submission evidence">
-          <div className="plate h-full">
-            <div className="plate-head">
-              <SectionHeading
-                title="Declared deliverable"
-                subtitle="The Submission stored at finish, with its scanned Artifacts."
-              />
-            </div>
-            <div className="plate-body">
-              {submission && submission.text.trim().length > 0 ? (
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink">{submission.text}</p>
-              ) : (
-                <p className="text-[12.5px] text-muted">No Submission text was stored.</p>
-              )}
-              <div className="mt-3 border-t border-rule pt-3">
-                <span className="text-[13px] text-muted">Attachments</span>
-                <div className="mt-2">
-                  <ArtifactRows
-                    evidence={evidence}
-                    artifactIds={attachmentIds}
-                    artifactUrls={artifactUrls}
-                    emptyLabel="No files were attached to the Submission."
-                  />
-                </div>
-              </div>
-              {evidence.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
-                <div className="mt-3 border-t border-rule pt-3">
-                  <span className="text-[13px] text-muted">Other Session Artifacts</span>
-                  <div className="mt-2">
-                    <ArtifactRows
-                      evidence={evidence}
-                      artifactIds={evidence.artifacts
-                        .map((artifact) => artifact.id)
-                        .filter((id) => !attachmentIds.includes(id))}
-                      artifactUrls={artifactUrls}
-                      emptyLabel="None."
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            {!submission ? (
-              <div className="plate-foot">
-                <p className="text-[13px] leading-relaxed text-faint">
-                  A Conversation Attempt cannot exist without a declared Submission; a Session without one is not an
-                  Attempt.
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </section>
       </div>
-      {evidence.result ? <ConversationAssessmentPlate evidence={evidence} /> : null}
+    </section>
+  );
+}
+
+/** The scored open-ended or Multiple Choice result, split into readable plates. */
+function NonConversationScoring({ result }: { result: EvaluationResult }) {
+  return (
+    <div className="space-y-6">
+      <ScoreSummary result={result} />
+      {result.mc ? <AnswerKey mc={result.mc} /> : null}
+      <FieldEvidenceForDimension
+        result={result}
+        dimension="output"
+        title="Output scoring rubric"
+        lead="Each field's measured value against its target, with the judge's recorded evidence."
+      />
+      <FieldEvidenceForDimension
+        result={result}
+        dimension="prompt"
+        title="Prompt scoring rubric"
+        lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
+      />
+      {result.warnings.length > 0 ? (
+        <div className="note note-warn">
+          <span className="note-title">Warnings</span>
+          <ul className="list-inside list-disc space-y-1">
+            {result.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -716,28 +703,110 @@ export function EvidencePlate({
   /** App-signed short-lived download URL per forwarded Question Asset id. */
   assetUrls?: Record<number, string>;
 }) {
+  const conversation = evidence.questionType === "conversation";
+  const result = evidence.result;
+  const sections: EvidenceSectionDefinition[] = [];
+
+  sections.push({
+    id: "overview",
+    label: "Overview",
+    content: result ? (
+      conversation ? (
+        <ScoredOverview evidence={evidence} />
+      ) : (
+        <div className="space-y-6">
+          <MeasurementCertificate result={result} />
+          <DimensionScores dimensions={result.dimensions} />
+        </div>
+      )
+    ) : (
+      <div className="space-y-6">
+        <UnassessedNote evidence={evidence} />
+        {conversation ? <ConversationFactsStrip evidence={evidence} /> : null}
+      </div>
+    ),
+  });
+
+  if (conversation) {
+    if (result) {
+      sections.push({
+        id: "scoring",
+        label: "Scoring",
+        content: (
+          <div className="space-y-6">
+            <ScoreSummary result={result} />
+            <FieldEvidenceForDimension
+              result={result}
+              dimension="output"
+              title="Deliverable fields"
+              lead="Scored from the declared Submission. Each field measures one requirement of the deliverable."
+            />
+            <FieldEvidenceForDimension
+              result={result}
+              dimension="prompt"
+              title="Conversation fields"
+              lead="Scored from the examinee's Turn inputs on the active path. Each field measures one prompting behaviour."
+            />
+            {result.warnings.length > 0 ? (
+              <div className="note note-warn">
+                <span className="note-title">Judge warnings</span>
+                <ul className="mt-1 space-y-1">
+                  {result.warnings.map((warning) => (
+                    <li key={warning} className="text-[12px]">
+                      {warning}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ),
+      });
+    }
+    sections.push({
+      id: "transcript",
+      label: "Transcript",
+      content: <ActivePathPlate evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />,
+    });
+    sections.push({
+      id: "deliverable",
+      label: "Deliverable",
+      content: <SubmissionPlate evidence={evidence} artifactUrls={artifactUrls} />,
+    });
+  } else if (result) {
+    sections.push({
+      id: "scoring",
+      label: "Scoring",
+      content: <NonConversationScoring result={result} />,
+    });
+    if (result.agentOutput) {
+      sections.push({
+        id: "response",
+        label: "Agent output",
+        content: <AgentOutputPanel agentOutput={result.agentOutput} />,
+      });
+    }
+  }
+
+  if (evidence.guardrailVerdicts.length > 0) {
+    sections.push({
+      id: "checks",
+      label: "Checks",
+      content: <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />,
+    });
+  }
+
+  sections.push({
+    id: "session",
+    label: "Session details",
+    content: <ProvenancePlate evidence={evidence} />,
+  });
+
   return (
     <div className="space-y-6">
-      <ProvenancePlate evidence={evidence} />
-      {evidence.questionType === "conversation" ? (
-        <ConversationEvidenceBody evidence={evidence} artifactUrls={artifactUrls} assetUrls={assetUrls} />
-      ) : evidence.result ? (
-        <>
-          <EvaluationResultView
-            result={evidence.result}
-            subtitle="The stored EvaluationResult that produced this score: dimension scores, the answer key or rubric field judgements, warnings and provenance."
-          />
-          <GuardrailVerdictsPlate verdicts={evidence.guardrailVerdicts} />
-        </>
-      ) : (
-        <div className="note note-warn">
-          <span className="note-title">No scoring result</span>
-          This Attempt has no stored EvaluationResult
-          {evidence.attempt?.error ? `: ${evidence.attempt.error}` : "."} The Event log retains the Session record.
-        </div>
-      )}
+      <EvidenceSections sections={sections} />
       <p className="text-[13px] leading-relaxed text-faint">
-        Read-only evidence. Scores are never recalculated here; every figure is the stored record of the Attempt.
+        Read-only evidence. Scores are never recalculated here; every figure is the stored record of the Session.
       </p>
     </div>
   );

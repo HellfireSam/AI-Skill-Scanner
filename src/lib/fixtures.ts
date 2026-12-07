@@ -137,6 +137,8 @@ export interface ScoredConversationAttemptVerdict {
   /** 1-based position on the Active Path; required for a positive prompt verdict. */
   turn?: number;
   quote?: string;
+  /** Supporting evidence note; required for an elicited Deliverable verdict. */
+  evidence?: string;
 }
 
 /** One committed scored-Attempt fixture: the scripted Session plus its v3 verdict. */

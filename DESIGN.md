@@ -330,15 +330,32 @@ fabricates one.
 
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).
-- **Session details** is one disclosure holding the frozen provenance: Question/Function/examinee/Session,
-  Harness Profile version, config and material hashes, provider model, Attempt id/status/policy,
-  start/finish, and the Materials seen.
-- Below it: the measurement certificate (for a scored Attempt), the Conversation active path with per-Turn
-  tokens/latency/model, tool-call and Artifact evidence, guardrail verdicts as a flat table with
-  Allowed/Warned/Blocked words, the Submission with signed download links, and the per-field assessment
-  evidence with Turn anchors and verbatim quotes.
-- An unscored Conversation Attempt is **Not assessed** — never a score, weight or band. A Preview Session
-  reuses the same plate, flagged once.
+- The record is **sectioned, not one long scroll**: `EvidenceSections` renders
+  **Overview · Scoring · Transcript · Deliverable · Agent output · Checks · Session details**, and only the
+  sections that apply to the Question Type and stored data appear. Overview is the default; a section is
+  deep-linkable (`#evidence-scoring`), follows browser back/forward, and is a proper ARIA tab set with a
+  roving tab index and Left/Right/Home/End keyboard operation. Only the active section is mounted.
+- **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
+  band, model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
+  Turn, session-token and guardrail counts. An unscored record explains itself here.
+- **Scoring** explains the result rather than printing numbers. It opens with the weighted total, the
+  computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
+  dimension readout (score, weight share, points earned, points still available, how measured, full marks
+  requires) whose earned + available points account for the whole scale. Each judged field follows in its
+  own units: description, plain-language measurement ("3 of 5 required", "0 found (limit 0)",
+  "Present/Absent"), formatted score with a progress bar, the full-marks requirement, and the judge's
+  evidence (a Turn-anchored verbatim quote for Conversation fields; a Submission quote or counted-items
+  note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
+  from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score,
+  weight or band, and no Scoring section is offered.
+- **Transcript** holds the Conversation active path with per-Turn tokens/latency/model, tool-call and
+  Artifact evidence; **Deliverable** holds the Submission with signed download links; **Checks** holds the
+  guardrail verdicts as a flat table with Allowed/Warned/Blocked words; **Session details** holds the
+  frozen provenance (Question/Function/examinee/Session, Harness Profile version, config and material
+  hashes, provider model, Attempt id/status/policy, start/finish, and the Materials seen).
+- A Preview Session reuses the same plate, flagged once; when its pinned instrument has rubric fields it is
+  judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
+  an Attempt.
 
 ## 9. Examinee View — the two runners and the chat surface
 
@@ -347,8 +364,9 @@ disclosure for the admin.
 
 **Single-Turn runners** (Multiple Choice, Open-Ended) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and the result view. The result view
-shows the weighted total, the dimension scores as a labelled flat strip, the answer key or rubric
-evidence, and the agent output, all read-only.
+shows the weighted total and band, the dimension scores as a labelled flat strip, the answer key or the
+same explanatory field sections the Evidence Plate's Scoring section uses (measurement, formatted score
+and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
 
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
 has no app chrome:

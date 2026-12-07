@@ -6,8 +6,10 @@
  * Submission and its attachments' extracted text, the branch counts as revision
  * context and the computed evidence inputs. It returns one judged entry per
  * rubric field with a value, an `elicited` state (with a reason when false), a
- * Turn anchor and a verbatim quote for a positive prompt verdict, and judge
- * agreement when more than one pass ran.
+ * Turn anchor and a verbatim quote for a positive prompt verdict, a supporting
+ * evidence note (required for Deliverable verdicts, which are judged from the
+ * Submission and carry no Turn anchor), and judge agreement when more than one
+ * pass ran.
  *
  * The payload is assembled from the Event log / frozen evidence, never from live
  * reads: a displaced branch Turn, the Reference Conversation or another
@@ -117,6 +119,12 @@ export interface ConversationFieldVerdict {
   turnId?: number;
   /** The examinee's exact words that satisfy the field. */
   quote?: string;
+  /**
+   * The judge's supporting note: for a Deliverable field, a verbatim Submission
+   * quote or a compact note of the counted items; for a negative prompt verdict,
+   * a short reason. Required for an elicited Deliverable verdict.
+   */
+  evidence?: string;
   /** Fraction of judge passes that agreed on the final value (when > 1 pass). */
   agreement?: number;
 }
@@ -185,6 +193,11 @@ function normaliseVerdict(
   }
   const verdict: ConversationFieldVerdict = { value, elicited };
   if (elicitReason !== undefined) verdict.elicitReason = elicitReason;
+  const evidence =
+    typeof raw.evidence === "string" && raw.evidence.trim() !== ""
+      ? raw.evidence.trim().slice(0, MAX_EVIDENCE_CHARS)
+      : undefined;
+  if (evidence !== undefined) verdict.evidence = evidence;
 
   // A positive prompt verdict must be anchored to the examinee's own Active-Path
   // Turn and quote their words. Output fields are judged from the Submission, so
@@ -208,6 +221,14 @@ function normaliseVerdict(
     } else if (typeof raw.quote === "string" && raw.quote.trim() !== "") {
       verdict.quote = raw.quote.trim().slice(0, MAX_EVIDENCE_CHARS);
     }
+  }
+  // A Deliverable field is judged from the Submission, so it has no Turn anchor;
+  // its evidence note is the only proof the score can point at. An elicited
+  // Deliverable verdict without one is malformed, never silently scored.
+  if (field.dimension === "output" && elicited && evidence === undefined) {
+    throw new ConversationJudgeProtocolError(
+      `Field "${field.key}" is judged from the Submission but carries no evidence.`,
+    );
   }
   if (typeof raw.agreement === "number" && Number.isFinite(raw.agreement)) {
     verdict.agreement = Math.min(1, Math.max(0, Math.round(raw.agreement * 100) / 100));

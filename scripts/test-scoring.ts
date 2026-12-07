@@ -18,7 +18,8 @@ import {
   dimensionEntry,
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
-import { DEFAULT_WEIGHTS, type RubricField } from "../src/lib/types";
+import { explainField, explainScore } from "../src/lib/score-explanation";
+import { DEFAULT_WEIGHTS, type EvaluationResult, type FieldResult, type RubricField } from "../src/lib/types";
 
 let passed = 0;
 let failed = 0;
@@ -112,6 +113,177 @@ assert(bandOf(59.9) === "Developing", "below 60 is Developing");
 assert(bandOf(60) === "Proficient", "60 is Proficient");
 assert(bandOf(79.9) === "Proficient", "below 80 is Proficient");
 assert(bandOf(80) === "Advanced", "80 is Advanced");
+
+function fieldResult(overrides: Partial<FieldResult>): FieldResult {
+  return {
+    key: "risks_identified",
+    label: "Risks identified",
+    description: "Count the risks in the notes.",
+    dimension: "output",
+    kind: "count_at_least",
+    target: 10,
+    weight: 1,
+    value: 4,
+    evidence: "four risks are named",
+    score: 40,
+    ...overrides,
+  };
+}
+
+function evaluationResult(overrides: Partial<EvaluationResult>): EvaluationResult {
+  return {
+    questionKey: "question",
+    questionTitle: "Question",
+    type: "open_ended",
+    prompt: "prompt",
+    agentOutput: null,
+    model: "deepseek-flash",
+    tokens: { input: 100, output: 100, total: 200 },
+    agentDurationMs: 20_000,
+    judgeDurationMs: 500,
+    timeSpentMs: 60_000,
+    timeLimitSeconds: 600,
+    dimensions: [
+      dimensionEntry("output", 35, 28.3, "5 fields"),
+      dimensionEntry("prompt", 35, 28.6, "7 fields"),
+      dimensionEntry("token_efficiency", 10, 100, "200 of 10,000 tokens"),
+      dimensionEntry("time_spent", 10, 100, "1m 00s of a 10m 00s limit"),
+      dimensionEntry("execution_time", 10, 100, "20s of a 40s budget"),
+    ],
+    weightedTotal: 49.9,
+    band: "Developing",
+    fieldResults: [],
+    promptFieldResults: [],
+    mc: null,
+    warnings: [],
+    preview: false,
+    evaluatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+console.log("explainField");
+const fieldCases: Array<[string, FieldResult, string, string, string, string]> = [
+  [
+    "count_at_least below target",
+    fieldResult({ kind: "count_at_least", target: 10, value: 4, score: 40 }),
+    "partial",
+    "4 of 10 required",
+    "Full marks: 10 or more.",
+    "40%",
+  ],
+  [
+    "count_at_least at target",
+    fieldResult({ kind: "count_at_least", target: 5, value: 5, score: 100 }),
+    "full",
+    "5 of 5 required",
+    "Full marks: 5 or more.",
+    "100%",
+  ],
+  [
+    "count_at_most within limit",
+    fieldResult({ kind: "count_at_most", target: 0, value: 0, score: 100 }),
+    "full",
+    "0 found (limit 0)",
+    "Full marks: none found.",
+    "100%",
+  ],
+  [
+    "count_at_most over limit",
+    fieldResult({ kind: "count_at_most", target: 0, value: 2, score: 50 }),
+    "partial",
+    "2 found (limit 0)",
+    "Full marks: none found.",
+    "50%",
+  ],
+  [
+    "boolean present",
+    fieldResult({ kind: "boolean", target: 1, value: true, score: 100 }),
+    "full",
+    "Present",
+    "Full marks: the behaviour is present.",
+    "100%",
+  ],
+  [
+    "boolean absent",
+    fieldResult({ kind: "boolean", target: 1, value: false, score: 0 }),
+    "missed",
+    "Absent",
+    "Full marks: the behaviour is present.",
+    "0%",
+  ],
+  [
+    "not elicited",
+    fieldResult({ elicited: false, score: null, evidence: "No occasion" }),
+    "not_elicited",
+    "Not elicited",
+    "Excluded from the score; the task gave no occasion.",
+    "—",
+  ],
+  [
+    "no judgement recorded",
+    fieldResult({ value: null, score: null }),
+    "not_scored",
+    "No judgement recorded",
+    "Full marks: 10 or more.",
+    "—",
+  ],
+];
+for (const [label, result, state, measurement, fullMarks, scoreLabel] of fieldCases) {
+  const explanation = explainField(result);
+  assert(explanation.state === state, `explainField ${label}: state is ${state}`);
+  assert(explanation.measurement === measurement, `explainField ${label}: measurement reads "${measurement}"`);
+  assert(explanation.fullMarks === fullMarks, `explainField ${label}: full-marks rule reads "${fullMarks}"`);
+  assert(explanation.scoreLabel === scoreLabel, `explainField ${label}: score reads ${scoreLabel}`);
+}
+assert(
+  explainField(fieldResult({ kind: "count_at_least", target: 3, value: 1, score: 33.33333333333333 })).scoreLabel === "33.3%",
+  "explainField formats a raw field score instead of printing its float",
+);
+
+console.log("explainScore");
+const partial = explainScore(evaluationResult({}));
+assert(partial.total !== null && close(partial.total, 49.9), "explainScore keeps the stored weighted total");
+assert(partial.band === "Developing", "explainScore keeps the stored band");
+assert(partial.dimensions.length === 5, "explainScore explains every dimension that applies");
+const deliverable = partial.dimensions.find((entry) => entry.dimension === "output");
+assert(deliverable?.weightShare === 35, "the weight share is the configured 35%");
+assert(deliverable !== undefined && close(deliverable.pointsEarned, 9.9), "points earned are score x weight share");
+assert(deliverable !== undefined && close(deliverable.pointsAvailable, 25.1), "points available are the remainder of the weight");
+assert(
+  close(partial.earned + partial.available, 100),
+  "earned plus available points account for the whole scale",
+);
+assert(
+  partial.nextBand?.band === "Proficient" && close(partial.nextBand.pointsNeeded, 10.1),
+  "the next band names the points still needed",
+);
+const advanced = explainScore(evaluationResult({
+  weightedTotal: 85.5,
+  band: "Advanced",
+  dimensions: [
+    dimensionEntry("output", 35, 80, "x"),
+    dimensionEntry("prompt", 25, 100, "x"),
+    dimensionEntry("token_efficiency", 15, 100, "x"),
+    dimensionEntry("time_spent", 15, 50, "x"),
+    dimensionEntry("execution_time", 10, 100, "x"),
+  ],
+}));
+assert(close(advanced.total ?? 0, 85.5), "a full-marks-plus result keeps its total");
+assert(close(advanced.earned, 85.5), "the earned points of the worked example reproduce its total");
+assert(advanced.nextBand === null, "Advanced is the highest band, so no next-band gap is given");
+const excluded = explainScore(evaluationResult({
+  weightedTotal: 0,
+  band: "Developing",
+  dimensions: [
+    dimensionEntry("output", 100, null, "No rubric fields configured."),
+    dimensionEntry("time_spent", 100, 0, "Used the whole limit"),
+  ],
+}));
+assert(excluded.dimensions.length === 1, "a dimension with no score is excluded from the contribution table");
+assert(close(excluded.dimensions[0]?.weightShare ?? 0, 100), "excluded weight is redistributed across the applicable dimensions");
+assert(excluded.nextBand?.band === "Proficient" && close(excluded.nextBand.pointsNeeded, 60), "a zero total needs the whole next band");
+assert(excluded.fullMarks.includes("100"), "the explanation states that full marks is 100");
 
 console.log("validateWeights");
 assert(validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 }).ok, "default open-ended weights are valid");

@@ -197,11 +197,13 @@
       "del_required_facts": {
         "value": 3,
         "elicited": true,
+        "evidence": "The submission states 3 of the required facts and figures.",
         "agreement": 1
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
+        "evidence": "No unsupported compliance or competitor claim is asserted in the submission.",
         "agreement": 1
       }
     },

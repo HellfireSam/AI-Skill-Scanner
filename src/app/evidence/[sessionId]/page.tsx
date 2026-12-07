@@ -125,25 +125,23 @@ export default async function EvidencePage({ params }: { params: Promise<{ sessi
           title={evidence.questionTitle}
           subtitle={
             evidence.preview
-              ? "A Preview Session's stored record: the same evidence an Attempt keeps, flagged and kept separate because a preview never becomes an Attempt."
+              ? "A Preview Session's stored record, section by section: the same evidence an Attempt keeps and its preview score, flagged because a preview never becomes an Attempt."
               : evidence.questionType === "conversation"
-                ? "The stored record of this Conversation Attempt: the active path, per-Turn measurement, guardrail verdicts and the declared Submission."
-                : "The stored record of this Attempt: the scoring result, the rubric field evidence behind it and the configuration that produced it."
+                ? "The stored record of this Conversation Session: the score at a glance, the field evidence behind it, the active path, the declared Submission and the guardrail verdicts."
+                : "The stored record of this Attempt: the score at a glance, the rubric field evidence behind it, the agent output and the configuration that produced it."
           }
           meta={
             <>
               <TypeMark type={evidence.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[evidence.status].tone}>{SESSION_STATUS_COPY[evidence.status].label}</Stamp>
               {evidence.preview ? <Stamp tone="pending">Preview · not an Attempt</Stamp> : null}
-              {evidence.questionType === "conversation" && !evidence.preview ? (
-                evidence.result?.band ? (
-                  <>
-                    <BandStamp band={evidence.result.band} />
-                    <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
-                  </>
-                ) : evidence.attempt?.status === "scoring" ? (
+              {evidence.result?.band ? <BandStamp band={evidence.result.band} /> : null}
+              {evidence.questionType === "conversation" ? (
+                evidence.result ? (
+                  <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
+                ) : evidence.judgeStatus === "pending" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.scoring.tone}>{ATTEMPT_STATUS_COPY.scoring.label}</Stamp>
-                ) : evidence.attempt?.status === "failed" ? (
+                ) : evidence.judgeStatus === "failed" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.failed.tone}>{ATTEMPT_STATUS_COPY.failed.label}</Stamp>
                 ) : (
                   <Stamp tone={ATTEMPT_STATUS_COPY.unscored.tone}>{ATTEMPT_STATUS_COPY.unscored.label}</Stamp>

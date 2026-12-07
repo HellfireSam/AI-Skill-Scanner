@@ -1,0 +1,233 @@
+/**
+ * The words behind a stored score (tickets #86, #90).
+ *
+ * A published score is only useful if its reader can answer two questions:
+ * "why did I get this number?" and "what would full marks have needed?". This
+ * module turns the stored `EvaluationResult` into that explanation without
+ * recalculating or editing it: every figure is read from the frozen result, and
+ * the arithmetic exposed here (weight shares, points earned and available) is a
+ * read-only re-presentation of the same weighted average the score already uses.
+ *
+ * Pure and client-safe: the Evidence Plate's Scoring section and the
+ * post-attempt result page both read the same explanation, so a field can never
+ * be described one way on one surface and another way on the other.
+ */
+
+import { formatScore } from "./format";
+import { round } from "./scoring";
+import {
+  type Dimension,
+  type DimensionScore,
+  type EvaluationResult,
+  type FieldKind,
+  type FieldResult,
+  type ProficiencyBand,
+} from "./types";
+
+/**
+ * How one rubric field's outcome reads.
+ * - `full`: the field's score is 100.
+ * - `partial`: the field earned some but not all of its points.
+ * - `missed`: the field was judged and scored zero.
+ * - `not_elicited`: the task gave no occasion; the field is excluded, never zero.
+ * - `not_scored`: no judgement was recorded.
+ */
+export type FieldJudgementState = "full" | "partial" | "missed" | "not_elicited" | "not_scored";
+
+export interface FieldExplanation {
+  state: FieldJudgementState;
+  /** The state as an interface word, never a raw token. */
+  stateLabel: string;
+  /** What was measured, in the field's own units: "3 of 5 required", "Present". */
+  measurement: string;
+  /** What a full-marks outcome requires of the examinee. */
+  fullMarks: string;
+  /** The field score as a display string: "33.3%" or "—". */
+  scoreLabel: string;
+  /** The field score as a number for a bar or colour, or null when not scored. */
+  score: number | null;
+}
+
+export interface DimensionExplanation {
+  dimension: Dimension;
+  label: string;
+  score: number | null;
+  scoreLabel: string;
+  /** The configured weight, e.g. 35. */
+  weight: number;
+  /** The normalised percentage of the total this dimension carries, e.g. 35. */
+  weightShare: number;
+  /** Points this dimension contributed to the weighted total. */
+  pointsEarned: number;
+  /** Points still available in this dimension. */
+  pointsAvailable: number;
+  /** How the dimension was measured, straight from the stored basis. */
+  basis: string;
+  /** What a full-marks outcome requires of the examinee. */
+  fullMarks: string;
+}
+
+export interface NextBandGap {
+  band: ProficiencyBand;
+  pointsNeeded: number;
+}
+
+export interface ScoreExplanation {
+  total: number | null;
+  totalLabel: string;
+  band: ProficiencyBand | null;
+  /** One sentence explaining how the weighted total is produced. */
+  howComputed: string;
+  /** One sentence stating what full marks means for this result. */
+  fullMarks: string;
+  /** The dimensions that carry points, in result order. */
+  dimensions: DimensionExplanation[];
+  /** The dimensions that carry none (no score), with the reason in their basis. */
+  excluded: DimensionExplanation[];
+  /** Sum of the earned points across the applicable dimensions. */
+  earned: number;
+  /** Sum of the points still available across the applicable dimensions. */
+  available: number;
+  /** The score still needed to reach the next band, or null at the highest band. */
+  nextBand: NextBandGap | null;
+}
+
+const STATE_LABEL: Record<FieldJudgementState, string> = {
+  full: "Full marks",
+  partial: "Partial",
+  missed: "Missed",
+  not_elicited: "Not elicited",
+  not_scored: "Not scored",
+};
+
+const JUDGED_FULL_MARKS = "Every field meets its target.";
+const MEASURED_FULL_MARKS: Record<Exclude<Dimension, "output" | "prompt">, string> = {
+  token_efficiency: "Stay inside the token budget.",
+  time_spent: "Finish within half the time limit.",
+  execution_time: "Run the agent within half the execution budget.",
+};
+
+/** The band above the given one, or null at the top. */
+function nextBandFor(total: number | null): NextBandGap | null {
+  if (total === null) return null;
+  if (total < 60) return { band: "Proficient", pointsNeeded: round(60 - total) };
+  if (total < 80) return { band: "Advanced", pointsNeeded: round(80 - total) };
+  return null;
+}
+
+function fieldFullMarks(kind: FieldKind, target: number): string {
+  if (kind === "boolean") return "Full marks: the behaviour is present.";
+  if (kind === "count_at_least") {
+    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: any count.";
+  }
+  return target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found.";
+}
+
+function fieldMeasurement(field: FieldResult): string {
+  const target = field.target;
+  if (field.kind === "boolean") return field.value === true ? "Present" : "Absent";
+  const value = typeof field.value === "number" ? field.value : 0;
+  if (field.kind === "count_at_least") {
+    return target > 0 ? `${value} of ${target} required` : `${value} counted`;
+  }
+  return target > 0 ? `${value} found, limit ${target}` : `${value} found (limit 0)`;
+}
+
+/** Explains one stored field result in the examinee's own terms. */
+export function explainField(field: FieldResult): FieldExplanation {
+  const base = {
+    measurement: fieldMeasurement(field),
+    fullMarks: fieldFullMarks(field.kind, field.target),
+  };
+  if (field.elicited === false) {
+    return {
+      ...base,
+      state: "not_elicited",
+      stateLabel: STATE_LABEL.not_elicited,
+      measurement: "Not elicited",
+      fullMarks: "Excluded from the score; the task gave no occasion.",
+      scoreLabel: "—",
+      score: null,
+    };
+  }
+  if (field.score === null || field.score === undefined) {
+    return {
+      ...base,
+      state: "not_scored",
+      stateLabel: STATE_LABEL.not_scored,
+      measurement: "No judgement recorded",
+      scoreLabel: "—",
+      score: null,
+    };
+  }
+  const score = round(field.score);
+  const state: FieldJudgementState = score >= 100 ? "full" : score > 0 ? "partial" : "missed";
+  return {
+    ...base,
+    state,
+    stateLabel: STATE_LABEL[state],
+    scoreLabel: `${formatScore(score)}%`,
+    score,
+  };
+}
+
+function dimensionFullMarks(result: EvaluationResult, dimension: Dimension): string {
+  if (dimension === "output") {
+    return result.type === "multiple_choice" ? "Select exactly the correct options." : JUDGED_FULL_MARKS;
+  }
+  if (dimension === "prompt") return JUDGED_FULL_MARKS;
+  return MEASURED_FULL_MARKS[dimension];
+}
+
+function explainDimension(
+  result: EvaluationResult,
+  dimension: DimensionScore,
+  appliedWeight: number,
+): DimensionExplanation {
+  const weightShare = appliedWeight > 0 ? round((dimension.weight / appliedWeight) * 100) : 0;
+  const scored = dimension.score !== null;
+  const points = scored ? ((dimension.score ?? 0) * weightShare) / 100 : 0;
+  return {
+    dimension: dimension.dimension,
+    label: dimension.label,
+    score: dimension.score,
+    scoreLabel: formatScore(dimension.score),
+    weight: dimension.weight,
+    weightShare,
+    pointsEarned: round(points, 2),
+    pointsAvailable: scored ? round(Math.max(0, weightShare - points), 2) : 0,
+    basis: dimension.basis,
+    fullMarks: dimensionFullMarks(result, dimension.dimension),
+  };
+}
+
+/**
+ * Explains a stored result: how the weighted total was produced, what each
+ * dimension contributed and still offers, and how far the next band is.
+ */
+export function explainScore(result: EvaluationResult): ScoreExplanation {
+  const applicable = result.dimensions.filter((dimension) => dimension.score !== null && dimension.weight > 0);
+  const appliedWeight = applicable.reduce((sum, dimension) => sum + dimension.weight, 0);
+  const dimensions = applicable.map((dimension) => explainDimension(result, dimension, appliedWeight));
+  const excluded = result.dimensions
+    .filter((dimension) => dimension.score === null || dimension.weight <= 0)
+    .map((dimension) => explainDimension(result, dimension, appliedWeight));
+  const earned = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsEarned, 0));
+  const available = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsAvailable, 0));
+  const judged = result.type !== "multiple_choice";
+  return {
+    total: result.weightedTotal,
+    totalLabel: formatScore(result.weightedTotal),
+    band: result.band,
+    howComputed:
+      "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
+    fullMarks: judged
+      ? "Full marks is 100: every judged field meets its target and the measured dimensions run at full marks."
+      : "Full marks is 100: select exactly the correct options and finish within half the time limit.",
+    dimensions,
+    excluded,
+    earned,
+    available,
+    nextBand: nextBandFor(result.weightedTotal),
+  };
+}
