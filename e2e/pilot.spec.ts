@@ -183,6 +183,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptPolicy.locator("#max-attempts")).toHaveAttribute("type", "number");
       await expect(attemptPolicy.getByLabel("Unlimited attempts")).toBeVisible();
       await expect(attemptPolicy.locator("#max-attempts")).toBeEnabled();
+      // #138: the worked-example field is labelled for what the admin authors, and
+      // the section-head stamps that repeated their own controls are gone.
+      await expect(admin.getByLabel("Expected output")).toBeVisible();
+      await expect(admin.getByText("Desired answer — worked example")).toHaveCount(0);
+      await expect(admin.locator("#capabilities").getByText(/^branching (on|off)$/)).toHaveCount(0);
+      await expect(attemptPolicy.getByText(/max · /)).toHaveCount(0);
+      // #138: the Materials heading is simply Materials; its item count is unchanged.
+      const questionMaterials = admin.locator("#materials");
+      await expect(questionMaterials.getByText("Materials", { exact: true })).toBeVisible();
+      await expect(questionMaterials.getByText(/ordered, disclosed items/)).toHaveCount(0);
+      await expect(questionMaterials.getByText(/^\d+ items?$/)).toBeVisible();
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
@@ -218,6 +229,40 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // across a fresh navigation rather than coming back from a cached panel.
       await admin.reload();
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+    });
+
+    await test.step("archive / delete opens in a focused dialog", async () => {
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      // #138: the destructive flow is a quiet save-bar trigger opening the shared
+      // Dialog primitive — no in-flow expansion, no page-pushing slab.
+      const archiveTrigger = admin.getByRole("button", { name: "Archive / delete" });
+      await expect(archiveTrigger).toBeVisible();
+      await expect(admin.locator("#lifecycle")).toHaveCount(0);
+      await archiveTrigger.click();
+      const archiveDialog = admin.getByRole("dialog", { name: "Lifecycle" });
+      await expect(archiveDialog).toBeVisible();
+      // Focus moves into the dialog; the Lifecycle explanation and both actions
+      // (archive/restore and permanent delete) stay in its body.
+      await expect(archiveDialog.getByRole("button", { name: "Close" })).toBeFocused();
+      await expect(archiveDialog.getByText(/Archiving is reversible and keeps records/)).toBeVisible();
+      await expect(archiveDialog.getByRole("button", { name: "Archive question" })).toBeVisible();
+      await expect(archiveDialog.getByRole("button", { name: "Delete permanently" })).toBeVisible();
+      // Escape closes and focus returns to the trigger.
+      await admin.keyboard.press("Escape");
+      await expect(admin.getByRole("dialog", { name: "Lifecycle" })).toHaveCount(0);
+      await expect(archiveTrigger).toBeFocused();
+      // A backdrop click dismisses it the same way.
+      await archiveTrigger.click();
+      await expect(admin.getByRole("dialog", { name: "Lifecycle" })).toBeVisible();
+      await admin.mouse.click(5, 5);
+      await expect(admin.getByRole("dialog", { name: "Lifecycle" })).toHaveCount(0);
+      await expect(archiveTrigger).toBeFocused();
+      // Close dismisses it too.
+      await archiveTrigger.click();
+      await expect(admin.getByRole("dialog", { name: "Lifecycle" })).toBeVisible();
+      await archiveDialog.getByRole("button", { name: "Close" }).click();
+      await expect(admin.getByRole("dialog", { name: "Lifecycle" })).toHaveCount(0);
+      await expect(archiveTrigger).toBeFocused();
     });
 
     await test.step("admin creates an employee account and hands over the one-time invite", async () => {
@@ -315,9 +360,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("heading", { name: "Reading the log" })).toHaveCount(0);
       await expect(admin.getByText(/Validation stored/)).toHaveCount(0);
       await admin.goto("/admin/questions/new");
+      // #138: the New Question form shares the renamed worked-example label.
+      await expect(admin.getByLabel("Expected output")).toBeVisible();
+      await expect(admin.getByText(/Desired answer — worked example/)).toHaveCount(0);
       await admin.locator("#new-title").fill(CREATED_QUESTION.title);
       await admin.locator("#new-function").selectOption({ label: "Sales" });
       await admin.locator("#new-type").selectOption("conversation");
+      // #138: the New Question form's Capabilities and Attempt policy carry no
+      // section-head status stamps either.
+      await expect(admin.getByText(/^branching (on|off)$/)).toHaveCount(0);
+      await expect(admin.getByText(/max · /)).toHaveCount(0);
       await admin.locator("#new-statement").fill(CREATED_QUESTION.statement);
       await admin.getByRole("button", { name: "Create question" }).click();
       await expect(admin).toHaveURL(new RegExp(`/admin/questions/${CREATED_QUESTION.key}/config$`));
@@ -333,7 +385,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const tabHeadings: Record<string, string[]> = {
         Question: ["Question design"],
         Scoring: ["Scoring weights", "Rubric fields"],
-        Agent: ["Agent configuration", "Session limits", "Limits"],
+        Agent: ["Agent configuration", "Limits"],
         Validation: ["Reference Conversation"],
       };
       for (const [tab, headings] of Object.entries(tabHeadings)) {
@@ -345,6 +397,28 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
           await expect(workbenchPanel.getByRole("heading", { name: heading, exact: true })).toHaveCount(1);
         }
       }
+      // #138: the Agent tab has one always-visible Limits section — Session token
+      // limit first, then the character and file caps — with no hide/edit
+      // disclosure, no separate Session limits section and no stale "Tool steps
+      // (reserved)" row.
+      await admin.getByRole("tab", { name: "Agent" }).click();
+      const limitsSection = admin.locator("#limits");
+      await expect(limitsSection.getByRole("heading", { name: "Limits", exact: true })).toBeVisible();
+      await expect(admin.locator("#session-limits")).toHaveCount(0);
+      await expect(admin.getByText("Tool steps (reserved)")).toHaveCount(0);
+      await expect(admin.getByRole("button", { name: /Hide limits|output chars · edit/ })).toHaveCount(0);
+      expect(
+        await limitsSection
+          .getByRole("spinbutton")
+          .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).id)),
+      ).toEqual([
+        "limit-maxSessionTokens",
+        "limit-maxOutputChars",
+        "limit-maxTurnInputChars",
+        "limit-maxSubmissionChars",
+        "limit-maxFileBytes",
+        "limit-maxFilesPerSubmission",
+      ]);
       await admin.getByRole("tab", { name: "Question" }).click();
 
       await admin.getByRole("button", { name: "Add text item" }).click();
@@ -352,6 +426,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // #127: Disclosure channels read in plain language, and the authored text
       // opens as the examinee's reading plate from a View text toggle.
       const materialsSection = admin.locator("#materials");
+      // #138: the Materials heading is simply Materials; its item count stays.
+      await expect(materialsSection.getByText("Materials", { exact: true })).toBeVisible();
+      await expect(materialsSection.getByText(/ordered, disclosed items/)).toHaveCount(0);
+      await expect(materialsSection.getByText(/^\d+ items?$/)).toBeVisible();
       await expect(materialsSection.getByText("Shown on problem screen", { exact: true })).toBeVisible();
       await expect(materialsSection.getByText("Downloadable", { exact: true })).toBeVisible();
       await expect(materialsSection.getByText("Sent to the Agent", { exact: true })).toBeVisible();
@@ -404,11 +482,24 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.locator(".rubric-field-toggle").first().click();
 
       await admin.getByRole("button", { name: /Browse defaults/ }).click();
-      await expect(admin.getByRole("dialog")).toBeVisible();
+      const libraryDialog = admin.getByRole("dialog", { name: "Default scoring options" });
+      await expect(libraryDialog).toBeVisible();
+      // #138: each row is a field name and its instruction — the dimension,
+      // Applies-to and source-reference chips and the "In scoring" label are gone,
+      // and the footer counts what is selected and what is not added.
+      await expect(libraryDialog.getByText("In scoring", { exact: true })).toHaveCount(0);
+      await expect(libraryDialog.getByText(/not in scoring/)).toHaveCount(0);
+      await expect(libraryDialog.getByText(/not added/)).toBeVisible();
+      // An already-added field shows a checked, disabled checkbox; a field that can
+      // be added keeps the normal, enabled checkbox.
+      const includedBox = libraryDialog.getByRole("checkbox", { checked: true, disabled: true }).first();
+      await expect(includedBox).toBeChecked();
       await admin.getByLabel("Filter default scoring options").fill("example");
-      await admin.locator(".library-row").first().click();
+      const addableBox = libraryDialog.getByRole("checkbox", { disabled: false }).first();
+      await expect(addableBox).not.toBeChecked();
+      await addableBox.click();
       await admin.getByRole("button", { name: /^Add 1 field/ }).click();
-      await expect(admin.getByRole("dialog")).toHaveCount(0);
+      await expect(admin.getByRole("dialog", { name: "Default scoring options" })).toHaveCount(0);
 
       // #126: the Rubric Fields plate groups by dimension — Deliverable and
       // Conversation headings with their counts — and the flat-table view toggle

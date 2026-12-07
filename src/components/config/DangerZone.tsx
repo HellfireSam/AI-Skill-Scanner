@@ -1,16 +1,27 @@
 "use client";
 
+/**
+ * The Lifecycle body: archive / restore and permanent delete (#138).
+ *
+ * It renders inside the shared Dialog primitive, opened from the quiet
+ * "Archive / delete" trigger in the save bar, so the destructive actions no
+ * longer expand in the flow and push the page down. The Lifecycle explanation,
+ * the archived-state note and the action errors all stay in the dialog body; the
+ * delete confirmation steps are unchanged.
+ */
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SectionHeading } from "@/components/ui";
 
 interface Props {
   questionKey: string;
   archived: boolean;
   attempts: number;
+  /** Dismisses the dialog; the parent returns focus to its trigger. */
+  onClose: () => void;
 }
 
-export function DangerZone({ questionKey, archived, attempts }: Props) {
+export function DangerZone({ questionKey, archived, attempts, onClose }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,16 +76,23 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
   };
 
   return (
-    <section className="panel scroll-mt-20" id="lifecycle">
-      <div className="plate-head">
-        <SectionHeading
-          title="Lifecycle"
-          subtitle="Archiving is reversible and keeps records. Permanent deletion removes the question and any recorded attempts."
-        />
+    <>
+      <div className="flex items-start justify-between gap-4 border-b border-rule px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[24px] leading-tight text-ink" id="lifecycle-title">
+            Lifecycle
+          </h2>
+          <p className="mt-1 max-w-[74ch] text-[12px] leading-relaxed text-muted">
+            Archiving is reversible and keeps records. Permanent deletion removes the question and any recorded attempts.
+          </p>
+        </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+          Close
+        </button>
       </div>
-      <div className="plate-body">
+      <div className="space-y-3 overflow-y-auto px-5 py-4">
         {error ? (
-          <div className="note note-danger mb-3">
+          <div className="note note-danger">
             <span className="note-title">Could not update the question</span>
             {error}
           </div>
@@ -87,8 +105,8 @@ export function DangerZone({ questionKey, archived, attempts }: Props) {
             Delete permanently
           </button>
         </div>
-        {archived ? <p className="mt-3 text-[13px] text-pending">This question is archived and cannot be taken.</p> : null}
+        {archived ? <p className="text-[13px] text-pending">This question is archived and cannot be taken.</p> : null}
       </div>
-    </section>
+    </>
   );
 }

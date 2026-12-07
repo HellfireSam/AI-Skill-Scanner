@@ -89,15 +89,15 @@ _Avoid_: fixture, sample
 
 **Reference Answer**:
 The admin-authored, per-Test-Case answer replayed during Validation. It is a suggestive baseline, never shown to examinees and never required to score full marks. The legacy code name `goldenAnswer` refers to this value (the column and fixture names predate the vocabulary).
-_Avoid_: golden prompt, expected output
+_Avoid_: golden prompt
 
 **Reference Conversation**:
 The admin-authored ordered sequence of examinee Turn inputs and the Submission declared for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary).
 _Avoid_: golden conversation, test script
 
-**Desired Answer**:
-The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed.
-_Avoid_: expected output
+**Expected Output**:
+The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed. The legacy code name `desiredAnswer` refers to this value; the examinee's brief rail still presents it as "Desired answer — worked example".
+_Avoid_: desired answer
 
 **Rubric Field**:
 A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension, an **Applies to** declaration (stored as `required`/`conditional`, read as **Every task** / **When the task calls for it**) and a source reference rendered in plain words (ADR-0036; #126 keeps the stored values unchanged and the code name `elicitation`).

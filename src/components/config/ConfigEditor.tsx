@@ -41,6 +41,7 @@ import {
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { Dialog } from "@/components/Dialog";
 import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
@@ -63,7 +64,7 @@ interface Props {
   functions: { id: number; slug: string; name: string }[];
   /** Deployment allowlist; the Agent tab may only choose from these models. */
   approvedModels: string[];
-  /** Recorded Attempt count, so the action bar's lifecycle overflow can warn. */
+  /** Recorded Attempt count, so the archive / delete dialog can warn. */
   attempts: number;
   /** The enabled default Conversation instrument (ADR-0036, #59), used on a type change. */
   defaultConversationFields: EditableField[];
@@ -191,8 +192,16 @@ export function ConfigEditor({
       configuration?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
     maxFilesPerTurn: configuration?.harness.limits.maxFilesPerTurn ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn,
   });
-  const [showLimits, setShowLimits] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  // Archive / delete is a destructive flow, so it opens in the shared modal
+  // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is
+  // kept so focus can return to it when the dialog closes.
+  const [dangerOpen, setDangerOpen] = useState(false);
+  const dangerTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeDanger = () => {
+    setDangerOpen(false);
+    requestAnimationFrame(() => dangerTriggerRef.current?.focus());
+  };
   const [testCases, setTestCases] = useState<EditableTestCase[]>(
     (configuration?.testCases ?? []).map((testCase) => ({ ...testCase })),
   );
@@ -615,16 +624,27 @@ export function ConfigEditor({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           {saveButton}
-          <details className="relative">
-            <summary className="disclosure cursor-pointer px-2 py-1 text-[13px] text-muted">
-              Archive / delete
-            </summary>
-            <div className="mt-2 w-[320px] max-w-[80vw]">
-              <DangerZone questionKey={question.key} archived={question.archived} attempts={attempts} />
-            </div>
-          </details>
+          <button
+            ref={dangerTriggerRef}
+            type="button"
+            className="btn btn-quiet text-[13px]"
+            onClick={() => setDangerOpen(true)}
+          >
+            Archive / delete
+          </button>
         </div>
       </div>
+
+      {dangerOpen ? (
+        <Dialog labelledBy="lifecycle-title" onClose={closeDanger}>
+          <DangerZone
+            questionKey={question.key}
+            archived={question.archived}
+            attempts={attempts}
+            onClose={closeDanger}
+          />
+        </Dialog>
+      ) : null}
 
       {message ? (
         <div className={`border px-3.5 py-3 text-[12px] leading-relaxed ${message.kind === "ok" ? "border-ready bg-ready-tint text-ink" : "border-signal bg-signal-tint text-ink"}`}>
@@ -757,7 +777,7 @@ export function ConfigEditor({
           ) : null}
           <div className="sm:col-span-2">
             <label className="label" htmlFor="desired">
-              Desired answer — worked example
+              Expected output
             </label>
             <textarea
               id="desired"
@@ -797,7 +817,6 @@ export function ConfigEditor({
         <section className="plate scroll-mt-20" id="capabilities">
           <div className="plate-head">
             <SectionHeading title="Capabilities" />
-            <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
           </div>
           <div className="plate-body space-y-3">
             <label className="flex items-start gap-3 border border-rule bg-paper p-3">
@@ -971,9 +990,6 @@ export function ConfigEditor({
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
           <SectionHeading title="Attempt policy" />
-          <Stamp tone="neutral">
-            {unlimitedAttempts ? "Unlimited" : `${maxAttempts} max`} · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}
-          </Stamp>
         </div>
         <div className="plate-body grid gap-4 sm:grid-cols-2">
           <div>
@@ -1195,78 +1211,47 @@ export function ConfigEditor({
               ) : null}
             </div>
           </section>
-          <section className="plate scroll-mt-20" id="session-limits">
-            <div className="plate-head">
-              <SectionHeading title="Session limits" />
-            </div>
-            <div className="plate-body grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="limit-maxSessionTokens">
-                  Session token limit
-                </label>
-                <input
-                  id="limit-maxSessionTokens"
-                  type="number"
-                  min={1}
-                  step={100}
-                  className="input"
-                  value={limits.maxSessionTokens}
-                  onChange={(event) =>
-                    setLimits((current) => ({
-                      ...current,
-                      maxSessionTokens: Math.max(1, Math.round(Number(event.target.value) || 1)),
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </section>
+          {/* One always-visible Limits section (#138): the Session token limit
+              leads, then the per-Turn/Submission character and file caps. The
+              retired hide/edit disclosure hid the very numbers an Admin comes
+              here to read, and the stale read-only "Tool steps (reserved)" row
+              is gone — `maxSteps` stays stored and enforced by the Engine. */}
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
               <SectionHeading title="Limits" />
-              <button
-                type="button"
-                className="disclosure text-[13px] text-muted"
-                onClick={() => setShowLimits((current) => !current)}
-                aria-expanded={showLimits}
-              >
-                {showLimits ? "Hide limits" : `${limits.maxOutputChars.toLocaleString()} output chars · edit`}
-              </button>
             </div>
-            {showLimits ? (
-              <div className="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {(
-                  [
-                    ["maxOutputChars", "Output characters"],
-                    ["maxTurnInputChars", "Turn input characters"],
-                    ["maxSubmissionChars", "Submission characters"],
-                    ["maxFileBytes", "Max file bytes"],
-                    ["maxFilesPerSubmission", "Files per Submission"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key}>
-                    <label className="label" htmlFor={`limit-${key}`}>
-                      {label}
-                    </label>
-                    <input
-                      id={`limit-${key}`}
-                      type="number"
-                      min={1}
-                      step={1}
-                      className="input"
-                      value={limits[key]}
-                      onChange={(event) =>
-                        setLimits((current) => ({ ...current, [key]: Math.max(1, Math.round(Number(event.target.value) || 1)) }))
-                      }
-                    />
-                  </div>
-                ))}
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <div className="label">Tool steps (reserved)</div>
-                  <p className="text-[12.5px] leading-relaxed text-muted">{limits.maxSteps}</p>
+            <div className="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {(
+                [
+                  ["maxSessionTokens", "Session token limit", 100],
+                  ["maxOutputChars", "Output characters", 1],
+                  ["maxTurnInputChars", "Turn input characters", 1],
+                  ["maxSubmissionChars", "Submission characters", 1],
+                  ["maxFileBytes", "Max file bytes", 1],
+                  ["maxFilesPerSubmission", "Files per Submission", 1],
+                ] as const
+              ).map(([key, label, step]) => (
+                <div key={key}>
+                  <label className="label" htmlFor={`limit-${key}`}>
+                    {label}
+                  </label>
+                  <input
+                    id={`limit-${key}`}
+                    type="number"
+                    min={1}
+                    step={step}
+                    className="input"
+                    value={limits[key]}
+                    onChange={(event) =>
+                      setLimits((current) => ({
+                        ...current,
+                        [key]: Math.max(1, Math.round(Number(event.target.value) || 1)),
+                      }))
+                    }
+                  />
                 </div>
-              </div>
-            ) : null}
+              ))}
+            </div>
           </section>
         </div>
       ) : null}
