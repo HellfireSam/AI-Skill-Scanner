@@ -6,8 +6,10 @@
  */
 
 import {
+  RUBRIC_APPLIES_TO_LABELS,
   SCORING_TYPE_LABELS,
   SCORING_TYPES,
+  appliesToText,
   normaliseFieldTarget,
   scoringTypeSummary,
   sourceRefText,
@@ -28,6 +30,14 @@ function equal(actual: unknown, expected: unknown, message: string): void {
 }
 
 // ---------------------------------------------------------------------------
+console.log("Applies-to wording (#126)");
+equal(RUBRIC_APPLIES_TO_LABELS.required, "Every task", "required reads Every task");
+equal(RUBRIC_APPLIES_TO_LABELS.conditional, "When the task calls for it", "conditional reads When the task calls for it");
+equal(appliesToText("required"), "Every task", "the required stored value resolves to Every task");
+equal(appliesToText("conditional"), "When the task calls for it", "the conditional stored value resolves to its words");
+equal(appliesToText(null), "Every task", "an absent stored value defaults to Every task");
+
+// ---------------------------------------------------------------------------
 console.log("Scoring type wording");
 equal(SCORING_TYPE_LABELS.boolean, "Yes / No", "boolean reads Yes / No");
 equal(SCORING_TYPE_LABELS.count_at_least, "Count at least", "count_at_least reads Count at least");
@@ -46,36 +56,36 @@ equal(normaliseFieldTarget("count_at_most", 0), 0, "a zero count target is prese
 
 // ---------------------------------------------------------------------------
 console.log("4D source references at every group boundary");
-equal(sourceRefText("4d-indicators@2025#1"), "Description · 4D #1", "indicator 1 is Description");
-equal(sourceRefText("4d-indicators@2025#8"), "Description · 4D #8", "indicator 8 is the last Description");
-equal(sourceRefText("4d-indicators@2025#9"), "Delegation · 4D #9", "indicator 9 is the first Delegation");
-equal(sourceRefText("4d-indicators@2025#15"), "Delegation · 4D #15", "indicator 15 is the last Delegation");
-equal(sourceRefText("4d-indicators@2025#16"), "Discernment · 4D #16", "indicator 16 is the first Discernment");
-equal(sourceRefText("4d-indicators@2025#20"), "Discernment · 4D #20", "indicator 20 is the last Discernment");
-equal(sourceRefText("4d-indicators@2025#21"), "Diligence · 4D #21", "indicator 21 is the first Diligence");
-equal(sourceRefText("4d-indicators@2025#24"), "Diligence · 4D #24", "indicator 24 is the last Diligence");
+equal(sourceRefText("4d-indicators@2025#1"), "Anthropic's 4D Framework · Description #1", "indicator 1 is Description");
+equal(sourceRefText("4d-indicators@2025#8"), "Anthropic's 4D Framework · Description #8", "indicator 8 is the last Description");
+equal(sourceRefText("4d-indicators@2025#9"), "Anthropic's 4D Framework · Delegation #9", "indicator 9 is the first Delegation");
+equal(sourceRefText("4d-indicators@2025#15"), "Anthropic's 4D Framework · Delegation #15", "indicator 15 is the last Delegation");
+equal(sourceRefText("4d-indicators@2025#16"), "Anthropic's 4D Framework · Discernment #16", "indicator 16 is the first Discernment");
+equal(sourceRefText("4d-indicators@2025#20"), "Anthropic's 4D Framework · Discernment #20", "indicator 20 is the last Discernment");
+equal(sourceRefText("4d-indicators@2025#21"), "Anthropic's 4D Framework · Diligence #21", "indicator 21 is the first Diligence");
+equal(sourceRefText("4d-indicators@2025#24"), "Anthropic's 4D Framework · Diligence #24", "indicator 24 is the last Diligence");
 
 console.log("named source references and combinations");
-equal(sourceRefText("case-specific"), "Case brief", "case-specific reads Case brief");
+equal(sourceRefText("case-specific"), "This case's brief", "case-specific reads This case's brief");
 equal(sourceRefText("self-designed"), "Self-designed", "self-designed reads Self-designed");
 equal(
   sourceRefText("self-designed+4d-indicators@2025#9"),
-  "Self-designed + Delegation · 4D #9",
+  "Self-designed + Anthropic's 4D Framework · Delegation #9",
   "a self-designed + 4D reference joins with +",
 );
 equal(
   sourceRefText("case-specific+4d-indicators@2025#11"),
-  "Case brief + Delegation · 4D #11",
+  "This case's brief + Anthropic's 4D Framework · Delegation #11",
   "a case-specific + 4D reference joins with +",
 );
 equal(
   sourceRefText("4d-indicators@2025#13,#17"),
-  "Delegation · 4D #13 + Discernment · 4D #17",
+  "Anthropic's 4D Framework · Delegation #13 + Anthropic's 4D Framework · Discernment #17",
   "several cited indicators map individually and join with +",
 );
 equal(
   sourceRefText("`4d-indicators@2025#23`"),
-  "Diligence · 4D #23",
+  "Anthropic's 4D Framework · Diligence #23",
   "a backtick-wrapped reference reads in words",
 );
 equal(sourceRefText(""), "", "a blank reference stays blank");
@@ -86,7 +96,7 @@ equal(sourceRefText("4d-indicators@2025#99"), "4d-indicators@2025#99", "an out-o
 equal(sourceRefText("legacy-catalogue#2"), "legacy-catalogue#2", "an unrecognised reference stays raw");
 equal(
   sourceRefText("case-specific+legacy-catalogue#2"),
-  "Case brief + legacy-catalogue#2",
+  "This case's brief + legacy-catalogue#2",
   "an unknown half of a combination stays raw while the known half reads in words",
 );
 

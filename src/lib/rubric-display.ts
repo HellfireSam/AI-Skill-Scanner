@@ -7,7 +7,7 @@
  * `sourceRef`; these helpers only decide how they read to an Admin.
  */
 
-import type { FieldKind } from "./types";
+import type { FieldKind, RubricElicitation } from "./types";
 
 /** Reader-facing names for the stored `kind` values (#121). */
 export const SCORING_TYPE_LABELS: Record<FieldKind, string> = {
@@ -22,6 +22,20 @@ export const SCORING_TYPES: readonly { value: FieldKind; label: string }[] = [
   { value: "count_at_least", label: SCORING_TYPE_LABELS.count_at_least },
   { value: "count_at_most", label: SCORING_TYPE_LABELS.count_at_most },
 ];
+
+/**
+ * Reader-facing names for the stored `elicitation` values (#126). The stored
+ * values do not change: only the words the Admin reads.
+ */
+export const RUBRIC_APPLIES_TO_LABELS: Record<RubricElicitation, string> = {
+  required: "Every task",
+  conditional: "When the task calls for it",
+};
+
+/** One field's **Applies to** wording; absent legacy values resolve to required. */
+export function appliesToText(elicitation: RubricElicitation | null | undefined): string {
+  return RUBRIC_APPLIES_TO_LABELS[elicitation ?? "required"];
+}
 
 /**
  * A Yes/No field has no meaningful numeric target: it is always stored as 1 so
@@ -62,10 +76,10 @@ function referenceNumber(text: string): number | null {
 
 /**
  * Map one `+`-separated source-reference part to words. A recognised reference
- * becomes "<Group> · 4D #<n>"; a group of indicators maps each indicator (a
- * reference may cite several, and they can straddle groups) and joins them with
- * " + ". An unknown part falls back to its raw text, so provenance is never
- * invented.
+ * becomes "Anthropic's 4D Framework · <Group> #<n>"; a group of indicators maps
+ * each indicator (a reference may cite several, and they can straddle groups) and
+ * joins them with " + ". An unknown part falls back to its raw text, so
+ * provenance is never invented.
  */
 function sourceRefPartToText(rawPart: string): string {
   const part = rawPart.trim();
@@ -74,7 +88,7 @@ function sourceRefPartToText(rawPart: string): string {
   // words should not be, while the expanded editor keeps the stored text.
   const cleaned = part.replace(/^`+/, "").replace(/`+$/, "").trim();
   const lower = cleaned.toLowerCase();
-  if (lower === "case-specific") return "Case brief";
+  if (lower === "case-specific") return "This case's brief";
   if (lower === "self-designed") return "Self-designed";
 
   const match = FOUR_D_REFERENCE.exec(cleaned);
@@ -88,7 +102,7 @@ function sourceRefPartToText(rawPart: string): string {
   if (indicators.some((indicator) => indicator === null)) return part;
   const words = indicators.map((indicator) => {
     const group = fourDGroupOfIndicator(indicator as number);
-    return group === null ? null : `${group} · 4D #${indicator}`;
+    return group === null ? null : `Anthropic's 4D Framework · ${group} #${indicator}`;
   });
   if (words.some((word) => word === null)) return part;
   return words.join(" + ");
@@ -96,9 +110,10 @@ function sourceRefPartToText(rawPart: string): string {
 
 /**
  * Render a stored source reference in plain words:
- * `4d-indicators@2025#9` → "Delegation · 4D #9", `case-specific` → "Case brief",
- * `self-designed` → "Self-designed"; combinations join with " + ". An unknown
- * reference (or an indicator outside 1–24) is returned raw.
+ * `4d-indicators@2025#9` → "Anthropic's 4D Framework · Delegation #9",
+ * `case-specific` → "This case's brief", `self-designed` → "Self-designed";
+ * combinations join with " + ". An unknown reference (or an indicator outside
+ * 1–24) is returned raw.
  */
 export function sourceRefText(sourceRef: string | null | undefined): string {
   const raw = (sourceRef ?? "").trim();

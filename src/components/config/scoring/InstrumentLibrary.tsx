@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon, CloseIcon } from "@/components/icons";
+import { appliesToText, sourceRefText } from "@/lib/rubric-display";
 import { groupInstrumentFields, type InstrumentGroup } from "@/lib/scoring-editor";
 import { fieldDimensionLabel } from "./labels";
 import type { EditableField } from "./types";
@@ -204,11 +205,13 @@ export function InstrumentLibrary({
                     <span className="library-row-meta">
                       <span className="weight-chip-label">{fieldDimensionLabel(type, field.dimension)}</span>
                       {type === "conversation" ? (
-                        <span className="weight-chip-label">
-                          {field.elicitation === "conditional" ? "Conditional" : "Required"}
+                        <span className="weight-chip-label">{appliesToText(field.elicitation)}</span>
+                      ) : null}
+                      {field.sourceRef ? (
+                        <span className="weight-chip-label" title={field.sourceRef}>
+                          {sourceRefText(field.sourceRef)}
                         </span>
                       ) : null}
-                      {field.sourceRef ? <span className="weight-chip-label mono-key">{field.sourceRef}</span> : null}
                       {isIncluded ? <span className="library-included">In scoring</span> : null}
                     </span>
                   </label>

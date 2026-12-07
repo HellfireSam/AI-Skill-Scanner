@@ -359,6 +359,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const detailedLabel = admin.locator('.rubric-editor-row input[aria-label$="label"]');
       await expect(detailedLabel).toBeVisible();
       await detailedLabel.fill("Clarifies the goal before asking for work");
+      // #126: the stored elicitation declaration reads as Applies to in the
+      // expanded editor; the internal word is gone.
+      await expect(admin.getByLabel(/applies to$/i).first()).toBeVisible();
+      await expect(admin.getByText("Elicitation", { exact: true })).toHaveCount(0);
       await admin.locator(".rubric-field-toggle").first().click();
 
       await admin.getByRole("button", { name: /Browse defaults/ }).click();
@@ -368,16 +372,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("button", { name: /^Add 1 field/ }).click();
       await expect(admin.getByRole("dialog")).toHaveCount(0);
 
-      // The Rubric Field table is filtered by Output/Prompt view, so removing
-      // every field means emptying both views.
-      for (const view of ["Deliverable", "Conversation"]) {
-        await admin
-          .getByRole("group", { name: "Rubric field view" })
-          .getByRole("button", { name: new RegExp(`^${view}`) })
-          .click();
-        const removeField = admin.getByRole("button", { name: "Remove" });
-        while ((await removeField.count()) > 0) await removeField.first().click();
-      }
+      // #126: the Rubric Fields plate groups by dimension — Deliverable and
+      // Conversation headings with their counts — and the flat-table view toggle
+      // is gone, so removing every field means emptying both groups at once.
+      await expect(admin.getByRole("group", { name: "Rubric field view" })).toHaveCount(0);
+      await expect(admin.getByRole("heading", { name: "Deliverable", exact: true })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Conversation", exact: true })).toBeVisible();
+      const removeField = admin.getByRole("button", { name: "Remove" });
+      while ((await removeField.count()) > 0) await removeField.first().click();
       await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Validation" }).click();
       await admin.getByRole("button", { name: "Add Turn" }).click();
