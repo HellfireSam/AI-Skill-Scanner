@@ -82,7 +82,7 @@ docker compose -f infra/compose.yml up -d postgres   # Postgres 16 on :5432 (pfe
 npm run db:migrate                           # versioned Drizzle migrations (repeatable deploy step)
 npm run seed                                 # rebuilds the demo through the engine from committed recordings — offline and free
 npm run dev                                  # http://127.0.0.1:3100
-npm run worker                               # in a second terminal: queue consumer, health on :3101
+npm run worker                               # in a second terminal: queue consumer + Validation, health on :3101
 curl http://127.0.0.1:3100/api/health        # {"status":"ok","database":"up",...}
 curl http://127.0.0.1:3101/health            # {"status":"ok","worker":"up",...}
 ```
@@ -101,6 +101,7 @@ Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShel
 
 - `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
 - `npm run seed` is required before the first `npm run dev`; it is scoped to the demo Organization and repeatable. Never commit `.env.local`.
+- **Run `npm run worker` too, and give the seed, web and worker processes one shared object store.** Validation and judging are queue jobs consumed by the worker, and the file-work Questions read image Materials and generated Workbooks back from object storage. `.env.example` sets `OBJECT_STORAGE=filesystem` + `OBJECT_STORAGE_DIR=data/object-store` for local runs; a worker started against the default per-process `memory` store cannot see the bytes the seed wrote and reports e.g. *"The image Material … could not be read from object storage"* (start it from the repo root so the relative directory resolves there). Production uses `s3`.
 - Demo path: Dashboard (102 scored seeded Attempts — including the four instrumented Northwind Conversation Attempts and 40 question-bank/file-work Conversation Attempts — plus 8 pre-instrument Conversation Attempts awaiting assessment across 17 seeded Questions) → Question Log → Sales/Finance/IT/Operations Config View and Examinee View (live agent, queued judge, five dimensions, evidence; run `npm run worker` for the Open-Ended preview to finish scoring) → IT multiple choice (synchronous Session Engine scoring) → Evidence register (per Question, Attempts and Preview Sessions in separate plates → shared read-only Evidence Plate) → Operations Not Ready → authoring flows.
 - Preview Runs in the Examinee View are persisted, flagged **Preview Sessions** (`origin = preview`) through the Session Engine for both types: stored as evidence, never Attempts, never in analytics. Open-Ended Prompt previews queue judging like a live Attempt (the worker process must be running).
 

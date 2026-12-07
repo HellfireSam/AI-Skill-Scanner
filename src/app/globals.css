@@ -1718,37 +1718,6 @@
     line-height: 1.5;
     color: var(--muted);
   }
-  .group-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .group-label {
-    flex: none;
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .group-rule {
-    height: 2px;
-    flex: 1;
-    background: var(--ink);
-  }
-  .group-note {
-    display: none;
-    flex: none;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  @media (min-width: 640px) {
-    .group-note {
-      display: block;
-    }
-  }
 
   .note {
     border: 1px solid var(--line);

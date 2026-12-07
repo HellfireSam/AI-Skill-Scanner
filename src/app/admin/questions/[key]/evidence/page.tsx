@@ -65,16 +65,11 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
       />
 
       <section aria-label="Employee Attempts">
-        <div className="group-head">
-          <span className="group-label">Employee Attempts</span>
-          <span className="group-rule" />
-          <span className="group-note">stored, scored, scoring or not assessed</span>
-        </div>
         <div className="plate-focus">
           <div className="plate-head">
             <SectionHeading
-              title="Attempts"
-              subtitle="One row per finished examinee Session. Open the Evidence Plate for the active path, scoring evidence and provenance."
+              title="Employee Attempts"
+              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Evidence Plate for the active path, scoring evidence and provenance."
             />
             <Stamp tone="neutral">{QUESTION_TYPE_LABELS[question.type]}</Stamp>
           </div>
@@ -147,16 +142,11 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
       </section>
 
       <section aria-label="Preview Sessions" className="mt-12">
-        <div className="group-head">
-          <span className="group-label">Preview Sessions</span>
-          <span className="group-rule" />
-          <span className="group-note">admin runs · never Attempts</span>
-        </div>
         <div className="plate">
           <div className="plate-head">
             <SectionHeading
-              title="Previews, not Attempts"
-              subtitle="An admin Preview Run is a real Session with its real harness and evidence. It is flagged here and never appears in Attempt counts or analytics."
+              title="Preview Sessions"
+              subtitle="Admin runs, never Attempts. An admin Preview Run is a real Session with its real harness and evidence; it is flagged here and never appears in Attempt counts or analytics."
             />
             <Stamp tone="pending">Preview · not recorded as an Attempt</Stamp>
           </div>

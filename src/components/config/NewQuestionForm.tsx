@@ -526,15 +526,13 @@ export function NewQuestionForm({
         </div>
       ) : null}
 
-      <div className="plate-focus">
-        <div className="plate-foot !border-t-0">
-          <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
-            The question opens in Config View to finish its rubric fields and runs.
-          </p>
-          <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={saving}>
-            {saving ? "Creating…" : "Create question"}
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
+          The question opens in Config View to finish its rubric fields and runs.
+        </p>
+        <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={saving}>
+          {saving ? "Creating…" : "Create question"}
+        </button>
       </div>
     </div>
   );

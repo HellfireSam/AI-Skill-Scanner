@@ -192,7 +192,11 @@ a quiet serif "Prompting Fluency" with the authored chevron mark.
 - `border-radius: 0` and `box-shadow: none` on every surface. Depth comes from 1px hairlines, 2px rules
   and flat colour blocks only. No cards, no pills, no floating panels.
 - A 2px black rule opens a panel or a table head; a 2px orange rule separates page sections; 1px
-  hairlines divide.
+  hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
+  group-label-plus-rule band sits above another rule and no titleless rule opens a footer. The one-line
+  head is reused by the Question, Scoring, Agent and Validation tabs, the New Question form, the
+  Question-evidence register and the Evaluation result view; a group head survives only where it genuinely
+  groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
 - Content container 1280px; prose measures cap around 68–78ch.
@@ -303,9 +307,11 @@ Archived marker wherever it appears.
   plain text — Active / Invited / Not set up — with a marker only on exceptions. The tab and page title are
   People; `/admin/employees` permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: four task tabs — **Question, Scoring, Agent, Validation** — under one
-  save bar, with the execution certificate in a fixed aside. A group heading renders only with content
-  beneath it; the Scoring tab needs none because its sections — weights, Rubric Fields, or the answer key —
-  each open with a **single-row head**: title, one inline helper sentence, then the controls. Dimension
+  save bar, with the execution certificate in a fixed aside. Every section opens with exactly one
+  **one-line section head** — a single 2px rule, the title, one inline helper sentence, then the controls —
+  identical on the Question, Agent and Validation tabs and the Scoring tab's weights, Rubric Fields and
+  answer key; the former group headings, the duplicated "Budgets"/"Limits" labels and the titleless rule
+  above the tab footer are retired. Dimension
   weights are a horizontal **allocation ruler**: drag a boundary to trade weight only between its two
   adjacent applicable Dimensions, adjust the focused boundary from the keyboard, and read the exact
   percentages from the labelled chips beside a sum status and a defaults reset; typed weight inputs are
@@ -323,8 +329,9 @@ Archived marker wherever it appears.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
-- **Evidence register**: Employee Attempts separated from Preview Sessions, abandoned work excluded, one
-  status word per row, links to the shared Evidence Plate.
+- **Evidence register**: Employee Attempts separated from Preview Sessions, each opened by exactly one 2px
+  rule under its own title; abandoned work excluded, one status word per row, links to the shared Evidence
+  Plate. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
 
 ## 8. Evidence Plate
 

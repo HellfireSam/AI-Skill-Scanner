@@ -48,7 +48,9 @@ export async function loadMaterialImages(
     if (!object) {
       throw new SessionEngineError(
         "STORAGE_FAILED",
-        `The image Material "${item.title}" could not be read from object storage.`,
+        `The image Material "${item.title}" could not be read from object storage. ` +
+          "This process cannot see the bytes the seed wrote: use a shared object store " +
+          "(OBJECT_STORAGE=filesystem on one machine, or s3) for the seed, web and worker processes.",
       );
     }
     parts.push({

@@ -203,25 +203,28 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
       <ScoreSummary result={result} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
 
-      <div className="group-head mt-2">
-        <span className="group-label">Rubric evidence</span>
-        <span className="group-rule" />
-        <span className="group-note">the judge&apos;s record behind each score</span>
-      </div>
-      <div className="space-y-6">
-        <FieldEvidenceForDimension
-          result={result}
-          dimension="output"
-          title="Output scoring rubric"
-          lead="Each field's measured value against its target, with the judge's recorded evidence."
-        />
-        <FieldEvidenceForDimension
-          result={result}
-          dimension="prompt"
-          title="Prompt scoring rubric"
-          lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
-        />
-      </div>
+      <section className="panel mt-2" aria-label="Rubric evidence">
+        <div className="panel-head">
+          <SectionHeading
+            title="Rubric evidence"
+            subtitle="The judge's record behind each score: each field's measured value against its target."
+          />
+        </div>
+        <div className="space-y-6">
+          <FieldEvidenceForDimension
+            result={result}
+            dimension="output"
+            title="Output scoring rubric"
+            lead="Each field's measured value against its target, with the judge's recorded evidence."
+          />
+          <FieldEvidenceForDimension
+            result={result}
+            dimension="prompt"
+            title="Prompt scoring rubric"
+            lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
+          />
+        </div>
+      </section>
 
       {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />

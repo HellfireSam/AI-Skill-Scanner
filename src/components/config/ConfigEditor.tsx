@@ -40,7 +40,6 @@ import {
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
-import { GroupHeading } from "@/components/config/GroupHeading";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
 import type { EditableField, EditableOption } from "@/components/config/scoring/types";
 
@@ -622,7 +621,6 @@ export function ConfigEditor({
         className="space-y-6"
       >
 
-      <GroupHeading show={currentTab === "question"}>Authoring</GroupHeading>
       {currentTab === "question" ? (
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
@@ -1189,7 +1187,6 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <GroupHeading show={currentTab === "agent" && type !== "multiple_choice"}>Harness</GroupHeading>
       {currentTab === "agent" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           <section className="plate scroll-mt-20" id="agent">
@@ -1393,11 +1390,6 @@ export function ConfigEditor({
               ) : null}
             </div>
           </section>
-
-      <div className="group-head">
-        <span className="group-label">Budgets</span>
-        <span className="group-rule" />
-      </div>
           <section className="plate scroll-mt-20" id="budgets">
             <div className="plate-head">
               <SectionHeading
@@ -1436,11 +1428,6 @@ export function ConfigEditor({
               </div>
             </div>
           </section>
-
-      <div className="group-head">
-        <span className="group-label">Limits</span>
-        <span className="group-rule" />
-      </div>
           <section className="plate scroll-mt-20" id="limits">
             <div className="plate-head">
               <SectionHeading
@@ -1513,7 +1500,6 @@ export function ConfigEditor({
         </div>
       ) : null}
 
-      <GroupHeading show={currentTab === "validation" && type !== "multiple_choice"}>Validation content</GroupHeading>
       {currentTab === "validation" && type !== "multiple_choice" ? (
         <div className="space-y-6">
           {type === "open_ended" ? (
@@ -1697,14 +1683,10 @@ export function ConfigEditor({
 
       </div>
 
-      <div className="plate">
-        <div className="plate-foot !border-t-0">
-          <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
-            Rubric fields, weights, runs, the harness and the Question type are instrument inputs: a change appends a
-            configuration version and the execution certificate stays stale until it is revalidated.
-          </p>
-        </div>
-      </div>
+      <p className="max-w-[62ch] text-[12px] leading-relaxed text-muted">
+        Rubric fields, weights, runs, the harness and the Question type are instrument inputs: a change appends a
+        configuration version and the execution certificate stays stale until it is revalidated.
+      </p>
     </div>
   );
 }

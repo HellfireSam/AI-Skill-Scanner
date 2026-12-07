@@ -198,33 +198,26 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The Question has no questions/<key>/ directory: its whole instrument is
       // configured here — Materials, the harness system prompt and the Reference
       // Conversation — then executed as a validation replay.
-      // A tab renders only its own group headings (spec #63). The Scoring tab is
-      // the exception: its sections open with a single-row head instead of the
-      // retired group heading + title/subtitle stack, so it carries none.
+      // Every section opens with exactly one one-line head (spec #63 wave 2c,
+      // #107): the retired group-label-plus-rule band no longer duplicates the
+      // panel's own title or adds a second rule, and the Scoring tab uses the same
+      // head. Each assertion therefore finds the real section title exactly once.
       const workbenchPanel = admin.locator('[role="tabpanel"]');
-      const workbenchTabs: { tab: string; shown: string[]; hidden: string[] }[] = [
-        { tab: "Question", shown: ["Authoring"], hidden: ["Scoring", "Rubric", "Harness", "Validation content"] },
-        { tab: "Scoring", shown: [], hidden: ["Authoring", "Scoring", "Rubric", "Harness", "Validation content"] },
-        { tab: "Agent", shown: ["Harness"], hidden: ["Authoring", "Scoring", "Rubric", "Validation content"] },
-        { tab: "Validation", shown: ["Validation content"], hidden: ["Authoring", "Scoring", "Rubric", "Harness"] },
-      ];
-      const tabContent: Record<string, string[]> = {
+      const retiredGroupHeads = ["Authoring", "Harness", "Validation content"];
+      const tabHeadings: Record<string, string[]> = {
         Question: ["Question design"],
         Scoring: ["Scoring weights", "Rubric fields"],
         Agent: ["Agent configuration", "Budgets", "Limits"],
         Validation: ["Reference Conversation"],
       };
-      for (const expectation of workbenchTabs) {
-        await admin.getByRole("tab", { name: expectation.tab }).click();
-        for (const label of expectation.shown) {
-          await expect(workbenchPanel.getByText(label, { exact: true })).toHaveCount(1);
+      for (const [tab, headings] of Object.entries(tabHeadings)) {
+        await admin.getByRole("tab", { name: tab }).click();
+        await expect(workbenchPanel.locator(".group-head")).toHaveCount(0);
+        for (const retired of retiredGroupHeads) {
+          await expect(workbenchPanel.getByText(retired, { exact: true })).toHaveCount(0);
         }
-        for (const label of expectation.hidden) {
-          await expect(workbenchPanel.getByText(label, { exact: true })).toHaveCount(0);
-        }
-        // Every heading shown has its tab's real content beneath it.
-        for (const section of tabContent[expectation.tab] ?? []) {
-          await expect(workbenchPanel.getByRole("heading", { name: section })).toBeVisible();
+        for (const heading of headings) {
+          await expect(workbenchPanel.getByRole("heading", { name: heading })).toHaveCount(1);
         }
       }
       await admin.getByRole("tab", { name: "Question" }).click();
