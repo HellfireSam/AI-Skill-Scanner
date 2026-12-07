@@ -319,6 +319,35 @@ async function testPayloadBuilder(): Promise<void> {
   equal(payload.submission.text, fixture.payload.submission.text, "the declared Submission enters as the deliverable");
   equal(payload.evidence.timeLimitSeconds, 900, "the computed evidence inputs enter as data");
 
+  const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
+  const withAttachment = prepareConversationJudgePayload({
+    question,
+    turns: turnsForFixture(),
+    activePathTurnIds: fixture.payload.activePath.map((turn) => turn.turnId),
+    submission: { text: "The margin bridge workbook is attached.", artifactIds: [7] },
+    artifacts: [
+      {
+        id: 7,
+        kind: "submission",
+        turnId: null,
+        filename: "q3_margin_bridge.xlsx",
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      },
+    ],
+    attachmentTexts: { 7: workbookText },
+    startedAt: new Date(Date.now() - 540_000).toISOString(),
+    endedAt: new Date().toISOString(),
+    timeSpentMs: 540_000,
+  });
+  assert(withAttachment !== null, "a file Submission still produces a payload");
+  equal(withAttachment?.submission.attachments.length, 1, "the declared workbook attachment enters the payload");
+  equal(withAttachment?.submission.attachments[0]?.text, workbookText, "the attachment's extracted cells enter as judge-readable text");
+  equal(
+    withAttachment?.submission.attachments[0]?.filename,
+    "q3_margin_bridge.xlsx (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet)",
+    "the attachment keeps its filename and MIME so the judge can name the deliverable",
+  );
+
   const noFields = prepareConversationJudgePayload({
     question: { ...question, fields: [] },
     turns: turnsForFixture(),
@@ -337,12 +366,24 @@ async function testWorkerAndInjection(): Promise<void> {
   const stub = await startStubServer();
   try {
     stub.setContent(JSON.stringify({ fields: fixture.response.fields }));
+    const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
     const request = requestFor(fixture, {
       llm: {
         ...requestFor(fixture).llm,
         baseUrl: stub.baseUrl,
         apiKey: "stub-key",
         model: "stub-judge-model",
+      },
+      submission: {
+        ...requestFor(fixture).submission,
+        attachments: [
+          {
+            artifactId: 7,
+            filename: "q3_margin_bridge.xlsx (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet)",
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            text: workbookText,
+          },
+        ],
       },
     });
     const run = await runConversationJudgeWorker(request);
@@ -402,6 +443,10 @@ async function testWorkerAndInjection(): Promise<void> {
     assert(
       user.includes("<rubric_fields>") || user.includes("RUBRIC FIELDS to judge"),
       "the requested fields are delimited from the transcript",
+    );
+    assert(
+      user.includes("<attachment") && user.includes("q3_margin_bridge.xlsx") && user.includes("Price\t-0.8"),
+      "the judge prompt carries the submitted workbook's extracted cells as untrusted attachment data",
     );
   } finally {
     await stub.close();
@@ -885,7 +930,9 @@ async function testConversationScoringMath(): Promise<void> {
 function recordedAgentRunner(): ConversationAgentRunner {
   return async ({ turnIndex }) => {
     const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === "sales-northwind-client-brief");
-    const agentOutput = replay?.turns[turnIndex] ?? `Recorded reply ${turnIndex + 1}`;
+    const recorded = replay?.turns[turnIndex];
+    const agentOutput =
+      typeof recorded === "string" ? recorded : (recorded?.output ?? `Recorded reply ${turnIndex + 1}`);
     return {
       agentOutput,
       tokens: { input: 40, output: 20, total: 60 },

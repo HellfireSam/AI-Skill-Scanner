@@ -78,10 +78,10 @@ async function main(): Promise<void> {
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
-  // 58 Phase 3 Attempts + 4 instrumented Northwind + 20 question-bank demo Attempts.
-  // 82 scored plus the 8 pre-instrument Conversation Attempts awaiting assessment.
-  const expectedAttempts = 90;
-  const expectedScoredAttempts = 82;
+  // 58 Phase 3 Attempts + 4 instrumented Northwind + 40 question-bank/file-work
+  // demo Attempts = 102 scored, plus the 8 pre-instrument Conversation Attempts.
+  const expectedAttempts = 110;
+  const expectedScoredAttempts = 102;
   assert(
     summary.attempts === expectedAttempts,
     `the seed replays ${expectedAttempts} offline Attempts (${expectedScoredAttempts} scored + 8 awaiting assessment)`,
@@ -247,7 +247,7 @@ async function main(): Promise<void> {
   assert(dashboard.functions.length === 4, "the dashboard groups by the 4 Functions");
   assert(dashboard.filteredFunction === null, "no Function filter is applied by default");
   const finance = await buildDashboard(summary.organization.id, "finance");
-  assert(finance.kpis.attempts === 18, "the Finance filter narrows the dashboard to 18 scored Attempts");
+  assert(finance.kpis.attempts === 23, "the Finance filter narrows the dashboard to 23 scored Attempts");
   assert(finance.kpis.awaitingAssessment === 0, "the Finance filter has no awaiting-assessment Attempts");
   const summaries = await listQuestionSummaries(summary.organization.id);
   const it = summaries.find((entry) => entry.key === "it-json-incident-extraction");

@@ -274,12 +274,15 @@ async function main(): Promise<void> {
     wallMs: 1,
     stderr: "",
   });
-  const recordedConversationRunner: ConversationAgentRunner = async ({ turnIndex }) => ({
-    agentOutput: conversationReplay.turns[turnIndex] ?? "",
-    tokens: { input: 40, output: 20, total: 60 },
-    agentDurationMs: 100,
-    model: conversationReplay.model,
-  });
+  const recordedConversationRunner: ConversationAgentRunner = async ({ turnIndex }) => {
+    const recorded = conversationReplay.turns[turnIndex];
+    return {
+      agentOutput: typeof recorded === "string" ? recorded : (recorded?.output ?? ""),
+      tokens: { input: 40, output: 20, total: 60 },
+      agentDurationMs: 100,
+      model: conversationReplay.model,
+    };
+  };
   if (!salesMaterial || !financeMaterial) throw new Error("The seeded developer material is missing.");
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");
 

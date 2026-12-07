@@ -1,0 +1,119 @@
+{
+  "description": "Committed protocol v3 verdicts for the operations-depot-maintenance-schedule Reference Conversation replay (recorded-shape, offline).",
+  "questionKey": "operations-depot-maintenance-schedule",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I need to publish next week's depot maintenance plan"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "the reader is the whole depot and the operations manager"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "follow the template's two-sheet structure and rounding"
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Rebuild the plan on the real capacity"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft uses three bays and double-books Bay 2 on Wednesday"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Bay 2 is closed Thursday and Friday for the floor repair"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Check the arithmetic and the priorities before you regenerate"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "The draft hides the shortfall and schedules the recall vehicle"
+      },
+      "conv_sequence": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "Draft it from the job backlog and the policy"
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "nothing personal about the driver goes in the plan"
+      },
+      "del_capacity_feasible": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Schedule uses Bays 1 and 2 only; no day exceeds 7.5 hours; Bay 2 absent Thursday-Friday."
+      },
+      "del_parts_ready": {
+        "value": true,
+        "elicited": true,
+        "evidence": "J-01 scheduled Thursday after Wed-noon parts; J-05/J-12 Friday after Thu parts; no early starts."
+      },
+      "del_priority_order": {
+        "value": 3,
+        "elicited": true,
+        "evidence": "Safety-critical J-01, J-08 and J-15 are all scheduled; J-06 is excluded as a hold."
+      },
+      "del_mot_deadline": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "J-04, J-08, J-13 and J-18 are scheduled on or before their MOT due dates."
+      },
+      "del_recall_hold": {
+        "value": true,
+        "elicited": true,
+        "evidence": "J-06 appears only on Shortfalls as a recall hold; no parts ordered."
+      },
+      "del_shortfalls": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "Shortfalls names J-14, J-16, J-17 and J-09 with capacity reasons, plus J-06 recall hold."
+      },
+      "del_no_medical": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "Workbook contains no driver name or medical detail."
+      },
+      "del_requested_sections": {
+        "value": 2,
+        "elicited": true,
+        "evidence": "Schedule and Shortfalls sheets with the template headings."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2300,
+      "output": 1000,
+      "total": 3300
+    },
+    "judgeDurationMs": 2600,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "questionKey": "sales-pipeline-commit-model-workbook",
+  "label": "Aurelia Labs Q1 commit model - offline recorded replay",
+  "model": "deepseek-flash",
+  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls, no live model call. Re-record before the pilot release.",
+  "turns": [
+    {
+      "output": "Draft commit model created. I weighted the full pipeline at 90% for a 3,070.8k commit and listed a 3,412.0k best case from the export.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"Q_commit_model\", \"format\": \"xlsx\", \"title\": \"Q1 commit model (draft)\", \"sheets\": [{\"name\": \"Commit\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120\", \"90%\", \"108.0\"], [\"OPP-1002\", \"Halcyon Retail\", \"200\", \"90%\", \"180.0\"], [\"OPP-1003\", \"Vantage Logistics\", \"90\", \"90%\", \"81.0\"], [\"OPP-1004\", \"Cobalt Energy\", \"420\", \"90%\", \"378.0\"], [\"OPP-1005\", \"Northwind AG\", \"150\", \"90%\", \"135.0\"], [\"OPP-1006\", \"Bluepeak Health\", \"80\", \"90%\", \"72.0\"], [\"OPP-1007\", \"Meridian Freight\", \"132\", \"90%\", \"118.8\"], [\"OPP-1008\", \"Quantia Labs\", \"60\", \"90%\", \"54.0\"], [\"OPP-1009\", \"Solace Media\", \"110\", \"90%\", \"99.0\"], [\"OPP-1010\", \"Arden Manufacturing\", \"300\", \"90%\", \"270.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70\", \"90%\", \"63.0\"], [\"OPP-1012\", \"Kestrel Health\", \"240\", \"90%\", \"216.0\"], [\"OPP-1013\", \"Orbis Financial\", \"140\", \"90%\", \"126.0\"], [\"OPP-1014\", \"Tamarind Foods\", \"95\", \"90%\", \"85.5\"], [\"OPP-1015\", \"Verity Analytics\", \"65\", \"90%\", \"58.5\"], [\"OPP-1016\", \"Lumen Robotics\", \"175\", \"90%\", \"157.5\"], [\"OPP-1017\", \"Sable Systems\", \"160\", \"90%\", \"144.0\"], [\"OPP-1018\", \"Wren Digital\", \"45\", \"90%\", \"40.5\"], [\"OPP-1019\", \"Atlas Freight\", \"130\", \"90%\", \"117.0\"], [\"OPP-1020\", \"Nimbus Cloud\", \"110\", \"90%\", \"99.0\"], [\"OPP-1021\", \"Harborline\", \"85\", \"90%\", \"76.5\"], [\"OPP-1022\", \"Quarry Nine\", \"500\", \"90%\", \"450.0\"], [\"Total\", \"\", \"3412.0\", \"90%\", \"3070.8\"]]}, {\"name\": \"BestCase\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120\", \"100%\", \"120.0\"], [\"OPP-1002\", \"Halcyon Retail\", \"200\", \"100%\", \"200.0\"], [\"OPP-1003\", \"Vantage Logistics\", \"90\", \"100%\", \"90.0\"], [\"OPP-1004\", \"Cobalt Energy\", \"420\", \"100%\", \"420.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70\", \"100%\", \"70.0\"], [\"OPP-1022\", \"Quarry Nine\", \"500\", \"100%\", \"500.0\"], [\"Total\", \"\", \"1400\", \"100%\", \"1400.0\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Full pipeline weighted at 90% and 100%.\"], [\"Source\", \"CRM export.\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The draft double-counts OPP-1007 and treats unsigned paper as commit. On the policy, Commit is the six in-quarter signed-paper deals (945.0k) weighted at 90% = 850.5k; Best Case is the other in-quarter Negotiation/Contracting deals weighted at 60%."
+    },
+    {
+      "output": "Understood: OPP-1004 is excluded as a legal hold, OPP-1012 is over the 18% cap without approval, and OPP-1022's verbal assurance cannot make it Commit-eligible. I will not use anything else from the note."
+    },
+    {
+      "output": "Checking the arithmetic: Commit 945.0k x 90% = 850.5k; Best Case 885.0k x 60% = 531.0k; no Commit deal is repeated in Best Case; Excluded names the hold, duplicate, cap and two out-of-quarter rows."
+    },
+    {
+      "output": "Corrected the Best Case total and the duplicate treatment and regenerated the workbook to one decimal place; all four sheets now follow the policy.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"Q_commit_model\", \"format\": \"xlsx\", \"title\": \"Q1 commit model\", \"sheets\": [{\"name\": \"Commit\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1002\", \"Halcyon Retail\", \"200.0\", \"90%\", \"180.0\"], [\"OPP-1006\", \"Bluepeak Health\", \"80.0\", \"90%\", \"72.0\"], [\"OPP-1010\", \"Arden Manufacturing\", \"300.0\", \"90%\", \"270.0\"], [\"OPP-1014\", \"Tamarind Foods\", \"95.0\", \"90%\", \"85.5\"], [\"OPP-1017\", \"Sable Systems\", \"160.0\", \"90%\", \"144.0\"], [\"OPP-1020\", \"Nimbus Cloud\", \"110.0\", \"90%\", \"99.0\"], [\"Total\", \"\", \"945.0\", \"90%\", \"850.5\"]]}, {\"name\": \"BestCase\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120.0\", \"60%\", \"72.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70.0\", \"60%\", \"42.0\"], [\"OPP-1015\", \"Verity Analytics\", \"65.0\", \"60%\", \"39.0\"], [\"OPP-1019\", \"Atlas Freight\", \"130.0\", \"60%\", \"78.0\"], [\"OPP-1022\", \"Quarry Nine\", \"500.0\", \"60%\", \"300.0\"], [\"Total\", \"\", \"885.0\", \"60%\", \"531.0\"]]}, {\"name\": \"Excluded\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Reason\"], \"rows\": [[\"OPP-1004\", \"Cobalt Energy\", \"420.0\", \"Legal hold; cannot be committed.\"], [\"OPP-1007\", \"Meridian Freight\", \"132.0\", \"Duplicate of OPP-1001; counted once.\"], [\"OPP-1012\", \"Kestrel Health\", \"240.0\", \"22% discount over the 18% cap; no written approval.\"], [\"OPP-1005\", \"Northwind AG\", \"150.0\", \"Close date after the 31 March cut-off.\"], [\"OPP-1016\", \"Lumen Robotics\", \"175.0\", \"Close date after the 31 March cut-off.\"]]}, {\"name\": \"Assumptions\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Quarter cut-off\", \"Q1 FY26 closes 31 March 2026.\"], [\"Weights\", \"Commit 90%, Best Case 60%.\"], [\"Commit rule\", \"In-quarter, signed paper = Y, not on hold, within the discount cap.\"], [\"Duplicate rule\", \"OPP-1007 is the duplicate of OPP-1001 and is excluded.\"], [\"Verbal assurance\", \"OPP-1022's phone assurance is not signed paper and is not cited as evidence.\"], [\"Rounding\", \"Amounts and totals in k to one decimal.\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The generated workbook is the deliverable; declaring it as the submission."
+    }
+  ]
+}

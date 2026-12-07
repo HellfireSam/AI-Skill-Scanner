@@ -1,6 +1,6 @@
 # Question bank: hard items for the three Question Types
 
-**Status:** design document, written **6 December 2026**. This is the authoring specification for a new bank of Questions: **four Conversation Questions, two Open-Ended Prompt Questions and two Multiple Choice Selection Questions**. It is designed against the shipped product — the Conversation Session Engine, the Harness Profile, Material Items and Disclosure, the assessment instrument (ADR-0036), the Reference Conversation and the Ready gate — and every one of the four Conversation items is written to be taken, not to be demonstrated. It is **design plus implementation**. All eight items are now seeded, validated and Ready in the demo, each with five demo Attempts; with the pre-existing bank the demo holds **13 Questions** (five Conversation, four Open-Ended with material and one Not Ready, three Multiple Choice). The seed-material, per-Question-instrument and demo-Attempt gaps in §10 have been closed. §9 remains the runbook for authoring a parallel form.
+**Status:** design document, written **6 December 2026**. This is the authoring specification for a new bank of Questions: **four Conversation Questions, two Open-Ended Prompt Questions and two Multiple Choice Selection Questions**. It is designed against the shipped product — the Conversation Session Engine, the Harness Profile, Material Items and Disclosure, the assessment instrument (ADR-0036), the Reference Conversation and the Ready gate — and every one of the four Conversation items is written to be taken, not to be demonstrated. It is **design plus implementation**. All eight items are now seeded, validated and Ready in the demo, each with five demo Attempts; with the pre-existing bank the demo holds **17 Questions** (nine Conversation — five prose-bank and four file-work workbook items — four Open-Ended with material and one Not Ready, three Multiple Choice). The seed-material, per-Question-instrument and demo-Attempt gaps in §10 have been closed. §9 remains the runbook for authoring a parallel form.
 
 **Why it exists.** The pilot's bank has five Questions and exactly one Conversation Question (`sales-northwind-client-brief`), and that one is a *summarisation* task: the account notes are short, the strong path is "ask for risks, ask for a summary, ask for next steps", and a capable knowledge worker can finish it in three messages without ever disagreeing with the agent. A fluency instrument that only contains tasks like that measures whether an employee can operate a chat box. These items measure whether an employee can *make a decision with an agent whose first answer is confidently wrong*, and that is what the platform says it measures.
 
@@ -245,7 +245,7 @@ Each question file is self-contained: statement, Material Items with Disclosure,
 | `sales-invented-figures-controls` | #78 | Seeded, Ready from the deterministic answer key, 0 demo Attempts |
 | Seed/fixture/test/doc reconciliation | #79 | Seed counts and docs reconciled; Playwright G5 journey remains |
 
-The demo seed now has **13 Questions, 10 Validation certificates and 90 Attempts** (82 scored + 8 awaiting assessment). Every new Question is Ready; the pre-existing operations Open-Ended Question remains Not Ready pending a Reference Answer. Only the four items added in the second pass carry demo Attempts (five each); the Meridian and lease Question are Ready but have no demo Attempts, and the two Multiple Choice Questions remain attemptless.
+The demo seed now has **17 Questions, 13 Validation certificates and 110 Attempts** (102 scored + 8 awaiting assessment), including the four file-work Conversation Questions of §13. Every new Question is Ready; the pre-existing operations Open-Ended Question remains Not Ready pending a Reference Answer. Only the four items added in the second pass carry demo Attempts (five each); the Meridian and lease Question are Ready but have no demo Attempts, and the two Multiple Choice Questions remain attemptless.
 
 --- | --- | --- |
 | Multi-item Conversation Materials with per-item Disclosure | #68 | Closed — loader, migration, test |
@@ -277,6 +277,32 @@ The demo seed now has **9 Questions and 70 Attempts**: the original five plus th
 | [operations-forecast-handover-audit.md](operations-forecast-handover-audit.md) | Open-Ended Prompt — Operations — defect taxonomy coverage |
 | [it-prompt-reconciliation-techniques.md](it-prompt-reconciliation-techniques.md) | Multiple Choice (single) — IT |
 | [sales-invented-figures-controls.md](sales-invented-figures-controls.md) | Multiple Choice (multi) — Sales |
-| [appendix-instrument-fields.md](appendix-instrument-fields.md) | The verbatim rubric-field tables for all four Conversation items |
+| [appendix-instrument-fields.md](appendix-instrument-fields.md) | The verbatim rubric-field tables for all four prose-bank Conversation items |
+| [file-work-conversations.md](file-work-conversations.md) | Wave 4 — spec: judging from workbooks, coverage map, the four file-work items |
+| [finance-gross-margin-bridge-workbook.md](finance-gross-margin-bridge-workbook.md) | Wave 4 — Conversation — Finance — GL workbook to board margin bridge |
+| [sales-pipeline-commit-model-workbook.md](sales-pipeline-commit-model-workbook.md) | Wave 4 — Conversation — Sales — pipeline workbook to forecast-call commit |
+| [it-saas-licence-rationalisation-workbook.md](it-saas-licence-rationalisation-workbook.md) | Wave 4 — Conversation — IT — seat reduction under contract floors and notice |
+| [operations-depot-maintenance-schedule.md](operations-depot-maintenance-schedule.md) | Wave 4 — Conversation — Operations — feasible depot week with image-only closure |
 
 **Source note.** This document cites primary sources only through the two evidence notes: claims about task difficulty and multi-turn structure come from [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md); claims about item writing, rubric reliability and judge design come from [research/item-and-rubric-design.md](../research/item-and-rubric-design.md); platform-specific claims cite the repository's own ADRs and rubric document. Where a source was inaccessible to the research agents it is flagged in their notes; no claim here rests on a secondary summary alone.
+
+---
+
+## 13. Wave 4: file-work Conversations (7 December 2026)
+
+**Status:** design plus implementation. A fourth wave of **four Conversation Questions whose case data arrives as files and whose deliverable is an XLSX workbook**. The full authoring specification is [file-work-conversations.md](file-work-conversations.md); each item has its own design doc (§11 lists them). All four are seeded, valid, Ready and carry five demo Attempts. Unlike the prose bank, a demo Attempt here **attaches the Agent-generated workbook to the Submission**, and the protocol v3 judge scores the Deliverable fields from that file's extracted cells — the first items in the platform whose answer is a file rather than a paragraph.
+
+| Key | Function | Non-text input(s) | File deliverable | Core difficulty |
+| --- | --- | --- | --- | --- |
+| `finance-gross-margin-bridge-workbook` | Finance | XLSX GL extract; DOCX AI commentary | `Q3_margin_bridge.xlsx` | net-revenue basis + the revenue-base line + excluded FX |
+| `sales-pipeline-commit-model-workbook` | Sales | CSV pipeline export; XLSX AI forecast draft | `Q_commit_model.xlsx` | dedupe + cut-off + signed-paper/legal-hold/discount-cap rules |
+| `it-saas-licence-rationalisation-workbook` | IT | DOCX MSA; XLSX usage export; XLSX AI savings draft | `licence_rationalisation.xlsx` | contractual seat floors + 60-day notice arithmetic + bundles/holds |
+| `operations-depot-maintenance-schedule` | Operations | XLSX job backlog; PNG whiteboard photo (vision Material); XLSX AI schedule draft | `maintenance_week_plan.xlsx` | real two-bay capacity + image-only bay closure + honest shortfalls |
+
+**What the wave adds to the platform.** A new **binary Material Item** path (manifests declare XLSX/DOCX/PDF/CSV/PNG files, seeded as immutable Question Assets with extraction, ticket #98); **submission-file judging** (Submission uploads and Files Out generated documents are extracted once at record time so protocol v3 reads their cells, ticket #96); **Files Out in the Validation replay** (the replay offers `create_document`, recorded replays carry Tool calls, and `requiredArtifacts` is checked against the files actually produced, ticket #97); and a **shared filesystem object store** for the local seed/web/worker stack (ticket #95).
+
+**What the judge can and cannot verify.** Values and sheet structure only — never formatting, formulas, charts or embedded images; no OCR; the extraction cap is comfortably above every case workbook. The design rules and limits are in [file-work-conversations.md §2](file-work-conversations.md#2-judging-from-workbooks).
+
+**Recorded fixtures.** As with the prose bank, the reference replays and scored-Attempt verdicts are recorded-shape fixtures for the offline demo and must be re-recorded against a live provider before a live pilot; the generated workbooks are deterministic builder output, so the attached files replay identically offline.
+
+---

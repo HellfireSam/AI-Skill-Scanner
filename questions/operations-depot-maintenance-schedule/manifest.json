@@ -1,0 +1,81 @@
+{
+  "key": "operations-depot-maintenance-schedule",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 20000,
+  "executionBudgetMs": 90000,
+  "agent": {
+    "name": "Ridgeway Freight depot planner",
+    "description": "The operator-configured depot planning agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "operations-depot-maintenance-schedule",
+      "label": "Depot maintenance schedule",
+      "inputFile": "cases/06_schedule_template.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Job backlog (week of 15-19 June 2026)",
+      "file": "cases/01_job_backlog.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Depot capacity and scheduling policy",
+      "file": "cases/02_depot_capacity_policy.docx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "AI schedule draft (unchecked)",
+      "file": "cases/03_ai_schedule_draft.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Depot whiteboard handover photo",
+      "file": "cases/04_depot_whiteboard.png",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Maintenance plan - required structure",
+      "file": "cases/06_schedule_template.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-6",
+      "title": "Depot manager note - confidential (examinee only)",
+      "file": "cases/05_depot_manager_note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

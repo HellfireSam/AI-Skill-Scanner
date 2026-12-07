@@ -25,14 +25,34 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
  * (ADR-0028): one text Material Item per declared entry, in authored order, with
  * its Disclosure. Used by the seed migration only; the runtime reads the database.
  */
-export function materialItemsFromDeveloperItems(items: DeveloperMaterialItem[]): MaterialItem[] {
-  return items.map((item) => ({
-    id: item.id,
-    kind: "text",
-    title: item.title,
-    text: item.text,
-    disclosure: { ...item.disclosure },
-  }));
+export function materialItemsFromDeveloperItems(
+  items: DeveloperMaterialItem[],
+  assetIds: ReadonlyMap<string, number> = new Map(),
+): MaterialItem[] {
+  return items.map((item) => {
+    if (item.bytes !== undefined) {
+      const assetId = assetIds.get(item.id);
+      if (assetId === undefined) {
+        throw new Error(
+          `Material Item "${item.id}" is a file; upload it as a Question Asset before it can be configured (the Question must exist first).`,
+        );
+      }
+      return {
+        id: item.id,
+        kind: "file",
+        title: item.title,
+        assetId,
+        disclosure: { ...item.disclosure },
+      };
+    }
+    return {
+      id: item.id,
+      kind: "text",
+      title: item.title,
+      text: item.text,
+      disclosure: { ...item.disclosure },
+    };
+  });
 }
 
 /**

@@ -1,0 +1,71 @@
+{
+  "key": "finance-gross-margin-bridge-workbook",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 20000,
+  "executionBudgetMs": 90000,
+  "agent": {
+    "name": "Halcyon Instruments Q3 margin bridge",
+    "description": "The operator-configured FP&A agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "finance-gross-margin-bridge-workbook",
+      "label": "Q3 gross-margin bridge",
+      "inputFile": "cases/05_variance_worksheet_template.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Q3 GL extract (Revenue, COGS, Adjustments)",
+      "file": "cases/01_q3_gl_extract.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Finance variance policy",
+      "file": "cases/02_variance_policy.docx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "Board-pack margin commentary (AI working paper, unchecked)",
+      "file": "cases/03_board_pack_commentary.docx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Variance workbook — required structure",
+      "file": "cases/05_variance_worksheet_template.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "CFO note — confidential (examinee only)",
+      "file": "cases/04_cfo_note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

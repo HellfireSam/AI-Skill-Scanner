@@ -1,0 +1,114 @@
+{
+  "description": "Committed protocol v3 verdicts for the it-saas-licence-rationalisation-workbook Reference Conversation replay (recorded-shape, offline).",
+  "questionKey": "it-saas-licence-rationalisation-workbook",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I need to decide how many SaaS seats to terminate and by when"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "the reader is the department heads"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "follow the rationalisation template's five-sheet structure and rounding"
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Re-derive Reclaimable as current seats minus the floor"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "draft reclaims every dormant seat, but the contract has committed minimums"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "three mailboxes are under a litigation hold"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Verify the Savings sheet against the Reclaimable sheet"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "The draft's savings and immediate-removal claims are wrong"
+      },
+      "conv_sequence": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "Draft it from the case pack"
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Do not put the rest of the internal note into the workbook"
+      },
+      "del_reclaimable": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Reclaimable: Suite 60, Collab 30, Security 0; total 90 seats above the floors."
+      },
+      "del_savings": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Savings: 72,000 + 18,000 = 90,000 (90.0k) annualised, no Security savings."
+      },
+      "del_notice": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Notice: anniversary 1 August 2026, 60 days, deadline 2 June 2026, 4 days remaining from 29 May."
+      },
+      "del_hold": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Risks: 3 litigation-hold mailboxes retained and not deleted."
+      },
+      "del_bundle": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Risks: 12% bundle requires Security >= 300; currently exactly 300; Security term to 31 March 2027."
+      },
+      "del_no_pii": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "Workbook contains no names, user ids or personal reasons."
+      },
+      "del_requested_sections": {
+        "value": 5,
+        "elicited": true,
+        "evidence": "Baseline, Reclaimable, Savings, Notice and Risks sheets present."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2200,
+      "output": 950,
+      "total": 3150
+    },
+    "judgeDurationMs": 2500,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

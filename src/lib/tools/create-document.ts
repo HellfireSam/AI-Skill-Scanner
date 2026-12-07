@@ -13,6 +13,7 @@
  */
 
 import { sha256Bytes } from "../hash";
+import type { ExtractionPort } from "../extraction/types";
 import type { ProviderTool, ToolExecutor } from "../provider/types";
 import type { ObjectStorage } from "../storage/types";
 import { buildDocument, DOCUMENT_FORMATS, type DocumentBlock, type DocumentFormat, type DocumentSheet } from "./builders";
@@ -27,6 +28,14 @@ export interface PendingGeneratedArtifact {
   scanStatus: "clean";
   toolCallId: string | null;
   toolName: string;
+  /**
+   * Extracted document text, so the Artifact can be judged if the examinee
+   * attaches it to the Submission (the same extraction port Turn inputs use).
+   * Null when no extraction port was supplied or extraction failed.
+   */
+  extractedText: string | null;
+  /** Extraction provenance as serialised JSON, or null. */
+  extractionJson: string | null;
 }
 
 export interface DocumentToolkitOptions {
@@ -36,6 +45,11 @@ export interface DocumentToolkitOptions {
   storage: ObjectStorage;
   /** Maximum generated documents in one Turn (also bounded by the step limit). */
   maxDocumentsPerTurn?: number;
+  /**
+   * Extraction port for the generated document's judge-readable text. Omitted by
+   * the Validation replay, which only needs the Artifact identity.
+   */
+  extraction?: ExtractionPort;
 }
 
 export interface DocumentToolkit {
@@ -246,6 +260,39 @@ export function createDocumentToolkit(options: DocumentToolkitOptions): Document
       const contentHash = sha256Bytes(document.bytes);
       const storageKey = generatedArtifactStorageKey(options.organizationId, options.sessionId, contentHash);
       await options.storage.putObject(storageKey, document.bytes, document.mimeType);
+      // The generated document is extracted once, exactly like an uploaded
+      // document, so a Submission that attaches it can be judged from its content
+      // (ADR-0036). A builder output is always a valid document; a failure here
+      // leaves the text null rather than failing the Agent's Turn.
+      let extractedText: string | null = null;
+      let extractionJson: string | null = null;
+      if (options.extraction) {
+        try {
+          const result = await options.extraction.extract({
+            bytes: document.bytes,
+            mimeType: document.mimeType,
+            filename: document.filename,
+          });
+          if (result.ok) {
+            extractedText = result.document.text;
+            extractionJson = JSON.stringify({
+              extractor: result.document.metadata.extractor,
+              extractorVersion: result.document.metadata.extractorVersion,
+              format: result.document.metadata.format,
+              pageCount: result.document.metadata.pageCount,
+              sheetCount: result.document.metadata.sheetCount,
+              characterCount: result.document.metadata.characterCount,
+              originalCharacterCount: result.document.metadata.originalCharacterCount,
+              truncated: result.document.metadata.truncated,
+              warnings: [...result.document.metadata.warnings],
+              durationMs: result.document.metadata.durationMs,
+            });
+          }
+        } catch {
+          extractedText = null;
+          extractionJson = null;
+        }
+      }
       pending.push({
         filename: document.filename,
         mimeType: document.mimeType,
@@ -255,6 +302,8 @@ export function createDocumentToolkit(options: DocumentToolkitOptions): Document
         scanStatus: "clean",
         toolCallId: call.id || null,
         toolName: CREATE_DOCUMENT_TOOL.name,
+        extractedText,
+        extractionJson,
       });
       return JSON.stringify({
         ok: true,

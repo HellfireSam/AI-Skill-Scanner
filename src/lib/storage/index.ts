@@ -4,19 +4,26 @@
  * `OBJECT_STORAGE=memory` (the default) keeps bytes in the process: the offline
  * demo and test suites need no S3 endpoint or credentials. `OBJECT_STORAGE=s3`
  * uses the S3-compatible adapter; deployment sets the bucket and credentials via
- * the platform secret store. The singleton is reset explicitly by tests so each
- * suite starts from a clean in-memory store.
+ * the platform secret store. `OBJECT_STORAGE=filesystem` writes to a shared local
+ * directory so the seed, web and worker processes of one developer/demo machine
+ * see the same Question Asset and Artifact bytes (a per-process memory store would
+ * otherwise 404 a file another process seeded). The singleton is reset explicitly
+ * by tests so each suite starts from a clean store.
  */
 
+import path from "node:path";
 import { loadEnv } from "../env";
+import { FileSystemObjectStorage } from "./filesystem";
 import { InMemoryObjectStorage } from "./memory";
 import { S3ObjectStorage } from "./s3";
 import type { ObjectStorage } from "./types";
 
-export type ObjectStorageMode = "memory" | "s3";
+export type ObjectStorageMode = "memory" | "s3" | "filesystem";
 
 export interface ObjectStorageConfig {
   mode: ObjectStorageMode;
+  /** Absolute directory when `mode === "filesystem"`; null otherwise. */
+  directory: string | null;
   s3: {
     endpoint: string;
     bucket: string;
@@ -35,12 +42,19 @@ function flag(value: string | undefined, fallback: boolean): boolean {
 export function getObjectStorageConfig(): ObjectStorageConfig {
   loadEnv();
   const raw = (process.env.OBJECT_STORAGE ?? "memory").trim().toLowerCase();
-  if (raw !== "memory" && raw !== "s3") {
-    throw new Error(`OBJECT_STORAGE must be "memory" or "s3" (got "${process.env.OBJECT_STORAGE}").`);
+  if (raw !== "memory" && raw !== "s3" && raw !== "filesystem") {
+    throw new Error(
+      `OBJECT_STORAGE must be "memory", "filesystem" or "s3" (got "${process.env.OBJECT_STORAGE}").`,
+    );
   }
-  if (raw === "memory") return { mode: "memory", s3: null };
+  if (raw === "memory") return { mode: "memory", directory: null, s3: null };
+  if (raw === "filesystem") {
+    const directory = (process.env.OBJECT_STORAGE_DIR ?? "data/object-store").trim() || "data/object-store";
+    return { mode: "filesystem", directory: path.resolve(directory), s3: null };
+  }
   return {
     mode: "s3",
+    directory: null,
     s3: {
       endpoint: (process.env.S3_ENDPOINT ?? "").trim(),
       bucket: (process.env.S3_BUCKET ?? "").trim(),
@@ -56,6 +70,10 @@ const globalForStorage = globalThis as unknown as { __pfeObjectStorage?: ObjectS
 
 export function createObjectStorage(config: ObjectStorageConfig = getObjectStorageConfig()): ObjectStorage {
   if (config.mode === "memory") return new InMemoryObjectStorage();
+  if (config.mode === "filesystem") {
+    if (!config.directory) throw new Error("Filesystem object storage configuration is missing a directory.");
+    return new FileSystemObjectStorage(config.directory);
+  }
   if (!config.s3) throw new Error("S3 object storage configuration is missing.");
   return new S3ObjectStorage({ ...config.s3, fetchImpl: fetch });
 }

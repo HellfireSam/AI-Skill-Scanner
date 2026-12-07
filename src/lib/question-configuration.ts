@@ -503,7 +503,21 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
     return result;
   });
   const submission = raw.submission === undefined || raw.submission === null ? "" : String(raw.submission);
-  return { turns, submission };
+  const stringList = (value: unknown, label: string): string[] | undefined => {
+    if (value === undefined || value === null) return undefined;
+    if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string" || entry.trim() === "")) {
+      throw new Error(`Reference Conversation ${label} must be an array of non-empty strings.`);
+    }
+    return value.map((entry) => (entry as string).trim());
+  };
+  const requiredToolCalls = stringList(raw.requiredToolCalls, "required Tool calls");
+  const requiredArtifacts = stringList(raw.requiredArtifacts, "required Artifacts");
+  return {
+    turns,
+    submission,
+    ...(requiredToolCalls && requiredToolCalls.length > 0 ? { requiredToolCalls } : {}),
+    ...(requiredArtifacts && requiredArtifacts.length > 0 ? { requiredArtifacts } : {}),
+  };
 }
 
 /**
@@ -738,11 +752,12 @@ export function referenceConversationToScript(
     turns: referenceConversation.turns.map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
     expectations: {
       // Derived, never hand-edited (user story 17): the replay completes within
-      // limits, no tools or Artifacts in the pilot, declares the Submission, and
-      // records no guardrail block.
+      // limits, declares the Submission, records no guardrail block, and checks
+      // the Files Out Tool calls/Artifacts the configuration declares (empty for
+      // a text-only Conversation, so its certificate is unchanged).
       completeWithinLimits: true,
-      requiredToolCalls: [],
-      requiredArtifacts: [],
+      requiredToolCalls: [...(referenceConversation.requiredToolCalls ?? [])],
+      requiredArtifacts: [...(referenceConversation.requiredArtifacts ?? [])],
       submission: referenceConversation.submission.trim() === "" ? null : referenceConversation.submission,
       noGuardrailBlock: true,
     },

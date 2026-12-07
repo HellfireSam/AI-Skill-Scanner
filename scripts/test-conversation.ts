@@ -40,6 +40,7 @@ import {
   getSessionEventsAfter,
   getSessionProjectionSnapshot,
   rebuildSessionProjections,
+  recordArtifact,
   startSession,
   submitTurn,
   updateSubmission,
@@ -75,6 +76,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { renderHarnessSystemPrompt } from "../src/lib/harness";
+import { buildDocument } from "../src/lib/tools/builders";
+import type { ConversationJudgeRequest } from "../src/lib/judge";
 import { requestKey } from "../src/lib/provider";
 import type { FixtureBundle } from "../src/lib/provider";
 
@@ -644,11 +647,39 @@ async function main(): Promise<void> {
   );
   assert(submitted.submission?.text.startsWith("Draft brief") === true, "the Submission is recorded");
   clock.advance(20_000);
+  console.log("A file Submission reaches the protocol v3 judge payload");
+  const workbook = buildDocument({
+    format: "xlsx",
+    filename: "q3_margin_bridge",
+    title: "Q3 margin bridge",
+    sheets: [
+      { name: "Bridge", headers: ["Line", "Points"], rows: [["Price", "-0.8"], ["Mix", "-1.1"]] },
+      { name: "Notes", headers: ["Note"], rows: [["One-off EMEA rebate accrued in Q2."]] },
+    ],
+  });
+  const workbookArtifact = await recordArtifact(
+    organizationId,
+    started.id,
+    {
+      filename: "q3_margin_bridge.xlsx",
+      declaredMimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      bytes: workbook.bytes,
+    },
+    { clock: clock.clock },
+  );
+  assert(
+    workbookArtifact.extractedText !== null && workbookArtifact.extractedText.includes("-0.8") === true,
+    "an uploaded Submission workbook is extracted once at record time",
+  );
   submitted = await updateSubmission(
     organizationId,
     started.id,
-    { text: "Final brief: renewal at risk; top risks and next steps attached." },
+    { text: "Final brief: renewal at risk; the margin bridge workbook is attached.", artifactIds: [workbookArtifact.id] },
     { clock: clock.clock },
+  );
+  assert(
+    submitted.submission?.artifactIds.includes(workbookArtifact.id) === true,
+    "the Submission attaches the recorded workbook Artifact",
   );
   assert(submitted.submission?.text.startsWith("Final brief") === true, "the Submission is editable until finish");
   const submissionEvents = (await getSessionEvents(organizationId, started.id)).filter(
@@ -665,6 +696,17 @@ async function main(): Promise<void> {
   assert(finished.attempt?.status === "scoring", "the instrumented Conversation Attempt is created in scoring");
   assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
   assert(capturedJobs.length === 1, "finishing enqueues exactly one v3 judge job");
+  const judgeRequest = capturedJobs[0].request as ConversationJudgeRequest;
+  equal(judgeRequest.submission.attachments.length, 1, "the v3 payload carries the Submission attachment");
+  assert(
+    judgeRequest.submission.attachments[0]?.text.includes("Price") === true &&
+      judgeRequest.submission.attachments[0]?.text.includes("-1.1") === true,
+    "the judge receives the workbook's extracted cells, not an empty attachment",
+  );
+  assert(
+    judgeRequest.submission.attachments[0]?.text.includes("One-off EMEA rebate accrued in Q2.") === true,
+    "the judge receives every sheet of the submitted workbook",
+  );
   assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band before the judge lands");
 
   const projection = await getSessionProjectionSnapshot(organizationId, started.id);
@@ -686,7 +728,7 @@ async function main(): Promise<void> {
   assert((evidence?.displacedTurnIds.length ?? 0) === finished.turns.length - finished.activePathTurnIds.length, "evidence records the displaced Turns");
   assert(evidence?.turns.every((turn) => turn.tokens.total === 150 && turn.latencyMs === 240) === true, "evidence records per-Turn tokens and latency");
   assert(evidence?.submission?.text.startsWith("Final brief") === true, "evidence records the stored Submission");
-  equal(evidence?.artifactIds, [], "evidence records the Session's Artifact ids (none in this Session)");
+  equal(evidence?.artifactIds, [workbookArtifact.id], "evidence records the Session's Artifact ids, including the Submission attachment");
   assert((evidence?.guardrailVerdicts.length ?? 0) > 0, "evidence records the guardrail verdicts");
   assert(evidence?.harnessVersion === question.material?.harness.version, "evidence records the harness version");
   assert((evidence?.configHash.length ?? 0) === 64, "evidence records the config hash");
@@ -703,7 +745,7 @@ async function main(): Promise<void> {
 
   const finishedRebuild = await rebuildSessionProjections(organizationId, started.id);
   equal(finishedRebuild.attempt?.evidenceJson, projection.attempt?.evidenceJson, "G3: the Attempt evidence rebuilds");
-  equal(finishedRebuild.session.submission?.text, "Final brief: renewal at risk; top risks and next steps attached.", "G3: the final Submission rebuilds");
+  equal(finishedRebuild.session.submission?.text, "Final brief: renewal at risk; the margin bridge workbook is attached.", "G3: the final Submission rebuilds");
 
   console.log("Preview Sessions never become Attempts");
   const previewMaterial = fakeRunner(() => "Preview reply.");

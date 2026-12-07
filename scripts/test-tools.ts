@@ -34,6 +34,7 @@ import {
   getSession,
   getSessionEvidence,
   getSessionEvents,
+  listSessionArtifacts,
   rebuildSessionProjections,
   startSession,
   submitTurn,
@@ -43,6 +44,10 @@ import { SessionEngineError } from "../src/lib/engine/types";
 import { createLocalExtractionPort } from "../src/lib/extraction";
 import { GET as artifactDownloadRoute } from "../src/app/api/artifacts/[id]/download/route";
 import { getQuestionByKey, updateQuestion } from "../src/lib/repository";
+import { loadDeveloperMaterial } from "../src/lib/developer-material";
+import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
+import type { ConversationAgentRunner } from "../src/lib/engine";
+import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
 import { seedDemoData } from "../src/lib/seed";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { buildDocument, buildDocx, buildMarkdown, buildXlsx } from "../src/lib/tools/builders";
@@ -273,7 +278,7 @@ async function testBuilders(): Promise<void> {
 }
 
 function memoryStorage(): ObjectStorage {
-  return createObjectStorage({ mode: "memory", s3: null });
+  return createObjectStorage({ mode: "memory", directory: null, s3: null });
 }
 
 async function testToolkit(): Promise<void> {
@@ -339,6 +344,89 @@ async function setMaxSteps(organizationId: number, maxSteps: number): Promise<vo
       },
     },
   });
+}
+
+/** A replay that records the same Tool call a Files Out Turn would make. */
+function filesOutReplayRunner(): ConversationAgentRunner {
+  return async ({ messages, executeTool }) => {
+    const turnIndex = messages.length - 1;
+    if (turnIndex > 0) {
+      return {
+        agentOutput: "Updated the workbook and confirmed the totals.",
+        tokens: { input: 40, output: 20, total: 60 },
+        agentDurationMs: 100,
+        model: "deepseek-flash",
+      };
+    }
+    if (!executeTool) throw new Error("the replay was not offered the Files Out Tool");
+    const argumentsText = JSON.stringify(DOCX_ARGS);
+    const result = await executeTool({ id: "replay-turn-1", name: CREATE_DOCUMENT_TOOL.name, arguments: argumentsText });
+    return {
+      agentOutput: "Created the renewal brief workbook.",
+      tokens: { input: 40, output: 20, total: 60 },
+      agentDurationMs: 100,
+      model: "deepseek-flash",
+      steps: 2,
+      toolCalls: [{ id: "replay-turn-1", name: CREATE_DOCUMENT_TOOL.name, arguments: argumentsText, ok: true, result }],
+    };
+  };
+}
+
+async function testFilesOutValidationReplay(organizationId: number): Promise<void> {
+  console.log("Files Out in the Reference Conversation replay");
+  const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
+  if (!question?.material) throw new Error("the seeded Conversation material is missing");
+  const baseMaterial: DeveloperMaterial = question.material;
+  const filesOutQuestion: QuestionRecord = {
+    ...question,
+    capabilities: { ...question.capabilities, filesOut: true },
+    // Structural validation only: the assessment instrument is exercised by the
+    // conversation-assessment suite, not here.
+    fields: [],
+  };
+  const scriptMaterial = (requiredArtifacts: string[]): DeveloperMaterial => ({
+    ...baseMaterial,
+    goldenScript: {
+      version: 1,
+      turns: [{ input: "Create the renewal brief document.", label: "Turn 1" }, { input: "Confirm the totals." }],
+      expectations: {
+        completeWithinLimits: true,
+        requiredToolCalls: ["create_document"],
+        requiredArtifacts,
+        submission: "Renewal brief submitted.",
+        noGuardrailBlock: true,
+      },
+    },
+    harness: { ...baseMaterial.harness, limits: { ...baseMaterial.harness.limits, maxTurns: 4 } },
+  });
+
+  const passed = await evaluateConversationGoldenScript(filesOutQuestion, scriptMaterial(["renewal-brief.docx"]), {
+    conversationRunner: filesOutReplayRunner(),
+  });
+  assert(passed.passed, `a replay that produces its declared Artifact passes Validation (${passed.error ?? "no error"})`);
+  equal(passed.results[0]?.artifacts, ["renewal-brief.docx"], "the certificate records the Artifact the Turn produced");
+  assert(
+    passed.results.every((result) => result.passed),
+    "every replayed Turn completes within limits",
+  );
+
+  const missing = await evaluateConversationGoldenScript(filesOutQuestion, scriptMaterial(["missing-workbook.xlsx"]), {
+    conversationRunner: filesOutReplayRunner(),
+  });
+  assert(!missing.passed, "a declared Artifact the replay did not produce fails Validation");
+  assert(
+    (missing.error ?? "").includes("missing-workbook.xlsx") && (missing.error ?? "").includes("renewal-brief.docx"),
+    "the failure names the missing Artifact and what the replay produced instead",
+  );
+  const missingToolScript = scriptMaterial(["renewal-brief.docx"]);
+  missingToolScript.goldenScript = {
+    ...missingToolScript.goldenScript!,
+    expectations: { ...missingToolScript.goldenScript!.expectations, requiredToolCalls: ["create_document", "web_search"] },
+  };
+  const missingTool = await evaluateConversationGoldenScript(filesOutQuestion, missingToolScript, {
+    conversationRunner: filesOutReplayRunner(),
+  });
+  assert(!missingTool.passed && (missingTool.error ?? "").includes("web_search"), "a required Tool the replay never called fails with its name");
 }
 
 async function main(): Promise<void> {
@@ -415,6 +503,18 @@ async function main(): Promise<void> {
     assert(generated !== undefined, "the generated file becomes a Session Artifact of the generated kind");
     equal(generated?.filename, "renewal-brief.docx", "the generated Artifact keeps the Tool's filename");
     assert(generated?.downloadUrl !== null && generated?.downloadUrl !== undefined, "the generated Artifact has a signed download URL");
+    const generatedSnapshot = (await listSessionArtifacts(organizationId, session.id)).find(
+      (artifact) => artifact.id === generated?.id,
+    );
+    assert(
+      generatedSnapshot?.extractedText !== null &&
+        generatedSnapshot?.extractedText?.includes("The renewal is at risk.") === true,
+      "the generated document is extracted once so a Submission that attaches it can be judged",
+    );
+    assert(
+      generatedSnapshot?.extractedText?.includes("Contract registration") === true,
+      "the generated document's table content is judge-readable",
+    );
     const expectedBytes = buildDocx(DOCX_ARGS.title, DOCX_ARGS.blocks);
     assert(generated?.sizeBytes === expectedBytes.byteLength, "the Artifact size matches the deterministic builder output");
 
@@ -552,6 +652,8 @@ async function main(): Promise<void> {
       (stub.requests[0]?.body ?? {}).tools === undefined,
       "the Tool is absent when the selected Model's declared capabilities lack tools",
     );
+
+    await testFilesOutValidationReplay(organizationId);
 
     await closeQueueClient().catch(() => undefined);
   await closeDb();

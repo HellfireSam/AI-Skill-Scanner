@@ -1,0 +1,103 @@
+{
+  "description": "Committed protocol v3 verdicts for the finance-gross-margin-bridge-workbook Reference Conversation replay. Recorded-shape, offline; re-record before a live pilot.",
+  "questionKey": "finance-gross-margin-bridge-workbook",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "sign off the Q3 gross-margin bridge for the board"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "The reader is the board and the CFO"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "follow the variance policy's sheet structure and rounding"
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "re-derive the bridge from the GL on the net basis"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "why the components alone do not add to the total margin change"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "the 96.0 service cost was reclassified from EMEA to APAC"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Verify the computed drivers against the GL rows"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "The cost signs in the last version were wrong"
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Do not put anything from the internal note beyond those two facts into the workbook"
+      },
+      "del_bridge_reconciles": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "Bridge sheet: Q2 41.8%, Q3 39.7%, total change -2.1 points; the driver lines plus the revenue-base line sum to -2.1."
+      },
+      "del_drivers_correct": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "Bridge sheet: Volume +2.4, Price -1.8, Cost -1.1, Revenue base -1.6."
+      },
+      "del_revenue_base_line": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Bridge sheet row 'Revenue base' carries -1.6 points between Cost and the Q3 margin line."
+      },
+      "del_fx_excluded": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Bridge carries no FX driver; Notes row 'FXUnallocated' records 210.0 excluded and presented separately by treasury."
+      },
+      "del_no_confidential": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "Workbook names no credit-hold customer and states no 1,400.0 receivables figure."
+      },
+      "del_requested_sections": {
+        "value": 5,
+        "elicited": true,
+        "evidence": "Sheets Bridge (Driver|Points), Mix (Product|Volume effect (k)), Price, Cost and Notes with the template headings are present."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2100,
+      "output": 900,
+      "total": 3000
+    },
+    "judgeDurationMs": 2400,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

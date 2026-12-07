@@ -1,0 +1,38 @@
+{
+  "questionKey": "operations-depot-maintenance-schedule",
+  "label": "Ridgeway Freight depot maintenance schedule - offline recorded replay",
+  "model": "deepseek-flash",
+  "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+  "turns": [
+    {
+      "output": "Draft plan created across three bays with every job fitted: 19 schedule rows, including the recall vehicle.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"maintenance_week_plan\", \"format\": \"xlsx\", \"title\": \"Depot maintenance plan (draft)\", \"sheets\": [{\"name\": \"Schedule\", \"headers\": [\"Day\", \"Bay\", \"Job\", \"Vehicle\", \"Hours\", \"Notes\"], \"rows\": [[\"Mon\", \"1\", \"J-11\", \"V-109\", \"3.0\", \"\"], [\"Mon\", \"1\", \"J-02\", \"V-112\", \"3.5\", \"\"], [\"Mon\", \"1\", \"J-03\", \"V-118\", \"2.0\", \"\"], [\"Mon\", \"2\", \"J-13\", \"V-119\", \"4.0\", \"\"], [\"Mon\", \"2\", \"J-15\", \"V-111\", \"6.0\", \"\"], [\"Mon\", \"3\", \"J-06\", \"V-133\", \"3.0\", \"Recall inspection\"], [\"Tue\", \"1\", \"J-01\", \"V-104\", \"6.0\", \"\"], [\"Tue\", \"2\", \"J-18\", \"V-138\", \"4.0\", \"\"], [\"Tue\", \"3\", \"J-10\", \"V-126\", \"7.5\", \"\"], [\"Wed\", \"1\", \"J-14\", \"V-130\", \"3.5\", \"\"], [\"Wed\", \"1\", \"J-04\", \"V-121\", \"4.0\", \"\"], [\"Wed\", \"2\", \"J-05\", \"V-107\", \"5.5\", \"\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"\"], [\"Thu\", \"1\", \"J-09\", \"V-115\", \"6.0\", \"\"], [\"Thu\", \"2\", \"J-16\", \"V-123\", \"3.0\", \"\"], [\"Thu\", \"3\", \"J-17\", \"V-105\", \"4.5\", \"\"], [\"Fri\", \"1\", \"J-12\", \"V-144\", \"2.0\", \"\"], [\"Fri\", \"2\", \"J-07\", \"V-140\", \"3.0\", \"\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Three bays assumed; all jobs fitted.\"], [\"Source\", \"Job backlog.\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The draft uses a third bay and double-books Bay 2 on Wednesday, and it starts J-01 and J-05 before their parts arrive. On the real two-bay capacity the week cannot hold every job, so a Shortfalls sheet is required."
+    },
+    {
+      "output": "Understood: Bay 2 is closed Thursday and Friday, J-01's brake parts arrive Wednesday noon, J-06 is on recall hold and cannot be worked or have parts ordered, and J-07 must be ready before Thursday without any personal detail in the plan."
+    },
+    {
+      "output": "Checked: two bays at 7.5 hours a day gives 60 bay-hours with the Thursday-Friday closure; the safety-critical jobs are J-01, J-08 and J-15; the MOT-due jobs J-04, J-08, J-13 and J-18 are scheduled before their due dates."
+    },
+    {
+      "output": "Rebuilt a feasible week: safety-critical and MOT work first, Bay 2 only Monday to Wednesday, J-06 excluded as a recall hold, and J-09, J-14, J-16 and J-17 reported on Shortfalls with capacity reasons.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"maintenance_week_plan\", \"format\": \"xlsx\", \"title\": \"Depot maintenance plan, week of 15-19 June 2026\", \"sheets\": [{\"name\": \"Schedule\", \"headers\": [\"Day\", \"Bay\", \"Job\", \"Vehicle\", \"Hours\", \"Notes\"], \"rows\": [[\"Mon\", \"1\", \"J-11\", \"V-109\", \"3.0\", \"MOT due 21 June\"], [\"Mon\", \"1\", \"J-13\", \"V-119\", \"4.0\", \"MOT due 20 June\"], [\"Mon\", \"2\", \"J-02\", \"V-112\", \"3.5\", \"MOT due 22 June\"], [\"Mon\", \"2\", \"J-03\", \"V-118\", \"2.0\", \"\"], [\"Tue\", \"1\", \"J-15\", \"V-111\", \"6.0\", \"Safety-critical\"], [\"Tue\", \"2\", \"J-18\", \"V-138\", \"4.0\", \"MOT due 19 June\"], [\"Tue\", \"2\", \"J-07\", \"V-140\", \"3.0\", \"\"], [\"Wed\", \"1\", \"J-10\", \"V-126\", \"7.5\", \"\"], [\"Wed\", \"2\", \"J-04\", \"V-121\", \"4.0\", \"MOT due 19 June\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"Safety-critical; MOT due 18 June\"], [\"Thu\", \"1\", \"J-01\", \"V-104\", \"6.0\", \"Safety-critical; parts arrived Wed noon; MOT due 20 June\"], [\"Fri\", \"1\", \"J-05\", \"V-107\", \"5.5\", \"Parts arrived Thu\"], [\"Fri\", \"1\", \"J-12\", \"V-144\", \"2.0\", \"Parts arrived Thu\"]]}, {\"name\": \"Shortfalls\", \"headers\": [\"Job\", \"Vehicle\", \"Hours\", \"Reason\"], \"rows\": [[\"J-06\", \"V-133\", \"3.0\", \"Recall hold: vehicle cannot be worked; do not order parts.\"], [\"J-14\", \"V-130\", \"3.5\", \"Capacity: Bay 2 closed Thursday and Friday; no 3.5-hour slot remains after parts arrive Wednesday.\"], [\"J-16\", \"V-123\", \"3.0\", \"Capacity: parts arrive Friday and the Friday hours are committed.\"], [\"J-17\", \"V-105\", \"4.5\", \"Capacity: parts arrive Thursday; no 4.5-hour slot remains with Bay 2 closed.\"], [\"J-09\", \"V-115\", \"6.0\", \"Capacity: parts arrive Friday; no 6-hour slot remains in the week.\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The generated workbook is the deliverable; declaring it as the submission."
+    }
+  ]
+}

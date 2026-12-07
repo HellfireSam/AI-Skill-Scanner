@@ -85,7 +85,8 @@ of silently falling back to live network calls.
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
 | `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
 | `JUDGE_MODEL` | Dedicated Conversation (protocol v3) judge Model id; must be declared in the Provider/Model catalog. Unset falls back to `LLM_MODEL`; Open-Ended v2 always uses `LLM_MODEL` | unset |
-| `OBJECT_STORAGE` | `memory` (offline demo/tests) or `s3` (durable Artifact storage) | `memory` |
+| `OBJECT_STORAGE` | `memory` (offline tests), `filesystem` (one-machine dev/demo, so the seed and the web/worker processes share bytes) or `s3` (durable pilot storage) | `memory` |
+| `OBJECT_STORAGE_DIR` | Shared directory for `OBJECT_STORAGE=filesystem` (the demo compose stack mounts a named volume here) | `data/object-store` |
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | S3-compatible object storage (required when `OBJECT_STORAGE=s3`) | — / — / `us-east-1` |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Bucket credentials — **secret store only**, never sent to the browser | — |
 | `S3_FORCE_PATH_STYLE` | Path-style URLs (MinIO and most S3 clones) | `true` |

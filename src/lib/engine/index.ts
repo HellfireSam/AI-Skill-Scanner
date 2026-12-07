@@ -23,6 +23,7 @@ import crypto from "node:crypto";
 import { validateArtifactUpload } from "../artifact-validation";
 import { isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "../feature-flags";
 import { createLocalExtractionPort, isImageMimeType } from "../extraction";
+import type { ExtractionPort } from "../extraction";
 import { ExtractionError } from "../extraction/types";
 import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
@@ -326,6 +327,7 @@ function filesOutTools(
   material: DeveloperMaterial | null,
   sessionId: number,
   storage: ReturnType<typeof getObjectStorage>,
+  extraction: ExtractionPort,
 ): DocumentToolkit | null {
   if (!material || question.type !== "conversation" || !question.capabilities.filesOut) return null;
   const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
@@ -335,6 +337,7 @@ function filesOutTools(
     questionId: question.id,
     sessionId,
     storage,
+    extraction,
   });
 }
 
@@ -1148,6 +1151,7 @@ export async function submitTurn(
     material,
     sessionId,
     options.objectStorage ?? getObjectStorage(),
+    options.extraction ?? createLocalExtractionPort(),
   );
 
   // Skills: whitelisted developer-defined Tools share the adapter's bounded Tool
@@ -1679,6 +1683,8 @@ export async function submitTurn(
           storageKey: pending.storageKey,
           scanStatus: pending.scanStatus,
           scanDetail: null,
+          extractedText: pending.extractedText,
+          extractionJson: pending.extractionJson,
           createdAt: now,
         });
         artifactEvents.push({
@@ -2515,6 +2521,33 @@ export async function recordArtifact(
   });
 
   const bytes = Uint8Array.from(input.bytes);
+  // A Submission attachment is extracted once here, exactly like a Turn input, so
+  // the protocol v3 judge can read a submitted workbook's content (ADR-0036). An
+  // image attachment stays unextracted; its bytes are still recorded evidence.
+  let extractedText: string | null = null;
+  let extractionJson: string | null = null;
+  if (!isImageMimeType(validation.mimeType)) {
+    const extraction = options.extraction ?? createLocalExtractionPort();
+    let result;
+    try {
+      result = await extraction.extract({
+        bytes,
+        mimeType: validation.mimeType,
+        filename: validation.filename,
+      });
+    } catch (error) {
+      throw new SessionEngineError(
+        "EXTRACTION_FAILED",
+        error instanceof ExtractionError ? error.message : "The document could not be read.",
+      );
+    }
+    if (!result.ok) {
+      throw new SessionEngineError("EXTRACTION_FAILED", result.error, { reason: result.code });
+    }
+    extractedText = result.document.text;
+    extractionJson = JSON.stringify(extractionProvenance(result));
+  }
+
   const { contentHash, storageKey } = await storeArtifactBytes(organizationId, bytes, validation.mimeType, options);
 
   let recorded: ArtifactSnapshot | null = null;
@@ -2548,6 +2581,8 @@ export async function recordArtifact(
       contentHash,
       storageKey,
       scanDetail,
+      extractedText,
+      extractionJson,
       now,
       actor: sessionActor(sessionRowToSnapshot(current)),
     });

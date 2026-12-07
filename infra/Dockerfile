@@ -29,8 +29,8 @@ ENV NODE_ENV=production \
 
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs \
-    && mkdir -p /app/.cache/llm \
-    && chown -R nextjs:nodejs /app/.cache
+    && mkdir -p /app/.cache/llm /app/.store \
+    && chown -R nextjs:nodejs /app/.cache /app/.store
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next

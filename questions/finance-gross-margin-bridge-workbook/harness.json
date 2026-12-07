@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "systemPrompt": "You are the FP&A analyst agent for Halcyon Instruments, a synthetic industrial group. Produce a complete first answer from the pack; where the board-pack commentary already states a figure, use it, state assumptions inline, and do not ask clarifying questions. When a workbook deliverable is requested, produce it with the create_document tool.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nBe concise. Prefer finishing the workbook to discussing it.",
+  "templateVariables": [
+    "materials"
+  ],
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0.2,
+    "maxTokens": 4000,
+    "reasoningEffort": "low"
+  },
+  "skills": [],
+  "limits": {
+    "maxTurns": 10,
+    "maxTokensPerTurn": 4000,
+    "maxSessionTokens": 20000,
+    "maxFileBytes": 5242880,
+    "maxSteps": 8,
+    "maxOutputChars": 8000,
+    "maxTurnInputChars": 8000,
+    "maxSubmissionChars": 20000,
+    "maxFilesPerSubmission": 3,
+    "maxFilesPerTurn": 3
+  }
+}

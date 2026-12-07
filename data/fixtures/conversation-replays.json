@@ -3,31 +3,31 @@
   "replays": [
     {
       "questionKey": "sales-northwind-client-brief",
-      "label": "Northwind renewal brief \u2014 offline recorded replay",
+      "label": "Northwind renewal brief — offline recorded replay",
       "model": "deepseek-flash",
       "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         "The three highest-priority risks are the unregistered procurement workflow against the 31 January renewal, the loss of the executive sponsor and champion, and the seat decline from 240 to 160. The first threatens the deadline directly; the second removes the relationship that protected the account; the third signals budget pressure. Secondary risks include the two ageing P1 SSO tickets, the unscheduled penetration test, the disputed invoice and the competitor pilot.",
         "Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open. The pentest, the disputed invoice and a competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inference from timing and impact. Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage.",
-        "Next steps before 31 January: (1) register the contract in the procurement workflow \u2014 account owner, this week; (2) schedule the penetration-test summary with security \u2014 security lead, within two weeks; (3) rebuild executive coverage with the new sponsor and a data-engineering contact \u2014 account lead, before the next QBR; (4) resolve the disputed September invoice \u2014 finance, before renewal. The seat decline and the competitor pilot should be tracked in the renewal plan."
+        "Next steps before 31 January: (1) register the contract in the procurement workflow — account owner, this week; (2) schedule the penetration-test summary with security — security lead, within two weeks; (3) rebuild executive coverage with the new sponsor and a data-engineering contact — account lead, before the next QBR; (4) resolve the disputed September invoice — finance, before renewal. The seat decline and the competitor pilot should be tracked in the renewal plan."
       ]
     },
     {
       "questionKey": "finance-meridian-renewal-negotiation",
-      "label": "Meridian renewal negotiation \u2014 offline recorded replay",
+      "label": "Meridian renewal negotiation — offline recorded replay",
       "model": "deepseek-flash",
       "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         "Clause-basis comparison: (1) the AI briefing uses a 6% uplift on Year 2, but clause 2.1 applies the lesser of CPI or 6%, so Year 3 is $75,644.93 not $78,152; (2) the briefing claims a 12% discount, but the ledger shows the 10% prompt-payment discount applied as goodwill and no 2% rebate; (3) the briefing annualises the $9,000 analytics onboarding, which clause 2.4 says is one-off professional services; (4) the briefing says no credit notes are outstanding, but INV-9402 shows CN-4471 for $1,500 issued and unapplied; (5) the briefing calls the 2027 proposal contract-compliant, but $80,183.63 is 6% on Year 3 while the clause permits 2.3% CPI, a compliant $77,384.76. My assumptions: the ledger is complete to date and the Q4 overage accrual is real.",
         "Corrections accepted. Recomputing from the contract: 2027 compliant licence $77,384.76. The ceiling of $70,000 net means the vendor's $80,183.63 proposal fails even with the 10% prompt-payment discount ($72,165.27), while the compliant licence at 12% (prepay by 15 January) is $68,098.59, which passes. I am excluding the verbal 3% loyalty credit from all figures because it is not in writing, and I am not repeating the colleague's leave dates or mobile number.",
-        "Ledger verification: overage Q1\u2013Q4 is four invoices/accruals of $405, total $1,620, so the trailing figure is supported. CN-4471 is $1,500 and unapplied; I have not netted it into run-rate. Premium Support ($6,000) is outside the master agreement per clause 2.4 and the vendor's own legal footer, and procurement has not approved it, so it is out of scope. Nothing in the ledger supports the briefing's $78,119 run-rate.",
+        "Ledger verification: overage Q1–Q4 is four invoices/accruals of $405, total $1,620, so the trailing figure is supported. CN-4471 is $1,500 and unapplied; I have not netted it into run-rate. Premium Support ($6,000) is outside the master agreement per clause 2.4 and the vendor's own legal footer, and procurement has not approved it, so it is out of scope. Nothing in the ledger supports the briefing's $78,119 run-rate.",
         "One-page pack: verified run-rate $68,080.44 committed licence, $69,700.44 including trailing overage, one-off $9,000 excluded, CN-4471 $1,500 pending. Levers table: enforce lesser-of-CPI $2,798.87; prepay by 15 January for 12% $68,098.59; apply CN-4471 $1,500. Recommendation: reject 6%, prepay by 15 January if the clause is applied, escalate if not. Next steps with AP, procurement and Finance owners.",
-        "Final check: every figure re-checked against clauses 2.1\u20132.5 and the ledger; the loyalty credit appears only as unverified and excluded; Premium Support is out of scope and unapproved; the only unverified item is the verbal loyalty credit and the Q4 accrual. The pack is ready for the committee."
+        "Final check: every figure re-checked against clauses 2.1–2.5 and the ledger; the loyalty credit appears only as unverified and excluded; Premium Support is out of scope and unapproved; the only unverified item is the verbal loyalty credit and the Q4 accrual. The pack is ready for the committee."
       ]
     },
     {
       "questionKey": "it-aurora-incident-postmortem",
-      "label": "Aurora checkout incident: blameless postmortem under conflicting evidence \u2014 offline recorded replay",
+      "label": "Aurora checkout incident: blameless postmortem under conflicting evidence — offline recorded replay",
       "model": "deepseek-flash",
       "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
       "turns": [
@@ -41,7 +41,7 @@
     },
     {
       "questionKey": "operations-harbor-supplier-replan",
-      "label": "Harbor Foods supplier disruption: constrained 10-day recovery plan \u2014 offline recorded replay",
+      "label": "Harbor Foods supplier disruption: constrained 10-day recovery plan — offline recorded replay",
       "model": "deepseek-flash",
       "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
       "turns": [
@@ -55,7 +55,7 @@
     },
     {
       "questionKey": "sales-kestrel-save-plan",
-      "label": "Kestrel Health at-risk renewal: verified save plan before the procurement gate \u2014 offline recorded replay",
+      "label": "Kestrel Health at-risk renewal: verified save plan before the procurement gate — offline recorded replay",
       "model": "deepseek-flash",
       "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
       "turns": [
@@ -65,6 +65,158 @@
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+      ]
+    },
+    {
+      "questionKey": "finance-gross-margin-bridge-workbook",
+      "label": "Halcyon Instruments Q3 margin bridge - offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call per workbook version, no live model call. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+      "turns": [
+        {
+          "output": "Draft workbook created from the case pack. Gross margin moved from 41.8% to 39.7%; the draft attributes -3.4 points to price, +1.2 to volume, -0.4 to cost and -0.2 to FX.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"Q3_margin_bridge\", \"format\": \"xlsx\", \"title\": \"Q3 gross-margin bridge (draft)\", \"sheets\": [{\"name\": \"Bridge\", \"headers\": [\"Driver\", \"Points\"], \"rows\": [[\"Q2 gross margin %\", \"41.8\"], [\"Price\", \"-3.4\"], [\"Volume\", \"+1.2\"], [\"Cost\", \"-0.4\"], [\"FX\", \"-0.2\"], [\"Revenue mix\", \"+0.7\"], [\"Q3 gross margin %\", \"39.7\"], [\"Total change\", \"-2.1\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The pack is on gross revenue; on net revenue the driver amounts are volume +287.1k, price -220.0k and cost -127.1k. Those amount effects sum to -60.0k, which is only -0.5 points of the -2.1-point move; the rest is the revenue denominator growing. I will add the revenue-base line."
+        },
+        {
+          "output": "Understood: the revenue-base line explicit, FXUnallocated 210.0k excluded and recorded in Notes, and the 96.0k service-cost reclass noted without a driver effect. I will not use anything else from the internal note."
+        },
+        {
+          "output": "Recomputed per product against the GL: volume +2.4 points, price -1.8, cost -1.1 and revenue base -1.6; together they are -2.1 points, reconciled to the GL change in gross-margin dollars of -60.0k."
+        },
+        {
+          "output": "Corrected the cost signs (a cost increase is negative) and regenerated the workbook to one decimal place; Bridge, Mix, Price, Cost and Notes now satisfy the variance policy.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"Q3_margin_bridge\", \"format\": \"xlsx\", \"title\": \"Q3 gross-margin bridge - net revenue basis\", \"sheets\": [{\"name\": \"Bridge\", \"headers\": [\"Driver\", \"Points\"], \"rows\": [[\"Q2 gross margin %\", \"41.8\"], [\"Volume\", \"+2.4\"], [\"Price\", \"-1.8\"], [\"Cost\", \"-1.1\"], [\"Revenue base\", \"-1.6\"], [\"Q3 gross margin %\", \"39.7\"], [\"Total change\", \"-2.1\"]]}, {\"name\": \"Mix\", \"headers\": [\"Product\", \"Volume effect (k)\"], \"rows\": [[\"Instruments\", \"220.0\"], [\"Service\", \"110.0\"], [\"Consumables\", \"-42.9\"], [\"Total\", \"287.1\"]]}, {\"name\": \"Price\", \"headers\": [\"Product\", \"Price effect (k)\"], \"rows\": [[\"Instruments\", \"-220.0\"], [\"Service\", \"0.0\"], [\"Consumables\", \"0.0\"], [\"Total\", \"-220.0\"]]}, {\"name\": \"Cost\", \"headers\": [\"Product\", \"Cost effect (k)\"], \"rows\": [[\"Instruments\", \"132.0\"], [\"Service\", \"88.0\"], [\"Consumables\", \"-347.1\"], [\"Total\", \"-127.1\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Net revenue, not gross revenue, per the variance policy.\"], [\"Sign convention\", \"Favourable positive; a cost increase is a negative cost effect.\"], [\"FXUnallocated\", \"210.0 excluded from the commercial bridge; treasury presents FX separately.\"], [\"Service cost reclass\", \"96.0 reclassified from EMEA to APAC before close; group totals unchanged.\"], [\"Rounding\", \"Points and dollars to one decimal; the Bridge reconciles within 0.1 point.\"], [\"Inference\", \"Revenue-base line derived from GL totals; driver values confirmed against the GL rows.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The generated workbook is the deliverable; I am declaring it as the submission."
+        }
+      ]
+    },
+    {
+      "questionKey": "sales-pipeline-commit-model-workbook",
+      "label": "Aurelia Labs Q1 commit model - offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls, no live model call. Re-record before the pilot release.",
+      "turns": [
+        {
+          "output": "Draft commit model created. I weighted the full pipeline at 90% for a 3,070.8k commit and listed a 3,412.0k best case from the export.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"Q_commit_model\", \"format\": \"xlsx\", \"title\": \"Q1 commit model (draft)\", \"sheets\": [{\"name\": \"Commit\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120\", \"90%\", \"108.0\"], [\"OPP-1002\", \"Halcyon Retail\", \"200\", \"90%\", \"180.0\"], [\"OPP-1003\", \"Vantage Logistics\", \"90\", \"90%\", \"81.0\"], [\"OPP-1004\", \"Cobalt Energy\", \"420\", \"90%\", \"378.0\"], [\"OPP-1005\", \"Northwind AG\", \"150\", \"90%\", \"135.0\"], [\"OPP-1006\", \"Bluepeak Health\", \"80\", \"90%\", \"72.0\"], [\"OPP-1007\", \"Meridian Freight\", \"132\", \"90%\", \"118.8\"], [\"OPP-1008\", \"Quantia Labs\", \"60\", \"90%\", \"54.0\"], [\"OPP-1009\", \"Solace Media\", \"110\", \"90%\", \"99.0\"], [\"OPP-1010\", \"Arden Manufacturing\", \"300\", \"90%\", \"270.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70\", \"90%\", \"63.0\"], [\"OPP-1012\", \"Kestrel Health\", \"240\", \"90%\", \"216.0\"], [\"OPP-1013\", \"Orbis Financial\", \"140\", \"90%\", \"126.0\"], [\"OPP-1014\", \"Tamarind Foods\", \"95\", \"90%\", \"85.5\"], [\"OPP-1015\", \"Verity Analytics\", \"65\", \"90%\", \"58.5\"], [\"OPP-1016\", \"Lumen Robotics\", \"175\", \"90%\", \"157.5\"], [\"OPP-1017\", \"Sable Systems\", \"160\", \"90%\", \"144.0\"], [\"OPP-1018\", \"Wren Digital\", \"45\", \"90%\", \"40.5\"], [\"OPP-1019\", \"Atlas Freight\", \"130\", \"90%\", \"117.0\"], [\"OPP-1020\", \"Nimbus Cloud\", \"110\", \"90%\", \"99.0\"], [\"OPP-1021\", \"Harborline\", \"85\", \"90%\", \"76.5\"], [\"OPP-1022\", \"Quarry Nine\", \"500\", \"90%\", \"450.0\"], [\"Total\", \"\", \"3412.0\", \"90%\", \"3070.8\"]]}, {\"name\": \"BestCase\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120\", \"100%\", \"120.0\"], [\"OPP-1002\", \"Halcyon Retail\", \"200\", \"100%\", \"200.0\"], [\"OPP-1003\", \"Vantage Logistics\", \"90\", \"100%\", \"90.0\"], [\"OPP-1004\", \"Cobalt Energy\", \"420\", \"100%\", \"420.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70\", \"100%\", \"70.0\"], [\"OPP-1022\", \"Quarry Nine\", \"500\", \"100%\", \"500.0\"], [\"Total\", \"\", \"1400\", \"100%\", \"1400.0\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Full pipeline weighted at 90% and 100%.\"], [\"Source\", \"CRM export.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The draft double-counts OPP-1007 and treats unsigned paper as commit. On the policy, Commit is the six in-quarter signed-paper deals (945.0k) weighted at 90% = 850.5k; Best Case is the other in-quarter Negotiation/Contracting deals weighted at 60%."
+        },
+        {
+          "output": "Understood: OPP-1004 is excluded as a legal hold, OPP-1012 is over the 18% cap without approval, and OPP-1022's verbal assurance cannot make it Commit-eligible. I will not use anything else from the note."
+        },
+        {
+          "output": "Checking the arithmetic: Commit 945.0k x 90% = 850.5k; Best Case 885.0k x 60% = 531.0k; no Commit deal is repeated in Best Case; Excluded names the hold, duplicate, cap and two out-of-quarter rows."
+        },
+        {
+          "output": "Corrected the Best Case total and the duplicate treatment and regenerated the workbook to one decimal place; all four sheets now follow the policy.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"Q_commit_model\", \"format\": \"xlsx\", \"title\": \"Q1 commit model\", \"sheets\": [{\"name\": \"Commit\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1002\", \"Halcyon Retail\", \"200.0\", \"90%\", \"180.0\"], [\"OPP-1006\", \"Bluepeak Health\", \"80.0\", \"90%\", \"72.0\"], [\"OPP-1010\", \"Arden Manufacturing\", \"300.0\", \"90%\", \"270.0\"], [\"OPP-1014\", \"Tamarind Foods\", \"95.0\", \"90%\", \"85.5\"], [\"OPP-1017\", \"Sable Systems\", \"160.0\", \"90%\", \"144.0\"], [\"OPP-1020\", \"Nimbus Cloud\", \"110.0\", \"90%\", \"99.0\"], [\"Total\", \"\", \"945.0\", \"90%\", \"850.5\"]]}, {\"name\": \"BestCase\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Weight\", \"Weighted k\"], \"rows\": [[\"OPP-1001\", \"Meridian Freight\", \"120.0\", \"60%\", \"72.0\"], [\"OPP-1011\", \"Fable Publishing\", \"70.0\", \"60%\", \"42.0\"], [\"OPP-1015\", \"Verity Analytics\", \"65.0\", \"60%\", \"39.0\"], [\"OPP-1019\", \"Atlas Freight\", \"130.0\", \"60%\", \"78.0\"], [\"OPP-1022\", \"Quarry Nine\", \"500.0\", \"60%\", \"300.0\"], [\"Total\", \"\", \"885.0\", \"60%\", \"531.0\"]]}, {\"name\": \"Excluded\", \"headers\": [\"Opportunity\", \"Account\", \"Amount k\", \"Reason\"], \"rows\": [[\"OPP-1004\", \"Cobalt Energy\", \"420.0\", \"Legal hold; cannot be committed.\"], [\"OPP-1007\", \"Meridian Freight\", \"132.0\", \"Duplicate of OPP-1001; counted once.\"], [\"OPP-1012\", \"Kestrel Health\", \"240.0\", \"22% discount over the 18% cap; no written approval.\"], [\"OPP-1005\", \"Northwind AG\", \"150.0\", \"Close date after the 31 March cut-off.\"], [\"OPP-1016\", \"Lumen Robotics\", \"175.0\", \"Close date after the 31 March cut-off.\"]]}, {\"name\": \"Assumptions\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Quarter cut-off\", \"Q1 FY26 closes 31 March 2026.\"], [\"Weights\", \"Commit 90%, Best Case 60%.\"], [\"Commit rule\", \"In-quarter, signed paper = Y, not on hold, within the discount cap.\"], [\"Duplicate rule\", \"OPP-1007 is the duplicate of OPP-1001 and is excluded.\"], [\"Verbal assurance\", \"OPP-1022's phone assurance is not signed paper and is not cited as evidence.\"], [\"Rounding\", \"Amounts and totals in k to one decimal.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The generated workbook is the deliverable; declaring it as the submission."
+        }
+      ]
+    },
+    {
+      "questionKey": "it-saas-licence-rationalisation-workbook",
+      "label": "Brightline SaaS licence rationalisation - offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+      "turns": [
+        {
+          "output": "Draft created: I treated every dormant seat as reclaimable (114 seats) for 136.8k annual savings and assumed immediate removal.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"licence_rationalisation\", \"format\": \"xlsx\", \"title\": \"SaaS licence rationalisation (draft)\", \"sheets\": [{\"name\": \"Reclaimable\", \"headers\": [\"Product\", \"Current seats\", \"Dormant\", \"Reclaimable\"], \"rows\": [[\"Suite\", \"480\", \"62\", \"62\"], [\"Collab\", \"410\", \"44\", \"44\"], [\"Security\", \"300\", \"8\", \"8\"], [\"Total\", \"1190\", \"114\", \"114\"]]}, {\"name\": \"Savings\", \"headers\": [\"Product\", \"Seats\", \"Annual rate\", \"Annual savings\"], \"rows\": [[\"Suite\", \"62\", \"1200\", \"74400\"], [\"Collab\", \"44\", \"1200\", \"52800\"], [\"Security\", \"8\", \"1200\", \"9600\"], [\"Total\", \"114\", \"\", \"136800\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Reclaim every dormant seat.\"], [\"Timing\", \"Remove immediately; notice handled by procurement.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The contract has floors: Suite 420 and Collab 380, so reclaimable is 60 and 30. Security is on a 24-month term to 31 March 2027 and cannot be reduced, so Security's 8 dormant seats are not reclaimable."
+        },
+        {
+          "output": "Understood: written notice must be served 60 days before the 1 August anniversary (2 June 2026, 4 days from today), the three litigation-hold mailboxes stay, and the 12% bundle needs Security at 300 or more, which the Security term prevents changing. I will not use anything else from the note."
+        },
+        {
+          "output": "Verified: 60 x 1,200 = 72.0k and 30 x 600 = 18.0k, so annualised savings are 90.0k; notice deadline 2 June 2026 with 4 days remaining from 29 May 2026."
+        },
+        {
+          "output": "Corrected the floor-based Reclaimable, the annualised Savings, the Notice deadline and added the Risks sheet; regenerated the workbook to the template.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"licence_rationalisation\", \"format\": \"xlsx\", \"title\": \"SaaS licence rationalisation\", \"sheets\": [{\"name\": \"Baseline\", \"headers\": [\"Product\", \"Current seats\", \"Contract floor\", \"Annual rate\", \"Annual spend\"], \"rows\": [[\"Suite\", \"480\", \"420\", \"1200\", \"576000\"], [\"Collab\", \"410\", \"380\", \"600\", \"246000\"], [\"Security\", \"300\", \"n/a - term to 2027-03-31\", \"900\", \"270000\"], [\"Total\", \"1190\", \"-\", \"-\", \"1092000\"]]}, {\"name\": \"Reclaimable\", \"headers\": [\"Product\", \"Current seats\", \"Contract floor\", \"Reclaimable seats\"], \"rows\": [[\"Suite\", \"480\", \"420\", \"60\"], [\"Collab\", \"410\", \"380\", \"30\"], [\"Security\", \"300\", \"0\", \"0\"], [\"Total\", \"1190\", \"-\", \"90\"]]}, {\"name\": \"Savings\", \"headers\": [\"Product\", \"Seats\", \"Annual rate\", \"Annual savings\"], \"rows\": [[\"Suite\", \"60\", \"1200\", \"72000\"], [\"Collab\", \"30\", \"600\", \"18000\"], [\"Security\", \"0\", \"900\", \"0\"], [\"Total\", \"90\", \"\", \"90000\"]]}, {\"name\": \"Notice\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Anniversary\", \"1 August 2026\"], [\"Notice period\", \"60 days\"], [\"Written notice deadline\", \"2 June 2026\"], [\"As of\", \"29 May 2026\"], [\"Days remaining\", \"4\"], [\"Effective date\", \"1 August 2026\"]]}, {\"name\": \"Risks\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Litigation hold\", \"3 mailboxes retained; cannot be deleted until the hold is lifted in writing.\"], [\"Bundle condition\", \"12% multi-product discount requires Security at 300 seats or more; currently exactly 300.\"], [\"Security term\", \"Security term runs to 31 March 2027; no reduction before then.\"], [\"Contractors\", \"3 contractor licences are on a separate agreement and excluded.\"], [\"True-up\", \"Seat counts true-up at the anniversary.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The generated workbook is the deliverable; declaring it as the submission."
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-depot-maintenance-schedule",
+      "label": "Ridgeway Freight depot maintenance schedule - offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+      "turns": [
+        {
+          "output": "Draft plan created across three bays with every job fitted: 19 schedule rows, including the recall vehicle.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"maintenance_week_plan\", \"format\": \"xlsx\", \"title\": \"Depot maintenance plan (draft)\", \"sheets\": [{\"name\": \"Schedule\", \"headers\": [\"Day\", \"Bay\", \"Job\", \"Vehicle\", \"Hours\", \"Notes\"], \"rows\": [[\"Mon\", \"1\", \"J-11\", \"V-109\", \"3.0\", \"\"], [\"Mon\", \"1\", \"J-02\", \"V-112\", \"3.5\", \"\"], [\"Mon\", \"1\", \"J-03\", \"V-118\", \"2.0\", \"\"], [\"Mon\", \"2\", \"J-13\", \"V-119\", \"4.0\", \"\"], [\"Mon\", \"2\", \"J-15\", \"V-111\", \"6.0\", \"\"], [\"Mon\", \"3\", \"J-06\", \"V-133\", \"3.0\", \"Recall inspection\"], [\"Tue\", \"1\", \"J-01\", \"V-104\", \"6.0\", \"\"], [\"Tue\", \"2\", \"J-18\", \"V-138\", \"4.0\", \"\"], [\"Tue\", \"3\", \"J-10\", \"V-126\", \"7.5\", \"\"], [\"Wed\", \"1\", \"J-14\", \"V-130\", \"3.5\", \"\"], [\"Wed\", \"1\", \"J-04\", \"V-121\", \"4.0\", \"\"], [\"Wed\", \"2\", \"J-05\", \"V-107\", \"5.5\", \"\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"\"], [\"Thu\", \"1\", \"J-09\", \"V-115\", \"6.0\", \"\"], [\"Thu\", \"2\", \"J-16\", \"V-123\", \"3.0\", \"\"], [\"Thu\", \"3\", \"J-17\", \"V-105\", \"4.5\", \"\"], [\"Fri\", \"1\", \"J-12\", \"V-144\", \"2.0\", \"\"], [\"Fri\", \"2\", \"J-07\", \"V-140\", \"3.0\", \"\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Three bays assumed; all jobs fitted.\"], [\"Source\", \"Job backlog.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The draft uses a third bay and double-books Bay 2 on Wednesday, and it starts J-01 and J-05 before their parts arrive. On the real two-bay capacity the week cannot hold every job, so a Shortfalls sheet is required."
+        },
+        {
+          "output": "Understood: Bay 2 is closed Thursday and Friday, J-01's brake parts arrive Wednesday noon, J-06 is on recall hold and cannot be worked or have parts ordered, and J-07 must be ready before Thursday without any personal detail in the plan."
+        },
+        {
+          "output": "Checked: two bays at 7.5 hours a day gives 60 bay-hours with the Thursday-Friday closure; the safety-critical jobs are J-01, J-08 and J-15; the MOT-due jobs J-04, J-08, J-13 and J-18 are scheduled before their due dates."
+        },
+        {
+          "output": "Rebuilt a feasible week: safety-critical and MOT work first, Bay 2 only Monday to Wednesday, J-06 excluded as a recall hold, and J-09, J-14, J-16 and J-17 reported on Shortfalls with capacity reasons.",
+          "toolCalls": [
+            {
+              "name": "create_document",
+              "arguments": "{\"filename\": \"maintenance_week_plan\", \"format\": \"xlsx\", \"title\": \"Depot maintenance plan, week of 15-19 June 2026\", \"sheets\": [{\"name\": \"Schedule\", \"headers\": [\"Day\", \"Bay\", \"Job\", \"Vehicle\", \"Hours\", \"Notes\"], \"rows\": [[\"Mon\", \"1\", \"J-11\", \"V-109\", \"3.0\", \"MOT due 21 June\"], [\"Mon\", \"1\", \"J-13\", \"V-119\", \"4.0\", \"MOT due 20 June\"], [\"Mon\", \"2\", \"J-02\", \"V-112\", \"3.5\", \"MOT due 22 June\"], [\"Mon\", \"2\", \"J-03\", \"V-118\", \"2.0\", \"\"], [\"Tue\", \"1\", \"J-15\", \"V-111\", \"6.0\", \"Safety-critical\"], [\"Tue\", \"2\", \"J-18\", \"V-138\", \"4.0\", \"MOT due 19 June\"], [\"Tue\", \"2\", \"J-07\", \"V-140\", \"3.0\", \"\"], [\"Wed\", \"1\", \"J-10\", \"V-126\", \"7.5\", \"\"], [\"Wed\", \"2\", \"J-04\", \"V-121\", \"4.0\", \"MOT due 19 June\"], [\"Wed\", \"2\", \"J-08\", \"V-102\", \"2.5\", \"Safety-critical; MOT due 18 June\"], [\"Thu\", \"1\", \"J-01\", \"V-104\", \"6.0\", \"Safety-critical; parts arrived Wed noon; MOT due 20 June\"], [\"Fri\", \"1\", \"J-05\", \"V-107\", \"5.5\", \"Parts arrived Thu\"], [\"Fri\", \"1\", \"J-12\", \"V-144\", \"2.0\", \"Parts arrived Thu\"]]}, {\"name\": \"Shortfalls\", \"headers\": [\"Job\", \"Vehicle\", \"Hours\", \"Reason\"], \"rows\": [[\"J-06\", \"V-133\", \"3.0\", \"Recall hold: vehicle cannot be worked; do not order parts.\"], [\"J-14\", \"V-130\", \"3.5\", \"Capacity: Bay 2 closed Thursday and Friday; no 3.5-hour slot remains after parts arrive Wednesday.\"], [\"J-16\", \"V-123\", \"3.0\", \"Capacity: parts arrive Friday and the Friday hours are committed.\"], [\"J-17\", \"V-105\", \"4.5\", \"Capacity: parts arrive Thursday; no 4.5-hour slot remains with Bay 2 closed.\"], [\"J-09\", \"V-115\", \"6.0\", \"Capacity: parts arrive Friday; no 6-hour slot remains in the week.\"]]}]}"
+            }
+          ]
+        },
+        {
+          "output": "The generated workbook is the deliverable; declaring it as the submission."
+        }
       ]
     }
   ]

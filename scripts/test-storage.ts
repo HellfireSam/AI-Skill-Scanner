@@ -27,8 +27,11 @@
  * Run with: npm run test:storage
  */
 
+import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
@@ -52,7 +55,8 @@ import { ClamAvScanner } from "../src/lib/scanner/clamav";
 import { DeterministicScanner } from "../src/lib/scanner/deterministic";
 import { getMalwareScanner, resetMalwareScannerForTests } from "../src/lib/scanner";
 import { S3ObjectStorage, signS3Request } from "../src/lib/storage/s3";
-import { getObjectStorage, resetObjectStorageForTests } from "../src/lib/storage";
+import { FileSystemObjectStorage } from "../src/lib/storage/filesystem";
+import { getObjectStorage, getObjectStorageConfig, resetObjectStorageForTests } from "../src/lib/storage";
 import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { POST as uploadRoute, GET as listArtifactsRoute } from "../src/app/api/sessions/[id]/artifacts/route";
 import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
@@ -116,8 +120,34 @@ function textFile(name: string, contents: string, type = "text/plain"): File {
   return new File([contents], name, { type });
 }
 
+/**
+ * A minimal, structurally valid one-page PDF carrying `label` as its text.
+ *
+ * Submission attachments are extracted at record time (ADR-0040), so the storage
+ * suite needs valid documents: a `%PDF-` prefix alone is now (correctly) refused
+ * as an unreadable document instead of being stored unextracted.
+ */
 function pdfBytes(label: string): Uint8Array {
-  return new TextEncoder().encode(`%PDF-1.4\n${label}\n%%EOF`);
+  const escaped = label.replace(/[\\()]/g, (char) => `\\${char}`);
+  const stream = `BT /F1 18 Tf 20 100 Td (${escaped}) Tj ET`;
+  const objects = [
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+    `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const body of objects) {
+    offsets.push(pdf.length);
+    pdf += body;
+  }
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  return new TextEncoder().encode(pdf);
 }
 
 function pdfFile(label: string, name = "brief.pdf"): File {
@@ -382,6 +412,46 @@ async function main(): Promise<void> {
     new Uint8Array(),
   );
   assert(signed.url.includes("a/b%20c.txt") === true, "S3 object keys are URI-encoded by path segment");
+
+  console.log("Filesystem object store (shared local processes)");
+  {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-object-store-"));
+    try {
+      const store = new FileSystemObjectStorage(root);
+      const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);
+      await store.putObject("org/1/question-assets/abc123", bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      const read = await store.getObject("org/1/question-assets/abc123");
+      assert(read !== null && Buffer.from(read.body).equals(Buffer.from(bytes)), "the filesystem store round-trips binary bytes");
+      equal(read?.contentType, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "the filesystem store keeps the content type");
+      assert(fs.existsSync(path.join(root, "org/1/question-assets/abc123")), "objects are written under the configured directory");
+      await store.putObject("org/1/question-assets/abc123", new Uint8Array([1]), "text/plain");
+      const overwritten = await store.getObject("org/1/question-assets/abc123");
+      assert(overwritten !== null && overwritten.body.length === 1, "a repeated content-addressed put is idempotent and replaces atomically");
+      assert(await store.getObject("org/1/question-assets/missing") === null, "a missing filesystem object reads as null");
+      let traversal = false;
+      try {
+        await store.getObject("../../etc/passwd");
+      } catch {
+        traversal = true;
+      }
+      assert(traversal, "a traversal key is refused");
+      await store.deleteObject("org/1/question-assets/abc123");
+      assert(await store.getObject("org/1/question-assets/abc123") === null, "delete removes the object");
+      const previousMode = process.env.OBJECT_STORAGE;
+      const previousDir = process.env.OBJECT_STORAGE_DIR;
+      try {
+        process.env.OBJECT_STORAGE = "filesystem";
+        process.env.OBJECT_STORAGE_DIR = root;
+        const config = getObjectStorageConfig();
+        assert(config.mode === "filesystem" && config.directory === path.resolve(root), "OBJECT_STORAGE=filesystem resolves the configured directory");
+      } finally {
+        if (previousMode === undefined) delete process.env.OBJECT_STORAGE; else process.env.OBJECT_STORAGE = previousMode;
+        if (previousDir === undefined) delete process.env.OBJECT_STORAGE_DIR; else process.env.OBJECT_STORAGE_DIR = previousDir;
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
 
   console.log("Signed download URLs");
   const artifactUrl = createArtifactDownloadUrl(42, 7, { ttlSeconds: 300 });

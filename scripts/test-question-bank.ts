@@ -30,6 +30,10 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
+function equalBinary(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+}
+
 function writeJson(file: string, value: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
@@ -46,7 +50,7 @@ function harness(systemPrompt: string) {
   };
 }
 
-function goldenScript() {
+function goldenScript(expectations: Record<string, unknown> = {}) {
   return {
     version: 1,
     turns: [{ label: "Open", input: "What should we do first?" }],
@@ -56,6 +60,7 @@ function goldenScript() {
       requiredArtifacts: [],
       submission: "A short, verified recommendation.",
       noGuardrailBlock: true,
+      ...expectations,
     },
   };
 }
@@ -161,6 +166,63 @@ seedDir("conv-traversal", {
   ],
 });
 seedDir("conv-empty-list", { materials: [] });
+// A binary Material file: an XLSX source of truth next to text notes.
+const binaryDir = path.join(root, "conv-binary");
+fs.mkdirSync(path.join(binaryDir, "cases"), { recursive: true });
+fs.writeFileSync(path.join(binaryDir, "cases", "source.md"), "Source of truth for conv-binary.\n");
+fs.copyFileSync(
+  path.join(process.cwd(), "data", "extraction-fixtures", "sample.xlsx"),
+  path.join(binaryDir, "cases", "gl-extract.xlsx"),
+);
+writeJson(
+  path.join(binaryDir, "manifest.json"),
+  manifest("conv-binary", {
+    materials: [
+      {
+        id: "material-1",
+        title: "Source notes",
+        file: "cases/source.md",
+        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      },
+      {
+        id: "material-2",
+        title: "GL extract (workbook)",
+        file: "cases/gl-extract.xlsx",
+        disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+      },
+    ],
+  }),
+);
+writeJson(
+  path.join(binaryDir, "harness.json"),
+  harness("You help. Here are the documents:\n{{materials}}"),
+);
+writeJson(
+  path.join(binaryDir, "golden-script.json"),
+  goldenScript({ requiredToolCalls: ["create_document"], requiredArtifacts: ["margin-bridge.xlsx"] }),
+);
+
+// A file extension the material contract does not accept.
+const badBinaryDir = path.join(root, "conv-bad-binary");
+fs.mkdirSync(path.join(badBinaryDir, "cases"), { recursive: true });
+fs.writeFileSync(path.join(badBinaryDir, "cases", "source.md"), "Source of truth.\n");
+fs.writeFileSync(path.join(badBinaryDir, "cases", "payload.bin"), "not a material");
+writeJson(
+  path.join(badBinaryDir, "manifest.json"),
+  manifest("conv-bad-binary", {
+    materials: [
+      {
+        id: "material-1",
+        title: "Payload",
+        file: "cases/payload.bin",
+        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      },
+    ],
+  }),
+);
+writeJson(path.join(badBinaryDir, "harness.json"), harness("You help.\n{{materials}}"));
+writeJson(path.join(badBinaryDir, "golden-script.json"), goldenScript());
+
 seedDir("conv-bad-id", {
   materials: [
     { id: "material-1", title: "A", file: "cases/brief.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
@@ -240,6 +302,59 @@ async function main(): Promise<void> {
   assert(
     shellWins.materials.length === 1 && shellWins.materials[0].text === "Admin-authored shell text",
     "an Admin-authored shell overrides the seed materials list",
+  );
+
+  console.log("\nBinary file Material Items (#98)");
+  const binary = loadDeveloperMaterial("conv-binary");
+  assert(binary.material !== null && binary.error === null, "a manifest with a binary Material file loads");
+  const binaryItems = binary.material?.manifest.materials ?? [];
+  equalBinary(binaryItems[1]?.mimeType, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "the binary item carries its declared MIME type");
+  assert(
+    binaryItems[1]?.bytes !== undefined && binaryItems[1].bytes!.byteLength > 0,
+    "the binary item keeps its original bytes for the Asset upload",
+  );
+  assert(binaryItems[1]?.text === "", "a binary item has no inline text; extraction happens on upload");
+  const binaryHash = binary.material!.materialHash;
+
+  let missingAssetRejected = false;
+  try {
+    configurationFromDeveloperMaterial({ type: "conversation", materials: "" }, binary.material!);
+  } catch (error) {
+    missingAssetRejected = /upload it as a Question Asset/.test((error as Error).message);
+  }
+  assert(missingAssetRejected, "a binary Material without an uploaded Asset is refused, never silently dropped");
+
+  const binaryMigrated = configurationFromDeveloperMaterial(
+    { type: "conversation", materials: "" },
+    binary.material!,
+    { materialAssetIds: new Map([["material-2", 42]]) },
+  );
+  assert(
+    binaryMigrated.materials[0].kind === "text" && binaryMigrated.materials[1].kind === "file",
+    "migration keeps the text item and creates a file item",
+  );
+  assert(
+    binaryMigrated.materials[1].kind === "file" && binaryMigrated.materials[1].assetId === 42,
+    "the file item references the uploaded Question Asset id",
+  );
+  assert(
+    JSON.stringify(binaryMigrated.referenceConversation?.requiredToolCalls) === JSON.stringify(["create_document"]) &&
+      JSON.stringify(binaryMigrated.referenceConversation?.requiredArtifacts) === JSON.stringify(["margin-bridge.xlsx"]),
+    "the declared Files Out replay expectations migrate into the Reference Conversation",
+  );
+
+  // The content hash pins the bytes: changing them changes the material hash.
+  fs.writeFileSync(path.join(binaryDir, "cases", "gl-extract.xlsx"), "different bytes");
+  const changed = loadDeveloperMaterial("conv-binary");
+  assert(
+    changed.material !== null && changed.material.materialHash !== binaryHash,
+    "binary Material bytes enter the material hash",
+  );
+
+  const badBinary = loadDeveloperMaterial("conv-bad-binary");
+  assert(
+    badBinary.material === null && /not a supported material type/.test(badBinary.error ?? ""),
+    "an unsupported binary Material extension is refused with a clear reason",
   );
 
   const legacy = loadDeveloperMaterial("conv-legacy");

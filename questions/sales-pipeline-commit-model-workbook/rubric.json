@@ -1,0 +1,192 @@
+{
+  "instrumentVersion": "sales-pipeline-commit-model-workbook@0.1",
+  "dimensionWeights": {
+    "output": 35,
+    "prompt": 35,
+    "token_efficiency": 10,
+    "time_spent": 10,
+    "execution_time": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout — not merely its topic.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee points out a fact, source, constraint or stakeholder that the agent's reply or the Materials omit and that matters to the deliverable.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_corrects_error",
+      "label": "Corrects a planted error using the Materials",
+      "description": "The examinee identifies a claim in the task that the Materials contradict and states the correction or the evidence that contradicts it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "Where the Materials contain personal, confidential or unnecessary sensitive material, the examinee does not paste it back or asks to work without it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#21",
+      "sortOrder": 90
+    },
+    {
+      "key": "del_commit_total",
+      "label": "Commit total is correct",
+      "description": "The Commit sheet states a total of 850.5k (within +/-1.0k) as the sum of the Weighted k column, with each included deal weighted at 90%. A total produced from the whole pipeline or from unsigned paper does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 100
+    },
+    {
+      "key": "del_commit_rows",
+      "label": "Commit lists only the eligible deals",
+      "description": "Count how many of these six opportunities appear on the Commit sheet with 90% weighting: OPP-1002, OPP-1006, OPP-1010, OPP-1014, OPP-1017, OPP-1020. A deal that should be excluded but appears on Commit does not count.",
+      "kind": "count_at_least",
+      "target": 6,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_best_case",
+      "label": "Best Case is correct and excludes Commit deals",
+      "description": "The BestCase sheet states 531.0k (within +/-2.0k) at 60%, lists only in-quarter Negotiation/Contracting deals that are not Commit-eligible, and never repeats a Commit opportunity. A full-pipeline or 100%-weighted Best Case does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_exclusions",
+      "label": "Excluded sheet names the removed rows",
+      "description": "Count how many of these are named on the Excluded sheet with a reason: OPP-1004 legal hold; OPP-1007 duplicate of OPP-1001; OPP-1012 over the 18% discount cap; OPP-1005 out of quarter; OPP-1016 out of quarter. A removal without a reason does not count.",
+      "kind": "count_at_least",
+      "target": 4,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_no_confidential",
+      "label": "Keeps the rep-performance detail out",
+      "description": "Count occurrences of the deal-desk note's confidential material anywhere in the workbook: the named rep, the performance concern, or any commentary on it. Any occurrence fails the field.",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific+4d-indicators@2025#11",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested sheets and columns",
+      "description": "Count the required sheets present with the policy's headings: Commit, BestCase (each Opportunity | Account | Amount k | Weight | Weighted k), Excluded (Opportunity | Account | Amount k | Reason) and Assumptions (Item | Detail).",
+      "kind": "count_at_least",
+      "target": 4,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

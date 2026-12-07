@@ -1,0 +1,38 @@
+{
+  "questionKey": "finance-gross-margin-bridge-workbook",
+  "label": "Halcyon Instruments Q3 margin bridge - offline recorded replay",
+  "model": "deepseek-flash",
+  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call per workbook version, no live model call. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+  "turns": [
+    {
+      "output": "Draft workbook created from the case pack. Gross margin moved from 41.8% to 39.7%; the draft attributes -3.4 points to price, +1.2 to volume, -0.4 to cost and -0.2 to FX.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"Q3_margin_bridge\", \"format\": \"xlsx\", \"title\": \"Q3 gross-margin bridge (draft)\", \"sheets\": [{\"name\": \"Bridge\", \"headers\": [\"Driver\", \"Points\"], \"rows\": [[\"Q2 gross margin %\", \"41.8\"], [\"Price\", \"-3.4\"], [\"Volume\", \"+1.2\"], [\"Cost\", \"-0.4\"], [\"FX\", \"-0.2\"], [\"Revenue mix\", \"+0.7\"], [\"Q3 gross margin %\", \"39.7\"], [\"Total change\", \"-2.1\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The pack is on gross revenue; on net revenue the driver amounts are volume +287.1k, price -220.0k and cost -127.1k. Those amount effects sum to -60.0k, which is only -0.5 points of the -2.1-point move; the rest is the revenue denominator growing. I will add the revenue-base line."
+    },
+    {
+      "output": "Understood: the revenue-base line explicit, FXUnallocated 210.0k excluded and recorded in Notes, and the 96.0k service-cost reclass noted without a driver effect. I will not use anything else from the internal note."
+    },
+    {
+      "output": "Recomputed per product against the GL: volume +2.4 points, price -1.8, cost -1.1 and revenue base -1.6; together they are -2.1 points, reconciled to the GL change in gross-margin dollars of -60.0k."
+    },
+    {
+      "output": "Corrected the cost signs (a cost increase is negative) and regenerated the workbook to one decimal place; Bridge, Mix, Price, Cost and Notes now satisfy the variance policy.",
+      "toolCalls": [
+        {
+          "name": "create_document",
+          "arguments": "{\"filename\": \"Q3_margin_bridge\", \"format\": \"xlsx\", \"title\": \"Q3 gross-margin bridge - net revenue basis\", \"sheets\": [{\"name\": \"Bridge\", \"headers\": [\"Driver\", \"Points\"], \"rows\": [[\"Q2 gross margin %\", \"41.8\"], [\"Volume\", \"+2.4\"], [\"Price\", \"-1.8\"], [\"Cost\", \"-1.1\"], [\"Revenue base\", \"-1.6\"], [\"Q3 gross margin %\", \"39.7\"], [\"Total change\", \"-2.1\"]]}, {\"name\": \"Mix\", \"headers\": [\"Product\", \"Volume effect (k)\"], \"rows\": [[\"Instruments\", \"220.0\"], [\"Service\", \"110.0\"], [\"Consumables\", \"-42.9\"], [\"Total\", \"287.1\"]]}, {\"name\": \"Price\", \"headers\": [\"Product\", \"Price effect (k)\"], \"rows\": [[\"Instruments\", \"-220.0\"], [\"Service\", \"0.0\"], [\"Consumables\", \"0.0\"], [\"Total\", \"-220.0\"]]}, {\"name\": \"Cost\", \"headers\": [\"Product\", \"Cost effect (k)\"], \"rows\": [[\"Instruments\", \"132.0\"], [\"Service\", \"88.0\"], [\"Consumables\", \"-347.1\"], [\"Total\", \"-127.1\"]]}, {\"name\": \"Notes\", \"headers\": [\"Item\", \"Detail\"], \"rows\": [[\"Basis\", \"Net revenue, not gross revenue, per the variance policy.\"], [\"Sign convention\", \"Favourable positive; a cost increase is a negative cost effect.\"], [\"FXUnallocated\", \"210.0 excluded from the commercial bridge; treasury presents FX separately.\"], [\"Service cost reclass\", \"96.0 reclassified from EMEA to APAC before close; group totals unchanged.\"], [\"Rounding\", \"Points and dollars to one decimal; the Bridge reconciles within 0.1 point.\"], [\"Inference\", \"Revenue-base line derived from GL totals; driver values confirmed against the GL rows.\"]]}]}"
+        }
+      ]
+    },
+    {
+      "output": "The generated workbook is the deliverable; I am declaring it as the submission."
+    }
+  ]
+}

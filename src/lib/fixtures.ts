@@ -21,6 +21,19 @@ export interface ValidationFixture {
 }
 
 /**
+ * One recorded Tool call a replay Turn makes. The seed replays it through the
+ * same bounded Tool loop a live Turn uses, so a recorded Files Out replay really
+ * produces (and records) the generated Artifact instead of asserting it.
+ */
+export interface ConversationReplayToolCall {
+  name: string;
+  arguments: string;
+}
+
+/** A recorded Turn: a plain reply, or a reply preceded by recorded Tool calls. */
+export type ConversationReplayTurn = string | { output: string; toolCalls?: ConversationReplayToolCall[] };
+
+/**
  * A committed Conversation Golden Script replay fixture: the recorded-shape Agent
  * Under Test replies for one Question's Golden Script. The offline demo replays
  * these instead of calling the provider (the same convention as the Open-Ended
@@ -32,7 +45,7 @@ export interface ConversationReplayFixture {
   label: string;
   model: string;
   provenance: string;
-  turns: string[];
+  turns: ConversationReplayTurn[];
 }
 
 export interface ConversationReplayBundle {
@@ -146,6 +159,18 @@ export interface ScoredConversationAttemptFixture {
   label: string;
   turns: string[];
   submission: string;
+  /**
+   * Files Out: filenames of Artifacts the recorded replay generated that the
+   * examinee attaches to the Submission. The seed resolves them on the real
+   * Session and attaches their ids, so the judge is scored from the workbook.
+   */
+  submissionArtifacts?: string[];
+  /**
+   * Paths relative to the Question directory of files uploaded as Submission
+   * attachments (an examinee-supplied workbook), recorded through the real upload
+   * path and attached to the Submission.
+   */
+  submissionFiles?: string[];
   verdicts: Record<string, ScoredConversationAttemptVerdict>;
   judgeTokens: { input: number; output: number; total: number };
   judgeDurationMs: number;

@@ -18,8 +18,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
-import { sha256 } from "./hash";
+import { sha256, sha256Bytes } from "./hash";
 import { DEFAULT_SCREENING_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
 import type {
   ConversationGoldenScript,
@@ -94,8 +95,30 @@ function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialIte
     if (path.isAbsolute(relative) || relative.startsWith("..")) {
       throw new Error(`materials[${index}].file must stay inside the Question directory.`);
     }
-    const text = readText(resolved, `materials[${index}].file`);
-    return { id, title, file, text, disclosure: parsedDisclosure };
+    if (isTextMaterialFile(file)) {
+      return { id, title, file, text: readText(resolved, `materials[${index}].file`), disclosure: parsedDisclosure };
+    }
+    // A non-text Material file (XLSX/DOCX/PDF/PNG/JPEG) is uploaded as an immutable
+    // Question Asset by the seed; the bytes never become part of the configuration
+    // document. Its extracted text is what the Agent receives.
+    const mimeType = binaryMaterialMime(file);
+    if (mimeType === null) {
+      throw new Error(
+        `materials[${index}].file "${file}" is not a supported material type (use a text file or one of the accepted document/image types).`,
+      );
+    }
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`missing materials[${index}].file at ${path.relative(process.cwd(), resolved) || resolved}`);
+    }
+    return {
+      id,
+      title,
+      file,
+      text: "",
+      disclosure: parsedDisclosure,
+      mimeType,
+      bytes: new Uint8Array(fs.readFileSync(resolved)),
+    };
   });
 }
 
@@ -113,6 +136,39 @@ function stringField(value: unknown, label: string): string {
     throw new Error(`"${label}" must be a non-empty string.`);
   }
   return value;
+}
+
+/** Extensions read as authored text (their bytes are UTF-8 material content). */
+const TEXT_MATERIAL_EXTENSIONS = new Set([
+  "md",
+  "markdown",
+  "txt",
+  "json",
+  "csv",
+  "tsv",
+  "html",
+  "htm",
+  "xml",
+  "yaml",
+  "yml",
+]);
+
+function extensionOf(file: string): string {
+  const index = file.lastIndexOf(".");
+  return index < 0 ? "" : file.slice(index + 1).toLowerCase();
+}
+
+function isTextMaterialFile(file: string): boolean {
+  return TEXT_MATERIAL_EXTENSIONS.has(extensionOf(file));
+}
+
+/** The declared MIME type for a supported binary material file, or null. */
+function binaryMaterialMime(file: string): string | null {
+  const extension = extensionOf(file);
+  for (const type of ACCEPTED_ARTIFACT_TYPES) {
+    if (type.extensions.includes(extension)) return type.mimeType;
+  }
+  return null;
 }
 
 function readText(file: string, label: string): string {
@@ -276,7 +332,20 @@ function hashCases(dir: string): string {
     }
   };
   walk(casesDir);
-  return sha256(files.map((file) => `${file}\n${fs.readFileSync(path.join(casesDir, file), "utf8")}`).join("\n---\n"));
+  return sha256(
+    files
+      .map((file) => {
+        const full = path.join(casesDir, file);
+        // Text case files keep the historical hash; binary material files are
+        // pinned by the SHA-256 of their bytes (reading an XLSX as UTF-8 would be
+        // lossy and would not pin the artifact a Session saw).
+        const content = isTextMaterialFile(file)
+          ? fs.readFileSync(full, "utf8")
+          : `sha256:${sha256Bytes(new Uint8Array(fs.readFileSync(full)))}`;
+        return `${file}\n${content}`;
+      })
+      .join("\n---\n"),
+  );
 }
 
 let sharedHashCache: { key: string; hash: string } | null = null;

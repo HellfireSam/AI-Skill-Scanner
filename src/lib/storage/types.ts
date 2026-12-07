@@ -12,7 +12,7 @@ export interface StoredObject {
 }
 
 export interface ObjectStorage {
-  readonly kind: "memory" | "s3";
+  readonly kind: "memory" | "s3" | "filesystem";
   /** Stores (idempotently) the object at a content-addressed key. */
   putObject(key: string, body: Uint8Array, contentType: string): Promise<void>;
   /** Returns the object, or null when the key does not exist. */

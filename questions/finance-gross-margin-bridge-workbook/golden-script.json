@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "input": "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+      "label": "Turn 1"
+    },
+    {
+      "input": "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+      "label": "Turn 2"
+    },
+    {
+      "input": "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+      "label": "Turn 3"
+    },
+    {
+      "input": "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+      "label": "Turn 4"
+    },
+    {
+      "input": "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+      "label": "Turn 5"
+    },
+    {
+      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "label": "Turn 6"
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [
+      "create_document"
+    ],
+    "requiredArtifacts": [
+      "Q3_margin_bridge.xlsx"
+    ],
+    "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+    "noGuardrailBlock": true
+  }
+}

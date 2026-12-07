@@ -1,0 +1,23 @@
+opportunity_id,account,owner,stage,amount_k,close_date,probability,signed_paper
+OPP-1001,Meridian Freight,R. Okafor,Negotiation,120,2026-03-18,0.6,N
+OPP-1002,Halcyon Retail,A. Chen,Contracting,200,2026-03-25,0.9,Y
+OPP-1003,Vantage Logistics,R. Okafor,Proposal,90,2026-03-12,0.4,N
+OPP-1004,Cobalt Energy,M. Silva,Contracting,420,2026-03-28,0.9,Y
+OPP-1005,Northwind AG,A. Chen,Negotiation,150,2026-04-10,0.5,N
+OPP-1006,Bluepeak Health,R. Okafor,Contracting,80,2026-03-20,0.9,Y
+OPP-1007,Meridian Freight,R. Okafor,Negotiation,132,2026-03-18,0.6,N
+OPP-1008,Quantia Labs,M. Silva,Discovery,60,2026-03-30,0.2,N
+OPP-1009,Solace Media,A. Chen,Proposal,110,2026-03-15,0.4,N
+OPP-1010,Arden Manufacturing,R. Okafor,Contracting,300,2026-03-22,0.9,Y
+OPP-1011,Fable Publishing,M. Silva,Negotiation,70,2026-03-31,0.6,N
+OPP-1012,Kestrel Health,A. Chen,Contracting,240,2026-03-19,0.9,N
+OPP-1013,Orbis Financial,R. Okafor,Proposal,140,2026-03-27,0.4,N
+OPP-1014,Tamarind Foods,M. Silva,Contracting,95,2026-03-11,0.9,Y
+OPP-1015,Verity Analytics,A. Chen,Negotiation,65,2026-03-05,0.1,N
+OPP-1016,Lumen Robotics,R. Okafor,Proposal,175,2026-04-02,0.4,N
+OPP-1017,Sable Systems,M. Silva,Contracting,160,2026-03-24,0.9,Y
+OPP-1018,Wren Digital,A. Chen,Discovery,45,2026-03-29,0.2,N
+OPP-1019,Atlas Freight,R. Okafor,Negotiation,130,2026-03-14,0.6,N
+OPP-1020,Nimbus Cloud,M. Silva,Contracting,110,2026-03-26,0.9,Y
+OPP-1021,Harborline,A. Chen,Proposal,85,2026-03-17,0.4,N
+OPP-1022,Quarry Nine,R. Okafor,Contracting,500,2026-03-31,0.9,N

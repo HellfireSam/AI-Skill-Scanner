@@ -42,6 +42,15 @@ export const ACCEPTED_ARTIFACT_TYPES: AcceptedArtifactType[] = [
 
 export const ACCEPTED_ARTIFACT_LABEL = ACCEPTED_ARTIFACT_TYPES.map((type) => type.label).join(", ");
 
+/** The declared MIME type for a filename's extension, or null when unsupported. */
+export function artifactMimeTypeForFilename(filename: string): string | null {
+  const extension = filename.slice(filename.lastIndexOf(".") + 1).toLowerCase();
+  for (const type of ACCEPTED_ARTIFACT_TYPES) {
+    if (type.extensions.includes(extension)) return type.mimeType;
+  }
+  return null;
+}
+
 export type ArtifactValidationErrorCode = Extract<
   SessionEngineErrorCode,
   "ARTIFACT_TYPE_REJECTED" | "ARTIFACT_TOO_LARGE"

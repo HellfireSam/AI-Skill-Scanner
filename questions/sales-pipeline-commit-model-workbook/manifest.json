@@ -1,0 +1,71 @@
+{
+  "key": "sales-pipeline-commit-model-workbook",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 18000,
+  "executionBudgetMs": 90000,
+  "agent": {
+    "name": "Aurelia Labs Q1 commit model",
+    "description": "The operator-configured forecast agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "sales-pipeline-commit-model-workbook",
+      "label": "Q1 commit model",
+      "inputFile": "cases/05_forecast_model_template.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "CRM pipeline export (Q1 FY26)",
+      "file": "cases/01_crm_pipeline_export.csv",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "FY26 forecast policy",
+      "file": "cases/02_forecast_policy.docx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "AI forecast draft (unchecked)",
+      "file": "cases/03_ai_forecast_draft.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Commit model — required structure",
+      "file": "cases/05_forecast_model_template.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Deal-desk note — confidential (examinee only)",
+      "file": "cases/04_deal_desk_note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

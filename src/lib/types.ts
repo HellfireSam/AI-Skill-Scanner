@@ -409,8 +409,16 @@ export interface DeveloperMaterialItem {
   title: string;
   /** Path relative to the question directory, read at migration time. */
   file: string;
+  /** Text materials: the authored body. Binary materials: empty (extracted on upload). */
   text: string;
   disclosure: MaterialDisclosure;
+  /** Declared MIME type for a binary material file (absent for text materials). */
+  mimeType?: string;
+  /**
+   * Original bytes for a binary material file (XLSX/DOCX/PDF/PNG/JPEG). The seed
+   * uploads them as an immutable Question Asset; they never enter a JSON document.
+   */
+  bytes?: Uint8Array;
 }
 
 /** Developer-owned manifest: what the Judging Pipeline can score and its budgets. */
@@ -534,6 +542,16 @@ export interface ConfigurationReferenceTurn {
 export interface ConfigurationReferenceConversation {
   turns: ConfigurationReferenceTurn[];
   submission: string;
+  /**
+   * Files Out only: Tool names the replay must invoke at least once. Migrated
+   * from a seed Golden Script; empty for Questions that do not declare them.
+   */
+  requiredToolCalls?: string[];
+  /**
+   * Files Out only: generated Artifact filenames (extension included) the replay
+   * must produce. Checked against the files the replay actually creates.
+   */
+  requiredArtifacts?: string[];
 }
 
 /** The Agent Under Test's display identity on the instrument. */
@@ -844,6 +862,12 @@ export interface ValidationCaseResult {
    * to the instrument that produced it.
    */
   judge?: ConversationJudgeIdentity;
+  /**
+   * Conversation Files Out only: filenames of the Artifacts the replay's Tool
+   * calls actually generated during this Turn. Recorded so Ready is explainable
+   * from the certificate; Validation never persists the bytes.
+   */
+  artifacts?: string[];
 }
 
 /**

@@ -17,6 +17,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only. | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
 | **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, ADR-0036); calibration pending |
+| **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Submission uploads and Files Out generated documents extracted so protocol v3 judges the workbook's cells; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and file Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:files`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
 
 ## G1 — unit baseline
 
@@ -832,6 +833,30 @@ that a generated file becomes a generated-kind Artifact through an
 provenance, a signed download and G3 rebuild coverage; that Tool failures are
 recorded as failed results and fed back to the model; and that the Harness step
 limit blocks the Turn with a recorded `tool_step_limit` verdict.
+
+## File-work Conversation Questions (workbook inputs and deliverables)
+
+```bash
+npm run test:question-bank   # binary Material manifest contract (no database)
+npm run test:files           # Submission upload extraction and judge payload
+npm run test:tools           # generated workbook extraction + recorded Files Out replay in Validation
+npm run test:persistence     # seeded file-work Questions, certificates and file Submissions
+```
+
+Offline, no provider key or token spend. `test:question-bank` proves a manifest
+may declare XLSX/DOCX/PDF/PNG Material files, that the bytes enter the material
+hash, that a binary item without an uploaded Question Asset is refused rather
+than dropped, and that the migrated Reference Conversation carries the declared
+Files Out Tool/Artifact expectations. `test:tools` proves the generated workbook
+is extracted when it is recorded, that the Validation replay offers
+`create_document` and records the produced Artifact on the certificate, and that
+a missing required Artifact fails Validation with its name. `test:files` proves
+an uploaded document Submission is extracted once and the protocol v3 payload
+carries the workbook's sheet and cell text (proved in `test:conversation` for the
+real finish path). `test:persistence` proves the four file-work Questions are
+seeded Ready and that their demo Attempts attach the Agent-generated workbook to
+the Submission. The design and judging limits are in
+[question-bank/file-work-conversations.md](./question-bank/file-work-conversations.md).
 
 ## Auth and tenancy seam
 

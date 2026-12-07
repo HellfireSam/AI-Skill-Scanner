@@ -51,3 +51,6 @@ __pycache__/
 
 # Generated calibration output (operator tooling)
 data/calibration/
+
+# Local filesystem object store (OBJECT_STORAGE=filesystem) — runtime bytes, never committed.
+data/object-store/

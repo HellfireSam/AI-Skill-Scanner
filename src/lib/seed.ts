@@ -19,6 +19,8 @@
  * tenant's rows, so another Organization's data is never touched.
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import {
@@ -46,6 +48,8 @@ import {
   updateQuestion,
 } from "./repository";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
+import { uploadQuestionAsset } from "./question-assets";
+import { artifactMimeTypeForFilename } from "./artifact-validation";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
@@ -78,6 +82,8 @@ import {
   applyJudgeOutcome,
   beginJudging,
   finishSession,
+  listSessionArtifacts,
+  recordArtifact,
   startSession,
   submitTurn,
   updateSubmission,
@@ -363,16 +369,40 @@ function createRecordedConversationRunner(
   material: DeveloperMaterial,
   replay: ConversationReplayFixture,
 ): ConversationAgentRunner {
-  return async ({ turnIndex }) => {
-    const agentOutput = replay.turns[turnIndex];
-    if (!agentOutput) {
+  return async ({ turnIndex, executeTool }) => {
+    const recorded = replay.turns[turnIndex];
+    if (!recorded) {
       throw new Error(`Conversation replay fixture for ${replay.questionKey} has no reply for Turn ${turnIndex + 1}.`);
+    }
+    const agentOutput = typeof recorded === "string" ? recorded : recorded.output;
+    const toolCalls = typeof recorded === "string" ? [] : (recorded.toolCalls ?? []);
+    const recordedCalls: Array<{ id: string; name: string; arguments: string; ok: boolean; result?: string }> = [];
+    for (const [index, call] of toolCalls.entries()) {
+      if (!executeTool) {
+        throw new Error(
+          `Conversation replay fixture for ${replay.questionKey} records a "${call.name}" Tool call on Turn ${turnIndex + 1}, but the Question does not offer that Tool (Files Out is disabled or the Model lacks tools).`,
+        );
+      }
+      const id = `replay-${turnIndex + 1}-${index + 1}`;
+      try {
+        const result = await executeTool({ id, name: call.name, arguments: call.arguments });
+        recordedCalls.push({ id, name: call.name, arguments: call.arguments, ok: true, result });
+      } catch (error) {
+        recordedCalls.push({
+          id,
+          name: call.name,
+          arguments: call.arguments,
+          ok: false,
+          result: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
     return {
       agentOutput,
       tokens: { input: 40, output: 20, total: 60 },
       agentDurationMs: 100,
       model: replay.model || material.harness.model.id,
+      ...(recordedCalls.length > 0 ? { toolCalls: recordedCalls, steps: recordedCalls.length + 1 } : {}),
     };
   };
 }
@@ -383,6 +413,16 @@ interface DemoConversationAttemptArgs {
   employeeId: number;
   inputs: string[];
   submission: string;
+  /**
+   * Files Out: generated Artifact filenames the examinee attaches to the
+   * Submission, and/or uploaded files (already read from the Question directory).
+   * The seed resolves/records the real Artifact ids so a file Submission is judged
+   * exactly as a live one.
+   */
+  submissionAttachments?: {
+    generated?: string[];
+    files?: { filename: string; declaredMimeType: string; bytes: Uint8Array }[];
+  };
   /** When the Session's finish lands on the demo's timeline (scripted clock). */
   finishedAt: number;
   /** Prefix for the per-Turn idempotency keys; unique per Attempt. */
@@ -400,7 +440,8 @@ interface DemoConversationAttemptArgs {
 async function driveDemoConversationAttempt(
   args: DemoConversationAttemptArgs,
 ): Promise<{ judgeJobs: JudgeJobData[]; finishedClock: ReturnType<typeof seedClock> }> {
-  const { organizationId, questionKey, employeeId, inputs, submission, finishedAt, clientRequestPrefix, runner } = args;
+  const { organizationId, questionKey, employeeId, inputs, submission, submissionAttachments, finishedAt, clientRequestPrefix, runner } =
+    args;
   const clock = seedClock(finishedAt - inputs.length * 90_000 - 60_000);
   const judgeJobs: JudgeJobData[] = [];
   const dispatcher: JudgeDispatcher = {
@@ -424,7 +465,38 @@ async function driveDemoConversationAttempt(
     );
   }
   clock.advance(45_000);
-  await updateSubmission(organizationId, session.id, { text: submission }, options);
+  const attachmentIds: number[] = [];
+  if (submissionAttachments !== undefined) {
+    const sessionArtifacts = await listSessionArtifacts(organizationId, session.id);
+    for (const filename of submissionAttachments.generated ?? []) {
+      // Later generations replace earlier ones: the examinee attaches the latest
+      // version of the deliverable, so match the most recently recorded Artifact.
+      const match = [...sessionArtifacts]
+        .reverse()
+        .find((artifact) => artifact.kind === "generated" && artifact.filename.toLowerCase() === filename.toLowerCase());
+      if (!match) {
+        throw new Error(
+          `The demo Submission declares the generated fix "${filename}", but the Session recorded no such Artifact.`,
+        );
+      }
+      attachmentIds.push(match.id);
+    }
+    for (const file of submissionAttachments.files ?? []) {
+      const recorded = await recordArtifact(
+        organizationId,
+        session.id,
+        { filename: file.filename, declaredMimeType: file.declaredMimeType, bytes: file.bytes },
+        options,
+      );
+      attachmentIds.push(recorded.id);
+    }
+  }
+  await updateSubmission(
+    organizationId,
+    session.id,
+    attachmentIds.length > 0 ? { text: submission, artifactIds: attachmentIds } : { text: submission },
+    options,
+  );
   clock.advance(5_000);
   await finishSession(organizationId, session.id, options);
   return { judgeJobs, finishedClock: clock };
@@ -639,12 +711,39 @@ async function seedScoredConversationAttempts(args: {
     // configuration version (v1 pre-instrument vs v2 instrumented), not from the
     // ledger clock.
     const finishedAt = now - 2 * DAY_MS - index * 11 * HOUR_MS;
+    const submissionFiles = (fixture.submissionFiles ?? []).map((relative) => {
+      const resolved = path.resolve(material.dir, relative);
+      const inside = path.relative(path.resolve(material.dir), resolved);
+      if (path.isAbsolute(inside) || inside.startsWith("..")) {
+        throw new Error(`The scored-Attempt fixture "${fixture.label}" references a file outside the Question directory.`);
+      }
+      if (!fs.existsSync(resolved)) {
+        throw new Error(`The scored-Attempt fixture "${fixture.label}" references missing file "${relative}".`);
+      }
+      const filename = path.basename(resolved);
+      const declaredMimeType = artifactMimeTypeForFilename(filename);
+      if (!declaredMimeType) {
+        throw new Error(`The scored-Attempt fixture "${fixture.label}" attaches an unsupported file "${filename}".`);
+      }
+      return { filename, declaredMimeType, bytes: new Uint8Array(fs.readFileSync(resolved)) };
+    });
+    const hasSubmissionAttachments = (fixture.submissionArtifacts?.length ?? 0) > 0 || submissionFiles.length > 0;
     const { judgeJobs, finishedClock } = await driveDemoConversationAttempt({
       organizationId,
       questionKey: question.key,
       employeeId: employee.id,
       inputs: fixture.turns,
       submission: fixture.submission,
+      ...(hasSubmissionAttachments
+        ? {
+            submissionAttachments: {
+              ...(fixture.submissionArtifacts && fixture.submissionArtifacts.length > 0
+                ? { generated: fixture.submissionArtifacts }
+                : {}),
+              ...(submissionFiles.length > 0 ? { files: submissionFiles } : {}),
+            },
+          }
+        : {}),
       finishedAt,
       clientRequestPrefix: `seed-scored-conversation-${employee.id}`,
       runner,
@@ -698,12 +797,20 @@ export async function seedDemoData(): Promise<SeedSummary> {
         : null;
     const fields = conversationInstrument ? conversationInstrument.fields : seedFields;
     const { material } = loadDeveloperMaterial(seed.key);
+    // Binary Material files (XLSX/DOCX/PDF/PNG) are uploaded as Question Assets,
+    // which are Question-scoped, so they are migrated after the Question exists:
+    // the shell is created without a configuration, the files are uploaded, then
+    // the full configuration is saved as a version. A text-only Question keeps the
+    // single-version migration (ADR-0026).
+    const fileMaterialItems =
+      material?.manifest.materials?.filter((item) => item.bytes !== undefined) ?? [];
     // The seed migrates the committed developer material into version 1 of the
     // database configuration (ADR-0026); the runtime then reads only the database.
     // A Question with no material gets the empty default and stays Not Ready.
-    const configuration = material
-      ? configurationFromDeveloperMaterial({ type: seed.type, materials: "" }, material)
-      : undefined;
+    const configuration =
+      material && fileMaterialItems.length === 0
+        ? configurationFromDeveloperMaterial({ type: seed.type, materials: "" }, material)
+        : undefined;
     const record = await createQuestion(
       organization.id,
       {
@@ -732,7 +839,36 @@ export async function seedDemoData(): Promise<SeedSummary> {
         useQuestionRubricCatalogue: seed.type === "conversation" && seed.key !== LEGACY_CONVERSATION_KEY,
       },
     );
-    created.set(seed.key, record);
+    let effectiveRecord = record;
+    if (material && fileMaterialItems.length > 0) {
+      const materialAssetIds = new Map<string, number>();
+      for (const item of fileMaterialItems) {
+        if (item.mimeType === undefined || item.bytes === undefined) {
+          throw new Error(`Material Item "${item.id}" of ${seed.key} declares no file bytes.`);
+        }
+        const asset = await uploadQuestionAsset(
+          organization.id,
+          seed.key,
+          {
+            filename: path.basename(item.file),
+            declaredMimeType: item.mimeType,
+            bytes: item.bytes,
+          },
+          {
+            actor: { userId: SEED_CONFIGURATION_ACTOR.userId, name: SEED_CONFIGURATION_ACTOR.name },
+          },
+        );
+        materialAssetIds.set(item.id, asset.id);
+      }
+      effectiveRecord = await updateQuestion(organization.id, seed.key, {
+        configuration: configurationFromDeveloperMaterial(
+          { type: seed.type, materials: "" },
+          material,
+          { materialAssetIds },
+        ),
+      });
+    }
+    created.set(seed.key, effectiveRecord);
   }
 
   const fixtures = loadFixtures();

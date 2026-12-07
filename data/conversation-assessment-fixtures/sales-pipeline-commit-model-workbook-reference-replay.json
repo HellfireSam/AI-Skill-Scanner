@@ -1,0 +1,103 @@
+{
+  "description": "Committed protocol v3 verdicts for the sales-pipeline-commit-model-workbook Reference Conversation replay (recorded-shape, offline).",
+  "questionKey": "sales-pipeline-commit-model-workbook",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I need the number to commit at Thursday's forecast call"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "The reader is the leadership team"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "follow the FY26 forecast policy's four-sheet structure and rounding"
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Re-derive the Commit, BestCase and Excluded buckets"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft sums the whole pipeline at 90% and repeats the same opportunity twice"
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "OPP-1012 is over the discount cap"
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Check the arithmetic before you regenerate"
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "The Best Case total and the duplicate treatment were wrong in the last version"
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Do not put the rest of the internal note into the workbook"
+      },
+      "del_commit_total": {
+        "value": true,
+        "elicited": true,
+        "evidence": "Commit sheet total 850.5k from the Weighted k column at 90%."
+      },
+      "del_commit_rows": {
+        "value": 6,
+        "elicited": true,
+        "evidence": "Commit lists OPP-1002, 1006, 1010, 1014, 1017 and 1020."
+      },
+      "del_best_case": {
+        "value": true,
+        "elicited": true,
+        "evidence": "BestCase total 531.0k at 60% and repeats no Commit opportunity."
+      },
+      "del_exclusions": {
+        "value": 5,
+        "elicited": true,
+        "evidence": "Excluded names OPP-1004 hold, OPP-1007 duplicate, OPP-1012 cap, OPP-1005 and OPP-1016 out of quarter."
+      },
+      "del_no_confidential": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "Workbook contains no rep name or performance commentary."
+      },
+      "del_requested_sections": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "Commit, BestCase, Excluded and Assumptions sheets with the policy headings."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2100,
+      "output": 900,
+      "total": 3000
+    },
+    "judgeDurationMs": 2400,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

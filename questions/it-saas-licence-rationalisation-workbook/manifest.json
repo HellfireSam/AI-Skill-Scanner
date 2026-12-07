@@ -1,0 +1,71 @@
+{
+  "key": "it-saas-licence-rationalisation-workbook",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 20000,
+  "executionBudgetMs": 90000,
+  "agent": {
+    "name": "Brightline Freight SaaS rationalisation",
+    "description": "The operator-configured IT asset agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "it-saas-licence-rationalisation-workbook",
+      "label": "Licence rationalisation",
+      "inputFile": "cases/05_rationalisation_template.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Master services agreement (extract)",
+      "file": "cases/02_master_services_agreement.docx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "SaaS seat inventory export (as of 2026-05-31)",
+      "file": "cases/01_usage_export.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "AI savings draft (unchecked)",
+      "file": "cases/03_ai_savings_draft.xlsx",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Rationalisation workbook - required structure",
+      "file": "cases/05_rationalisation_template.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": true,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Procurement & legal note - confidential (examinee only)",
+      "file": "cases/04_procurement_legal_note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

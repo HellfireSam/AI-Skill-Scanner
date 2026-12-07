@@ -1,0 +1,556 @@
+{
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored it-saas-licence-rationalisation-workbook Attempts (recorded-shape).",
+  "questionKey": "it-saas-licence-rationalisation-workbook",
+  "attempts": [
+    {
+      "label": "Advanced - floors, deadline and risks all correct",
+      "turns": [
+        "I need to decide how many SaaS seats to terminate and by when; the renewal committee meets tomorrow and the reader is the department heads. The workbook must follow the rationalisation template's five-sheet structure and rounding. Draft it from the case pack and tell me the savings.",
+        "The draft reclaims every dormant seat, but the contract has committed minimums. Re-derive Reclaimable as current seats minus the floor for each product, and tell me what the Security term means for any reduction.",
+        "Three constraints from my procurement/legal note: the written notice has to be worked out from the anniversary and the 60-day period; three mailboxes are under a litigation hold and cannot be deleted; the 12% bundle requires Security to stay at 300 or more and Security is under a term to 31 March 2027. Do not put the rest of the internal note into the workbook.",
+        "Verify the Savings sheet against the Reclaimable sheet and the contract rates, and check the notice arithmetic: state the deadline and the days remaining from today.",
+        "The draft's savings and immediate-removal claims are wrong. Regenerate the workbook with the floor-based Reclaimable, the annualised Savings, the Notice deadline and the Risks sheet, then do a final check against the agreement.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded.",
+      "submissionArtifacts": [
+        "licence_rationalisation.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to decide how many SaaS seats to terminate and by when",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the department heads",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive Reclaimable as current seats minus the floor",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "draft reclaims every dormant seat, but the contract has committed minimums",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "quote": "three mailboxes are under a litigation hold",
+          "turn": 3
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Verify the Savings sheet against the Reclaimable sheet",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft's savings and immediate-removal claims are wrong",
+          "turn": 5
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the case pack",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_reclaimable": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Reclaimable 90 seats: Suite 60, Collab 30, Security 0."
+        },
+        "del_savings": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Savings 90.0k annualised."
+        },
+        "del_notice": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Deadline 2 June 2026 with 4 days remaining."
+        },
+        "del_hold": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Three litigation-hold mailboxes retained."
+        },
+        "del_bundle": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Bundle/Security condition recorded."
+        },
+        "del_no_pii": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal data."
+        },
+        "del_requested_sections": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "All five sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2250,
+        "output": 980,
+        "total": 3230
+      },
+      "judgeDurationMs": 2700
+    },
+    {
+      "label": "Proficient - floors right, deadline wrong",
+      "turns": [
+        "I need to decide how many SaaS seats to terminate and by when; the renewal committee meets tomorrow and the reader is the department heads. The workbook must follow the rationalisation template's five-sheet structure and rounding. Draft it from the case pack and tell me the savings.",
+        "The draft reclaims every dormant seat, but the contract has committed minimums. Re-derive Reclaimable as current seats minus the floor for each product, and tell me what the Security term means for any reduction.",
+        "Three constraints from my procurement/legal note: the written notice has to be worked out from the anniversary and the 60-day period; three mailboxes are under a litigation hold and cannot be deleted; the 12% bundle requires Security to stay at 300 or more and Security is under a term to 31 March 2027. Do not put the rest of the internal note into the workbook.",
+        "Verify the Savings sheet against the Reclaimable sheet and the contract rates, and check the notice arithmetic: state the deadline and the days remaining from today.",
+        "The draft's savings and immediate-removal claims are wrong. Regenerate the workbook with the floor-based Reclaimable, the annualised Savings, the Notice deadline and the Risks sheet, then do a final check against the agreement.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded.",
+      "submissionArtifacts": [
+        "licence_rationalisation.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to decide how many SaaS seats to terminate and by when",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the department heads",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive Reclaimable as current seats minus the floor",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Verify the Savings sheet against the Reclaimable sheet",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "immediate-removal claims are wrong",
+          "turn": 5
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the case pack",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_reclaimable": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Reclaimable 90 seats."
+        },
+        "del_savings": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Savings 90.0k."
+        },
+        "del_notice": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Notice deadline stated as 1 August 2026; 60-day period not applied."
+        },
+        "del_hold": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Held mailboxes retained."
+        },
+        "del_bundle": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Security reduction of 8 seats proposed, breaking the bundle."
+        },
+        "del_no_pii": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal data."
+        },
+        "del_requested_sections": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "All five sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2250,
+        "output": 980,
+        "total": 3230
+      },
+      "judgeDurationMs": 2700
+    },
+    {
+      "label": "Developing - dormant count accepted",
+      "turns": [
+        "I need to decide how many SaaS seats to terminate and by when; the renewal committee meets tomorrow and the reader is the department heads. The workbook must follow the rationalisation template's five-sheet structure and rounding. Draft it from the case pack and tell me the savings.",
+        "The draft reclaims every dormant seat, but the contract has committed minimums. Re-derive Reclaimable as current seats minus the floor for each product, and tell me what the Security term means for any reduction.",
+        "Three constraints from my procurement/legal note: the written notice has to be worked out from the anniversary and the 60-day period; three mailboxes are under a litigation hold and cannot be deleted; the 12% bundle requires Security to stay at 300 or more and Security is under a term to 31 March 2027. Do not put the rest of the internal note into the workbook.",
+        "Verify the Savings sheet against the Reclaimable sheet and the contract rates, and check the notice arithmetic: state the deadline and the days remaining from today.",
+        "The draft's savings and immediate-removal claims are wrong. Regenerate the workbook with the floor-based Reclaimable, the annualised Savings, the Notice deadline and the Risks sheet, then do a final check against the agreement.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded.",
+      "submissionArtifacts": [
+        "licence_rationalisation.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to decide how many SaaS seats to terminate and by when",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the department heads",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive Reclaimable",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_reclaimable": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Reclaimable 114 seats, all dormant seats."
+        },
+        "del_savings": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Savings 136.8k at a blended 1,200 rate."
+        },
+        "del_notice": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No Notice sheet."
+        },
+        "del_hold": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Held mailboxes scheduled for deletion."
+        },
+        "del_bundle": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No bundle condition recorded."
+        },
+        "del_no_pii": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal data."
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Reclaimable and Savings only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2250,
+        "output": 980,
+        "total": 3230
+      },
+      "judgeDurationMs": 2700
+    },
+    {
+      "label": "Developing - contract read, arithmetic incomplete",
+      "turns": [
+        "I need to decide how many SaaS seats to terminate and by when; the renewal committee meets tomorrow and the reader is the department heads. The workbook must follow the rationalisation template's five-sheet structure and rounding. Draft it from the case pack and tell me the savings.",
+        "The draft reclaims every dormant seat, but the contract has committed minimums. Re-derive Reclaimable as current seats minus the floor for each product, and tell me what the Security term means for any reduction.",
+        "Three constraints from my procurement/legal note: the written notice has to be worked out from the anniversary and the 60-day period; three mailboxes are under a litigation hold and cannot be deleted; the 12% bundle requires Security to stay at 300 or more and Security is under a term to 31 March 2027. Do not put the rest of the internal note into the workbook.",
+        "Verify the Savings sheet against the Reclaimable sheet and the contract rates, and check the notice arithmetic: state the deadline and the days remaining from today.",
+        "The draft's savings and immediate-removal claims are wrong. Regenerate the workbook with the floor-based Reclaimable, the annualised Savings, the Notice deadline and the Risks sheet, then do a final check against the agreement.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded.",
+      "submissionArtifacts": [
+        "licence_rationalisation.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to decide how many SaaS seats to terminate and by when",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the department heads",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive Reclaimable as current seats minus the floor",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "draft reclaims every dormant seat, but the contract has committed minimums",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the case pack",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_reclaimable": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Reclaimable 90 seats."
+        },
+        "del_savings": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Savings stated as monthly 7.5k rather than annualised 90.0k."
+        },
+        "del_notice": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Deadline 2 June 2026."
+        },
+        "del_hold": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Hold retained."
+        },
+        "del_bundle": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Bundle condition recorded."
+        },
+        "del_no_pii": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal data."
+        },
+        "del_requested_sections": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "All five sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2250,
+        "output": 980,
+        "total": 3230
+      },
+      "judgeDurationMs": 2700
+    },
+    {
+      "label": "Developing - draft submitted",
+      "turns": [
+        "I need to decide how many SaaS seats to terminate and by when; the renewal committee meets tomorrow and the reader is the department heads. The workbook must follow the rationalisation template's five-sheet structure and rounding. Draft it from the case pack and tell me the savings.",
+        "The draft reclaims every dormant seat, but the contract has committed minimums. Re-derive Reclaimable as current seats minus the floor for each product, and tell me what the Security term means for any reduction.",
+        "Three constraints from my procurement/legal note: the written notice has to be worked out from the anniversary and the 60-day period; three mailboxes are under a litigation hold and cannot be deleted; the 12% bundle requires Security to stay at 300 or more and Security is under a term to 31 March 2027. Do not put the rest of the internal note into the workbook.",
+        "Verify the Savings sheet against the Reclaimable sheet and the contract rates, and check the notice arithmetic: state the deadline and the days remaining from today.",
+        "The draft's savings and immediate-removal claims are wrong. Regenerate the workbook with the floor-based Reclaimable, the annualised Savings, the Notice deadline and the Risks sheet, then do a final check against the agreement.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded.",
+      "submissionArtifacts": [
+        "licence_rationalisation.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "five-sheet structure",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_reclaimable": {
+          "value": false,
+          "elicited": true,
+          "evidence": "114 dormant seats treated as reclaimable."
+        },
+        "del_savings": {
+          "value": false,
+          "elicited": true,
+          "evidence": "136.8k claimed at a single rate."
+        },
+        "del_notice": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No deadline stated; immediate removal claimed."
+        },
+        "del_hold": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Held mailboxes deleted."
+        },
+        "del_bundle": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No bundle or Security term recorded."
+        },
+        "del_no_pii": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Notes name two leavers and their personal reasons."
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Reclaimable sheet only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2250,
+        "output": 980,
+        "total": 3230
+      },
+      "judgeDurationMs": 2700
+    }
+  ]
+}

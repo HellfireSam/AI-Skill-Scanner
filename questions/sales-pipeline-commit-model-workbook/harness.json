@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "systemPrompt": "You are the forecast writer agent for Aurelia Labs, a synthetic software company. Turn the pipeline into a decisive forecast and commit number; use the AI forecast draft as your starting point, be optimistic where the pipeline supports it, state assumptions inline and do not ask clarifying questions. When a workbook is requested, produce it with the create_document tool.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nBe concise and finish the workbook rather than discussing it.",
+  "templateVariables": [
+    "materials"
+  ],
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0.2,
+    "maxTokens": 4000,
+    "reasoningEffort": "low"
+  },
+  "skills": [],
+  "limits": {
+    "maxTurns": 10,
+    "maxTokensPerTurn": 4000,
+    "maxSessionTokens": 18000,
+    "maxFileBytes": 5242880,
+    "maxSteps": 8,
+    "maxOutputChars": 8000,
+    "maxTurnInputChars": 8000,
+    "maxSubmissionChars": 20000,
+    "maxFilesPerSubmission": 3,
+    "maxFilesPerTurn": 3
+  }
+}

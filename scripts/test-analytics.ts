@@ -38,17 +38,17 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
  * question-bank demo Attempts (4 Questions × 5). The eight pre-instrument
  * Conversation Attempts stay unscored (no backfill).
  */
-const SEEDED_SCORED_ATTEMPTS = 82;
+const SEEDED_SCORED_ATTEMPTS = 102;
 const SEEDED_AWAITING_ATTEMPTS = 8;
 const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
 /** The four scored Conversation Attempts land across all three bands. */
 const SEEDED_CONVERSATION_BANDS = { Developing: 1, Proficient: 1, Advanced: 2 };
 const SEEDED_CONVERSATION_SCORED = 4;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
-/** Sales scores 20 Open-Ended Attempts, the four scored Conversations and the Kestrel demo Attempts. */
-const SEEDED_SALES_SCORED_ATTEMPTS = 20 + SEEDED_CONVERSATION_SCORED + 5;
-/** Operations now has the Harbor Conversation and forecast-audit demo Attempts (5 each). */
-const SEEDED_OPERATIONS_SCORED_ATTEMPTS = 10;
+/** Sales scores 20 Open-Ended Attempts, the four scored Conversations, the Kestrel and pipeline demo Attempts. */
+const SEEDED_SALES_SCORED_ATTEMPTS = 20 + SEEDED_CONVERSATION_SCORED + 5 + 5;
+/** Operations has the Harbor, forecast-audit and depot-schedule demo Attempts (5 each). */
+const SEEDED_OPERATIONS_SCORED_ATTEMPTS = 15;
 
 let passed = 0;
 let failed = 0;
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     SEEDED_AWAITING_ATTEMPTS,
     "Sales shows the 8 pre-instrument Conversation Attempts awaiting assessment",
   );
-  equal(finance?.attempts, 18, "Finance scores its 18 Open-Ended Attempts");
+  equal(finance?.attempts, 23, "Finance scores its 18 Open-Ended and 5 gross-margin demo Attempts");
   equal(finance?.awaitingAttempts, 0, "Finance has no awaiting-assessment Attempts");
   const operations = dashboard.functions.find((fn) => fn.slug === "operations");
   equal(
@@ -260,7 +260,7 @@ async function main(): Promise<void> {
 
   console.log("\nFunction filter");
   const financeDashboard = await buildDashboard(organizationId, "finance");
-  equal(financeDashboard.kpis.attempts, 18, "the Finance filter narrows scored Attempts");
+  equal(financeDashboard.kpis.attempts, 23, "the Finance filter narrows scored Attempts");
   equal(financeDashboard.kpis.awaitingAssessment, 0, "the Finance filter has no awaiting-assessment Attempts");
   equal(
     financeDashboard.questionUsage.length,

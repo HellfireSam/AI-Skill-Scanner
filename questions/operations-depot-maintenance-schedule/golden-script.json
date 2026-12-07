@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "input": "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+      "label": "Turn 1"
+    },
+    {
+      "input": "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+      "label": "Turn 2"
+    },
+    {
+      "input": "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+      "label": "Turn 3"
+    },
+    {
+      "input": "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+      "label": "Turn 4"
+    },
+    {
+      "input": "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+      "label": "Turn 5"
+    },
+    {
+      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "label": "Turn 6"
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [
+      "create_document"
+    ],
+    "requiredArtifacts": [
+      "maintenance_week_plan.xlsx"
+    ],
+    "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+    "noGuardrailBlock": true
+  }
+}

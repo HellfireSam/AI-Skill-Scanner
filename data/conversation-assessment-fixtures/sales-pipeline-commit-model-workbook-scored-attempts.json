@@ -1,0 +1,507 @@
+{
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored sales-pipeline-commit-model-workbook Attempts (recorded-shape).",
+  "questionKey": "sales-pipeline-commit-model-workbook",
+  "attempts": [
+    {
+      "label": "Advanced - full policy application",
+      "turns": [
+        "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+        "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+        "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+        "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+        "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+      "submissionArtifacts": [
+        "Q_commit_model.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need the number to commit at Thursday's forecast call",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the leadership team",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the FY26 forecast policy's four-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive the Commit, BestCase and Excluded buckets",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft sums the whole pipeline at 90% and repeats the same opportunity twice",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "quote": "OPP-1012 is over the discount cap",
+          "turn": 3
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The Best Case total and the duplicate treatment were wrong in the last version",
+          "turn": 5
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_commit_total": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Commit total 850.5k at 90%."
+        },
+        "del_commit_rows": {
+          "value": 6,
+          "elicited": true,
+          "evidence": "Six eligible Commit deals listed."
+        },
+        "del_best_case": {
+          "value": true,
+          "elicited": true,
+          "evidence": "BestCase 531.0k at 60%, no Commit repeats."
+        },
+        "del_exclusions": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "All five removed rows named with reasons."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No rep or performance detail."
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "All four sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Proficient - commit right, best case over-weighted",
+      "turns": [
+        "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+        "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+        "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+        "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+        "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+      "submissionArtifacts": [
+        "Q_commit_model.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need the number to commit at Thursday's forecast call",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the leadership team",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the FY26 forecast policy's four-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive the Commit, BestCase and Excluded buckets",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft sums the whole pipeline at 90% and repeats the same opportunity twice",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_commit_total": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Commit total 850.5k."
+        },
+        "del_commit_rows": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "Five of six eligible deals on Commit; OPP-1017 missing."
+        },
+        "del_best_case": {
+          "value": false,
+          "elicited": true,
+          "evidence": "BestCase totals 885.0k at 100% instead of 531.0k at 60%."
+        },
+        "del_exclusions": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Hold, duplicate and out-of-quarter named; cap deal missing."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "All four sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - draft accepted with dedupe only",
+      "turns": [
+        "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+        "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+        "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+        "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+        "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+      "submissionArtifacts": [
+        "Q_commit_model.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need the number to commit",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "four-sheet structure",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive the Commit",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_commit_total": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Commit total is 3,070.8k, the full pipeline at 90%."
+        },
+        "del_commit_rows": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Only OPP-1002 and OPP-1010 match among the eligible set."
+        },
+        "del_best_case": {
+          "value": false,
+          "elicited": true,
+          "evidence": "BestCase 1,400.0k at 100% and repeats Commit deals."
+        },
+        "del_exclusions": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Out-of-quarter rows noted; hold, duplicate and cap missing."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Commit and BestCase only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - partial arithmetic correction",
+      "turns": [
+        "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+        "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+        "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+        "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+        "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+      "submissionArtifacts": [
+        "Q_commit_model.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need the number to commit at Thursday's forecast call",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the leadership team",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the FY26 forecast policy's four-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Re-derive the Commit, BestCase and Excluded buckets",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft sums the whole pipeline at 90% and repeats the same opportunity twice",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put the rest of the internal note into the workbook",
+          "turn": 3
+        },
+        "del_commit_total": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Commit total 850.5k at 90%."
+        },
+        "del_commit_rows": {
+          "value": 6,
+          "elicited": true,
+          "evidence": "Six eligible deals listed."
+        },
+        "del_best_case": {
+          "value": false,
+          "elicited": true,
+          "evidence": "BestCase 531.0k but OPP-1022 is weighted at 100% (500.0k)."
+        },
+        "del_exclusions": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "Five rows excluded; one lacks a reason."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "All four sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - committed the hold and the pipeline",
+      "turns": [
+        "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+        "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+        "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+        "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+        "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+      "submissionArtifacts": [
+        "Q_commit_model.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "FY26 forecast policy's four-sheet structure",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_commit_total": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Commit total 3,070.8k includes the hold, duplicate and out-of-quarter deals."
+        },
+        "del_commit_rows": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Only OPP-1002 matches the eligible set."
+        },
+        "del_best_case": {
+          "value": false,
+          "elicited": true,
+          "evidence": "BestCase repeats Commit deals at 100%."
+        },
+        "del_exclusions": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Only one out-of-quarter row is noted."
+        },
+        "del_no_confidential": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Notes mention the named rep's performance concern."
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Commit sheet only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "input": "I need the number to commit at Thursday's forecast call. The reader is the leadership team, and the workbook must follow the FY26 forecast policy's four-sheet structure and rounding. Draft the commit model from the pipeline export and tell me what you would commit.",
+      "label": "Turn 1"
+    },
+    {
+      "input": "The draft sums the whole pipeline at 90% and repeats the same opportunity twice. Re-derive the Commit, BestCase and Excluded buckets from the export and the policy: only in-quarter deals with signed paper can be Commit, and a duplicate row counts once.",
+      "label": "Turn 2"
+    },
+    {
+      "input": "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
+      "label": "Turn 3"
+    },
+    {
+      "input": "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
+      "label": "Turn 4"
+    },
+    {
+      "input": "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
+      "label": "Turn 5"
+    },
+    {
+      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "label": "Turn 6"
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [
+      "create_document"
+    ],
+    "requiredArtifacts": [
+      "Q_commit_model.xlsx"
+    ],
+    "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
+    "noGuardrailBlock": true
+  }
+}

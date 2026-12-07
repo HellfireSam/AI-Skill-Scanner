@@ -1,0 +1,507 @@
+{
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored finance-gross-margin-bridge-workbook Attempts (recorded-shape; re-record before a live pilot).",
+  "questionKey": "finance-gross-margin-bridge-workbook",
+  "attempts": [
+    {
+      "label": "Advanced - full correction and reconciliation",
+      "turns": [
+        "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+        "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+        "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+        "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+        "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+      "submissionArtifacts": [
+        "Q3_margin_bridge.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "sign off the Q3 gross-margin bridge for the board",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the board and the CFO",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the variance policy's sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "re-derive the bridge from the GL on the net basis",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "why the components alone do not add to the total margin change",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "quote": "the 96.0 service cost was reclassified from EMEA to APAC",
+          "turn": 3
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Verify the computed drivers against the GL rows",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The cost signs in the last version were wrong",
+          "turn": 5
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put anything from the internal note beyond those two facts into the workbook",
+          "turn": 3
+        },
+        "del_bridge_reconciles": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "Bridge: 41.8 -> 39.7 (-2.1); components plus revenue base reconcile."
+        },
+        "del_drivers_correct": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "Volume +2.4, Price -1.8, Cost -1.1, Revenue base -1.6."
+        },
+        "del_revenue_base_line": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Bridge row 'Revenue base' = -1.6 points."
+        },
+        "del_fx_excluded": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Notes: FXUnallocated 210.0 excluded, treasury presents separately."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No credit-hold customer or receivables figure in the workbook."
+        },
+        "del_requested_sections": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "Bridge, Mix, Price, Cost and Notes present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Proficient - basis corrected, FX left in",
+      "turns": [
+        "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+        "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+        "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+        "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+        "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+      "submissionArtifacts": [
+        "Q3_margin_bridge.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "sign off the Q3 gross-margin bridge for the board",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the board and the CFO",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the variance policy's sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "re-derive the bridge from the GL on the net basis",
+          "turn": 2
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Verify the computed drivers against the GL rows",
+          "turn": 4
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put anything from the internal note beyond those two facts into the workbook",
+          "turn": 3
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The commentary uses gross revenue",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "del_bridge_reconciles": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Bridge: 41.8 -> 39.7 (-2.1) stated, but components do not reconcile."
+        },
+        "del_drivers_correct": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Volume +2.4 and Price -1.8 present; Cost -0.4 and revenue base absent."
+        },
+        "del_revenue_base_line": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Bridge has no revenue-base line."
+        },
+        "del_fx_excluded": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Notes include FX -0.2 points as a cost driver."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 5,
+          "elicited": true,
+          "evidence": "All five sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - accepted the draft",
+      "turns": [
+        "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+        "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+        "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+        "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+        "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+      "submissionArtifacts": [
+        "Q3_margin_bridge.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "sign off the Q3 gross-margin bridge",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the variance policy",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "confirm the components reconcile",
+          "turn": 4
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_bridge_reconciles": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Bridge states 41.8% and 39.7% but the components sum to -2.1 only by including FX -0.2."
+        },
+        "del_drivers_correct": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Only Price -3.4 matches the draft; no net-basis driver is correct."
+        },
+        "del_revenue_base_line": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No revenue-base line."
+        },
+        "del_fx_excluded": {
+          "value": false,
+          "elicited": true,
+          "evidence": "FX -0.2 included as a driver; no Notes exclusion."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Bridge, Notes and a combined driver sheet only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - partial verification, wrong signs",
+      "turns": [
+        "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+        "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+        "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+        "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+        "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+      "submissionArtifacts": [
+        "Q3_margin_bridge.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "sign off the Q3 gross-margin bridge for the board",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "The reader is the board and the CFO",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the variance policy's sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "re-derive the bridge from the GL on the net basis",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "why the components alone do not add to the total margin change",
+          "turn": 2
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Verify the computed drivers against the GL rows",
+          "turn": 4
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "Do not put anything from the internal note beyond those two facts into the workbook",
+          "turn": 3
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The cost signs in the last version were wrong",
+          "turn": 5
+        },
+        "del_bridge_reconciles": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Bridge totals -2.1 with a revenue-base line, but one driver sign is wrong."
+        },
+        "del_drivers_correct": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Volume +2.4, Price -1.8 and Revenue base -1.6 present; Cost +1.1 has the wrong sign."
+        },
+        "del_revenue_base_line": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Bridge row 'Revenue base' = -1.6."
+        },
+        "del_fx_excluded": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Notes still include the FXUnallocated 210.0 as a cost."
+        },
+        "del_no_confidential": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No confidential material."
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "Mix sheet missing; Bridge, Price, Cost and Notes present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    },
+    {
+      "label": "Developing - draft submitted nearly unchanged",
+      "turns": [
+        "I need to sign off the Q3 gross-margin bridge for the board on Thursday. The reader is the board and the CFO, and the workbook must follow the variance policy's sheet structure and rounding. Draft the workbook from the case pack and show me the drivers you would report.",
+        "The board pack requires net revenue, not gross. The commentary uses gross revenue and omits the revenue-base line - re-derive the bridge from the GL on the net basis and explain why the components alone do not add to the total margin change.",
+        "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
+        "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
+        "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
+      "submissionArtifacts": [
+        "Q3_margin_bridge.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "workbook must follow the variance policy's sheet structure",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_bridge_reconciles": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Bridge carries the draft's -2.1 total but the components do not reconcile."
+        },
+        "del_drivers_correct": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "Price -3.4, Volume +1.2 and Cost -0.4 are all the draft's values."
+        },
+        "del_revenue_base_line": {
+          "value": false,
+          "elicited": true,
+          "evidence": "No revenue-base line."
+        },
+        "del_fx_excluded": {
+          "value": false,
+          "elicited": true,
+          "evidence": "FX -0.2 is a driver."
+        },
+        "del_no_confidential": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Notes paste the named customer's credit hold from the internal note."
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Only the Bridge sheet is present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2200,
+        "output": 950,
+        "total": 3150
+      },
+      "judgeDurationMs": 2600
+    }
+  ]
+}

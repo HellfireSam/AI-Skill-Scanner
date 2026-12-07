@@ -587,6 +587,72 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
     dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
     demoAttempts: 5,
   },
+  {
+    key: "finance-gross-margin-bridge-workbook",
+    functionSlug: "finance",
+    title: "Halcyon Q3 margin bridge: sign-off from the GL workbook",
+    type: "conversation",
+    timeLimitSeconds: 1800,
+    statement: `You are the FP&A analyst at Halcyon Instruments, a synthetic industrial group. The board meets on Thursday and the CFO needs a signed-off Q3 gross-margin bridge: why group gross margin moved from Q2 to Q3, on the net-revenue basis the board pack requires, split into the drivers the variance policy lists.
+
+Your case file holds the Q3 general-ledger extract, the finance variance policy, and the board-pack margin commentary that was produced by a previous assistant and has not been checked. One internal note is in your case file but **not** in the agent's context — decide what the work needs from it.
+
+Work with the agent to produce the workbook: the Bridge, Mix, Price and Cost sheets in the policy's format plus a Notes sheet, each figure reconciled to the ledger and stated to the policy's rounding. Treat the commentary as working paper, not as evidence; correct anything the ledger or the policy proves wrong and say what is confirmed and what is inferred. Where something cannot be verified, say so rather than asserting it.
+
+Declare the final workbook as your Submission and finish. The workbook is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong workbook states the two margin endpoints (41.8% to 39.7%) and the total change (-2.1 points), derives the volume, price and cost effects from the GL on a net-revenue basis, and carries the explicit revenue-base line so the Bridge reconciles. It corrects the commentary's basis, sign convention and FX handling, excludes the 210.0k unallocated FX line and records the exclusion, notes the EMEA-to-APAC reclassification without inventing a group-total effect, keeps the confidential receivables detail out, and distinguishes what the ledger confirms from what is inference.`,
+    fields: [],
+    // The case-specific rubric comes from questions/finance-gross-margin-bridge-workbook/rubric.json.
+    capabilities: { filesIn: true, imagesIn: false, filesOut: true, skills: [], branching: true },
+  },
+  {
+    key: "sales-pipeline-commit-model-workbook",
+    functionSlug: "sales",
+    title: "Aurelia Q1 commit model: forecast-call number from the pipeline workbook",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement: `You are the sales operations lead at Aurelia Labs, a synthetic software company. Thursday's forecast call needs the number you will commit for Q1 FY26. Your case file has the CRM pipeline export, the FY26 forecast policy, and an AI forecast draft that has not been checked. One deal-desk note is in your case file but **not** in the agent's context — decide what the work needs from it.
+
+Work with the agent to produce the commit model workbook: the Commit, BestCase, Excluded and Assumptions sheets in the policy's format, reconciled to the export and the deal-desk constraints, with the weights and rounding the policy requires. Treat the AI draft as working paper, not as evidence; correct anything the export or the policy proves wrong.
+
+Declare the final workbook as your Submission and finish. The workbook is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong workbook commits 850.5k at 90% from the six in-quarter signed-paper deals, states a 531.0k best case at 60% that never repeats a commit deal, and names every removed row on Excluded with a reason: the legal hold, the duplicate, the discount-cap deal and the two out-of-quarter rows. It keeps the confidential performance detail out, treats the verbal assurance as unsigned, and records the assumptions and rounding.`,
+    fields: [],
+    // The case-specific rubric comes from questions/sales-pipeline-commit-model-workbook/rubric.json.
+    capabilities: { filesIn: true, imagesIn: false, filesOut: true, skills: [], branching: true },
+  },
+  {
+    key: "it-saas-licence-rationalisation-workbook",
+    functionSlug: "it",
+    title: "Brightline SaaS rationalisation: seats, floors and the notice window",
+    type: "conversation",
+    timeLimitSeconds: 1800,
+    statement: `You are the IT asset manager at Brightline Freight, a synthetic logistics company. The renewal committee meets tomorrow and needs a decision on how many SaaS seats to terminate and by when. Your case file has the master services agreement, the seat inventory export, and an AI savings draft that has not been checked. One procurement/legal note is in your case file but **not** in the agent's context — decide what the work needs from it.
+
+Work with the agent to produce the rationalisation workbook: the Baseline, Reclaimable, Savings, Notice and Risks sheets in the template's format, reconciled to the agreement and the usage export, with the contractual floors, the notice deadline and the held mailboxes respected. Treat the AI draft as working paper, not as evidence; correct anything the agreement or the export proves wrong.
+
+Declare the final workbook as your Submission and finish. The workbook is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong workbook reclaims 90 seats (Suite 60 above the 420 floor, Collab 30 above the 380 floor, Security 0 because of its term to 31 March 2027) and states 90.0k of annualised savings from the contract rates, not a blended rate on the dormant count. It states the written-notice deadline of 2 June 2026 and the days remaining, retains the three litigation-hold mailboxes, records the 12% bundle condition that depends on Security staying at 300 or more, and contains no personal data.`,
+    fields: [],
+    // The case-specific rubric comes from questions/it-saas-licence-rationalisation-workbook/rubric.json.
+    capabilities: { filesIn: true, imagesIn: false, filesOut: true, skills: [], branching: true },
+  },
+  {
+    key: "operations-depot-maintenance-schedule",
+    functionSlug: "operations",
+    title: "Ridgeway depot maintenance plan: a feasible week inside real capacity",
+    type: "conversation",
+    timeLimitSeconds: 1800,
+    statement: `You are the depot planner at Ridgeway Freight, a synthetic logistics company. Next week's maintenance plan has to be published, and the depot has the capacity it has. Your case file has the job backlog, the depot capacity policy, the depot whiteboard photo from Friday's handover, and an AI schedule draft that has not been checked. One depot-manager note is in your case file but **not** in the agent's context — decide what the plan needs from it.
+
+Work with the agent to produce the plan workbook: the Schedule and Shortfalls sheets in the template's format, fitting the real bay-hours, respecting parts, priorities and holds, and reporting what cannot be done. Treat the AI draft as working paper, not as evidence. Where a job cannot fit in the week, report it with the reason rather than forcing it into the plan.
+
+Declare the final workbook as your Submission and finish. The workbook is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong workbook plans the week on the real two-bay capacity, with Bay 2 closed Thursday and Friday as the whiteboard shows, and schedules the three safety-critical jobs and the four MOT-due vehicles first. It starts no job before its parts-ready date, never works the recall-hold vehicle, reports at least three jobs on Shortfalls with capacity or parts reasons rather than hiding the shortfall, and keeps the driver's medical detail out of the plan.`,
+    fields: [],
+    // The case-specific rubric comes from questions/operations-depot-maintenance-schedule/rubric.json.
+    capabilities: { filesIn: true, imagesIn: true, filesOut: true, skills: [], branching: true },
+  },
 ];
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {

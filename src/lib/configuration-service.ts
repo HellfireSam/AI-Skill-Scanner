@@ -107,14 +107,28 @@ function assertEgressModelDeclared(configuration: QuestionConfigurationDocument 
  * text is preserved exactly so a migrated Question renders (and replays) the same
  * `{{materials}}` value.
  */
-function conversationMaterials(materials: string, material: DeveloperMaterial): MaterialItem[] {
+function conversationMaterials(
+  materials: string,
+  material: DeveloperMaterial,
+  materialAssetIds: ReadonlyMap<string, number>,
+): MaterialItem[] {
   // The Admin-authored shell (workbench) wins; then the seed manifest's ordered
   // Material Items with their Disclosure (ADR-0028); then the legacy single text.
   if (materials.trim() !== "" || !material.manifest.materials) {
     const text = materials.trim() !== "" ? materials : (material.manifest.testCases[0]?.input ?? "");
     return materialItemsFromLegacyText(text, "material-1");
   }
-  return materialItemsFromDeveloperItems(material.manifest.materials);
+  return materialItemsFromDeveloperItems(material.manifest.materials, materialAssetIds);
+}
+
+export interface ConfigurationFromMaterialOptions {
+  /**
+   * Question Asset ids for binary Material files, by Material Item id. Binary
+   * files are uploaded after the Question row exists (an Asset is Question-scoped),
+   * so the seed resolves them and passes the mapping in. A binary item without an
+   * id is refused rather than silently dropped from the configuration.
+   */
+  materialAssetIds?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -127,8 +141,10 @@ function conversationMaterials(materials: string, material: DeveloperMaterial): 
 export function configurationFromDeveloperMaterial(
   question: { type: QuestionRecord["type"]; materials: string },
   material: DeveloperMaterial,
+  options: ConfigurationFromMaterialOptions = {},
 ): QuestionConfigurationDocument {
   const type = question.type;
+  const materialAssetIds = options.materialAssetIds ?? new Map<string, number>();
   if (type !== "conversation" && (material.manifest.materials?.length ?? 0) > 0) {
     throw new Error(
       `Question ${material.manifest.key} declares Conversation Material Items but its type is ${type}.`,
@@ -142,6 +158,14 @@ export function configurationFromDeveloperMaterial(
             ...(turn.label ? { label: turn.label } : {}),
           })),
           submission: material.goldenScript.expectations.submission ?? "",
+          // Only present when declared, so existing migrated Questions keep their
+          // exact configuration/material hashes and recorded certificates.
+          ...(material.goldenScript.expectations.requiredToolCalls.length > 0
+            ? { requiredToolCalls: [...material.goldenScript.expectations.requiredToolCalls] }
+            : {}),
+          ...(material.goldenScript.expectations.requiredArtifacts.length > 0
+            ? { requiredArtifacts: [...material.goldenScript.expectations.requiredArtifacts] }
+            : {}),
         }
       : null;
   return {
@@ -157,7 +181,7 @@ export function configurationFromDeveloperMaterial(
     screening: { ...material.screening },
     // The egress relevance policy is opt-in (#54); a migrated Question starts off.
     egress: { ...DEFAULT_EGRESS_POLICY },
-    materials: type === "conversation" ? conversationMaterials(question.materials, material) : [],
+    materials: type === "conversation" ? conversationMaterials(question.materials, material, materialAssetIds) : [],
     testCases:
       type === "open_ended"
         ? material.manifest.testCases.map((testCase, index) => ({

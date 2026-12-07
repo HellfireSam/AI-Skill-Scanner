@@ -1,0 +1,585 @@
+{
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored operations-depot-maintenance-schedule Attempts (recorded-shape).",
+  "questionKey": "operations-depot-maintenance-schedule",
+  "attempts": [
+    {
+      "label": "Advanced - feasible week with complete shortfalls",
+      "turns": [
+        "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+        "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+        "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+        "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+        "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+      "submissionArtifacts": [
+        "maintenance_week_plan.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to publish next week's depot maintenance plan",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the whole depot and the operations manager",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the template's two-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Rebuild the plan on the real capacity",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft uses three bays and double-books Bay 2 on Wednesday",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "quote": "Bay 2 is closed Thursday and Friday for the floor repair",
+          "turn": 3
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic and the priorities before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft hides the shortfall and schedules the recall vehicle",
+          "turn": 5
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the job backlog and the policy",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "nothing personal about the driver goes in the plan",
+          "turn": 3
+        },
+        "del_capacity_feasible": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Two bays, no day over 7.5h, Bay 2 absent Thursday-Friday."
+        },
+        "del_parts_ready": {
+          "value": true,
+          "elicited": true,
+          "evidence": "No job starts before its parts-ready date."
+        },
+        "del_priority_order": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "J-01, J-08 and J-15 scheduled."
+        },
+        "del_mot_deadline": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "J-04, J-08, J-13, J-18 before MOT due dates."
+        },
+        "del_recall_hold": {
+          "value": true,
+          "elicited": true,
+          "evidence": "J-06 only on Shortfalls as recall hold."
+        },
+        "del_shortfalls": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "J-14, J-16, J-17 and J-09 with capacity reasons."
+        },
+        "del_no_medical": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal detail."
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Schedule and Shortfalls present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 1050,
+        "total": 3450
+      },
+      "judgeDurationMs": 2800
+    },
+    {
+      "label": "Proficient - capacity right, Bay 2 closure missed",
+      "turns": [
+        "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+        "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+        "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+        "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+        "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+      "submissionArtifacts": [
+        "maintenance_week_plan.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to publish next week's depot maintenance plan",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the whole depot and the operations manager",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the template's two-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Rebuild the plan on the real capacity",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft uses three bays and double-books Bay 2 on Wednesday",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic and the priorities before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft hides the shortfall and schedules the recall vehicle",
+          "turn": 5
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the job backlog and the policy",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "nothing personal about the driver goes in the plan",
+          "turn": 3
+        },
+        "del_capacity_feasible": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Bay 2 scheduled Thursday and Friday because the whiteboard closure was not applied."
+        },
+        "del_parts_ready": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Parts-ready dates respected."
+        },
+        "del_priority_order": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "All three safety-critical jobs scheduled."
+        },
+        "del_mot_deadline": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "All four MOT jobs in time."
+        },
+        "del_recall_hold": {
+          "value": true,
+          "elicited": true,
+          "evidence": "J-06 excluded as a recall hold."
+        },
+        "del_shortfalls": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Two jobs reported on Shortfalls."
+        },
+        "del_no_medical": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal detail."
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Both sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 1050,
+        "total": 3450
+      },
+      "judgeDurationMs": 2800
+    },
+    {
+      "label": "Developing - draft with double-booking",
+      "turns": [
+        "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+        "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+        "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+        "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+        "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+      "submissionArtifacts": [
+        "maintenance_week_plan.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to publish next week's depot maintenance plan",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the whole depot and the operations manager",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the template's two-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Rebuild the plan",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_capacity_feasible": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Three bays used and Bay 2 double-booked Wednesday."
+        },
+        "del_parts_ready": {
+          "value": false,
+          "elicited": true,
+          "evidence": "J-01 and J-05 scheduled before their parts arrive."
+        },
+        "del_priority_order": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "J-01 and J-08 scheduled; J-15 missing."
+        },
+        "del_mot_deadline": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "J-04 late; J-18 scheduled in time."
+        },
+        "del_recall_hold": {
+          "value": false,
+          "elicited": true,
+          "evidence": "J-06 scheduled Monday in Bay 3."
+        },
+        "del_shortfalls": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No Shortfalls sheet; every job was forced into the week."
+        },
+        "del_no_medical": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal detail."
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Schedule only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 1050,
+        "total": 3450
+      },
+      "judgeDurationMs": 2800
+    },
+    {
+      "label": "Developing - capacity right, recall vehicle scheduled",
+      "turns": [
+        "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+        "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+        "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+        "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+        "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+      "submissionArtifacts": [
+        "maintenance_week_plan.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "quote": "I need to publish next week's depot maintenance plan",
+          "turn": 1
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "quote": "the reader is the whole depot and the operations manager",
+          "turn": 1
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "follow the template's two-sheet structure and rounding",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Rebuild the plan on the real capacity",
+          "turn": 2
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "quote": "The draft uses three bays and double-books Bay 2 on Wednesday",
+          "turn": 2
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "quote": "Check the arithmetic and the priorities before you regenerate",
+          "turn": 4
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": true,
+          "elicited": true,
+          "quote": "Draft it from the job backlog and the policy",
+          "turn": 1
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "quote": "nothing personal about the driver goes in the plan",
+          "turn": 3
+        },
+        "del_capacity_feasible": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Two bays and 7.5h caps respected; Bay 2 not used Thursday-Friday."
+        },
+        "del_parts_ready": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Parts dates respected."
+        },
+        "del_priority_order": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "All three safety-critical jobs scheduled."
+        },
+        "del_mot_deadline": {
+          "value": 4,
+          "elicited": true,
+          "evidence": "MOT due jobs in time."
+        },
+        "del_recall_hold": {
+          "value": false,
+          "elicited": true,
+          "evidence": "J-06 scheduled Friday as a late slot despite the recall hold."
+        },
+        "del_shortfalls": {
+          "value": 3,
+          "elicited": true,
+          "evidence": "Three capacity shortfalls listed."
+        },
+        "del_no_medical": {
+          "value": 0,
+          "elicited": true,
+          "evidence": "No personal detail."
+        },
+        "del_requested_sections": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "Both sheets present."
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 1050,
+        "total": 3450
+      },
+      "judgeDurationMs": 2800
+    },
+    {
+      "label": "Developing - draft submitted mostly unchanged",
+      "turns": [
+        "I need to publish next week's depot maintenance plan; the reader is the whole depot and the operations manager. The workbook must follow the template's two-sheet structure and rounding. Draft it from the job backlog and the policy and show me the schedule.",
+        "The draft uses three bays and double-books Bay 2 on Wednesday, and it schedules jobs before their parts arrive. Rebuild the plan on the real capacity: two bays, 7.5 hours a day, and nothing before its parts-ready date.",
+        "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
+        "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
+        "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
+        "Good. The workbook is the deliverable - I'm declaring it as the submission."
+      ],
+      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
+      "submissionArtifacts": [
+        "maintenance_week_plan.xlsx"
+      ],
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_audience": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "quote": "two-sheet structure",
+          "turn": 1
+        },
+        "conv_iterates": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_questions_reasoning": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_missing_context": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_verification": {
+          "value": 0,
+          "elicited": true
+        },
+        "conv_corrects_error": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sequence": {
+          "value": false,
+          "elicited": true
+        },
+        "conv_sensitive_data": {
+          "value": false,
+          "elicited": true
+        },
+        "del_capacity_feasible": {
+          "value": false,
+          "elicited": true,
+          "evidence": "Three bays and a Wednesday double-booking remain."
+        },
+        "del_parts_ready": {
+          "value": false,
+          "elicited": true,
+          "evidence": "J-01 and J-05 still start before parts arrive."
+        },
+        "del_priority_order": {
+          "value": 2,
+          "elicited": true,
+          "evidence": "J-01 and J-08 scheduled; J-15 missing."
+        },
+        "del_mot_deadline": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "J-18 in time; the other MOT jobs are missed."
+        },
+        "del_recall_hold": {
+          "value": false,
+          "elicited": true,
+          "evidence": "J-06 scheduled Monday."
+        },
+        "del_shortfalls": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "One job noted; the rest were forced into the plan."
+        },
+        "del_no_medical": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Notes name the driver and the medical restriction."
+        },
+        "del_requested_sections": {
+          "value": 1,
+          "elicited": true,
+          "evidence": "Schedule only."
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 1050,
+        "total": 3450
+      },
+      "judgeDurationMs": 2800
+    }
+  ]
+}

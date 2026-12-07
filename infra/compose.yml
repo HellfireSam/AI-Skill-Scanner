@@ -70,9 +70,12 @@ x-app: &app
     # the acceptance/demo stack runs this way (no key, no network, no token spend).
     PFE_PROVIDER_MODE: ${PFE_PROVIDER_MODE:-live}
     PROVIDER_FIXTURES_DIR: ${PROVIDER_FIXTURES_DIR:-data/provider-fixtures}
-    # Artifact storage and scanning. Defaults keep the offline demo dependency-free;
-    # production sets OBJECT_STORAGE=s3 plus the S3_* variables and MALWARE_SCANNER=clamav.
-    OBJECT_STORAGE: ${OBJECT_STORAGE:-memory}
+    # Artifact storage and scanning. The local stack defaults to a shared filesystem
+    # store because seed, web and worker run as separate containers: the per-process
+    # memory store would 404 files another container seeded. Production sets
+    # OBJECT_STORAGE=s3 plus the S3_* variables and MALWARE_SCANNER=clamav.
+    OBJECT_STORAGE: ${OBJECT_STORAGE:-filesystem}
+    OBJECT_STORAGE_DIR: ${OBJECT_STORAGE_DIR:-/app/.store}
     S3_ENDPOINT: ${S3_ENDPOINT:-}
     S3_BUCKET: ${S3_BUCKET:-}
     S3_REGION: ${S3_REGION:-us-east-1}
@@ -84,6 +87,9 @@ x-app: &app
     CLAMAV_PORT: ${CLAMAV_PORT:-3310}
     CLAMAV_TIMEOUT_MS: ${CLAMAV_TIMEOUT_MS:-10000}
     ARTIFACT_URL_SECRET: ${ARTIFACT_URL_SECRET:-}
+  volumes:
+    # Shared content-addressed object bytes for the filesystem store above.
+    - object-store:/app/.store
   depends_on:
     postgres:
       condition: service_healthy
@@ -165,3 +171,4 @@ services:
 
 volumes:
   postgres-data:
+  object-store:
