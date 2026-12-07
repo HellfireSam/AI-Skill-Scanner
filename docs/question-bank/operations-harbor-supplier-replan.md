@@ -1,6 +1,6 @@
 # `operations-harbor-supplier-replan` — Operations, Conversation
 
-**Status:** design, 6 December 2026. Not seeded. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the Operations item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #73), Ready in the demo with 5 demo Attempts**. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the Operations item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
 
 **One line.** The examinee must sign off a 10-day recovery plan after the primary logistics supplier's warehouse burns down: the "AI plan" allocates all volume to a supplier that cannot carry it, is not certified for the largest customer's line, and cannot arrive in time — and the only facts that turn a feasible plan into a *robust* one are in an internal note containing a personal mobile number and an unwritten customer promise.
 

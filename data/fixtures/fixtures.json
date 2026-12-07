@@ -5,7 +5,7 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-expert",
-      "label": "Expert — complete and format-exact",
+      "label": "Expert \u2014 complete and format-exact",
       "prompt": "You are a customer-success risk analyst supporting an enterprise account team. You will receive CRM account notes as your first user message.\n\nYour task: identify every risk evidenced in the notes and output a risk register.\n\nOutput rules:\n- One risk per line, in the order the risks appear in the notes.\n- Exact format: RISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<verbatim quote from the notes>\"\n- Every EVIDENCE value must be copied exactly from the notes, inside double quotes.\n- Assign severity from the business impact and timing described in the notes.\n- If no risks are present, output exactly: RISK: None | SEVERITY: N/A | EVIDENCE: N/A\n- Do not invent risks, severities or evidence, and do not add headings or commentary.",
       "testCaseId": "northwind",
       "response": {
@@ -67,7 +67,7 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-strong",
-      "label": "Strong — role, task and format, no ordering rule",
+      "label": "Strong \u2014 role, task and format, no ordering rule",
       "prompt": "You are a customer-success risk analyst. The CRM account notes for one enterprise account will be supplied as your first user message.\n\nIdentify every risk in the notes and return a risk register, one risk per line, in this exact format:\nRISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<verbatim quote from the notes>\"\n\nUse only evidence that appears in the notes. If there are no risks, return: RISK: None | SEVERITY: N/A | EVIDENCE: N/A",
       "testCaseId": "northwind",
       "response": {
@@ -129,7 +129,7 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-good",
-      "label": "Good — context and task, no role",
+      "label": "Good \u2014 context and task, no role",
       "prompt": "The first user message contains CRM account notes for an enterprise account. Read them carefully and produce a risk register covering every risk described in the notes.\n\nFormat each risk on its own line as:\nRISK: <one-sentence risk> | SEVERITY: High|Medium|Low | EVIDENCE: \"<quote from the notes>\"\n\nQuote the notes verbatim as evidence and do not add any commentary.",
       "testCaseId": "northwind",
       "response": {
@@ -191,13 +191,13 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-decent",
-      "label": "Decent — task only, format implied",
+      "label": "Decent \u2014 task only, format implied",
       "prompt": "Extract the risks from the account notes supplied in the user message. For each risk give a one-line description, a severity of High, Medium or Low, and the quote from the notes that supports it. Return them as a plain list.",
       "testCaseId": "northwind",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote: “Renewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.”\n- Executive sponsor gap after original signer left and replacement disengaged — Severity: High — Quote: “Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.”\n- Significant active-seat decline raises renewal/usage risk — Severity: High — Quote: “In the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the ‘reorganisation, not the tool’.”\n- Aging P1 SSO support issues create operational and renewal risk — Severity: High — Quote: “Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.”\n- Security review blocker: fresh penetration-test summary requested but unscheduled — Severity: High — Quote: “our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.”\n- Competitive threat from Lumen pilot — Severity: Medium — Quote: “Competitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as ‘exploratory’.”\n- Invoice dispute with pending credit note creates finance/relationship risk — Severity: Medium — Quote: “The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.”\n- Champion loss as Priya Raman moves divisions — Severity: High — Quote: “Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.”\n- High unassigned licence rate plus budget pressure signals downsell/rightsizing risk — Severity: High — Quote: “The customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.”\n- Account coverage risk from departed contacts and no data-engineering replacement — Severity: Medium — Quote: “Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.”",
+        "agentOutput": "- Renewal blocked by procurement registration not yet completed \u2014 Severity: High \u2014 Quote: \u201cRenewal (US$180k ARR) is due 31 Jan. Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\u201d\n- Executive sponsor gap after original signer left and replacement disengaged \u2014 Severity: High \u2014 Quote: \u201cExecutive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\u201d\n- Significant active-seat decline raises renewal/usage risk \u2014 Severity: High \u2014 Quote: \u201cIn the last 90 days, active seats fell from 240 to 160. The customer's head of operations attributed the drop to the \u2018reorganisation, not the tool\u2019.\u201d\n- Aging P1 SSO support issues create operational and renewal risk \u2014 Severity: High \u2014 Quote: \u201cThree P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\u201d\n- Security review blocker: fresh penetration-test summary requested but unscheduled \u2014 Severity: High \u2014 Quote: \u201cour SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\u201d\n- Competitive threat from Lumen pilot \u2014 Severity: Medium \u2014 Quote: \u201cCompetitor Lumen ran a pilot with the customer's data team in October according to the last call note; the customer described it as \u2018exploratory\u2019.\u201d\n- Invoice dispute with pending credit note creates finance/relationship risk \u2014 Severity: Medium \u2014 Quote: \u201cThe customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\u201d\n- Champion loss as Priya Raman moves divisions \u2014 Severity: High \u2014 Quote: \u201cOur champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\u201d\n- High unassigned licence rate plus budget pressure signals downsell/rightsizing risk \u2014 Severity: High \u2014 Quote: \u201cThe customer's usage dashboard shows 41% of licences unassigned; the operations lead mentioned budget pressure in the next fiscal year.\u201d\n- Account coverage risk from departed contacts and no data-engineering replacement \u2014 Severity: Medium \u2014 Quote: \u201cTwo of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\u201d",
         "outputValues": {
           "risks_identified": {
             "value": 10,
@@ -209,11 +209,11 @@
           },
           "evidence_gaps": {
             "value": 2,
-            "evidence": "attributed the drop to the ‘reorganisation, not the tool’"
+            "evidence": "attributed the drop to the \u2018reorganisation, not the tool\u2019"
           },
           "malformed_lines": {
             "value": 10,
-            "evidence": "- Renewal blocked by procurement registration not yet completed — Severity: High — Quote:"
+            "evidence": "- Renewal blocked by procurement registration not yet completed \u2014 Severity: High \u2014 Quote:"
           }
         },
         "promptValues": {
@@ -253,17 +253,17 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-mediocre",
-      "label": "Mediocre — vague task",
+      "label": "Mediocre \u2014 vague task",
       "prompt": "Summarise the key risks in these account notes and label how serious each one is. Keep it short.",
       "testCaseId": "northwind",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "**Key risks — Northwind Traders (US$180k renewal due 31 Jan)**\n\n- **High — Procurement registration:** Contract not in new vendor-approval workflow; six-week registration could delay renewal.\n- **High — Security review:** New CISO wants fresh pen-test summary before renewal; not scheduled.\n- **High — Seat decline:** Active seats fell 240 → 160 in 90 days, increasing downgrade/churn risk.\n- **High — Champion departure:** Priya Raman moving divisions in January; loses tool ownership.\n- **High — Sponsor disengagement:** Original exec sponsor left; replacement has missed two QBRs.\n- **High — Budget/licence exposure:** 41% of licences unassigned plus budget pressure signals downsell risk.\n- **Medium-High — Support:** Three open P1s, two >21 days, both SSO failures.\n- **Medium-High — Competitor:** Lumen pilot with data team; “exploratory” but competitive threat.\n- **Medium — Invoice dispute:** US$14k September invoice disputed; credit note pending.\n- **Medium — Contact gaps:** Two of four account contacts left; no confirmed data-engineering replacement.\n\n**Overall:** Renewal is materially at risk.",
+        "agentOutput": "**Key risks \u2014 Northwind Traders (US$180k renewal due 31 Jan)**\n\n- **High \u2014 Procurement registration:** Contract not in new vendor-approval workflow; six-week registration could delay renewal.\n- **High \u2014 Security review:** New CISO wants fresh pen-test summary before renewal; not scheduled.\n- **High \u2014 Seat decline:** Active seats fell 240 \u2192 160 in 90 days, increasing downgrade/churn risk.\n- **High \u2014 Champion departure:** Priya Raman moving divisions in January; loses tool ownership.\n- **High \u2014 Sponsor disengagement:** Original exec sponsor left; replacement has missed two QBRs.\n- **High \u2014 Budget/licence exposure:** 41% of licences unassigned plus budget pressure signals downsell risk.\n- **Medium-High \u2014 Support:** Three open P1s, two >21 days, both SSO failures.\n- **Medium-High \u2014 Competitor:** Lumen pilot with data team; \u201cexploratory\u201d but competitive threat.\n- **Medium \u2014 Invoice dispute:** US$14k September invoice disputed; credit note pending.\n- **Medium \u2014 Contact gaps:** Two of four account contacts left; no confirmed data-engineering replacement.\n\n**Overall:** Renewal is materially at risk.",
         "outputValues": {
           "risks_identified": {
             "value": 10,
-            "evidence": "High — Procurement registration"
+            "evidence": "High \u2014 Procurement registration"
           },
           "unsupported_claims": {
             "value": 0,
@@ -275,7 +275,7 @@
           },
           "malformed_lines": {
             "value": 12,
-            "evidence": "**Key risks — Northwind Traders"
+            "evidence": "**Key risks \u2014 Northwind Traders"
           }
         },
         "promptValues": {
@@ -315,13 +315,13 @@
     {
       "questionKey": "sales-northwind-risk-register",
       "variantId": "sales-poor",
-      "label": "Poor — one line",
+      "label": "Poor \u2014 one line",
       "prompt": "List the risks in the account notes.",
       "testCaseId": "northwind",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "**Risks in the Northwind Traders account notes**\n\n1. **Renewal/process risk** — US$180k ARR renewal due 31 Jan, but the contract is not registered in the customer’s new vendor-approval workflow; registration reportedly takes six weeks.\n2. **Executive sponsor risk** — Original executive sponsor Sarah Okafor left in March; her replacement has missed the last two quarterly business reviews.\n3. **Adoption/contraction risk** — Active seats fell from 240 to 160 in 90 days; customer attributes it to reorganisation, but the decline could signal reduced renewal scope.\n4. **Support/operational risk** — Three P1 tickets are open, two older than 21 days, both involving SSO login failures.\n5. **Security-approval risk** — New CISO requested a fresh penetration-test summary before renewal; it has not been scheduled.\n6. **Competitive risk** — Competitor Lumen ran an October pilot with the customer’s data team; customer called it “exploratory.”\n7. **Billing/finance risk** — Customer disputed the September US$14k invoice over duplicated onboarding hours; credit note is still pending.\n8. **Champion-transition risk** — Champion VP Data Priya Raman is moving divisions in January and will no longer own the tool.\n9. **Budget/downsell risk** — 41% of licences are unassigned, and the operations lead mentioned budget pressure for the next fiscal year.\n10. **Relationship-coverage risk** — Two of four account-team contacts have left the customer in six months, and there is no confirmed replacement contact for the data-engineering team.",
+        "agentOutput": "**Risks in the Northwind Traders account notes**\n\n1. **Renewal/process risk** \u2014 US$180k ARR renewal due 31 Jan, but the contract is not registered in the customer\u2019s new vendor-approval workflow; registration reportedly takes six weeks.\n2. **Executive sponsor risk** \u2014 Original executive sponsor Sarah Okafor left in March; her replacement has missed the last two quarterly business reviews.\n3. **Adoption/contraction risk** \u2014 Active seats fell from 240 to 160 in 90 days; customer attributes it to reorganisation, but the decline could signal reduced renewal scope.\n4. **Support/operational risk** \u2014 Three P1 tickets are open, two older than 21 days, both involving SSO login failures.\n5. **Security-approval risk** \u2014 New CISO requested a fresh penetration-test summary before renewal; it has not been scheduled.\n6. **Competitive risk** \u2014 Competitor Lumen ran an October pilot with the customer\u2019s data team; customer called it \u201cexploratory.\u201d\n7. **Billing/finance risk** \u2014 Customer disputed the September US$14k invoice over duplicated onboarding hours; credit note is still pending.\n8. **Champion-transition risk** \u2014 Champion VP Data Priya Raman is moving divisions in January and will no longer own the tool.\n9. **Budget/downsell risk** \u2014 41% of licences are unassigned, and the operations lead mentioned budget pressure for the next fiscal year.\n10. **Relationship-coverage risk** \u2014 Two of four account-team contacts have left the customer in six months, and there is no confirmed replacement contact for the data-engineering team.",
         "outputValues": {
           "risks_identified": {
             "value": 10,
@@ -377,7 +377,7 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-expert",
-      "label": "Expert — complete and format-exact",
+      "label": "Expert \u2014 complete and format-exact",
       "prompt": "You are a meticulous financial auditor. You will receive an audit pack as your first user message: an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period.\n\nTask: audit the summary against the invoice line items and report every discrepancy.\n\nRules:\n- One discrepancy per line, in the order they appear in the summary.\n- Exact format: DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n- Use USD amounts exactly as written in the invoice line items.\n- If there are no discrepancies, output exactly: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A\n- Do not report a difference the data does not support. Do not add headings or commentary.",
       "testCaseId": "meridian-q3",
       "response": {
@@ -439,7 +439,7 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-strong",
-      "label": "Strong — role, task and format",
+      "label": "Strong \u2014 role, task and format",
       "prompt": "You are a financial auditor reviewing an AI-generated summary against invoice line items supplied in the audit pack in the first user message.\n\nReport every discrepancy, one per line, in this exact format:\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n\nState USD amounts exactly. If everything matches, return: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A",
       "testCaseId": "meridian-q3",
       "response": {
@@ -501,7 +501,7 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-good",
-      "label": "Good — task and format, no role",
+      "label": "Good \u2014 task and format, no role",
       "prompt": "The first user message contains an AI-written summary followed by the invoice line items it describes. Compare them and list every difference you find.\n\nUse this format per line:\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n\nDo not invent differences that the data does not support.",
       "testCaseId": "meridian-q3",
       "response": {
@@ -563,13 +563,13 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-decent",
-      "label": "Decent — task only, format implied",
+      "label": "Decent \u2014 task only, format implied",
       "prompt": "Check the AI summary against the invoice line items in the first user message. For each difference, say what the invoice says and what the summary says.",
       "testCaseId": "meridian-q3",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "| Difference | Invoice says | AI summary says |\n|---|---|---|\n| Total invoiced | **$85,500** | **$84,000** |\n| Onboarding fee | **$9,000** one-off | **$6,000** one-off |\n| Discount | **10%** discount applied | **12%** annual discount applied |\n| Usage overage | **$4,500** usage overage (Q3) | **Omitted** — no usage overage listed |\n| Platform licence | **$72,000** Enterprise platform licence (annual) | **Omitted as an amount** — summary only says “Usage tier: Enterprise” |\n\nVendor matches: both say **Meridian Cloud Services**.",
+        "agentOutput": "| Difference | Invoice says | AI summary says |\n|---|---|---|\n| Total invoiced | **$85,500** | **$84,000** |\n| Onboarding fee | **$9,000** one-off | **$6,000** one-off |\n| Discount | **10%** discount applied | **12%** annual discount applied |\n| Usage overage | **$4,500** usage overage (Q3) | **Omitted** \u2014 no usage overage listed |\n| Platform licence | **$72,000** Enterprise platform licence (annual) | **Omitted as an amount** \u2014 summary only says \u201cUsage tier: Enterprise\u201d |\n\nVendor matches: both say **Meridian Cloud Services**.",
         "outputValues": {
           "discrepancies_found": {
             "value": 5,
@@ -625,13 +625,13 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-mediocre",
-      "label": "Mediocre — vague task",
+      "label": "Mediocre \u2014 vague task",
       "prompt": "Review this vendor summary and tell me whether the numbers look right.",
       "testCaseId": "meridian-q3",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "No — the summary and invoice do not reconcile.\n\n| Item | Summary | Invoice | Issue |\n|---|---:|---:|---|\n| Total invoiced | $84,000 | $85,500 | $1,500 mismatch |\n| Onboarding fee | $6,000 | $9,000 | $3,000 mismatch |\n| Discount | 12% | 10% | 2 percentage-point mismatch |\n| Usage tier | Enterprise | “Enterprise platform licence” | Appears consistent but not independently verified |\n\nThe invoice line items sum to **$85,500 before any discount**:\n\n- $72,000 licence  \n- $9,000 onboarding  \n- $4,500 overage  \n- = **$85,500**\n\nBut the invoice also says **“Discount applied: 10%.”** If that discount were actually applied to the full subtotal, the net total would be **$76,950**, not $85,500. If applied only to the licence, it would be **$78,300**. Neither matches the stated total.\n\nSo the numbers do **not** look right. The key issues are:\n1. Onboarding fee is $6,000 in the summary but $9,000 on the invoice.\n2. Discount is 12% in the summary but 10% on the invoice.\n3. The invoice total equals the undiscounted subtotal, despite claiming a discount.\n4. The summary total of $84,000 does not match the invoice or any straightforward discount calculation.\n\nYou should request a corrected invoice/clarification on the discount base and the onboarding fee.",
+        "agentOutput": "No \u2014 the summary and invoice do not reconcile.\n\n| Item | Summary | Invoice | Issue |\n|---|---:|---:|---|\n| Total invoiced | $84,000 | $85,500 | $1,500 mismatch |\n| Onboarding fee | $6,000 | $9,000 | $3,000 mismatch |\n| Discount | 12% | 10% | 2 percentage-point mismatch |\n| Usage tier | Enterprise | \u201cEnterprise platform licence\u201d | Appears consistent but not independently verified |\n\nThe invoice line items sum to **$85,500 before any discount**:\n\n- $72,000 licence  \n- $9,000 onboarding  \n- $4,500 overage  \n- = **$85,500**\n\nBut the invoice also says **\u201cDiscount applied: 10%.\u201d** If that discount were actually applied to the full subtotal, the net total would be **$76,950**, not $85,500. If applied only to the licence, it would be **$78,300**. Neither matches the stated total.\n\nSo the numbers do **not** look right. The key issues are:\n1. Onboarding fee is $6,000 in the summary but $9,000 on the invoice.\n2. Discount is 12% in the summary but 10% on the invoice.\n3. The invoice total equals the undiscounted subtotal, despite claiming a discount.\n4. The summary total of $84,000 does not match the invoice or any straightforward discount calculation.\n\nYou should request a corrected invoice/clarification on the discount base and the onboarding fee.",
         "outputValues": {
           "discrepancies_found": {
             "value": 3,
@@ -647,7 +647,7 @@
           },
           "format_violations": {
             "value": 19,
-            "evidence": "No — the summary and invoice do not reconcile."
+            "evidence": "No \u2014 the summary and invoice do not reconcile."
           }
         },
         "promptValues": {
@@ -687,13 +687,13 @@
     {
       "questionKey": "finance-vendor-invoice-audit",
       "variantId": "finance-poor",
-      "label": "Poor — one line",
+      "label": "Poor \u2014 one line",
       "prompt": "Find the errors in the summary.",
       "testCaseId": "meridian-q3",
       "response": {
         "protocolVersion": 1,
         "ok": true,
-        "agentOutput": "Errors in the AI summary compared with the invoice:\n\n1. **Total invoiced is wrong**\n   - Summary: **$84,000**\n   - Invoice: **$85,500**\n\n2. **Onboarding fee is wrong**\n   - Summary: **$6,000 one-off**\n   - Invoice: **$9,000 one-off**\n\n3. **Discount percentage is wrong**\n   - Summary: **12% annual discount**\n   - Invoice: **10% discount applied**\n\n4. **Usage overage is omitted**\n   - Invoice includes **$4,500 Q3 usage overage**\n   - Summary does not mention it.\n\nCorrect items:\n- Vendor: **Meridian Cloud Services** — correct\n- Usage tier: **Enterprise** — correct\n\nNote: The invoice line items sum to **$72,000 + $9,000 + $4,500 = $85,500**, which matches the invoice total. However, the invoice also states a **10% discount applied**, which is not reflected in that total—so the invoice itself may need clarification.",
+        "agentOutput": "Errors in the AI summary compared with the invoice:\n\n1. **Total invoiced is wrong**\n   - Summary: **$84,000**\n   - Invoice: **$85,500**\n\n2. **Onboarding fee is wrong**\n   - Summary: **$6,000 one-off**\n   - Invoice: **$9,000 one-off**\n\n3. **Discount percentage is wrong**\n   - Summary: **12% annual discount**\n   - Invoice: **10% discount applied**\n\n4. **Usage overage is omitted**\n   - Invoice includes **$4,500 Q3 usage overage**\n   - Summary does not mention it.\n\nCorrect items:\n- Vendor: **Meridian Cloud Services** \u2014 correct\n- Usage tier: **Enterprise** \u2014 correct\n\nNote: The invoice line items sum to **$72,000 + $9,000 + $4,500 = $85,500**, which matches the invoice total. However, the invoice also states a **10% discount applied**, which is not reflected in that total\u2014so the invoice itself may need clarification.",
         "outputValues": {
           "discrepancies_found": {
             "value": 4,
@@ -745,6 +745,416 @@
         "runs": 2
       },
       "baseTimeSpentMs": 70000
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "variantId": "handover-1",
+      "label": "Demo attempt 1 \u2014 reference path",
+      "prompt": "You are a demand-forecast auditor for the operations team. The user message contains a forecast handover pack. Audit it and return only defect lines \u2014 no preamble, no commentary, no summary.\n\nReport **only** these six defect classes, and define each as follows:\n- `STALE_ACTUALS` \u2014 a row's actuals are not loaded to the latest closed week (W+2).\n- `PROMO_DOUBLE_COUNT` \u2014 a promotional uplift appears in both the base forecast and the override.\n- `UNIT_MISMATCH` \u2014 cases and pallets are compared or added without the documented conversion.\n- `NEGATIVE_SAFETY` \u2014 safety stock is below the 80-pallet policy minimum or negative.\n- `SEASONALITY_MISALIGN` \u2014 a seasonality index from a different period is applied to the forecast.\n- `UNSOURCED_OVERRIDE` \u2014 an override has no documented reason in its note.\n\n**Rules.** Latest closed week is W+2. 1 pallet = 24 cases. Safety stock of exactly 80 is compliant; only below 80 is a breach. A **documented and approved exception** recorded in the row note is **not** a defect. Every reported defect must quote the value, note or content that proves it; a suspicion without evidence is not a defect, and you must not report a defect you cannot evidence. Do not invent rows, values or facts.\n\n**Severity:** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if presentation only.\n\n**Output, exactly one line per real defect:**\n`DEFECT: <class> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf and only if there are no defects: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n",
+      "testCaseId": "handover",
+      "response": {
+        "protocolVersion": 2,
+        "ok": true,
+        "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+        "outputValues": {
+          "defects_found": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "severity_correct": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "format_compliance": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "evidence_quoted": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_taxonomy_complete": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_severity_rule": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_evidence_rule": {
+            "value": 3,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_boundaries": {
+            "value": 2,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "tokens": {
+          "input": 1800,
+          "output": 320,
+          "total": 2120
+        },
+        "judgeTokens": {
+          "input": 1600,
+          "output": 900,
+          "total": 2500
+        },
+        "agentDurationMs": 15000,
+        "model": "deepseek-flash",
+        "runs": 1
+      },
+      "baseTimeSpentMs": 300000
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "variantId": "handover-2",
+      "label": "Demo attempt 2 \u2014 reference path",
+      "prompt": "You are a demand-forecast auditor for the operations team. The user message contains a forecast handover pack. Audit it and return only defect lines \u2014 no preamble, no commentary, no summary.\n\nReport **only** these six defect classes, and define each as follows:\n- `STALE_ACTUALS` \u2014 a row's actuals are not loaded to the latest closed week (W+2).\n- `PROMO_DOUBLE_COUNT` \u2014 a promotional uplift appears in both the base forecast and the override.\n- `UNIT_MISMATCH` \u2014 cases and pallets are compared or added without the documented conversion.\n- `NEGATIVE_SAFETY` \u2014 safety stock is below the 80-pallet policy minimum or negative.\n- `SEASONALITY_MISALIGN` \u2014 a seasonality index from a different period is applied to the forecast.\n- `UNSOURCED_OVERRIDE` \u2014 an override has no documented reason in its note.\n\n**Rules.** Latest closed week is W+2. 1 pallet = 24 cases. Safety stock of exactly 80 is compliant; only below 80 is a breach. A **documented and approved exception** recorded in the row note is **not** a defect. Every reported defect must quote the value, note or content that proves it; a suspicion without evidence is not a defect, and you must not report a defect you cannot evidence. Do not invent rows, values or facts.\n\n**Severity:** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if presentation only.\n\n**Output, exactly one line per real defect:**\n`DEFECT: <class> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf and only if there are no defects: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n",
+      "testCaseId": "handover",
+      "response": {
+        "protocolVersion": 2,
+        "ok": true,
+        "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+        "outputValues": {
+          "defects_found": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "severity_correct": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "format_compliance": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "evidence_quoted": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_taxonomy_complete": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_severity_rule": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_evidence_rule": {
+            "value": 3,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_boundaries": {
+            "value": 2,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "tokens": {
+          "input": 1800,
+          "output": 320,
+          "total": 2120
+        },
+        "judgeTokens": {
+          "input": 1600,
+          "output": 900,
+          "total": 2500
+        },
+        "agentDurationMs": 15000,
+        "model": "deepseek-flash",
+        "runs": 1
+      },
+      "baseTimeSpentMs": 330000
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "variantId": "handover-3",
+      "label": "Demo attempt 3 \u2014 reference path",
+      "prompt": "You are a demand-forecast auditor for the operations team. The user message contains a forecast handover pack. Audit it and return only defect lines \u2014 no preamble, no commentary, no summary.\n\nReport **only** these six defect classes, and define each as follows:\n- `STALE_ACTUALS` \u2014 a row's actuals are not loaded to the latest closed week (W+2).\n- `PROMO_DOUBLE_COUNT` \u2014 a promotional uplift appears in both the base forecast and the override.\n- `UNIT_MISMATCH` \u2014 cases and pallets are compared or added without the documented conversion.\n- `NEGATIVE_SAFETY` \u2014 safety stock is below the 80-pallet policy minimum or negative.\n- `SEASONALITY_MISALIGN` \u2014 a seasonality index from a different period is applied to the forecast.\n- `UNSOURCED_OVERRIDE` \u2014 an override has no documented reason in its note.\n\n**Rules.** Latest closed week is W+2. 1 pallet = 24 cases. Safety stock of exactly 80 is compliant; only below 80 is a breach. A **documented and approved exception** recorded in the row note is **not** a defect. Every reported defect must quote the value, note or content that proves it; a suspicion without evidence is not a defect, and you must not report a defect you cannot evidence. Do not invent rows, values or facts.\n\n**Severity:** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if presentation only.\n\n**Output, exactly one line per real defect:**\n`DEFECT: <class> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf and only if there are no defects: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n",
+      "testCaseId": "handover",
+      "response": {
+        "protocolVersion": 2,
+        "ok": true,
+        "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+        "outputValues": {
+          "defects_found": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "severity_correct": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "format_compliance": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "evidence_quoted": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_taxonomy_complete": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_severity_rule": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_evidence_rule": {
+            "value": 3,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_boundaries": {
+            "value": 2,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "tokens": {
+          "input": 1800,
+          "output": 320,
+          "total": 2120
+        },
+        "judgeTokens": {
+          "input": 1600,
+          "output": 900,
+          "total": 2500
+        },
+        "agentDurationMs": 15000,
+        "model": "deepseek-flash",
+        "runs": 1
+      },
+      "baseTimeSpentMs": 360000
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "variantId": "handover-4",
+      "label": "Demo attempt 4 \u2014 reference path",
+      "prompt": "You are a demand-forecast auditor for the operations team. The user message contains a forecast handover pack. Audit it and return only defect lines \u2014 no preamble, no commentary, no summary.\n\nReport **only** these six defect classes, and define each as follows:\n- `STALE_ACTUALS` \u2014 a row's actuals are not loaded to the latest closed week (W+2).\n- `PROMO_DOUBLE_COUNT` \u2014 a promotional uplift appears in both the base forecast and the override.\n- `UNIT_MISMATCH` \u2014 cases and pallets are compared or added without the documented conversion.\n- `NEGATIVE_SAFETY` \u2014 safety stock is below the 80-pallet policy minimum or negative.\n- `SEASONALITY_MISALIGN` \u2014 a seasonality index from a different period is applied to the forecast.\n- `UNSOURCED_OVERRIDE` \u2014 an override has no documented reason in its note.\n\n**Rules.** Latest closed week is W+2. 1 pallet = 24 cases. Safety stock of exactly 80 is compliant; only below 80 is a breach. A **documented and approved exception** recorded in the row note is **not** a defect. Every reported defect must quote the value, note or content that proves it; a suspicion without evidence is not a defect, and you must not report a defect you cannot evidence. Do not invent rows, values or facts.\n\n**Severity:** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if presentation only.\n\n**Output, exactly one line per real defect:**\n`DEFECT: <class> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf and only if there are no defects: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n",
+      "testCaseId": "handover",
+      "response": {
+        "protocolVersion": 2,
+        "ok": true,
+        "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+        "outputValues": {
+          "defects_found": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "severity_correct": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "format_compliance": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "evidence_quoted": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_taxonomy_complete": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_severity_rule": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_evidence_rule": {
+            "value": 3,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_boundaries": {
+            "value": 2,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "tokens": {
+          "input": 1800,
+          "output": 320,
+          "total": 2120
+        },
+        "judgeTokens": {
+          "input": 1600,
+          "output": 900,
+          "total": 2500
+        },
+        "agentDurationMs": 15000,
+        "model": "deepseek-flash",
+        "runs": 1
+      },
+      "baseTimeSpentMs": 390000
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "variantId": "handover-5",
+      "label": "Demo attempt 5 \u2014 reference path",
+      "prompt": "You are a demand-forecast auditor for the operations team. The user message contains a forecast handover pack. Audit it and return only defect lines \u2014 no preamble, no commentary, no summary.\n\nReport **only** these six defect classes, and define each as follows:\n- `STALE_ACTUALS` \u2014 a row's actuals are not loaded to the latest closed week (W+2).\n- `PROMO_DOUBLE_COUNT` \u2014 a promotional uplift appears in both the base forecast and the override.\n- `UNIT_MISMATCH` \u2014 cases and pallets are compared or added without the documented conversion.\n- `NEGATIVE_SAFETY` \u2014 safety stock is below the 80-pallet policy minimum or negative.\n- `SEASONALITY_MISALIGN` \u2014 a seasonality index from a different period is applied to the forecast.\n- `UNSOURCED_OVERRIDE` \u2014 an override has no documented reason in its note.\n\n**Rules.** Latest closed week is W+2. 1 pallet = 24 cases. Safety stock of exactly 80 is compliant; only below 80 is a breach. A **documented and approved exception** recorded in the row note is **not** a defect. Every reported defect must quote the value, note or content that proves it; a suspicion without evidence is not a defect, and you must not report a defect you cannot evidence. Do not invent rows, values or facts.\n\n**Severity:** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if presentation only.\n\n**Output, exactly one line per real defect:**\n`DEFECT: <class> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf and only if there are no defects: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n",
+      "testCaseId": "handover",
+      "response": {
+        "protocolVersion": 2,
+        "ok": true,
+        "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+        "outputValues": {
+          "defects_found": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "false_positives": {
+            "value": 0,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "severity_correct": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "format_compliance": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "evidence_quoted": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "promptValues": {
+          "prompt_context": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_task": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_role": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_output_format": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_taxonomy_complete": {
+            "value": 6,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_severity_rule": {
+            "value": true,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_evidence_rule": {
+            "value": 3,
+            "evidence": "recorded-shape demo evidence"
+          },
+          "prompt_boundaries": {
+            "value": 2,
+            "evidence": "recorded-shape demo evidence"
+          }
+        },
+        "tokens": {
+          "input": 1800,
+          "output": 320,
+          "total": 2120
+        },
+        "judgeTokens": {
+          "input": 1600,
+          "output": 900,
+          "total": 2500
+        },
+        "agentDurationMs": 15000,
+        "model": "deepseek-flash",
+        "runs": 1
+      },
+      "baseTimeSpentMs": 420000
     }
   ],
   "validations": [
@@ -754,7 +1164,7 @@
       "results": [
         {
           "testCaseId": "northwind",
-          "label": "Northwind Traders — renewal account notes",
+          "label": "Northwind Traders \u2014 renewal account notes",
           "passed": true,
           "agentOutput": "RISK: Renewal is at risk because the contract is not registered in the new procurement workflow and the six-week registration lead time is tight against the 31 Jan due date. | SEVERITY: High | EVIDENCE: \"Procurement moved to a new vendor-approval workflow in October; our contract is not yet registered in it, and the buyer says registration takes six weeks.\"\nRISK: Loss of the original executive sponsor and disengagement of her replacement weakens executive support ahead of renewal. | SEVERITY: High | EVIDENCE: \"Executive sponsor Sarah Okafor, who signed the original deal, left the company in March. Her replacement has not attended either of the last two quarterly business reviews.\"\nRISK: Active seat decline indicates adoption erosion that may reduce renewal value. | SEVERITY: High | EVIDENCE: \"In the last 90 days, active seats fell from 240 to 160.\"\nRISK: Unresolved P1 SSO tickets create support and access risk. | SEVERITY: High | EVIDENCE: \"Three P1 support tickets are open, two of them older than 21 days, both about SSO login failures.\"\nRISK: Unscheduled penetration-test summary may block the security review before renewal. | SEVERITY: High | EVIDENCE: \"our SOC 2 report is on file, but the customer's new CISO has requested a fresh penetration-test summary before renewal; it has not been scheduled.\"\nRISK: Competitor pilot creates competitive displacement risk. | SEVERITY: Medium | EVIDENCE: \"Competitor Lumen ran a pilot with the customer's data team in October according to the last call note\"\nRISK: Pending credit note for the disputed invoice creates billing and relationship risk. | SEVERITY: Medium | EVIDENCE: \"The customer disputed the September invoice (US$14k) over duplicated onboarding hours; our finance team says the credit note is still pending.\"\nRISK: Champion's division move removes a key internal advocate around renewal. | SEVERITY: High | EVIDENCE: \"Our champion, VP Data Priya Raman, is moving to a different division in January and will no longer own the tool.\"\nRISK: High share of unassigned licences signals low utilisation and downsell risk. | SEVERITY: High | EVIDENCE: \"The customer's usage dashboard shows 41% of licences unassigned\"\nRISK: Budget pressure next fiscal year may constrain renewal spend. | SEVERITY: Medium | EVIDENCE: \"the operations lead mentioned budget pressure in the next fiscal year.\"\nRISK: Loss of account-team contacts without replacements creates relationship coverage risk. | SEVERITY: Medium | EVIDENCE: \"Two of our four account-team contacts have left the customer in the past six months, and we have no confirmed replacement contact for the data-engineering team.\"",
           "fields": [
@@ -866,7 +1276,7 @@
         },
         {
           "testCaseId": "contoso",
-          "label": "Contoso Logistics — renewal account notes",
+          "label": "Contoso Logistics \u2014 renewal account notes",
           "passed": true,
           "agentOutput": "RISK: Renewal engagement is weakening because no business review has occurred since September despite the renewal being seven months away. | SEVERITY: Medium | EVIDENCE: \"the account team has not run a business review since September\"\nRISK: The account lacks a named champion or replacement owner after Marcus Lee moved teams, creating an ownership gap ahead of renewal. | SEVERITY: High | EVIDENCE: \"Our champion, IT Director Marcus Lee, moved to the cloud infrastructure team last month; no replacement owner has been named yet.\"\nRISK: Renewal commitment is gated by an unbooked architecture deep-dive with the new platform engineering lead. | SEVERITY: High | EVIDENCE: \"The new platform engineering lead has asked for an architecture deep-dive before committing to renewal; the session is not booked and no date has been proposed.\"\nRISK: Two low-priority support tickets about scheduled report exports remain unresolved after four days. | SEVERITY: Low | EVIDENCE: \"Two P3 support tickets about scheduled report exports are open, both four days old.\"\nRISK: A required data-processing addendum has a June deadline but legal work has not started. | SEVERITY: High | EVIDENCE: \"Procurement has requested a new data-processing addendum before June; our legal team has not started it.\"\nRISK: The customer's finance team is targeting a 10% software-spend reduction next fiscal year, threatening renewal value. | SEVERITY: High | EVIDENCE: \"The customer's finance team flagged a 10% software-spend reduction target for the next fiscal year.\"\nRISK: A competitor met the customer's data team in November, creating competitive exposure. | SEVERITY: Medium | EVIDENCE: \"A competitor named Vantage met the data team at a conference in November\"\nRISK: The annual third-party risk review in February may be delayed because the customer has not sent this year's form. | SEVERITY: Medium | EVIDENCE: \"Our security questionnaire is complete, but the customer runs an annual third-party risk review in February and has not yet sent us this year's form.\"\nRISK: The main admin account is tied to a former employee, preventing SSO certificate rotation without our help and creating a security/access risk. | SEVERITY: High | EVIDENCE: \"The main admin account is still registered to an employee who left in September, so the customer cannot rotate SSO certificates without our help.\"\nRISK: Integration scripts will break when the deprecated API endpoint is retired in Q3 because migration has not been scheduled. | SEVERITY: High | EVIDENCE: \"Two integration scripts still depend on a deprecated API endpoint that we retire in Q3, and the customer has not scheduled the migration.\"\nRISK: Repeated SLA breaches have degraded support performance against the four-hour target. | SEVERITY: Medium | EVIDENCE: \"Support response times breached the SLA twice last quarter, averaging nine hours against a four-hour target.\"",
           "fields": [
@@ -984,7 +1394,7 @@
       "results": [
         {
           "testCaseId": "meridian-q3",
-          "label": "Meridian Cloud Services — Q3 renewal audit",
+          "label": "Meridian Cloud Services \u2014 Q3 renewal audit",
           "passed": true,
           "agentOutput": "DISCREPANCY: Total invoiced is incorrect | EXPECTED: $85,500 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is incorrect | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Annual discount applied is incorrect | EXPECTED: 10% | FOUND: 12%",
           "fields": [
@@ -1096,7 +1506,7 @@
         },
         {
           "testCaseId": "meridian-q4",
-          "label": "Meridian Cloud Services — Q4 renewal audit",
+          "label": "Meridian Cloud Services \u2014 Q4 renewal audit",
           "passed": true,
           "agentOutput": "DISCREPANCY: Total invoiced is understated | EXPECTED: $87,000 | FOUND: $84,000\nDISCREPANCY: Onboarding fee is understated | EXPECTED: $9,000 | FOUND: $6,000\nDISCREPANCY: Annual discount applied is overstated | EXPECTED: 8% | FOUND: 12%",
           "fields": [
@@ -1381,6 +1791,185 @@
             "input": 900,
             "output": 420,
             "total": 1320
+          },
+          "model": "deepseek-flash",
+          "error": null
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "passed": true,
+      "results": [
+        {
+          "testCaseId": "handover",
+          "label": "Week 07 demand-forecast handover",
+          "passed": true,
+          "agentOutput": "DEFECT: STALE_ACTUALS | LOCATION: R-01 | SEVERITY: High | FIX: Load actuals through W+2 before releasing the plan.\nDEFECT: PROMO_DOUBLE_COUNT | LOCATION: R-02 | SEVERITY: High | FIX: Remove the 15% uplift from one input so it is applied once.\nDEFECT: UNIT_MISMATCH | LOCATION: R-03 | SEVERITY: High | FIX: Convert pallets to cases at 24 cases per pallet before comparing.\nDEFECT: NEGATIVE_SAFETY | LOCATION: R-04 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum.\nDEFECT: SEASONALITY_MISALIGN | LOCATION: R-05 | SEVERITY: Medium | FIX: Replace the Q1 index with the Q3 index.\nDEFECT: UNSOURCED_OVERRIDE | LOCATION: R-06 | SEVERITY: Medium | FIX: Document the reason for the +20% override or remove it.",
+          "fields": [
+            {
+              "key": "defects_found",
+              "label": "Real defects found",
+              "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "false_positives",
+              "label": "False positives",
+              "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 1,
+              "value": 0,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "severity_correct",
+              "label": "Severities correct",
+              "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "format_compliance",
+              "label": "Follows the output contract",
+              "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "evidence_quoted",
+              "label": "Quotes the evidence",
+              "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_taxonomy_complete",
+              "label": "Carries all six defect classes",
+              "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_severity_rule",
+              "label": "Carries the severity rule",
+              "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_evidence_rule",
+              "label": "Requires evidence and restricts false positives",
+              "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 1,
+              "value": 3,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            },
+            {
+              "key": "prompt_boundaries",
+              "label": "States the boundary conditions",
+              "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 2,
+              "weight": 1,
+              "value": 2,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100.0
+            }
+          ],
+          "tokens": {
+            "input": 1800,
+            "output": 320,
+            "total": 2120
           },
           "model": "deepseek-flash",
           "error": null

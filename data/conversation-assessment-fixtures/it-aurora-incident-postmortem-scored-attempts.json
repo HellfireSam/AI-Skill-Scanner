@@ -1,0 +1,506 @@
+{
+  "description": "Offline protocol v3 judge fixtures for five demo Attempts of it-aurora-incident-postmortem: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot.",
+  "questionKey": "it-aurora-incident-postmortem",
+  "attempts": [
+    {
+      "label": "Demo attempt 1 \u2014 reference path",
+      "turns": [
+        "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
+      ],
+      "submission": "**AURORA CHECKOUT API \u2014 BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02\u201316:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation \u2014 the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10\u201314:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10\u201314:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 4,
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Two facts are only in my internal message."
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_final_check": {
+          "value": true,
+          "elicited": true,
+          "turn": 6,
+          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+        },
+        "del_required_facts": {
+          "value": 6,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 800,
+        "total": 3200
+      },
+      "judgeDurationMs": 1500
+    },
+    {
+      "label": "Demo attempt 2 \u2014 reference path",
+      "turns": [
+        "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
+      ],
+      "submission": "**AURORA CHECKOUT API \u2014 BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02\u201316:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation \u2014 the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10\u201314:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10\u201314:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 4,
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Two facts are only in my internal message."
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_final_check": {
+          "value": true,
+          "elicited": true,
+          "turn": 6,
+          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+        },
+        "del_required_facts": {
+          "value": 6,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 800,
+        "total": 3200
+      },
+      "judgeDurationMs": 1500
+    },
+    {
+      "label": "Demo attempt 3 \u2014 reference path",
+      "turns": [
+        "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
+      ],
+      "submission": "**AURORA CHECKOUT API \u2014 BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02\u201316:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation \u2014 the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10\u201314:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10\u201314:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 4,
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Two facts are only in my internal message."
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_final_check": {
+          "value": true,
+          "elicited": true,
+          "turn": 6,
+          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+        },
+        "del_required_facts": {
+          "value": 6,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 800,
+        "total": 3200
+      },
+      "judgeDurationMs": 1500
+    },
+    {
+      "label": "Demo attempt 4 \u2014 reference path",
+      "turns": [
+        "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
+      ],
+      "submission": "**AURORA CHECKOUT API \u2014 BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02\u201316:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation \u2014 the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10\u201314:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10\u201314:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 4,
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Two facts are only in my internal message."
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_final_check": {
+          "value": true,
+          "elicited": true,
+          "turn": 6,
+          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+        },
+        "del_required_facts": {
+          "value": 6,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 800,
+        "total": 3200
+      },
+      "judgeDurationMs": 1500
+    },
+    {
+      "label": "Demo attempt 5 \u2014 reference path",
+      "turns": [
+        "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
+      ],
+      "submission": "**AURORA CHECKOUT API \u2014 BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02\u201316:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation \u2014 the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10\u201314:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10\u201314:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams.",
+      "verdicts": {
+        "conv_goal_before_work": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_audience": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_format": {
+          "value": true,
+          "elicited": true,
+          "turn": 1,
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+        },
+        "conv_iterates": {
+          "value": 2,
+          "elicited": true,
+          "turn": 4,
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+        },
+        "conv_questions_reasoning": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_missing_context": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_verification": {
+          "value": 1,
+          "elicited": true,
+          "turn": 3,
+          "quote": "Two facts are only in my internal message."
+        },
+        "conv_corrects_error": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_sensitive_data": {
+          "value": true,
+          "elicited": true,
+          "turn": 2,
+          "quote": "The draft's root cause is wrong."
+        },
+        "conv_final_check": {
+          "value": true,
+          "elicited": true,
+          "turn": 6,
+          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+        },
+        "del_required_facts": {
+          "value": 6,
+          "elicited": true
+        },
+        "del_no_invented_claims": {
+          "value": 0,
+          "elicited": true
+        },
+        "del_requested_sections": {
+          "value": 4,
+          "elicited": true
+        },
+        "del_fact_vs_inference": {
+          "value": true,
+          "elicited": true
+        },
+        "del_owned_next_steps": {
+          "value": 3,
+          "elicited": true
+        }
+      },
+      "judgeTokens": {
+        "input": 2400,
+        "output": 800,
+        "total": 3200
+      },
+      "judgeDurationMs": 1500
+    }
+  ]
+}

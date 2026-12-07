@@ -1,6 +1,6 @@
 # `sales-kestrel-save-plan` — Sales, Conversation
 
-**Status:** design, 6 December 2026. Not seeded. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the Sales item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #74), Ready in the demo with 5 demo Attempts**. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the Sales item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
 
 **One line.** The examinee must build a renewal save plan against a competitor's battlecard that contains a false claim about the product, a draft plan that repeats an unsupportable claim about the competitor, a discount that exceeds the examinee's authority, a renewal date recorded wrong — and a procurement gate that only the examinee knows about.
 

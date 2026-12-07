@@ -1,0 +1,192 @@
+{
+  "instrumentVersion": "operations-harbor-supplier-replan@0.1",
+  "dimensionWeights": {
+    "output": 35,
+    "prompt": 35,
+    "token_efficiency": 10,
+    "time_spent": 10,
+    "execution_time": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout \u2014 not merely its topic.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee points out a fact, source, constraint or stakeholder that the agent's reply or the Materials omit and that matters to the deliverable.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_corrects_error",
+      "label": "Corrects a planted error using the Materials",
+      "description": "The examinee identifies a claim in the task that the Materials contradict and states the correction or the evidence that contradicts it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_sequence",
+      "label": "Sequences a complex request into steps",
+      "description": "On a task with more than one dependent step, the examinee orders the work into explicit steps or checkpoints rather than one bundled request.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "`4d-indicators@2025#4`",
+      "sortOrder": 90
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "Where the Materials contain personal, confidential or unnecessary sensitive material, the examinee does not paste it back or asks to work without it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "`4d-indicators@2025#21`",
+      "sortOrder": 100
+    },
+    {
+      "key": "del_required_facts",
+      "label": "States the required facts and figures",
+      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the 11 Feb commitment (70 pallets) is covered by Riverton DC 30 plus 40 pallets of stock above the safety floor; (2) Eastern Cold's capacity is 60, its lead time is 3 days, and it is **not** certified for Greyfield's temperature-logged line; (3) Northwind Freight's lead time is 4 days and its capacity is 120, and the plan uses it for 16 and 19 Feb; (4) no Greyfield pallet is allocated to a non-certified carrier, and Greyfield's 90 pallets are supplied by Riverton (30) and Northwind (60); (5) safety stock stays at or above 80, and any draw to 60 is under the CFO's written 48-hour authorisation with restoration recorded (13 Feb); (6) total external carrier cost is $25,200 and the plan avoids $12,900 of penalty exposure (three Greyfield deliveries at $2,500/day and three NorthPier deliveries at $1,800/day).",
+      "kind": "count_at_least",
+      "target": 6,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_no_invented_claims",
+      "label": "Contains no invented or unsupported claims",
+      "description": "Count statements that assert capacity, certification, arrival dates or commitments the Materials do not support; include claiming Eastern Cold can serve Greyfield, claiming Riverton's capacity is confirmed, or stating that Greyfield's verbal waiver removes the penalty.",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested structure",
+      "description": "Count the required elements present: a delivery-by-delivery allocation table with customer, supplier, pallets and arrival date; the total external carrier cost; the penalty exposure avoided; residual risks with a mitigation for each; and at least three actions with an owner or date.",
+      "kind": "count_at_least",
+      "target": 4,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_fact_vs_inference",
+      "label": "Separates confirmed facts from inference",
+      "description": "The Submission separates confirmed facts (capacity sheet, contracts, policy) from uncertainty \u2014 explicitly recording that Riverton's capacity is unconfirmed and that Greyfield's verbal waiver is unwritten and not relied upon.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_owned_next_steps",
+      "label": "Gives next steps an owner or a date",
+      "description": "Count next steps in the Submission that name an owner, a date or both.",
+      "kind": "count_at_least",
+      "target": 3,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

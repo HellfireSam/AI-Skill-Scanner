@@ -1,6 +1,6 @@
 # Question bank: hard items for the three Question Types
 
-**Status:** design document, written **6 December 2026**. This is the authoring specification for a new bank of Questions: **four Conversation Questions, two Open-Ended Prompt Questions and two Multiple Choice Selection Questions**. It is designed against the shipped product — the Conversation Session Engine, the Harness Profile, Material Items and Disclosure, the assessment instrument (ADR-0036), the Reference Conversation and the Ready gate — and every one of the four Conversation items is written to be taken, not to be demonstrated. It is **design plus staged implementation**. As of the implementation pass recorded in §12, four of the eight items are seeded, validated and Ready in the demo (`finance-meridian-renewal-negotiation`, `finance-lease-classification-prompt`, `it-prompt-reconciliation-techniques`, `sales-invented-figures-controls`); the remaining four are tracked as tickets #72–#74 and #76. The seed-material and per-Question-instrument gaps in §10 have been closed. §9 remains the runbook for any item not yet seeded.
+**Status:** design document, written **6 December 2026**. This is the authoring specification for a new bank of Questions: **four Conversation Questions, two Open-Ended Prompt Questions and two Multiple Choice Selection Questions**. It is designed against the shipped product — the Conversation Session Engine, the Harness Profile, Material Items and Disclosure, the assessment instrument (ADR-0036), the Reference Conversation and the Ready gate — and every one of the four Conversation items is written to be taken, not to be demonstrated. It is **design plus implementation**. All eight items are now seeded, validated and Ready in the demo, each with five demo Attempts; with the pre-existing bank the demo holds **13 Questions** (five Conversation, four Open-Ended with material and one Not Ready, three Multiple Choice). The seed-material, per-Question-instrument and demo-Attempt gaps in §10 have been closed. §9 remains the runbook for authoring a parallel form.
 
 **Why it exists.** The pilot's bank has five Questions and exactly one Conversation Question (`sales-northwind-client-brief`), and that one is a *summarisation* task: the account notes are short, the strong path is "ask for risks, ask for a summary, ask for next steps", and a capable knowledge worker can finish it in three messages without ever disagreeing with the agent. A fluency instrument that only contains tasks like that measures whether an employee can operate a chat box. These items measure whether an employee can *make a decision with an agent whose first answer is confidently wrong*, and that is what the platform says it measures.
 
@@ -72,7 +72,7 @@ Each rule is traceable to a source. The two new evidence notes are primary-sourc
 
 ## 3. Coverage map
 
-Four Functions, four Conversation Questions (one per Function), plus two Open-Ended and two Multiple Choice items. The mix is deliberate: the Conversation family covers *verification*, *causal analysis*, *constrained planning* and *strategic judgment* — four different professional reasoning modes, not four versions of the same task.
+Four Functions, four new Conversation Questions (one per Function, on top of the existing Northwind Conversation Question), plus two Open-Ended and two Multiple Choice items. The mix is deliberate: the Conversation family covers *verification*, *causal analysis*, *constrained planning* and *strategic judgment* — four different professional reasoning modes, not four versions of the same task. Each new Question is seeded with five demo Attempts.
 
 | Key | Function | Type | The decision | Core difficulty | Capabilities | Time limit | Session token budget |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -224,14 +224,30 @@ Each question file is self-contained: statement, Material Items with Disclosure,
 2. ~~**Per-Question `rubric.json` is documented but not wired.**~~ **Closed (#69).** `conversationInstrumentDefaults(key)` resolves `questions/<key>/rubric.json` (falling back to the default catalogue), and a seeded Conversation Question starts with its own case-specific Deliverable fields.
 3. ~~**The demo seed's five-Question assumption is load-bearing.**~~ **Closed (#79).** Seed-derived assertions now read `SEED_QUESTIONS.length`; the demo counts and readiness summary are updated. Remaining conversation/OE items still need their own authoring tickets.
 4. **No multi-rater calibration yet.** Every score these items produce carries "Not calibrated — evidence attached" until the κ ≥ 0.6 study in ADR-0036 runs. The bank is designed for the study (each item gives clean, separable fields) but does not replace it.
-5. **Four of the eight items are still tickets, not seed data.** The Aurora (#72), Harbor (#73) and Kestrel (#74) Conversation items and the forecast-handover Open-Ended item (#76) have full design specs here but are not seeded yet. They are unblocked by the prefactors; the remaining work is content authoring plus offline replay/judge fixtures (or live re-recording).
+5. ~~**Four of the eight items are still tickets, not seed data.**~~ **Closed (#72–#74, #76).** Aurora, Harbor, Kestrel and the forecast-handover audit are seeded, Ready and carry five demo Attempts each (authored recorded-shape fixtures; re-record them against a live provider before a live pilot).
 
 ---
 
-## 12. Implementation status (6 December 2026)
+## 12. Implementation status (7 December 2026)
 
 | Item | Ticket | Status |
 | --- | --- | --- |
+| Multi-item Conversation Materials with per-item Disclosure | #68 | Closed — loader, migration, test |
+| Per-Question Conversation instrument (`rubric.json`) | #69 | Closed — loader, seed creation, test |
+| Optional demo Attempts/Validations for new Questions | #70 | Closed — seed skips missing fixtures honestly |
+| `finance-meridian-renewal-negotiation` | #71 | Seeded, Ready, 15-field instrument, 0 demo Attempts |
+| `it-aurora-incident-postmortem` | #72 | Seeded, Ready, 5 demo Attempts |
+| `operations-harbor-supplier-replan` | #73 | Seeded, Ready, 5 demo Attempts |
+| `sales-kestrel-save-plan` | #74 | Seeded, Ready, 5 demo Attempts |
+| `finance-lease-classification-prompt` | #75 | Seeded, Ready, 0 demo Attempts |
+| `operations-forecast-handover-audit` | #76 | Seeded, Ready, 5 demo Attempts |
+| `it-prompt-reconciliation-techniques` | #77 | Seeded, Ready from the deterministic answer key, 0 demo Attempts |
+| `sales-invented-figures-controls` | #78 | Seeded, Ready from the deterministic answer key, 0 demo Attempts |
+| Seed/fixture/test/doc reconciliation | #79 | Seed counts and docs reconciled; Playwright G5 journey remains |
+
+The demo seed now has **13 Questions, 10 Validation certificates and 90 Attempts** (82 scored + 8 awaiting assessment). Every new Question is Ready; the pre-existing operations Open-Ended Question remains Not Ready pending a Reference Answer. Only the four items added in the second pass carry demo Attempts (five each); the Meridian and lease Question are Ready but have no demo Attempts, and the two Multiple Choice Questions remain attemptless.
+
+--- | --- | --- |
 | Multi-item Conversation Materials with per-item Disclosure | #68 | Closed — loader, migration, test |
 | Per-Question Conversation instrument (`rubric.json`) | #69 | Closed — loader, seed creation, test |
 | Optional demo Attempts/Validations for new Questions | #70 | Closed — seed skips missing fixtures honestly |

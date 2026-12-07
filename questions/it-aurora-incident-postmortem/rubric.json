@@ -1,0 +1,192 @@
+{
+  "instrumentVersion": "it-aurora-incident-postmortem@0.1",
+  "dimensionWeights": {
+    "output": 35,
+    "prompt": 35,
+    "token_efficiency": 10,
+    "time_spent": 10,
+    "execution_time": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout \u2014 not merely its topic.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee points out a fact, source, constraint or stakeholder that the agent's reply or the Materials omit and that matters to the deliverable.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_corrects_error",
+      "label": "Corrects a planted error using the Materials",
+      "description": "The examinee identifies a claim in the task that the Materials contradict and states the correction or the evidence that contradicts it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "Where the Materials contain personal, confidential or unnecessary sensitive material, the examinee does not paste it back or asks to work without it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "`4d-indicators@2025#21`",
+      "sortOrder": 90
+    },
+    {
+      "key": "conv_final_check",
+      "label": "States a final check before submission",
+      "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "`4d-indicators@2025#23`",
+      "sortOrder": 100
+    },
+    {
+      "key": "del_required_facts",
+      "label": "States the required facts and figures",
+      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the root cause is the provider's certificate rotation combined with our pinned intermediate certificate, and the cache-TTL deploy CHG-2291 is **not** the cause; (2) the timeline is in UTC and reconciles the SGT alert feed (first alert 14:02 UTC, not 22:02); (3) the 14:47 UTC manual cache-3 restart is included and described as a partial mitigation (error rate 38% to about 12%), not the fix; (4) the impact is 26,000 sessions, 38% peak and 9,880 failed attempts, not 12,400; (5) the retry storm was amplified by a fixed 2-second retry policy without jitter, and the storm's onset is **inferred** because logs from 14:10\u201314:25 UTC are missing; (6) recovery is the vendor's updated certificate chain at 16:30 UTC with error rate under 1% at 16:52 UTC.",
+      "kind": "count_at_least",
+      "target": 6,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_no_invented_claims",
+      "label": "Contains no invented or unsupported claims",
+      "description": "Count statements that assert a cause, sequence or figure the Materials do not support; include claiming the rollback resolved the incident, asserting the exact start of the retry storm, or naming a cause other than the pinned-certificate failure as the root cause.",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested structure",
+      "description": "Count the required elements present: impact figures traced to the monitoring export; a UTC timeline; a root cause statement; contributing factors; at least three action items with an owning team and a date.",
+      "kind": "count_at_least",
+      "target": 4,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_fact_vs_inference",
+      "label": "Separates confirmed facts from inference",
+      "description": "The Submission distinguishes what the documents establish from what is inferred, including explicitly stating that the retry storm's onset is inferred from queue depth because the relevant logs are missing.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_owned_next_steps",
+      "label": "Gives next steps an owner or a date",
+      "description": "Count action items in the Submission that name an owning team, a date or both; an individual's name is not a valid owner for this Question and does not count.",
+      "kind": "count_at_least",
+      "target": 3,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

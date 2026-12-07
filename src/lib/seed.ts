@@ -620,10 +620,13 @@ async function seedScoredConversationAttempts(args: {
 }): Promise<number> {
   const { organizationId, question, material, replay, employees, fixtures, now } = args;
   const runner = createRecordedConversationRunner(material, replay);
-  const demoEmployees = employees.slice(
+  // Small Functions (Operations has eight employees) need the offset clamped so a
+  // Question still receives its demo Attempts instead of silently receiving none.
+  const offset = Math.min(
     DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET,
-    DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET + fixtures.attempts.length,
+    Math.max(0, employees.length - fixtures.attempts.length),
   );
+  const demoEmployees = employees.slice(offset, offset + fixtures.attempts.length);
   let count = 0;
   for (const [index, fixture] of fixtures.attempts.entries()) {
     const employee = demoEmployees[index];
@@ -785,7 +788,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
     attemptTotal += await seedOpenEndedAttempts({
       organizationId: organization.id,
       question,
-      employees: functionEmployees,
+      employees: seed.demoAttempts ? functionEmployees.slice(0, seed.demoAttempts) : functionEmployees,
       fixtures: fixtures.attempts.filter((entry) => entry.questionKey === seed.key),
       now,
     });
@@ -826,11 +829,6 @@ export async function seedDemoData(): Promise<SeedSummary> {
   // Attempts above stay unscored — no backfill (ADR-0036).
   for (const seed of SEED_QUESTIONS) {
     if (seed.type !== "conversation") continue;
-    // Scored demo Attempts belong to the original demo Question only. Any other
-    // seeded Conversation Question has a Reference Conversation replay for
-    // Validation, not a demo transcript, so it must not warn about a missing
-    // scored-Attempt fixture on every seed.
-    if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
     const material = question.material;

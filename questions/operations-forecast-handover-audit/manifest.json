@@ -1,0 +1,25 @@
+{
+  "key": "operations-forecast-handover-audit",
+  "version": 1,
+  "supportedFields": [
+    "defects_found",
+    "false_positives",
+    "severity_correct",
+    "format_compliance",
+    "evidence_quoted"
+  ],
+  "tokenBudget": 6000,
+  "executionBudgetMs": 30000,
+  "agent": {
+    "name": "Forecast Auditor",
+    "description": "Audits a demand-forecast handover against the examinee's system prompt."
+  },
+  "testCases": [
+    {
+      "id": "handover",
+      "label": "Week 07 demand-forecast handover",
+      "inputFile": "cases/handover-pack.md",
+      "goldenAnswerFile": "cases/golden-prompt.md"
+    }
+  ]
+}

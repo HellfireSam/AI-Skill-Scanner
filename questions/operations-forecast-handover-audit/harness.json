@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "systemPrompt": null,
+  "templateVariables": [],
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0.2,
+    "maxTokens": 1200,
+    "reasoningEffort": "low"
+  },
+  "skills": [],
+  "limits": {
+    "maxTurns": 1,
+    "maxTokensPerTurn": 1200,
+    "maxSessionTokens": 6000,
+    "maxOutputChars": 6000,
+    "maxTurnInputChars": 8000,
+    "maxSubmissionChars": 20000,
+    "maxFilesPerSubmission": 3
+  }
+}

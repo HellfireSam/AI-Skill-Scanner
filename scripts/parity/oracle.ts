@@ -36,8 +36,8 @@ import type {
 import { aggregateRuns, type LegacyRun } from "./legacy-runs";
 import { CASES_RELATIVE_PATH, repoPath } from "./paths";
 
-const EXPECTED_ATTEMPT_FIXTURES = 12;
-const EXPECTED_VALIDATION_FIXTURES = 3;
+const EXPECTED_ATTEMPT_FIXTURES = 17;
+const EXPECTED_VALIDATION_FIXTURES = 4;
 const EXPECTED_SCORING_EDGE_CASES = 2;
 
 export interface RepeatCountCase {

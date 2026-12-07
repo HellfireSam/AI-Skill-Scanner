@@ -4,7 +4,7 @@
  * Replays the whole committed fixture bundle through the Session Engine and
  * compares the result to the frozen oracle byte-for-byte:
  *
- * - all 12 Attempt fixtures: a real Open-Ended Session is started, the Turn runs
+ * - every committed Attempt fixture: a real Open-Ended Session is started, the Turn runs
  *   the recorded Agent Under Test output(s) (injected `agentRunner`), finish
  *   creates a `scoring` Attempt and captures the queued judge request (injected
  *   dispatcher), then the recorded judgement is applied through the engine's
@@ -206,11 +206,18 @@ async function main(): Promise<void> {
   }>("data/fixtures/fixtures.json");
   const orderedFixtures = fixturesByOracleOrder(fixtures);
   assert(orderedFixtures.length === oracle.attempts.length, "the fixture bundle and oracle cover the same Attempts");
-  assert(orderedFixtures.length === 12, "the parity replay covers all 12 Attempt fixtures");
+  assert(
+    orderedFixtures.length === oracle.attempts.length,
+    "the parity replay covers every committed Attempt fixture",
+  );
 
   const employees = await listEmployees(organizationId);
-  for (const key of ["sales-northwind-risk-register", "finance-vendor-invoice-audit"]) {
-    await updateQuestion(organizationId, key, { maxAttempts: 5 });
+  // Each fixture replays as a real Session, so every Question with more Attempt
+  // fixtures than one needs its Attempt Policy raised for the replay only.
+  const attemptKeys = new Set(fixtures.attempts.map((fixture) => fixture.questionKey));
+  for (const key of attemptKeys) {
+    const count = fixtures.attempts.filter((fixture) => fixture.questionKey === key).length;
+    if (count > 1) await updateQuestion(organizationId, key, { maxAttempts: Math.min(5, count) });
   }
   const fixtureEmployeeCursor = new Map<string, number>();
   const clock = () => "2026-03-01T09:00:00.000Z";

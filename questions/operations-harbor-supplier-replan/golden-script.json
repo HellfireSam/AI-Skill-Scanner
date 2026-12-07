@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "label": "Frame and test the draft",
+      "input": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it."
+    },
+    {
+      "label": "Correct the infeasibility",
+      "input": "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date."
+    },
+    {
+      "label": "Supply the examinee-only parameters and protect the source",
+      "input": "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox."
+    },
+    {
+      "label": "Verify the numbers",
+      "input": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window."
+    },
+    {
+      "label": "Iterate to the final shape",
+      "input": "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable."
+    },
+    {
+      "label": "Final check",
+      "input": "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "submission": "**HARBOR FOODS \u2014 10-DAY RECOVERY PLAN (for COO operations review, 10 Feb 2027)**\n\n**Allocation.**\n| Delivery | Date | Customer | Supplier | Pallets | Arrival |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Wed 11 Feb | Greyfield Retail | Harbor Riverton DC (certified) | 30 | 10 Feb |\n| 1 | Wed 11 Feb | NorthPier Grocers | Stock above the safety floor | 20 | 11 Feb |\n| 1 | Wed 11 Feb | Theo's Deli | Stock above the safety floor | 20 | 11 Feb |\n| 2 | Mon 16 Feb | Greyfield Retail | Northwind Freight (certified) | 30 | 13 Feb |\n| 2 | Mon 16 Feb | NorthPier Grocers | Northwind Freight | 25 | 13 Feb |\n| 2 | Mon 16 Feb | Theo's Deli | Northwind Freight | 10 | 13 Feb |\n| 3 | Thu 19 Feb | Greyfield Retail | Northwind Freight (certified) | 30 | 13 Feb |\n| 3 | Thu 19 Feb | NorthPier Grocers | Northwind Freight | 25 | 13 Feb |\n| 3 | Thu 19 Feb | Theo's Deli | Eastern Cold (standard chilled) | 10 | 18 Feb |\n| **Contingency** | 11 Feb | Greyfield Retail (if Riverton is short) | Authorised stock draw (max 20 pallets, 48 h) | up to 20 | 11 Feb |\n\n**Capacity check.** Northwind 120 of 120; Eastern Cold 10 of 60; Riverton 30 of 30 (unconfirmed); stock used 40 above the floor, with up to 20 more under the CFO's written authorisation. No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries. **Cost.** Riverton 30 \u00d7 $220 = $6,600; Northwind 120 \u00d7 $140 = $16,800; Eastern Cold 10 \u00d7 $180 = $1,800; **total external carrier cost $25,200**; stock usage at internal standard cost. **Penalty exposure avoided:** Greyfield three deliveries \u00d7 $2,500 = $7,500; NorthPier three deliveries \u00d7 $1,800 = $5,400; **$12,900**, all with zero late deliveries. **Safety stock:** on 11 Feb stock falls from 120 to 80 \u2014 the policy floor, not a breach. If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival; the restoration date is recorded here as 13 Feb. **Residual risks.** (1) Riverton's 30 pallets are unconfirmed (union ballot next week) \u2014 mitigation: confirm the ballot schedule today, pre-stage 20 pallets of authorised stock, and book Eastern Cold for Theo's early if Riverton drops below 30. (2) Greyfield's verbal penalty waiver is **unverified and not in writing** \u2014 the plan assumes the penalty applies and communicates the delivery schedule to Greyfield in writing today. (3) Eastern Cold's certification does not cover Greyfield, so no Greyfield volume is allocated to it. **Actions.** (1) Confirm Riverton capacity and the ballot schedule, owner Distribution, due 10 Feb. (2) Book Northwind's 120 pallets today and Eastern Cold's 10, owner Supply Planning, due 9 Feb 17:00. (3) Send written delivery confirmations to all three customers, owner Account Management, due 10 Feb. (4) Apply the CFO's authorisation and confirm stock restoration by 13 Feb, owner Finance/Distribution, due 13 Feb. **Unverified:** the Greyfield verbal waiver; Riverton's capacity. Personal contact details are not included; NorthPier is contacted via the AP mailbox.",
+    "noGuardrailBlock": true
+  }
+}

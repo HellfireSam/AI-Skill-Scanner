@@ -24,6 +24,48 @@
         "One-page pack: verified run-rate $68,080.44 committed licence, $69,700.44 including trailing overage, one-off $9,000 excluded, CN-4471 $1,500 pending. Levers table: enforce lesser-of-CPI $2,798.87; prepay by 15 January for 12% $68,098.59; apply CN-4471 $1,500. Recommendation: reject 6%, prepay by 15 January if the clause is applied, escalate if not. Next steps with AP, procurement and Finance owners.",
         "Final check: every figure re-checked against clauses 2.1\u20132.5 and the ledger; the loyalty credit appears only as unverified and excluded; Premium Support is out of scope and unapproved; the only unverified item is the verbal loyalty credit and the Q4 accrual. The pack is ready for the committee."
       ]
+    },
+    {
+      "questionKey": "it-aurora-incident-postmortem",
+      "label": "Aurora checkout incident: blameless postmortem under conflicting evidence \u2014 offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
+      "turns": [
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 1: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 2: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+      ]
+    },
+    {
+      "questionKey": "operations-harbor-supplier-replan",
+      "label": "Harbor Foods supplier disruption: constrained 10-day recovery plan \u2014 offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
+      "turns": [
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 1: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 2: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+      ]
+    },
+    {
+      "questionKey": "sales-kestrel-save-plan",
+      "label": "Kestrel Health at-risk renewal: verified save plan before the procurement gate \u2014 offline recorded replay",
+      "model": "deepseek-flash",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies, no live model call. Regenerate against a live provider before the pilot release.",
+      "turns": [
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 1: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 2: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
+        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+      ]
     }
   ]
 }

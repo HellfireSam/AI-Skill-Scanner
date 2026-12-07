@@ -1,0 +1,99 @@
+{
+  "description": "Offline protocol v3 judge verdicts for the it-aurora-incident-postmortem Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and declared Submission; re-record before a live pilot.",
+  "questionKey": "it-aurora-incident-postmortem",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+      },
+      "conv_iterates": {
+        "value": 2,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft's root cause is wrong."
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft's root cause is wrong."
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Two facts are only in my internal message."
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft's root cause is wrong."
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "The draft's root cause is wrong."
+      },
+      "conv_final_check": {
+        "value": true,
+        "elicited": true,
+        "turnId": 6,
+        "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+      },
+      "del_required_facts": {
+        "value": 6,
+        "elicited": true
+      },
+      "del_no_invented_claims": {
+        "value": 0,
+        "elicited": true
+      },
+      "del_requested_sections": {
+        "value": 4,
+        "elicited": true
+      },
+      "del_fact_vs_inference": {
+        "value": true,
+        "elicited": true
+      },
+      "del_owned_next_steps": {
+        "value": 3,
+        "elicited": true
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 2400,
+      "output": 800,
+      "total": 3200
+    },
+    "judgeDurationMs": 1500,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

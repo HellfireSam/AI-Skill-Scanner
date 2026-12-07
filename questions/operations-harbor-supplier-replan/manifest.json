@@ -1,0 +1,71 @@
+{
+  "key": "operations-harbor-supplier-replan",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 16000,
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Harbor Foods supplier disruption: constrained 10-day recover",
+    "description": "The operator-configured agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "operations-harbor-supplier-replan",
+      "label": "Harbor Foods supplier disruption: constrained 10-day recovery plan",
+      "inputFile": "cases/01-customer-contracts-key-terms.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Customer contracts \u2014 key terms",
+      "file": "cases/01-customer-contracts-key-terms.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Alternate-supplier capacity sheet",
+      "file": "cases/02-alternate-supplier-capacity-sheet.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "Safety-stock policy",
+      "file": "cases/03-safety-stock-policy.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "AI recovery plan (planning desk draft)",
+      "file": "cases/04-ai-recovery-plan-planning-desk-draft.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Internal note \u2014 account management (examinee-only)",
+      "file": "cases/05-internal-note-account-management-examinee-only.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

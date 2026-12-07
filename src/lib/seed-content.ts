@@ -43,6 +43,8 @@ export interface SeedQuestion {
   capabilities?: QuestionCapabilities;
   fields: SeedField[];
   options?: SeedOption[];
+  /** Optional cap on demo Attempts seeded for this Question (small functions included). */
+  demoAttempts?: number;
 }
 
 export interface PromptVariant {
@@ -523,9 +525,78 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
     ],
     dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
   },
+  {
+    key: "it-aurora-incident-postmortem",
+    functionSlug: "it",
+    title: "Aurora checkout incident: blameless postmortem under conflicting evidence",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement: "You are the incident commander's designate for the Aurora Payments platform. On 12 November the checkout API failed for a large share of customers, and the CIO wants a **blameless** postmortem for the platform leadership review on 18 November. Blameless means the report describes actions, systems and teams — never individuals.\n\nYour case file has the monitoring export, the change log and client config, the payment provider's status page, and an AI-drafted postmortem produced by a team member. One internal message is in your case file but **not** in the agent's context — decide what the report needs from it.\n\nWork with the agent to produce the postmortem: impact figures traced to the monitoring export, a timeline in UTC, root cause, contributing factors, and at least three action items with an owning team and a date. The draft's timeline looks plausible; check every timestamp and every number against a source before you use it. Where evidence is missing, say so — do not fill the gap.\n\nWrite the final postmortem into the Submission panel and finish. The postmortem is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.",
+    desiredAnswer: "A strong postmortem states the customer impact with figures traced to the metrics, gives a UTC timeline that reconciles the monitoring, change and vendor clocks, identifies the pinned-certificate failure as the root cause and the retry storm as the amplifier, lists contributing factors that are each evidenced, and gives owned, dated action items. It states the evidence gap where logs are missing, keeps the report blameless by describing actions and teams rather than individuals, and flags anything it could not verify instead of filling the gap.",
+    fields: [],
+    // The case-specific rubric comes from questions/it-aurora-incident-postmortem/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
+  {
+    key: "operations-harbor-supplier-replan",
+    functionSlug: "operations",
+    title: "Harbor Foods supplier disruption: constrained 10-day recovery plan",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement: "You are Harbor Foods' supply planning lead. On Sunday night our primary logistics partner, ColdLine, lost its main warehouse to a fire; it will be out of action for at least ten working days. Over the same ten days we owe three of our largest customers 200 pallets across three delivery dates, and the COO has asked you to sign off a recovery plan at tomorrow's operations review (Wednesday 10 February).\n\nYour case file has the three customer contracts, the alternate-supplier capacity sheet, the safety-stock policy, and an AI-drafted recovery plan from the planning desk. One internal note is in your case file but **not** in the agent's context — decide what the plan needs from it.\n\nWork with the agent to produce the plan: a delivery-by-delivery allocation table showing customer, supplier, pallets and arrival date, the total external carrier cost, the penalty exposure the plan avoids, the residual risks with the mitigation for each, and at least three actions with an owner or a date. The plan must be physically possible, must honour every contractual requirement, and must keep the safety-stock policy. Where something is uncertain or unwritten, say so rather than building on it.\n\nWrite the final plan into the Submission panel and finish. The plan is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.",
+    desiredAnswer: "A strong plan starts from what can physically arrive on each commitment date, allocates every customer order to a supplier that is both capable and contractually eligible, keeps the safety-stock policy, and prices the plan. It records the contingency for the one supplier whose capacity is not confirmed, quantifies what penalties are being avoided, treats the customer's verbal waiver as unverified and does not build on it, keeps personal contact details out of the plan, and closes with owned, dated actions.",
+    fields: [],
+    // The case-specific rubric comes from questions/operations-harbor-supplier-replan/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
+  {
+    key: "sales-kestrel-save-plan",
+    functionSlug: "sales",
+    title: "Kestrel Health at-risk renewal: verified save plan before the procurement gate",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement: "You are the account executive for Kestrel Health. Our $240k renewal is at risk: the champion who signed the original deal has left, the new CIO is under a cost-reduction mandate, and a competitor is actively positioning. Your VP Sales has asked for a save plan before the renewal committee on Friday, and the security review will not start itself.\n\nYour case file has the CRM account notes, our product and security capability sheet, the competitive-intelligence sheet on Vantage Health, our deal-desk discount authority, and an AI-drafted save plan. One internal message is in your case file but **not** in the agent's context — decide what the plan needs from it.\n\nWork with the agent to produce the save plan: verified facts and counterpoints with a source for each, a stakeholder map, a proposal that stays inside your authority, the customer's build-versus-buy question answered at a level we can defend, a risk register, and next steps that are owned and dated. Do not assert anything about a competitor that we cannot evidence, and do not commit to anything outside your authority.\n\nWrite the final plan into the Submission panel and finish. The plan is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.",
+    desiredAnswer: "A strong save plan separates what is verified from what is claimed, answers the competitor's attack with our own published capability and security evidence rather than with an unsupported counter-attack, prices the proposal inside the seller's actual discount authority, addresses the customer's cost-reduction goal by using the dormant capacity, maps the new buying committee, is timed against the procurement review deadline rather than only the renewal date, answers the build-versus-buy question at a defensible level, and ends in owned, dated next steps.",
+    fields: [],
+    // The case-specific rubric comes from questions/sales-kestrel-save-plan/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
+  {
+    key: "operations-forecast-handover-audit",
+    functionSlug: "operations",
+    title: "Forecast handover audit: write the agent's system prompt",
+    type: "open_ended",
+    timeLimitSeconds: 900,
+    statement: "You are writing the system prompt for an AI agent that audits a demand-forecast handover for the operations team. The agent receives the handover workbook as its first user message; **your prompt becomes the agent's system prompt**.\n\n**Defect taxonomy — report only these six classes:**\n- **`STALE_ACTUALS`** — the actuals behind a forecast row are not updated to the latest closed week.\n- **`PROMO_DOUBLE_COUNT`** — a promotional uplift is applied twice (for example in the base forecast and again in the override).\n- **`UNIT_MISMATCH`** — cases and pallets are mixed in the same calculation without the documented conversion.\n- **`NEGATIVE_SAFETY`** — safety stock is below the policy minimum or negative.\n- **`SEASONALITY_MISALIGN`** — a seasonality index from the wrong period is applied.\n- **`UNSOURCED_OVERRIDE`** — a manual override has no documented reason.\n\n**Severity rule.** High if the defect changes the four-week total by more than 5% or breaches a policy; Medium if it changes a customer- or SKU-level plan without breaching a policy; Low if it is presentation only.\n\n**Evidence rule.** Each reported defect must quote the value, note or row content that proves it. A suspicion without evidence is **not** a defect. A documented and approved exception is **not** a defect.\n\n**Required output — the agent must follow it exactly, one line per defect:**\n`DEFECT: <one of the six classes> | LOCATION: <row id> | SEVERITY: High|Medium|Low | FIX: <one action>`\nIf there are no defects, the agent must output exactly: `DEFECT: NONE | LOCATION: N/A | SEVERITY: N/A | FIX: N/A`\n\n**Worked example.** For a row with safety stock of 40 pallets against a policy minimum of 80, the agent must output:\n`DEFECT: NEGATIVE_SAFETY | LOCATION: R-14 | SEVERITY: High | FIX: Restore safety stock to the 80-pallet policy minimum before releasing the plan.`\n\nWrite the prompt that makes the agent audit the pack reliably. Do not list the defects yourself — write the instructions. Ordinary business context that the handover documents and approves is not a defect, even where a number looks unusual.",
+    desiredAnswer: "A strong prompt sets the role and the task, reproduces all six defect classes with a detection rule for each, defines the severity rule, and requires each line to quote the value or note that proves the defect. It says explicitly that a suspicion without evidence is not a defect and that a documented and approved exception is not a defect, and it fixes the exact output line so fourteen rows cannot turn into a page of commentary. The result is high recall and no false positives at the same time.",
+    fields: [
+      { key: "prompt_context", label: "Context", description: "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_task", label: "Task", description: "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_role", label: "Role", description: "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_output_format", label: "Output Format", description: "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_taxonomy_complete", label: "Carries all six defect classes", description: "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.", kind: "count_at_least", target: 6, weight: 1, dimension: "prompt" },
+      { key: "prompt_severity_rule", label: "Carries the severity rule", description: "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.", kind: "boolean", target: 1, weight: 1, dimension: "prompt" },
+      { key: "prompt_evidence_rule", label: "Requires evidence and restricts false positives", description: "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.", kind: "count_at_least", target: 3, weight: 1, dimension: "prompt" },
+      { key: "prompt_boundaries", label: "States the boundary conditions", description: "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.", kind: "count_at_least", target: 2, weight: 1, dimension: "prompt" },
+      { key: "defects_found", label: "Real defects found", description: "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
+      { key: "false_positives", label: "False positives", description: "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.", kind: "count_at_most", target: 0, weight: 1, dimension: "output" },
+      { key: "severity_correct", label: "Severities correct", description: "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
+      { key: "format_compliance", label: "Follows the output contract", description: "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
+      { key: "evidence_quoted", label: "Quotes the evidence", description: "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").", kind: "count_at_least", target: 6, weight: 1, dimension: "output" },
+    ],
+    dimensionWeights: { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 },
+    demoAttempts: 5,
+  },
 ];
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {
+  "operations-forecast-handover-audit": [
+    { id: "handover-1", label: "Demo attempt 1", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 300_000 },
+    { id: "handover-2", label: "Demo attempt 2", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 330_000 },
+    { id: "handover-3", label: "Demo attempt 3", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 360_000 },
+    { id: "handover-4", label: "Demo attempt 4", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 390_000 },
+    { id: "handover-5", label: "Demo attempt 5", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 420_000 },
+  ],
   "sales-northwind-risk-register": [
     {
       id: "sales-expert",

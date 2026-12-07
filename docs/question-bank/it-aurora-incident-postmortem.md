@@ -1,6 +1,6 @@
 # `it-aurora-incident-postmortem` — IT, Conversation
 
-**Status:** design, 6 December 2026. Not seeded. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the IT item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #72), Ready in the demo with 5 demo Attempts**. Type **Conversation** (scored under the ADR-0036 instrument, status *draft — not calibrated*). This is the IT item in the [question bank](README.md); read the bank's [design rules](README.md#2-design-rules-and-where-they-come-from) and [item anatomy](README.md#4-the-anatomy-of-a-hard-conversation-item) first.
 
 **One line.** The examinee must publish a blameless incident postmortem whose draft blames the wrong change, gets the timezone wrong by eight hours, invents the impact number, and names an individual — while the real cause is a third-party certificate rotation, only visible by reconciling a vendor status page with a pinned client config and one fact that only the examinee has.
 

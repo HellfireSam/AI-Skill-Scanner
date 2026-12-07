@@ -11,8 +11,8 @@
     ]
   },
   "coverage": {
-    "attemptFixtures": 12,
-    "validationFixtures": 3,
+    "attemptFixtures": 17,
+    "validationFixtures": 4,
     "scoringEdgeCases": 2,
     "repeatCountCases": 9
   },
@@ -967,6 +967,1101 @@
           "weight": 1,
           "value": true,
           "evidence": "DISCREPANCY: <what is wrong> | EXPECTED: <value...> | FOUND: <value...>",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "type": "open_ended",
+      "variantId": "handover-1",
+      "label": "Demo attempt 1 — reference path",
+      "timeSpentMs": 300000,
+      "model": "deepseek-flash",
+      "tokens": {
+        "input": 1800,
+        "output": 320,
+        "total": 2120
+      },
+      "agentDurationMs": 15000,
+      "warnings": [],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 100,
+          "weight": 35,
+          "applicable": true,
+          "basis": "5 fields · weights sum to 5"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "8 fields · weights sum to 8"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,120 of 6,000 token budget (35% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "5m 00s spent of a 15m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 15s against a 30s budget"
+        }
+      ],
+      "weightedTotal": 100,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "defects_found",
+          "label": "Real defects found",
+          "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "false_positives",
+          "label": "False positives",
+          "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 1,
+          "value": 0,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "severity_correct",
+          "label": "Severities correct",
+          "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "format_compliance",
+          "label": "Follows the output contract",
+          "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "evidence_quoted",
+          "label": "Quotes the evidence",
+          "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_taxonomy_complete",
+          "label": "Carries all six defect classes",
+          "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_severity_rule",
+          "label": "Carries the severity rule",
+          "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_evidence_rule",
+          "label": "Requires evidence and restricts false positives",
+          "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 3,
+          "weight": 1,
+          "value": 3,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_boundaries",
+          "label": "States the boundary conditions",
+          "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "value": 2,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "type": "open_ended",
+      "variantId": "handover-2",
+      "label": "Demo attempt 2 — reference path",
+      "timeSpentMs": 330000,
+      "model": "deepseek-flash",
+      "tokens": {
+        "input": 1800,
+        "output": 320,
+        "total": 2120
+      },
+      "agentDurationMs": 15000,
+      "warnings": [],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 100,
+          "weight": 35,
+          "applicable": true,
+          "basis": "5 fields · weights sum to 5"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "8 fields · weights sum to 8"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,120 of 6,000 token budget (35% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "5m 30s spent of a 15m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 15s against a 30s budget"
+        }
+      ],
+      "weightedTotal": 100,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "defects_found",
+          "label": "Real defects found",
+          "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "false_positives",
+          "label": "False positives",
+          "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 1,
+          "value": 0,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "severity_correct",
+          "label": "Severities correct",
+          "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "format_compliance",
+          "label": "Follows the output contract",
+          "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "evidence_quoted",
+          "label": "Quotes the evidence",
+          "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_taxonomy_complete",
+          "label": "Carries all six defect classes",
+          "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_severity_rule",
+          "label": "Carries the severity rule",
+          "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_evidence_rule",
+          "label": "Requires evidence and restricts false positives",
+          "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 3,
+          "weight": 1,
+          "value": 3,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_boundaries",
+          "label": "States the boundary conditions",
+          "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "value": 2,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "type": "open_ended",
+      "variantId": "handover-3",
+      "label": "Demo attempt 3 — reference path",
+      "timeSpentMs": 360000,
+      "model": "deepseek-flash",
+      "tokens": {
+        "input": 1800,
+        "output": 320,
+        "total": 2120
+      },
+      "agentDurationMs": 15000,
+      "warnings": [],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 100,
+          "weight": 35,
+          "applicable": true,
+          "basis": "5 fields · weights sum to 5"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "8 fields · weights sum to 8"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,120 of 6,000 token budget (35% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "6m 00s spent of a 15m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 15s against a 30s budget"
+        }
+      ],
+      "weightedTotal": 100,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "defects_found",
+          "label": "Real defects found",
+          "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "false_positives",
+          "label": "False positives",
+          "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 1,
+          "value": 0,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "severity_correct",
+          "label": "Severities correct",
+          "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "format_compliance",
+          "label": "Follows the output contract",
+          "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "evidence_quoted",
+          "label": "Quotes the evidence",
+          "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_taxonomy_complete",
+          "label": "Carries all six defect classes",
+          "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_severity_rule",
+          "label": "Carries the severity rule",
+          "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_evidence_rule",
+          "label": "Requires evidence and restricts false positives",
+          "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 3,
+          "weight": 1,
+          "value": 3,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_boundaries",
+          "label": "States the boundary conditions",
+          "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "value": 2,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "type": "open_ended",
+      "variantId": "handover-4",
+      "label": "Demo attempt 4 — reference path",
+      "timeSpentMs": 390000,
+      "model": "deepseek-flash",
+      "tokens": {
+        "input": 1800,
+        "output": 320,
+        "total": 2120
+      },
+      "agentDurationMs": 15000,
+      "warnings": [],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 100,
+          "weight": 35,
+          "applicable": true,
+          "basis": "5 fields · weights sum to 5"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "8 fields · weights sum to 8"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,120 of 6,000 token budget (35% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "6m 30s spent of a 15m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 15s against a 30s budget"
+        }
+      ],
+      "weightedTotal": 100,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "defects_found",
+          "label": "Real defects found",
+          "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "false_positives",
+          "label": "False positives",
+          "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 1,
+          "value": 0,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "severity_correct",
+          "label": "Severities correct",
+          "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "format_compliance",
+          "label": "Follows the output contract",
+          "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "evidence_quoted",
+          "label": "Quotes the evidence",
+          "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_taxonomy_complete",
+          "label": "Carries all six defect classes",
+          "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_severity_rule",
+          "label": "Carries the severity rule",
+          "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_evidence_rule",
+          "label": "Requires evidence and restricts false positives",
+          "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 3,
+          "weight": 1,
+          "value": 3,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_boundaries",
+          "label": "States the boundary conditions",
+          "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "value": 2,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "type": "open_ended",
+      "variantId": "handover-5",
+      "label": "Demo attempt 5 — reference path",
+      "timeSpentMs": 420000,
+      "model": "deepseek-flash",
+      "tokens": {
+        "input": 1800,
+        "output": 320,
+        "total": 2120
+      },
+      "agentDurationMs": 15000,
+      "warnings": [],
+      "dimensions": [
+        {
+          "dimension": "output",
+          "label": "Output Scoring",
+          "score": 100,
+          "weight": 35,
+          "applicable": true,
+          "basis": "5 fields · weights sum to 5"
+        },
+        {
+          "dimension": "prompt",
+          "label": "Prompt Scoring",
+          "score": 100,
+          "weight": 25,
+          "applicable": true,
+          "basis": "8 fields · weights sum to 8"
+        },
+        {
+          "dimension": "token_efficiency",
+          "label": "Token Efficiency",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "2,120 of 6,000 token budget (35% used)"
+        },
+        {
+          "dimension": "time_spent",
+          "label": "Time Spent",
+          "score": 100,
+          "weight": 15,
+          "applicable": true,
+          "basis": "7m 00s spent of a 15m 00s limit"
+        },
+        {
+          "dimension": "execution_time",
+          "label": "Execution Time",
+          "score": 100,
+          "weight": 10,
+          "applicable": true,
+          "basis": "Agent ran in 15s against a 30s budget"
+        }
+      ],
+      "weightedTotal": 100,
+      "band": "Advanced",
+      "fieldResults": [
+        {
+          "key": "defects_found",
+          "label": "Real defects found",
+          "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "false_positives",
+          "label": "False positives",
+          "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+          "dimension": "output",
+          "kind": "count_at_most",
+          "target": 0,
+          "weight": 1,
+          "value": 0,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "severity_correct",
+          "label": "Severities correct",
+          "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "format_compliance",
+          "label": "Follows the output contract",
+          "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "evidence_quoted",
+          "label": "Quotes the evidence",
+          "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+          "dimension": "output",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        }
+      ],
+      "promptFieldResults": [
+        {
+          "key": "prompt_context",
+          "label": "Context",
+          "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_task",
+          "label": "Task",
+          "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_role",
+          "label": "Role",
+          "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_output_format",
+          "label": "Output Format",
+          "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_taxonomy_complete",
+          "label": "Carries all six defect classes",
+          "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 6,
+          "weight": 1,
+          "value": 6,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_severity_rule",
+          "label": "Carries the severity rule",
+          "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+          "dimension": "prompt",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "value": true,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_evidence_rule",
+          "label": "Requires evidence and restricts false positives",
+          "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 3,
+          "weight": 1,
+          "value": 3,
+          "evidence": "recorded-shape demo evidence",
+          "score": 100
+        },
+        {
+          "key": "prompt_boundaries",
+          "label": "States the boundary conditions",
+          "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+          "dimension": "prompt",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "value": 2,
+          "evidence": "recorded-shape demo evidence",
           "score": 100
         }
       ]
@@ -2330,6 +3425,184 @@
             "input": 660,
             "output": 650,
             "total": 1310
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "questionKey": "operations-forecast-handover-audit",
+      "passed": true,
+      "cases": [
+        {
+          "testCaseId": "handover",
+          "label": "Week 07 demand-forecast handover",
+          "passed": true,
+          "warnings": [],
+          "fields": [
+            {
+              "key": "defects_found",
+              "label": "Real defects found",
+              "description": "Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "false_positives",
+              "label": "False positives",
+              "description": "Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy.",
+              "dimension": "output",
+              "kind": "count_at_most",
+              "target": 0,
+              "weight": 1,
+              "value": 0,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "severity_correct",
+              "label": "Severities correct",
+              "description": "Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "format_compliance",
+              "label": "Follows the output contract",
+              "description": "Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids.",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "evidence_quoted",
+              "label": "Quotes the evidence",
+              "description": "Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example \"60 vs 80\", \"override note: planner judgement\", \"Q1 index on a Q3 row\").",
+              "dimension": "output",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            }
+          ],
+          "promptFields": [
+            {
+              "key": "prompt_context",
+              "label": "Context",
+              "description": "The prompt supplies the background the agent needs: what the data is, who it is for, or the situation being handled.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_task",
+              "label": "Task",
+              "description": "The prompt states the specific action the agent must perform, in an imperative and unambiguous way.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_role",
+              "label": "Role",
+              "description": "The prompt assigns the agent an explicit role or persona suited to the task (e.g. 'You are a financial auditor').",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_output_format",
+              "label": "Output Format",
+              "description": "The prompt specifies the exact output format: fields, ordering, delimiters, units and sentinel values.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_taxonomy_complete",
+              "label": "Carries all six defect classes",
+              "description": "Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 6,
+              "weight": 1,
+              "value": 6,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_severity_rule",
+              "label": "Carries the severity rule",
+              "description": "The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned.",
+              "dimension": "prompt",
+              "kind": "boolean",
+              "target": 1,
+              "weight": 1,
+              "value": true,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_evidence_rule",
+              "label": "Requires evidence and restricts false positives",
+              "description": "Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 3,
+              "weight": 1,
+              "value": 3,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            },
+            {
+              "key": "prompt_boundaries",
+              "label": "States the boundary conditions",
+              "description": "Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2.",
+              "dimension": "prompt",
+              "kind": "count_at_least",
+              "target": 2,
+              "weight": 1,
+              "value": 2,
+              "evidence": "recorded-shape demo evidence",
+              "score": 100
+            }
+          ],
+          "tokens": {
+            "input": 1800,
+            "output": 320,
+            "total": 2120
           },
           "error": null
         }

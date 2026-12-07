@@ -1,0 +1,81 @@
+{
+  "key": "sales-kestrel-save-plan",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 16000,
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Kestrel Health at-risk renewal: verified save plan before th",
+    "description": "The operator-configured agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "sales-kestrel-save-plan",
+      "label": "Kestrel Health at-risk renewal: verified save plan before the procurement gate",
+      "inputFile": "cases/01-crm-account-notes-kestrel-health.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "CRM account notes \u2014 Kestrel Health",
+      "file": "cases/01-crm-account-notes-kestrel-health.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Asteria Care Platform \u2014 capability and security sheet",
+      "file": "cases/02-asteria-care-platform-capability-and-security-sheet.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "Competitive intelligence \u2014 Vantage Health",
+      "file": "cases/03-competitive-intelligence-vantage-health.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Deal-desk discount authority",
+      "file": "cases/04-deal-desk-discount-authority.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Save plan (AI draft)",
+      "file": "cases/05-save-plan-ai-draft.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-6",
+      "title": "Internal message \u2014 procurement forward (examinee-only)",
+      "file": "cases/06-internal-message-procurement-forward-examinee-only.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

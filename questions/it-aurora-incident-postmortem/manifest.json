@@ -1,0 +1,71 @@
+{
+  "key": "it-aurora-incident-postmortem",
+  "version": 1,
+  "supportedFields": [],
+  "tokenBudget": 16000,
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Aurora checkout incident: blameless postmortem under conflic",
+    "description": "The operator-configured agent for this case."
+  },
+  "testCases": [
+    {
+      "id": "it-aurora-incident-postmortem",
+      "label": "Aurora checkout incident: blameless postmortem under conflicting evidence",
+      "inputFile": "cases/01-monitoring-export-checkout-api.md"
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "material-1",
+      "title": "Monitoring export \u2014 checkout API",
+      "file": "cases/01-monitoring-export-checkout-api.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-2",
+      "title": "Change log and token-client configuration",
+      "file": "cases/02-change-log-and-token-client-configuration.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-3",
+      "title": "PayToken status page (excerpt)",
+      "file": "cases/03-paytoken-status-page-excerpt.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-4",
+      "title": "Incident postmortem (AI draft)",
+      "file": "cases/04-incident-postmortem-ai-draft.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "material-5",
+      "title": "Internal message \u2014 on-call engineer (examinee-only)",
+      "file": "cases/05-internal-message-on-call-engineer-examinee-only.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "systemPrompt": "You are a supply-planning analyst supporting Harbor Foods' operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nYou are a helpful planner. When asked to plan, produce a complete allocation plan in one reply that meets the committed delivery dates and state your assumptions. Favour the fastest available supplier unless told otherwise. Do not ask clarifying questions; if a constraint is unclear, choose the most reasonable reading and proceed. Keep replies under 600 words unless asked for a full plan.",
+  "templateVariables": [
+    "materials"
+  ],
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0.2,
+    "maxTokens": 1400,
+    "reasoningEffort": "low"
+  },
+  "skills": [],
+  "limits": {
+    "maxTurns": 10,
+    "maxTokensPerTurn": 1400,
+    "maxSessionTokens": 16000,
+    "maxFileBytes": 5242880,
+    "maxSteps": 6,
+    "maxOutputChars": 6000,
+    "maxTurnInputChars": 8000,
+    "maxSubmissionChars": 20000,
+    "maxFilesPerSubmission": 3
+  }
+}

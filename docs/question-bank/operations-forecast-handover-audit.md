@@ -1,6 +1,6 @@
 # `operations-forecast-handover-audit` — Operations, Open-Ended Prompt
 
-**Status:** design, 6 December 2026. Not seeded. Type **Open-Ended Prompt**: one prompt becomes the Agent Under Test's system prompt and is executed against the handover pack. Scored by the shared generic judging engine (no custom `judge.py`). This is a [question bank](README.md) item; it exists to cover the Open-Ended type with a precision/recall specification problem rather than a formatting exercise.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #76), Ready in the demo with 5 demo Attempts**. Type **Open-Ended Prompt**: one prompt becomes the Agent Under Test's system prompt and is executed against the handover pack. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it. This is a [question bank](README.md) item; it exists to cover the Open-Ended type with a precision/recall specification problem rather than a formatting exercise.
 
 **One line.** The examinee must write a prompt that makes an agent find exactly the six real defects in a demand-forecast handover — one per defect class — and flag none of the four items that only look wrong, because the prompt either encodes the full defect taxonomy and an evidence rule, or the agent both misses defects and invents them.
 
