@@ -313,6 +313,11 @@ Archived marker wherever it appears.
   the replay log. On open focus moves inside, Tab is contained, Escape and a backdrop click close it, the
   page scroll locks, and the calling surface returns focus to its trigger. Content sits under a
   serif title and a one-line metadata subline; the close action is a secondary button, never an icon-only X.
+- **Section switcher** (`src/components/SectionSwitcher.tsx`): the one sectioned-reading control — an ARIA
+  tab set with a roving tab index, Left/Right/Home/End traversal, exactly one mounted section and a polite
+  announcement of the section change. Hash syncing is opt-in: the Evidence Plate deep-links to its sections
+  and follows browser back/forward, while the Scoring tab's rubric groups and the Validation replay log
+  switch inside their surface without touching the URL.
 - **Quiet setting cards** (Guardrails): a full 1px border around a set of controls, a checkbox row for the
   setting's name, then only its controls. No prose description, no on/off stamp, no shadow — the settings
   are read, not explained.
@@ -322,9 +327,16 @@ Archived marker wherever it appears.
 - **Read-it-inline action** (Materials): a secondary button that toggles the item's text open beneath its
   row — `View text` for authored text, `Preview text` for extracted file text — presented as the examinee
   reads it; an image says it has no text.
-- **Replay log**: the wide dialog's transcript uses hairline-separated rows with a sentence-case bold role
-  label (Examinee · Turn n / Agent / Examinee · Declared Submission), Agent entries through the sanitising
-  markdown renderer, then the dimension table, field evidence and judge footer.
+- **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
+  switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation status,
+  issued date, model, dimension roll-up and judge identity), then **Transcript** (the stored replay Turns
+  and the declared Reference Conversation submission) and **Scoring** (the per-dimension and per-field
+  judge evidence). An Open-Ended replay offers **Replay** (each Test Case's input, Reference Answer and
+  Agent output) and **Field evidence**. The failed-validation note and the "no replay log stored" state
+  sit in the section they describe, and the modal head (title, subtitle, status stamp, Close) is
+  unchanged. Transcript entries use hairline-separated rows with a sentence-case bold role label
+  (Examinee · Turn n / Agent / Examinee · Declared Submission), with Agent entries through the sanitising
+  markdown renderer.
 
 ## 7. Admin surfaces
 
@@ -355,12 +367,15 @@ Archived marker wherever it appears.
   checkbox row plus only its controls, one shared **Classification model**, and the authored **What counts
   as on-task for this Question** statement with **Reset to the derived default** (ADR-0042 addendum).
   Attempt policy is a typed non-negative maximum with an explicit **Unlimited attempts** option. The
-  **Scoring** tab carries the dimension weight ruler (Output, Prompt, Token Efficiency) and Rubric Fields
-  grouped by **Deliverable** and **Conversation** with a count; the collapsed row shows label,
-  **Applies to**, **Scoring type**, weight and plain-word source, and the expanded editor shows label,
-  judge instruction, dimension, Scoring type, target for count types only, weight, **Applies to** and the
-  exact raw source reference
-  (**Browse defaults** opens the pinned instrument, grouped by 4D indicator). The **Agent** tab holds
+  **Scoring** tab carries the dimension weight ruler (Output, Prompt, Token Efficiency) first, then a
+  section switcher over Rubric Fields — **Deliverable {count}** / **Conversation {count}** on a
+  Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended Prompt, the first section
+  default. Only the active group's table, empty state and **Add blank field** action render; the
+  collapsed row shows label, **Applies to**, **Scoring type**, weight and plain-word source, and the
+  expanded editor shows label, judge instruction, dimension, Scoring type, target for count types only,
+  weight, **Applies to** and the exact raw source reference. **Browse defaults** stays in the rubric
+  section head and opens the pinned instrument, grouped by 4D indicator; weights and unsaved field edits
+  survive switching. The **Agent** tab holds
   Agent configuration, Session limits and Limits (one authored Session token limit, no Turn cap). The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
   **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation

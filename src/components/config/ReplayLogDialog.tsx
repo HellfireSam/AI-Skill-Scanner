@@ -1,14 +1,23 @@
 "use client";
 
 /**
- * The Validation replay log (#129, #133).
+ * The Validation replay log (#129, #133, #139).
  *
- * A full-width modal that shows the stored Validation replay: the interleaved
- * examinee / Agent Turns (or, for an Open-Ended Prompt, each Test Case's input,
- * Reference Answer and Agent output), the dimension roll-up, the per-field judge
- * evidence grouped by dimension, and the judge identity. Everything rendered here
- * comes from what the certificate stored at Validation time — the dialog never
- * recomputes history from the current configuration.
+ * A full-width modal that shows the stored Validation replay, read one section at
+ * a time through the shared section switcher — the same primitive the Evidence
+ * Plate and the Scoring tab use, configured dialog-local so switching a section
+ * never writes the URL hash. A Conversation replay opens on **Overview** (the
+ * validation status, issued date, model, dimension roll-up and judge identity),
+ * then **Transcript** (the stored replay Turns and the declared Reference
+ * Conversation submission) and **Scoring** (the per-dimension and per-field judge
+ * evidence). An Open-Ended replay offers **Replay** (each Test Case's input,
+ * Reference Answer and Agent output) and **Field evidence**.
+ *
+ * Everything rendered here comes from what the certificate stored at Validation
+ * time — the dialog never recomputes history from the current configuration. The
+ * failed-validation note and the "no replay log stored" state sit in the section
+ * they describe. The modal head (title, subtitle, status stamp, Close) is
+ * unchanged.
  *
  * The keyboard contract lives in the shared Dialog primitive; the parent returns
  * focus to its trigger after unmount.
@@ -24,6 +33,7 @@ import {
   type ValidationReplayTurn,
 } from "@/lib/types";
 import { Dialog } from "@/components/Dialog";
+import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import { FieldEvidenceSection } from "@/components/scoring/ScoreExplanation";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
@@ -145,6 +155,45 @@ function assessmentCase(validation: ValidationRecord): ValidationCaseResult | nu
   );
 }
 
+/** The "no replay log stored" explanation, shown by the section that would hold it. */
+function NoReplayLogNote() {
+  return (
+    <p className="text-[13px] leading-relaxed text-muted">
+      No replay log was stored with this certificate. The stored case results, dimension roll-up and field judgements
+      below are all that is available; run Validation again to record the replay.
+    </p>
+  );
+}
+
+/** The replay as stored for an Open-Ended Prompt: one block per Test Case. */
+function OpenEndedReplay({ results }: { results: ValidationCaseResult[] }) {
+  return (
+    <div className="replay-transcript">
+      {results.map((result) => (
+        <div
+          key={result.testCaseId}
+          className="space-y-3 border-b border-rule pb-4 last:border-b-0 last:pb-0"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-[13px] font-bold text-ink">{result.label}</span>
+            <Stamp tone={VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].tone}>
+              {VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].label}
+            </Stamp>
+          </div>
+          {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
+          {result.replayInput?.testCaseInput !== undefined ? (
+            <ReplayEntry roleLabel="Input" content={result.replayInput.testCaseInput} />
+          ) : null}
+          {result.replayInput?.referenceAnswer !== undefined ? (
+            <ReplayEntry roleLabel="Reference answer" content={result.replayInput.referenceAnswer} />
+          ) : null}
+          {result.agentOutput ? <ReplayEntry roleLabel="Agent" content={result.agentOutput} markdown /> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ReplayLogDialog({
   validation,
   questionType,
@@ -177,7 +226,129 @@ export function ReplayLogDialog({
   const openEndedCases = validation.results.filter(
     (result) => result.testCaseId !== CONVERSATION_ASSESSMENT_CASE_ID,
   );
+  // Only the cases that actually stored field evidence need a Field evidence section.
+  const fieldEvidenceCases = openEndedCases.filter(
+    (result) => result.fields.length > 0 || result.promptFields.length > 0,
+  );
   const judge = withReplay ? judgeFooter(withReplay) : null;
+  const statusCopy = VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"];
+
+  const failedNote = validation.error ? (
+    <div className="note note-danger">
+      <span className="note-title">Validation failed</span>
+      {validation.error}
+    </div>
+  ) : null;
+
+  const sections: SectionDefinition[] = [];
+
+  if (isConversation) {
+    sections.push({
+      id: "overview",
+      label: "Overview",
+      content: (
+        <div className="space-y-6">
+          {failedNote}
+          <div className="kv">
+            <div className="kv-row">
+              <span className="kv-key">Validation</span>
+              <span className="kv-val">{statusCopy.label}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Issued</span>
+              <span className="kv-val">{issueDate}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-key">Model</span>
+              <span className="kv-val text-[12px]">{validation.modelId ?? "model not recorded"}</span>
+            </div>
+          </div>
+          {rollup.length > 0 ? (
+            <section aria-label="Dimension scores">
+              <h3 className="replay-section-title">Dimension scores</h3>
+              <div className="mt-2">
+                <DimensionTable rollup={rollup} total={withReplay?.weightedTotal ?? null} />
+              </div>
+            </section>
+          ) : null}
+          {judge ? <p className="text-[12px] leading-relaxed text-faint">{judge}</p> : null}
+        </div>
+      ),
+    });
+
+    sections.push({
+      id: "transcript",
+      label: "Transcript",
+      content:
+        replayTurns.length > 0 ? (
+          <div className="replay-transcript">
+            {replayTurns.map((entry, index) => (
+              <ReplayEntry
+                key={`${entry.role}-${entry.turn ?? index}-${index}`}
+                roleLabel={entry.role === "examinee" ? `Examinee · Turn ${entry.turn ?? index + 1}` : "Agent"}
+                content={entry.content}
+                markdown={entry.role === "agent"}
+              />
+            ))}
+            {withReplay?.replayInput?.submission !== undefined ? (
+              <ReplayEntry roleLabel="Examinee · Declared Submission" content={withReplay.replayInput.submission} />
+            ) : null}
+          </div>
+        ) : (
+          <NoReplayLogNote />
+        ),
+    });
+
+    if (withReplay && (withReplay.fields.length > 0 || withReplay.promptFields.length > 0)) {
+      sections.push({
+        id: "scoring",
+        label: "Scoring",
+        content: (
+          <div className="space-y-6">
+            <FieldEvidenceGroups
+              outputFields={withReplay.fields}
+              promptFields={withReplay.promptFields}
+              conversation
+            />
+          </div>
+        ),
+      });
+    }
+  } else {
+    sections.push({
+      id: "replay",
+      label: "Replay",
+      content: (
+        <div className="space-y-6">
+          {failedNote}
+          {openEndedCases.length > 0 ? <OpenEndedReplay results={openEndedCases} /> : <NoReplayLogNote />}
+        </div>
+      ),
+    });
+
+    if (fieldEvidenceCases.length > 0) {
+      sections.push({
+        id: "field-evidence",
+        label: "Field evidence",
+        content: (
+          <div className="space-y-6">
+            {fieldEvidenceCases.map((result) => (
+              <section key={`${result.testCaseId}-fields`} aria-label={`Field evidence for ${result.label}`}>
+                <h3 className="replay-section-title">Field evidence · {result.label}</h3>
+                <div className="mt-4">
+                  <FieldEvidenceGroups
+                    outputFields={result.fields}
+                    promptFields={result.promptFields}
+                    conversation={false}
+                  />
+                </div>
+              </section>
+            ))}
+          </div>
+        ),
+      });
+    }
+  }
 
   return (
     <Dialog
@@ -197,103 +368,20 @@ export function ReplayLogDialog({
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Stamp tone={VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone}>
-            {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
-          </Stamp>
+          <Stamp tone={statusCopy.tone}>{statusCopy.label}</Stamp>
           <button ref={closeRef} type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Close
           </button>
         </div>
       </div>
 
-      <div className="replay-body space-y-6">
-        {validation.error ? (
-          <div className="note note-danger">
-            <span className="note-title">Validation failed</span>
-            {validation.error}
-          </div>
-        ) : null}
-
-        <section aria-label="Replay log">
-          <h3 className="replay-section-title">Replay log</h3>
-          {isConversation ? (
-            replayTurns.length > 0 ? (
-              <div className="replay-transcript">
-                {replayTurns.map((entry, index) => (
-                  <ReplayEntry
-                    key={`${entry.role}-${entry.turn ?? index}-${index}`}
-                    roleLabel={entry.role === "examinee" ? `Examinee · Turn ${entry.turn ?? index + 1}` : "Agent"}
-                    content={entry.content}
-                    markdown={entry.role === "agent"}
-                  />
-                ))}
-                {withReplay?.replayInput?.submission !== undefined ? (
-                  <ReplayEntry roleLabel="Examinee · Declared Submission" content={withReplay.replayInput.submission} />
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">
-                No replay log was stored with this certificate. The stored case results, dimension roll-up and field
-                judgements below are all that is available; run Validation again to record the replay.
-              </p>
-            )
-          ) : (
-            <div className="replay-transcript">
-              {openEndedCases.map((result) => (
-                <div key={result.testCaseId} className="space-y-3 border-b border-rule pb-4 last:border-b-0 last:pb-0">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-[13px] font-bold text-ink">{result.label}</span>
-                    <Stamp tone={VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].tone}>
-                      {VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].label}
-                    </Stamp>
-                  </div>
-                  {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
-                  {result.replayInput?.testCaseInput !== undefined ? (
-                    <ReplayEntry roleLabel="Input" content={result.replayInput.testCaseInput} />
-                  ) : null}
-                  {result.replayInput?.referenceAnswer !== undefined ? (
-                    <ReplayEntry roleLabel="Reference answer" content={result.replayInput.referenceAnswer} />
-                  ) : null}
-                  {result.agentOutput ? <ReplayEntry roleLabel="Agent" content={result.agentOutput} markdown /> : null}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {isConversation && rollup.length > 0 ? (
-          <section aria-label="Dimension scores">
-            <h3 className="replay-section-title">Dimension scores</h3>
-            <div className="mt-2">
-              <DimensionTable rollup={rollup} total={withReplay?.weightedTotal ?? null} />
-            </div>
-          </section>
-        ) : null}
-
-        {isConversation && withReplay ? (
-          <FieldEvidenceGroups
-            outputFields={withReplay.fields}
-            promptFields={withReplay.promptFields}
-            conversation
-          />
-        ) : null}
-
-        {!isConversation
-          ? openEndedCases.map((result) => (
-              <section key={`${result.testCaseId}-fields`} aria-label={`Field evidence for ${result.label}`}>
-                <h3 className="replay-section-title">Field evidence · {result.label}</h3>
-                <div className="mt-4">
-                  <FieldEvidenceGroups
-                    outputFields={result.fields}
-                    promptFields={result.promptFields}
-                    conversation={false}
-                  />
-                </div>
-              </section>
-            ))
-          : null}
-
-        {judge ? <p className="border-t border-rule pt-3 text-[12px] leading-relaxed text-faint">{judge}</p> : null}
+      <div className="replay-body">
+        <SectionSwitcher
+          sections={sections}
+          ariaLabel="Replay log sections"
+          idPrefix="replay"
+          panelClassName="pt-5"
+        />
       </div>
     </Dialog>
   );

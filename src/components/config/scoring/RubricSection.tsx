@@ -4,15 +4,18 @@
  * Rubric Field authoring for Open-Ended and Conversation Questions.
  *
  * The fields are grouped by dimension — Deliverable and Conversation on a
- * Conversation Question (#126) — so a long instrument is scanned as two short
- * lists instead of one flat table with a view toggle. Each group is a table of
- * one-line summary rows with the full per-field editor opening under the row,
- * keeping every production setting editable.
+ * Conversation Question (#126) — and read one group at a time through the shared
+ * section switcher (#139), the same primitive the Evidence Plate and the replay
+ * log use. Each group is a table of one-line summary rows with the full per-field
+ * editor opening under the row, keeping every production setting editable; only
+ * the active group's table, empty state and "Add blank field" action render, and
+ * "Browse defaults" stays in the rubric section head for both groups.
  */
 
 import { Fragment, useRef, useState } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
+import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type FieldKind, type QuestionType, type RubricElicitation } from "@/lib/types";
 import {
   RUBRIC_APPLIES_TO_LABELS,
@@ -78,16 +81,15 @@ export function RubricSection({
     requestAnimationFrame(() => libraryTriggerRef.current?.focus());
   };
 
-  const renderGroup = (dimension: FieldDimension) => {
-    const rows = fields
+  const rowsFor = (dimension: FieldDimension) =>
+    fields
       .map((field, index) => ({ field, index }))
       .filter(({ field }) => field.dimension === dimension);
+
+  const renderGroup = (dimension: FieldDimension) => {
+    const rows = rowsFor(dimension);
     return (
-      <div key={dimension}>
-        <div className="mb-2 flex items-baseline gap-2">
-          <h3 className="text-[13px] font-bold text-ink">{fieldDimensionLabel(type, dimension)}</h3>
-          <span className="rubric-meta">{rows.length}</span>
-        </div>
+      <>
         {rows.length === 0 ? (
           <div className="rubric-empty">
             <p>
@@ -314,9 +316,17 @@ export function RubricSection({
             </div>
           </>
         )}
-      </div>
+      </>
     );
   };
+
+  // The two judged dimensions are the sections; each tab label carries the group's
+  // field count, so the instrument's shape is readable before switching.
+  const groupSections: SectionDefinition[] = DIMENSION_GROUPS.map((dimension) => ({
+    id: dimension,
+    label: `${fieldDimensionLabel(type, dimension)} ${rowsFor(dimension).length}`,
+    content: renderGroup(dimension),
+  }));
 
   return (
     <section className="plate scroll-mt-20" id="rubric">
@@ -333,7 +343,14 @@ export function RubricSection({
         ) : null}
       </ScoringSectionHead>
 
-      <div className="plate-body space-y-6">{DIMENSION_GROUPS.map(renderGroup)}</div>
+      <div className="plate-body">
+        <SectionSwitcher
+          sections={groupSections}
+          ariaLabel="Rubric field groups"
+          idPrefix="rubric-group"
+          panelClassName="pt-4"
+        />
+      </div>
 
       {libraryOpen ? (
         <InstrumentLibrary
