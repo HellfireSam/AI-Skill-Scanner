@@ -22,6 +22,7 @@ import {
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "../scoring";
+import type { TokenEfficiencyTarget } from "../scoring";
 import {
   CONVERSATION_DIMENSION_LABELS,
   type ConversationJudgeIdentity,
@@ -114,7 +115,10 @@ export interface ScoreConversationAttemptArgs {
   judgeDurationMs?: number;
   /** Session wall-clock duration in milliseconds (operational evidence, not scored). */
   timeSpentMs: number;
+  /** The resolved Goal token usage: the Token Efficiency scoring budget (ADR-0044). */
   tokenBudget: number;
+  /** The two-number target, so the stored basis names the goal when one was authored. */
+  tokenTarget?: TokenEfficiencyTarget;
   now: string;
   /** The judge identity that judged this Attempt (ADR-0036, #57). */
   judge?: ConversationJudgeIdentity | null;
@@ -138,7 +142,7 @@ export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): Ev
   const agentDurationMs = turns.reduce((sum, turn) => sum + (turn.agentDurationMs ?? 0), 0);
   const outputAggregate = aggregateFields(fields.output, "output");
   const promptAggregate = aggregateFields(fields.prompt, "prompt");
-  const tokenAggregate = tokenEfficiencyScore(tokens, args.tokenBudget);
+  const tokenAggregate = tokenEfficiencyScore(tokens, args.tokenBudget, args.tokenTarget);
   const dimensions = [
     dimensionEntry("output", weights.output, outputAggregate.score, outputAggregate.basis, CONVERSATION_DIMENSION_LABELS.output),
     dimensionEntry("prompt", weights.prompt, promptAggregate.score, promptAggregate.basis, CONVERSATION_DIMENSION_LABELS.prompt),

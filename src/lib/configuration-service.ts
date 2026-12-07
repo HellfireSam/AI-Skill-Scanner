@@ -172,9 +172,11 @@ export function configurationFromDeveloperMaterial(
   return {
     harness: material.harness,
     agent: { ...material.manifest.agent },
-    // The execution budget is retired with Execution Time (ADR-0041) and Token
-    // Efficiency is scored against the Harness Profile's one Session token limit
-    // (ADR-0043), so no budget is stored in the configuration document.
+    // The execution budget is retired with Execution Time (ADR-0041). Token
+    // Efficiency is scored against the Harness Profile's resolved Goal token
+    // usage (ADR-0044): the migrated harness carries no goal of its own, so it
+    // resolves to the Session token limit — exactly the old scoring budget — and
+    // the seeded demo's recorded scores do not move.
     // The migration source predates the database document and the seeded
     // Conversation's recorded replay must stay byte-identical, so screening is
     // pinned off in the migrated configuration (ADR-0033).

@@ -361,7 +361,10 @@ Archived marker wherever it appears.
   judge instruction, dimension, Scoring type, target for count types only, weight, **Applies to** and the
   exact raw source reference
   (**Browse defaults** opens the pinned instrument, grouped by 4D indicator). The **Agent** tab holds
-  Agent configuration, Session limits and Limits (one authored Session token limit, no Turn cap). The
+  Agent configuration, Session limits and Limits: two authored token numbers — the **Session token limit**
+  (the hard cap, no Turn cap) and the **Goal token usage** (the Token Efficiency target, never a block; it
+  resolves to the Session token limit when the Question records none) — with the goal refused when it is
+  larger than the limit, plus the file limits. The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
   **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation
   rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
@@ -403,7 +406,9 @@ fabricates one.
   Agent Under Test output that was scored. It opens with the weighted total, the
   computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
   dimension readout (score, weight share, points earned, points still available, how measured, full marks
-  requires) whose earned + available points account for the whole scale. Each judged field follows in its
+  requires) whose earned + available points account for the whole scale. Token Efficiency is explained
+  against the **Goal token usage** the Attempt was scored against (not the Session token limit), so its
+  "full marks requires" line and its measured basis state the goal. Each judged field follows in its
   own units: description, plain-language measurement ("3 of 5 required", "0 found (limit 0)",
   "Present/Absent"), formatted score with a progress bar, the full-marks requirement, and the judge's
   evidence (a Turn-anchored verbatim quote for Conversation fields; a Submission quote or counted-items
@@ -414,7 +419,8 @@ fabricates one.
   Artifact evidence; **Deliverable** holds the Submission with signed download links; **Checks** holds the
   guardrail verdicts as a flat table with Allowed/Warned/Blocked words; **Session details** holds the
   frozen provenance (Question/Function/examinee/Session, Harness Profile version, config and material
-  hashes, provider model, Attempt id/status/policy, start/finish, and the Materials seen).
+  hashes, provider model, **Goal token usage**, Attempt id/status/policy, start/finish, and the Materials
+  seen).
 - A Preview Session reuses the same plate, flagged once; when its pinned instrument has rubric fields it is
   judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
   an Attempt.

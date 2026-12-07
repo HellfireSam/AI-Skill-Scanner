@@ -27,7 +27,7 @@ import {
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import { conversationJudgeUsageModelId } from "./cost";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
-import { resolveSessionTokenLimit } from "./session-limits";
+import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,
   DEFAULT_GUARDRAIL_POLICY,
@@ -89,6 +89,10 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   };
   const limits: HarnessLimits = {
     maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    // A new Question records no Goal token usage of its own (ADR-0044): the
+    // resolution seam scores against the Session token limit until the admin
+    // deliberately authors a target, so "Reset to defaults" keeps the goal at the
+    // limit without storing a second number (#144).
     maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
     maxSteps: HARNESS_LIMIT_DEFAULTS.maxSteps,
     maxOutputChars: HARNESS_LIMIT_DEFAULTS.maxOutputChars,
@@ -216,12 +220,27 @@ function normaliseHarness(
   const limitsRaw = isPlainObject(raw.limits) ? raw.limits : {};
   const limit = (name: keyof HarnessLimits, fallback: number): number =>
     positiveNumber(limitsRaw[name] ?? fallback, `Limits · ${name}`, { integer: true });
+  const maxSessionTokens = resolveSessionTokenLimit(
+    limitsRaw.maxSessionTokens,
+    legacyTokenBudget,
+    HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+  );
+  // The Goal token usage (ADR-0044) is authored beside the Session token limit.
+  // It is absent on a legacy document and on a seeded Question that never
+  // authored one, so absence is preserved rather than silently written back: the
+  // resolution seam then scores against the Session limit, exactly as before, and
+  // a no-op save does not invent a configuration version.
+  let goalSessionTokens: number | undefined;
+  if (limitsRaw.goalSessionTokens !== undefined && limitsRaw.goalSessionTokens !== null) {
+    goalSessionTokens = positiveNumber(limitsRaw.goalSessionTokens, "Limits · goalSessionTokens", { integer: true });
+    const violation = goalTokenLimitViolation(goalSessionTokens, maxSessionTokens);
+    if (violation !== null) throw new Error(violation.message);
+  }
   const limits: HarnessLimits = {
-    maxSessionTokens: resolveSessionTokenLimit(
-      limitsRaw.maxSessionTokens,
-      legacyTokenBudget,
-      HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
-    ),
+    maxSessionTokens,
+    // A goal that exceeds the Session token limit is an unreachable target: the
+    // save and the Ready check refuse it with the same machine-readable reason.
+    ...(goalSessionTokens !== undefined ? { goalSessionTokens } : {}),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),
@@ -729,6 +748,10 @@ export function canonicalConfigurationDocument(
       templateVariables: [...configuration.harness.templateVariables].sort(),
       model: { ...configuration.harness.model },
       skills: [...configuration.harness.skills].sort(),
+      // Both authored token numbers enter the hash (ADR-0044): the Session token
+      // limit and, when recorded, the Goal token usage. A document that records no
+      // goal hashes exactly as it did before, so a legacy/seeded configuration is
+      // not re-versioned by this change.
       limits: { ...configuration.harness.limits },
     },
     agent: { ...configuration.agent },

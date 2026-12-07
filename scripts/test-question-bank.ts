@@ -386,6 +386,62 @@ async function main(): Promise<void> {
     "the default instrument still resolves the catalogue's required fields",
   );
 
+  console.log("\nGoal token usage in the seed harness (ADR-0044)");
+  const { resolveTokenGoals } = await import("../src/lib/session-limits");
+  const goalDir = path.join(root, "conv-goal");
+  fs.mkdirSync(path.join(goalDir, "cases"), { recursive: true });
+  fs.writeFileSync(path.join(goalDir, "cases", "source.md"), "Goal source.\n");
+  writeJson(path.join(goalDir, "manifest.json"), manifest("conv-goal", {}));
+  writeJson(path.join(goalDir, "harness.json"), {
+    ...harness("You help.\n{{materials}}"),
+    limits: { maxSessionTokens: 8000, goalSessionTokens: 5000, maxOutputChars: 4000 },
+  });
+  writeJson(path.join(goalDir, "golden-script.json"), goldenScript());
+  const withGoal = loadDeveloperMaterial("conv-goal");
+  assert(withGoal.material !== null && withGoal.error === null, "a seed harness that authors a goal loads");
+  equalBinary(
+    withGoal.material?.harness.limits.goalSessionTokens,
+    5000,
+    "the authored goal is parsed beside the Session token limit",
+  );
+  equalBinary(
+    resolveTokenGoals(withGoal.material!.harness.limits),
+    { sessionTokenLimit: 8000, goalSessionTokens: 5000, goalRecorded: true },
+    "the seed's two numbers resolve distinctly",
+  );
+  equalBinary(
+    configurationFromDeveloperMaterial({ type: "conversation", materials: "" }, withGoal.material!).harness.limits
+      .goalSessionTokens,
+    5000,
+    "the goal migrates into the configuration document",
+  );
+
+  const noGoalSeed = loadDeveloperMaterial("conv-multi").material!;
+  equalBinary(
+    resolveTokenGoals(noGoalSeed.harness.limits),
+    { sessionTokenLimit: 8000, goalSessionTokens: 8000, goalRecorded: false },
+    "a seed harness with no goal resolves it to its Session token limit and records none",
+  );
+  assert(
+    !("goalSessionTokens" in configurationFromDeveloperMaterial({ type: "conversation", materials: "" }, noGoalSeed).harness.limits),
+    "the migration records no goal when the seed authors none, so the seeded hash and score are unchanged",
+  );
+
+  const badGoalDir = path.join(root, "conv-bad-goal");
+  fs.mkdirSync(path.join(badGoalDir, "cases"), { recursive: true });
+  fs.writeFileSync(path.join(badGoalDir, "cases", "source.md"), "Bad goal source.\n");
+  writeJson(path.join(badGoalDir, "manifest.json"), manifest("conv-bad-goal", {}));
+  writeJson(path.join(badGoalDir, "harness.json"), {
+    ...harness("You help.\n{{materials}}"),
+    limits: { maxSessionTokens: 8000, goalSessionTokens: 9000, maxOutputChars: 4000 },
+  });
+  writeJson(path.join(badGoalDir, "golden-script.json"), goldenScript());
+  const badGoal = loadDeveloperMaterial("conv-bad-goal");
+  assert(
+    badGoal.material === null && /must not exceed/.test(badGoal.error ?? ""),
+    "a seed harness whose goal exceeds its Session token limit fails loudly",
+  );
+
   fs.rmSync(root, { recursive: true, force: true });
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

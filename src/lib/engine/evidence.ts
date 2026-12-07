@@ -77,6 +77,13 @@ export interface SessionEvidence {
   harnessHash: string | null;
   /** The one Session token limit the Session was pinned with (ADR-0043). */
   tokenLimit: number | null;
+  /**
+   * The Goal token usage pinned at Session start (ADR-0044): the Token Efficiency
+   * target. Read from the frozen rubric snapshot, never the live configuration.
+   * Null for a Question with no harness; on a legacy snapshot it is the pinned
+   * Session token limit, which was the old scoring budget.
+   */
+  tokenGoal: number | null;
   /** The Material Items the Session's pinned configuration version saw (ADR-0028). */
   materials: MaterialItem[];
   /** The immutable Question Assets those Material Items reference. */
@@ -204,6 +211,12 @@ export function buildSessionEvidence(args: {
   materialAssets?: QuestionAssetRecord[];
   /** The in-Agent-context image Materials the loader resolved for delivery (#44). */
   deliveredImages?: DeliveredMaterialImageEvidence[];
+  /**
+   * The resolved Goal token usage pinned at start (ADR-0044). The loader reads it
+   * from the frozen rubric snapshot; absent for a legacy Session, where it falls
+   * back to the pinned Session token limit.
+   */
+  tokenGoal?: number | null;
 }): SessionEvidence {
   const { session, events, functionName, employee, conversation } = args;
   const preview = session.origin === "preview";
@@ -227,6 +240,7 @@ export function buildSessionEvidence(args: {
     configurationVersion: session.configurationVersion,
     harnessHash: session.harnessHash,
     tokenLimit: session.tokenUsage.limit,
+    tokenGoal: args.tokenGoal ?? session.tokenUsage.limit,
     materials: args.materials ?? [],
     materialAssets: args.materialAssets ?? [],
     deliveredImages: args.deliveredImages ?? [],

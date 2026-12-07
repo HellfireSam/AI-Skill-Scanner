@@ -690,6 +690,7 @@ import {
 } from "../src/lib/engine";
 import { conversationJudgeUsageModelId } from "../src/lib/cost";
 import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
+import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { getSessionEvidence } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
@@ -1403,5 +1404,105 @@ async function partB(): Promise<void> {
   equal(rolledBack.attempt, null, "a dispatch failure leaves no Attempt");
   equal(rolledBack.judgeStatus, null, "a dispatch failure leaves no pending judge state");
   void failDispatch;
+
+  // 10. Token Efficiency is scored against the Goal token usage, not the Session
+  // token limit (ADR-0044). A goal below the cap moves the score while the cap
+  // still bounds the run and the basis names the goal.
+  console.log("Token Efficiency is scored against a Goal token usage below the cap (ADR-0044)");
+  const goalQuestion = await getQuestionByKey(organizationId, question.key);
+  if (!goalQuestion?.configuration) throw new Error("The seeded Conversation configuration is missing.");
+  const goalLimit = goalQuestion.configuration.harness.limits.maxSessionTokens;
+  const goal = Math.min(90, goalLimit);
+  if (goal >= goalLimit) throw new Error("The goal scenario needs a configured limit above its goal.");
+  const goalConfiguration = structuredClone(goalQuestion.configuration);
+  goalConfiguration.harness.limits.goalSessionTokens = goal;
+  const goalSaved = await saveQuestionConfiguration(
+    organizationId,
+    goalQuestion.key,
+    { userId: null, name: "Goal test" },
+    {
+      shell: {
+        functionId: goalQuestion.functionId,
+        title: goalQuestion.title,
+        type: goalQuestion.type,
+        statement: goalQuestion.statement,
+        desiredAnswer: goalQuestion.desiredAnswer,
+        timeLimitSeconds: goalQuestion.timeLimitSeconds,
+        nRuns: goalQuestion.nRuns,
+        dimensionWeights: goalQuestion.dimensionWeights,
+        capabilities: goalQuestion.capabilities,
+        maxAttempts: goalQuestion.maxAttempts,
+        unlimitedAttempts: goalQuestion.unlimitedAttempts === true,
+        attemptAggregation: goalQuestion.attemptAggregation,
+        fields: goalQuestion.fields,
+        options: goalQuestion.options.map((option) => ({
+          label: option.label,
+          text: option.text,
+          isCorrect: option.isCorrect,
+        })),
+      },
+      configuration: goalConfiguration,
+    },
+  );
+  equal(
+    goalSaved.configuration?.harness.limits.goalSessionTokens,
+    goal,
+    "the Question records a goal below its Session token limit",
+  );
+  const goalClock = scriptedClock(Date.now());
+  const goalOptions = {
+    clock: goalClock.clock,
+    conversationAgentRunner: conversationAgentRunnerFixture(),
+    judgeDispatcher: dispatcher,
+  };
+  const goalPreview = await startSession(
+    organizationId,
+    { questionKey: goalQuestion.key, origin: "preview" },
+    goalOptions,
+  );
+  const pinnedGoals = (
+    JSON.parse((await getSessionProjectionSnapshot(organizationId, goalPreview.id)).session.rubricSnapshot) as {
+      tokenGoals?: { goalSessionTokens?: number; goalRecorded?: boolean } | null;
+    }
+  ).tokenGoals;
+  equal(
+    pinnedGoals ?? null,
+    { goalSessionTokens: goal, goalRecorded: true },
+    "the Session snapshots the authored goal at start",
+  );
+  goalClock.advance(60_000);
+  await submitTurn(
+    organizationId,
+    goalPreview.id,
+    { examineeInput: "Please check the seat count against the notes.", clientRequestId: "goal-turn-1" },
+    goalOptions,
+  );
+  goalClock.advance(10_000);
+  await updateSubmission(organizationId, goalPreview.id, { text: "A goal-scored submission." }, goalOptions);
+  const jobsBeforeGoal = captured.length;
+  await finishSession(organizationId, goalPreview.id, goalOptions);
+  equal(captured.length, jobsBeforeGoal + 1, "the goal-scored Preview queues exactly one judge job");
+  const goalJob = captured[captured.length - 1];
+  await beginJudging(goalJob.metadata, { clock: goalClock.clock });
+  await applyJudgeOutcome(goalJob.metadata, judgeRunFor(goalJob.request as ConversationJudgeRequest), {
+    clock: goalClock.clock,
+  });
+  const goalState = await getSession(organizationId, goalPreview.id, { clock: goalClock.clock });
+  const tokenDimension = goalState.result?.dimensions.find(
+    (dimension) => dimension.dimension === "token_efficiency",
+  );
+  equal(
+    tokenDimension?.basis,
+    "180 of 90 goal tokens (200% used)",
+    "the stored basis reads X of Y goal tokens (Z% used)",
+  );
+  equal(tokenDimension?.score, 50, "the score is goal / actual x 100, not the cap's full marks");
+  const goalEvidence = await getSessionEvidence(organizationId, goalPreview.id);
+  equal(goalEvidence.tokenGoal, goal, "the Evidence Plate reads the pinned goal, not the Session limit");
+  equal(goalEvidence.tokenLimit, goalLimit, "the Overview Session tokens cell still measures against the Session token limit");
+  assert(
+    tokenDimension?.score !== 100,
+    "staying far inside the Session limit no longer guarantees full Token Efficiency",
+  );
 }
 

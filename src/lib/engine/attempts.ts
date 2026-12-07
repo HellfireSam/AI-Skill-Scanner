@@ -18,6 +18,17 @@ export interface NetworkEgressPin {
   credentialConfigured: boolean;
 }
 
+/**
+ * The two authored token numbers a Session pins at start (ADR-0044). The goal is
+ * the Token Efficiency budget; `goalRecorded` preserves the difference between an
+ * authored target and the legacy Session-limit fallback so evidence wording is
+ * truthful and a seeded Question behaves exactly as before.
+ */
+export interface PinnedTokenGoals {
+  goalSessionTokens: number;
+  goalRecorded: boolean;
+}
+
 /** The single rubric/config snapshot shape for a Session version (invariant 8). */
 export function buildRubricSnapshot(
   question: QuestionRecord,
@@ -26,6 +37,8 @@ export function buildRubricSnapshot(
     skillExecutionEnabled?: boolean;
     networkEgress?: NetworkEgressPin;
     egressPolicy?: EgressPolicy;
+    /** The resolved Goal token usage, snapshotted so evidence never reads the live configuration. */
+    tokenGoals?: PinnedTokenGoals | null;
   } = {},
 ): string {
   return JSON.stringify({
@@ -40,6 +53,11 @@ export function buildRubricSnapshot(
     // Question capabilities are snapshotted so a later admin edit cannot change
     // how this Session is read or enforced. There is no Turn cap (ADR-0043).
     capabilities: question.capabilities,
+    // The two authored token numbers are pinned with the rubric snapshot
+    // (ADR-0044): Token Efficiency is scored against this goal even if the admin
+    // edits the configuration or the limit after the Session started. Absent on a
+    // snapshot written before the two-number model.
+    tokenGoals: extras.tokenGoals ?? null,
     // The Skills deployment flag is snapshotted like the capabilities: flipping it
     // affects new saves and starts, never an in-flight Session (ADR-0035).
     skillExecutionEnabled: extras.skillExecutionEnabled ?? false,
@@ -54,6 +72,34 @@ export function buildRubricSnapshot(
     // hashes (ADR-0037, #54); the Session pins the policy it started under.
     egressPolicy: extras.egressPolicy ?? question.material?.egress ?? DEFAULT_EGRESS_POLICY,
   });
+}
+
+/**
+ * Reads the pinned Goal token usage from a frozen rubric snapshot. Null when the
+ * snapshot predates the two-number model, in which case the caller falls back to
+ * the Session token limit (exactly the old scoring budget).
+ */
+export function tokenGoalsFromRubricSnapshot(rubricSnapshot: string | null | undefined): PinnedTokenGoals | null {
+  if (!rubricSnapshot) return null;
+  try {
+    const parsed = JSON.parse(rubricSnapshot) as { tokenGoals?: unknown };
+    const raw = parsed.tokenGoals;
+    if (typeof raw !== "object" || raw === null) return null;
+    const record = raw as { goalSessionTokens?: unknown; goalRecorded?: unknown };
+    if (
+      typeof record.goalSessionTokens !== "number" ||
+      !Number.isFinite(record.goalSessionTokens) ||
+      record.goalSessionTokens <= 0
+    ) {
+      return null;
+    }
+    return {
+      goalSessionTokens: Math.round(record.goalSessionTokens),
+      goalRecorded: record.goalRecorded === true,
+    };
+  } catch {
+    return null;
+  }
 }
 import { SessionEngineError } from "./types";
 

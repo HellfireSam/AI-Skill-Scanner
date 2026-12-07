@@ -29,7 +29,8 @@ import {
   type ConversationJudgeWorkerRun,
 } from "./judge";
 import { CONVERSATION_ASSESSMENT_CASE_ID } from "./types";
-import { referenceScoreOf } from "./scoring";
+import { referenceScoreOf, tokenEfficiencyTarget } from "./scoring";
+import { resolveTokenGoals } from "./session-limits";
 import { conversationJudgeIdentity } from "./question-configuration";
 import { buildValidationDimensionRollup } from "./validation-report";
 import type {
@@ -387,15 +388,20 @@ async function assessReferenceConversation(
   };
   const referenceScore = referenceScoreOf(fieldResults.output, fieldResults.prompt);
   // #129: store the interleaved replay and the dimension roll-up with the
-  // certificate, so the replay-log dialog renders stored truth.
+  // certificate, so the replay-log dialog renders stored truth. The roll-up's
+  // Token Efficiency measures the replay against the resolved Goal token usage
+  // (ADR-0044), the same target a live Attempt is scored against; the Session
+  // token limit still bounds the replay above.
   const replayTokens = replayResults.reduce((sum, result) => sum + (result.tokens?.total ?? 0), 0);
+  const tokenGoals = resolveTokenGoals(material.harness.limits);
   const rollup = buildValidationDimensionRollup({
     type: question.type,
     weights: question.dimensionWeights,
     fields: fieldResults.output,
     promptFields: fieldResults.prompt,
     tokens: { input: 0, output: 0, total: replayTokens },
-    tokenBudget: material.harness.limits.maxSessionTokens,
+    tokenBudget: tokenGoals.goalSessionTokens,
+    tokenTarget: tokenEfficiencyTarget(tokenGoals),
   });
   const replayLog: ValidationReplayTurn[] = [];
   for (const [index, turn] of (material.goldenScript?.turns ?? []).entries()) {

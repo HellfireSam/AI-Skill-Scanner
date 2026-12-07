@@ -22,7 +22,7 @@ import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256, sha256Bytes } from "./hash";
 import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
-import { resolveSessionTokenLimit } from "./session-limits";
+import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import type {
   ConversationGoldenScript,
   ConversationGoldenTurn,
@@ -206,8 +206,9 @@ interface ParsedManifest {
   manifest: QuestionManifest;
   /**
    * A pre-change `manifest.json` carried the separate scoring "Token budget".
-   * Once the Harness Profile authors the one Session token limit (ADR-0043) the
-   * field is retired; a legacy value is still the honest fallback for the limit.
+   * Once the Harness Profile authors the Session token limit (ADR-0043) — and the
+   * Goal token usage beside it (ADR-0044) — the field is retired; a legacy value
+   * is still the honest fallback for the limit (and therefore the goal).
    */
   legacyTokenBudget: number | undefined;
 }
@@ -298,15 +299,32 @@ function parseHarness(dir: string, legacyTokenBudget?: number): { harness: Harne
     }
     return value;
   };
+  const maxSessionTokens = resolveSessionTokenLimit(
+    limitsRecord.maxSessionTokens,
+    legacyTokenBudget,
+    HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+  );
+  // The Goal token usage (ADR-0044) is optional on the seed material: a committed
+  // harness.json that never authored one resolves to the Session token limit, so
+  // the migrated configuration records no goal and keeps its historic hash,
+  // budget and evidence wording. When declared it is a whole token count no
+  // larger than the limit.
+  let goalSessionTokens: number | undefined;
+  if (limitsRecord.goalSessionTokens !== undefined && limitsRecord.goalSessionTokens !== null) {
+    const value = limitsRecord.goalSessionTokens;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || !Number.isInteger(value)) {
+      throw new Error("harness.limits.goalSessionTokens must be a positive whole number.");
+    }
+    const violation = goalTokenLimitViolation(value, maxSessionTokens);
+    if (violation !== null) throw new Error(violation.message);
+    goalSessionTokens = value;
+  }
   const limits: HarnessLimits = {
     // Pre-change materials declared `maxTurns`/`maxTokensPerTurn` and (for
     // Open-Ended) a separate manifest token budget; all are normalised into the
-    // one Session token limit, never into an accidental one-Turn or NaN cap.
-    maxSessionTokens: resolveSessionTokenLimit(
-      limitsRecord.maxSessionTokens,
-      legacyTokenBudget,
-      HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
-    ),
+    // Session token limit, never into an accidental one-Turn or NaN cap.
+    maxSessionTokens,
+    ...(goalSessionTokens !== undefined ? { goalSessionTokens } : {}),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),

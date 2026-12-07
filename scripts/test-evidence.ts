@@ -53,6 +53,8 @@ import {
   listEmployees,
   listEvidenceSessions,
 } from "../src/lib/repository";
+import { saveQuestionConfiguration } from "../src/lib/configuration-service";
+import type { QuestionRecord } from "../src/lib/types";
 import { seedDemoData } from "../src/lib/seed";
 import type { AuthIdentity } from "../src/lib/auth/identity";
 import { resetTestDatabase } from "./test-helpers";
@@ -181,6 +183,12 @@ async function main(): Promise<void> {
   );
   assert((conversation?.tokens.total ?? 0) > 0, "the evidence records the session token total");
   equal(conversationEvidence.harnessVersion, 1, "the evidence records the Harness Profile version");
+  equal(conversationEvidence.tokenLimit, conversationQuestion.material?.harness.limits.maxSessionTokens, "the evidence records the Session token limit the Session was pinned with");
+  equal(
+    conversationEvidence.tokenGoal,
+    conversationEvidence.tokenLimit,
+    "a Question with no recorded goal pins the Session token limit as its Token Efficiency goal",
+  );
   equal(conversationEvidence.configHash.length, 64, "the evidence records the config hash");
   equal(conversationEvidence.modelId, "deepseek-flash", "the evidence records the Session's provider model id");
   assert(
@@ -245,6 +253,15 @@ async function main(): Promise<void> {
       (dimension) => !["time_spent", "execution_time"].includes(dimension.dimension as string),
     ),
     "the stored Conversation result carries no retired time dimension",
+  );
+
+  const seededTokenDimension = scoredConversationEvidence.result?.dimensions.find(
+    (dimension) => dimension.dimension === "token_efficiency",
+  );
+  assert(
+    seededTokenDimension?.basis.includes("Session tokens") === true &&
+      seededTokenDimension.basis.includes("goal tokens") === false,
+    "a seed whose goal resolves to its cap keeps the historic basis wording (parity-preserving)",
   );
 
   console.log("Scored Attempt evidence explains the score");
@@ -528,6 +545,65 @@ async function main(): Promise<void> {
     "evidence is only frozen once the Session is terminal",
   );
   await finishSession(organizationId, active.id, { clock: activeClock.clock }).catch(() => undefined);
+
+  console.log("Evidence reads the pinned Goal token usage, never the live configuration (ADR-0044)");
+  const liveQuestion = await getQuestionByKey(organizationId, conversationQuestion.key);
+  if (!liveQuestion?.configuration) throw new Error("The seeded Conversation configuration is missing.");
+  const shell = (question: QuestionRecord) => ({
+    functionId: question.functionId,
+    title: question.title,
+    type: question.type,
+    statement: question.statement,
+    desiredAnswer: question.desiredAnswer,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    unlimitedAttempts: question.unlimitedAttempts === true,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    options: question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+  });
+  const pinnedGoalBefore = (await getSessionEvidence(organizationId, scoredConversationRow.sessionId)).tokenGoal;
+  assert(pinnedGoalBefore !== null, "the scored Attempt pinned a Goal token usage at start");
+  const liveConfiguration = structuredClone(liveQuestion.configuration);
+  const liveLimit = liveConfiguration.harness.limits.maxSessionTokens;
+  const authoredGoal = Math.max(1, Math.floor(liveLimit / 2));
+  liveConfiguration.harness.limits.goalSessionTokens = authoredGoal;
+  const reconfigured = await saveQuestionConfiguration(
+    organizationId,
+    liveQuestion.key,
+    { userId: null, name: "Evidence test" },
+    { shell: shell(liveQuestion), configuration: liveConfiguration },
+  );
+  equal(
+    reconfigured.configuration?.harness.limits.goalSessionTokens,
+    authoredGoal,
+    "the live configuration now records a goal different from the cap",
+  );
+  // The already-frozen Session still reports the goal it pinned at start.
+  const refrozen = await getSessionEvidence(organizationId, scoredConversationRow.sessionId);
+  equal(refrozen.tokenGoal, pinnedGoalBefore, "the frozen evidence re-read still reports its pinned goal");
+  assert(
+    refrozen.tokenGoal !== authoredGoal,
+    "editing the goal after the Session finished does not rewrite its evidence",
+  );
+  // A Session started now pins the authored goal in its frozen snapshot.
+  const pinnedClock = makeClock("2026-04-06T09:00:00.000Z");
+  const pinnedPreview = await startSession(
+    organizationId,
+    { questionKey: conversationQuestion.key, origin: "preview" },
+    { clock: pinnedClock.clock, conversationAgentRunner: fakeRunner(() => "pinned goal") },
+  );
+  const pinnedSnapshot = JSON.parse(
+    (await getSessionProjectionSnapshot(organizationId, pinnedPreview.id)).session.rubricSnapshot,
+  ) as { tokenGoals?: { goalSessionTokens?: number; goalRecorded?: boolean } | null };
+  equal(
+    pinnedSnapshot.tokenGoals ?? null,
+    { goalSessionTokens: authoredGoal, goalRecorded: true },
+    "a new Session snapshots the authored goal and the fact it was recorded",
+  );
 }
 
 main()

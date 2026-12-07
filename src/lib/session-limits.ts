@@ -1,17 +1,19 @@
 /**
- * The one token seam (ADR-0043).
+ * The one token seam (ADR-0043, amended by ADR-0044).
  *
- * A Harness Profile authors exactly one token number: the **Session token limit**.
- * It caps the whole Session — every Turn and every model call, hidden reasoning
- * included — and it is also the Token Efficiency scoring budget. The provider
- * completion cap is an internal detail derived here, never authored, and the
- * examinee surface derives its used/limit state here too, so configuration,
- * enforcement, scoring, evidence and the chat header cannot disagree.
+ * A Harness Profile authors two token numbers: the **Session token limit** and the
+ * **Goal token usage**. The limit caps the whole Session — every Turn and every
+ * model call, hidden reasoning included — and drives the examinee's ring, warning
+ * and exhausted state. The goal is the Token Efficiency scoring target and never
+ * blocks anything. Both are resolved here, so configuration, enforcement,
+ * scoring, evidence and the examinee surface cannot disagree about which number
+ * does what.
  *
- * Pure and framework-free: no database, provider or React imports.
+ * The provider completion cap stays an internal detail derived from the limit,
+ * never authored. Pure and framework-free: no database, provider or React imports.
  */
 
-import type { TokenUsage } from "./types";
+import type { HarnessLimits, TokenUsage } from "./types";
 
 /**
  * The default Session token limit for a new Harness Profile and for a stored
@@ -53,6 +55,35 @@ export interface SessionTokenUsage {
   status: SessionTokenStatus;
 }
 
+/**
+ * The two resolved token numbers of one Harness Profile (ADR-0044). `goalRecorded`
+ * distinguishes an authored goal from the legacy fallback, so a Question with no
+ * recorded goal keeps its historic evidence wording as well as its old budget.
+ */
+export interface ResolvedTokenGoals {
+  /** The hard cap: enforcement, the examinee surface and the Overview cell. */
+  sessionTokenLimit: number;
+  /** The Token Efficiency target. Equal to the limit when none was recorded. */
+  goalSessionTokens: number;
+  /** True when the Harness Profile records its own Goal token usage. */
+  goalRecorded: boolean;
+}
+
+/**
+ * The machine-readable refusal code for a goal larger than the Session token
+ * limit (ADR-0044). Configuration save and the Ready check both use it, so the
+ * form, the API and the readiness reason cannot drift apart.
+ */
+export const GOAL_EXCEEDS_SESSION_LIMIT = "GOAL_EXCEEDS_SESSION_LIMIT";
+
+/** A goal/limit violation: the stable code plus the copy the surfaces print. */
+export interface TokenGoalViolation {
+  code: typeof GOAL_EXCEEDS_SESSION_LIMIT;
+  goalSessionTokens: number;
+  sessionTokenLimit: number;
+  message: string;
+}
+
 /** Coerces one candidate into a positive whole number, or null. */
 function positiveWhole(value: unknown): number | null {
   const numeric = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
@@ -73,6 +104,65 @@ export function resolveSessionTokenLimit(...candidates: unknown[]): number {
     if (value !== null) return value;
   }
   return DEFAULT_SESSION_TOKEN_LIMIT;
+}
+
+/**
+ * Resolves the effective Goal token usage in precedence order (ADR-0044): the
+ * recorded goal, then the Session token limit, then the safe default. A legacy
+ * document or a seeded Question with no goal therefore scores against exactly the
+ * number the old single-limit rule used.
+ */
+export function resolveGoalSessionTokens(recordedGoal: unknown, ...fallbacks: unknown[]): number {
+  const recorded = positiveWhole(recordedGoal);
+  if (recorded !== null) return recorded;
+  for (const fallback of fallbacks) {
+    const value = positiveWhole(fallback);
+    if (value !== null) return value;
+  }
+  return DEFAULT_SESSION_TOKEN_LIMIT;
+}
+
+/**
+ * Resolves both authored token numbers of one Harness Profile. This is the one
+ * resolution API every surface reads: the engine snapshots it, scoring consumes
+ * it, the Configuration Register prints it and #144's Config View restores it.
+ */
+export function resolveTokenGoals(
+  limits: Pick<HarnessLimits, "maxSessionTokens" | "goalSessionTokens"> | null | undefined,
+): ResolvedTokenGoals {
+  const sessionTokenLimit = resolveSessionTokenLimit(limits?.maxSessionTokens);
+  const recorded = positiveWhole(limits?.goalSessionTokens);
+  return {
+    sessionTokenLimit,
+    goalSessionTokens: recorded ?? sessionTokenLimit,
+    goalRecorded: recorded !== null,
+  };
+}
+
+/**
+ * True when a recorded goal exceeds the Session token limit. An unreachable
+ * target can never be met before the Session is blocked, so both the save path
+ * and the Ready check refuse it. Absent/invalid goals never violate: they resolve
+ * to the limit.
+ */
+export function goalTokenLimitViolation(
+  goalSessionTokens: unknown,
+  sessionTokenLimit: unknown,
+): TokenGoalViolation | null {
+  const goal = positiveWhole(goalSessionTokens);
+  const limit = positiveWhole(sessionTokenLimit);
+  if (goal === null || limit === null || goal <= limit) return null;
+  return {
+    code: GOAL_EXCEEDS_SESSION_LIMIT,
+    goalSessionTokens: goal,
+    sessionTokenLimit: limit,
+    message: `Goal token usage (${goal.toLocaleString()}) must not exceed the Session token limit (${limit.toLocaleString()}).`,
+  };
+}
+
+/** The refusal code for a stored goal larger than the stored limit, or null. */
+export function tokenGoalViolationOf(limits: Pick<HarnessLimits, "maxSessionTokens" | "goalSessionTokens">): TokenGoalViolation | null {
+  return goalTokenLimitViolation(limits.goalSessionTokens, limits.maxSessionTokens);
 }
 
 /** Token usage of one Session: recorded Turn tokens against the effective limit. */
