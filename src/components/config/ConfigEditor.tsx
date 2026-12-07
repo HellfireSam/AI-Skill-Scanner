@@ -13,14 +13,11 @@ import {
   clampMaxAttempts,
   DEFAULT_EGRESS_POLICY,
   DEFAULT_SCREENING_POLICY,
-  DIMENSION_LABELS,
-  FIELD_KIND_LABELS,
   QUESTION_TYPE_LABELS,
   SCREENING_ACTIONS,
   type AttemptAggregation,
   type DimensionWeights,
   type FieldDimension,
-  type FieldKind,
   type ConfigurationReferenceTurn,
   type ConfigurationTestCase,
   type HarnessLimits,
@@ -28,10 +25,9 @@ import {
   type QuestionAssetRecord,
   type QuestionCapabilities,
   type QuestionType,
-  type RubricElicitation,
   type ScreeningAction,
 } from "@/lib/types";
-import { HARNESS_LIMIT_DEFAULTS, RUBRIC_ELICITATION_LABELS } from "@/lib/types";
+import { HARNESS_LIMIT_DEFAULTS } from "@/lib/types";
 import {
   conversationTemplateContract,
   conversationTemplateError,
@@ -41,28 +37,10 @@ import {
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
-import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
-
-interface EditableField {
-  key?: string;
-  label: string;
-  description: string;
-  kind: FieldKind;
-  target: number;
-  weight: number;
-  dimension: FieldDimension;
-  /** Conversation instrument only (ADR-0036): required or conditional. */
-  elicitation: RubricElicitation;
-  /** The field's provenance; blank when the author has none to record. */
-  sourceRef: string;
-}
-
-interface EditableOption {
-  label: string;
-  text: string;
-  isCorrect: boolean;
-}
+import { GroupHeading } from "@/components/config/GroupHeading";
+import { ScoringTab } from "@/components/config/scoring/ScoringTab";
+import type { EditableField, EditableOption } from "@/components/config/scoring/types";
 
 type WorkbenchTab = "question" | "assessment" | "agent" | "validation";
 
@@ -88,30 +66,7 @@ interface Props {
   defaultConversationWeights: DimensionWeights;
 }
 
-/**
- * A group heading renders only when its group has content beneath it (spec #63).
- * The workbench previously left "Scoring / Rubric / Harness / Validation content"
- * label-plus-rule pairs orphaned under the other tabs.
- */
-function GroupHeading({ show, children }: { show: boolean; children: React.ReactNode }) {
-  if (!show) return null;
-  return (
-    <div className="group-head">
-      <span className="group-label">{children}</span>
-      <span className="group-rule" />
-    </div>
-  );
-}
-
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
-
-const WEIGHT_TONES: Record<string, string> = {
-  output: "var(--measure)",
-  prompt: "var(--measure-deep)",
-  token_efficiency: "var(--series-2)",
-  time_spent: "var(--series-3)",
-  execution_time: "var(--graphite)",
-};
 
 function emptyOptions(): EditableOption[] {
   return OPTION_LABELS.slice(0, 4).map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
@@ -776,269 +731,23 @@ export function ConfigEditor({
       </section>
       ) : null}
 
-      <GroupHeading show={currentTab === "assessment" && applicable.length > 0}>Scoring</GroupHeading>
-      {currentTab === "assessment" && applicable.length > 0 ? (
-      <section className="plate scroll-mt-20" id="weights">
-        <div className="plate-head">
-          <SectionHeading
-            title="Scoring dimension weights"
-            subtitle="Applicable weights must sum to 100. Inapplicable dimensions are ignored."
-          />
-          <Stamp tone={Math.abs(weightSum - 100) < 0.01 ? "ready" : "danger"}>sum {weightSum}%</Stamp>
-        </div>
-        <div className="plate-body">
-          <div className="mb-5 flex h-2 w-full border border-rule bg-paper" aria-hidden="true">
-            {applicable.map((dimension) => {
-              const value = Number(weights[dimension]) || 0;
-              return value > 0 ? (
-                <div
-                  key={dimension}
-                  style={{ width: `${(value / Math.max(weightSum, 1)) * 100}%`, backgroundColor: WEIGHT_TONES[dimension] }}
-                  title={`${DIMENSION_LABELS[dimension]} ${value}%`}
-                />
-              ) : null;
-            })}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {applicable.map((dimension) => (
-              <div key={dimension}>
-                <label className="label" htmlFor={`weight-${dimension}`}>
-                  {DIMENSION_LABELS[dimension]}
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    id={`weight-${dimension}`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    className="input"
-                    value={weights[dimension]}
-                    onChange={(event) =>
-                      setWeights((current) => ({ ...current, [dimension]: Number(event.target.value) || 0 }))
-                    }
-                  />
-                  <span className="text-[13px] text-faint">%</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-      ) : null}
-
-      <GroupHeading
-        show={currentTab === "assessment" && (type === "open_ended" || type === "conversation" || type === "multiple_choice")}
-      >
-        Rubric
-      </GroupHeading>
-      {currentTab === "assessment" && (type === "open_ended" || type === "conversation") ? (
-        <section className="plate scroll-mt-20" id="rubric">
-          <div className="plate-head">
-            <SectionHeading
-              title="Rubric fields"
-              subtitle={
-                type === "conversation"
-                  ? "The Conversation instrument (ADR-0036): a required field must be occasioned by every task; a conditional field is opt-in and skipped when not elicited."
-                  : "Output fields must be supported by the pipeline; prompt elements are judged generically."
-              }
-            />
-            <div className="flex gap-2">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("output")}>
-                Add output field
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("prompt")}>
-                Add prompt element
-              </button>
-            </div>
-          </div>
-          <div className="space-y-2 p-4 sm:p-5">
-            {fields.length === 0 ? (
-              <p className="text-[12px] text-muted">
-                {type === "conversation"
-                  ? "No rubric fields yet. Without fields the Question keeps the not-assessed behaviour (Attempts stay Not assessed); adding one enables scoring."
-                  : "No rubric fields yet. Add one to start scoring."}
-              </p>
-            ) : null}
-            {fields.map((field, index) => (
-              <div key={`${field.key ?? "new"}-${index}`} className="border border-rule bg-paper p-3">
-                <div className="grid gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
-                    <label className="label">Label</label>
-                    <input
-                      className="input"
-                      aria-label={`Rubric field ${index + 1} label`}
-                      value={field.label}
-                      onChange={(event) => updateField(index, { label: event.target.value })}
-                    />
-                    <div className="mono-key mt-1 truncate">{field.key ?? "key generated on save"}</div>
-                  </div>
-                  <div className="sm:col-span-9">
-                    <label className="label">Judge instruction</label>
-                    <AutoGrowTextarea
-                      className="textarea min-h-[44px] resize-none"
-                      aria-label={`Rubric field ${index + 1} judge instruction`}
-                      value={field.description}
-                      onValueChange={(value) => updateField(index, { description: value })}
-                    />
-                  </div>
-                </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
-                    <label className="label">Dimension</label>
-                    <select
-                      className="select"
-                      aria-label={`Rubric field ${index + 1} dimension`}
-                      value={field.dimension}
-                      onChange={(event) => updateField(index, { dimension: event.target.value as FieldDimension })}
-                    >
-                      <option value="output">Output</option>
-                      <option value="prompt">Prompt</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-4">
-                    <label className="label">Kind</label>
-                    <select
-                      className="select"
-                      aria-label={`Rubric field ${index + 1} kind`}
-                      value={field.kind}
-                      onChange={(event) => updateField(index, { kind: event.target.value as FieldKind })}
-                    >
-                      {Object.entries(FIELD_KIND_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="label">Target</label>
-                    <input
-                      type="number"
-                      min={0}
-                      className="input"
-                      aria-label={`Rubric field ${index + 1} target`}
-                      value={field.target}
-                      onChange={(event) => updateField(index, { target: Number(event.target.value) || 0 })}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="label">Weight</label>
-                    <input
-                      type="number"
-                      min={0.1}
-                      step={0.1}
-                      className="input"
-                      aria-label={`Rubric field ${index + 1} weight`}
-                      value={field.weight}
-                      onChange={(event) => updateField(index, { weight: Number(event.target.value) || 1 })}
-                    />
-                  </div>
-                  <div className="flex items-end sm:col-span-1 sm:justify-end">
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => removeField(index)}>
-                      Remove
-                    </button>
-                  </div>
-                </div>
-                {type === "conversation" ? (
-                  <div className="mt-3 grid gap-3 sm:grid-cols-12">
-                    <div className="sm:col-span-3">
-                      <label className="label">Elicitation</label>
-                      <select
-                        className="select"
-                        aria-label={`Rubric field ${index + 1} elicitation`}
-                        value={field.elicitation}
-                        onChange={(event) =>
-                          updateField(index, { elicitation: event.target.value as RubricElicitation })
-                        }
-                      >
-                        {Object.entries(RUBRIC_ELICITATION_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="sm:col-span-9">
-                      <label className="label">Source reference</label>
-                      <input
-                        className="input"
-                        aria-label={`Rubric field ${index + 1} source reference`}
-                        placeholder="e.g. 4d-indicators@2025#9, case-specific, self-designed"
-                        value={field.sourceRef}
-                        onChange={(event) => updateField(index, { sourceRef: event.target.value })}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : currentTab === "assessment" && type === "multiple_choice" ? (
-        <section className="plate scroll-mt-20" id="answer-options">
-          <div className="plate-head">
-            <SectionHeading
-              title="Answer options"
-              subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
-            />
-            <div className="flex items-center gap-2">
-              <Stamp tone="neutral">
-                {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
-              </Stamp>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
-                Add option
-              </button>
-            </div>
-          </div>
-          <div className="space-y-2 p-4 sm:p-5">
-            {options.map((option, index) => (
-              <div key={index} className="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
-                <div className="lg:col-span-1">
-                  <label className="label">Label</label>
-                  <input
-                    className="input"
-                    aria-label={`Option ${index + 1} label`}
-                    value={option.label}
-                    onChange={(event) => updateOption(index, { label: event.target.value })}
-                  />
-                </div>
-                <div className="lg:col-span-8">
-                  <label className="label">Option text</label>
-                  <textarea
-                    className="textarea min-h-[70px]"
-                    aria-label={`Option ${index + 1} text`}
-                    value={option.text}
-                    onChange={(event) => updateOption(index, { text: event.target.value })}
-                  />
-                </div>
-                <div className="flex items-end gap-2 lg:col-span-3">
-                  <label className="flex flex-1 cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite">
-                    <input
-                      type="checkbox"
-                      className="checkbox"
-                      checked={option.isCorrect}
-                      onChange={(event) => updateOption(index, { isCorrect: event.target.checked })}
-                    />
-                    Correct
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => removeOption(index)}
-                    disabled={options.length <= 2}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            {correctCount === 0 ? (
-              <p className="text-[13px] font-medium text-signal">
-                Mark at least one option as correct, otherwise the question cannot become Ready.
-              </p>
-            ) : null}
-          </div>
-        </section>
+      {currentTab === "assessment" ? (
+        <ScoringTab
+          type={type}
+          applicable={applicable}
+          weights={weights}
+          weightSum={weightSum}
+          setWeights={setWeights}
+          fields={fields}
+          updateField={updateField}
+          removeField={removeField}
+          addField={addField}
+          options={options}
+          correctCount={correctCount}
+          updateOption={updateOption}
+          removeOption={removeOption}
+          addOption={addOption}
+        />
       ) : null}
 
       {currentTab === "question" && type === "conversation" ? (

@@ -76,6 +76,11 @@ jobs:
       - name: G1 question-input tests
         run: npm run test:questions
 
+      # Scoring-tab authoring logic: allocation-ruler math and the documented
+      # instrument-library grouping/merge (pure, no database or browser).
+      - name: Scoring editor logic tests
+        run: npm run test:scoring-editor
+
       # G2: the frozen legacy oracle must reproduce offline (no DB, key or Python).
       - name: G2 parity oracle
         run: npm run test:parity

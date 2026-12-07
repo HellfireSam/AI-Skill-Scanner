@@ -23,6 +23,7 @@
     "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts",
     "test:scoring": "tsx scripts/test-scoring.ts",
     "test:questions": "tsx scripts/test-question-input.ts",
+    "test:scoring-editor": "tsx scripts/test-scoring-editor.ts",
     "test:parity": "tsx scripts/parity/check.ts",
     "parity:generate": "tsx scripts/parity/generate.ts",
     "test:config": "tsx scripts/test-config.ts",
