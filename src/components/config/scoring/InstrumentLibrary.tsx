@@ -6,16 +6,16 @@
  * Conversation Questions offer the pinned catalogue (the Question's own
  * catalogue when it has one, otherwise the committed default), grouped by the
  * 4D indicator behind each field's source reference. Open-Ended Prompts offer
- * the built-in default prompt elements. Fields already in scoring are marked and
- * cannot be selected twice; the immutable field key is what prevents it.
+ * the built-in default prompt elements. A row is a field name and its
+ * instruction: a field already added shows a checked, disabled checkbox (the
+ * control is the single statement of inclusion), a field that can be added
+ * shows a normal checkbox. The immutable field key prevents adding a field
+ * twice.
  */
 
 import { useMemo, useRef, useState } from "react";
-import { CheckIcon } from "@/components/icons";
 import { Dialog } from "@/components/Dialog";
-import { appliesToText, sourceRefText } from "@/lib/rubric-display";
 import { groupInstrumentFields, type InstrumentGroup } from "@/lib/scoring-editor";
-import { fieldDimensionLabel } from "./labels";
 import type { EditableField } from "./types";
 
 type LibraryQuestionType = "open_ended" | "conversation";
@@ -39,7 +39,6 @@ export function InstrumentLibrary({
   const [group, setGroup] = useState<InstrumentGroup | "All">("All");
   const [selected, setSelected] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-
 
   const groups = useMemo(() => groupInstrumentFields(fields, type), [fields, type]);
   const term = query.trim().toLowerCase();
@@ -68,136 +67,107 @@ export function InstrumentLibrary({
   const addable = fields.filter((field) => field.key && !includedKeys.has(field.key)).length;
 
   return (
-    <Dialog
-      labelledBy="library-title"
-      onClose={onClose}
-      initialFocus={searchRef}
-      panelClassName="library-dialog"
-    >
-        <div className="library-head">
-          <div className="min-w-0">
-            <h2 className="library-title" id="library-title">
-              Default scoring options
-            </h2>
-            <p className="library-sub">
-              {type === "conversation" ? (
-                <>
-                  The fields of the pinned Conversation instrument <code>{instrumentVersion}</code>, grouped by the 4D
-                  indicator each source reference cites. Conditional fields are opt-in; adding one makes the Reference
-                  Conversation elicit it at validation.
-                </>
-              ) : (
-                <>
-                  The built-in Open-Ended Prompt elements. The pipeline judges each one generically; every added field
-                  stays editable.
-                </>
-              )}
-            </p>
-          </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-            Close
+    <Dialog labelledBy="library-title" onClose={onClose} initialFocus={searchRef} panelClassName="library-dialog">
+      <div className="library-head">
+        <div className="min-w-0">
+          <h2 className="library-title" id="library-title">
+            Default scoring options
+          </h2>
+          <p className="library-sub">
+            {type === "conversation" ? (
+              <>
+                The fields of the pinned Conversation instrument <code>{instrumentVersion}</code>, grouped by the 4D
+                indicator each source reference cites. Conditional fields are opt-in; adding one makes the Reference
+                Conversation elicit it at validation.
+              </>
+            ) : (
+              <>
+                The built-in Open-Ended Prompt elements. The pipeline judges each one generically; every added field
+                stays editable.
+              </>
+            )}
+          </p>
+        </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      <div className="library-tools">
+        <input
+          ref={searchRef}
+          type="search"
+          className="input"
+          placeholder="Filter fields, descriptions or source references"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Filter default scoring options"
+        />
+        <div className="library-tabs" role="group" aria-label="Filter by group">
+          <button type="button" aria-pressed={group === "All"} onClick={() => setGroup("All")}>
+            All <span className="segmented-count">{fields.length}</span>
           </button>
-        </div>
-
-        <div className="library-tools">
-          <input
-            ref={searchRef}
-            type="search"
-            className="input"
-            placeholder="Filter fields, descriptions or source references"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Filter default scoring options"
-          />
-          <div className="library-tabs" role="group" aria-label="Filter by group">
-            <button type="button" aria-pressed={group === "All"} onClick={() => setGroup("All")}>
-              All <span className="segmented-count">{fields.length}</span>
+          {groups.map((entry) => (
+            <button key={entry.key} type="button" aria-pressed={group === entry.key} onClick={() => setGroup(entry.key)}>
+              {entry.key} <span className="segmented-count">{entry.fields.length}</span>
             </button>
-            {groups.map((entry) => (
-              <button
-                key={entry.key}
-                type="button"
-                aria-pressed={group === entry.key}
-                onClick={() => setGroup(entry.key)}
-              >
-                {entry.key} <span className="segmented-count">{entry.fields.length}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="library-body">
-          {visibleGroups.length === 0 ? (
-            <p className="library-empty">No documented field matches that filter.</p>
-          ) : null}
-          {visibleGroups.map((entry) => (
-            <div key={entry.key}>
-              <div className="library-group-heading">
-                <strong>{entry.key}</strong>
-                <span>{entry.blurb}</span>
-              </div>
-              {entry.fields.map((field) => {
-                const isIncluded = Boolean(field.key && includedKeys.has(field.key));
-                const isSelected = Boolean(field.key && selected.includes(field.key));
-                return (
-                  <label
-                    key={field.key ?? field.label}
-                    className={`library-row ${isIncluded ? "is-included" : ""}`}
-                    title={field.description}
-                  >
-                    {isIncluded ? (
-                      <span className="library-check-included" aria-hidden="true">
-                        <CheckIcon className="icon icon-sm" />
-                      </span>
-                    ) : (
-                      <input
-                        type="checkbox"
-                        className="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggle(field.key)}
-                      />
-                    )}
-                    <span className="library-row-main">
-                      <span className="library-row-label">{field.label}</span>
-                      <span className="library-row-description">{field.description}</span>
-                    </span>
-                    <span className="library-row-meta">
-                      <span className="weight-chip-label">{fieldDimensionLabel(type, field.dimension)}</span>
-                      {type === "conversation" ? (
-                        <span className="weight-chip-label">{appliesToText(field.elicitation)}</span>
-                      ) : null}
-                      {field.sourceRef ? (
-                        <span className="weight-chip-label" title={field.sourceRef}>
-                          {sourceRefText(field.sourceRef)}
-                        </span>
-                      ) : null}
-                      {isIncluded ? <span className="library-included">In scoring</span> : null}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
           ))}
         </div>
+      </div>
 
-        <div className="library-foot">
-          <span className="margin-note">
-            {selected.length} selected · {addable} documented field{addable === 1 ? "" : "s"} not in scoring
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onAdd(chosen)}
-              disabled={chosen.length === 0}
-            >
-              Add {chosen.length || ""} field{chosen.length === 1 ? "" : "s"}
-            </button>
+      <div className="library-body">
+        {visibleGroups.length === 0 ? <p className="library-empty">No documented field matches that filter.</p> : null}
+        {visibleGroups.map((entry) => (
+          <div key={entry.key}>
+            <div className="library-group-heading">
+              <strong>{entry.key}</strong>
+              <span>{entry.blurb}</span>
+            </div>
+            {entry.fields.map((field) => {
+              const isIncluded = Boolean(field.key && includedKeys.has(field.key));
+              const isSelected = Boolean(field.key && selected.includes(field.key));
+              return (
+                <label
+                  key={field.key ?? field.label}
+                  className={`library-row ${isIncluded ? "is-included" : ""}`}
+                  title={field.description}
+                >
+                  <input
+                    type="checkbox"
+                    className="checkbox"
+                    checked={isIncluded || isSelected}
+                    disabled={isIncluded}
+                    onChange={() => toggle(field.key)}
+                  />
+                  <span className="library-row-main">
+                    <span className="library-row-label">{field.label}</span>
+                    <span className="library-row-description">{field.description}</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
+        ))}
+      </div>
+
+      <div className="library-foot">
+        <span className="margin-note">
+          {selected.length} selected · {addable} documented field{addable === 1 ? "" : "s"} not added
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onAdd(chosen)}
+            disabled={chosen.length === 0}
+          >
+            Add {chosen.length || ""} field{chosen.length === 1 ? "" : "s"}
+          </button>
         </div>
+      </div>
     </Dialog>
   );
 }

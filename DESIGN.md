@@ -360,8 +360,11 @@ Archived marker wherever it appears.
   save bar, with the Validation rail fixed in the aside. Every section opens with exactly one **one-line
   section head**: a single 2px rule, the title, then the controls — identical on every tab; the former
   group headings and duplicated "Budgets"/"Limits" blocks are retired. The **Question** tab carries
-  Question design, Materials, Capabilities, Guardrails and Attempt policy. Materials are an ordered list of
-  text and file items, each with plain-language Disclosure checkboxes (**Shown on problem screen**,
+  Question design with the **Expected output** worked example (display content, never scored), Materials,
+  Capabilities, Guardrails and Attempt policy; section heads carry no status stamps, so the Branching
+  checkbox and the typed Attempt-policy maximum are the single statement of each value. Materials are an
+  ordered list of text and file items under a heading that reads simply **Materials** with its item count;
+  each item has plain-language Disclosure checkboxes (**Shown on problem screen**,
   **Downloadable**, **Sent to the Agent**) and a **View text** / **Preview text** action; an image states it
   has no text. Guardrails are two quiet cards — **Prompt injection** and **Task relevance** — each a
   checkbox row plus only its controls, one shared **Classification model**, and the authored **What counts
@@ -374,19 +377,24 @@ Archived marker wherever it appears.
   collapsed row shows label, **Applies to**, **Scoring type**, weight and plain-word source, and the
   expanded editor shows label, judge instruction, dimension, Scoring type, target for count types only,
   weight, **Applies to** and the exact raw source reference. **Browse defaults** stays in the rubric
-  section head and opens the pinned instrument, grouped by 4D indicator; weights and unsaved field edits
-  survive switching. The **Agent** tab holds
-  Agent configuration, Session limits and Limits: two authored token numbers — the **Session token limit**
-  (the hard cap, no Turn cap) and the **Goal token usage** (the Token Efficiency target, never a block; it
-  resolves to the Session token limit when the Question records none) — with the goal refused when it is
-  larger than the limit, plus the file limits. The
+  section head and opens the pinned instrument as a flat list of field name and instruction, grouped by
+  4D indicator: an already-added row is a checked, disabled checkbox and an addable row a normal checkbox,
+  and the footer counts the selected and the not-added fields; weights and unsaved field edits survive
+  switching. The **Agent** tab holds
+  Agent configuration and one always-visible **Limits** section — Session token limit (the hard cap, no
+  Turn cap), Output characters, Turn input characters, Submission characters, Max file bytes and Files per
+  Submission; the Tool-step cap stays an Engine limit, not authored here. The Session token limit keeps
+  every enforcement decision, while Token Efficiency is scored against a separate **Goal token usage**
+  target that resolves to the Session token limit when the Question records none (ADR-0044). The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
   **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation
   rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
   replay log** button. Version, readiness reason and certificate state appear once each; the provenance
   aside, its History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;
-  warnings are reserved for actions that need one; destructive actions stay in the archive/delete zone;
-  action errors stay beside their action.
+  warnings are reserved for actions that need one; archive / delete opens in the shared **Dialog** from a
+  quiet save-bar trigger (the Lifecycle explanation, archive/restore, permanent delete with its confirmation
+  steps, the archived-state note and action errors inside the dialog body); action errors stay beside their
+  action.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.

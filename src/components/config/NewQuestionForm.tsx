@@ -229,7 +229,7 @@ export function NewQuestionForm({
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="new-desired">
-                Desired answer — worked example (material, never scored)
+                Expected output
               </label>
               <textarea
                 id="new-desired"
@@ -419,7 +419,6 @@ export function NewQuestionForm({
           <section className="plate">
             <div className="plate-head">
               <SectionHeading title="Capabilities" />
-              <Stamp tone="neutral">{capabilities.branching ? "branching on" : "branching off"}</Stamp>
             </div>
             <div className="plate-body space-y-2">
               <label className="flex items-start gap-3 border border-rule bg-paper p-3">
@@ -443,9 +442,6 @@ export function NewQuestionForm({
         <section className="plate">
           <div className="plate-head">
             <SectionHeading title="Attempt policy" />
-            <Stamp tone="neutral">
-              {unlimitedAttempts ? "Unlimited" : `${maxAttempts} max`} · {ATTEMPT_AGGREGATION_LABELS[attemptAggregation]}
-            </Stamp>
           </div>
           <div className="plate-body grid gap-4 sm:grid-cols-2">
             <div>

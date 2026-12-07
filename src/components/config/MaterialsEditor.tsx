@@ -174,7 +174,7 @@ export function MaterialsEditor({
     <div className="scroll-mt-20 sm:col-span-2 border-t border-rule pt-4" id="materials">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="label">Materials — ordered, disclosed items</div>
+          <div className="label">Materials</div>
         </div>
         <span className="text-[13px] text-muted">{items.length} item{items.length === 1 ? "" : "s"}</span>
       </div>
