@@ -6,26 +6,10 @@ import { checkReadiness } from "@/lib/readiness";
 import { bandOf } from "@/lib/scoring";
 import { EmptyState, FilterLink, PageHeader, Stamp, StatusStamp, SummaryBand, SummaryCell } from "@/components/ui";
 import { BandMiniBar, DimensionMatrix } from "@/components/charts";
-import { DEFAULT_WEIGHTS, DIMENSIONS, DIMENSION_LABELS, QUESTION_TYPE_LABELS } from "@/lib/types";
+import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-const DIMENSION_BLURBS: Record<string, string> = {
-  output: "The agent's output, field by field, judged against the question's rubric by an LLM judge.",
-  prompt: "The prompt itself: whether it carries the key prompt elements, 0 or 1 each.",
-  token_efficiency: "Agent tokens consumed against the question's token budget.",
-  time_spent: "Time the examinee used against the question's limit.",
-  execution_time: "Agent wall-clock against the question's execution budget.",
-};
-
-const DIMENSION_APPLIES: Record<string, string> = {
-  output: "Both types",
-  prompt: "Open-ended",
-  token_efficiency: "Open-ended",
-  time_spent: "Both types",
-  execution_time: "Open-ended",
-};
 
 export default async function DashboardPage({
   searchParams,
@@ -69,8 +53,7 @@ export default async function DashboardPage({
   return (
     <div>
       <PageHeader
-        title="Programme measurement"
-        subtitle="Every scored attempt in the seeded programme, scored by the same engine that runs live, plus the Conversation Attempts awaiting assessment. Each number opens onto the question, rubric and validation that produced it."
+        title="Dashboard"
         actions={
           <>
             <Link href="/admin/questions/new" className="btn btn-primary">
@@ -119,9 +102,6 @@ export default async function DashboardPage({
             </FilterLink>
           ))}
         </nav>
-        <p className="text-[13px] text-faint">
-          Filter applies to the chart, both records and the dimension profile.
-        </p>
       </div>
 
       <section className="split section" id="figure-01" aria-labelledby="measurement-title">
@@ -131,9 +111,6 @@ export default async function DashboardPage({
               <h2 id="measurement-title" className="section-title">
                 Weighted total by function
               </h2>
-              <p className="section-sub">
-                Average weighted total per function across scored attempts. Band limits are drawn at 60 and 80.
-              </p>
             </div>
           </div>
           <div className="panel-body">
@@ -178,7 +155,6 @@ export default async function DashboardPage({
                 n = {totalAttempts} scored attempts · {data.functions.length} function
                 {data.functions.length === 1 ? "" : "s"} · band limits 60 / 80
               </span>
-              <span>Seeded fixture scores, computed by the live engine</span>
             </div>
 
             <div className="mt-6 border-t border-hairline pt-4">
@@ -225,9 +201,6 @@ export default async function DashboardPage({
             </div>
           </div>
           <div className="panel-body">
-            <p className="mb-4 text-[14px] leading-relaxed text-muted">
-              A question is takeable only when its pipeline validation passes for the current configuration.
-            </p>
             <ul className="border-t border-hairline">
               {readiness.map(({ question, state }) => (
                 <li key={question.key} className="border-b border-hairline py-3">
@@ -263,7 +236,6 @@ export default async function DashboardPage({
         <div className="section-head">
           <div>
             <h2 id="function-record-title">Function record</h2>
-            <p className="section-sub">Participation and proficiency mix per function.</p>
           </div>
           <div className="legend">
             <span className="legend-item">
@@ -352,11 +324,6 @@ export default async function DashboardPage({
         <div className="section-head">
           <div>
             <h2 id="question-record-title">Question record</h2>
-            <p className="section-sub">
-              Attempt counts, derived Final Scores, proficiency bands and recorded Agent Under Test tokens per
-              Question. Instrumented Conversations join the scored analytics; a Question with no instrument stays
-              not assessed and is never banded.
-            </p>
           </div>
         </div>
         <div className="table-wrap">
@@ -432,51 +399,9 @@ export default async function DashboardPage({
         <div className="section-head">
           <div>
             <h2 id="dimension-profile-title">Dimension profile</h2>
-            <p className="section-sub">
-              Average dimension score per function, with the 60 / 80 band limits marked in each cell.
-            </p>
           </div>
         </div>
         <DimensionMatrix rows={data.dimensionAverages} functions={data.functions} colors={colors} />
-      </section>
-
-      <section className="section" id="figure-03" aria-labelledby="model-title">
-        <div className="section-head">
-          <div>
-            <h2 id="model-title">The five-dimension model</h2>
-            <p className="section-sub">
-              The scoring claim: five independent measurements per attempt, weighted per question.
-            </p>
-          </div>
-        </div>
-        <div className="table-wrap">
-          <table className="data min-w-[800px]">
-            <thead>
-              <tr>
-                <th className="w-[180px]">Dimension</th>
-                <th>What it measures</th>
-                <th className="w-[130px]">Applies to</th>
-                <th className="right w-[150px]">Open-ended weight</th>
-                <th className="right w-[160px]">Multiple choice weight</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DIMENSIONS.map((dimension) => (
-                <tr key={dimension}>
-                  <td className="font-bold text-ink">{DIMENSION_LABELS[dimension]}</td>
-                  <td className="max-w-[52ch] text-muted">{DIMENSION_BLURBS[dimension]}</td>
-                  <td className="text-[13px] text-muted">{DIMENSION_APPLIES[dimension]}</td>
-                  <td className="num right">{DEFAULT_WEIGHTS.open_ended[dimension]}%</td>
-                  <td className="num right">{DEFAULT_WEIGHTS.multiple_choice[dimension]}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 max-w-[68ch] text-[13px] leading-relaxed text-muted">
-          No assessment vendor we researched scores token efficiency or execution time — this model is the product&apos;s
-          design claim. Weights are admin-editable per question and must sum to 100 over the applicable dimensions.
-        </p>
       </section>
     </div>
   );

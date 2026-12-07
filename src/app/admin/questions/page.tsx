@@ -69,7 +69,6 @@ export default async function QuestionLogPage({
     <div>
       <PageHeader
         title="Question log"
-        subtitle="Every question authored against a function. Config View is where a question is written and validated; Examinee View is the assessment exactly as an employee receives it."
         actions={
           <Link href="/admin/questions/new" className="btn btn-primary">
             New question
@@ -93,7 +92,6 @@ export default async function QuestionLogPage({
             <h2 id="register-title" className="section-title">
               Questions by function
             </h2>
-            <p className="section-sub">A question can only be taken when its readiness gate is satisfied.</p>
           </div>
         </div>
 
@@ -191,15 +189,7 @@ export default async function QuestionLogPage({
                 {summaries.map((summary) => {
                   const readiness = readinessByKey.get(summary.key);
                   const ready = readiness?.status === "ready";
-                  const stateDetail = ready ? (
-                    <>
-                      <span className="whitespace-nowrap">Validation stored ·</span>{" "}
-                      <span className="whitespace-nowrap">pipeline present ·</span>{" "}
-                      <span className="whitespace-nowrap">rubric covered</span>
-                    </>
-                  ) : (
-                    readiness?.reason
-                  );
+                  const stateDetail = ready ? null : readiness?.reason;
                   const rowActions = (
                     <div className="flex flex-wrap items-baseline justify-start gap-x-4 gap-y-1 whitespace-nowrap lg:flex-nowrap lg:justify-end">
                       <Link href={`/admin/questions/${summary.key}/config`} className="row-action">
@@ -241,7 +231,9 @@ export default async function QuestionLogPage({
                             <span className="text-[13px] text-muted">{summary.functionName}</span>
                             <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                           </div>
-                          <p className="mt-1 max-w-[52ch] text-[13px] leading-snug text-muted">{stateDetail}</p>
+                          {stateDetail ? (
+                            <p className="mt-1 max-w-[52ch] text-[13px] leading-snug text-muted">{stateDetail}</p>
+                          ) : null}
                           <p className="mt-1 text-[13px] text-muted">
                             {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)}
                             {summary.avgTotal !== null ? ` · ${bandOf(summary.avgTotal)}` : ""}
@@ -252,13 +244,9 @@ export default async function QuestionLogPage({
                       <td className="hidden text-muted lg:table-cell">{summary.functionName}</td>
                       <td className="hidden lg:table-cell">
                         <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
-                        <p
-                          className={`mt-1.5 max-w-[44ch] text-[13px] leading-snug ${
-                            ready ? "text-faint" : "text-muted"
-                          }`}
-                        >
-                          {stateDetail}
-                        </p>
+                        {stateDetail ? (
+                          <p className="mt-1.5 max-w-[44ch] text-[13px] leading-snug text-muted">{stateDetail}</p>
+                        ) : null}
                       </td>
                       <td className="right num hidden lg:table-cell">{summary.attempts}</td>
                       <td className="right hidden lg:table-cell">
@@ -302,42 +290,6 @@ export default async function QuestionLogPage({
             <span>Preview runs are never recorded</span>
           </div>
         ) : null}
-      </section>
-
-      <section className="section scroll-mt-24" id="reading" aria-labelledby="reading-title">
-        <div className="section-head">
-          <div>
-            <h2 id="reading-title" className="section-title">
-              Reading the log
-            </h2>
-            <p className="section-sub">What separates a validated question from one that merely exists.</p>
-          </div>
-        </div>
-        <div className="panel">
-          <div className="panel-body grid gap-x-10 gap-y-6 md:grid-cols-3">
-            <div>
-              <span className="status status-ready">Ready</span>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                An open-ended question is Ready only when its configuration executes with a judgement for every rubric
-                field, and its Reference Answer was executed with a judgement for every Rubric Field.
-              </p>
-            </div>
-            <div>
-              <span className="text-[14px] font-bold text-ink">Multiple choice</span>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                Multiple choice questions need no pipeline: their answer key is the scoring logic, so they are Ready
-                once the key and weights are configured.
-              </p>
-            </div>
-            <div>
-              <span className="text-[14px] font-bold text-ink">Attempts</span>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                Admin preview runs are never recorded, so the dashboard measures only the seeded employee attempts.
-                The Evaluate flow you experience in Preview is the real one.
-              </p>
-            </div>
-          </div>
-        </div>
       </section>
     </div>
   );

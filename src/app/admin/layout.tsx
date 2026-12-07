@@ -16,13 +16,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       />
 
       <main className="wrap">{children}</main>
-
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Seeded demo dataset · evaluations use a live DeepSeek model behind a cached adapter</span>
-          <span>Preview Sessions are stored but never become Attempts</span>
-        </div>
-      </footer>
     </div>
   );
 }

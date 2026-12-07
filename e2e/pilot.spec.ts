@@ -38,6 +38,10 @@ import {
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  // The signed-out chrome carries no synthetic-data utility disclosure.
+  await expect(page.getByText("Synthetic demo dataset")).toHaveCount(0);
+  await expect(page.getByText("Not a live customer deployment")).toHaveCount(0);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -94,6 +98,21 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD);
       await expect(admin).toHaveURL(/\/admin\/dashboard/);
 
+      // The page is called what the navigation calls it; the method subtitle is gone.
+      await expect(admin.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+      await expect(admin.getByText("Programme measurement")).toHaveCount(0);
+      // The signed-in chrome is navigation and identity only: the synthetic-data
+      // utility strip and its "Pilot" label are gone.
+      await expect(admin.getByText("Synthetic demo dataset")).toHaveCount(0);
+      await expect(admin.getByText("Pilot", { exact: true })).toHaveCount(0);
+      // The primary navigation and the page's key controls survive the copy sweep.
+      const primaryNav = admin.getByRole("navigation", { name: "Primary" });
+      await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
+      await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
+      await expect(primaryNav.getByRole("link", { name: "People" })).toBeVisible();
+      await expect(admin.getByRole("navigation", { name: "Function scope" })).toBeVisible();
+      await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
+
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
       // One Preview disclosure, in the session header — never repeated per plate.
       await expect(admin.getByText("Preview session — not recorded as an attempt")).toBeVisible();
@@ -114,6 +133,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
+      // Saving remains the way out of the editor, and its feedback still lands.
+      const saveButton = admin.getByRole("button", { name: "Save", exact: true }).first();
+      await expect(saveButton).toBeVisible();
       // Wait for the save response before navigating again: the follow-up
       // router.refresh must not race the assertion.
       await Promise.all([
@@ -122,7 +144,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
             response.url().includes(`/questions/${CONVERSATION_KEY}/configuration`) &&
             response.request().method() === "PUT",
         ),
-        admin.getByRole("button", { name: "Save", exact: true }).first().click(),
+        saveButton.click(),
       ]);
       // Read the persisted value back on a fresh navigation (cache-busted so a
       // dev-server RSC snapshot cannot mask the stored result).
@@ -174,6 +196,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin replays the Golden Script validation and Ready is restored", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+      // The validation action is offered under its plain name, even with an
+      // earlier result already stored.
+      await expect(
+        admin.locator("#validation").getByRole("button", { name: "Run validation" }),
+      ).toBeVisible();
       await admin.getByRole("button", { name: "Save & validate" }).first().click();
       // The stale certificate is still on screen with "Validation passed", so wait
       // for the derivation to flip back to Ready for the *new* config hash. That
@@ -188,6 +215,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("an admin creates and configures a Question with no developer directory", async () => {
+      // The log ends at the log: the "Reading the log" education panel and the
+      // ready-row machinery checklist are gone, while its controls remain.
+      await admin.goto("/admin/questions");
+      await expect(admin.getByRole("heading", { name: "Question log", level: 1 })).toBeVisible();
+      await expect(admin.getByRole("navigation", { name: "Question log filters" })).toBeVisible();
+      await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Reading the log" })).toHaveCount(0);
+      await expect(admin.getByText(/Validation stored/)).toHaveCount(0);
       await admin.goto("/admin/questions/new");
       await admin.locator("#new-title").fill(CREATED_QUESTION.title);
       await admin.locator("#new-function").selectOption({ label: "Sales" });

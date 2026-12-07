@@ -5,9 +5,8 @@ import type { AuthIdentity } from "@/lib/auth/identity";
 
 /**
  * The application chrome shared by the admin, employee and evidence surfaces:
- * one quiet utility strip carrying the synthetic-data disclosure and the
- * Organization, then a 72px header with the wordmark, primary navigation and
- * the account menu. Role is stated only inside the account menu.
+ * a 72px header with the wordmark, primary navigation and the account menu.
+ * Role is stated only inside the account menu.
  */
 export function AppTopbar({
   identity,
@@ -25,19 +24,6 @@ export function AppTopbar({
 }) {
   return (
     <>
-      <div className="utility">
-        <div className="utility-inner">
-          <span>
-            <strong>Synthetic demo dataset</strong>
-            <span className="util-long"> — not a live customer deployment.</span>
-          </span>
-          <span className="utility-right">
-            <span>{identity.organizationName}</span>
-            <span>·</span>
-            <span>Pilot</span>
-          </span>
-        </div>
-      </div>
       <header className="site-header">
         <div className="site-header-inner">
           <Link href={homeHref} className="brand" aria-label="Prompting Fluency home">
