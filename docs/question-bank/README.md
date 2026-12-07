@@ -245,7 +245,7 @@ Each question file is self-contained: statement, Material Items with Disclosure,
 | `sales-invented-figures-controls` | #78 | Seeded, Ready from the deterministic answer key, 0 demo Attempts |
 | Seed/fixture/test/doc reconciliation | #79 | Seed counts and docs reconciled; Playwright G5 journey remains |
 
-The demo seed now has **17 Questions, 13 Validation certificates and 110 Attempts** (102 scored + 8 awaiting assessment), including the four file-work Conversation Questions of §13. Every new Question is Ready; the pre-existing operations Open-Ended Question remains Not Ready pending a Reference Answer. Only the four items added in the second pass carry demo Attempts (five each); the Meridian and lease Question are Ready but have no demo Attempts, and the two Multiple Choice Questions remain attemptless.
+The demo seed now has **17 Questions, 14 Validation certificates and 110 Attempts** (102 scored + 8 awaiting assessment), including the four file-work Conversation Questions of §13. Every new Question is Ready; the pre-existing operations Open-Ended Question remains Not Ready pending a Reference Answer. Only the four items added in the second pass carry demo Attempts (five each); the Meridian and lease Question are Ready but have no demo Attempts, and the two Multiple Choice Questions remain attemptless.
 
 --- | --- | --- |
 | Multi-item Conversation Materials with per-item Disclosure | #68 | Closed — loader, migration, test |
