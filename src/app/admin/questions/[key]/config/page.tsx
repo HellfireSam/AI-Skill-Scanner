@@ -12,8 +12,9 @@ import { shortHash } from "@/lib/hash";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ConfigurationHistory } from "@/components/config/ConfigurationHistory";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
-import { PageHeader, SectionHeading, TypeMark, formatScore } from "@/components/ui";
+import { PageHeader, SectionHeading, TypeMark } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
+import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 

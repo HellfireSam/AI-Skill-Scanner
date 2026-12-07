@@ -68,27 +68,27 @@
       "del_required_facts": {
         "value": 6,
         "elicited": true,
-        "evidence": "The submission states 6 of the required facts and figures."
+        "evidence": "Counted: Meridian renewal \u2014 decision pack for the procurement committee (12 January 2027)\n\nVerified current position.; 2026 Year 3 licence $75,644.93; after the 10% prompt-payment discount, committed licence run-rate $68,080.44."
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+        "evidence": "Counted: no unsupported claim in the submission."
       },
       "del_requested_sections": {
         "value": 5,
         "elicited": true,
-        "evidence": "The submission contains 5 of the required sections or elements."
+        "evidence": "Counted: Trailing usage overage $1,620 is variable, not committed; recurring run-rate including trailing overage $69,700.44.; The $9,000 analytics onboarding is one-off and excluded."
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+        "evidence": "Quote: Credit note CN-4471 ($1,500) is issued and unapplied."
       },
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Next steps name an owner or a date in 3 case(s)."
+        "evidence": "Counted: the AI briefing's run-rate ($78,119) annualises a one-off (clause 2.4; ledger INV-9330), treats variable overage as committed (clause 2.3; ledger INV-9255), and claims a 12% discount not earned in 2026 (clause 2.2"
       }
     },
     "warnings": [],

@@ -18,6 +18,7 @@ import {
   dimensionEntry,
   executionTimeScore,
   fieldScore,
+  NO_EVIDENCE_TEXT,
   timeSpentScore,
   tokenEfficiencyScore,
   weightedTotalFrom,
@@ -66,7 +67,7 @@ export function conversationFieldResult(
     value: verdict?.value ?? null,
     // Prompt verdicts are anchored to the examinee's verbatim words; Deliverable
     // verdicts carry the judge's Submission evidence note instead (ticket #88).
-    evidence: verdict?.quote ?? verdict?.evidence ?? verdict?.elicitReason ?? "No evidence returned.",
+    evidence: verdict?.quote ?? verdict?.evidence ?? verdict?.elicitReason ?? NO_EVIDENCE_TEXT,
     score: null,
   };
   if (!verdict) {

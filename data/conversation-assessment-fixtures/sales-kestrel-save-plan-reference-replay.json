@@ -68,27 +68,27 @@
       "del_required_facts": {
         "value": 7,
         "elicited": true,
-        "evidence": "The submission states 7 of the required facts and figures."
+        "evidence": "Counted: 600 contracted seats, 445 active, 155 dormant.; penetration test completed November 2026 (within the 12 months the CISO requires); committed 99.9% SLA with 0.5% service credits"
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+        "evidence": "Counted: no unsupported claim in the submission."
       },
       "del_requested_sections": {
         "value": 5,
         "elicited": true,
-        "evidence": "The submission contains 5 of the required sections or elements."
+        "evidence": "Counted: dedicated database schema per customer with row-level isolation; 41 healthcare customers and BAAs available.; a readiness assessment is planned for 2028."
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+        "evidence": "Quote: the plan will not repeat or dispute Vantage's HIPAA, HITRUST or 99.99% claims."
       },
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Next steps name an owner or a date in 3 case(s)."
+        "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
       }
     },
     "warnings": [],

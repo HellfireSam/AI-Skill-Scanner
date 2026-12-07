@@ -501,6 +501,15 @@ function main(): void {
     terminal?.kind === "system" && (terminal.links ?? []).some((link) => link.href === "/evidence/77"),
     "the finished message links to the stored evidence",
   );
+  assert(
+    terminal?.kind === "system" && /scoring runs on it as well/i.test(terminal.text),
+    "a finished Preview says scoring runs on it too",
+  );
+  const examineeTerminal = projectChat(finishedState, { ...CONTEXT, preview: false }).at(-1);
+  assert(
+    examineeTerminal?.kind === "system" && /scoring continues separately/i.test(examineeTerminal.text),
+    "a finished examinee Session explains that scoring continues separately",
+  );
 
   const withConcerns = projectChat(finishedState, {
     ...CONTEXT,

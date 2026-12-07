@@ -231,7 +231,7 @@ function terminalItem(
       tone: "info",
       title: "Session finished",
       text: context.preview
-        ? "This Preview Session is finished. Its transcript, Submission and scoring are stored as evidence; it never became an Attempt."
+        ? "This Preview Session is finished. Scoring runs on it as well: its transcript, Submission and score are stored as evidence, and it never became an Attempt."
         : "The Session is finished. The transcript and Submission are read-only evidence; scoring continues separately.",
       ...(links.length > 0 ? { links } : {}),
     };

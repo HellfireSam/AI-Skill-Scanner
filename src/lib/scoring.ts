@@ -72,7 +72,7 @@ export function fieldResultsFor(
       target: field.target,
       weight: field.weight,
       value,
-      evidence: judgement?.evidence ?? "No evidence returned.",
+      evidence: judgement?.evidence ?? NO_EVIDENCE_TEXT,
       score: judgement ? fieldScore(field, judgement.value) : null,
     };
   });
@@ -174,12 +174,42 @@ export function weightedTotalFrom(dimensions: DimensionScore[]): number | null {
   return round(total);
 }
 
+/** The band threshold the product's scale starts each band at. */
+export const BAND_THRESHOLDS: Record<ProficiencyBand, number> = {
+  Developing: 0,
+  Proficient: 60,
+  Advanced: 80,
+};
+
 export function bandOf(total: number | null): ProficiencyBand | null {
   if (total === null) return null;
-  if (total >= 80) return "Advanced";
-  if (total >= 60) return "Proficient";
+  if (total >= BAND_THRESHOLDS.Advanced) return "Advanced";
+  if (total >= BAND_THRESHOLDS.Proficient) return "Proficient";
   return "Developing";
 }
+
+/**
+ * The band above the stored total, with the points still needed to reach it, or
+ * null when the result is already in the highest band. Sharing the thresholds
+ * with `bandOf` keeps the explanation from drifting away from the stored band.
+ */
+export function nextBandFrom(total: number | null): { band: ProficiencyBand; pointsNeeded: number } | null {
+  if (total === null) return null;
+  if (total < BAND_THRESHOLDS.Proficient) {
+    return { band: "Proficient", pointsNeeded: round(BAND_THRESHOLDS.Proficient - total) };
+  }
+  if (total < BAND_THRESHOLDS.Advanced) {
+    return { band: "Advanced", pointsNeeded: round(BAND_THRESHOLDS.Advanced - total) };
+  }
+  return null;
+}
+
+/**
+ * The stored placeholder a legacy field result carries when the judge returned
+ * no evidence note. It is a data sentinel, not interface copy: the UI maps it to
+ * an honest "no evidence recorded" line and fixtures never author it.
+ */
+export const NO_EVIDENCE_TEXT = "No evidence returned.";
 
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;

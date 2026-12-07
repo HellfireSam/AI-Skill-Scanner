@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { AppTopbar } from "@/components/AppTopbar";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { buildEmployeeWorkspace } from "@/lib/employee-workspace";
 import { listEvidenceSessions } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
-import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark, formatScore } from "@/components/ui";
+import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 

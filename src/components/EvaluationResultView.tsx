@@ -1,8 +1,9 @@
 import type { DimensionScore, EvaluationResult, FieldResult, McResultDetail } from "@/lib/types";
 import { formatDuration } from "@/lib/scoring";
-import { BandStamp, SectionHeading, Stamp, formatScore } from "@/components/ui";
+import { BandStamp, SectionHeading, Stamp } from "@/components/ui";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
 import { scoreColor } from "@/lib/score-colour";
+import { formatScore } from "@/lib/format";
 
 /**
  * The pieces of the post-attempt scoring view, exported one at a time.
@@ -174,14 +175,16 @@ export function AgentOutputPanel({ agentOutput }: { agentOutput: string }) {
 }
 
 /** Stored scoring warnings: never a warning callout for anything already resolved. */
-export function ResultWarnings({ warnings }: { warnings: string[] }) {
+export function ResultWarnings({ warnings, title = "Warnings" }: { warnings: string[]; title?: string }) {
   if (warnings.length === 0) return null;
   return (
     <div className="note note-warn">
-      <span className="note-title">Warnings</span>
-      <ul className="list-inside list-disc space-y-1">
+      <span className="note-title">{title}</span>
+      <ul className="mt-1 list-inside list-disc space-y-1">
         {warnings.map((warning) => (
-          <li key={warning}>{warning}</li>
+          <li key={warning} className="text-[12px]">
+            {warning}
+          </li>
         ))}
       </ul>
     </div>

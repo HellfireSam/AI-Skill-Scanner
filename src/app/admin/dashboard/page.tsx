@@ -4,9 +4,10 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, listFunctions, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { bandOf } from "@/lib/scoring";
-import { EmptyState, FilterLink, PageHeader, Stamp, StatusStamp, SummaryBand, SummaryCell, formatScore } from "@/components/ui";
+import { EmptyState, FilterLink, PageHeader, Stamp, StatusStamp, SummaryBand, SummaryCell } from "@/components/ui";
 import { BandMiniBar, DimensionMatrix } from "@/components/charts";
 import { DEFAULT_WEIGHTS, DIMENSIONS, DIMENSION_LABELS, QUESTION_TYPE_LABELS } from "@/lib/types";
+import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 

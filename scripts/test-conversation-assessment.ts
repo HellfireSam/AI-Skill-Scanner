@@ -362,9 +362,11 @@ async function testWorkerAndInjection(): Promise<void> {
       (verdicts.conv_final_check.elicitReason ?? "").includes("never required"),
       "a not-elicited field carries its reason",
     );
+    const deliverableEvidence = verdicts.del_required_facts?.evidence ?? "";
+    assert(deliverableEvidence.length > 0, "an elicited Deliverable verdict carries its Submission evidence note");
     assert(
-      (verdicts.del_required_facts?.evidence ?? "").includes("submission"),
-      "an elicited Deliverable verdict carries its Submission evidence note",
+      fixture.payload.submission.text.includes(deliverableEvidence.replace(/^Counted: /, "").split("; ")[0] ?? ""),
+      "the Deliverable evidence note is a verbatim quote from the Submission",
     );
     equal(verdicts.del_required_facts?.quote, undefined, "a Deliverable verdict carries no Turn quote");
     equal(verdicts.conv_goal_before_work.agreement, 1, "repeat passes report judge agreement");
@@ -689,7 +691,7 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
       fields[field.key] = {
         value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
         elicited: true,
-        evidence: `Submission evidence for ${field.key}: the statement is in the declared deliverable.`,
+        evidence: `Counted: ${request.submission.text.slice(0, 80)}`,
         agreement: 1,
       };
     } else {
@@ -1126,11 +1128,14 @@ async function partB(): Promise<void> {
     storedPrompt.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),
     "per-field evidence keeps its Turn anchor and verbatim quote",
   );
+  const submittedText = (captured[0].request as ConversationJudgeRequest).submission.text;
   assert(
-    (judgedResult?.fieldResults ?? []).every(
-      (field) => field.evidence.length > 0 && field.evidence !== "No evidence returned.",
-    ),
-    "every Deliverable field stores judge evidence text",
+    (judgedResult?.fieldResults ?? []).every((field) => {
+      if (!field.evidence.startsWith("Counted: ")) return false;
+      const quote = field.evidence.slice("Counted: ".length).split("; ")[0] ?? "";
+      return quote.length > 0 && submittedText.includes(quote);
+    }),
+    "every Deliverable field stores a verbatim Submission quote as its evidence",
   );
   const eventsAfterJudge = await getSessionEvents(organizationId, first.sessionId);
   assert(eventsAfterJudge.some((event) => event.kind === "judging_started"), "judging_started is recorded");
@@ -1297,12 +1302,14 @@ async function partB(): Promise<void> {
   clock.advance(10_000);
   await updateSubmission(organizationId, failedPreview.id, { text: "A failing preview submission." }, previewOptions);
   await finishSession(organizationId, failedPreview.id, previewOptions);
-  await applyJudgeFailure(captured[captured.length - 1].metadata, new Error("preview judge unavailable"), {
-    clock: clock.clock,
-  });
+  // Let the job go stale and let the sweep (the real recovery path) fail it: a
+  // Preview must be recovered exactly like an Attempt when its job is lost.
+  clock.advance(120_000);
+  const sweptPreviews = await sweepStaleJudging(1_000, { clock: clock.clock });
+  assert(sweptPreviews >= 1, "the stale judging sweep finds a lost Preview job");
   const failedPreviewState = await getSession(organizationId, failedPreview.id, { clock: clock.clock });
   equal(failedPreviewState.attempt, null, "a failed Preview judgement still creates no Attempt");
-  equal(failedPreviewState.judgeStatus, "failed", "a terminal Preview failure is recorded");
+  equal(failedPreviewState.judgeStatus, "failed", "the sweep records the terminal Preview failure");
   equal(failedPreviewState.result, null, "a failed Preview judgement stores no fabricated score");
 
   // 9. Dispatch failure rolls the finish back: no Attempt, no job, Session active.

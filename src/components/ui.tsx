@@ -1,8 +1,5 @@
 import Link from "next/link";
-import { formatScore } from "@/lib/format";
 import { DIMENSION_LABELS, QUESTION_TYPE_LABELS, type ProficiencyBand, type QuestionType } from "@/lib/types";
-
-export { formatScore };
 
 /**
  * State is a word first. A small square marker accompanies only state that

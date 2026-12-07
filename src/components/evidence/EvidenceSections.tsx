@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * The Evidence Plate's section switcher (ticket #89).
@@ -8,8 +8,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  * A stored record is long — a Conversation alone can hold a transcript, a
  * submission, guardrail verdicts and a full assessment — so the plate shows one
  * section at a time instead of one endless scroll. The section is deep-linkable
- * (`#scoring`), follows browser back/forward, and is a proper ARIA tab set with
- * roving focus and Left/Right/Home/End keyboard navigation.
+ * (`#scoring`), follows browser back/forward between sections selected with the
+ * pointer, and is a proper ARIA tab set with roving focus and
+ * Left/Right/Home/End keyboard navigation.
  *
  * Only the selected section's node is mounted, so the transcript is never in the
  * DOM while the reader is on the scoring section.
@@ -38,10 +39,9 @@ export function EvidenceSections({
 }) {
   const first = sections[0]?.id ?? "";
   const [activeId, setActiveId] = useState(first);
-  const stripRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const ids = useMemo(() => sections.map((section) => section.id), [sections]);
+  const ids = sections.map((section) => section.id);
 
   // Adopt the deep link once mounted (the server render has no hash), and follow
   // browser back/forward between sections. A section click pushes a history
@@ -68,11 +68,15 @@ export function EvidenceSections({
   }, []);
 
   const activate = useCallback(
-    (id: string, options: { scroll?: boolean; focus?: boolean } = {}) => {
+    (id: string, options: { scroll?: boolean; focus?: boolean; history?: "push" | "replace" } = {}) => {
       setActiveId(id);
-      const nextHash = `#evidence-${id}`;
+      const nextHash = `#${id}`;
       if (window.location.hash !== nextHash) {
-        window.history.pushState(null, "", nextHash);
+        // A pointer pick is a navigation step (Back returns to the previous
+        // section); moving with the keyboard updates the address without filling
+        // the history trail with focus traversal.
+        const method = options.history ?? "push";
+        window.history[method === "push" ? "pushState" : "replaceState"](null, "", nextHash);
       }
       if (options.scroll) scrollToSection();
       if (options.focus) tabRefs.current[id]?.focus();
@@ -91,7 +95,7 @@ export function EvidenceSections({
     if (nextIndex === null) return;
     event.preventDefault();
     const nextId = ids[nextIndex];
-    if (nextId) activate(nextId, { focus: true });
+    if (nextId) activate(nextId, { focus: true, history: "replace" });
   };
 
   const active = sections.find((section) => section.id === activeId) ?? sections[0];
@@ -101,7 +105,6 @@ export function EvidenceSections({
   return (
     <div className="scroll-mt-24">
       <div
-        ref={stripRef}
         className="mode-strip"
         role="tablist"
         aria-label={ariaLabel}
@@ -117,7 +120,7 @@ export function EvidenceSections({
             type="button"
             role="tab"
             aria-selected={section.id === active.id}
-            aria-controls={`evidence-panel-${section.id}`}
+            {...(section.id === active.id ? { "aria-controls": `evidence-panel-${section.id}` } : {})}
             tabIndex={section.id === active.id ? 0 : -1}
             className="mode-tab"
             onClick={() => activate(section.id, { scroll: true })}

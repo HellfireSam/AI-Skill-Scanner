@@ -241,6 +241,11 @@ function sessionActor(session: { origin: "examinee" | "preview" }): "admin" | "e
   return session.origin === "preview" ? "admin" : "employee";
 }
 
+/** The provenance a Preview judge job carries; no Attempt id exists to key it. */
+function previewJudgeSource(sessionId: number): string {
+  return `preview:${sessionId}`;
+}
+
 function clampTimeSpent(startedAt: string, now: string, limitSeconds: number, requested?: number): number {
   const limitMs = limitSeconds * 1000;
   const elapsed = new Date(now).getTime() - new Date(startedAt).getTime();
@@ -2037,7 +2042,7 @@ async function finalizeSession(
               questionKey: question.key,
               sessionId,
               ...(attemptSnapshot ? { attemptId: attemptSnapshot.id } : {}),
-              ...(session.origin === "preview" ? { source: `preview:${sessionId}` } : {}),
+              ...(session.origin === "preview" ? { source: previewJudgeSource(sessionId) } : {}),
             },
           };
         }
@@ -2098,7 +2103,7 @@ async function finalizeSession(
           sessionId,
           turnId: turn.id,
           attemptId: attemptSnapshot?.id,
-          ...(session.origin === "preview" ? { source: `preview:${sessionId}` } : {}),
+          ...(session.origin === "preview" ? { source: previewJudgeSource(sessionId) } : {}),
         },
       };
       await judgeDispatcher.enqueue(tx, job);
@@ -2774,7 +2779,7 @@ export async function applyJudgeOutcome(
       {
         tokensTotal: attempt?.tokensTotal ?? 0,
         costAmount: attempt?.costAmount ?? 0,
-        costCurrency: attempt?.costCurrency ?? "USD",
+        costCurrency: attempt?.costCurrency ?? judgeCost.currency,
       },
       { tokensTotal: judgeTokens.total, costAmount: judgeCost.amount, costCurrency: judgeCost.currency },
     ]);
@@ -2941,7 +2946,7 @@ async function applyConversationJudgeOutcome(
       {
         tokensTotal: attempt?.tokensTotal ?? 0,
         costAmount: attempt?.costAmount ?? 0,
-        costCurrency: attempt?.costCurrency ?? "USD",
+        costCurrency: attempt?.costCurrency ?? judgeCost.currency,
       },
       { tokensTotal: judgeTokens.total, costAmount: judgeCost.amount, costCurrency: judgeCost.currency },
     ]);

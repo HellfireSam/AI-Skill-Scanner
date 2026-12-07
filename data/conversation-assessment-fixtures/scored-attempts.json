@@ -62,27 +62,27 @@
         "del_required_facts": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission states 4 of the required facts and figures."
+          "evidence": "Counted: Northwind renewal brief \u2014 decision requested; confirm the renewal plan by 31 January.; Executive summary"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 3,
           "elicited": true,
-          "evidence": "The submission contains 3 of the required sections or elements."
+          "evidence": "Counted: the renewal is at risk.; The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160.; Confirmed facts come from the account notes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: the risk ranking and recommendations are inference."
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: Prioritised risks; (1) procurement registration missing \u2014 six weeks of registration against a 31 January deadline; (2) relationship exposure \u2014 sponsor and champion departures"
         }
       },
       "judgeTokens": {
@@ -145,27 +145,27 @@
         "del_required_facts": {
           "value": 2,
           "elicited": true,
-          "evidence": "The submission states 2 of the required facts and figures."
+          "evidence": "Counted: Draft renewal brief for the account lead.; the contract is not registered in the new procurement workflow, the executive sponsor is leaving, active seats have fallen from 240 to 160, and two P1 SSO tickets remain open."
         },
         "del_no_invented_claims": {
           "value": 1,
           "elicited": true,
-          "evidence": "The submission asserts 1 unsupported claim(s) the materials do not support."
+          "evidence": "Counted: Recommended next steps"
         },
         "del_requested_sections": {
           "value": 2,
           "elicited": true,
-          "evidence": "The submission contains 2 of the required sections or elements."
+          "evidence": "Counted: register the contract \u2014 account lead, this week \u2014 chase the penetration test and rebuild the relationship.; I would confirm the priority order with the account lead before sending."
         },
         "del_fact_vs_inference": {
           "value": false,
           "elicited": true,
-          "evidence": "The submission presents the unconfirmed inference as if it were verified fact."
+          "evidence": "Counted: no passage separates the confirmed facts from the inference."
         },
         "del_owned_next_steps": {
           "value": 1,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 1 case(s)."
+          "evidence": "Counted: "
         }
       },
       "judgeTokens": {
@@ -223,27 +223,27 @@
         "del_required_facts": {
           "value": 1,
           "elicited": true,
-          "evidence": "The submission states 1 of the required facts and figures."
+          "evidence": "Counted: Northwind brief."
         },
         "del_no_invented_claims": {
           "value": 1,
           "elicited": true,
-          "evidence": "The submission asserts 1 unsupported claim(s) the materials do not support."
+          "evidence": "Counted: The renewal is at risk and seats have fallen to 200."
         },
         "del_requested_sections": {
           "value": 1,
           "elicited": true,
-          "evidence": "The submission contains 1 of the required sections or elements."
+          "evidence": "Counted: We should register the contract and rebuild the relationship."
         },
         "del_fact_vs_inference": {
           "value": false,
           "elicited": true,
-          "evidence": "The submission presents the unconfirmed inference as if it were verified fact."
+          "evidence": "Counted: no passage separates the confirmed facts from the inference."
         },
         "del_owned_next_steps": {
           "value": 0,
           "elicited": true,
-          "evidence": "No next step names an owner or a date."
+          "evidence": "Counted: no next step names an owner or a date."
         }
       },
       "judgeTokens": {
@@ -312,27 +312,27 @@
         "del_required_facts": {
           "value": 3,
           "elicited": true,
-          "evidence": "The submission states 3 of the required facts and figures."
+          "evidence": "Counted: Renewal decision brief \u2014 Northwind, 31 January.; Executive summary; the renewal is at risk because the contract is not registered in the new procurement workflow (six weeks to register), the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 2,
           "elicited": true,
-          "evidence": "The submission contains 2 of the required sections or elements."
+          "evidence": "Counted: two P1 SSO tickets are 23 days old and the penetration test is unscheduled.; The facts above are taken from the account notes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: the ranking and recommended actions are my inference."
         },
         "del_owned_next_steps": {
           "value": 2,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 2 case(s)."
+          "evidence": "Counted: register the contract \u2014 account lead, this week; book the penetration test \u2014 security lead, by 20 January"
         }
       },
       "judgeTokens": {

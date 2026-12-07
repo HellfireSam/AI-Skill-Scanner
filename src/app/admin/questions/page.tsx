@@ -3,8 +3,9 @@ import { getFunctionBySlug, getLatestValidation, listFunctions, listQuestionSumm
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
-import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark, formatScore } from "@/components/ui";
+import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
+import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 

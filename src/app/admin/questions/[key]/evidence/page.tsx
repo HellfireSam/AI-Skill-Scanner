@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listEvidenceSessions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
-import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark, formatScore } from "@/components/ui";
+import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
@@ -190,12 +190,21 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                         {row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                            <span className="text-[13px] text-faint">
-                              preview score · not an Attempt
-                            </span>
+                            <BandStamp band={bandOf(row.resultScore)} />
+                            <span className="text-[13px] text-faint">preview score · not an Attempt</span>
+                          </span>
+                        ) : row.judgeStatus === "pending" ? (
+                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.scoring.tone)}>
+                            {ATTEMPT_STATUS_COPY.scoring.label}
+                          </span>
+                        ) : row.judgeStatus === "failed" ? (
+                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.failed.tone)}>
+                            {ATTEMPT_STATUS_COPY.failed.label}
                           </span>
                         ) : (
-                          <span className="text-[13px] text-faint">No score recorded</span>
+                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
+                            {ATTEMPT_STATUS_COPY.unscored.label}
+                          </span>
                         )}
                       </td>
                       <td className="hidden lg:table-cell">

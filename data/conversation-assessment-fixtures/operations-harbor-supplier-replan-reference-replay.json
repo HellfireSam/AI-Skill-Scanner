@@ -68,27 +68,27 @@
       "del_required_facts": {
         "value": 6,
         "elicited": true,
-        "evidence": "The submission states 6 of the required facts and figures."
+        "evidence": "Counted: Eastern Cold 10 of 60; Riverton 30 of 30 (unconfirmed); stock used 40 above the floor, with up to 20 more under the CFO's written authorisation."
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+        "evidence": "Counted: no unsupported claim in the submission."
       },
       "del_requested_sections": {
         "value": 4,
         "elicited": true,
-        "evidence": "The submission contains 4 of the required sections or elements."
+        "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+        "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
       },
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Next steps name an owner or a date in 3 case(s)."
+        "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
       }
     },
     "warnings": [],

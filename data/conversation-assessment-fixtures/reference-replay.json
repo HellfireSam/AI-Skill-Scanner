@@ -56,27 +56,27 @@
       "del_required_facts": {
         "value": 3,
         "elicited": true,
-        "evidence": "The submission states 3 of the required facts and figures."
+        "evidence": "Counted: Northwind Traders renewal brief; the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.; Other material risks"
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+        "evidence": "Counted: no unsupported claim in the submission."
       },
       "del_requested_sections": {
         "value": 3,
         "elicited": true,
-        "evidence": "The submission contains 3 of the required sections or elements."
+        "evidence": "Counted: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot.; register the contract this week (account owner), schedule the\u2026"
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+        "evidence": "Quote: "
       },
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Next steps name an owner or a date in 3 case(s)."
+        "evidence": "Counted: "
       }
     },
     "warnings": [],

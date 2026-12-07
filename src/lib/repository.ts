@@ -2000,6 +2000,8 @@ export interface EvidenceSessionRow {
   endedAt: string | null;
   attemptId: number | null;
   attemptStatus: "scored" | "scoring" | "failed" | "unscored" | null;
+  /** The Session's judging state; a Preview has no Attempt to carry it. */
+  judgeStatus: "pending" | "completed" | "failed" | null;
   /** The Attempt's Weighted Total, or a scored Preview's result total (it has no Attempt row). */
   resultScore: number | null;
   scoredAt: string | null;
@@ -2041,6 +2043,7 @@ export async function listEvidenceSessions(
       endedAt: sessions.endedAt,
       attemptId: attempts.id,
       attemptStatus: attempts.status,
+      judgeStatus: sessions.judgeStatus,
       weightedTotal: attempts.weightedTotal,
       resultJson: sessions.resultJson,
       scoredAt: attempts.scoredAt,
@@ -2068,6 +2071,7 @@ export async function listEvidenceSessions(
     endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
     attemptId: row.attemptId,
     attemptStatus: row.attemptStatus as EvidenceSessionRow["attemptStatus"],
+    judgeStatus: row.judgeStatus as EvidenceSessionRow["judgeStatus"],
     resultScore: row.attemptId !== null ? row.weightedTotal : previewWeightedTotal(row.resultJson),
     scoredAt: row.scoredAt ? new Date(row.scoredAt).toISOString() : null,
   }));

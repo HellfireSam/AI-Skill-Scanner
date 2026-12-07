@@ -6,8 +6,9 @@ import { VALIDATION_IN_PROGRESS_REASON, isValidationInFlight, type ValidationRec
 import { triggerValidation } from "@/lib/validation-trigger";
 import { ReplayExpectations } from "@/components/config/ReplayExpectations";
 import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
-import { SectionHeading, Stamp, StatusStamp, formatScore } from "@/components/ui";
+import { SectionHeading, Stamp, StatusStamp } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
+import { formatScore } from "@/lib/format";
 
 interface Props {
   questionKey: string;

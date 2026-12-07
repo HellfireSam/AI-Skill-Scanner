@@ -369,7 +369,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByRole("tab", { name: "Scoring" })).toHaveCount(0);
       await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
       await employee.getByRole("tab", { name: "Deliverable" }).click();
-      await expect(employee).toHaveURL(/#evidence-deliverable$/);
+      await expect(employee).toHaveURL(/#deliverable$/);
       await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
     });

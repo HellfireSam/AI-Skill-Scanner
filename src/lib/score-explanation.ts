@@ -14,7 +14,7 @@
  */
 
 import { formatScore } from "./format";
-import { round } from "./scoring";
+import { nextBandFrom, round } from "./scoring";
 import {
   type Dimension,
   type DimensionScore,
@@ -107,18 +107,12 @@ const MEASURED_FULL_MARKS: Record<Exclude<Dimension, "output" | "prompt">, strin
   execution_time: "Run the agent within half the execution budget.",
 };
 
-/** The band above the given one, or null at the top. */
-function nextBandFor(total: number | null): NextBandGap | null {
-  if (total === null) return null;
-  if (total < 60) return { band: "Proficient", pointsNeeded: round(60 - total) };
-  if (total < 80) return { band: "Advanced", pointsNeeded: round(80 - total) };
-  return null;
-}
-
 function fieldFullMarks(kind: FieldKind, target: number): string {
   if (kind === "boolean") return "Full marks: the behaviour is present.";
   if (kind === "count_at_least") {
-    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: any count.";
+    // A zero target is scored against an effective target of 1 (scoring.ts), so
+    // "any count" would be a lie: zero scores 0 and one scores full marks.
+    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one.";
   }
   return target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found.";
 }
@@ -184,7 +178,9 @@ function explainDimension(
   dimension: DimensionScore,
   appliedWeight: number,
 ): DimensionExplanation {
-  const weightShare = appliedWeight > 0 ? round((dimension.weight / appliedWeight) * 100) : 0;
+  // Keep the share and the points unrounded: the display rounds them once, and
+  // the earned total must still reproduce the stored weighted total exactly.
+  const weightShare = appliedWeight > 0 ? (dimension.weight / appliedWeight) * 100 : 0;
   const scored = dimension.score !== null;
   const points = scored ? ((dimension.score ?? 0) * weightShare) / 100 : 0;
   return {
@@ -194,8 +190,8 @@ function explainDimension(
     scoreLabel: formatScore(dimension.score),
     weight: dimension.weight,
     weightShare,
-    pointsEarned: round(points, 2),
-    pointsAvailable: scored ? round(Math.max(0, weightShare - points), 2) : 0,
+    pointsEarned: points,
+    pointsAvailable: scored ? Math.max(0, weightShare - points) : 0,
     basis: dimension.basis,
     fullMarks: dimensionFullMarks(result, dimension.dimension),
   };
@@ -206,14 +202,17 @@ function explainDimension(
  * dimension contributed and still offers, and how far the next band is.
  */
 export function explainScore(result: EvaluationResult): ScoreExplanation {
-  const applicable = result.dimensions.filter((dimension) => dimension.score !== null && dimension.weight > 0);
+  // Same applicability rule as weightedTotalFrom (scoring.ts): a dimension
+  // contributes only when it is applicable and scored. Using a different rule
+  // here could explain a total the score did not use.
+  const applicable = result.dimensions.filter((dimension) => dimension.applicable && dimension.score !== null);
   const appliedWeight = applicable.reduce((sum, dimension) => sum + dimension.weight, 0);
   const dimensions = applicable.map((dimension) => explainDimension(result, dimension, appliedWeight));
   const excluded = result.dimensions
-    .filter((dimension) => dimension.score === null || dimension.weight <= 0)
+    .filter((dimension) => !dimension.applicable || dimension.score === null)
     .map((dimension) => explainDimension(result, dimension, appliedWeight));
   const earned = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsEarned, 0));
-  const available = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsAvailable, 0));
+  const available = round(100 - earned);
   const judged = result.type !== "multiple_choice";
   return {
     total: result.weightedTotal,
@@ -228,6 +227,6 @@ export function explainScore(result: EvaluationResult): ScoreExplanation {
     excluded,
     earned,
     available,
-    nextBand: nextBandFor(result.weightedTotal),
+    nextBand: nextBandFrom(result.weightedTotal),
   };
 }

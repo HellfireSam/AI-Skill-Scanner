@@ -240,6 +240,16 @@ assert(
   explainField(fieldResult({ kind: "count_at_least", target: 3, value: 1, score: 33.33333333333333 })).scoreLabel === "33.3%",
   "explainField formats a raw field score instead of printing its float",
 );
+const zeroTargetField = explainField(fieldResult({ kind: "count_at_least", target: 0, value: 1, score: 100 }));
+assert(zeroTargetField.state === "full", "a zero-target count field is full marks at one");
+assert(
+  zeroTargetField.fullMarks === "Full marks: at least one.",
+  "a zero-target count field states its effective target, not 'any count'",
+);
+assert(
+  explainField(fieldResult({ kind: "count_at_least", target: 0, value: 0, score: 0 })).state === "missed",
+  "a zero-target count field scores zero at zero, so it is not full marks",
+);
 
 console.log("explainScore");
 const partial = explainScore(evaluationResult({}));
@@ -284,6 +294,29 @@ assert(excluded.dimensions.length === 1, "a dimension with no score is excluded 
 assert(close(excluded.dimensions[0]?.weightShare ?? 0, 100), "excluded weight is redistributed across the applicable dimensions");
 assert(excluded.nextBand?.band === "Proficient" && close(excluded.nextBand.pointsNeeded, 60), "a zero total needs the whole next band");
 assert(excluded.fullMarks.includes("100"), "the explanation states that full marks is 100");
+const renormalised = explainScore(evaluationResult({
+  weightedTotal: 83.9,
+  band: "Advanced",
+  dimensions: [
+    dimensionEntry("output", 35, 80, "x"),
+    dimensionEntry("prompt", 25, 100, "x"),
+    dimensionEntry("token_efficiency", 15, 100, "x"),
+    dimensionEntry("time_spent", 15, 50, "x"),
+    dimensionEntry("execution_time", 10, null, "No execution timing reported."),
+  ],
+}));
+assert(
+  close(renormalised.earned, renormalised.total ?? 0),
+  "the earned points reproduce the stored total when a dimension is excluded",
+);
+assert(
+  close(renormalised.dimensions.reduce((sum, entry) => sum + entry.weightShare, 0), 100),
+  "the weight shares of the applicable dimensions sum to 100 when another dimension is excluded",
+);
+assert(
+  close(renormalised.earned + renormalised.available, 100),
+  "earned plus available still account for the whole scale after renormalisation",
+);
 
 console.log("validateWeights");
 assert(validateWeights("open_ended", { output: 35, prompt: 25, token_efficiency: 15, time_spent: 15, execution_time: 10 }).ok, "default open-ended weights are valid");

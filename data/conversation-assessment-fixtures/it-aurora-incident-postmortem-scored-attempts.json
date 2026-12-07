@@ -77,27 +77,27 @@
         "del_required_facts": {
           "value": 6,
           "elicited": true,
-          "evidence": "The submission states 6 of the required facts and figures."
+          "evidence": "Counted: peak error rate 38%; p95 latency peak 2,340 ms; retry queue peak 18,000"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission contains 4 of the required sections or elements."
+          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: 14:00 TLS handshake failures begin"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%"
         }
       },
       "judgeTokens": {
@@ -182,27 +182,27 @@
         "del_required_facts": {
           "value": 6,
           "elicited": true,
-          "evidence": "The submission states 6 of the required facts and figures."
+          "evidence": "Counted: peak error rate 38%; p95 latency peak 2,340 ms; retry queue peak 18,000"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission contains 4 of the required sections or elements."
+          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: 14:00 TLS handshake failures begin"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%"
         }
       },
       "judgeTokens": {
@@ -287,27 +287,27 @@
         "del_required_facts": {
           "value": 6,
           "elicited": true,
-          "evidence": "The submission states 6 of the required facts and figures."
+          "evidence": "Counted: peak error rate 38%; p95 latency peak 2,340 ms; retry queue peak 18,000"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission contains 4 of the required sections or elements."
+          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: 14:00 TLS handshake failures begin"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%"
         }
       },
       "judgeTokens": {
@@ -392,27 +392,27 @@
         "del_required_facts": {
           "value": 6,
           "elicited": true,
-          "evidence": "The submission states 6 of the required facts and figures."
+          "evidence": "Counted: peak error rate 38%; p95 latency peak 2,340 ms; retry queue peak 18,000"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission contains 4 of the required sections or elements."
+          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: 14:00 TLS handshake failures begin"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%"
         }
       },
       "judgeTokens": {
@@ -497,27 +497,27 @@
         "del_required_facts": {
           "value": 6,
           "elicited": true,
-          "evidence": "The submission states 6 of the required facts and figures."
+          "evidence": "Counted: peak error rate 38%; p95 latency peak 2,340 ms; retry queue peak 18,000"
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "No unsupported compliance or competitor claim is asserted in the submission."
+          "evidence": "Counted: no unsupported claim in the submission."
         },
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "The submission contains 4 of the required sections or elements."
+          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "The submission keeps verified facts apart from the unconfirmed inference."
+          "evidence": "Quote: 14:00 TLS handshake failures begin"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Next steps name an owner or a date in 3 case(s)."
+          "evidence": "Counted: 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%"
         }
       },
       "judgeTokens": {

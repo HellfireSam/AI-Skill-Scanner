@@ -331,14 +331,15 @@ fabricates one.
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).
 - The record is **sectioned, not one long scroll**: `EvidenceSections` renders
-  **Overview · Scoring · Transcript · Deliverable · Agent output · Checks · Session details**, and only the
+  **Overview · Scoring · Transcript · Deliverable · Checks · Session details**, and only the
   sections that apply to the Question Type and stored data appear. Overview is the default; a section is
-  deep-linkable (`#evidence-scoring`), follows browser back/forward, and is a proper ARIA tab set with a
+  deep-linkable (`#scoring`), follows browser back/forward, and is a proper ARIA tab set with a
   roving tab index and Left/Right/Home/End keyboard operation. Only the active section is mounted.
 - **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
   band, model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
   Turn, session-token and guardrail counts. An unscored record explains itself here.
-- **Scoring** explains the result rather than printing numbers. It opens with the weighted total, the
+- **Scoring** explains the result rather than printing numbers; for an Open-Ended Attempt it also holds the
+  Agent Under Test output that was scored. It opens with the weighted total, the
   computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
   dimension readout (score, weight share, points earned, points still available, how measured, full marks
   requires) whose earned + available points account for the whole scale. Each judged field follows in its

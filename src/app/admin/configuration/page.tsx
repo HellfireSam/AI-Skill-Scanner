@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled } from "@/lib/operator-console";
-import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, formatScore, SummaryBand, SummaryCell } from "@/components/ui";
+import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, SummaryBand, SummaryCell } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
+import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 

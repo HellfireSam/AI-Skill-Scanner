@@ -7,6 +7,7 @@ import {
   explainScore,
 } from "@/lib/score-explanation";
 import { formatScore } from "@/lib/format";
+import { NO_EVIDENCE_TEXT } from "@/lib/scoring";
 import { scoreColor } from "@/lib/score-colour";
 import { BandStamp, SectionHeading } from "@/components/ui";
 
@@ -23,14 +24,21 @@ import { BandStamp, SectionHeading } from "@/components/ui";
  * post-attempt result page, so one score is never described two ways.
  */
 
-function nextBandSentence(result: EvaluationResult, explanation: ReturnType<typeof explainScore>): string {
-  if (result.band === null) return "This Session has no Proficiency Band.";
-  if (explanation.nextBand === null) return `${result.band} is the highest band.`;
-  const threshold = result.weightedTotal === null ? null : Math.round(result.weightedTotal + explanation.nextBand.pointsNeeded);
+function nextBandSentence(explanation: ReturnType<typeof explainScore>): string {
+  if (explanation.band === null) return "This Session has no Proficiency Band.";
+  if (explanation.nextBand === null) return `${explanation.band} is the highest band.`;
   const needed = formatScore(explanation.nextBand.pointsNeeded);
+  const threshold = explanation.total === null ? null : Math.round(explanation.total + explanation.nextBand.pointsNeeded);
   return threshold === null
     ? `${explanation.nextBand.band} needs ${needed} more points.`
     : `${explanation.nextBand.band} starts at ${threshold}: ${needed} more points.`;
+}
+
+/** The MC correctness rule as actually scored (single-select 100/0, multi-select negative marking). */
+function multipleChoiceRule(correctOptions: number): string {
+  return correctOptions > 1
+    ? "Output is scored deterministically against the answer key: correct picks earn credit and incorrect picks subtract, floored at zero. No judge is involved."
+    : "Output is all-or-nothing against the answer key: the single correct option scores 100, anything else 0. No judge is involved.";
 }
 
 function DimensionRowCells({ dimension }: { dimension: DimensionExplanation }) {
@@ -112,13 +120,9 @@ export function ScoreSummary({ result }: { result: EvaluationResult }) {
             </div>
           </div>
           <div className="max-w-[56ch] space-y-1.5 text-[13px] leading-relaxed text-graphite">
-            <p>{nextBandSentence(result, explanation)}</p>
+            <p>{nextBandSentence(explanation)}</p>
             <p className="text-muted">{explanation.fullMarks}</p>
-            {result.mc ? (
-              <p className="text-muted">
-                Output is scored deterministically against the answer key; no judge is involved.
-              </p>
-            ) : null}
+            {result.mc ? <p className="text-muted">{multipleChoiceRule(result.mc.options.filter((option) => option.isCorrect).length)}</p> : null}
           </div>
         </div>
 
@@ -144,7 +148,7 @@ export function ScoreSummary({ result }: { result: EvaluationResult }) {
                 <td className="font-medium text-ink">Total</td>
                 <td className="num text-right font-semibold text-ink">{explanation.totalLabel}</td>
                 <td className="num text-right text-muted">100%</td>
-                <td className="num text-right font-semibold text-ink">{formatScore(explanation.earned)}</td>
+                <td className="num text-right font-semibold text-ink">{explanation.totalLabel}</td>
                 <td className="num text-right text-muted">{formatScore(explanation.available)}</td>
                 <td className="text-[12px] text-muted">Reach 100 to score full marks.</td>
               </tr>
@@ -158,7 +162,7 @@ export function ScoreSummary({ result }: { result: EvaluationResult }) {
           <div className="flex items-center justify-between gap-3 bg-paper px-4 py-3 sm:px-5">
             <span className="text-[13px] font-medium text-ink">Total</span>
             <span className="text-[13px] text-muted">
-              <span className="num font-semibold text-ink">{formatScore(explanation.earned)}</span> earned ·{" "}
+              <span className="num font-semibold text-ink">{explanation.totalLabel}</span> earned ·{" "}
               <span className="num">{formatScore(explanation.available)}</span> available
             </span>
           </div>
@@ -200,7 +204,7 @@ function fieldEvidence(field: FieldResult): { label: string; text: string } | nu
   if (field.quote && field.quote.length > 0) {
     return { label: field.turnId !== undefined ? `Your words · Turn #${field.turnId}` : "Your words", text: `“${field.quote}”` };
   }
-  if (field.evidence && field.evidence !== "No evidence returned.") {
+  if (field.evidence && field.evidence !== NO_EVIDENCE_TEXT) {
     return { label: "Judge evidence", text: field.evidence };
   }
   return null;
@@ -236,7 +240,7 @@ function FieldRow({ field, weightOf }: { field: FieldResult; weightOf: number })
           className="absolute inset-y-0 left-0"
           style={{
             width: `${Math.max(explanation.score ?? 0, 1)}%`,
-            backgroundColor: explanation.score === null ? "var(--rule-strong)" : scoreColor(explanation.score),
+            backgroundColor: explanation.score === null ? "var(--line-strong)" : scoreColor(explanation.score),
           }}
         />
       </div>

@@ -16,12 +16,18 @@
  * are one click away rather than a long scroll below it.
  */
 
-import { AnswerKey, AgentOutputPanel, DimensionScores, MeasurementCertificate } from "@/components/EvaluationResultView";
+import {
+  AgentOutputPanel,
+  AnswerKey,
+  DimensionScores,
+  MeasurementCertificate,
+  ResultWarnings,
+} from "@/components/EvaluationResultView";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
 import { EvidenceSections, type EvidenceSectionDefinition } from "@/components/evidence/EvidenceSections";
-import { MeasureCell, MeasureStrip, SectionHeading, Stamp, formatScore } from "@/components/ui";
+import { MeasureCell, MeasureStrip, SectionHeading, Stamp } from "@/components/ui";
 import type { SessionEvidence } from "@/lib/engine/evidence";
-import { formatBytes, formatUtcTimestamp } from "@/lib/format";
+import { formatBytes, formatScore, formatUtcTimestamp } from "@/lib/format";
 import {
   ARTIFACT_KIND_COPY,
   ARTIFACT_SCAN_STATUS_COPY,
@@ -419,7 +425,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
   if (evidence.judgeStatus === "pending") {
     return (
       <div className="note">
-        <span className="note-title">Scoring in progress</span>
+        <span className="note-title">{ATTEMPT_STATUS_COPY.scoring.label}</span>
         The judge is scoring this Session. The result appears here when it lands; no score is shown while it runs.
       </div>
     );
@@ -427,7 +433,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
   if (evidence.judgeStatus === "failed") {
     return (
       <div className="note note-danger">
-        <span className="note-title">Assessment failed</span>
+        <span className="note-title">{ATTEMPT_STATUS_COPY.failed.label}</span>
         The judge did not produce a result{evidence.judgeError ? `: ${evidence.judgeError}` : "."} No score is
         invented; the transcript, Submission and guardrails remain the stored evidence.
       </div>
@@ -435,7 +441,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
   }
   return (
     <div className="note">
-      <span className="note-title">{evidence.attempt?.status === "unscored" ? "Not assessed" : "No score recorded"}</span>
+      <span className="note-title">{ATTEMPT_STATUS_COPY.unscored.label}</span>
       {evidence.questionType === "conversation"
         ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, Submission and guardrail verdicts remain its evidence."
         : "This Session has no stored EvaluationResult. The Event log retains the Session record."}
@@ -678,16 +684,8 @@ function NonConversationScoring({ result }: { result: EvaluationResult }) {
         title="Prompt scoring rubric"
         lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
       />
-      {result.warnings.length > 0 ? (
-        <div className="note note-warn">
-          <span className="note-title">Warnings</span>
-          <ul className="list-inside list-disc space-y-1">
-            {result.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
+      <ResultWarnings warnings={result.warnings} />
     </div>
   );
 }
@@ -747,18 +745,7 @@ export function EvidencePlate({
               title="Conversation fields"
               lead="Scored from the examinee's Turn inputs on the active path. Each field measures one prompting behaviour."
             />
-            {result.warnings.length > 0 ? (
-              <div className="note note-warn">
-                <span className="note-title">Judge warnings</span>
-                <ul className="mt-1 space-y-1">
-                  {result.warnings.map((warning) => (
-                    <li key={warning} className="text-[12px]">
-                      {warning}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            <ResultWarnings warnings={result.warnings} title="Judge warnings" />
           </div>
         ),
       });
@@ -779,13 +766,6 @@ export function EvidencePlate({
       label: "Scoring",
       content: <NonConversationScoring result={result} />,
     });
-    if (result.agentOutput) {
-      sections.push({
-        id: "response",
-        label: "Agent output",
-        content: <AgentOutputPanel agentOutput={result.agentOutput} />,
-      });
-    }
   }
 
   if (evidence.guardrailVerdicts.length > 0) {
