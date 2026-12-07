@@ -154,7 +154,7 @@ An admin's Session of a Question through the Examinee View. It is flagged as a p
 _Avoid_: test run, admin attempt
 
 **Evidence Plate**:
-The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts, any Refused Attempts and the confirmed final response with its generated files, plus the dimension and field evidence for a scored type. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
+The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: results page, report card, transcript viewer
 
 **Attempt Policy**:
@@ -370,7 +370,7 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Chat surface**:
-The Examinee View of a Conversation in focus mode: a session header, the case-file rail (brief, Materials, the Submit conversation card), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer. **Chat** names this interface, never the Question Type, which is **Conversation**.
+The Examinee View of a Conversation in focus mode: a session header carrying the Session-token ring (used against the Session token limit, with the exact figures in its tooltip), the case-file rail (brief, Materials, the Submit conversation card), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer whose placeholder reads **Message the agent…** (with an attach-files, streaming and edit variant). **Chat** names this interface, never the Question Type, which is **Conversation**.
 _Avoid_: chat question, transcript page
 
 **Session details**:

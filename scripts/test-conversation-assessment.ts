@@ -1475,7 +1475,6 @@ async function partB(): Promise<void> {
     goalOptions,
   );
   goalClock.advance(10_000);
-  await updateSubmission(organizationId, goalPreview.id, { text: "A goal-scored submission." }, goalOptions);
   const jobsBeforeGoal = captured.length;
   await finishSession(organizationId, goalPreview.id, goalOptions);
   equal(captured.length, jobsBeforeGoal + 1, "the goal-scored Preview queues exactly one judge job");

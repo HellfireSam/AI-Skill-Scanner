@@ -1096,6 +1096,10 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
           },
           examineePrompt: "Say hello.",
           testCaseInput: "Hello.",
+          // The internal completion allowance is the smaller of the provider cap
+          // and the Session's remaining tokens (ADR-0043), so the recorded
+          // request's maxTokens is pinned by giving the run a 100-token Session.
+          sessionTokenLimit: 100,
         }),
     );
     assert(

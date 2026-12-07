@@ -204,7 +204,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Conversation submitted")).toBeVisible();
       // The same Session's evidence proves it stayed a Preview with no Attempt.
       await admin.goto(`/evidence/${previewSessionId}`);
-      await expect(admin.getByText("Preview · not recorded as an Attempt")).toBeVisible();
+      await expect(admin.getByText("Preview, not an Attempt")).toBeVisible();
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText("None — Preview Sessions never become Attempts")).toBeVisible();
     });

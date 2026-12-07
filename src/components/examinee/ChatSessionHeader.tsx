@@ -154,7 +154,7 @@ export function ChatSessionHeader({
               onClick={onOpenRail}
               aria-expanded={railOpen}
               aria-controls="case-file-rail"
-              aria-label="Open the Question brief, Materials and Submission"
+              aria-label="Open the Question brief, Materials and conversation"
             >
               Brief
             </button>

@@ -37,7 +37,6 @@ import {
   getSessionAccess,
   getSessionEvents,
   getSessionEvidence,
-  getSessionEvents,
   getSessionProjectionSnapshot,
   recordArtifact,
   startSession,

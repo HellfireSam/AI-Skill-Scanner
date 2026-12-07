@@ -74,7 +74,7 @@ export function ChatComposer({
     return (
       <div className="composer-tray">
         <div className="composer composer-closed">
-          <span className="small muted">This Session is closed. The transcript and Submission are read-only evidence.</span>
+          <span className="small muted">This Session is closed. The conversation is read-only evidence.</span>
         </div>
       </div>
     );

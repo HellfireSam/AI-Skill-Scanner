@@ -14,7 +14,8 @@
  * through `panelClassName`; this primitive draws no content of its own.
  */
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -39,12 +40,22 @@ export function Dialog({
   panelClassName?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // The backdrop is a fixed overlay, so it is portaled to the document body: a
+  // caller's layout container must not be able to shift it (a `space-y-*` parent
+  // was adding a top margin to this fixed element, leaving the page header above
+  // the backdrop) or form a stacking context around it (#143).
+  const [mounted, setMounted] = useState(false);
   // The caller may pass a fresh onClose each render; keep the mount effect from
   // re-running (which would steal focus on every keystroke in an open dialog).
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     const panel = panelRef.current;
     if (!panel) return;
     const target =
@@ -82,9 +93,11 @@ export function Dialog({
       panel.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [initialFocus]);
+  }, [initialFocus, mounted]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
       className="dialog-backdrop"
       // Above the mobile case-file rail sheet (z-index 95): a dialog opened from
@@ -103,6 +116,7 @@ export function Dialog({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
