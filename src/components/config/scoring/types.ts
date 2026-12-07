@@ -35,6 +35,7 @@ export interface WeightsSectionProps {
   weights: DimensionWeights;
   weightSum: number;
   setWeights: Dispatch<SetStateAction<DimensionWeights>>;
+  onResetWeights: () => void;
 }
 
 export interface RubricSectionProps {

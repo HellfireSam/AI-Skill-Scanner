@@ -6,29 +6,25 @@
  * passes the same state and handlers as before the prefactor.
  */
 
-import { GroupHeading } from "@/components/config/GroupHeading";
 import { AnswerOptionsSection } from "./AnswerOptionsSection";
 import { RubricSection } from "./RubricSection";
 import { WeightsSection } from "./WeightsSection";
 import type { ScoringTabProps } from "./types";
 
 export function ScoringTab(props: ScoringTabProps) {
-  const { type, applicable, weights, weightSum, setWeights, fields, updateField, removeField, addField } = props;
+  const { type, applicable, weights, weightSum, setWeights, onResetWeights, fields, updateField, removeField, addField } = props;
   return (
     <>
-      <GroupHeading show={applicable.length > 0}>Scoring</GroupHeading>
       {applicable.length > 0 ? (
         <WeightsSection
           applicable={applicable}
           weights={weights}
           weightSum={weightSum}
           setWeights={setWeights}
+          onResetWeights={onResetWeights}
         />
       ) : null}
 
-      <GroupHeading show={type === "open_ended" || type === "conversation" || type === "multiple_choice"}>
-        Rubric
-      </GroupHeading>
       {type === "open_ended" || type === "conversation" ? (
         <RubricSection
           type={type}

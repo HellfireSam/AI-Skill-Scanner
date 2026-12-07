@@ -7,31 +7,24 @@
  */
 
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
-import { SectionHeading } from "@/components/ui";
+import { ScoringSectionHead } from "./ScoringSectionHead";
 import { FIELD_KIND_LABELS, RUBRIC_ELICITATION_LABELS, type FieldDimension, type FieldKind, type RubricElicitation } from "@/lib/types";
 import type { RubricSectionProps } from "./types";
 
 export function RubricSection({ type, fields, updateField, removeField, addField }: RubricSectionProps) {
   return (
 <section className="plate scroll-mt-20" id="rubric">
-  <div className="plate-head">
-    <SectionHeading
-      title="Rubric fields"
-      subtitle={
-        type === "conversation"
-          ? "The Conversation instrument (ADR-0036): a required field must be occasioned by every task; a conditional field is opt-in and skipped when not elicited."
-          : "Output fields must be supported by the pipeline; prompt elements are judged generically."
-      }
-    />
-    <div className="flex gap-2">
-      <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("output")}>
-        Add output field
-      </button>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("prompt")}>
-        Add prompt element
-      </button>
-    </div>
-  </div>
+  <ScoringSectionHead
+    title="Rubric fields"
+    note={`${fields.length} in scoring · ${fields.filter((field) => field.dimension === "output").length} output / ${fields.filter((field) => field.dimension === "prompt").length} prompt`}
+  >
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("output")}>
+      Add output field
+    </button>
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => addField("prompt")}>
+      Add prompt element
+    </button>
+  </ScoringSectionHead>
   <div className="space-y-2 p-4 sm:p-5">
     {fields.length === 0 ? (
       <p className="text-[12px] text-muted">

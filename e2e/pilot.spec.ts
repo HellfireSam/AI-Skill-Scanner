@@ -198,18 +198,19 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The Question has no questions/<key>/ directory: its whole instrument is
       // configured here — Materials, the harness system prompt and the Reference
       // Conversation — then executed as a validation replay.
-      // Each tab renders group headings only with content beneath them (spec #63):
-      // a tab must show its own headings and none of another tab's.
+      // A tab renders only its own group headings (spec #63). The Scoring tab is
+      // the exception: its sections open with a single-row head instead of the
+      // retired group heading + title/subtitle stack, so it carries none.
       const workbenchPanel = admin.locator('[role="tabpanel"]');
       const workbenchTabs: { tab: string; shown: string[]; hidden: string[] }[] = [
         { tab: "Question", shown: ["Authoring"], hidden: ["Scoring", "Rubric", "Harness", "Validation content"] },
-        { tab: "Scoring", shown: ["Scoring", "Rubric"], hidden: ["Authoring", "Harness", "Validation content"] },
+        { tab: "Scoring", shown: [], hidden: ["Authoring", "Scoring", "Rubric", "Harness", "Validation content"] },
         { tab: "Agent", shown: ["Harness"], hidden: ["Authoring", "Scoring", "Rubric", "Validation content"] },
         { tab: "Validation", shown: ["Validation content"], hidden: ["Authoring", "Scoring", "Rubric", "Harness"] },
       ];
       const tabContent: Record<string, string[]> = {
         Question: ["Question design"],
-        Scoring: ["Scoring dimension weights", "Rubric fields"],
+        Scoring: ["Scoring weights", "Rubric fields"],
         Agent: ["Agent configuration", "Budgets", "Limits"],
         Validation: ["Reference Conversation"],
       };

@@ -738,6 +738,7 @@ export function ConfigEditor({
           weights={weights}
           weightSum={weightSum}
           setWeights={setWeights}
+          onResetWeights={() => setWeights(defaultWeights(type))}
           fields={fields}
           updateField={updateField}
           removeField={removeField}

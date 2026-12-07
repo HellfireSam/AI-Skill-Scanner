@@ -5,7 +5,8 @@
  * unchanged in the prefactor.
  */
 
-import { SectionHeading, Stamp } from "@/components/ui";
+import { Stamp } from "@/components/ui";
+import { ScoringSectionHead } from "./ScoringSectionHead";
 import type { AnswerOptionsSectionProps } from "./types";
 
 export function AnswerOptionsSection({
@@ -17,20 +18,17 @@ export function AnswerOptionsSection({
 }: AnswerOptionsSectionProps) {
   return (
 <section className="plate scroll-mt-20" id="answer-options">
-  <div className="plate-head">
-    <SectionHeading
-      title="Answer options"
-      subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
-    />
-    <div className="flex items-center gap-2">
-      <Stamp tone="neutral">
-        {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
-      </Stamp>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
-        Add option
-      </button>
-    </div>
-  </div>
+  <ScoringSectionHead
+    title="Answer options"
+    note="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
+  >
+    <Stamp tone="neutral">
+      {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
+    </Stamp>
+    <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
+      Add option
+    </button>
+  </ScoringSectionHead>
   <div className="space-y-2 p-4 sm:p-5">
     {options.map((option, index) => (
       <div key={index} className="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
