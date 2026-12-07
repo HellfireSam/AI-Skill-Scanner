@@ -50,6 +50,7 @@ import {
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
 import { artifactMimeTypeForFilename } from "./artifact-validation";
+import { getObjectStorage } from "./storage";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
@@ -867,6 +868,19 @@ export async function seedDemoData(): Promise<SeedSummary> {
           { materialAssetIds },
         ),
       });
+      // The Asset rows now exist, but the bytes live wherever this process's
+      // object store put them. A per-process memory store dies with the seed, so
+      // the web/worker processes (and later Sessions) cannot read the image
+      // Materials or generated Workbooks. Say so loudly instead of leaving a
+      // demo that 404s only when someone clicks Validation or Preview.
+      if (getObjectStorage().kind === "memory") {
+        console.warn(
+          `  Warning: ${seed.key} has file Materials, but OBJECT_STORAGE is the per-process memory store.\n` +
+            "           The seed's file bytes will not exist for the web or worker process. Set\n" +
+            "           OBJECT_STORAGE=filesystem (OBJECT_STORAGE_DIR=data/object-store) or s3 in .env.local,\n" +
+            "           then re-run npm run seed so the assets are written to the shared store.",
+        );
+      }
     }
     created.set(seed.key, effectiveRecord);
   }
