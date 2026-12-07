@@ -133,9 +133,7 @@ export function RubricSection({
                   <th scope="col">Field</th>
                   <th scope="col">Elicitation</th>
                   <th scope="col">Kind · target</th>
-                  <th scope="col" className="right">
-                    Weight
-                  </th>
+                  <th scope="col">Weight</th>
                   <th scope="col">Source reference</th>
                   <th scope="col" aria-label="Actions" />
                 </tr>

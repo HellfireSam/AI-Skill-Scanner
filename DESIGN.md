@@ -301,10 +301,20 @@ Archived marker wherever it appears.
   People; `/admin/employees` permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: four task tabs — **Question, Scoring, Agent, Validation** — under one
   save bar, with the execution certificate in a fixed aside. A group heading renders only with content
-  beneath it. Version, readiness reason, model and certificate state appear once each; provenance and
-  history live in one **Configuration provenance** disclosure. Permanent education prose is helper copy;
-  warnings are reserved for actions that need one; destructive actions stay in the archive/delete zone;
-  action errors stay beside their action.
+  beneath it; the Scoring tab needs none because its sections — weights, Rubric Fields, or the answer key —
+  each open with a **single-row head**: title, one inline helper sentence, then the controls. Dimension
+  weights are a horizontal **allocation ruler**: drag a boundary to trade weight only between its two
+  adjacent applicable Dimensions, adjust the focused boundary from the keyboard, and read the exact
+  percentages from the labelled chips beside a sum status and a defaults reset; typed weight inputs are
+  retired. Rubric Fields are a **dense table filtered by Output/Prompt view**, and every row expands to
+  the full per-field editor — label, judge instruction, Dimension, Kind, target, weight, Elicitation,
+  source reference and the immutable key. **Browse defaults** opens the pinned documented instrument,
+  grouped by the 4D indicators its source references cite, and adds the chosen fields with their authored
+  wording and provenance; the New Question form reuses the same one-line head and weight ruler. Version,
+  readiness reason, model and certificate state appear once each; provenance and history live in one
+  **Configuration provenance** disclosure. Permanent education prose is helper copy; warnings are
+  reserved for actions that need one; destructive actions stay in the archive/delete zone; action errors
+  stay beside their action.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.

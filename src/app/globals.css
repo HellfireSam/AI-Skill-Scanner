@@ -1457,6 +1457,20 @@
     color: var(--success-text);
     white-space: nowrap;
   }
+  .library-check-included {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    background: var(--success);
+    color: var(--white);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
   .weight-chip-label {
     display: inline-flex;
     align-items: center;

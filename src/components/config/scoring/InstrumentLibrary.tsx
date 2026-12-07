@@ -148,13 +148,18 @@ export function InstrumentLibrary({
                     className={`library-row ${isIncluded ? "is-included" : ""}`}
                     title={field.description}
                   >
-                    <input
-                      type="checkbox"
-                      className="checkbox"
-                      checked={isIncluded || isSelected}
-                      disabled={isIncluded}
-                      onChange={() => toggle(field.key)}
-                    />
+                    {isIncluded ? (
+                      <span className="library-check-included" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        className="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggle(field.key)}
+                      />
+                    )}
                     <span className="library-row-main">
                       <span className="library-row-label">{field.label}</span>
                       <span className="library-row-description">{field.description}</span>

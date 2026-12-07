@@ -240,6 +240,37 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Conversation exercises the judge-backed certificate in the offline G11
       // suite instead.
       await admin.getByRole("tab", { name: "Scoring" }).click();
+      // The Scoring tab opens with one-line heads and a draggable Dimension weight
+      // ruler; its Rubric Field table expands to the full detailed editor, and the
+      // documented default library adds a field with its authored defaults.
+      await expect(admin.getByRole("heading", { name: "Scoring weights" })).toBeVisible();
+      const weightChips = admin.locator(".weight-chip-pct");
+      await expect(weightChips).toHaveCount(5);
+      const beforeWeights = await weightChips.allTextContents();
+      const boundary = admin.getByRole("slider", {
+        name: /Adjust the boundary between Output Scoring and Prompt Scoring/,
+      });
+      await boundary.focus();
+      await admin.keyboard.press("ArrowRight");
+      await expect(weightChips.first()).not.toHaveText(beforeWeights[0]);
+      const weightTotal = await weightChips.evaluateAll((chips) =>
+        chips.reduce((sum, chip) => sum + Number.parseFloat(chip.textContent ?? "0"), 0),
+      );
+      expect(weightTotal).toBe(100);
+
+      await admin.locator(".rubric-field-toggle").first().click();
+      const detailedLabel = admin.locator('.rubric-editor-row input[aria-label$="label"]');
+      await expect(detailedLabel).toBeVisible();
+      await detailedLabel.fill("Clarifies the goal before asking for work");
+      await admin.locator(".rubric-field-toggle").first().click();
+
+      await admin.getByRole("button", { name: /Browse defaults/ }).click();
+      await expect(admin.getByRole("dialog")).toBeVisible();
+      await admin.getByLabel("Filter default scoring options").fill("example");
+      await admin.locator(".library-row").first().click();
+      await admin.getByRole("button", { name: /^Add 1 field/ }).click();
+      await expect(admin.getByRole("dialog")).toHaveCount(0);
+
       // The Rubric Field table is filtered by Output/Prompt view, so removing
       // every field means emptying both views.
       for (const view of ["Output", "Prompt"]) {

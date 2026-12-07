@@ -57,6 +57,7 @@ import {
   ConfigurationSaveError,
   type ConfigurationShellInput,
 } from "../src/lib/configuration-service";
+import { conversationInstrumentCatalogue } from "../src/lib/conversation-instrument";
 import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
 import { checkReadiness } from "../src/lib/readiness";
 import {
@@ -571,6 +572,109 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       capabilityHttpBody.error.includes("vision-capable"),
     "a Capability the selected Model cannot support is a 422 INVALID_INPUT naming the gap",
   );
+  console.log("the detailed field editor and default library round-trip through the HTTP save");
+  // A fresh Conversation Question: the Scoring tab's detailed edit (every authoring
+  // column) plus one field selected from the documented default library goes
+  // through the same HTTP seam the workbench uses, then reads back exactly.
+  const libraryFunctions = await listFunctions(organizationId);
+  const libraryQuestion = await createQuestion(
+    organizationId,
+    {
+      functionId: libraryFunctions[0].id,
+      title: "Library round-trip instrument",
+      type: "conversation",
+      statement: "This Question proves the detailed field editor and default-library save path end to end.",
+      desiredAnswer: "",
+      timeLimitSeconds: 600,
+      nRuns: 1,
+      dimensionWeights: defaultWeights("conversation"),
+      fields: [],
+      capabilities: { ...DEFAULT_CAPABILITIES, branching: true },
+      configuration: defaultQuestionConfiguration({ type: "conversation" }) ?? undefined,
+    },
+    { actor },
+  );
+  const catalogue = conversationInstrumentCatalogue(libraryQuestion.key);
+  const libraryField = catalogue.fields.find(
+    (field) => field.elicitation === "conditional" && field.dimension === "prompt",
+  );
+  assert(libraryField !== undefined, "the pinned catalogue offers an opt-in field for the default library");
+  const baseShell = shellOf(libraryQuestion);
+  const editedDetailedFields = baseShell.fields.map((field, index) =>
+    index === 0
+      ? {
+          ...field,
+          label: "Clarifies the goal and the intended use",
+          description: "The examinee states the goal and what the output will be used for before asking for work.",
+          kind: "count_at_least" as const,
+          target: 2,
+          weight: 1.5,
+          dimension: "output" as const,
+          elicitation: "conditional" as const,
+          sourceRef: "self-designed+4d-indicators@2025#9",
+        }
+      : field,
+  );
+  const libraryRoundTripFields = libraryField
+    ? [
+        ...editedDetailedFields,
+        {
+          key: libraryField.key,
+          label: libraryField.label,
+          description: libraryField.description,
+          kind: libraryField.kind,
+          target: libraryField.target,
+          weight: libraryField.weight,
+          dimension: libraryField.dimension,
+          elicitation: libraryField.elicitation,
+          sourceRef: libraryField.sourceRef,
+          sortOrder: editedDetailedFields.length,
+        },
+      ]
+    : editedDetailedFields;
+  const roundTripSave = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
+      question: { ...baseShell, fields: libraryRoundTripFields },
+      configuration: configurationOf(libraryQuestion),
+    }),
+    { params: Promise.resolve({ key: libraryQuestion.key }) },
+  );
+  assert(roundTripSave.status === 200, "the HTTP save of a detailed edit plus a library field succeeds");
+  const reread = await reload(organizationId, libraryQuestion.key);
+  const edited = reread.fields.find((field) => field.key === baseShell.fields[0].key);
+  assert(edited !== undefined, "the edited field survives the round-trip");
+  if (edited) {
+    equal(edited.label, "Clarifies the goal and the intended use", "the label round-trips");
+    assert(
+      edited.description.startsWith("The examinee states the goal and what the output"),
+      "the judge instruction round-trips",
+    );
+    equal(edited.kind, "count_at_least", "the Kind round-trips");
+    equal(edited.target, 2, "the target round-trips");
+    equal(edited.weight, 1.5, "the field weight round-trips");
+    equal(edited.dimension, "output", "the Dimension round-trips");
+    equal(edited.elicitation, "conditional", "the Elicitation round-trips");
+    equal(edited.sourceRef, "self-designed+4d-indicators@2025#9", "the source reference round-trips");
+  }
+  if (libraryField) {
+    const added = reread.fields.find((field) => field.key === libraryField.key);
+    assert(added !== undefined, "the documented library field is appended to scoring");
+    if (added) {
+      equal(added.label, libraryField.label, "the library label is the catalogue's wording");
+      equal(added.description, libraryField.description, "the library judge instruction is the catalogue's wording");
+      equal(added.kind, libraryField.kind, "the library Kind is preserved");
+      equal(added.target, libraryField.target, "the library target is preserved");
+      equal(added.weight, libraryField.weight, "the library weight is preserved");
+      equal(added.dimension, libraryField.dimension, "the library Dimension is preserved");
+      equal(added.elicitation, "conditional", "the library Elicitation is preserved");
+      equal(added.sourceRef, libraryField.sourceRef, "the library source reference is preserved");
+    }
+  }
+  assert(
+    reread.fields.length === libraryQuestion.fields.length + 1,
+    "the round-trip adds exactly the selected documented field",
+  );
+
   const httpRollback = await rollbackRoute(
     request("POST", `/api/admin/questions/${current.key}/configuration/rollback`, cookie, { version: 2 }),
     { params: Promise.resolve({ key: current.key }) },
