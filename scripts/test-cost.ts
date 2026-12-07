@@ -30,7 +30,6 @@ import {
   rebuildSessionProjections,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { AgentRunner, ConversationAgentRunner, JudgeDispatcher } from "../src/lib/engine";
 import {
@@ -301,9 +300,6 @@ async function main(): Promise<void> {
   equal(usageRows[0]?.turnId, turn.id, "the usage row references its Turn");
   near(usageRows[0]!.costAmount, expectedAgentCost, 1e-9, "the usage row records the Cost Snapshot");
 
-  await updateSubmission(organizationId, started.id, {
-    text: "The renewal is at risk; register the contract, book the pentest review and agree a new sponsor.",
-  });
   const finished = await finishSession(organizationId, started.id, { conversationAgentRunner: runner });
   near(finished.attempt?.costAmount ?? -1, expectedAgentCost, 1e-9, "the Attempt stores the Session's total cost");
   equal(finished.attempt?.tokensTotal, turn.tokens!.total, "the Attempt stores its token total");

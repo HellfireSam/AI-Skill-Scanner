@@ -82,7 +82,6 @@ import {
   getSessionEvents,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import { getQuestionByKey, listEmployees, listUsageRecords, updateQuestion } from "../src/lib/repository";
 import { ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
@@ -1834,7 +1833,6 @@ async function databaseTests(): Promise<void> {
       equal(transcript.notices.length, 1, "the transcript reducer surfaces the relevance warning");
       equal(transcript.notices[0]?.rule, "egress_relevance", "the warning remains a source notice after replay");
 
-      await updateSubmission(organizationId, relevanceSession.id, { text: "A researched, cited answer." });
       await finishSession(organizationId, relevanceSession.id, {});
       const evidence = await getSessionEvidence(organizationId, relevanceSession.id);
       const relevanceEvidence = evidence?.guardrailVerdicts.find((verdict) => verdict.rule === "egress_relevance");

@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * The Evidence Plate's section switcher (ticket #89).
  *
  * A stored record is long — a Conversation alone can hold a transcript, a
- * submission, guardrail verdicts and a full assessment — so the plate shows one
- * section at a time instead of one endless scroll. The section is deep-linkable
- * (`#scoring`), follows browser back/forward between sections selected with the
- * pointer, and is a proper ARIA tab set with roving focus and
+ * confirmed final response, guardrail verdicts and a full assessment — so the
+ * plate shows one section at a time instead of one endless scroll. The section is
+ * deep-linkable (`#scoring`), follows browser back/forward between sections
+ * selected with the pointer, and is a proper ARIA tab set with roving focus and
  * Left/Right/Home/End keyboard navigation.
  *
  * Only the selected section's node is mounted, so the transcript is never in the

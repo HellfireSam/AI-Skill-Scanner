@@ -13,8 +13,6 @@ import {
   EMPLOYEE_PASSWORD,
   EMPLOYEE_TURNS,
   FIXTURE_REPLY_MARKER,
-  SUBMISSION_ATTACHMENT,
-  SUBMISSION_TEXT,
 } from "./acceptance-inputs";
 
 /**
@@ -22,14 +20,15 @@ import {
  *
  * One journey over the real compose stack in fixture mode:
  *
- *   admin login → admin Preview Run of the Conversation
+ *   admin login → admin Preview Run of the Conversation, confirmed and submitted
+ *     through the same Submit conversation dialog, never becoming an Attempt
  *   → admin configuration edit drops Ready
  *   → employee account created by invite, signs in
  *   → the not-Ready Conversation is absent from the Ready list and unavailable by direct link
  *   → admin replays the Golden Script validation and Ready returns
  *   → employee takes the Conversation: streamed replies, branching by editing an
- *     earlier Turn, an attachment upload and a text-plus-files Submission, then finishes
- *   → the Attempt is stored unscored and shown as "Not assessed" with its evidence
+ *     earlier Turn, then confirms and submits the conversation (no typed Submission)
+ *   → the Attempt is stored from the final Active-Path reply with its evidence
  *   → admin opens the stored Attempt's evidence.
  *
  * No provider key, public network or token spend: the Standard harness replays the
@@ -152,6 +151,32 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("heading", { name: FIXTURE_REPLY_MARKER })).toBeVisible();
       await expect(admin.getByRole("cell", { name: "Register the contract" })).toBeVisible();
       await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[1], 2);
+
+      // #143: the Preview Run uses the same confirm-and-submit flow as the
+      // employee. The confirmation names what will be assessed; confirming closes
+      // the Session without ever creating an Attempt.
+      await admin.getByRole("button", { name: "Submit for evaluation" }).click();
+      const previewDialog = admin.getByRole("dialog", { name: "Submit conversation" });
+      await expect(previewDialog).toBeVisible();
+      await expect(previewDialog.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(previewDialog.getByText("No files were generated on the active path.")).toBeVisible();
+      await expect(
+        previewDialog.getByText(/The last reply and every Turn on the active path will be assessed/),
+      ).toBeVisible();
+      const [previewFinish] = await Promise.all([
+        admin.waitForResponse(
+          (response) => /\/api\/sessions\/\d+\/finish$/.test(response.url()) && response.request().method() === "POST",
+        ),
+        previewDialog.getByRole("button", { name: "Submit for evaluation" }).click(),
+      ]);
+      const previewSessionId = ((await previewFinish.json()) as { session: { id: number } }).session.id;
+      await expect(admin.getByText("Session finished")).toBeVisible();
+      await expect(admin.getByText("Conversation submitted")).toBeVisible();
+      // The same Session's evidence proves it stayed a Preview with no Attempt.
+      await admin.goto(`/evidence/${previewSessionId}`);
+      await expect(admin.getByText("Preview · not recorded as an Attempt")).toBeVisible();
+      await admin.getByRole("tab", { name: "Session details" }).click();
+      await expect(admin.getByText("None — Preview Sessions never become Attempts")).toBeVisible();
     });
 
     await test.step("an admin configuration edit drops the Question out of Ready", async () => {
@@ -493,25 +518,38 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await sendConversationTurn(employee, EMPLOYEE_TURNS.third, 2);
     });
 
-    await test.step("employee uploads an attachment, declares a text-plus-files Submission and finishes", async () => {
-      await employee.getByLabel("Submission text").fill(SUBMISSION_TEXT);
-      await employee
-        .getByLabel("Attach files to the Submission")
-        .setInputFiles({
-          name: SUBMISSION_ATTACHMENT.name,
-          mimeType: SUBMISSION_ATTACHMENT.mimeType,
-          buffer: Buffer.from(SUBMISSION_ATTACHMENT.content, "utf8"),
-        });
-      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
-
-      await employee.getByRole("button", { name: "Finish & submit" }).click();
-      // The finish is an inline system message; the Submission card becomes
-      // read-only evidence and the composer closes.
+    await test.step("employee confirms and submits the conversation", async () => {
+      // #143: there is no Submission editor. The rail offers one Submit
+      // conversation card; its action opens the shared confirmation Dialog.
+      const submitTrigger = employee.getByRole("button", { name: "Submit for evaluation" });
+      await expect(submitTrigger).toBeVisible();
+      await submitTrigger.click();
+      const submitDialog = employee.getByRole("dialog", { name: "Submit conversation" });
+      await expect(submitDialog).toBeVisible();
+      // The dialog shows the final Active-Path reply, the generated files that
+      // will be attached (none for this Question) and what will be assessed.
+      await expect(submitDialog.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(submitDialog.getByText("No files were generated on the active path.")).toBeVisible();
+      await expect(
+        submitDialog.getByText(/The last reply and every Turn on the active path will be assessed/),
+      ).toBeVisible();
+      // Cancelling is reversible and returns focus to the trigger.
+      await submitDialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(submitDialog).toHaveCount(0);
+      await expect(submitTrigger).toBeFocused();
+      // Reopen and confirm: finishing needs at least one Turn and nothing else.
+      await submitTrigger.click();
+      await expect(submitDialog).toBeVisible();
+      await submitDialog.getByRole("button", { name: "Submit for evaluation" }).click();
+      // The conversation is read-only: inline finish message, the card renders the
+      // stored record, and the composer closes.
       await expect(employee.getByText("Session finished")).toBeVisible();
       await expect(employee.getByText("Finished", { exact: true })).toBeVisible();
       await expect(employee.getByText("This Session is closed.")).toBeVisible();
-      await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
-      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+      const submittedCard = employee.getByRole("region", { name: "Conversation submitted" });
+      await expect(submittedCard).toBeVisible();
+      await expect(submittedCard.getByText(/the final reply and the Active-Path Turns/i)).toBeVisible();
+      await expect(submitDialog).toHaveCount(0);
       // The planned 55-second SSE rotation is never reported as a dropped
       // connection: no reconnect banner may appear during the journey.
       await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
@@ -532,8 +570,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
       await employee.getByRole("tab", { name: "Deliverable" }).click();
       await expect(employee).toHaveURL(/#deliverable$/);
-      await expect(employee.getByText(SUBMISSION_TEXT).first()).toBeVisible();
-      await expect(employee.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+      // #143: the Deliverable section shows the confirmed final response and the
+      // files the Agent generated on the Active Path; there is no typed Submission.
+      await expect(employee.getByText("Confirmed final response")).toBeVisible();
+      await expect(employee.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(employee.getByText("No files were generated on the Active Path.")).toBeVisible();
     });
 
     await test.step("admin opens the stored Attempt's evidence", async () => {
@@ -557,8 +598,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       ).toHaveCount(0);
       await expect(admin.getByText("Harness Profile", { exact: true })).toBeVisible();
       await admin.getByRole("tab", { name: "Deliverable" }).click();
-      await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
-      await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+      await expect(admin.getByText("Confirmed final response")).toBeVisible();
+      await expect(admin.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(admin.getByText("No files were generated on the Active Path.")).toBeVisible();
     });
 
     await test.step("an admin reads file and image Material text from the workbench", async () => {

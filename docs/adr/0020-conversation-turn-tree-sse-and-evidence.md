@@ -1,6 +1,6 @@
 # ADR-0020: Conversation Turn tree, SSE event stream and unscored evidence
 
-**Status:** accepted (Phase 3, ticket #16)
+**Status:** accepted (Phase 3, ticket #16). The declared-Submission clauses of the Finish, expiry and Submission decision below are **superseded by [ADR-0045](0045-conversation-confirm-and-submit.md)**: the Submission is composed from the Active Path at finish, no `submission_updated` Event is written for a new Session, and expiry with Turns never abandons for want of a declared answer. The Turn tree, SSE and frozen-evidence decisions stand.
 **Supersedes:** nothing. Complements ADR-0008 (event log), ADR-0011 (Conversation type) and ADR-0014 (preview Sessions).
 
 ## Context

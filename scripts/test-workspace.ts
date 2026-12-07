@@ -40,7 +40,6 @@ import {
   getSession,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
@@ -364,12 +363,6 @@ async function main(): Promise<void> {
   const reloaded = await getSession(organizationId, conversation.id, { clock: conversationClock.clock });
   equal(reloaded.turns.length, 1, "a reload reads the recorded Turn back (resume preserves work)");
   assert(reloaded.status === "active", "the resumed Conversation is still active");
-  await updateSubmission(
-    organizationId,
-    conversation.id,
-    { text: "The renewal is at risk; register the contract and rebuild executive coverage." },
-    { clock: conversationClock.clock },
-  );
   conversationClock.advance(conversationQuestion.timeLimitSeconds * 1000 + 1000);
   const expired = await getSession(organizationId, conversation.id, { clock: conversationClock.clock });
   equal(expired.status, "expired", "a Conversation past its time limit expires on read");
@@ -468,12 +461,6 @@ async function main(): Promise<void> {
       clock: revalidatingClock.clock,
       conversationAgentRunner: conversationRunner((index) => `Agent reply ${index}`),
     },
-  );
-  await updateSubmission(
-    organizationId,
-    revalidatingSession.id,
-    { text: "The renewal is at risk; register the contract and rebuild executive coverage." },
-    { clock: revalidatingClock.clock },
   );
   // An instrument change invalidates Validation and drops the Question out of
   // Ready (display metadata edits deliberately do not).

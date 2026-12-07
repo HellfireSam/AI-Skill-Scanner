@@ -39,7 +39,6 @@ import {
   rebuildSessionProjections,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
@@ -1128,18 +1127,25 @@ async function main(): Promise<void> {
     submission: string,
     label: string,
   ): Promise<{ sessionId: number; attemptId: number | null }> {
+    // The deliverable is the final Agent reply on the Active Path (#143), so the
+    // runner returns the text the advisory check must compare across Sessions.
+    const deliverableRunner: ConversationAgentRunner = async () => ({
+      agentOutput: submission,
+      tokens: { input: 40, output: 20, total: 60 },
+      agentDurationMs: 1,
+      model: "deepseek-flash",
+    });
     const session = await startSession(
       organizationId,
       { questionKey: QUESTION_KEY, origin: "examinee", employeeId },
-      { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      { conversationAgentRunner: deliverableRunner, screeningClassifier: classifier },
     );
     await submitTurn(
       organizationId,
       session.id,
       { examineeInput: "Help me turn the notes into a brief.", clientRequestId: `${label}-turn` },
-      { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      { conversationAgentRunner: deliverableRunner, screeningClassifier: classifier },
     );
-    await updateSubmission(organizationId, session.id, { text: submission });
     const finished = await finishSession(organizationId, session.id);
     return { sessionId: session.id, attemptId: finished.attempt?.id ?? null };
   }

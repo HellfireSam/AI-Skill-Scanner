@@ -440,7 +440,7 @@ APIs must start with `"use client"`. The split in this repo:
 
 | Rendered as Server Components (no directive) | Client Components (`"use client"`) |
 |---|---|
-| all `page.tsx` / `layout.tsx` | `ConversationRunner`, `ExamineeRunner`, `SubmissionPanel` |
+| all `page.tsx` / `layout.tsx` | `ConversationRunner`, `ExamineeRunner`, `SubmitConversationCard` |
 | `src/components/ui.tsx` | `ConfigEditor`, `NewQuestionForm`, `ValidatePanel`, `DangerZone` |
 | `src/components/charts.tsx` (SVG) | `EmployeeAccessManager`, `HarnessProfilePanel`, `GoldenScriptPanel` |
 | `src/components/EvaluationResultView.tsx` (shared) | `NavLinks` (`PrimaryNav`, `SettingsMenu`), `Menu`, `AccountMenu`, `AutoGrowTextarea` |
@@ -533,7 +533,7 @@ too because it reads the session.
 | Charts and data marks | `src/components/charts.tsx` | `DimensionMatrix` (dimension bars with 60/80 cut-lines) and `BandMiniBar` (proficiency mix, charcoal/orange/tangerine series) — no chart library; the dashboard draws its measured per-function bar chart in markup |
 | App chrome | `AppTopbar.tsx`, `NavLinks.tsx` (`PrimaryNav`, `SettingsMenu`), `Menu.tsx`, `AccountMenu.tsx`, `icons.tsx`, `auth-actions.ts` | utility strip + wordmark header, three-link primary nav, operator Settings menu, account menu, one authored 24px icon set |
 | Layout/nav | `AutoGrowTextarea.tsx` | auto-growing textarea |
-| Examinee | `examinee/ExamineeRunner.tsx`, `ConversationRunner.tsx`, `SubmissionPanel.tsx` | the real test-taking surface (also used for preview) |
+| Examinee | `examinee/ExamineeRunner.tsx`, `ConversationRunner.tsx`, `SubmitConversationCard.tsx` | the real test-taking surface (also used for preview) |
 | Results | `EvaluationResultView.tsx` | three dimension scores, evidence, agent output |
 | Config | `config/*` | question editor, rubric/weights, harness read-only panel, golden script, validation trigger, danger zone, employee access |
 
@@ -715,7 +715,7 @@ them. Instead, **`src/lib/engine/index.ts` is a facade** with a small set of pub
 | `submitTurn` | `:524` | validate + guardrails, run agent outside transaction, append Turn events |
 | `finishSession` / `expireIfDue` | `:1034` / `:1010` | finalize into scored / deferred / unscored Attempt |
 | `recordArtifact` | `:1108` | validate → scan → store → content-address → event |
-| `updateSubmission` | `:1254` | revise a Conversation Submission (each revision is an event) |
+| `composeConversationSubmission` | `src/lib/engine/submission.ts` | compose the confirmed Submission from the Active Path at finish (used by the engine, the confirm dialog and evidence) |
 | `applyJudgeOutcome` / `applyJudgeFailure` | `:1360` / `:1480` | worker writes the judge result back through the engine |
 | `getSession`, `getSessionEventsAfter`, `getSessionAccess` | `:1092`, `:1327`, `:1080` | read side for routes/SSE |
 
@@ -777,8 +777,7 @@ stateDiagram-v2
   end note
   note right of expired
     zero Turns → abandoned
-    Conversation without Submission → abandoned
-    otherwise → Attempt
+    otherwise → Attempt with the composed Submission
   end note
 ```
 

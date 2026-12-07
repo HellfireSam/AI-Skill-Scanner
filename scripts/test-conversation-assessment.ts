@@ -8,9 +8,9 @@
  *
  * Proves:
  * - the payload builder carries the pinned configuration, the Active Path with
- *   Turn ids, the declared Submission/attachment text, the branch counts and the
- *   computed inputs — and never a displaced branch Turn, the Reference
- *   Conversation or another examinee's data;
+ *   Turn ids, the confirmed final response and its generated-file text, the branch
+ *   counts and the computed inputs — and never a displaced branch Turn, the
+ *   Reference Conversation or another examinee's data;
  * - the worker returns one validated verdict per field with value, elicitation
  *   state/reason, Turn anchor and verbatim quote, and judge agreement across
  *   passes;
@@ -319,7 +319,7 @@ async function testPayloadBuilder(): Promise<void> {
   equal(payload.configuration.fields[0].elicitation, "required", "the field's elicitation travels with the payload");
   equal(payload.configuration.fields[0].sourceRef, "4d-indicators@2025#9", "the field's provenance travels with the payload");
   assert(payload.configuration.materials[0].text.includes("Renewal deadline is 31 January"), "the pinned Materials enter as context");
-  equal(payload.submission.text, fixture.payload.submission.text, "the declared Submission enters as the deliverable");
+  equal(payload.submission.text, fixture.payload.submission.text, "the confirmed final response enters as the deliverable");
   equal(payload.evidence.timeLimitSeconds, 900, "the computed evidence inputs enter as data");
 
   const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
@@ -331,8 +331,8 @@ async function testPayloadBuilder(): Promise<void> {
     artifacts: [
       {
         id: 7,
-        kind: "submission",
-        turnId: null,
+        kind: "generated",
+        turnId: 3,
         filename: "q3_margin_bridge.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       },
@@ -342,8 +342,8 @@ async function testPayloadBuilder(): Promise<void> {
     endedAt: new Date().toISOString(),
     timeSpentMs: 540_000,
   });
-  assert(withAttachment !== null, "a file Submission still produces a payload");
-  equal(withAttachment?.submission.attachments.length, 1, "the declared workbook attachment enters the payload");
+  assert(withAttachment !== null, "a generated-file deliverable still produces a payload");
+  equal(withAttachment?.submission.attachments.length, 1, "the generated workbook attachment enters the payload");
   equal(withAttachment?.submission.attachments[0]?.text, workbookText, "the attachment's extracted cells enter as judge-readable text");
   equal(
     withAttachment?.submission.attachments[0]?.filename,
@@ -685,7 +685,6 @@ import {
   startSession,
   submitTurn,
   sweepStaleJudging,
-  updateSubmission,
   type JudgeDispatcher,
 } from "../src/lib/engine";
 import { conversationJudgeUsageModelId } from "../src/lib/cost";
@@ -802,16 +801,7 @@ async function finishConversationSession(args: {
       options,
     );
   }
-  args.clock.advance(30_000);
-  await updateSubmission(
-    args.organizationId,
-    session.id,
-    {
-      text: "Northwind renewal brief: confirmed the contract is unregistered and seats fell from 240 to 160. Next step: register the contract (account owner, this week).",
-    },
-    options,
-  );
-  args.clock.advance(5_000);
+  args.clock.advance(35_000);
   await finishSession(args.organizationId, session.id, options);
   return { sessionId: session.id, job: null };
 }
@@ -1155,7 +1145,10 @@ async function partB(): Promise<void> {
   equal(request.activePath.length, 2, "the payload carries the Active Path");
   equal(request.configuration.fields.length, 13, "the payload carries every configured field");
   assert(request.activePath.every((turn) => turn.examineeInput.includes("renewal brief")), "the payload carries examinee inputs");
-  assert(request.submission.text.startsWith("Northwind renewal brief"), "the payload carries the declared Submission");
+  assert(
+    request.submission.text.startsWith("Agent reply 2: the notes confirm the contract is not registered"),
+    "the payload carries the final Agent reply as the deliverable, with no typed or stored Submission",
+  );
   assert(
     captured[0].metadata.sessionId === first.sessionId && typeof captured[0].metadata.attemptId === "number",
     "the job is keyed by the Session and Attempt",
@@ -1177,6 +1170,13 @@ async function partB(): Promise<void> {
     "per-field evidence keeps its Turn anchor and verbatim quote",
   );
   const submittedText = (captured[0].request as ConversationJudgeRequest).submission.text;
+  equal(
+    (await getSessionProjectionSnapshot(organizationId, first.sessionId)).attempt?.evidenceJson?.includes(
+      "Agent reply 2: the notes confirm the contract is not registered",
+    ),
+    true,
+    "the composed Submission is frozen in the Attempt evidence",
+  );
   assert(
     (judgedResult?.fieldResults ?? []).every((field) => {
       if (!field.evidence.startsWith("Counted: ")) return false;
@@ -1301,7 +1301,6 @@ async function partB(): Promise<void> {
   clock.advance(60_000);
   await submitTurn(organizationId, preview.id, { examineeInput: "A preview turn", clientRequestId: "preview-1" }, previewOptions);
   clock.advance(10_000);
-  await updateSubmission(organizationId, preview.id, { text: "A preview submission." }, previewOptions);
   const jobsBeforePreview = captured.length;
   await finishSession(organizationId, preview.id, previewOptions);
   const previewState = await getSession(organizationId, preview.id, { clock: clock.clock });
@@ -1311,6 +1310,11 @@ async function partB(): Promise<void> {
   equal(previewJob.metadata.sessionId, preview.id, "the Preview job is scoped to its Session");
   equal(previewJob.metadata.attemptId, undefined, "the Preview job carries no Attempt id");
   equal(previewJob.metadata.source, `preview:${preview.id}`, "the Preview job carries preview provenance");
+  equal(
+    (previewJob.request as ConversationJudgeRequest).submission.text,
+    "Agent reply 1: the notes confirm the contract is not registered and seats fell from 240 to 160.",
+    "the Preview deliverable is the final Agent reply on the Active Path",
+  );
   assert(previewState.scoring, "the Preview Session is in the scoring state while the judge runs");
   equal(previewState.result, null, "no preview score is fabricated while the judge runs");
   await beginJudging(previewJob.metadata, { clock: clock.clock });
@@ -1348,7 +1352,6 @@ async function partB(): Promise<void> {
   clock.advance(60_000);
   await submitTurn(organizationId, failedPreview.id, { examineeInput: "A failing preview turn", clientRequestId: "preview-fail-1" }, previewOptions);
   clock.advance(10_000);
-  await updateSubmission(organizationId, failedPreview.id, { text: "A failing preview submission." }, previewOptions);
   await finishSession(organizationId, failedPreview.id, previewOptions);
   // Let the job go stale and let the sweep (the real recovery path) fail it: a
   // Preview must be recovered exactly like an Attempt when its job is lost.
@@ -1381,12 +1384,6 @@ async function partB(): Promise<void> {
     { clock: rollbackClock.clock, conversationAgentRunner: conversationAgentRunnerFixture(), judgeDispatcher: throwingDispatcher },
   );
   rollbackClock.advance(10_000);
-  await updateSubmission(
-    organizationId,
-    rollbackSession.id,
-    { text: "Rollback submission." },
-    { clock: rollbackClock.clock, conversationAgentRunner: conversationAgentRunnerFixture(), judgeDispatcher: throwingDispatcher },
-  );
   let dispatchError = "";
   try {
     await finishSession(organizationId, rollbackSession.id, {

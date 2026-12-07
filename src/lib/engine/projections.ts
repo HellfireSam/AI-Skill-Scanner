@@ -185,11 +185,18 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         const status = event.payload.status as SessionSnapshot["status"] | undefined;
         const endedAt = (event.payload.endedAt as string | null | undefined) ?? event.createdAt;
         if (!status) throw new SessionEngineError("EVENT_LOG_CORRUPT", `${event.kind} has no terminal status.`);
+        // A Conversation finish carries the Submission it composed from the Active
+        // Path (#143), so the projection rebuild recreates exactly what the finish
+        // wrote without a `submission_updated` Event. Historical finishing events
+        // have no `submission` key; their Session keeps the declared Submission the
+        // older submission_updated Events replayed.
+        const submission = event.payload.submission as SessionSnapshot["submission"] | undefined;
         const current: SessionSnapshot = session;
         session = {
           ...current,
           status,
           endedAt,
+          ...(submission !== undefined ? { submission } : {}),
           judgeStatus: (event.payload.judgeStatus as SessionSnapshot["judgeStatus"] | undefined) ?? current.judgeStatus,
         };
         resultJson = (event.payload.resultJson as string | null | undefined) ?? null;

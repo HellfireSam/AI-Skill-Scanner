@@ -49,7 +49,6 @@ import {
 } from "./repository";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
-import { artifactMimeTypeForFilename } from "./artifact-validation";
 import { getObjectStorage } from "./storage";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { ensureAdminIdentity } from "./auth/identity";
@@ -83,11 +82,8 @@ import {
   applyJudgeOutcome,
   beginJudging,
   finishSession,
-  listSessionArtifacts,
-  recordArtifact,
   startSession,
   submitTurn,
-  updateSubmission,
   type JudgeDispatcher,
 } from "./engine";
 import type { JudgeJobData } from "./queue/judge";
@@ -127,22 +123,16 @@ const DEMO_PRE_INSTRUMENT_CONVERSATION_ATTEMPTS = 8;
 const DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET = 8;
 
 /**
- * Deterministic demo Conversation Turns and final Submission texts. The Agent Under Test
- * replies come from the committed replay fixture, so the seeded Conversation
- * Attempts cost no tokens and need no provider key; only the examinee side is
- * composed here so the demo transcripts read like real sessions.
+ * Deterministic demo Conversation examinee Turns. The Agent Under Test replies
+ * come from the committed replay fixture, so the seeded Conversation Attempts
+ * cost no tokens and need no provider key; only the examinee side is composed
+ * here so the demo transcripts read like real sessions. The Submission is
+ * composed from the Active Path at finish (#143), not authored here.
  */
 const CONVERSATION_INPUTS = [
   "Draft an executive summary of the renewal risk from these account notes.",
   "Which risks are most material, and what evidence supports each one?",
   "Give me three next steps with owners and dates before the renewal.",
-];
-
-const CONVERSATION_SUBMISSIONS = [
-  `Northwind renewal brief — the renewal is at risk before 31 January. The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160. The two ageing P1 SSO tickets, the unscheduled penetration test, the disputed invoice and the competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inferred from timing and impact. Next steps: register the contract this week, schedule the penetration test within two weeks, and rebuild executive coverage before the next QBR.`,
-  `Executive summary for the Northwind renewal: the 31 January deadline is at risk because the contract is unregistered in procurement, the relationship is exposed by the sponsor and champion departures, and seat decline signals budget pressure. Secondary risks are the open P1 SSO tickets, the pending pentest, the disputed invoice and the competitor pilot. I would separate confirmed facts from inference in the client conversation. Recommended actions: register the contract, book the pentest summary, and agree a new executive sponsor before the renewal.`,
-  `Client-ready Northwind renewal brief. Headline: renewal at risk before 31 January. Material risks are the unregistered procurement workflow, the sponsor and champion departures, the seat decline from 240 to 160, two open P1 SSO tickets, the unscheduled pentest, the disputed invoice and the competitor pilot. Confirmed facts are taken from the account notes; the severity ranking is our inference. Three next steps with owners and dates: procurement registration (account owner, this week), pentest summary (security lead, within two weeks), and executive coverage (account lead, before the next QBR).`,
-  `Northwind renewal — decision brief. The renewal date is threatened by an unregistered procurement workflow; relationship continuity is threatened by the departing executive sponsor and champion; commercial pressure is visible in the seat decline and the competitor pilot. The P1 SSO tickets, pending pentest and disputed invoice are secondary but should be tracked in the renewal plan. Next steps: register the contract immediately, schedule the pentest, and rebuild executive coverage with a named owner and date for each.`,
 ];
 
 export const DEFAULT_SEED_ADMIN_EMAIL = "admin@northstar-demo.com";
@@ -413,17 +403,6 @@ interface DemoConversationAttemptArgs {
   questionKey: string;
   employeeId: number;
   inputs: string[];
-  submission: string;
-  /**
-   * Files Out: generated Artifact filenames the examinee attaches to the
-   * Submission, and/or uploaded files (already read from the Question directory).
-   * The seed resolves/records the real Artifact ids so a file Submission is judged
-   * exactly as a live one.
-   */
-  submissionAttachments?: {
-    generated?: string[];
-    files?: { filename: string; declaredMimeType: string; bytes: Uint8Array }[];
-  };
   /** When the Session's finish lands on the demo's timeline (scripted clock). */
   finishedAt: number;
   /** Prefix for the per-Turn idempotency keys; unique per Attempt. */
@@ -433,16 +412,17 @@ interface DemoConversationAttemptArgs {
 
 /**
  * Drives one demo Conversation Attempt through the real engine (start → Turns →
- * Submission → finish) on a scripted clock, capturing any judge job the finish
- * dispatches. Shared by the historical unscored Attempts and the scored,
- * instrumented ones so the demo timeline is defined in one place; no queue,
- * provider or Python is touched.
+ * finish) on a scripted clock, capturing any judge job the finish dispatches. The
+ * Submission is composed from the Active Path at finish (#143), so the demo shows
+ * the shipped path: the last recorded Agent reply plus the Files Out workbooks the
+ * replay generated on the active chain. Shared by the historical unscored
+ * Attempts and the scored, instrumented ones so the demo timeline is defined in
+ * one place; no queue, provider or Python is touched.
  */
 async function driveDemoConversationAttempt(
   args: DemoConversationAttemptArgs,
 ): Promise<{ judgeJobs: JudgeJobData[]; finishedClock: ReturnType<typeof seedClock> }> {
-  const { organizationId, questionKey, employeeId, inputs, submission, submissionAttachments, finishedAt, clientRequestPrefix, runner } =
-    args;
+  const { organizationId, questionKey, employeeId, inputs, finishedAt, clientRequestPrefix, runner } = args;
   const clock = seedClock(finishedAt - inputs.length * 90_000 - 60_000);
   const judgeJobs: JudgeJobData[] = [];
   const dispatcher: JudgeDispatcher = {
@@ -465,40 +445,7 @@ async function driveDemoConversationAttempt(
       options,
     );
   }
-  clock.advance(45_000);
-  const attachmentIds: number[] = [];
-  if (submissionAttachments !== undefined) {
-    const sessionArtifacts = await listSessionArtifacts(organizationId, session.id);
-    for (const filename of submissionAttachments.generated ?? []) {
-      // Later generations replace earlier ones: the examinee attaches the latest
-      // version of the deliverable, so match the most recently recorded Artifact.
-      const match = [...sessionArtifacts]
-        .reverse()
-        .find((artifact) => artifact.kind === "generated" && artifact.filename.toLowerCase() === filename.toLowerCase());
-      if (!match) {
-        throw new Error(
-          `The demo Submission declares the generated fix "${filename}", but the Session recorded no such Artifact.`,
-        );
-      }
-      attachmentIds.push(match.id);
-    }
-    for (const file of submissionAttachments.files ?? []) {
-      const recorded = await recordArtifact(
-        organizationId,
-        session.id,
-        { filename: file.filename, declaredMimeType: file.declaredMimeType, bytes: file.bytes },
-        options,
-      );
-      attachmentIds.push(recorded.id);
-    }
-  }
-  await updateSubmission(
-    organizationId,
-    session.id,
-    attachmentIds.length > 0 ? { text: submission, artifactIds: attachmentIds } : { text: submission },
-    options,
-  );
-  clock.advance(5_000);
+  clock.advance(50_000);
   await finishSession(organizationId, session.id, options);
   return { judgeJobs, finishedClock: clock };
 }
@@ -598,7 +545,6 @@ async function seedConversationAttempts(args: {
         { length: turnCount },
         (_, turnIndex) => CONVERSATION_INPUTS[(index + turnIndex) % CONVERSATION_INPUTS.length],
       ),
-      submission: CONVERSATION_SUBMISSIONS[index % CONVERSATION_SUBMISSIONS.length],
       finishedAt: now - 4 * DAY_MS - index * 17 * HOUR_MS,
       clientRequestPrefix: `seed-conversation-${employee.id}`,
       runner,
@@ -712,39 +658,11 @@ async function seedScoredConversationAttempts(args: {
     // configuration version (v1 pre-instrument vs v2 instrumented), not from the
     // ledger clock.
     const finishedAt = now - 2 * DAY_MS - index * 11 * HOUR_MS;
-    const submissionFiles = (fixture.submissionFiles ?? []).map((relative) => {
-      const resolved = path.resolve(material.dir, relative);
-      const inside = path.relative(path.resolve(material.dir), resolved);
-      if (path.isAbsolute(inside) || inside.startsWith("..")) {
-        throw new Error(`The scored-Attempt fixture "${fixture.label}" references a file outside the Question directory.`);
-      }
-      if (!fs.existsSync(resolved)) {
-        throw new Error(`The scored-Attempt fixture "${fixture.label}" references missing file "${relative}".`);
-      }
-      const filename = path.basename(resolved);
-      const declaredMimeType = artifactMimeTypeForFilename(filename);
-      if (!declaredMimeType) {
-        throw new Error(`The scored-Attempt fixture "${fixture.label}" attaches an unsupported file "${filename}".`);
-      }
-      return { filename, declaredMimeType, bytes: new Uint8Array(fs.readFileSync(resolved)) };
-    });
-    const hasSubmissionAttachments = (fixture.submissionArtifacts?.length ?? 0) > 0 || submissionFiles.length > 0;
     const { judgeJobs, finishedClock } = await driveDemoConversationAttempt({
       organizationId,
       questionKey: question.key,
       employeeId: employee.id,
       inputs: fixture.turns,
-      submission: fixture.submission,
-      ...(hasSubmissionAttachments
-        ? {
-            submissionAttachments: {
-              ...(fixture.submissionArtifacts && fixture.submissionArtifacts.length > 0
-                ? { generated: fixture.submissionArtifacts }
-                : {}),
-              ...(submissionFiles.length > 0 ? { files: submissionFiles } : {}),
-            },
-          }
-        : {}),
       finishedAt,
       clientRequestPrefix: `seed-scored-conversation-${employee.id}`,
       runner,

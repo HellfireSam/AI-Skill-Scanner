@@ -126,7 +126,7 @@ import {
   refusedAttemptPayload,
   refusedAttemptsFromEvents,
 } from "./refused-attempts";
-import { submissionColumns } from "./submission";
+import { composeConversationSubmission, submissionColumns } from "./submission";
 import { loadMaterialImages } from "./material-images";
 import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
 import {
@@ -163,7 +163,6 @@ import type {
   ScreeningSource,
   ScreeningVerdict,
 } from "../screening";
-import { submissionHasContent } from "../submission-draft";
 import { canStartAttempt } from "../attempt-policy";
 import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "./open-ended-scoring";
 import type { Executor } from "./db";
@@ -226,7 +225,6 @@ import {
   type TurnInputEvidence,
   type TurnSnapshot,
   type UploadedArtifactInput,
-  type UpdateSubmissionInput,
 } from "./types";
 
 export * from "./types";
@@ -2282,29 +2280,26 @@ async function finalizeSession(
 
     if (outcome.kind === "unscored") {
       // Conversation: no score, no band, but the frozen evidence contract is
-      // stored on the Attempt for the deferred assessment framework.
-      if (!submissionHasContent(session.submission)) {
-        if (terminal === "expired") {
-          // Expiry with Turns but no declared answer: abandon the Session. A
-          // Conversation Attempt must never exist without a Submission.
-          await abandonSession(tx, organizationId, sessionId, now, "time_limit_no_submission");
-          return;
-        }
-        throw new SessionEngineError(
-          "SUBMISSION_REQUIRED",
-          "Write a Submission or attach at least one file before finishing.",
-        );
+      // stored on the Attempt for the deferred assessment framework. The Submission
+      // is composed from the Active Path at finish (#143): the final Agent reply
+      // plus every Agent-generated Artifact produced on that path. Nothing is
+      // declared by the examinee, so there is no content rule to enforce.
+      const artifactRows = await listArtifacts(tx, organizationId, sessionId);
+      const artifacts = artifactRows.map(artifactRowToSnapshot);
+      const submission = composeConversationSubmission({ activePath, artifacts, updatedAt: now });
+      if (!submission) {
+        throw new SessionEngineError("INVALID_INPUT", "Send at least one Turn before finishing.");
       }
       // Advisory duplicate/padding detection (ADR-0033): recorded in evidence at
       // finish, never blocking. The comparison is within the Question, across
-      // earlier examinee Submissions.
+      // earlier compose-at-finish deliverable texts.
       const priorSubmissions = await listPriorConversationSubmissions(
         organizationId,
         question.id,
         sessionId,
       );
       const advisory = advisorySubmissionVerdicts({
-        text: session.submission?.text ?? "",
+        text: submission.text,
         priorSubmissions,
       });
       if (advisory.verdicts.length > 0) {
@@ -2324,10 +2319,10 @@ async function finalizeSession(
         });
       }
       const events = await listSessionEvents(tx, organizationId, sessionId);
-      const artifactRows = await listArtifacts(tx, organizationId, sessionId);
-      const artifacts = artifactRows.map(artifactRowToSnapshot);
+      // The composition is the one stored deliverable: the evidence snapshot, the
+      // judge payload and the Session projection all read this same value.
       const evidence = buildConversationEvidence({
-        session,
+        session: { ...session, submission },
         turns,
         activePath,
         artifacts,
@@ -2382,7 +2377,7 @@ async function finalizeSession(
             agentDurationMs: turn.agentDurationMs,
           })),
           activePathTurnIds: activePath.map((turn) => turn.id),
-          submission: session.submission,
+          submission,
           artifacts: artifactRows.map((artifact) => ({
             id: artifact.id,
             kind: artifact.kind,
@@ -2416,6 +2411,7 @@ async function finalizeSession(
         resultJson: null,
         judgeStatus: judgeJob ? "pending" : null,
         judgeError: null,
+        ...submissionColumns(submission),
       });
       await appendSessionEvents(tx, {
         organizationId,
@@ -2431,6 +2427,10 @@ async function finalizeSession(
               resultJson: null,
               attempt: attemptSnapshot,
               evidence,
+              // The composed Submission travels in the finishing Event so a
+              // projection rebuild recreates the same Session row without writing a
+              // retired `submission_updated` Event (#143).
+              submission,
               judgeStatus: judgeJob ? "pending" : null,
               ...(terminal === "expired" ? { reason: "time_limit" } : {}),
             },
@@ -2980,84 +2980,6 @@ export async function getSessionArtifact(
   const row = await findArtifactById(getDb(), organizationId, artifactId);
   if (!row) throw new SessionEngineError("ARTIFACT_NOT_FOUND", "Artifact not found.");
   return artifactRowToSnapshot(row);
-}
-
-/**
- * Records or revises a Conversation Submission. Every revision is an Event; the
- * last revision before finish is the stored Submission. Files are Artifact
- * Artifact ids (validated by the upload pipeline; the pilot has text-only
- * submissions until #18 lands the upload path).
- */
-export async function updateSubmission(
-  organizationId: number,
-  sessionId: number,
-  input: UpdateSubmissionInput,
-  options: EngineOptions = {},
-): Promise<SessionState> {
-  const { clock } = resolveOptions(options);
-  const now = clock();
-  await expireIfDue(organizationId, sessionId, options);
-  const db = getDb();
-  const row = await findSessionWithQuestion(db, organizationId, sessionId);
-  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  if (row.session.status !== "active") throw inactiveSessionError(row.session);
-  const question = await questionForSessionRow(organizationId, row);
-  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
-  if (question.type !== "conversation") {
-    throw new SessionEngineError("INVALID_INPUT", "Only Conversation Sessions have a Submission.");
-  }
-  const material = materialFor(question);
-  const session = sessionRowToSnapshot(row.session);
-  const maxSubmissionChars = material?.harness.limits.maxSubmissionChars ?? HARNESS_LIMIT_DEFAULTS.maxSubmissionChars;
-  const text = (input.text ?? session.submission?.text ?? "").trim();
-  if (text.length > maxSubmissionChars) {
-    throw new SessionEngineError(
-      "INVALID_INPUT",
-      `Keep the Submission under ${maxSubmissionChars.toLocaleString()} characters.`,
-    );
-  }
-  const artifactIds = [...new Set(input.artifactIds ?? session.submission?.artifactIds ?? [])];
-  if (artifactIds.some((artifactId) => !Number.isInteger(artifactId) || artifactId <= 0)) {
-    throw new SessionEngineError("INVALID_INPUT", "Submission artifact ids must be positive integers.");
-  }
-  const maxFiles = material?.harness.limits.maxFilesPerSubmission ?? HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission;
-  if (artifactIds.length > maxFiles) {
-    throw new SessionEngineError(
-      "INVALID_INPUT",
-      `A Submission can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`,
-    );
-  }
-  if (artifactIds.length > 0) {
-    const sessionArtifacts = await listArtifacts(db, organizationId, sessionId);
-    const available = new Set(
-      sessionArtifacts.filter((artifact) => artifact.scanStatus === "clean").map((artifact) => artifact.id),
-    );
-    const missing = artifactIds.filter((artifactId) => !available.has(artifactId));
-    if (missing.length > 0) {
-      throw new SessionEngineError(
-        "INVALID_INPUT",
-        "One or more Artifacts are not available for this Submission.",
-        { artifactIds: missing },
-      );
-    }
-  }
-
-  await db.transaction(async (tx) => {
-    await lockSessionRow(tx, organizationId, sessionId);
-    const current = await findSession(tx, organizationId, sessionId);
-    if (!current || current.status !== "active") throw inactiveSessionError(current);
-    const submission: SubmissionSnapshot = { text, artifactIds, updatedAt: now };
-    await updateSessionProjection(tx, organizationId, sessionId, submissionColumns(submission));
-    await appendSessionEvents(tx, {
-      organizationId,
-      sessionId,
-      actor: sessionActor(session),
-      createdAt: now,
-      events: [{ kind: "submission_updated", payload: { submission } }],
-    });
-  });
-
-  return loadSessionState(organizationId, sessionId);
 }
 
 /** Events after a sequence number, for the SSE tail and reconnect (`after`). */

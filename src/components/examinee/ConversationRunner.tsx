@@ -6,7 +6,7 @@ import { ChatComposer } from "./ChatComposer";
 import { ChatRail } from "./ChatRail";
 import { ChatSessionHeader } from "./ChatSessionHeader";
 import { ChatTranscript } from "./ChatTranscript";
-import { SubmissionPanel } from "./SubmissionPanel";
+import { SubmitConversationCard } from "./SubmitConversationCard";
 import { SplitterHandle, useResizableSplit } from "@/components/SplitPane";
 import { AlertIcon, InfoIcon } from "@/components/icons";
 import { requestJson } from "@/lib/client-http";
@@ -140,7 +140,6 @@ export function ConversationRunner({
   const branching = state.capabilities.branching;
   const filesIn = state.capabilities.filesIn;
   const imagesIn = state.capabilities.imagesIn;
-  const hasTurns = state.activePathTurnIds.length > 0;
   // The header's used/limit state derives from the same pure seam the engine
   // enforces with (ADR-0043), so the two can never disagree.
   const tokenUsage = sessionTokenUsage(state.tokensUsed, state.tokenLimit);
@@ -535,6 +534,16 @@ export function ConversationRunner({
       }),
     [connectionNotice, finishError, homeHref, materialItems, preview, previewWarning, state],
   );
+  // The Submit conversation card confirms exactly the Submission the engine will
+  // compose at finish: the final Active-Path reply plus generated Artifacts.
+  const activePath = useMemo(
+    () =>
+      state.activePathTurnIds
+        .map((turnId) => state.turns[turnId])
+        .filter((turn): turn is NonNullable<typeof turn> => turn !== undefined)
+        .map((turn) => ({ id: turn.id, agentOutput: turn.agentOutput })),
+    [state.activePathTurnIds, state.turns],
+  );
   const empty = !chatHasTurns(items) && !streaming && !starting && startError === null;
   const showTranscript = !starting && startError === null;
 
@@ -568,13 +577,13 @@ export function ConversationRunner({
           onClose={() => setRailOpen(false)}
           submission={
             state.sessionId !== null ? (
-              <SubmissionPanel
+              <SubmitConversationCard
                 key={state.sessionId}
                 sessionId={state.sessionId}
                 status={state.status}
                 submission={state.submission}
+                activePath={activePath}
                 artifacts={state.artifacts}
-                hasTurns={hasTurns}
                 preview={preview}
                 onFinished={(session) => dispatch({ type: "session_loaded", session })}
                 onFinishError={setFinishError}

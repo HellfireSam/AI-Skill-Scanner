@@ -27,7 +27,6 @@ import {
   finishSession,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildCostReport, formatCost } from "../src/lib/cost-report";
@@ -132,9 +131,6 @@ async function main(): Promise<void> {
         { conversationAgentRunner: fixtureRunner(turn) },
       );
     }
-    await updateSubmission(organizationId, session.id, {
-      text: `Load run assessment ${index + 1}: the renewal is exposed by procurement registration, sponsor departure and seat decline; register the contract and agree a new sponsor.`,
-    });
     await finishSession(organizationId, session.id, { conversationAgentRunner: fixtureRunner(index) });
   }
   const elapsedMs = Date.now() - startedAt;

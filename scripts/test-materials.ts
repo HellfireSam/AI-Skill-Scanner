@@ -55,7 +55,6 @@ import {
   getSessionEvidence,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine/ports";
 import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
@@ -1230,7 +1229,6 @@ async function testPinning(organizationId: number, adminCookie: string): Promise
     "the Session read model renders the pinned Materials, so a resumed screen cannot disagree with the Agent",
   );
 
-  await updateSubmission(organizationId, session.id, { text: "Pinned submission" }, {});
   await finishSession(organizationId, session.id, {});
   const evidence = await getSessionEvidence(organizationId, session.id);
   equal(evidence.configurationVersion, pinnedVersion, "the evidence prints the pinned configuration version");

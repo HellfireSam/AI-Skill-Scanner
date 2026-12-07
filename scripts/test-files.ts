@@ -49,7 +49,6 @@ import {
   recordTurnInput,
   startSession,
   submitTurn,
-  updateSubmission,
 } from "../src/lib/engine";
 import type { ConversationAgentRunner, ConversationAgentRunnerArgs } from "../src/lib/engine/ports";
 import { SESSION_ENGINE_ERROR_STATUS } from "../src/lib/engine/types";
@@ -520,7 +519,6 @@ async function testDocumentTurn(organizationId: number, adminCookie: string): Pr
   equal(after, before, "the projection rebuild restores the Turn-input evidence and Artifact->Turn link");
 
   console.log("Evidence Plate read model");
-  await updateSubmission(organizationId, session.id, { text: "Brief submitted" });
   await finishSession(organizationId, session.id, {});
   const evidence = await getSessionEvidence(organizationId, session.id);
   equal(evidence.conversation?.turns[0]?.inputs.length, 1, "the Evidence Plate prints the Turn's file inputs");
@@ -830,7 +828,6 @@ async function testInContextImageDelivery(organizationId: number, imageAssetId: 
     "the request boundary re-checks vision for a pinned Session whose catalog entry changed",
   );
 
-  await updateSubmission(organizationId, session.id, { text: "The chart shows renewal risk." });
   await finishSession(organizationId, session.id, {});
   const evidence = await getSessionEvidence(organizationId, session.id);
   equal(evidence.deliveredImages.length, 1, "the Evidence Plate read model records the delivered image");
@@ -993,7 +990,6 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   const after = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
   equal(after, before, "the G3 rebuild restores the forwarded image evidence");
 
-  await updateSubmission(organizationId, session.id, { text: "Chart submitted." });
   await finishSession(organizationId, session.id, {});
   const evidence = await getSessionEvidence(organizationId, session.id);
   equal(

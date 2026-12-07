@@ -144,21 +144,25 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   block finishing.
 - **Branching limits:** editing or regenerating a Turn that is no longer on the active path is
   rejected with a clear error instead of appending a Turn that can never become active.
-- **Submission and evidence:** revisions are Events, the last revision at finish wins, a
-  Submission-less finish is refused, and the finished Attempt is `unscored` with no score or band
-  but a frozen evidence JSON (active path, displaced Turns, per-Turn tokens and latency,
-  Submission, guardrail verdicts, harness/config/model provenance, start/end timestamps).
-- **Expiry and previews:** an expired Conversation with Turns and a Submission is an unscored
-  Attempt; an expired one with no Submission is abandoned; a Preview Session persists, is judged
-  like an Attempt when its instrument has rubric fields, and never becomes an Attempt.
+- **Compose and submit (#143):** finishing needs at least one Turn and nothing else — there is no
+  typed Submission path. The Attempt stores the Submission composed from the Active Path (the
+  final Agent reply plus the generated Artifacts on that path), no `submission_updated` Event is
+  written, and the frozen evidence JSON carries the same value (active path, displaced Turns,
+  per-Turn tokens and latency, composed Submission, guardrail verdicts, harness/config/model
+  provenance, start/end timestamps). A zero-Turn finish is still refused.
+- **Expiry and previews:** an expired Conversation with at least one Turn becomes a judged Attempt
+  with the composed Submission; an expired one with zero Turns is abandoned (the
+  `time_limit_no_submission` reason is retired); a Preview Session persists, is judged like an
+  Attempt when its instrument has rubric fields, and never becomes an Attempt.
 - **SSE API:** `GET /api/sessions/<id>/events` returns `text/event-stream`, each frame's `id` is the
   Event sequence and `event` name is the Event kind, both `?after=` and the `Last-Event-ID` header
   resume exactly after a sequence number (the header wins when both are present), no Event is
   replayed, and the stream closes once the Session is terminal after a `stream_end` sentinel with
   `reason: "terminal"`. The planned 55-second rotation writes the same sentinel with
-  `reason: "rotation"` and the last sequence (ADR-0020 addendum); the turn/submission/finish routes
-  and the 401/403 boundary are covered end to end.
-- **G3:** the Conversation projection (Turn tree, Submission, unscored Attempt evidence) rebuilds
+  `reason: "rotation"` and the last sequence (ADR-0020 addendum); the turn/finish routes and the
+  401/403 boundary are covered end to end. The retired Submission route and its engine entry point
+  are absent rather than merely unauthorised (asserted by `test:security`).
+- **G3:** the Conversation projection (Turn tree, composed Submission, Attempt evidence) rebuilds
   from the Event log to identical state.
 
 ## Session token limit seam (ADR-0043)
@@ -245,29 +249,31 @@ stored token (`unscored` → **Not assessed**, `scoring` → **Awaiting assessme
 (finished = ready, awaiting = pending, failed = danger, abandoned/Archived =
 neutral); and no copy label is itself a raw stored token.
 
-## Submission panel rules
+## Conversation Submission seam
 
 ```bash
 npm run test:submission
 ```
 
-A pure, no-database/no-browser unit suite for `src/lib/submission-draft.ts`, the
-rules the engine's finish gate and the examinee Submission plate share:
+A pure, no-database/no-browser unit suite for the one composition in
+`src/lib/engine/submission.ts` and the finish rule in `src/lib/submission-draft.ts`
+that the engine, the confirmation dialog and the evidence read model share
+(#143):
 
-- a Submission is a declared answer only when its trimmed text or an attached
-  Artifact exists (whitespace-only text does not count; a file-only Submission
-  does);
-- the finish blocker is actionable and ordered — declare text or a file first,
-  then record at least one Turn;
-- attaching, removing and replacing Artifacts de-duplicates ids and keeps the
-  Submission editable until finish;
-- an editable draft copies the stored Submission without losing attachment ids.
+- the composition text is the final Turn's Agent reply on the Active Path;
+- the attachments are exactly the Agent-generated Artifacts whose producing Turn is
+  on the Active Path, in Event order — Turn-input Artifacts, a legacy manual
+  Submission attachment and every displaced-branch Artifact are excluded, and an
+  empty Active Path composes nothing;
+- the composed value round-trips through the existing stored Submission shape
+  (text, Artifact ids, revision time) so the evidence and judge contracts do not
+  move;
+- the only finish rule is at least one Turn, and the retired content rule no
+  longer exists.
 
-The engine imports the same `submissionHasContent` predicate, so a UI change
-cannot drift from the server's `SUBMISSION_REQUIRED` rule. `test:storage` covers
-the HTTP round trip: revisions are Events, the last revision at finish is stored,
-an attached Artifact can be removed and attached again, and a file-only Submission
-satisfies the finish rule.
+`test:conversation` covers the engine path and the G3 rebuild; `test:storage`
+covers the HTTP finish: a Session with an uploaded Artifact but no generated file
+composes only the final reply, and no `submission_updated` Event is written.
 
 ## Attempt Policy and Final Score
 
@@ -331,13 +337,14 @@ provider key, network, Python or sleeping) proving the read-only Evidence Plate:
 - a stored Conversation Attempt exposes its frozen evidence — the active path,
   displaced Turn ids, per-Turn tokens/latency/model, tool calls, Session tokens
   against the Session token limit, guardrail verdicts (including a blocked
-  verdict), the Submission and the provenance (Harness Profile version, config
-  hash, provider model id, Session start/finish);
+  verdict), the composed Submission and the provenance (Harness Profile version,
+  config hash, provider model id, Session start/finish);
 - scored Attempts expose the stored EvaluationResult: dimension scores, the
   Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
-- Submission Artifacts appear in the evidence and get an app-signed short-lived
-  download URL (the secret never appears in the URL);
+- generated Files-Out Artifacts appear as the confirmed final response's files,
+  every attached id was generated on an Active-Path Turn, and the plate can mint an
+  app-signed short-lived download URL (the secret never appears in the URL);
 - Preview Sessions derive the same evidence shape from the Session projection,
   are flagged as previews, have no employee or Attempt, and a scored Preview
   keeps its result flagged as not an Attempt;
@@ -377,9 +384,10 @@ clamd):
   colleague) returns Metadata plus a signed `downloadUrl`; the URL streams the
   bytes and MIME type without a cookie, while a tampered or expired signature is
   refused with 403; listing a Session's Artifacts returns fresh signed URLs.
-- **Submission and evidence:** a clean Artifact attaches to the Submission, unknown
-  ids and foreign Sessions are refused, and a file-only Submission satisfies the
-  Conversation finish rule; the Attempt evidence keeps the artifact ids.
+- **Composed deliverable and evidence:** an uploaded Session Artifact stays stored
+  evidence but never joins the composed Submission, a Turn is all the finish rule
+  needs, no `submission_updated` Event is written, and the Attempt evidence keeps
+  every Session Artifact id.
 - **G3:** the Artifact projection rebuilds from the Event log with identical ids
   and content hashes, and the chain still verifies.
 
@@ -456,7 +464,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 70 Attempts (62 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 5 Questions, 3 Validations and 70 Attempts (62 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -495,9 +503,9 @@ npm run calibration:agreement            # per-field judge self-agreement + rate
 real judge-only Python worker over protocol v3 against a loopback OpenAI-compatible stub and
 proves, with no provider key, network or token spend:
 
-- the payload carries the **pinned** configuration, the Active Path with Turn ids, the declared
-  Submission/attachment text, the branch counts and the computed inputs — and never a displaced
-  branch Turn, the Reference Conversation or another examinee's data;
+- the payload carries the **pinned** configuration, the Active Path with Turn ids, the composed
+  final response and its generated-file text, the branch counts and the computed inputs — and
+  never a displaced branch Turn, the Reference Conversation or another examinee's data;
 - the worker returns one validated verdict per field with value, `elicited` state/reason, Turn
   anchor and verbatim quote, a Submission evidence note for every Deliverable verdict, and judge
   agreement across repeat passes; missing fields are warned, malformed verdicts (including an
@@ -863,7 +871,7 @@ limit blocks the Turn with a recorded `tool_step_limit` verdict.
 
 ```bash
 npm run test:question-bank   # binary Material manifest contract (no database)
-npm run test:files           # Submission upload extraction and judge payload
+npm run test:files           # Turn-input and Artifact extraction; Evidence Plate read model
 npm run test:tools           # generated workbook extraction + recorded Files Out replay in Validation
 npm run test:persistence     # seeded file-work Questions, certificates and file Submissions
 ```
@@ -876,11 +884,11 @@ Files Out Tool/Artifact expectations. `test:tools` proves the generated workbook
 is extracted when it is recorded, that the Validation replay offers
 `create_document` and records the produced Artifact on the certificate, and that
 a missing required Artifact fails Validation with its name. `test:files` proves
-an uploaded document Submission is extracted once and the protocol v3 payload
-carries the workbook's sheet and cell text (proved in `test:conversation` for the
-real finish path). `test:persistence` proves the four file-work Questions are
-seeded Ready and that their demo Attempts attach the Agent-generated workbook to
-the Submission. The design and judging limits are in
+an uploaded document is extracted once for the Agent and the Evidence Plate prints
+its provenance. `test:evidence` proves the composed Submission of a seeded
+Files-Out Attempt attaches exactly the Artifacts generated on its Active Path, and
+`test:persistence` proves the four file-work Questions are seeded Ready with those
+demo Attempts. The design and judging limits are in
 [question-bank/file-work-conversations.md](./question-bank/file-work-conversations.md).
 
 ## Auth and tenancy seam
@@ -918,8 +926,8 @@ employee accounts through the real invite flow and invokes the real route handle
 in-process with real signed Auth.js cookies. No provider key, network, Python or
 sleeping is used.
 
-- **CSRF on every mutating route.** For each of the 11 state-changing routes
-  (`POST /api/sessions`, turns, finish, submission, upload, questions create/edit/
+- **CSRF on every mutating route.** For each state-changing route
+  (`POST /api/sessions`, turns, finish, upload, questions create/edit/
   delete/validate, admin employee invite and the public invite exchange) the suite
   asserts a cross-site `Origin` and a missing `Origin` are `403 CSRF_FAILED` in the
   `{ ok, code, error }` contract, the configured same-origin `Origin` is accepted,
@@ -980,8 +988,8 @@ Auth.js cookie, no provider key, network, Python or sleeping):
   second Attempt exhausts the policy;
 - the employee's own read-only evidence list contains the finished Attempt;
 - a Conversation Session is offered for resume, a reload reads its recorded Turn back,
-  and an expired Conversation with Turns and a Submission becomes an unscored
-  (`awaiting assessment`) Attempt with no fabricated score or Final Score;
+  and an expired Conversation with Turns becomes a judged (or, without an instrument,
+  unscored) Attempt with the composed Submission and no fabricated score;
 - an expired Session with no Turns is abandoned, consumes no attempt, keeps every
   remaining attempt and is no longer offered for resume.
 
@@ -1054,11 +1062,15 @@ The journey covers:
 - the **Conversation**: start, streamed replies, a branch by editing an earlier Turn
   (retained sibling, moved active path, `Branched`/`Active path` shown), then continuing on
   the active path only;
-- an **attachment upload** through the scanned Artifact pipeline and a **text-plus-files
-  Submission**, then finish;
-- the stored **awaiting-assessment Attempt** (no fabricated score) in the employee's own
-  history and read-only Evidence Plate;
-- the admin **evidence view** of the same Attempt, with the Submission text and attachment.
+- the **Submit conversation** confirmation: the rail card opens the shared Dialog with the
+  final reply, the generated files and what will be assessed; Cancel returns focus to the
+  trigger, **Submit for evaluation** finishes, and the conversation becomes read-only with no
+  typed Submission;
+- the **admin Preview Run** of the Conversation uses the same confirm-and-submit path and its
+  stored evidence still records no Attempt;
+- the stored **Attempt** (no fabricated score) in the employee's own history and the
+  read-only Evidence Plate's **confirmed final response** and generated files;
+- the admin **evidence view** of the same Attempt, with the confirmed final response.
 
 **Provider fixtures.** The Standard harness and the Golden Script replay resolve recorded
 provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the

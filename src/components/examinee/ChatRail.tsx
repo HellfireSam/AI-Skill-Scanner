@@ -8,10 +8,11 @@ import { formatBytes } from "@/lib/format";
 /**
  * The case-file rail (spec #63, W2.2, Variant A).
  *
- * The Question brief, its Materials and the Submission stay available beside the
- * chat on desktop and become a full-screen sheet on narrow screens. Forwarding a
- * file Material into a Turn is the only action here besides reading and
- * downloading; the Submitted deliverable itself is rendered by `SubmissionCard`.
+ * The Question brief, its Materials and the Conversation's submit/record card
+ * stay available beside the chat on desktop and become a full-screen sheet on
+ * narrow screens. Forwarding a file Material into a Turn is the only action here
+ * besides reading and downloading; the Submit conversation card is rendered by
+ * the parent (#143).
  */
 export function ChatRail({
   statement,
@@ -49,7 +50,7 @@ export function ChatRail({
     <aside
       id="case-file-rail"
       className={open ? "rail rail-open" : "rail"}
-      aria-label={open ? "Question brief, Materials and Submission" : "Case file"}
+      aria-label={open ? "Question brief, Materials and conversation" : "Case file"}
       {...(open ? { role: "dialog", "aria-modal": true } : {})}
     >
       {onClose ? (
