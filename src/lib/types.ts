@@ -1016,6 +1016,9 @@ export interface ValidationCaseResult {
   weightedTotal?: number | null;
 }
 
+/** The stable `testCaseId` of the Reference Conversation assessment case (ADR-0036). */
+export const CONVERSATION_ASSESSMENT_CASE_ID = "reference-assessment";
+
 /**
  * The Conversation instrument's status label (ADR-0036, #60). It is a documented
  * label, not a computed state: the two-rater calibration study can advance it

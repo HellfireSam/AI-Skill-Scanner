@@ -28,6 +28,7 @@ import {
   type ConversationJudgeRequest,
   type ConversationJudgeWorkerRun,
 } from "./judge";
+import { CONVERSATION_ASSESSMENT_CASE_ID } from "./types";
 import { referenceScoreOf } from "./scoring";
 import { conversationJudgeIdentity } from "./question-configuration";
 import { buildValidationDimensionRollup } from "./validation-report";
@@ -58,9 +59,6 @@ export interface ConversationReplayOptions {
    */
   conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
 }
-
-/** The certificate-assessment case result id (stable; drift/read helpers read it). */
-export const CONVERSATION_ASSESSMENT_CASE_ID = "reference-assessment";
 
 /**
  * The Files Out toolkit for the Validation replay: present only when the pinned

@@ -17,6 +17,7 @@ import { type FieldDimension, type FieldKind, type QuestionType, type RubricElic
 import {
   RUBRIC_APPLIES_TO_LABELS,
   SCORING_TYPES,
+  appliesToText,
   normaliseFieldTarget,
   scoringTypeSummary,
   sourceRefText,
@@ -49,9 +50,9 @@ export function RubricSection({
   const libraryTriggerRef = useRef<HTMLButtonElement>(null);
 
   const isConversation = type === "conversation";
-  // Applies-to only exists on the Conversation instrument, so its summary column
-  // is gone; the field's Applies-to declaration lives in the expanded editor.
-  const columns = isConversation ? 5 : 4;
+  // Applies-to exists on the Conversation instrument only; it is a summary column
+  // (Every task / When the task calls for it) as well as an expanded-editor control.
+  const columns = isConversation ? 6 : 4;
   const includedKeys = new Set(fields.map((field) => field.key).filter((key): key is string => Boolean(key)));
   const libraryAvailable = libraryFields.filter((field) => field.key && !includedKeys.has(field.key)).length;
 
@@ -82,7 +83,7 @@ export function RubricSection({
       .map((field, index) => ({ field, index }))
       .filter(({ field }) => field.dimension === dimension);
     return (
-      <div key={dimension} className="rubric-group">
+      <div key={dimension}>
         <div className="mb-2 flex items-baseline gap-2">
           <h3 className="text-[13px] font-bold text-ink">{fieldDimensionLabel(type, dimension)}</h3>
           <span className="rubric-meta">{rows.length}</span>
@@ -105,15 +106,17 @@ export function RubricSection({
             <div className="table-wrap">
               <table className="data table-stack rubric-table">
                 <colgroup>
-                  <col style={{ width: isConversation ? "41%" : "58%" }} />
-                  <col style={{ width: isConversation ? "16%" : "19%" }} />
+                  <col style={{ width: isConversation ? "34%" : "58%" }} />
+                  {isConversation ? <col style={{ width: "13%" }} /> : null}
+                  <col style={{ width: isConversation ? "15%" : "19%" }} />
                   <col style={{ width: "8%" }} />
-                  {isConversation ? <col style={{ width: "28%" }} /> : null}
+                  {isConversation ? <col style={{ width: "23%" }} /> : null}
                   <col style={{ width: "7%" }} />
                 </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Field</th>
+                    {isConversation ? <th scope="col">Applies to</th> : null}
                     <th scope="col">Scoring type</th>
                     <th scope="col">Weight</th>
                     {isConversation ? <th scope="col">Source reference</th> : null}
@@ -144,6 +147,11 @@ export function RubricSection({
                               <span>{field.label.trim() === "" ? "Untitled field" : field.label}</span>
                             </button>
                           </td>
+                          {isConversation ? (
+                            <td data-label="Applies to">
+                              <span className="rubric-meta">{appliesToText(field.elicitation)}</span>
+                            </td>
+                          ) : null}
                           <td data-label="Scoring type">
                             <div className="rubric-meta">{scoringTypeSummary(field.kind, field.target)}</div>
                           </td>

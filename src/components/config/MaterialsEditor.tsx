@@ -263,10 +263,14 @@ export function MaterialsEditor({
                         <div className="label">As the examinee reads it</div>
                         <div className="border border-rule bg-paper px-2.5 pb-2 pt-1">
                           {/* The examinee's own reading plate, so what the Admin
-                              reviews is what the problem screen shows. */}
-                          <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
+                              reviews is what the problem screen shows: interface
+                              face, not the code face. */}
+                          <div
+                            data-material-preview="text"
+                            className="max-h-[320px] scroll-thin whitespace-pre-wrap text-[13px] leading-relaxed text-graphite"
+                          >
                             {item.text && item.text.trim() !== "" ? item.text : "(no text yet)"}
-                          </pre>
+                          </div>
                         </div>
                       </div>
                     ) : null}
@@ -318,11 +322,14 @@ export function MaterialsEditor({
                             {textPreview[item.id] ? (
                               <div className="mt-1 border border-rule bg-paper px-2.5 pb-2 pt-1">
                                 <div className="label">Extracted text the Agent receives</div>
-                                <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
+                                <div
+                                  data-material-preview="extracted"
+                                  className="max-h-[320px] scroll-thin whitespace-pre-wrap text-[13px] leading-relaxed text-graphite"
+                                >
                                   {asset.extractedText && asset.extractedText.trim() !== ""
                                     ? asset.extractedText
                                     : "(no text was extracted from this file)"}
-                                </pre>
+                                </div>
                               </div>
                             ) : null}
                           </>

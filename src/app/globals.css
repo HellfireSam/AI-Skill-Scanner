@@ -467,6 +467,26 @@
     color: var(--faint);
     padding: 8px 12px 4px;
   }
+  .popover .popover-kv {
+    border-top: 0;
+    padding: 0 12px 8px;
+  }
+  .popover .popover-kv .kv-row {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+  .popover .popover-kv .kv-key {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .popover .popover-kv .kv-val {
+    font-size: 13px;
+    text-align: right;
+    color: var(--ink);
+  }
   .popover a,
   .popover button {
     display: flex;
@@ -1329,16 +1349,6 @@
   }
 
   /* default scoring library dialog (Scoring tab) --------------------- */
-  .library-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: color-mix(in srgb, var(--ink) 40%, transparent);
-  }
   .library-dialog {
     display: flex;
     flex-direction: column;
@@ -1376,19 +1386,6 @@
     border: 1px solid var(--line);
     background: var(--grey-50);
     padding: 0 3px;
-  }
-  .library-close {
-    flex: none;
-    border: 0;
-    background: none;
-    padding: 2px 4px;
-    font-size: 16px;
-    line-height: 1;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .library-close:hover {
-    color: var(--ink);
   }
   .library-tools {
     display: flex;
@@ -2006,12 +2003,6 @@
     font-size: 13px;
     line-height: 1.6;
     color: var(--text);
-  }
-  .mono-key {
-    font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--muted);
   }
 
   /* config workbench tabs (restructured in Wave 2) ------------------ */

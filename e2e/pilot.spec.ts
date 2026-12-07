@@ -137,10 +137,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Profile version, the config hash and the Provenance explanation.
       await admin.getByRole("button", { name: "Session details" }).click();
       const chatSessionDetails = admin.locator(".popover");
-      await expect(chatSessionDetails.getByText(/Model · /).first()).toBeVisible();
-      await expect(chatSessionDetails.getByText(/Session token limit · /).first()).toBeVisible();
-      await expect(chatSessionDetails.getByText(/Tokens used · /).first()).toBeVisible();
-      await expect(chatSessionDetails.getByText(/Started · /).first()).toBeVisible();
+      await expect(chatSessionDetails.getByText("Model", { exact: true })).toBeVisible();
+      await expect(chatSessionDetails.getByText("Session token limit", { exact: true })).toBeVisible();
+      await expect(chatSessionDetails.getByText("Tokens used", { exact: true })).toBeVisible();
+      await expect(chatSessionDetails.getByText("Started", { exact: true })).toBeVisible();
+      await expect(chatSessionDetails.getByText("deepseek-flash", { exact: true })).toBeVisible();
       await expect(chatSessionDetails.getByText("Harness Profile")).toHaveCount(0);
       await expect(chatSessionDetails.getByText(/config hash/i)).toHaveCount(0);
       await expect(chatSessionDetails.getByText("Provenance")).toHaveCount(0);
@@ -360,7 +361,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await materialsSection.getByRole("button", { name: "View text", exact: true }).click();
       await expect(materialsSection.getByRole("button", { name: "Hide text", exact: true })).toBeVisible();
       await expect(
-        materialsSection.locator("pre", { hasText: CREATED_QUESTION.materials }).first(),
+        materialsSection.locator('[data-material-preview="text"]', { hasText: CREATED_QUESTION.materials }).first(),
       ).toBeVisible();
       await admin.getByRole("tab", { name: "Agent" }).click();
       await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
@@ -396,7 +397,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await detailedLabel.fill("Clarifies the goal before asking for work");
       // #126: the stored elicitation declaration reads as Applies to in the
       // expanded editor; the internal word is gone.
+      await expect(admin.getByRole("columnheader", { name: "Applies to" }).first()).toBeVisible();
       await expect(admin.getByLabel(/applies to$/i).first()).toBeVisible();
+      await expect(admin.getByText("Every task", { exact: true }).first()).toBeVisible();
       await expect(admin.getByText("Elicitation", { exact: true })).toHaveCount(0);
       await admin.locator(".rubric-field-toggle").first().click();
 
@@ -567,7 +570,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(previewText).toBeVisible();
       await previewText.click();
       await expect(materials.getByRole("button", { name: "Hide preview", exact: true }).first()).toBeVisible();
-      await expect(materials.locator("pre").first()).toBeVisible();
+      await expect(materials.locator('[data-material-preview="extracted"]').first()).toBeVisible();
       // An image Material says it has no text rather than showing an empty preview.
       await expect(materials.getByText("This image has no text to preview.")).toBeVisible();
       // A seeded text Material reads as the examinee's plate too.

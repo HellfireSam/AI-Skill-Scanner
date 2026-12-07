@@ -60,6 +60,12 @@ export const VALIDATION_STATUS_COPY: Record<ValidationStatus, StateCopy> = {
   failed: { label: "Execution failed", tone: "danger" },
 };
 
+/** Per-Test-Case judgement words on the replay log (a case is judged or it is not). */
+export const VALIDATION_CASE_COPY = {
+  judged: { label: "Judged", tone: "ready" },
+  unjudged: { label: "No judgement", tone: "danger" },
+} as const;
+
 export const ARTIFACT_KIND_COPY: Record<ArtifactKind, string> = {
   submission: "Submission attachment",
   generated: "Generated file",

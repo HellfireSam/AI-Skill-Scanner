@@ -120,17 +120,28 @@ export function ChatSessionHeader({
               }
             >
               <div className="popover-label">This session</div>
-              <div className="account-summary">
-                <div className="meta">
-                  Model · {modelId ?? "model pending"}
-                  <br />
-                  Session token limit · {tokenUsage.limit === null ? "—" : tokenUsage.limit.toLocaleString()}
-                  <br />
-                  Tokens used · {tokenUsage.used.toLocaleString()}
-                  <br />
-                  Started · {formatUtcTimestamp(startedAt)}
+              {/* The same definition-list pattern the Evidence Plate uses for its
+                  Session details, so one session reads the same way everywhere. */}
+              <dl className="kv popover-kv">
+                <div className="kv-row">
+                  <dt className="kv-key">Model</dt>
+                  <dd className="kv-val">{modelId ?? "model pending"}</dd>
                 </div>
-              </div>
+                <div className="kv-row">
+                  <dt className="kv-key">Session token limit</dt>
+                  <dd className="kv-val num">
+                    {tokenUsage.limit === null ? "—" : tokenUsage.limit.toLocaleString()}
+                  </dd>
+                </div>
+                <div className="kv-row">
+                  <dt className="kv-key">Tokens used</dt>
+                  <dd className="kv-val num">{tokenUsage.used.toLocaleString()}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt className="kv-key">Started</dt>
+                  <dd className="kv-val">{formatUtcTimestamp(startedAt)}</dd>
+                </div>
+              </dl>
             </Menu>
             <Link className="btn btn-secondary btn-sm" href={exitHref}>
               Exit

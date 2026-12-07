@@ -356,9 +356,10 @@ Archived marker wherever it appears.
   as on-task for this Question** statement with **Reset to the derived default** (ADR-0042 addendum).
   Attempt policy is a typed non-negative maximum with an explicit **Unlimited attempts** option. The
   **Scoring** tab carries the dimension weight ruler (Output, Prompt, Token Efficiency) and Rubric Fields
-  grouped by **Deliverable** and **Conversation** with a count; the collapsed row shows label, **Scoring
-  type**, weight and plain-word source, and the expanded editor shows label, judge instruction, dimension,
-  Scoring type, target for count types only, weight, **Applies to** and the exact raw source reference
+  grouped by **Deliverable** and **Conversation** with a count; the collapsed row shows label,
+  **Applies to**, **Scoring type**, weight and plain-word source, and the expanded editor shows label,
+  judge instruction, dimension, Scoring type, target for count types only, weight, **Applies to** and the
+  exact raw source reference
   (**Browse defaults** opens the pinned instrument, grouped by 4D indicator). The **Agent** tab holds
   Agent configuration, Session limits and Limits (one authored Session token limit, no Turn cap). The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded

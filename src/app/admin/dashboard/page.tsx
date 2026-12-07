@@ -250,17 +250,17 @@ export default async function DashboardPage({
           </div>
         </div>
         <div className="table-wrap">
-          <table className="data min-w-[840px]">
+          <table className="data min-w-full md:min-w-[840px]">
             <thead>
               <tr>
                 <th>Function</th>
-                <th className="right">Employees</th>
-                <th className="right">Assessed</th>
+                <th className="right hidden md:table-cell">Employees</th>
+                <th className="right hidden md:table-cell">Assessed</th>
                 <th className="right">Attempts</th>
-                <th className="right">Awaiting</th>
+                <th className="right hidden md:table-cell">Awaiting</th>
                 <th className="right">Avg final score</th>
-                <th className="right">Avg weighted total</th>
-                <th className="w-[190px]">Proficiency mix</th>
+                <th className="right hidden md:table-cell">Avg weighted total</th>
+                <th className="hidden w-[190px] md:table-cell">Proficiency mix</th>
               </tr>
             </thead>
             <tbody>
@@ -272,10 +272,10 @@ export default async function DashboardPage({
                       {fn.name}
                     </span>
                   </td>
-                  <td className="num right">{fn.employees}</td>
-                  <td className="num right">{fn.assessed}</td>
+                  <td className="num right hidden md:table-cell">{fn.employees}</td>
+                  <td className="num right hidden md:table-cell">{fn.assessed}</td>
                   <td className="num right">{fn.attempts}</td>
-                  <td className="num right">
+                  <td className="num right hidden md:table-cell">
                     {fn.awaitingAttempts > 0 ? (
                       <span title="Conversation Attempts awaiting the deferred assessment framework">
                         {fn.awaitingAttempts}
@@ -287,8 +287,10 @@ export default async function DashboardPage({
                   <td className="num right">
                     {fn.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(fn.avgFinalScore)}
                   </td>
-                  <td className="num right font-bold">{fn.avgTotal === null ? "—" : formatScore(fn.avgTotal)}</td>
-                  <td>
+                  <td className="num right font-bold hidden md:table-cell">
+                    {fn.avgTotal === null ? "—" : formatScore(fn.avgTotal)}
+                  </td>
+                  <td className="hidden md:table-cell">
                     <div className="w-[190px]">
                       <BandMiniBar bands={fn.bands} total={fn.attempts} />
                       {fn.attempts > 0 ? (
@@ -327,25 +329,28 @@ export default async function DashboardPage({
           </div>
         </div>
         <div className="table-wrap">
-          <table className="data min-w-[1040px]">
+          <table className="data min-w-full md:min-w-[1040px]">
             <thead>
               <tr>
                 <th>Question</th>
-                <th>Function</th>
+                <th className="hidden md:table-cell">Function</th>
                 <th className="right">Attempts</th>
-                <th className="right">Scored</th>
-                <th className="right" title="instrumented Conversations awaiting the judge">
+                <th className="right hidden md:table-cell">Scored</th>
+                <th className="right hidden md:table-cell" title="instrumented Conversations awaiting the judge">
                   Scoring
                 </th>
-                <th className="right" title="judging terminally failed">
+                <th className="right hidden md:table-cell" title="judging terminally failed">
                   Failed
                 </th>
-                <th className="right" title="no-instrument Conversation Attempts, not assessed by design">
+                <th
+                  className="right hidden md:table-cell"
+                  title="no-instrument Conversation Attempts, not assessed by design"
+                >
                   Not assessed
                 </th>
                 <th className="right">Avg final score</th>
-                <th className="w-[210px]">Final-score bands</th>
-                <th className="right">Agent tokens</th>
+                <th className="hidden w-[210px] md:table-cell">Final-score bands</th>
+                <th className="right hidden md:table-cell">Agent tokens</th>
               </tr>
             </thead>
             <tbody>
@@ -359,22 +364,22 @@ export default async function DashboardPage({
                     </span>
                     <span className="block text-[13px] text-faint">{row.questionKey}</span>
                   </td>
-                  <td className="text-muted">{row.functionName}</td>
+                  <td className="text-muted hidden md:table-cell">{row.functionName}</td>
                   <td className="num right">{row.attempts}</td>
-                  <td className="num right">{row.scoredAttempts}</td>
-                  <td className="num right">
+                  <td className="num right hidden md:table-cell">{row.scoredAttempts}</td>
+                  <td className="num right hidden md:table-cell">
                     {row.scoringAttempts > 0 ? row.scoringAttempts : <span className="text-faint">—</span>}
                   </td>
-                  <td className="num right">
+                  <td className="num right hidden md:table-cell">
                     {row.failedAttempts > 0 ? row.failedAttempts : <span className="text-faint">—</span>}
                   </td>
-                  <td className="num right">
+                  <td className="num right hidden md:table-cell">
                     {row.awaitingAttempts > 0 ? row.awaitingAttempts : <span className="text-faint">—</span>}
                   </td>
                   <td className="num right">
                     {row.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(row.avgFinalScore)}
                   </td>
-                  <td>
+                  <td className="hidden md:table-cell">
                     <div className="flex items-center gap-3">
                       <BandMiniBar bands={row.finalScoreBands} total={row.finalScoreCount} />
                       <span className="shrink-0 text-[13px] text-faint">
@@ -382,7 +387,7 @@ export default async function DashboardPage({
                       </span>
                     </div>
                   </td>
-                  <td className="num right">{row.tokens.toLocaleString()}</td>
+                  <td className="num right hidden md:table-cell">{row.tokens.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

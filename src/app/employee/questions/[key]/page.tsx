@@ -113,7 +113,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
                     ? `Attempt ${attemptNumber}`
                     : `Attempt ${attemptNumber} of ${maxAttempts}`}
               </Stamp>
-              <Stamp tone="neutral">{remainingAttempts} left</Stamp>
+              <Stamp tone="neutral">{unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`}</Stamp>
               <Stamp tone="neutral">
                 {Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit
               </Stamp>

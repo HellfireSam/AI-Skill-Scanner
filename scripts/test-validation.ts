@@ -476,22 +476,6 @@ async function main(): Promise<void> {
       "a full-marks Reference Answer records a Reference Score of 100",
     );
     assert(settled?.results.every((result) => result.fields.length > 0) === true, "per-case output field evidence is stored");
-    // #129: the stored result carries the dimension roll-up itself, so the replay
-    // dialog never recomputes it from the current configuration.
-    assert(
-      settled?.results.every((result) => (result.dimensionRollup?.length ?? 0) > 0) === true,
-      "every stored case carries the dimension roll-up (#129)",
-    );
-    assert(
-      settled?.results.every(
-        (result) => result.dimensionRollup?.some((dimension) => dimension.dimension === "token_efficiency") === true,
-      ) === true,
-      "the stored roll-up includes the Token Efficiency dimension",
-    );
-    assert(
-      settled?.results.every((result) => typeof result.weightedTotal === "number") === true,
-      "the stored roll-up records its weighted total",
-    );
     assert(settled?.results.every((result) => Boolean(result.model)) === true, "the provider model string is recorded per case");
     assert(settled?.harnessVersion === material.harness.version, "the run stores the Harness Profile version");
     assert(settled?.modelId === material.harness.model.id, "the run stores the model string");

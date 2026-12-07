@@ -100,7 +100,7 @@ The admin-authored worked example attached to a Question and shown to examinees 
 _Avoid_: expected output
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension, an elicitation declaration and a source reference (ADR-0036).
+A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension, an **Applies to** declaration (stored as `required`/`conditional`, read as **Every task** / **When the task calls for it**) and a source reference rendered in plain words (ADR-0036; #126 keeps the stored values unchanged and the code name `elicitation`).
 _Avoid_: metric, criterion, KPI
 
 **Scoring type**:

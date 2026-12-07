@@ -41,6 +41,7 @@ import {
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
 import type { EditableField, EditableOption } from "@/components/config/scoring/types";
@@ -936,7 +937,7 @@ export function ConfigEditor({
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    disabled={!taskRelevanceEnabled || taskRelevanceScope === question.taskScope}
+                    disabled={!taskRelevanceEnabled || taskRelevanceScope.trim() === question.taskScope.trim()}
                     onClick={() => setTaskRelevanceScope(question.taskScope)}
                   >
                     Reset to the derived default
@@ -1415,19 +1416,21 @@ export function ConfigEditor({
                         type="button"
                         className="btn btn-secondary btn-sm"
                         aria-label={`Move Turn ${index + 1} up`}
+                        title={`Move Turn ${index + 1} up`}
                         disabled={index === 0}
                         onClick={() => moveTurn(index, -1)}
                       >
-                        ↑<span className="sr-only"> up</span>
+                        <ArrowUpIcon className="icon icon-sm" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         aria-label={`Move Turn ${index + 1} down`}
+                        title={`Move Turn ${index + 1} down`}
                         disabled={index === referenceTurns.length - 1}
                         onClick={() => moveTurn(index, 1)}
                       >
-                        ↓<span className="sr-only"> down</span>
+                        <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => removeTurn(index)}>
                         Remove

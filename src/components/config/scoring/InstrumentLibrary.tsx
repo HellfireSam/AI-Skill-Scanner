@@ -11,7 +11,7 @@
  */
 
 import { useMemo, useRef, useState } from "react";
-import { CheckIcon, CloseIcon } from "@/components/icons";
+import { CheckIcon } from "@/components/icons";
 import { Dialog } from "@/components/Dialog";
 import { appliesToText, sourceRefText } from "@/lib/rubric-display";
 import { groupInstrumentFields, type InstrumentGroup } from "@/lib/scoring-editor";
@@ -94,8 +94,8 @@ export function InstrumentLibrary({
               )}
             </p>
           </div>
-          <button type="button" className="library-close" onClick={onClose} aria-label="Close the default scoring options">
-            <CloseIcon className="icon icon-sm" />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            Close
           </button>
         </div>
 

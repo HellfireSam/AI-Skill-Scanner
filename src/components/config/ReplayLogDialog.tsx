@@ -15,19 +15,20 @@
  */
 
 import { useRef, useState } from "react";
-import type {
-  QuestionType,
-  ValidationCaseResult,
-  ValidationDimensionRollup,
-  ValidationRecord,
+import {
+  CONVERSATION_ASSESSMENT_CASE_ID,
+  type QuestionType,
+  type ValidationCaseResult,
+  type ValidationDimensionRollup,
+  type ValidationRecord,
+  type ValidationReplayTurn,
 } from "@/lib/types";
 import { Dialog } from "@/components/Dialog";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import { FieldEvidenceSection } from "@/components/scoring/ScoreExplanation";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { Stamp } from "@/components/ui";
-
-const CONVERSATION_ASSESSMENT_CASE_ID = "reference-assessment";
+import { VALIDATION_CASE_COPY, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 
 function judgeFooter(result: ValidationCaseResult | null): string | null {
   const judge = result?.judge;
@@ -108,21 +109,27 @@ function ReplayEntry({
 function FieldEvidenceGroups({
   outputFields,
   promptFields,
+  conversation,
 }: {
   outputFields: ValidationCaseResult["fields"];
   promptFields: ValidationCaseResult["fields"];
+  conversation: boolean;
 }) {
   return (
     <>
       <FieldEvidenceSection
         fields={outputFields}
-        title="Deliverable field evidence"
+        title={conversation ? "Deliverable field evidence" : "Output field evidence"}
         lead="Each field as the judge saw it, with the instruction, measurement and evidence it recorded."
       />
       <FieldEvidenceSection
         fields={promptFields}
-        title="Conversation field evidence"
-        lead="The prompting behaviour the judge found in the active-path Turns, field by field."
+        title={conversation ? "Conversation field evidence" : "Prompt field evidence"}
+        lead={
+          conversation
+            ? "The prompting behaviour the judge found in the active-path Turns, field by field."
+            : "The prompting behaviour the judge found in the replayed prompt, field by field."
+        }
       />
     </>
   );
@@ -154,7 +161,18 @@ export function ReplayLogDialog({
 
   const isConversation = questionType === "conversation";
   const withReplay = assessmentCase(validation);
-  const replayTurns = withReplay?.replayTurns ?? [];
+  // A Conversation run that failed before the assessment case existed still stored
+  // each replayed Turn as a `turn-N` case: rebuild the log from that stored truth
+  // rather than calling a fresh failure an old certificate.
+  const turnCases = validation.results.filter((result) => result.testCaseId.startsWith("turn-"));
+  const fallbackReplay: ValidationReplayTurn[] = [];
+  for (const result of turnCases) {
+    const turn = Number(result.testCaseId.replace("turn-", ""));
+    const input = result.replayInput?.turns?.[result.replayInput.turns.length - 1];
+    if (input !== undefined) fallbackReplay.push({ role: "examinee", turn, content: input });
+    if (result.agentOutput) fallbackReplay.push({ role: "agent", turn, content: result.agentOutput });
+  }
+  const replayTurns = withReplay?.replayTurns ?? fallbackReplay;
   const rollup = withReplay?.dimensionRollup ?? [];
   const openEndedCases = validation.results.filter(
     (result) => result.testCaseId !== CONVERSATION_ASSESSMENT_CASE_ID,
@@ -179,7 +197,9 @@ export function ReplayLogDialog({
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Stamp tone={validation.passed ? "ready" : "danger"}>{validation.passed ? "Passed" : "Failed"}</Stamp>
+          <Stamp tone={VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone}>
+            {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
+          </Stamp>
           <button ref={closeRef} type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Close
           </button>
@@ -213,8 +233,8 @@ export function ReplayLogDialog({
               </div>
             ) : (
               <p className="mt-2 text-[13px] leading-relaxed text-muted">
-                This certificate was issued before the replay log was stored. The stored case judgements and dimension
-                roll-up below are all that is available; run Validation again to record the replay.
+                No replay log was stored with this certificate. The stored case results, dimension roll-up and field
+                judgements below are all that is available; run Validation again to record the replay.
               </p>
             )
           ) : (
@@ -223,8 +243,8 @@ export function ReplayLogDialog({
                 <div key={result.testCaseId} className="space-y-3 border-b border-rule pb-4 last:border-b-0 last:pb-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="text-[13px] font-bold text-ink">{result.label}</span>
-                    <Stamp tone={result.passed ? "ready" : "danger"}>
-                      {result.passed ? "Judged" : "No judgement"}
+                    <Stamp tone={VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].tone}>
+                      {VALIDATION_CASE_COPY[result.passed ? "judged" : "unjudged"].label}
                     </Stamp>
                   </div>
                   {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
@@ -251,23 +271,26 @@ export function ReplayLogDialog({
         ) : null}
 
         {isConversation && withReplay ? (
-          <FieldEvidenceGroups outputFields={withReplay.fields} promptFields={withReplay.promptFields} />
+          <FieldEvidenceGroups
+            outputFields={withReplay.fields}
+            promptFields={withReplay.promptFields}
+            conversation
+          />
         ) : null}
 
         {!isConversation
-          ? openEndedCases.map((result) =>
-              result.dimensionRollup && result.dimensionRollup.length > 0 ? (
-                <section key={`${result.testCaseId}-rollup`} aria-label={`Dimension scores for ${result.label}`}>
-                  <h3 className="replay-section-title">Dimension scores · {result.label}</h3>
-                  <div className="mt-2">
-                    <DimensionTable rollup={result.dimensionRollup} total={result.weightedTotal ?? null} />
-                  </div>
-                  <div className="mt-4">
-                    <FieldEvidenceGroups outputFields={result.fields} promptFields={result.promptFields} />
-                  </div>
-                </section>
-              ) : null,
-            )
+          ? openEndedCases.map((result) => (
+              <section key={`${result.testCaseId}-fields`} aria-label={`Field evidence for ${result.label}`}>
+                <h3 className="replay-section-title">Field evidence · {result.label}</h3>
+                <div className="mt-4">
+                  <FieldEvidenceGroups
+                    outputFields={result.fields}
+                    promptFields={result.promptFields}
+                    conversation={false}
+                  />
+                </div>
+              </section>
+            ))
           : null}
 
         {judge ? <p className="border-t border-rule pt-3 text-[12px] leading-relaxed text-faint">{judge}</p> : null}
