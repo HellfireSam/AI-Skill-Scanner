@@ -1,9 +1,12 @@
 "use client";
 
+import { useId } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, ArrowLeftIcon } from "@/components/icons";
 import { Menu } from "@/components/Menu";
 import { formatUtcTimestamp } from "@/lib/format";
+import { sessionTokenMeasure } from "@/lib/chat-view-model";
+import { statusMarkerClass } from "@/lib/vocabulary";
 import type { SessionTokenUsage } from "@/lib/session-limits";
 import type { SessionStatus } from "@/lib/engine/types";
 
@@ -16,6 +19,72 @@ function formatClock(seconds: number): string {
 /** `Conversation · Standard harness v1 · deepseek-flash`, the one provenance line. */
 function subline(harnessVersion: number | null, modelId: string | null): string {
   return `Conversation · Standard harness v${harnessVersion ?? "—"} · ${modelId ?? "model pending"}`;
+}
+
+/**
+ * The Session-token measure (#140, ADR-0043).
+ *
+ * A small circular ring replaces the old "used of limit" text: the arc is
+ * used/limit and the centre is the percentage used. Hovering or keyboard-focusing
+ * the ring opens a tooltip with the exact used, limit and remaining figures and
+ * the one-line explanation; the ring's accessible name carries the same numbers.
+ * Warning (≥80%) and exhausted keep the shared state colour plus a visible state
+ * word with the standard square marker, and the header's polite live region
+ * announces a threshold crossing. With no recorded limit the ring degrades to a
+ * used-tokens measure with no percentage.
+ */
+function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
+  const measure = sessionTokenMeasure(usage);
+  const tooltipId = useId();
+  const stateTone = measure.tone === "exhausted" ? "danger" : "pending";
+  const ringClass =
+    measure.tone === "ok" ? "session-token-ring" : `session-token-ring session-token-${measure.tone}`;
+  const centerClass =
+    measure.percent === null ? "session-token-center session-token-center-used" : "session-token-center";
+  return (
+    <div className="meta-block session-tokens" role="status" aria-live={measure.tone === "ok" ? "off" : "polite"}>
+      <div className="label">Session tokens</div>
+      <div className="session-token-measure">
+        <div className="session-token-ring-wrap">
+          <div
+            className={ringClass}
+            role="img"
+            tabIndex={0}
+            aria-label={measure.label}
+            aria-describedby={tooltipId}
+          >
+            <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+              <circle className="session-token-track" cx="20" cy="20" r="16" />
+              <circle
+                className="session-token-arc"
+                cx="20"
+                cy="20"
+                r="16"
+                pathLength={100}
+                strokeDasharray={`${measure.fraction * 100} 100`}
+                transform="rotate(-90 20 20)"
+              />
+            </svg>
+            <span className={centerClass}>{measure.center}</span>
+          </div>
+          <div className="token-tooltip" id={tooltipId} role="tooltip">
+            <dl className="kv token-tooltip-kv">
+              {measure.rows.map((row) => (
+                <div className="kv-row" key={row.key}>
+                  <dt className="kv-key">{row.key}</dt>
+                  <dd className="kv-val num">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="token-tooltip-note">{measure.explanation}</p>
+          </div>
+        </div>
+        {measure.stateWord ? (
+          <span className={`session-token-state ${statusMarkerClass(stateTone)}`}>{measure.stateWord}</span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -58,11 +127,6 @@ export function ChatSessionHeader({
   onOpenRail: () => void;
 }) {
   const urgent = remainingSeconds <= 60 && status === "active";
-  const tokensLow = tokenUsage.status !== "ok";
-  const tokenValue =
-    tokenUsage.limit === null
-      ? tokenUsage.used.toLocaleString()
-      : `${tokenUsage.used.toLocaleString()} of ${tokenUsage.limit.toLocaleString()}`;
   return (
     <header className="session-header">
       <div className="session-header-inner">
@@ -82,21 +146,7 @@ export function ChatSessionHeader({
             <div className="label">Time remaining</div>
             <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>
           </div>
-          <div className="meta-block" role="status" aria-live={tokensLow ? "polite" : "off"}>
-            <div className="label">Session tokens</div>
-            <div
-              className={
-                tokenUsage.status === "exhausted"
-                  ? "value num token-exhausted"
-                  : tokenUsage.status === "warning"
-                    ? "value num token-warning"
-                    : "value num"
-              }
-              title="The Session token limit caps every Turn and every model call, hidden reasoning included."
-            >
-              {tokenValue}
-            </div>
-          </div>
+          <SessionTokenRing usage={tokenUsage} />
           <div className="session-actions">
             <button
               type="button"

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { ChevronRightIcon, CloseIcon, FileIcon, PaperclipIcon } from "@/components/icons";
+import { COMPOSER_ACCESSIBLE_NAME, composerPlaceholder } from "@/lib/chat-view-model";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 
 export interface PendingTurnInputView {
@@ -17,8 +18,8 @@ export interface PendingTurnInputView {
  * Enter sends and Shift+Enter adds a line. Files attached for the next Turn and
  * Materials forwarded into it are visible, removable chips inside the composer;
  * they are recorded evidence once the Turn is sent, never before. While a Turn is
- * in flight the composer is disabled with an explicit placeholder rather than a
- * spinner.
+ * in flight the composer stays editable so the next message can be drafted, and
+ * its placeholder says that sending resumes when the reply finishes (#140).
  */
 export function ChatComposer({
   value,
@@ -106,16 +107,8 @@ export function ChatComposer({
             value={value}
             onValueChange={onValueChange}
             disabled={disabled}
-            placeholder={
-              streaming
-                ? "Keep typing your next Turn — sending pauses until this reply ends…"
-                : editMode
-                  ? "Revise this Turn and resend…"
-                  : filesIn
-                    ? "Write your next Turn, or send files on their own…"
-                    : "Write your next Turn…"
-            }
-            aria-label="Your next Turn"
+            placeholder={composerPlaceholder({ streaming, editMode, filesIn })}
+            aria-label={COMPOSER_ACCESSIBLE_NAME}
             className="composer-input"
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
