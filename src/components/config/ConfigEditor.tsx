@@ -1137,7 +1137,7 @@ export function ConfigEditor({
                   {materialIdentifiers.length === 0 ? (
                     <p className="hint mt-1.5">
                       No Material Item is disclosed in the Agent&apos;s context, so no <code>{"{{material_N}}"}</code>{" "}
-                      identifier is available. Toggle <span className="text-graphite">In Agent context</span> on a Material
+                      identifier is available. Toggle <span className="text-graphite">Sent to the Agent</span> on a Material
                       item to make its identifier usable.
                     </p>
                   ) : null}

@@ -327,6 +327,20 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
       await admin.getByRole("button", { name: "Add text item" }).click();
       await admin.getByLabel("Material item 1 text").fill(CREATED_QUESTION.materials);
+      // #127: Disclosure channels read in plain language, and the authored text
+      // opens as the examinee's reading plate from a View text toggle.
+      const materialsSection = admin.locator("#materials");
+      await expect(materialsSection.getByText("Shown on problem screen", { exact: true })).toBeVisible();
+      await expect(materialsSection.getByText("Downloadable", { exact: true })).toBeVisible();
+      await expect(materialsSection.getByText("Sent to the Agent", { exact: true })).toBeVisible();
+      await expect(materialsSection.getByText("Shown on screen", { exact: true })).toHaveCount(0);
+      await expect(materialsSection.getByText("In Agent context", { exact: true })).toHaveCount(0);
+      await expect(materialsSection.getByRole("button", { name: "View text", exact: true })).toBeVisible();
+      await materialsSection.getByRole("button", { name: "View text", exact: true }).click();
+      await expect(materialsSection.getByRole("button", { name: "Hide text", exact: true })).toBeVisible();
+      await expect(
+        materialsSection.locator("pre", { hasText: CREATED_QUESTION.materials }).first(),
+      ).toBeVisible();
       await admin.getByRole("tab", { name: "Agent" }).click();
       await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
       // The acceptance stack has no judge credential, so this created Question is
@@ -496,6 +510,25 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText(SUBMISSION_TEXT).first()).toBeVisible();
       await expect(admin.getByText(SUBMISSION_ATTACHMENT.name).first()).toBeVisible();
+    });
+
+    await test.step("an admin reads file and image Material text from the workbench", async () => {
+      // The depot Question is seeded with document files and a whiteboard photo.
+      await admin.goto("/admin/questions/operations-depot-maintenance-schedule/config");
+      const materials = admin.locator("#materials");
+      // A file Material previews its stored extracted text on demand.
+      const previewText = materials.getByRole("button", { name: "Preview text", exact: true }).first();
+      await expect(previewText).toBeVisible();
+      await previewText.click();
+      await expect(materials.getByRole("button", { name: "Hide preview", exact: true }).first()).toBeVisible();
+      await expect(materials.locator("pre").first()).toBeVisible();
+      // An image Material says it has no text rather than showing an empty preview.
+      await expect(materials.getByText("This image has no text to preview.")).toBeVisible();
+      // A seeded text Material reads as the examinee's plate too.
+      const viewText = materials.getByRole("button", { name: "View text", exact: true }).first();
+      await expect(viewText).toBeVisible();
+      await viewText.click();
+      await expect(materials.getByRole("button", { name: "Hide text", exact: true }).first()).toBeVisible();
     });
   } finally {
     await employeeContext.close();

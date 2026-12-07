@@ -86,7 +86,12 @@ export function MaterialsEditor({
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Per-item "View text"/"Preview text" disclosure (#127): the authored text of a
+  // Text Material, or the stored extracted text of a file Material.
+  const [textPreview, setTextPreview] = useState<Record<string, boolean>>({});
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+  const toggleTextPreview = (id: string) =>
+    setTextPreview((current) => ({ ...current, [id]: !current[id] }));
 
   const update = (index: number, patch: Partial<MaterialItem>) => {
     onChange(items.map((item, current) => (current === index ? { ...item, ...patch } : item)));
@@ -166,7 +171,7 @@ export function MaterialsEditor({
   const templateWarning = conversationTemplateError(templateContract);
 
   return (
-    <div className="sm:col-span-2 border-t border-rule pt-4">
+    <div className="scroll-mt-20 sm:col-span-2 border-t border-rule pt-4" id="materials">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="label">Materials — ordered, disclosed items</div>
@@ -186,7 +191,8 @@ export function MaterialsEditor({
             <div key={item.id} className="border border-rule bg-paper">
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
                 <span className="text-[10.5px] text-faint">
-                  {String(index + 1).padStart(2, "0")} · {item.kind === "text" ? "text" : "file"}
+                  {String(index + 1).padStart(2, "0")} ·{" "}
+                  {item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file"}
                 </span>
                 <span
                   className="text-[13px] text-muted"
@@ -226,12 +232,33 @@ export function MaterialsEditor({
               </div>
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
-                  <textarea
-                    className="textarea min-h-[120px] text-[12px]"
-                    aria-label={`Material item ${index + 1} text`}
-                    value={item.text ?? ""}
-                    onChange={(event) => update(index, { text: event.target.value })}
-                  />
+                  <>
+                    <textarea
+                      className="textarea min-h-[120px] text-[12px]"
+                      aria-label={`Material item ${index + 1} text`}
+                      value={item.text ?? ""}
+                      onChange={(event) => update(index, { text: event.target.value })}
+                    />
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        aria-expanded={Boolean(textPreview[item.id])}
+                        onClick={() => toggleTextPreview(item.id)}
+                      >
+                        {textPreview[item.id] ? "Hide text" : "View text"}
+                      </button>
+                    </div>
+                    {textPreview[item.id] ? (
+                      <div className="border border-rule bg-paper px-2.5 pb-2 pt-1">
+                        {/* The examinee's own reading plate, so what the Admin
+                            reviews is what the problem screen shows. */}
+                        <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
+                          {item.text && item.text.trim() !== "" ? item.text : "(no text yet)"}
+                        </pre>
+                      </div>
+                    ) : null}
+                  </>
                 ) : (
                   <div className="text-[12px] text-graphite">
                     {asset ? (
@@ -255,6 +282,9 @@ export function MaterialsEditor({
                                 className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
                               />
                             ) : null}
+                            {/* An image carries no text: say so rather than show
+                                an empty preview (#127). */}
+                            <p className="mt-1 text-[11.5px] text-muted">This image has no text to preview.</p>
                           </>
                         ) : (
                           <>
@@ -263,14 +293,25 @@ export function MaterialsEditor({
                                 Extraction truncated this file at the configured character limit.
                               </p>
                             ) : null}
-                            <details className="mt-1">
-                              <summary className="disclosure cursor-pointer text-[11.5px] text-muted">
-                                Extracted text the Agent receives
-                              </summary>
-                              <pre className="mono-block mt-1 max-h-[180px] scroll-thin whitespace-pre-wrap text-[11.5px]">
-                                {asset.extractedText ?? ""}
-                              </pre>
-                            </details>
+                            <div className="mt-1">
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                aria-expanded={Boolean(textPreview[item.id])}
+                                onClick={() => toggleTextPreview(item.id)}
+                              >
+                                {textPreview[item.id] ? "Hide preview" : "Preview text"}
+                              </button>
+                            </div>
+                            {textPreview[item.id] ? (
+                              <div className="mt-1 border border-rule bg-paper px-2.5 pb-2 pt-1">
+                                <pre className="mono-block max-h-[320px] scroll-thin whitespace-pre-wrap border-0 bg-transparent text-[12px] leading-relaxed text-graphite">
+                                  {asset.extractedText && asset.extractedText.trim() !== ""
+                                    ? asset.extractedText
+                                    : "(no text was extracted from this file)"}
+                                </pre>
+                              </div>
+                            ) : null}
                           </>
                         )}
                       </>
@@ -284,7 +325,7 @@ export function MaterialsEditor({
                 )}
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Toggle
-                    label="Shown on screen"
+                    label="Shown on problem screen"
                     checked={item.disclosure.shownToExaminee}
                     onChange={(value) => updateDisclosure(index, "shownToExaminee", value)}
                   />
@@ -294,7 +335,7 @@ export function MaterialsEditor({
                     onChange={(value) => updateDisclosure(index, "downloadable", value)}
                   />
                   <Toggle
-                    label="In Agent context"
+                    label="Sent to the Agent"
                     checked={item.disclosure.inAgentContext}
                     onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
                   />
