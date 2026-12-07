@@ -25,6 +25,7 @@ import type {
   ChatAttachment,
   ChatDeliverable,
   ChatItem,
+  ChatRefusedItem,
   ChatSystemItem,
   ChatUserItem,
 } from "@/lib/chat-view-model";
@@ -162,6 +163,33 @@ function UserMessage({
             </button>
           </div>
         ) : null}
+      </div>
+    </article>
+  );
+}
+
+/**
+ * A guardrail-refused Turn input (#113): the examinee's message, verbatim, flagged
+ * as not counted toward the Attempt, with the one violation notice naming the real
+ * reason. No Turn number and no edit action — it never became a Turn.
+ */
+function RefusedMessage({ item }: { item: ChatRefusedItem }) {
+  return (
+    <article className="msg msg-user msg-refused">
+      <div>
+        <div className="bubble">{item.input}</div>
+        <div className="meta">
+          You ·{" "}
+          <span className="status status-pending" title="Not counted toward the Attempt">
+            Not counted toward the Attempt
+          </span>
+        </div>
+        <div className="system system-error" role="alert">
+          <AlertIcon aria-hidden="true" />
+          <div>
+            <strong>{item.notice.title}.</strong> {item.notice.text}
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -324,6 +352,9 @@ export function ChatTranscript({
         {items.map((item) => {
           if (item.kind === "system") {
             return <SystemMessage key={item.key} item={item} onDismiss={onDismissError} />;
+          }
+          if (item.kind === "refused") {
+            return <RefusedMessage key={item.key} item={item} />;
           }
           if (item.kind === "user") {
             return <UserMessage key={item.key} item={item} onEdit={onEdit} />;

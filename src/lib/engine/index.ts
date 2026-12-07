@@ -253,6 +253,15 @@ function sessionActor(session: { origin: "examinee" | "preview" }): "admin" | "e
   return session.origin === "preview" ? "admin" : "employee";
 }
 
+/**
+ * The Event sequences of the guardrail verdicts in one refusal append (#112). The
+ * client groups these onto the one refused-attempt notice, so a block and its
+ * warnings never stack as separate notices.
+ */
+function verdictSeqsFromEvents(appended: SessionEvent[]): number[] {
+  return appended.filter((event) => event.kind === "guardrail_verdict").map((event) => event.seq);
+}
+
 /** The provenance a Preview judge job carries; no Attempt id exists to key it. */
 function previewJudgeSource(sessionId: number): string {
   return `preview:${sessionId}`;
@@ -1162,18 +1171,26 @@ export async function submitTurn(
       ) {
         return;
       }
+      const verdictEvents = preflightVerdicts.map((verdict) => ({
+        kind: "guardrail_verdict" as const,
+        payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
+      }));
+      const appendedVerdicts = await appendSessionEvents(tx, {
+        organizationId,
+        sessionId,
+        actor: sessionActor(session),
+        createdAt: now,
+        events: verdictEvents,
+      });
+      // One refused-attempt Event per attempt, after its guardrail verdicts and in
+      // the same transaction: the input verbatim and the verdicts that refused it,
+      // plus their Event sequence so the client groups one notice (#112).
       await appendSessionEvents(tx, {
         organizationId,
         sessionId,
         actor: sessionActor(session),
         createdAt: now,
         events: [
-          ...preflightVerdicts.map((verdict) => ({
-            kind: "guardrail_verdict" as const,
-            payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
-          })),
-          // One refused-attempt Event per attempt, beside its guardrail verdicts:
-          // the input verbatim and the verdicts that refused it (#112).
           {
             kind: "turn_refused" as const,
             payload: refusedAttemptPayload({
@@ -1182,6 +1199,7 @@ export async function submitTurn(
               verdicts: preflightVerdicts
                 .filter((verdict) => verdict.outcome === "block")
                 .map((verdict) => ({ rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason })),
+              verdictSeqs: verdictSeqsFromEvents(appendedVerdicts),
             }),
           },
         ],
@@ -1337,7 +1355,7 @@ export async function submitTurn(
             createdAt: now,
           })),
         );
-        await appendSessionEvents(tx, {
+        const appendedVerdicts = await appendSessionEvents(tx, {
           organizationId,
           sessionId,
           actor: sessionActor(session),
@@ -1358,9 +1376,17 @@ export async function submitTurn(
                 cost: { amount: entry.cost.amount, currency: entry.cost.currency, source: entry.cost.source },
               },
             })),
-            // The refused attempt keeps the typed input and the screening verdict
-            // detail (categories, confidence, layer and the unavailable marker),
-            // so the Examinee View and the Evidence Plate can rebuild it (#112).
+          ],
+        });
+        // The refused attempt keeps the typed input and the screening verdict
+        // detail (categories, confidence, layer and the unavailable marker), so
+        // the Examinee View and the Evidence Plate can rebuild it (#112).
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: now,
+          events: [
             {
               kind: "turn_refused" as const,
               payload: refusedAttemptPayload({
@@ -1369,6 +1395,7 @@ export async function submitTurn(
                 verdicts: screeningRun!
                   .verdicts.filter((verdict) => verdict.outcome === "block")
                   .map((verdict) => screeningVerdictPayload(verdict)),
+                verdictSeqs: verdictSeqsFromEvents(appendedVerdicts),
               }),
             },
           ],
@@ -1493,7 +1520,7 @@ export async function submitTurn(
           durationMs: entry.durationMs,
           createdAt: now,
         })));
-        await appendSessionEvents(tx, {
+        const appendedVerdicts = await appendSessionEvents(tx, {
           organizationId,
           sessionId,
           actor: sessionActor(session),
@@ -1515,14 +1542,23 @@ export async function submitTurn(
               kind: "egress_call" as const,
               payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
             })),
-            // A Tool-step-limit (or other strategy) refusal keeps the input and the
-            // refusing rule as Session evidence, without becoming a Turn (#112).
+          ],
+        });
+        // A Tool-step-limit (or other strategy) refusal keeps the input and the
+        // refusing rule as Session evidence, without becoming a Turn (#112).
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: now,
+          events: [
             {
               kind: "turn_refused" as const,
               payload: refusedAttemptPayload({
                 input: input.examineeInput ?? "",
                 clientRequestId,
                 verdicts: [{ rule, outcome: "block", reason: error.message }],
+                verdictSeqs: verdictSeqsFromEvents(appendedVerdicts),
               }),
             },
           ],
@@ -1676,7 +1712,7 @@ export async function submitTurn(
             createdAt: now,
           })),
         );
-        await appendSessionEvents(tx, {
+        const appendedVerdicts = await appendSessionEvents(tx, {
           organizationId,
           sessionId,
           actor: sessionActor(currentSession),
@@ -1691,8 +1727,16 @@ export async function submitTurn(
               kind: "egress_call" as const,
               payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
             })),
-            // A post-call cap discards the reply and refuses the Turn: the input and
-            // the refusing cap stay as Session evidence, with no Turn row (#112).
+          ],
+        });
+        // A post-call cap discards the reply and refuses the Turn: the input and the
+        // refusing cap stay as Session evidence, with no Turn row (#112).
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(currentSession),
+          createdAt: now,
+          events: [
             {
               kind: "turn_refused" as const,
               payload: refusedAttemptPayload({
@@ -1701,6 +1745,7 @@ export async function submitTurn(
                 verdicts: verdicts
                   .filter((verdict) => verdict.outcome === "block")
                   .map((verdict) => ({ rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason })),
+                verdictSeqs: verdictSeqsFromEvents(appendedVerdicts),
               }),
             },
           ],

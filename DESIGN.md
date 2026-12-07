@@ -408,6 +408,15 @@ has no app chrome:
   vocabulary for session started, branch/active-path explanation, budget/guardrail, Turn failure, finish,
   expiry and connection failure. They are the only place a branch is explained; only the active path is
   shown.
+- **Refused prompts** (#113): a guardrail-refused Turn input stays in the transcript at the position it
+  was written, as a right-aligned examinee block carrying the text verbatim and the flagged word
+  **Not counted toward the Attempt** — no Turn number, no edit or regenerate action, and never part of the
+  active path. Beneath it sits exactly one violation notice whose title comes from the central
+  rule/category copy map (Prompt injection, Jailbreak, Data exfiltration, Unsafe content, Off-task use,
+  Screening unavailable, Session token limit, Turn limit, Reply length limit, Reply token limit, Tool step
+  limit, Source notice); several verdicts from one attempt group into that notice, and a refusal never
+  also shows the generic "That Turn was not recorded" notice. Warnings that let the Turn through keep
+  their own inline system row.
 - **Composer**: sticky, a double black hairline on focus, Enter sends and Shift+Enter adds a line, focus
   returns after send, disabled with an explicit placeholder while a Turn is in flight and closed after
   finish. Attachments and forwarded Materials are removable chips before send.

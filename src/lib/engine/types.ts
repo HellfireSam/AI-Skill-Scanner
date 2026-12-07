@@ -109,6 +109,12 @@ export interface RefusedAttemptState {
   clientRequestId: string | null;
   /** The verdicts that refused the input, with their screening detail. */
   verdicts: RecordedGuardrailVerdict[];
+  /**
+   * The Event sequences of the `guardrail_verdict` Events this refusal groups, so
+   * the client can render one notice per refused attempt instead of a stacked
+   * notice per verdict.
+   */
+  verdictSeqs: number[];
 }
 
 /** The examinee's declared deliverable for a Conversation Session. */

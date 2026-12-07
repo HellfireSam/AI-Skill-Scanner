@@ -2813,6 +2813,20 @@
     text-align: right;
     margin-top: 6px;
   }
+  /* A guardrail-refused Turn input (#113): the message stays where it was written,
+     visibly flagged, with its one violation notice beneath it. */
+  .msg-refused .bubble {
+    background: var(--error-wash);
+    border-left: 2px solid var(--error);
+    color: var(--error-text);
+  }
+  .msg-refused .meta .status {
+    font-size: 11px;
+  }
+  .msg-refused .system {
+    margin-top: 8px;
+    text-align: left;
+  }
   .msg-avatar {
     width: 28px;
     height: 28px;

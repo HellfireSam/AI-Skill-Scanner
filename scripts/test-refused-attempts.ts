@@ -84,7 +84,7 @@ const SCREENING_REFUSAL = {
 
 function testPayloadContract(): void {
   console.log("The turn_refused payload round-trips");
-  const payload = refusedAttemptPayload(SCREENING_REFUSAL);
+  const payload = refusedAttemptPayload({ ...SCREENING_REFUSAL, verdictSeqs: [2, 3] });
   const decoded = decodeRefusedAttemptEvent(event(7, "turn_refused", payload));
   assert(decoded !== null, "a turn_refused Event decodes");
   equal(decoded?.seq, 7, "the refused attempt carries its Event position");
@@ -96,6 +96,7 @@ function testPayloadContract(): void {
   equal(decoded?.verdicts[0]?.categories, ["prompt_injection", "jailbreak"], "the category labels are carried");
   equal(decoded?.verdicts[0]?.confidence, 0.96, "the confidence is carried");
   equal(decoded?.verdicts[0]?.unavailable, undefined, "a detection is not marked unavailable");
+  equal(decoded?.verdictSeqs, [2, 3], "the refused attempt keeps the verdict Event anchors it groups");
 
   const outage = decodeRefusedAttemptEvent(
     event(9, "turn_refused", {

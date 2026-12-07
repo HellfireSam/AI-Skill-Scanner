@@ -12,6 +12,7 @@
 
 import type { QuestionCapabilities, TokenUsage } from "./types";
 import type {
+  RefusedAttemptState,
   SessionArtifactState,
   SessionEvent,
   SessionState,
@@ -20,6 +21,7 @@ import type {
   TurnInputEvidence,
 } from "./engine/types";
 import { parseSkillInvocations, parseTurnInputs } from "./engine/turn-evidence";
+import { decodeRefusedAttemptEvent } from "./engine/refused-attempts";
 import type { RecordedSkillInvocation } from "./skills/types";
 
 /** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
@@ -140,6 +142,8 @@ export interface ConversationTranscriptState {
   /** The Session token budget snapshotted at start. */
   tokenBudget: number | null;
   turns: Record<number, ConversationTurnView>;
+  /** Guardrail-refused Turn inputs, retained evidence that never became Turns (#113). */
+  refusedAttempts: RefusedAttemptState[];
   activePathTurnIds: number[];
   lastEventSeq: number;
   pending: PendingTurn | null;
@@ -180,6 +184,7 @@ export const initialTranscriptState: ConversationTranscriptState = {
   startedAt: null,
   tokenBudget: null,
   turns: {},
+  refusedAttempts: [],
   activePathTurnIds: [],
   lastEventSeq: 0,
   pending: null,
@@ -245,6 +250,16 @@ function turnsFromSession(
     turns[turn.id] = fromSessionTurn(turn, promptSeq, agentSeq);
   }
   return turns;
+}
+
+/** Union refused attempts by Event position, keeping Event order (#113). */
+function mergeRefusedAttempts(
+  current: readonly RefusedAttemptState[],
+  incoming: readonly RefusedAttemptState[],
+): RefusedAttemptState[] {
+  const bySeq = new Map<number, RefusedAttemptState>();
+  for (const attempt of [...current, ...incoming]) bySeq.set(attempt.seq, attempt);
+  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
 function turnFromEventPayload(payload: Record<string, unknown>, anchor: number): ConversationTurnView | null {
@@ -432,6 +447,13 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
         }),
       };
     }
+    case "turn_refused": {
+      // The live refusal is retained evidence: it never becomes a Turn, and the
+      // blocked verdicts that produced it are grouped onto this one item.
+      const refused = decodeRefusedAttemptEvent(event);
+      if (!refused) return next;
+      return { ...next, refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, [refused]) };
+    }
     case "guardrail_verdict": {
       const outcome = event.payload.outcome;
       if (outcome !== "warn" && outcome !== "block") return next;
@@ -617,6 +639,7 @@ export function reduceTranscript(
         startedAt: session.startedAt,
         tokenBudget: session.tokenBudget,
         turns,
+        refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
         activePathTurnIds: session.activePathTurnIds,
         lastEventSeq: Math.max(state.lastEventSeq, session.lastEventSeq),
         submission: {
@@ -658,6 +681,7 @@ export function reduceTranscript(
         startedAt: session.startedAt,
         tokenBudget: session.tokenBudget,
         turns,
+        refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
         activePathTurnIds: session.activePathTurnIds,
         submission: {
           text: session.submission?.text ?? state.submission.text,
@@ -677,9 +701,14 @@ export function reduceTranscript(
         pending: null,
         streaming: false,
         streamingTurnId: null,
-        // Anchor the failure at the point it happened, not unconditionally at the
-        // end: a failure raised by one prompt must stay under it (#111).
-        error: { code: action.code ?? null, message: action.message, seq: state.lastEventSeq },
+        // A guardrail refusal is represented by its recorded refused attempt and
+        // its one violation notice; a generic "That Turn was not recorded" notice
+        // would duplicate it (#113). Other failures keep that notice, anchored at
+        // the point they happened rather than at the end (#111).
+        error:
+          action.code === "GUARDRAIL_BLOCKED"
+            ? null
+            : { code: action.code ?? null, message: action.message, seq: state.lastEventSeq },
       };
     case "connection":
       return { ...state, connection: action.connection };

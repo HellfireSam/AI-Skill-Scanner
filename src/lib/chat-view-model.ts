@@ -13,6 +13,8 @@
 
 import { activeTranscript, displacedTurnCount } from "./conversation-transcript";
 import type { ConversationTranscriptState, ConversationTurnView } from "./conversation-transcript";
+import { guardrailNoticeTitle, refusedAttemptNotice, type GuardrailNoticeCopy } from "./guardrail-notices";
+import type { RefusedAttemptState } from "./engine/types";
 import type { ExamineeMaterialItem } from "./examinee-view";
 import type { TurnInputEvidence } from "./engine/types";
 
@@ -103,7 +105,22 @@ export interface ChatAgentItem {
   streaming: boolean;
 }
 
-export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem;
+/**
+ * A guardrail-refused Turn input: the examinee's message, verbatim, visibly flagged
+ * as not counted toward the Attempt, plus the one violation notice that names the
+ * real reason. It has no Turn number and no edit/regenerate action, and is never
+ * part of the Active Path (#113).
+ */
+export interface ChatRefusedItem {
+  kind: "refused";
+  key: string;
+  /** The `turn_refused` Event sequence: the position it happened at. */
+  seq: number;
+  input: string;
+  notice: GuardrailNoticeCopy;
+}
+
+export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem | ChatRefusedItem;
 
 /** Everything the projection needs that is not Session state. */
 export interface ChatRenderContext {
@@ -211,11 +228,6 @@ function tokensTotal(turn: ConversationTurnView): number | null {
   return turn.tokens && typeof turn.tokens.total === "number" ? turn.tokens.total : null;
 }
 
-function guardrailTitle(rule: string, outcome: "warn" | "block"): string {
-  if (rule === "egress_relevance") return "Source notice";
-  return outcome === "block" ? "Limit reached" : "Budget warning";
-}
-
 function terminalItem(
   state: ConversationTranscriptState,
   context: ChatRenderContext,
@@ -307,13 +319,29 @@ export function projectChat(
     });
   }
 
+  // A refused attempt groups the verdict Events that refused it into its one
+  // notice; those verdicts must not also render as stacked system messages.
+  const groupedVerdictSeqs = new Set(state.refusedAttempts.flatMap((attempt) => attempt.verdictSeqs));
   for (const notice of state.notices) {
+    if (groupedVerdictSeqs.has(notice.seq)) continue;
     push(notice.seq, {
       kind: "system",
       key: `system:notice:${notice.seq}`,
       tone: notice.outcome === "block" ? "error" : "warn",
-      title: guardrailTitle(notice.rule, notice.outcome),
+      title: guardrailNoticeTitle(notice.rule, notice.outcome),
       text: notice.reason,
+    });
+  }
+
+  // Refused inputs keep their Event position, so a flagged prompt stays where it
+  // was written instead of vanishing or moving under a later prompt (#113).
+  for (const attempt of state.refusedAttempts) {
+    push(attempt.seq, {
+      kind: "refused",
+      key: `refused:${attempt.seq}`,
+      seq: attempt.seq,
+      input: attempt.input,
+      notice: refusedAttemptNotice(attempt),
     });
   }
 

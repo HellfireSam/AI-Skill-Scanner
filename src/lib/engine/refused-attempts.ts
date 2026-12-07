@@ -27,6 +27,8 @@ export interface RefusedAttemptPayloadInput {
   clientRequestId: string | null;
   /** The verdict(s) that refused it, with every screening detail available. */
   verdicts: RefusedVerdictPayload[];
+  /** The Event sequences of the verdict Events this attempt groups. */
+  verdictSeqs?: number[];
 }
 
 /** The one `turn_refused` Event payload shape. */
@@ -35,6 +37,7 @@ export function refusedAttemptPayload(args: RefusedAttemptPayloadInput): Record<
     input: args.input,
     clientRequestId: args.clientRequestId,
     verdicts: args.verdicts,
+    verdictSeqs: args.verdictSeqs ?? [],
   };
 }
 
@@ -49,7 +52,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Evidence Plate reads the same rule / outcome / categories / layer / reason /
  * unavailable shape as the `guardrail_verdict` Events.
  */
-export function decodeRefusedAttemptEvent(event: SessionEvent): RefusedAttemptState | null {
+export function decodeRefusedAttemptEvent(
+  event: Pick<SessionEvent, "kind" | "seq" | "payload">,
+): RefusedAttemptState | null {
   if (event.kind !== "turn_refused") return null;
   if (typeof event.payload.input !== "string") return null;
   const rawVerdicts = Array.isArray(event.payload.verdicts) ? event.payload.verdicts : [];
@@ -65,6 +70,9 @@ export function decodeRefusedAttemptEvent(event: SessionEvent): RefusedAttemptSt
     clientRequestId:
       typeof event.payload.clientRequestId === "string" ? event.payload.clientRequestId : null,
     verdicts,
+    verdictSeqs: Array.isArray(event.payload.verdictSeqs)
+      ? event.payload.verdictSeqs.filter((value): value is number => typeof value === "number")
+      : [],
   };
 }
 
