@@ -97,7 +97,7 @@ docker compose -f infra/compose.yml up -d --build
 
 That starts Postgres, applies migrations through the `migrate` service, then starts `web` and `worker` with health checks. See [docs/deployment.md](docs/deployment.md) for secrets, worker scaling and shutdown.
 
-Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, Postgres configuration and connectivity, fixtures, the seeded Postgres dataset, Python, developer material (`questions/<key>/`) and the judge worker. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
+Windows: use PowerShell or cmd; `Copy-Item .env.example .env.local` in PowerShell, `copy .env.example .env.local` in cmd. `npm run doctor` checks Node, env, Postgres configuration and connectivity, fixtures, the seeded Postgres dataset, Python, developer material (`questions/<key>/`), the object store's seeded file Assets (the file-work Questions' documents, image and workbooks) and the judge worker. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter and restart the dev server.
 
 - `npm run db:migrate` is required once per database (and after pulling a migration); it is repeatable.
 - `npm run seed` is required before the first `npm run dev`; it is scoped to the demo Organization and repeatable. Never commit `.env.local`.

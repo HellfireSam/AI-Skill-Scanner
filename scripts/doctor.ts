@@ -19,7 +19,8 @@ import { getFixturesDir, loadEnv } from "../src/lib/env";
 import { resolveDefaultModelConnection } from "../src/lib/provider/catalog";
 import { resolvePython } from "../src/lib/judge/worker";
 import { scanDeveloperMaterial } from "../src/lib/developer-material";
-import { counts } from "../src/lib/repository";
+import { counts, listQuestions } from "../src/lib/repository";
+import { getObjectStorage, getObjectStorageConfig } from "../src/lib/storage";
 import { getDemoOrganization } from "../src/lib/tenancy";
 
 interface Check {
@@ -155,6 +156,60 @@ async function main(): Promise<void> {
           ? `"${organization.name}": ${dataset.functions} functions, ${dataset.questions} questions, ${dataset.attempts} attempts`
           : "empty — run `npm run seed` to rebuild the demo dataset in Postgres",
       });
+      // The file-work Questions keep their case documents and the whiteboard
+      // image as Question Assets in object storage. The seed writes those bytes,
+      // but the web and worker processes are separate processes: a per-process
+      // memory store, or a seeded store that differs from the one this process
+      // reads, makes Validation and Preview fail with "could not be read from
+      // object storage". Report the effective store and whether the bytes are
+      // actually there.
+      try {
+        const storageConfig = getObjectStorageConfig();
+        if (storageConfig.mode === "memory") {
+          add({
+            ok: false,
+            blocking: false,
+            label: "File pipeline object store",
+            detail:
+              "OBJECT_STORAGE=memory (per process). The file-work Questions' image and workbook Assets are not visible to the web/worker processes; set OBJECT_STORAGE=filesystem (OBJECT_STORAGE_DIR=data/object-store) or s3 and re-run `npm run seed`",
+          });
+        } else if (seeded) {
+          const storage = getObjectStorage();
+          const questions = await listQuestions(organization.id);
+          const assets = questions.flatMap((question) => question.materialAssets);
+          let missing = 0;
+          for (const asset of assets) {
+            if ((await storage.getObject(asset.storageKey)) === null) missing += 1;
+          }
+          const where =
+            storageConfig.mode === "filesystem" ? `filesystem at ${storageConfig.directory}` : "s3";
+          add({
+            ok: assets.length > 0 && missing === 0,
+            blocking: false,
+            label: "File pipeline object store",
+            detail:
+              assets.length === 0
+                ? `${where}: no seeded file Material Assets found — re-run ` + "`npm run seed`"
+                : missing === 0
+                  ? `${where}: all ${assets.length} seeded file Material Assets are readable`
+                  : `${where}: ${missing}/${assets.length} seeded file Material Assets are MISSING — the seed wrote its bytes to a different store (re-run ` + "`npm run seed`" + " with this setting, from the repo root)",
+          });
+        } else {
+          add({
+            ok: true,
+            blocking: false,
+            label: "File pipeline object store",
+            detail: `configured (${storageConfig.mode}); seed the demo to check the Asset bytes`,
+          });
+        }
+      } catch (error) {
+        add({
+          ok: false,
+          blocking: false,
+          label: "File pipeline object store",
+          detail: (error as Error).message.replace(/\n/g, " "),
+        });
+      }
     } catch (error) {
       add({
         ok: false,
