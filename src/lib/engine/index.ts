@@ -114,10 +114,11 @@ import {
   guardrailChainFor,
   outputCapVerdict,
   runGuardrailChain,
+  sessionTokenOverflowVerdict,
   sessionTokenWarning,
-  turnTokenCapVerdict,
   type GuardrailVerdict,
 } from "./guardrails";
+import { sessionTokenUsage } from "../session-limits";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import {
   decodeRefusedAttemptEvent,
@@ -594,12 +595,12 @@ async function insertRecordedArtifact(
 
 /**
  * Per-Session interaction rules snapshotted at start (ADR-0020): the capabilities
- * and effective Turn cap in force when the Session opened. Like the rubric
- * snapshot, a later config change does not retroactively alter an in-flight Session.
+ * in force when the Session opened. Like the rubric snapshot, a later config
+ * change does not retroactively alter an in-flight Session. There is no Turn cap
+ * (ADR-0043): the Session token limit lives on the Session row itself.
  */
 interface SessionInteractionRules {
   capabilities: QuestionRecord["capabilities"];
-  maxTurns: number;
   /** The Skills deployment flag in force when the Session started (ADR-0035). */
   skillExecutionEnabled: boolean;
   /** Governed network egress enablement and credential presence at start (ADR-0037). */
@@ -611,11 +612,11 @@ interface SessionInteractionRules {
 }
 
 function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules {
-  // Fail closed: a Session with an unreadable snapshot gets no optional interaction
-  // features and a single Turn, rather than an unbounded cap from missing data.
+  // Fail closed: a Session with an unreadable snapshot gets no optional
+  // interaction features. There is no Turn cap to fall back to (ADR-0043); the
+  // Session token limit is snapshotted on the Session row, not in this snapshot.
   const fallback: SessionInteractionRules = {
     capabilities: DEFAULT_CAPABILITIES,
-    maxTurns: 1,
     skillExecutionEnabled: false,
     networkEgress: { enabled: false, credentialConfigured: false },
     screening: { ...DEFAULT_SCREENING_POLICY },
@@ -625,6 +626,11 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
   try {
     const parsed = JSON.parse(session.rubricSnapshot) as {
       capabilities?: QuestionRecord["capabilities"];
+      /**
+       * Retired (ADR-0043): a legacy Session snapshot may still carry `maxTurns`.
+       * It is read and ignored so old Sessions keep loading; no Turn cap is
+       * enforced, only the Session token limit.
+       */
       maxTurns?: number | null;
       skillExecutionEnabled?: boolean;
       networkEgress?: { enabled?: unknown; credentialConfigured?: unknown } | null;
@@ -633,7 +639,6 @@ function interactionRulesFor(session: SessionSnapshot): SessionInteractionRules 
     };
     return {
       capabilities: parsed.capabilities ?? fallback.capabilities,
-      maxTurns: typeof parsed.maxTurns === "number" ? parsed.maxTurns : fallback.maxTurns,
       skillExecutionEnabled: parsed.skillExecutionEnabled === true,
       networkEgress: {
         enabled: parsed.networkEgress?.enabled === true,
@@ -684,11 +689,14 @@ function artifactStorageKey(organizationId: number, contentHash: string): string
   return `org/${organizationId}/artifacts/${contentHash}`;
 }
 
-/** Conversation caps its Session on the Harness Profile; Open-Ended uses the manifest budget. */
+/**
+ * The Session token limit snapshotted at start: the Harness Profile's one token
+ * number for every Question Type that has a harness (ADR-0043). It caps the whole
+ * Session and is also the Token Efficiency scoring budget.
+ */
 function tokenBudgetFor(question: QuestionRecord, material: DeveloperMaterial | null): number | null {
   if (!material) return null;
-  if (question.type === "conversation") return material.harness.limits.maxSessionTokens;
-  return material.manifest.tokenBudget;
+  return material.harness.limits.maxSessionTokens;
 }
 
 /** Records an abandoned Session: no Attempt, terminal Event, ended timestamp. */
@@ -761,7 +769,7 @@ function budgetsForSession(
     throw new SessionEngineError("NOT_READY", "The Session has no Open-Ended scoring budgets.");
   }
   return {
-    tokenBudget: material.manifest.tokenBudget,
+    tokenBudget: material.harness.limits.maxSessionTokens,
     executionBudgetMs: material.manifest.executionBudgetMs,
   };
 }
@@ -800,6 +808,9 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
   const activePath = activePathTurns(turnSnapshots);
   const sessionSnapshot = sessionRowToSnapshot(row.session);
   const rules = interactionRulesFor(sessionSnapshot);
+  // The one token seam: the same limit the guardrail enforces and Token Efficiency
+  // scores against, with the usage the examinee surface renders (ADR-0043).
+  const tokenUsage = sessionTokenUsage(totalSessionTokens(turnSnapshots).total, row.session.tokenBudget);
   return {
     id: row.session.id,
     organizationId: row.session.organizationId,
@@ -858,8 +869,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     ),
     activePathTurnIds: activePath.map((turn) => turn.id),
     activeTurnId: activePath.at(-1)?.id ?? null,
-    maxTurns: rules.maxTurns,
-    tokenBudget: row.session.tokenBudget,
+    tokenUsage,
     submission: sessionSnapshot.submission,
     artifacts: artifactRows.map((artifact) => ({
       id: artifact.id,
@@ -967,7 +977,6 @@ export async function startSession(
       modelId: start.modelId,
     },
     {
-      maxTurns: strategy.maxTurns({ question, material }),
       skillExecutionEnabled: isSkillExecutionEnabled(),
       networkEgress: {
         enabled: egressState.enabled,
@@ -1094,7 +1103,6 @@ export async function submitTurn(
   const material = materialFor(question);
   const session = sessionRowToSnapshot(sessionRow.session);
   const rules = interactionRulesFor(session);
-  const maxTurns = rules.maxTurns;
 
   const turns = (await listTurns(db, organizationId, sessionId)).map(turnRowToSnapshot);
   const clientRequestId = rawInput.clientRequestId ?? null;
@@ -1185,7 +1193,6 @@ export async function submitTurn(
     session,
     turns,
     input,
-    maxTurns,
   });
   const preflightBlocking = firstBlockingVerdict(preflightVerdicts);
   if (preflightBlocking) {
@@ -1741,15 +1748,16 @@ export async function submitTurn(
   const agentOutputVerdict =
     question.type === "conversation" && runs[0] ? agentOutputAdvisory(runs[0].agentOutput) : null;
 
-  // Post-call Conversation caps: an oversized reply or over-budget Turn is
-  // discarded and the block is recorded, so it can never enter the transcript.
-  let postCallBlock: GuardrailVerdict | null = null;
-  if (question.type === "conversation" && material && runs[0]) {
-    const outputVerdict = outputCapVerdict(material.harness.limits.maxOutputChars, runs[0].agentOutput);
-    const tokenVerdict = turnTokenCapVerdict(material.harness.limits.maxTokensPerTurn, runs[0].tokens);
-    const blockingVerdict = [outputVerdict, tokenVerdict].find((verdict) => verdict.outcome === "block") ?? null;
-    if (blockingVerdict) postCallBlock = blockingVerdict;
-  }
+  // Post-call Conversation caps: an oversized reply is discarded and the block is
+  // recorded, so it can never enter the transcript. The Session token limit is
+  // checked against the committed Turn rows below (concurrency), and a Turn that
+  // would carry the Session past the limit is refused while the spend it made is
+  // recorded (ADR-0043). There is no per-Turn token cap.
+  const outputCapBlock =
+    question.type === "conversation" && material && runs[0]
+      ? outputCapVerdict(material.harness.limits.maxOutputChars, runs[0].agentOutput)
+      : null;
+  const turnTokensSpent = turnUsage.tokensTotal;
 
   const blocked: { verdict: GuardrailVerdict | null } = { verdict: null };
   const interrupted = { recorded: false };
@@ -1815,9 +1823,18 @@ export async function submitTurn(
         session: currentSession,
         turns: currentTurns,
         input,
-        maxTurns,
       });
-      if (postCallBlock) verdicts.push(postCallBlock);
+      if (outputCapBlock?.outcome === "block") verdicts.push(outputCapBlock);
+      // The one Session token limit applies to the whole Session, so a model call
+      // that would carry it past the limit is refused; its usage is still
+      // recorded below so cost never vanishes (ADR-0043).
+      if (question.type === "conversation" && currentSession.tokenBudget !== null && currentSession.tokenBudget > 0) {
+        const usedBefore = totalSessionTokens(currentTurns).total;
+        const usedAfter = usedBefore + turnTokensSpent;
+        if (usedAfter > currentSession.tokenBudget) {
+          verdicts.push(sessionTokenOverflowVerdict(currentSession.tokenBudget, usedAfter));
+        }
+      }
       const verdictEvents = verdicts.map((verdict) => ({
         kind: "guardrail_verdict" as const,
         payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
@@ -1852,9 +1869,12 @@ export async function submitTurn(
         // because no Turn row exists for a blocked Turn.
         const postCallEvidence = egressGuard?.callEvidence() ?? [];
         const postCallUsage = egressUsageRows(postCallEvidence, egressPriceMicroUsdPerCall, egressCostCurrency);
+        // The refused Turn's own model spend (and any screening/egress spend) is
+        // recorded against the Session: a blocked Turn must not erase real cost
+        // (ADR-0043).
         await insertUsageRecords(
           tx,
-          [...screeningUsage, ...postCallUsage].map((entry) => ({
+          [...agentUsage, ...screeningUsage, ...postCallUsage].map((entry) => ({
             organizationId,
             sessionId,
             questionId: question.id,
@@ -2730,7 +2750,7 @@ export async function recordTurnInput(
     );
   }
 
-  // The per-Turn cap is checked before scanning, extracting or storing, so a
+  // The per-Turn file cap is checked before scanning, extracting or storing, so a
   // refused upload records nothing (and leaves no orphan object bytes). A pending
   // input is already evidence even before it is sent with a Turn, so it counts.
   const bytes = Uint8Array.from(input.bytes);

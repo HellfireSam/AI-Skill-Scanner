@@ -15,13 +15,13 @@ import {
   CONVERSATION_STREAM_EVENT_KINDS,
   activeTranscript,
   initialTranscriptState,
-  recordedTurnCount,
   reduceTranscript,
   type PendingTurnMode,
   type TranscriptEvent,
 } from "@/lib/conversation-transcript";
 import type { SessionEvent, SessionState } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
+import { sessionTokenUsage } from "@/lib/session-limits";
 
 interface ClientConversationQuestion {
   key: string;
@@ -140,8 +140,10 @@ export function ConversationRunner({
   const branching = state.capabilities.branching;
   const filesIn = state.capabilities.filesIn;
   const imagesIn = state.capabilities.imagesIn;
-  const recordedTurns = recordedTurnCount(state);
   const hasTurns = state.activePathTurnIds.length > 0;
+  // The header's used/limit state derives from the same pure seam the engine
+  // enforces with (ADR-0043), so the two can never disagree.
+  const tokenUsage = sessionTokenUsage(state.tokensUsed, state.tokenLimit);
 
   // A pending Turn input is recorded evidence before it is sent, so a reload must
   // show it again instead of losing it: hydrate the composer from the Session read
@@ -542,14 +544,11 @@ export function ConversationRunner({
         title={question.title}
         harnessVersion={state.harnessVersion}
         modelId={state.modelId}
-        configHash={state.configHash}
         startedAt={state.startedAt}
-        tokenBudget={state.tokenBudget}
+        tokenUsage={tokenUsage}
         preview={preview}
         status={state.status}
         remainingSeconds={remainingSeconds}
-        recordedTurns={recordedTurns}
-        maxTurns={state.maxTurns}
         backHref={backHref}
         backLabel={backLabel}
         exitHref={exitHref ?? backHref}

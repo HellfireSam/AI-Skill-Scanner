@@ -2,7 +2,6 @@
   "key": "operations-harbor-supplier-replan",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 16000,
   "executionBudgetMs": 45000,
   "agent": {
     "name": "Harbor Foods supplier disruption: constrained 10-day recover",

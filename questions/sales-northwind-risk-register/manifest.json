@@ -7,7 +7,6 @@
     "evidence_gaps",
     "malformed_lines"
   ],
-  "tokenBudget": 2500,
   "executionBudgetMs": 25000,
   "agent": {
     "name": "Account Risk Analyst",

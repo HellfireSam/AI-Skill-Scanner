@@ -11,6 +11,7 @@
 
 import { AgentRunError } from "../../harness";
 import type { ConversationMessage } from "../../provider/types";
+import { totalSessionTokens } from "../conversation";
 import { SessionEngineError } from "../types";
 import { turnUserMessageContent } from "../turn-inputs";
 import type { QuestionStrategy } from "./types";
@@ -35,9 +36,6 @@ export function conversationMessages(
 
 export const conversationStrategy: QuestionStrategy = {
   type: "conversation",
-  maxTurns({ material }) {
-    return material?.harness.limits.maxTurns ?? 1;
-  },
   async start({ material }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
@@ -86,6 +84,11 @@ export const conversationStrategy: QuestionStrategy = {
         material,
         messages: conversationMessages(activePath, turnUserMessageContent(text, turnInputs ?? null)),
         turnIndex: turns.length,
+        // The one Session token limit and what the Session has really spent: the
+        // harness derives its internal provider cap from the remaining budget
+        // (ADR-0043), so a Turn can never promise more than the Session has left.
+        sessionTokenLimit: material.harness.limits.maxSessionTokens,
+        sessionTokensUsed: totalSessionTokens(turns).total,
         ...(tools && tools.length > 0 ? { tools } : {}),
         ...(executeTool ? { executeTool } : {}),
         ...(maxSteps !== undefined ? { maxSteps } : {}),

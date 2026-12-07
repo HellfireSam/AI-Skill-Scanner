@@ -426,7 +426,6 @@ export interface QuestionManifest {
   key: string;
   version: number;
   supportedFields: string[];
-  tokenBudget: number;
   executionBudgetMs: number;
   agent: { name: string; description: string };
   testCases: DeveloperTestCase[];
@@ -474,13 +473,20 @@ export interface HarnessModel {
   id: string;
   temperature: number;
   topP?: number;
-  maxTokens: number;
+  /**
+   * The provider completion cap is an internal detail derived from the Session
+   * token limit (ADR-0043); it is never authored on the Harness model.
+   */
   reasoningEffort?: string;
 }
 
 export interface HarnessLimits {
-  maxTurns: number;
-  maxTokensPerTurn: number;
+  /**
+   * The one authored token number (ADR-0043): it caps the whole Session — every
+   * Turn and every model call, hidden reasoning included — and is also the Token
+   * Efficiency scoring budget. There is no separate Turn, per-Turn or scoring
+   * token budget.
+   */
   maxSessionTokens: number;
   maxFileBytes: number;
   maxSteps: number;
@@ -498,7 +504,6 @@ export interface HarnessLimits {
 
 /** Defaults used when a Harness Profile omits an optional limit. */
 export const HARNESS_LIMIT_DEFAULTS = {
-  maxTurns: 20,
   maxSessionTokens: 100000,
   maxFileBytes: 10 * 1024 * 1024,
   maxSteps: 8,
@@ -560,9 +565,12 @@ export interface AgentIdentity {
   description: string;
 }
 
-/** Budgets the question's execution and scoring are measured against. */
+/**
+ * Budgets the question's execution is measured against. The Token Efficiency
+ * budget is the Harness Profile's single Session token limit (ADR-0043), so no
+ * separate token number is authored here.
+ */
 export interface QuestionBudgets {
-  tokenBudget: number;
   executionBudgetMs: number;
 }
 

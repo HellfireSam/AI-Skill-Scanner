@@ -30,6 +30,9 @@ export interface AgentRunnerArgs {
   testCase: DeveloperTestCase;
   /** Zero-based Repeat Count run index. */
   run: number;
+  /** The Session's one token limit and what it has spent so far (ADR-0043). */
+  sessionTokenLimit: number;
+  sessionTokensUsed: number;
 }
 
 export type AgentRunner = (args: AgentRunnerArgs) => Promise<AgentRunResult>;
@@ -44,6 +47,13 @@ export interface ConversationAgentRunnerArgs {
   messages: ConversationMessage[];
   /** Zero-based Turn index within the Session (including displaced Turns). */
   turnIndex: number;
+  /**
+   * The Session's one token limit and what it has really spent so far (ADR-0043).
+   * The harness derives its internal provider completion cap from the remaining
+   * budget, so a record-only caller that omits them keeps the old allowance shape.
+   */
+  sessionTokenLimit?: number;
+  sessionTokensUsed?: number;
   /**
    * Injectable provider so the offline acceptance-fixture contract can drive the
    * production Conversation runner against recorded exchanges. Production leaves

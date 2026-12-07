@@ -4,7 +4,7 @@
 
 **Why it is a Conversation, not a summarisation.** The Agent's first workbook is built from a flawed AI commentary and reports a decomposition that *looks* complete: it states the right two endpoints (41.8% → 39.7%) and the right total (−2.1 points), but its driver values are wrong and its Bridge cannot reconcile. The examinee has to read the general-ledger workbook, notice the basis error and the missing revenue-base line, and commission the repair. None of that is visible before the Agent has produced its first draft.
 
-**Capabilities:** Files In, Files Out, Branching. **Time limit:** 30 minutes. **Session token budget:** 20,000.
+**Capabilities:** Files In, Files Out, Branching. **Time limit:** 30 minutes. **Session token limit:** 20,000.
 
 ---
 

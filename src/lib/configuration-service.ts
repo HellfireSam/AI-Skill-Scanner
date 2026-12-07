@@ -171,8 +171,9 @@ export function configurationFromDeveloperMaterial(
   return {
     harness: material.harness,
     agent: { ...material.manifest.agent },
+    // Token Efficiency is scored against the Harness Profile's one Session token
+    // limit (ADR-0043), so no separate token budget is stored here.
     budgets: {
-      tokenBudget: material.manifest.tokenBudget,
       executionBudgetMs: material.manifest.executionBudgetMs,
     },
     // The migration source predates the database document and the seeded

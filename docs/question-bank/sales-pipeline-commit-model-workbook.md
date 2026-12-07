@@ -4,7 +4,7 @@
 
 **Why it is a Conversation.** The pipeline export, not the brief, decides the number. The AI draft is a plausible spreadsheet that sums the whole pipeline, applies one weight everywhere and repeats an opportunity; its commit number (3,070.8k) is exactly what a fast reader would sign. The correct call (850.5k commit, 531.0k best case) requires the examinee to read the policy, dedupe the export, honour a legal hold, a discount cap and an unsigned-paper rule, and then confirm the arithmetic against the Agent's regenerated workbook.
 
-**Capabilities:** Files In, Files Out, Branching. **Time limit:** 25 minutes. **Token budget:** 18,000.
+**Capabilities:** Files In, Files Out, Branching. **Time limit:** 25 minutes. **Session token limit:** 18,000.
 
 ## Materials
 

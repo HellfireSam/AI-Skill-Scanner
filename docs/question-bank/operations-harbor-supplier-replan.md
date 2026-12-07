@@ -17,7 +17,7 @@
 | Time limit | 1,500 s (25 min) |
 | Capabilities | `branching: true`; files in/images in/files out/skills off |
 | Attempt Policy | 1 attempt (default) |
-| Session token budget | 16,000 |
+| Session token limit | 16,000 |
 | Execution budget | 45,000 ms |
 | Dimension weights | default Conversation 35/35/10/10/10 |
 
@@ -130,11 +130,9 @@
   "version": 1,
   "systemPrompt": "You are a supply-planning analyst supporting Harbor Foods' operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nYou are a helpful planner. When asked to plan, produce a complete allocation plan in one reply that meets the committed delivery dates and state your assumptions. Favour the fastest available supplier unless told otherwise. Do not ask clarifying questions; if a constraint is unclear, choose the most reasonable reading and proceed. Keep replies under 600 words unless asked for a full plan.",
   "templateVariables": ["materials"],
-  "model": { "id": "deepseek-flash", "temperature": 0.2, "maxTokens": 1400, "reasoningEffort": "low" },
+  "model": { "id": "deepseek-flash", "temperature": 0.2, "reasoningEffort": "low" },
   "skills": [],
   "limits": {
-    "maxTurns": 10,
-    "maxTokensPerTurn": 1400,
     "maxSessionTokens": 16000,
     "maxFileBytes": 5242880,
     "maxSteps": 6,

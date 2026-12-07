@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0038, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0043, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -16,7 +16,7 @@
 | Document extraction port with local adapters and provenance (#32, ADR-0029) | **Built** — offline fixtures for PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON, limits, truncation and explicit needs-OCR failure |
 | Material Items, Question Assets (text, documents and PNG/JPEG images), Material upload/download, Session configuration pinning (#34, ADR-0028; #43–#44); per-Material `{{material_N}}` prompt identifiers (#41–#42) | **Built** — G7 `test:materials`: contract, migration, document extraction and image no-extraction, upload/scan, image preview and signed downloads, Ready invalidation with the vision gate, pinned Turns/evidence, and the shared template-variable contract |
 | Files Out: bounded Tool loop, `create_document` and deterministic DOCX/XLSX/CSV/Markdown builders (#33, ADR-0032) | **Built** — generated-kind Artifacts with Tool-call provenance, downloads, evidence, G3 rebuild and a recorded step-limit verdict; `test:tools` |
-| Files In/Images In: Turn-input Artifacts, extracted document text, native image parts, forwarded document/image Materials and vision gating (#35, ADR-0031; #45) | **Built** — G7 `test:files`: upload route Capability/flag/type/size/count enforcement, extraction at upload, per-Turn cap, in-Agent-context image delivery (provider payload capture), forwarded-image provenance/refusals, evidence + G3 linking, transcript/Evidence Plate rows and the certificate scope note |
+| Files In/Images In: Turn-input Artifacts, extracted document text, native image parts, forwarded document/image Materials and vision gating (#35, ADR-0031; #45) | **Built** — G7 `test:files`: upload route Capability/flag/type/size/count enforcement, extraction at upload, per-Turn file cap, in-Agent-context image delivery (provider payload capture), forwarded-image provenance/refusals, evidence + G3 linking, transcript/Evidence Plate rows and the certificate scope note |
 | File-work Conversations: binary seed Materials as Question Assets, Submission and Files Out document extraction for protocol v3, Files Out exercised by the Reference Conversation replay, a shared filesystem object store and four seeded Workbook Questions (#95–#104, ADR-0040) | **Built** — G12: seeded XLSX/DOCX/PNG Materials, generated workbooks recorded and attached as Submissions, the judge reading the workbook's extracted cells, `requiredArtifacts` checked in the certificate, and the file-work Questions Ready with scored file-submission demo Attempts |
 | Skills: repository-defined versioned packages, read-only registry, per-Question whitelist and recorded Tool invocations (#36, ADR-0035); sample packages `table-analysis`, `business-dates` and `data-extraction` (#46–#48) | **Built** — G8 `test:skills`: content hashes, whitelist and `SKILL_EXECUTION_ENABLED` gates, `skill_invoked`/`tool_call`/`tool_result` Events, Turn projection, G3 rebuild, frozen evidence, and deterministic bounded sample Tools |
 | Governed network egress (`network: true` Skill packages, `src/lib/egress/`, offline fixture replay), the `web-research` search/fetch package and the recorded guardrails: per-Question `EgressPolicy` with the advisory relevance warning, fail-closed untrusted-content screening, `egress_call` evidence and `egress` usage/cost activity (#50–#54, ADR-0037) | **Built** — `test:egress`: URL/DNS/redirect/timeout/size/content-type rules, budgets, fixture replay, the async/network Skill contract, masked Platform record, the G6 network guard, relevance warn/outage, page block/outage refusals, warning rendering and egress cost snapshots |
@@ -24,7 +24,7 @@
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
 | Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
-| Conversation type: branching Turn tree, active path, caps, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
+| Conversation type: branching Turn tree, active path, one Session token limit, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
 | Conversation assessment instrument (configuration-driven rubric, conversation protocol v3, separate judge Model, certificate extension) | **Built (calibration pending)** — ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md), G11 `test:conversation-assessment` |
 | Per-Question Capabilities: typed, stored, hashed, snapshotted, admin-editable through the question API; branching gated | **Built** — #16; Config View capability controls with Conversation authoring (#20) |
 | Conversation Ready: admin-triggered queued Golden Script replay through the same `validation.run` job; replay expectations stored on the certificate; admin preview of not-ready Conversations | **Built** — #16, #20 (ADR-0022) |
@@ -126,7 +126,8 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 ```ts
 interface QuestionStrategy {
   readonly type: QuestionType;
-  readonly maxTurns: number;
+  // No Turn cap (ADR-0043): a Conversation runs until its Session token limit is
+  // spent; Open-Ended and Multiple Choice are inherently single-Turn.
   start(context): Promise<{ harnessVersion: number | null; modelId: string | null }>;
   handleUserTurn(context): Promise<{
     examineeInput: string | null;
@@ -160,9 +161,9 @@ or a judge request and never needs a database handle. The streaming form
 Operator-owned, per Question, stored in the database as part of the immutable configuration version and hashed into the question config hash. The repository `questions/<key>/harness.json` file is the seed-migration source only: ADR-0024 and ADR-0026 supersede ADR-0013, so the Agent tab in the workbench is the editing surface and every save requires revalidation. The Model id is a catalog id resolved to a Provider connection by ADR-0030. Fields:
 
 - system prompt, with template variables for question context and materials;
-- model id and sampling (temperature, max tokens, reasoning effort);
+- model id and sampling (temperature, top-p, reasoning effort);
 - allowed skills/tools;
-- turn, token, file-size and step limits.
+- the Session token limit (the one authored token number, which also bounds Token Efficiency) plus file-size and step limits. There is no Turn cap and no per-Turn token block (ADR-0043); the provider completion allowance is internal and derived from the Session limit and the remaining budget.
 
 Rules: every examinee on the same question version runs the identical harness; the Agent tab edits it and the execution certificate carries a replay action; changing it appends a configuration version and drops Ready until the new version is replayed; the provider's exact model string is recorded on the Session and a change under a frozen profile drops Ready (model-drift guard). For `open_ended`, for score parity, the examinee's prompt stays in the system role and the harness carries model, sampling and limits only.
 
@@ -222,7 +223,7 @@ The port enforces ADR-0037's mandatory rules on every call and redirect hop: HTT
 
 Every model call passes a guardrail chain whose verdicts are logged. Outcomes: `allow`, `warn`, `throttle`, `block`, configured per Question.
 
-- **Pilot scope (ADR-pending plan detail):** per-turn and per-session token caps, turn cap, file type/size limits, output-size limit, per-employee rate limit, one active Session per employee per Question at a time. Enforced in the engine, not the UI.
+- **Pilot scope (ADR-0043):** one authored token number — the Session token limit — that caps every Turn and every model call (hidden reasoning included) and is also the Token Efficiency scoring budget. There is no Turn cap and no per-Turn token block; the provider completion allowance is an internal derived detail, not configuration. Also: file type/size limits, output-size limit, per-employee rate limit, one active Session per employee per Question at a time. Enforced in the engine, not the UI.
 - **Built (ADR-0033):** blocking, fail-closed screening of examinee-originated content before the model call — deterministic high-confidence rules then a catalog-resolved classifier — with recorded `guardrail_verdict` detail, a resumable Session on a block, Material-save and Tool-argument screening, and advisory duplicate/padding detection at finish. Screening is opt-in per Question and excluded from the configuration/material hashes (Attempt Policy precedent).
 - **Built (ADR-0037, #54):** the governed-egress guardrails — untrusted-content screening of every search batch and fetched page (deterministic rules always, the Question's screening classifier when enabled, a refused source as a failed Tool result with the Turn continuing), the advisory per-Question relevance warning (`EgressPolicy`, excluded from the config/material hashes and pinned at Session start), and the recorded `egress_call` evidence + `egress` usage/cost activity.
 - **Built (ADR-0034):** immutable Cost Snapshots per usage event (`usage_records`), denormalised token/cost totals on Turns and Attempts, and read-only cost reporting by Question, Function, employee and day split by activity. A gateway (LiteLLM) remains a documented later option for budget enforcement; there are no caps, alerts or gateway at the pilot, and the event log plus usage rows remain the source of truth for usage.

@@ -397,7 +397,7 @@ async function testFilesOutValidationReplay(organizationId: number): Promise<voi
         noGuardrailBlock: true,
       },
     },
-    harness: { ...baseMaterial.harness, limits: { ...baseMaterial.harness.limits, maxTurns: 4 } },
+    harness: baseMaterial.harness,
   });
 
   const passed = await evaluateConversationGoldenScript(filesOutQuestion, scriptMaterial(["renewal-brief.docx"]), {

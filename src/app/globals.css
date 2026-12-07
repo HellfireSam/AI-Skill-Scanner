@@ -2447,6 +2447,12 @@
   .timer-urgent {
     color: var(--error);
   }
+  .token-warning {
+    color: var(--measure);
+  }
+  .token-exhausted {
+    color: var(--error);
+  }
   .session-actions {
     display: flex;
     align-items: center;

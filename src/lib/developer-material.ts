@@ -22,6 +22,7 @@ import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256, sha256Bytes } from "./hash";
 import { DEFAULT_SCREENING_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
+import { resolveSessionTokenLimit } from "./session-limits";
 import type {
   ConversationGoldenScript,
   ConversationGoldenTurn,
@@ -201,7 +202,17 @@ function resolveTestCase(raw: unknown, index: number, dir: string): DeveloperTes
   return { id, label, input, goldenAnswer: goldenAnswer ?? "" };
 }
 
-function parseManifest(key: string, dir: string): QuestionManifest {
+interface ParsedManifest {
+  manifest: QuestionManifest;
+  /**
+   * A pre-change `manifest.json` carried the separate scoring "Token budget".
+   * Once the Harness Profile authors the one Session token limit (ADR-0043) the
+   * field is retired; a legacy value is still the honest fallback for the limit.
+   */
+  legacyTokenBudget: number | undefined;
+}
+
+function parseManifest(key: string, dir: string): ParsedManifest {
   const manifestRaw = readText(path.join(dir, "manifest.json"), "manifest.json");
   let raw: RawManifest;
   try {
@@ -217,9 +228,10 @@ function parseManifest(key: string, dir: string): QuestionManifest {
   if (!Array.isArray(raw.supportedFields) || raw.supportedFields.some((field) => typeof field !== "string")) {
     throw new Error('"supportedFields" must be an array of field keys.');
   }
-  if (typeof raw.tokenBudget !== "number" || raw.tokenBudget <= 0) {
-    throw new Error('"tokenBudget" must be a positive number.');
-  }
+  const legacyTokenBudget =
+    typeof raw.tokenBudget === "number" && Number.isFinite(raw.tokenBudget) && raw.tokenBudget > 0
+      ? raw.tokenBudget
+      : undefined;
   const executionBudgetMs =
     typeof raw.executionBudgetMs === "number" && raw.executionBudgetMs > 0 ? raw.executionBudgetMs : 15000;
   const agent = raw.agent as { name?: unknown; description?: unknown } | undefined;
@@ -235,7 +247,6 @@ function parseManifest(key: string, dir: string): QuestionManifest {
     key,
     version: raw.version,
     supportedFields: raw.supportedFields as string[],
-    tokenBudget: raw.tokenBudget,
     executionBudgetMs,
     agent: { name: agentName, description: agentDescription },
     testCases,
@@ -243,7 +254,7 @@ function parseManifest(key: string, dir: string): QuestionManifest {
   if (typeof raw.goldenScript === "string") manifest.goldenScript = raw.goldenScript;
   const materials = parseManifestMaterials(raw.materials, dir);
   if (materials) manifest.materials = materials;
-  return manifest;
+  return { manifest, legacyTokenBudget };
 }
 
 function optionalNumber(value: unknown, label: string): number | undefined {
@@ -252,7 +263,7 @@ function optionalNumber(value: unknown, label: string): number | undefined {
   return value;
 }
 
-function parseHarness(dir: string): { harness: HarnessProfile; raw: string } {
+function parseHarness(dir: string, legacyTokenBudget?: number): { harness: HarnessProfile; raw: string } {
   const raw = readText(path.join(dir, "harness.json"), "harness.json");
   let parsed: RawHarness;
   try {
@@ -264,10 +275,11 @@ function parseHarness(dir: string): { harness: HarnessProfile; raw: string } {
   const modelRaw = parsed.model;
   if (!modelRaw || typeof modelRaw !== "object") throw new Error('harness: "model" must be an object.');
   const modelRecord = modelRaw as Record<string, unknown>;
+  // `model.maxTokens` is a retired authored field (ADR-0043): the provider
+  // completion cap is internal, so a legacy value parses and is ignored.
   const model: HarnessModel = {
     id: stringField(modelRecord.id, "harness.model.id"),
     temperature: optionalNumber(modelRecord.temperature, "model.temperature") ?? 0,
-    maxTokens: optionalNumber(modelRecord.maxTokens, "model.maxTokens") ?? 1200,
   };
   const topP = optionalNumber(modelRecord.topP, "model.topP");
   if (topP !== undefined) model.topP = topP;
@@ -285,9 +297,14 @@ function parseHarness(dir: string): { harness: HarnessProfile; raw: string } {
     return value;
   };
   const limits: HarnessLimits = {
-    maxTurns: limit("maxTurns", HARNESS_LIMIT_DEFAULTS.maxTurns),
-    maxTokensPerTurn: limit("maxTokensPerTurn", model.maxTokens),
-    maxSessionTokens: limit("maxSessionTokens", HARNESS_LIMIT_DEFAULTS.maxSessionTokens),
+    // Pre-change materials declared `maxTurns`/`maxTokensPerTurn` and (for
+    // Open-Ended) a separate manifest token budget; all are normalised into the
+    // one Session token limit, never into an accidental one-Turn or NaN cap.
+    maxSessionTokens: resolveSessionTokenLimit(
+      limitsRecord.maxSessionTokens,
+      legacyTokenBudget,
+      HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    ),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),
@@ -422,8 +439,8 @@ function parseGoldenScript(file: string): ConversationGoldenScript {
 }
 
 function parseMaterial(key: string, dir: string): DeveloperMaterial {
-  const manifest = parseManifest(key, dir);
-  const { harness, raw: harnessRaw } = parseHarness(dir);
+  const { manifest, legacyTokenBudget } = parseManifest(key, dir);
+  const { harness, raw: harnessRaw } = parseHarness(dir, legacyTokenBudget);
   const judgeFile = path.join(dir, "judge.py");
   const goldenScriptFile = manifest.goldenScript
     ? path.join(dir, manifest.goldenScript)

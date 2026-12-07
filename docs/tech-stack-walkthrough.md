@@ -730,12 +730,15 @@ The lifecycle is shared; the per-type behaviour is a **strategy**. The interface
 ```ts
 export interface QuestionStrategy {
   readonly type: QuestionType;
-  maxTurns(context): number;
   start(context): Promise<StrategyStartResult>;
   handleUserTurn(context): Promise<StrategyTurnResult>;
   finalize(context): Promise<StrategyOutcome>;
 }
 ```
+
+There is no `maxTurns`: a Conversation has no Turn cap (ADR-0043) — it runs until its Session
+token limit is spent — and Open-Ended Prompt and Multiple Choice are inherently single-Turn, a
+property of the type rather than an authored limit.
 
 Selection is a registry lookup, not an `if` in the engine
 (`src/lib/engine/strategies/index.ts:10-26`):
@@ -1143,9 +1146,11 @@ judge path and the fixture generator.
 ### 9.2 The Harness Profile
 
 For each Question Key, `questions/<key>/harness.json` defines the **agent's execution
-configuration**: system prompt template, model + sampling, allowed skills, and limits (turns,
-tokens per turn, session tokens, file bytes, steps, output chars). The TypeScript shape is
-`HarnessProfile` / `HarnessLimits` at `src/lib/types.ts:267-303`.
+configuration**: system prompt template, model + sampling, allowed skills, and limits (the one
+Session token limit, file bytes, steps, output chars). The Harness Profile authors exactly one
+token number — the Session token limit, which caps the whole Session, hidden reasoning included,
+and is also the Token Efficiency scoring budget; there is no Turn cap and no per-Turn token block
+(ADR-0043). The TypeScript shape is `HarnessProfile` / `HarnessLimits` at `src/lib/types.ts:267-303`.
 
 The harness is **operator-owned**: the workbench's Agent tab edits it in the database, and every
 save appends an immutable configuration version with an actor and requires a replay. ADR-0024
@@ -1165,15 +1170,21 @@ const systemPrompt = harness.systemPrompt === null
       materials: args.templateVariables?.materials ?? args.testCaseInput,
     });
 
+// ADR-0043: the provider completion cap is internal and derived from the one
+// Session token limit, never authored — the smaller of the internal allowance
+// (4,000) and the Session tokens that remain.
+const budgets = resolveCompletionBudgets(args.sessionTokenLimit ?? null, args.sessionTokensUsed ?? 0);
+
 const events = provider.stream({
   systemPrompt,
   messages: [...(args.history ?? []), { role: "user", content: args.testCaseInput }],
   model: harness.model.id,
   temperature: harness.model.temperature,
   topP: harness.model.topP,
-  // The lower of the two caps; a reasoning-only empty reply is retried once at
-  // the Turn budget (ADR-0038).
-  maxTokens: Math.min(harness.model.maxTokens, harness.limits.maxTokensPerTurn),
+  // Its first allowance; a reasoning-only empty reply is retried once at the
+  // bounded retry allowance (ADR-0038, preserved by ADR-0043).
+  maxTokens: budgets.initial,
+  reasoningEffort: harness.model.reasoningEffort,
 });
 ```
 
@@ -1185,11 +1196,15 @@ Three behaviours worth understanding:
 - **Conversation:** the harness system prompt is rendered with `{{questionContext}}` and
   `{{materials}}`; the active-path history is replayed as `user`/`assistant` messages
   (`conversationMessages`, `src/lib/engine/strategies/conversation.ts:15-30`).
-- **Reasoning budget (ADR-0038):** reasoning tokens count against the request's
-  `max_tokens`. When the lower of `Max output tokens` and `Tokens per Turn` is
-  model-bound and the provider returns no visible text with `finishReason: "length"`
-  and no completed Tool call, the seam retries once at the Turn budget; the failure
-  otherwise names both caps.
+- **Provider completion allowance (ADR-0043):** the request cap is internal and derived from
+  the one Session token limit, never authored: the smaller of the 4,000-token **provider
+  completion allowance** and the Session tokens that remain, so a call can never promise more
+  than the Session can pay for. Reasoning tokens count against `max_tokens`, so a
+  reasoning-only empty reply at the first allowance is retried once at the bounded retry
+  allowance (8,000, or the remaining Session budget if smaller); when the remaining budget
+  already bounded the first call there is no headroom and the run fails. The failure names the
+  internal allowance, the Session token limit and the two levers (reasoning effort, Session
+  limit).
 
 ---
 
@@ -1340,7 +1355,7 @@ change invalidates Ready (see §12).
 |---|---|---|---|
 | `output` | Output Scoring | all scored types | rubric fields judged on the agent output / answer key |
 | `prompt` | Prompt Scoring | Open-Ended | rubric fields about the examinee's prompt itself |
-| `token_efficiency` | Token Efficiency | Open-Ended | tokens used vs question token budget |
+| `token_efficiency` | Token Efficiency | Open-Ended | tokens used vs the Session token limit |
 | `time_spent` | Time Spent | MC + Open-Ended | examinee writing time vs time limit |
 | `execution_time` | Execution Time | Open-Ended | agent wall-clock vs execution budget |
 

@@ -3,12 +3,15 @@
  *
  * Every model call and Turn passes a pre-call chain whose verdicts are recorded
  * as `guardrail_verdict` events (architecture doc §14). The pilot scope is caps —
- * turn, token, output and file limits — enforced engine-side, not in the UI.
- * The post-call output cap and the file caps are checked by the engine at the
- * same seam (see `outputCapVerdict` and the upload pipeline).
+ * the one Session token limit, the output and file limits — enforced engine-side,
+ * not in the UI. There is no authored Turn cap or per-Turn token cap (ADR-0043):
+ * a Conversation runs until its Session token limit is spent. The post-call
+ * output cap and the file caps are checked by the engine at the same seam (see
+ * `outputCapVerdict` and the upload pipeline).
  */
 
 import type { QuestionRecord } from "../types";
+import { sessionTokenUsage } from "../session-limits";
 import { totalSessionTokens } from "./conversation";
 import type { GuardrailOutcome, SessionSnapshot, SubmitTurnInput, TurnSnapshot } from "./types";
 
@@ -25,7 +28,6 @@ export interface GuardrailContext {
   session: SessionSnapshot;
   turns: TurnSnapshot[];
   input: SubmitTurnInput;
-  maxTurns: number;
 }
 
 export interface GuardrailRule {
@@ -33,20 +35,27 @@ export interface GuardrailRule {
   check(context: GuardrailContext): GuardrailVerdict;
 }
 
+/**
+ * Open-Ended Prompt and Multiple Choice are inherently single-Turn Question
+ * Types; the cap is a property of the type, not an authored number. Conversation
+ * has no Turn cap at all: it runs until the Session token limit is spent
+ * (ADR-0043). The rule name and wording stay stable so stored evidence from the
+ * other Question Types keeps its frozen shape.
+ */
 export const turnCapGuardrail: GuardrailRule = {
   name: "turn_cap",
-  check: ({ turns, maxTurns }) => {
-    if (turns.length >= maxTurns) {
+  check: ({ turns }) => {
+    if (turns.length >= 1) {
       return {
         rule: "turn_cap",
         outcome: "block",
-        reason: `This Question accepts ${maxTurns} turn${maxTurns === 1 ? "" : "s"}; this Session already has ${turns.length}.`,
+        reason: `This Question accepts 1 turn; this Session already has ${turns.length}.`,
       };
     }
     return {
       rule: "turn_cap",
       outcome: "allow",
-      reason: `Turn ${turns.length + 1} of ${maxTurns} is within the cap.`,
+      reason: "Turn 1 of 1 is within the cap.",
     };
   },
 };
@@ -60,61 +69,76 @@ export const sessionActiveGuardrail: GuardrailRule = {
 };
 
 /**
- * Conversation session-token cap: blocks the next Turn once the Session has
- * consumed its Harness Profile budget, and warns from 80% so the examinee can
- * wrap up instead of hitting a wall. Counting includes displaced branches
- * because those model calls were really paid for.
+ * Conversation Session-token cap: blocks the next Turn once the Session has
+ * consumed its one token limit, and warns from 80% so the examinee can wrap up
+ * instead of hitting a wall. Counting includes displaced branches because those
+ * model calls were really paid for. It also blocks a Turn that would take the
+ * Session past the limit after its model call, so the spend is recorded but the
+ * cap is never silently exceeded.
  */
 export const sessionTokenCapGuardrail: GuardrailRule = {
   name: "session_token_cap",
   check: ({ question, session, turns }) => {
     if (question.type !== "conversation") {
-      return { rule: "session_token_cap", outcome: "allow", reason: "No Session token cap applies." };
+      return { rule: "session_token_cap", outcome: "allow", reason: "No Session token limit applies." };
     }
-    const budget = session.tokenBudget ?? 0;
-    if (budget <= 0) {
-      return { rule: "session_token_cap", outcome: "allow", reason: "No Session token budget configured." };
+    const limit = session.tokenBudget ?? 0;
+    if (limit <= 0) {
+      return { rule: "session_token_cap", outcome: "allow", reason: "No Session token limit configured." };
     }
     const used = totalSessionTokens(turns).total;
-    if (used >= budget) {
-      return {
-        rule: "session_token_cap",
-        outcome: "block",
-        reason: `This Conversation has reached its ${budget.toLocaleString()} token limit. Finish the Session and submit what you have.`,
-      };
-    }
-    const warning = sessionTokenWarning(used, budget);
+    if (used >= limit) return sessionTokenExhaustedVerdict(limit, used);
+    const warning = sessionTokenWarning(used, limit);
     if (warning) return warning;
     return {
       rule: "session_token_cap",
       outcome: "allow",
-      reason: `${used.toLocaleString()} of ${budget.toLocaleString()} tokens used.`,
+      reason: `${used.toLocaleString()} of ${limit.toLocaleString()} Session tokens used.`,
     };
   },
 };
 
-/**
- * The 80%-of-budget warning, shared by the pre-call chain and the post-Turn
- * check so the threshold and wording cannot diverge.
- */
-export function sessionTokenWarning(used: number, budget: number): GuardrailVerdict | null {
-  if (budget <= 0 || used < budget * 0.8 || used >= budget) return null;
+/** The 80%-of-limit warning, shared by the pre-call chain and the post-Turn check. */
+export function sessionTokenWarning(used: number, limit: number): GuardrailVerdict | null {
+  if (limit <= 0 || sessionTokenUsage(used, limit).status !== "warning") return null;
   return {
     rule: "session_token_cap",
     outcome: "warn",
-    reason: `This Conversation has used ${used.toLocaleString()} of its ${budget.toLocaleString()} token budget; wrap up soon.`,
+    reason: `This Conversation has used ${used.toLocaleString()} of its ${limit.toLocaleString()} Session token limit; wrap up soon.`,
+  };
+}
+
+/** The exhausted-limit block: the examinee is told to finish and submit what they have. */
+export function sessionTokenExhaustedVerdict(limit: number, used: number): GuardrailVerdict {
+  return {
+    rule: "session_token_cap",
+    outcome: "block",
+    reason: `This Conversation has reached its ${limit.toLocaleString()}-token Session limit (${used.toLocaleString()} used). Finish the Session and submit what you have.`,
   };
 }
 
 /**
- * The chain for a Question type. The session-token cap is Conversation-only, so
- * Multiple Choice and Open-Ended Prompt Sessions keep exactly the verdicts they
- * emitted before Conversation existed (their Event logs are part of the frozen
- * evidence contract).
+ * The post-call overflow block: the Turn's own model spend would carry the
+ * Session past its limit. The Turn is discarded and refused, but the spend it
+ * made is recorded so cost never vanishes from the usage report or evidence.
+ */
+export function sessionTokenOverflowVerdict(limit: number, usedAfter: number): GuardrailVerdict {
+  return {
+    rule: "session_token_cap",
+    outcome: "block",
+    reason: `This Turn would pass the Conversation's ${limit.toLocaleString()}-token Session limit (${usedAfter.toLocaleString()} used). Finish the Session and submit what you have.`,
+  };
+}
+
+/**
+ * The chain for a Question type. The Session-token cap is Conversation-only; the
+ * single-Turn types keep the frozen `turn_cap` verdicts they emitted before
+ * Conversation existed, and Conversation has no Turn cap at all (ADR-0043).
  */
 export function guardrailChainFor(question: QuestionRecord): GuardrailRule[] {
-  const base = [sessionActiveGuardrail, turnCapGuardrail];
-  return question.type === "conversation" ? [...base, sessionTokenCapGuardrail] : base;
+  return question.type === "conversation"
+    ? [sessionActiveGuardrail, sessionTokenCapGuardrail]
+    : [sessionActiveGuardrail, turnCapGuardrail];
 }
 
 export function runGuardrailChain(rules: GuardrailRule[], context: GuardrailContext): GuardrailVerdict[] {
@@ -123,22 +147,6 @@ export function runGuardrailChain(rules: GuardrailRule[], context: GuardrailCont
 
 export function firstBlockingVerdict(verdicts: GuardrailVerdict[]): GuardrailVerdict | null {
   return verdicts.find((verdict) => verdict.outcome === "block") ?? null;
-}
-
-/** Post-call per-Turn output-token cap (Conversation only). */
-export function turnTokenCapVerdict(maxTokensPerTurn: number, tokens: { output: number; total: number }): GuardrailVerdict {
-  if (tokens.output > maxTokensPerTurn) {
-    return {
-      rule: "token_per_turn",
-      outcome: "block",
-      reason: `The Agent Under Test produced ${tokens.output.toLocaleString()} output tokens, above the ${maxTokensPerTurn.toLocaleString()}-token per-Turn limit. Try a narrower request.`,
-    };
-  }
-  return {
-    rule: "token_per_turn",
-    outcome: "allow",
-    reason: `${tokens.output.toLocaleString()} of ${maxTokensPerTurn.toLocaleString()} per-Turn output tokens used.`,
-  };
 }
 
 /** Post-call per-Turn output cap (Conversation only). */

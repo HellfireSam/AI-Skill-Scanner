@@ -117,9 +117,9 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
 
 - **Type and readiness:** the seeded Conversation Question has a valid Harness Profile (with a
   system prompt) and Golden Script, branches on, and the other Capabilities present but off; the
-  seeded Session snapshots the harness version, provider model id and effective Turn cap; the
-  seeded certificate stores the declared replay expectations; a configuration/capability change
-  drops Ready with the exact reason, an employee start is `NOT_READY`, an admin preview still
+  seeded Session snapshots the harness version, provider model id and effective Session token
+  limit; the seeded certificate stores the declared replay expectations; a configuration/capability
+  change drops Ready with the exact reason, an employee start is `NOT_READY`, an admin preview still
   starts, and a passing replay restores Ready.
 - **Authoring:** an admin can create a Conversation shell through the question API with
   Capabilities (branching) and Materials, and read both back; the live Conversation supplies the
@@ -133,10 +133,11 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   through `POST /api/questions` with `capabilities.branching` and reads it back.
 - **Idempotency:** a retried Turn with the same client request id creates no duplicate Turn and
   appends no Event.
-- **Caps:** the Harness Profile Turn cap, session-token cap (with an 80% warning), per-Turn
-  output-token cap and per-Turn output-character cap block with `423 GUARDRAIL_BLOCKED` and
-  recorded `guardrail_verdict` Events; an oversized or over-budget reply never enters the
-  transcript.
+- **Session token limit:** the Session token limit (with an 80% warning and an exhausted block that
+  tells the examinee to finish and submit) and the per-Turn output-character cap block with
+  `423 GUARDRAIL_BLOCKED` and recorded `guardrail_verdict` Events; the provider completion allowance
+  is internal and derived, there is no Turn cap and no per-Turn output-token cap (ADR-0043); an
+  oversized reply never enters the transcript.
 - **Stop:** a Turn stopped mid-reply settles as `TURN_INTERRUPTED`, records one `turn_interrupted`
   Event with the input verbatim, reason and elapsed time, creates no Turn and no Attempt, keeps the
   Session active, is not duplicated by a retried request id, accepts the next Turn, and does not
@@ -159,6 +160,21 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   and the 401/403 boundary are covered end to end.
 - **G3:** the Conversation projection (Turn tree, Submission, unscored Attempt evidence) rebuilds
   from the Event log to identical state.
+
+## Session token limit seam (ADR-0043)
+
+```bash
+npm run test:session-limits
+```
+
+A pure, no-database unit suite for `src/lib/session-limits.ts`, the one seam that config,
+enforcement, scoring, evidence and the examinee view all read: the effective Session token limit
+resolves from an authored `maxSessionTokens`, falls back to a legacy scoring `tokenBudget` and then
+to the safe default, and skips invalid candidates rather than producing a NaN cap; recorded Turn
+tokens sum component-wise; used / limit derives the ok / warning (80%) / exhausted status; and the
+internal provider completion allowance (4,000) and the bounded retry allowance (8,000, only when
+there is headroom) are derived from the Session limit and the remaining budget — internal, never
+authored. There is no Turn cap and no per-Turn token block.
 
 ## Conversation chat surface reducer
 
@@ -313,10 +329,10 @@ provider key, network, Python or sleeping) proving the read-only Evidence Plate:
   protocol v3 judge identity, while a pre-instrument Attempt stays unscored with
   its frozen evidence (no backfill);
 - a stored Conversation Attempt exposes its frozen evidence — the active path,
-  displaced Turn ids, per-Turn tokens/latency/model, tool calls, session token
-  total, guardrail verdicts (including a blocked verdict), the Submission and the
-  provenance (Harness Profile version, config hash, provider model id, Session
-  start/finish);
+  displaced Turn ids, per-Turn tokens/latency/model, tool calls, Session tokens
+  against the Session token limit, guardrail verdicts (including a blocked
+  verdict), the Submission and the provenance (Harness Profile version, config
+  hash, provider model id, Session start/finish);
 - scored Attempts expose the stored EvaluationResult: dimension scores, the
   Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
@@ -431,7 +447,7 @@ docker compose -f infra/compose.yml up -d postgres
 ```bash
 npm run db:migrate        # apply the versioned migrations (repeatable deploy step)
 npm run test:config       # typed boot configuration; no database needed
-npm run test:harness      # reasoning-budget retry contract; no database needed
+npm run test:harness      # completion allowance, remaining-budget bound and retry; no database needed
 npm run test:question-bank # Conversation material-list/rubric seed contract; no database needed
 npm run test:db           # migrations, schema types/checks/cascades, health endpoint; needs Postgres
 npm run test:persistence  # offline demo seed, Organization scoping, admin reads; needs Postgres
@@ -681,7 +697,7 @@ the per-Turn file cap; that a document input reaches the model as extracted text
 and an image input as a native base64 image part (only on a vision-capable Model,
 with `VISION_UNSUPPORTED` otherwise); that a downloadable Material can be forwarded
 by reference without a second Artifact and that non-file/non-downloadable Materials
-are refused; that the per-Turn cap is checked before anything is recorded and also
+are refused; that the per-Turn file cap is checked before anything is recorded and also
 bounds uploads plus forwarded Materials; that the input Artifacts are linked to the Turn, frozen in
 `turns.inputs_json`, returned by the Session read model, printed by the Evidence
 Plate and restored by the G3 projection rebuild; that a Turn input downloads through

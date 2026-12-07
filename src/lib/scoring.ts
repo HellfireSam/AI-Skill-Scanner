@@ -114,7 +114,7 @@ export function tokenEfficiencyScore(
   const score = clamp(budget / Math.max(tokens.total, 1), 0, 1) * 100;
   return {
     score: round(score),
-    basis: `${tokens.total.toLocaleString()} of ${budget.toLocaleString()} token budget (${round(ratio * 100, 0)}% used)`,
+    basis: `${tokens.total.toLocaleString()} of ${budget.toLocaleString()} Session tokens (${round(ratio * 100, 0)}% used)`,
   };
 }
 

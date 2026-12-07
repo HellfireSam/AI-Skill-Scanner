@@ -2,7 +2,6 @@
   "key": "it-aurora-incident-postmortem",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 16000,
   "executionBudgetMs": 45000,
   "agent": {
     "name": "Aurora checkout incident: blameless postmortem under conflic",

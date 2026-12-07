@@ -136,14 +136,17 @@ export interface ConversationTranscriptState {
   questionKey: string | null;
   status: SessionStatus;
   capabilities: QuestionCapabilities;
-  maxTurns: number;
   harnessVersion: number | null;
   modelId: string | null;
   /** Pinned configuration provenance, stated once in the Session details disclosure. */
   configHash: string | null;
   startedAt: string | null;
-  /** The Session token budget snapshotted at start. */
-  tokenBudget: number | null;
+  /**
+   * The Session token limit pinned at start and the recorded usage against it,
+   * derived by the one seam (ADR-0043). There is no Turn cap to display.
+   */
+  tokenLimit: number | null;
+  tokensUsed: number;
   turns: Record<number, ConversationTurnView>;
   /** Guardrail-refused Turn inputs, retained evidence that never became Turns (#113). */
   refusedAttempts: RefusedAttemptState[];
@@ -182,12 +185,12 @@ export const initialTranscriptState: ConversationTranscriptState = {
   questionKey: null,
   status: "active",
   capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
-  maxTurns: 1,
   harnessVersion: null,
   modelId: null,
   configHash: null,
   startedAt: null,
-  tokenBudget: null,
+  tokenLimit: null,
+  tokensUsed: 0,
   turns: {},
   refusedAttempts: [],
   interruptedAttempts: [],
@@ -415,6 +418,11 @@ export function deriveActivePath(turns: Record<number, ConversationTurnView>): n
   return path;
 }
 
+/** Recorded token usage across every Turn seen, displaced branches included. */
+function totalTurnTokens(turns: Record<number, ConversationTurnView>): number {
+  return Object.values(turns).reduce((sum, turn) => sum + (turn.tokens?.total ?? 0), 0);
+}
+
 function activeTurnId(state: ConversationTranscriptState): number | null {
   return state.activePathTurnIds.at(-1) ?? null;
 }
@@ -440,6 +448,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       return {
         ...next,
         turns,
+        tokensUsed: totalTurnTokens(turns),
         activePathTurnIds: deriveActivePath(turns),
         // The appended Turn's snapshot reached the client: the working row now
         // represents this Turn instead of an optimistic placeholder.
@@ -453,6 +462,7 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       return {
         ...next,
         turns,
+        tokensUsed: totalTurnTokens(turns),
         activePathTurnIds: Array.isArray(active)
           ? active.filter((value): value is number => typeof value === "number")
           : state.activePathTurnIds,
@@ -480,13 +490,11 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
       const agentDurationMs =
         typeof event.payload.agentDurationMs === "number" ? event.payload.agentDurationMs : undefined;
       if (!tokens && agentDurationMs === undefined) return next;
-      return {
-        ...next,
-        turns: updateActiveTurnOutput(state, {
-          ...(tokens ? { tokens } : {}),
-          ...(agentDurationMs !== undefined ? { agentDurationMs } : {}),
-        }),
-      };
+      const turns = updateActiveTurnOutput(state, {
+        ...(tokens ? { tokens } : {}),
+        ...(agentDurationMs !== undefined ? { agentDurationMs } : {}),
+      });
+      return { ...next, turns, tokensUsed: totalTurnTokens(turns) };
     }
     case "turn_interrupted": {
       // The live interruption is retained evidence: it ends the working state,
@@ -686,12 +694,12 @@ export function reduceTranscript(
         questionKey: session.questionKey,
         status: session.status,
         capabilities: session.capabilities,
-        maxTurns: session.maxTurns,
         harnessVersion: session.harnessVersion,
         modelId: session.modelId,
         configHash: session.configHash,
         startedAt: session.startedAt,
-        tokenBudget: session.tokenBudget,
+        tokenLimit: session.tokenUsage.limit,
+        tokensUsed: session.tokenUsage.used,
         turns,
         refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
         interruptedAttempts: mergeInterruptedAttempts(
@@ -732,12 +740,12 @@ export function reduceTranscript(
         ...state,
         status: session.status,
         capabilities: session.capabilities,
-        maxTurns: session.maxTurns,
         harnessVersion: session.harnessVersion,
         modelId: session.modelId,
         configHash: session.configHash,
         startedAt: session.startedAt,
-        tokenBudget: session.tokenBudget,
+        tokenLimit: session.tokenUsage.limit,
+        tokensUsed: session.tokenUsage.used,
         turns,
         refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
         interruptedAttempts: mergeInterruptedAttempts(

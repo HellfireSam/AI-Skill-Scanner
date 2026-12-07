@@ -125,7 +125,9 @@ export function scoreOpenEnded(args: {
   const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
   const outputAgg = aggregateFields(fieldResults, "output");
   const promptAgg = aggregateFields(promptFieldResults, "prompt");
-  const token = tokenEfficiencyScore(response.tokens ?? null, material.manifest.tokenBudget);
+  // The frozen pre-cutover scorer's budget was the manifest token budget; the
+  // single Session token limit carries the same number under ADR-0043.
+  const token = tokenEfficiencyScore(response.tokens ?? null, material.harness.limits.maxSessionTokens);
   const time = timeSpentScore(timeSpentMs, question.timeLimitSeconds);
   const execution = executionTimeScore(response.agentDurationMs ?? null, material.manifest.executionBudgetMs);
 

@@ -10,6 +10,8 @@ export const defaultAgentRunner: AgentRunner = (args) =>
     harness: args.material.harness,
     examineePrompt: args.prompt,
     testCaseInput: args.testCase.input,
+    sessionTokenLimit: args.sessionTokenLimit,
+    sessionTokensUsed: args.sessionTokensUsed,
   });
 
 /**
@@ -48,6 +50,8 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
       materials,
     },
     ...(args.signal ? { signal: args.signal } : {}),
+    ...(args.sessionTokenLimit !== undefined ? { sessionTokenLimit: args.sessionTokenLimit } : {}),
+    ...(args.sessionTokensUsed !== undefined ? { sessionTokensUsed: args.sessionTokensUsed } : {}),
     // Offline fixture replay injects the recorded provider; production reads config.
     provider: args.provider,
     ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),

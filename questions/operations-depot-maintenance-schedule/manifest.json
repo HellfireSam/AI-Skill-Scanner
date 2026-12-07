@@ -2,7 +2,6 @@
   "key": "operations-depot-maintenance-schedule",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 20000,
   "executionBudgetMs": 90000,
   "agent": {
     "name": "Ridgeway Freight depot planner",

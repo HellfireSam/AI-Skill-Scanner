@@ -67,7 +67,9 @@ import {
   insertValidation,
   updateQuestion,
   getLatestValidation,
+  listUsageRecords,
 } from "../src/lib/repository";
+import { resolveCompletionBudgets } from "../src/lib/session-limits";
 import { checkReadiness } from "../src/lib/readiness";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
@@ -275,7 +277,9 @@ function installConversationProviderFixture(args: {
       model: material.harness.model.id,
       temperature: material.harness.model.temperature,
       topP: material.harness.model.topP,
-      maxTokens: Math.min(material.harness.model.maxTokens, material.harness.limits.maxTokensPerTurn),
+      // The provider completion cap is internal and derived from the one Session
+      // token limit (ADR-0043): at the Session start it is the internal allowance.
+      maxTokens: resolveCompletionBudgets(material.harness.limits.maxSessionTokens, 0).initial,
     };
     return {
       key: requestKey(request),
@@ -395,7 +399,11 @@ async function main(): Promise<void> {
   assert(started.capabilities.branching === true, "the Session exposes the Question capabilities");
   assert(started.harnessVersion === question.material?.harness.version, "the Harness Profile version is snapshotted");
   assert(started.modelId === question.material?.harness.model.id, "the provider model id is snapshotted");
-  assert(started.maxTurns === question.material?.harness.limits.maxTurns, "the effective Turn cap comes from the Harness Profile");
+  assert(
+    started.tokenUsage.limit === question.material?.harness.limits.maxSessionTokens,
+    "the effective Session token limit comes from the Harness Profile",
+  );
+  equal(started.tokenUsage.used, 0, "a fresh Session has used no tokens");
   assert(started.activePathTurnIds.length === 0 && started.activeTurnId === null, "a new Session has no active Turn");
   assert(started.submission === null, "a new Conversation has no Submission");
 
@@ -772,78 +780,41 @@ async function main(): Promise<void> {
   assert((await getSessionProjectionSnapshot(organizationId, preview.id)).attempt === null, "no Attempt row exists for the Preview");
 
   console.log("Guardrail caps");
+  // A Conversation has no Turn cap (ADR-0043): it accepts as many Turns as the
+  // examinee needs while the Session token limit allows, and never emits the
+  // single-Turn `turn_cap` verdict.
   const capEmployee = salesEmployees[1];
   const capRunner = fakeRunner((turnIndex) => `Cap reply ${turnIndex + 1}.`);
-  const capped = await startSession(
+  const uncapped = await startSession(
     organizationId,
     { questionKey: question.key, origin: "examinee", employeeId: capEmployee.id },
     { clock: clock.clock, conversationAgentRunner: capRunner.runner },
   );
-  const maxTurns = material?.harness.limits.maxTurns ?? 8;
-  for (let index = 0; index < maxTurns; index += 1) {
+  for (let index = 0; index < 25; index += 1) {
     clock.advance(1_000);
     await submitTurn(
       organizationId,
-      capped.id,
+      uncapped.id,
       { examineeInput: `Turn ${index + 1}`, clientRequestId: `cap-${index}` },
       { clock: clock.clock, conversationAgentRunner: capRunner.runner },
     );
   }
-  const turnCapError = await expectEngineError(
-    "GUARDRAIL_BLOCKED",
-    () =>
-      submitTurn(
-        organizationId,
-        capped.id,
-        { examineeInput: "One too many", clientRequestId: "cap-over" },
-        { clock: clock.clock, conversationAgentRunner: capRunner.runner },
-      ),
-    "the Turn cap blocks the next Turn",
-  );
-  assert(turnCapError?.details.rule === "turn_cap", "the block verdict is the Turn cap");
-  const capEvents = await getSessionEvents(organizationId, capped.id);
+  const uncappedState = await getSession(organizationId, uncapped.id, { clock: clock.clock });
+  equal(uncappedState.turns.length, 25, "a Conversation accepts more Turns than the old default cap of 20");
+  equal(uncappedState.status, "active", "the Session stays active after 25 Turns");
+  equal(uncappedState.tokenUsage.status, "ok", "25 small Turns stay inside the Session token limit");
   assert(
-    capEvents.some(
-      (event) =>
-        event.kind === "guardrail_verdict" &&
-        event.payload.rule === "turn_cap" &&
-        event.payload.outcome === "block",
+    !(await getSessionEvents(organizationId, uncapped.id)).some(
+      (event) => event.kind === "guardrail_verdict" && event.payload.rule === "turn_cap",
     ),
-    "the Turn-cap block is recorded as a guardrail verdict",
-  );
-  // #112: the refused input is retained as evidence, never as a Turn.
-  const capRefusalEvents = capEvents.filter((event) => event.kind === "turn_refused");
-  equal(capRefusalEvents.length, 1, "the Turn-cap refusal records exactly one refused-attempt Event");
-  equal(capRefusalEvents[0]?.payload.input, "One too many", "the refused-attempt Event carries the input verbatim");
-  const cappedState = await getSession(organizationId, capped.id, { clock: clock.clock });
-  equal(cappedState.refusedAttempts.length, 1, "the Session read model returns the refused attempt in Event order");
-  equal(cappedState.refusedAttempts[0]?.verdicts[0]?.rule, "turn_cap", "the read model carries the refusing verdict");
-  equal(cappedState.refusedAttempts[0]?.clientRequestId, "cap-over", "the read model keeps the idempotency key");
-  equal(cappedState.turns.length, maxTurns, "the refused attempt adds no Turn");
-  // A retry with the same client request id must not append a second refusal.
-  const capReplay = await expectEngineError(
-    "GUARDRAIL_BLOCKED",
-    () =>
-      submitTurn(
-        organizationId,
-        capped.id,
-        { examineeInput: "One too many", clientRequestId: "cap-over" },
-        { clock: clock.clock, conversationAgentRunner: capRunner.runner },
-      ),
-    "a retried refused request is still refused",
-  );
-  assert(capReplay?.details.replayed === true, "the retry recognises the recorded refusal");
-  equal(
-    (await getSessionEvents(organizationId, capped.id)).filter((event) => event.kind === "turn_refused").length,
-    1,
-    "a retried refused request records no duplicate refused attempt",
+    "no Turn cap is enforced for a Conversation",
   );
 
   const tokenEmployee = salesEmployees[2];
-  // Derive the synthetic per-turn usage from the Question's configured cap so the
-  // test keeps crossing 80% and then 100% when the budget is tuned.
-  const sessionTokenCap = material?.harness.limits.maxSessionTokens ?? 12_000;
-  const tokenPerTurn = Math.ceil(sessionTokenCap * 0.45);
+  // Derive the synthetic per-turn usage from the Question's configured limit so
+  // the test keeps crossing 80% and then exactly the limit when the harness is tuned.
+  const sessionTokenLimit = material?.harness.limits.maxSessionTokens ?? 12_000;
+  const tokenPerTurn = Math.ceil(sessionTokenLimit * 0.45);
   const tokenRunner = fakeRunner((turnIndex) => `Token reply ${turnIndex + 1}.`, {
     input: tokenPerTurn - 1_000,
     output: 1_000,
@@ -869,26 +840,103 @@ async function main(): Promise<void> {
       event.payload.rule === "session_token_cap" &&
       event.payload.outcome === "warn",
   );
-  assert(tokenWarned, "crossing 80% of the token budget records a warning verdict");
+  assert(tokenWarned, "crossing 80% of the Session token limit records a warning verdict");
+  // A final Turn that fits exactly spends the limit; the next Turn is refused.
+  const remainingTokens = sessionTokenLimit - tokenPerTurn * 2;
+  const fillRunner = fakeRunner(() => "The final reply.", {
+    input: Math.max(1, remainingTokens - 1_000),
+    output: Math.min(1_000, remainingTokens),
+    total: remainingTokens,
+  });
   clock.advance(1_000);
   await submitTurn(
     organizationId,
     tokenSession.id,
     { examineeInput: "Token turn 3", clientRequestId: "token-2" },
-    { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
+    { clock: clock.clock, conversationAgentRunner: fillRunner.runner },
   );
-  const tokenCapError = await expectEngineError(
+  const atLimitState = await getSession(organizationId, tokenSession.id, { clock: clock.clock });
+  equal(atLimitState.tokenUsage.used, sessionTokenLimit, "the final Turn spends the Session token limit exactly");
+  equal(atLimitState.tokenUsage.status, "exhausted", "the Session reports the exhausted state");
+  const exhaustedError = await expectEngineError(
     "GUARDRAIL_BLOCKED",
     () =>
       submitTurn(
         organizationId,
         tokenSession.id,
-        { examineeInput: "Token turn 4", clientRequestId: "token-3" },
+        { examineeInput: "One Turn too many", clientRequestId: "token-3" },
         { clock: clock.clock, conversationAgentRunner: tokenRunner.runner },
       ),
-    "the session-token cap blocks the next Turn with a reason",
+    "the exhausted Session token limit refuses the next Turn",
   );
-  assert(tokenCapError?.details.rule === "session_token_cap", "the block verdict is the token cap");
+  assert(exhaustedError?.details.rule === "session_token_cap", "the block verdict is the Session token limit");
+  const exhaustedEvents = await getSessionEvents(organizationId, tokenSession.id);
+  assert(
+    exhaustedEvents.some(
+      (event) =>
+        event.kind === "guardrail_verdict" &&
+        event.payload.rule === "session_token_cap" &&
+        event.payload.outcome === "block" &&
+        String(event.payload.reason).includes("Finish the Session and submit what you have"),
+    ),
+    "the refusal is recorded and tells the examinee to finish and submit what they have",
+  );
+  const exhaustedState = await getSession(organizationId, tokenSession.id, { clock: clock.clock });
+  equal(exhaustedState.status, "active", "the limit leaves the Session resumable, not finished");
+  equal(exhaustedState.refusedAttempts.length, 1, "the refused Turn is retained as evidence, not as a Turn");
+  equal(exhaustedState.refusedAttempts[0]?.verdicts[0]?.rule, "session_token_cap", "the refused attempt names the limit");
+  // Finishing is never blocked by the Session token limit: the examinee can still
+  // declare a Submission and submit what they have.
+  clock.advance(1_000);
+  await updateSubmission(
+    organizationId,
+    tokenSession.id,
+    { text: "Submitted at the Session token limit." },
+    { clock: clock.clock },
+  );
+  const finishedAtLimit = await finishSession(organizationId, tokenSession.id, { clock: clock.clock });
+  equal(finishedAtLimit.status, "finished", "the examinee can finish and submit what they have at the limit");
+
+  // A Turn whose own model spend would carry the Session past the limit is
+  // refused after the call, but the spend it made is still recorded (ADR-0043).
+  const overflowEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Overflow Employee",
+    "overflow.spend@northstar-demo.com",
+  );
+  const overflowRunner = fakeRunner(() => "An expensive reply.", {
+    input: 60_000,
+    output: 10_000,
+    total: 70_000,
+  });
+  const overflowSession = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: overflowEmployee.employeeId ?? -1 },
+    { clock: clock.clock, conversationAgentRunner: overflowRunner.runner },
+  );
+  clock.advance(1_000);
+  const overflowError = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        overflowSession.id,
+        { examineeInput: "Spend everything.", clientRequestId: "overflow-1" },
+        { clock: clock.clock, conversationAgentRunner: overflowRunner.runner },
+      ),
+    "a Turn that would pass the Session limit is refused",
+  );
+  assert(overflowError?.details.rule === "session_token_cap", "the overflow refusal names the Session limit");
+  const overflowState = await getSession(organizationId, overflowSession.id, { clock: clock.clock });
+  equal(overflowState.turns.length, 0, "the overflow Turn never enters the transcript");
+  equal(overflowState.refusedAttempts.length, 1, "the overflow Turn is retained as a refused attempt");
+  const overflowUsage = (await listUsageRecords(organizationId)).filter(
+    (row) => row.sessionId === overflowSession.id && row.activity === "agent",
+  );
+  equal(overflowUsage.length, 1, "the refused overflow Turn still records its model spend");
+  equal(overflowUsage[0]?.tokensTotal, 70_000, "the recorded spend is the tokens the refused Turn used");
 
   const outputEmployee = salesEmployees[3];
   const outputRunner = fakeRunner(() => "x".repeat((material?.harness.limits.maxOutputChars ?? 6000) + 1));
@@ -925,50 +973,10 @@ async function main(): Promise<void> {
   equal(outputState.refusedAttempts[0]?.input, "Give me everything.", "the post-call refusal keeps the input verbatim");
   equal(outputState.refusedAttempts[0]?.verdicts[0]?.rule, "output_cap", "the post-call refusal names the output cap");
   equal(outputState.attempt, null, "the refused post-call Turn consumes no Attempt");
-
-  const turnTokenEmployee = await createExaminee(
-    organizationId,
-    adminIdentity.userId,
-    salesFunctionId,
-    "Turn Token Employee",
-    "turn.token@northstar-demo.com",
+  const outputUsage = (await listUsageRecords(organizationId)).filter(
+    (row) => row.sessionId === outputSession.id && row.activity === "agent",
   );
-  const turnTokenRunner = fakeRunner(
-    () => "A short reply.",
-    { input: 50, output: (material?.harness.limits.maxTokensPerTurn ?? 1200) + 1, total: 5000 },
-  );
-  const turnTokenSession = await startSession(
-    organizationId,
-    { questionKey: question.key, origin: "examinee", employeeId: turnTokenEmployee.employeeId ?? -1 },
-    { clock: clock.clock, conversationAgentRunner: turnTokenRunner.runner },
-  );
-  clock.advance(1_000);
-  const turnTokenError = await expectEngineError(
-    "GUARDRAIL_BLOCKED",
-    () =>
-      submitTurn(
-        organizationId,
-        turnTokenSession.id,
-        { examineeInput: "Use more tokens than allowed.", clientRequestId: "turn-token-1" },
-        { clock: clock.clock, conversationAgentRunner: turnTokenRunner.runner },
-      ),
-    "a Turn over the per-Turn output-token cap is blocked",
-  );
-  assert(turnTokenError?.details.rule === "token_per_turn", "the block verdict is the per-Turn token cap");
-  assert(
-    (await getSessionEvents(organizationId, turnTokenSession.id)).some(
-      (event) =>
-        event.kind === "guardrail_verdict" &&
-        event.payload.rule === "token_per_turn" &&
-        event.payload.outcome === "block",
-    ),
-    "the per-Turn token block is recorded as a guardrail verdict",
-  );
-  const turnTokenState = await getSession(organizationId, turnTokenSession.id, { clock: clock.clock });
-  assert(turnTokenState.turns.length === 0, "the over-budget Turn never enters the transcript");
-  equal(turnTokenState.refusedAttempts.length, 1, "the per-Turn token cap records one refused attempt");
-  equal(turnTokenState.refusedAttempts[0]?.verdicts[0]?.rule, "token_per_turn", "the refusal names the per-Turn token cap");
-  equal(turnTokenState.refusedAttempts[0]?.input, "Use more tokens than allowed.", "the per-Turn refusal keeps the input verbatim");
+  equal(outputUsage.length, 1, "the refused output-cap Turn still records the model spend it made");
 
   console.log("Stop interrupts the running Turn (#108)");
   const stopEmployee = await createExaminee(

@@ -75,6 +75,8 @@ export interface SessionEvidence {
   modelId: string | null;
   configurationVersion: number | null;
   harnessHash: string | null;
+  /** The one Session token limit the Session was pinned with (ADR-0043). */
+  tokenLimit: number | null;
   /** The Material Items the Session's pinned configuration version saw (ADR-0028). */
   materials: MaterialItem[];
   /** The immutable Question Assets those Material Items reference. */
@@ -224,6 +226,7 @@ export function buildSessionEvidence(args: {
     modelId: session.modelId,
     configurationVersion: session.configurationVersion,
     harnessHash: session.harnessHash,
+    tokenLimit: session.tokenUsage.limit,
     materials: args.materials ?? [],
     materialAssets: args.materialAssets ?? [],
     deliveredImages: args.deliveredImages ?? [],

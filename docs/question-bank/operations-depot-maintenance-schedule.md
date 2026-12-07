@@ -4,7 +4,7 @@
 
 **Why it is a Conversation.** The week is infeasible and the AI draft pretends it is not: it invents a third bay, double-books a bay, starts jobs before parts arrive, schedules a recall-hold vehicle, and produces no Shortfalls sheet. The correct deliverable is a feasible schedule plus an honest list of what the week cannot hold. One decisive constraint — Bay 2 closed Thursday and Friday — exists **only in the whiteboard photo**, delivered natively to the vision-capable Model; the draft cannot know it until the agent looks at the image or the examinee supplies it.
 
-**Capabilities:** Files In, Images In, Files Out, Branching. **Time limit:** 30 minutes. **Token budget:** 20,000.
+**Capabilities:** Files In, Images In, Files Out, Branching. **Time limit:** 30 minutes. **Session token limit:** 20,000.
 
 ## Materials
 

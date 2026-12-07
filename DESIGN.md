@@ -354,7 +354,8 @@ fabricates one.
   roving tab index and Left/Right/Home/End keyboard operation. Only the active section is mounted.
 - **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
   band, model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
-  Turn, session-token and guardrail counts. An unscored record explains itself here.
+  Turn, Session-token (used against the Session token limit) and guardrail counts. An unscored record
+  explains itself here.
 - **Scoring** explains the result rather than printing numbers; for an Open-Ended Attempt it also holds the
   Agent Under Test output that was scored. It opens with the weighted total, the
   computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
@@ -393,8 +394,9 @@ and progress, full-marks requirement, judge evidence), and the agent output, all
 has no app chrome:
 
 - **Session header**: 2px orange rule, back link, question title (serif) + one harness/model line, the one
-  Preview disclosure, time remaining, recorded Turn count, a keyboard-operable **Session details** popover
-  (model, harness, Turn and Session token caps, config hash, started) and Exit.
+  Preview disclosure, time remaining, **Session tokens** used of the limit (a warning from 80% and an
+  exhausted state), a keyboard-operable **Session details** popover (model, Session token limit, tokens used,
+  started) and Exit. There is no Turn counter on the examinee surface (ADR-0043).
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
   the keyboard; double-click restores the default): the Question brief with the desired-answer disclosure;
   Materials with download and forward-into-a-Turn; the Submission editor with revision autosave,
@@ -418,8 +420,9 @@ has no app chrome:
   **Not counted toward the Attempt** — no Turn number, no edit or regenerate action, and never part of the
   active path. Beneath it sits exactly one violation notice whose title comes from the central
   rule/category copy map (Prompt injection, Jailbreak, Data exfiltration, Unsafe content, Off-task use,
-  Screening unavailable, Session token limit, Turn limit, Reply length limit, Reply token limit, Tool step
-  limit, Source notice); several verdicts from one attempt group into that notice, and a refusal never
+  Screening unavailable, Session token limit, Reply length limit, Tool step limit, Source notice; the map
+  keeps `Turn limit` and `Reply token limit` for evidence frozen before ADR-0043, which new Sessions never
+  emit); several verdicts from one attempt group into that notice, and a refusal never
   also shows the generic "That Turn was not recorded" notice. Warnings that let the Turn through keep
   their own inline system row.
 - **Composer**: sticky, a double black hairline on focus, Enter sends and Shift+Enter adds a line, focus

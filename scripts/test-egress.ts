@@ -1913,7 +1913,7 @@ async function databaseTests(): Promise<void> {
       // --- A Turn blocked after an external call still records its evidence ---
       const beforeSteps = await getQuestionByKey(organizationId, CONVERSATION_KEY);
       if (!beforeSteps?.configuration) throw new Error("configuration missing");
-      const configuredTokenCap = beforeSteps.configuration.harness.limits.maxTokensPerTurn;
+      const configuredSessionLimit = beforeSteps.configuration.harness.limits.maxSessionTokens;
       await updateQuestion(
         organizationId,
         CONVERSATION_KEY,
@@ -1927,9 +1927,10 @@ async function databaseTests(): Promise<void> {
             ),
             harness: {
               ...beforeSteps.configuration.harness,
-              // A cap far below the stub's 18-token reply triggers the post-call
-              // block after the Tool loop has already made its external call.
-              limits: { ...beforeSteps.configuration.harness.limits, maxTokensPerTurn: 5 },
+              // A Session limit far below the stub's 18-token reply triggers the
+              // post-call overflow block after the Tool loop has already made its
+              // external call (ADR-0043).
+              limits: { ...beforeSteps.configuration.harness.limits, maxSessionTokens: 5 },
             },
           },
         },
@@ -1958,7 +1959,7 @@ async function databaseTests(): Promise<void> {
       } catch (error) {
         blockedError = error as { code?: string };
       }
-      equal(blockedError?.code, "GUARDRAIL_BLOCKED", "the post-call token cap blocks the Turn");
+      equal(blockedError?.code, "GUARDRAIL_BLOCKED", "the post-call Session token limit blocks the Turn");
       const blockedEvents = await getSessionEvents(organizationId, blockedSession.id);
       assert(
         blockedEvents.some((event) => event.kind === "egress_call"),
@@ -1981,7 +1982,7 @@ async function databaseTests(): Promise<void> {
             ),
             harness: {
               ...beforeSteps.configuration.harness,
-              limits: { ...beforeSteps.configuration.harness.limits, maxTokensPerTurn: configuredTokenCap },
+              limits: { ...beforeSteps.configuration.harness.limits, maxSessionTokens: configuredSessionLimit },
             },
           },
         },

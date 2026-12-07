@@ -21,6 +21,7 @@ import type {
   TokenUsage,
 } from "../types";
 import type { JudgeWorkerRequest } from "../judge/protocol";
+import type { SessionTokenUsage } from "../session-limits";
 import type { RecordedSkillInvocation } from "../skills/types";
 
 export type SessionOrigin = "examinee" | "preview";
@@ -491,10 +492,12 @@ export interface SessionState {
   /** Root-to-active-leaf Turn ids; displaced branches stay in `turns` but not here. */
   activePathTurnIds: number[];
   activeTurnId: number | null;
-  /** Effective Turn cap for this Session (Conversation: Harness Profile limit). */
-  maxTurns: number;
-  /** Session token budget snapshotted at start (Conversation: Harness Profile limit). */
-  tokenBudget: number | null;
+  /**
+   * The Session token limit snapshotted at start and the recorded usage against it,
+   * derived by the one seam (`src/lib/session-limits.ts`, ADR-0043). There is no
+   * Turn cap: a Conversation runs until this limit is spent.
+   */
+  tokenUsage: SessionTokenUsage;
   /** Conversation Submission, editable until finish. */
   submission: SubmissionSnapshot | null;
   /** Every Artifact stored with this Session (Submission Artifacts in the pilot). */

@@ -82,10 +82,10 @@ export interface StrategyFinalizeContext {
 export interface QuestionStrategy {
   readonly type: QuestionType;
   /**
-   * Maximum Turns this Question allows for a Session. Conversation uses the
-   * operator-configured Harness Profile limit; the other types are single-Turn.
+   * A Conversation has no Turn cap (ADR-0043): it runs until its Session token
+   * limit is spent. The other Question Types are inherently single-Turn, a
+   * property of the type rather than an authored limit.
    */
-  maxTurns(context: { question: QuestionRecord; material: DeveloperMaterial | null }): number;
   start(context: StrategyStartContext): Promise<StrategyStartResult>;
   handleUserTurn(context: StrategyTurnContext): Promise<StrategyTurnResult>;
   finalize(context: StrategyFinalizeContext): Promise<StrategyOutcome>;

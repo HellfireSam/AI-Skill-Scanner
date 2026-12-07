@@ -20,6 +20,7 @@ import {
   type ConversationTranscriptState,
 } from "../src/lib/conversation-transcript";
 import type { SessionEvent, SessionState, SessionTurnState } from "../src/lib/engine/types";
+import { sessionTokenUsage } from "../src/lib/session-limits";
 import type { QuestionCapabilities, TokenUsage } from "../src/lib/types";
 
 let passed = 0;
@@ -92,6 +93,8 @@ function sessionState(args: {
   status?: SessionState["status"];
   submission?: SessionState["submission"];
   interruptedAttempts?: SessionState["interruptedAttempts"];
+  tokensUsed?: number;
+  tokenLimit?: number | null;
 }): SessionState {
   return {
     id: 77,
@@ -123,8 +126,7 @@ function sessionState(args: {
     interruptedAttempts: args.interruptedAttempts ?? [],
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
-    maxTurns: 8,
-    tokenBudget: 5_000,
+    tokenUsage: sessionTokenUsage(args.tokensUsed ?? 0, args.tokenLimit === undefined ? 5_000 : args.tokenLimit),
     submission: args.submission ?? null,
     artifacts: [],
     result: null,
@@ -177,7 +179,8 @@ function main(): void {
   const loaded = load([turn(1, null, 0, "Hello")], [1], 2);
   equal(loaded.sessionId, 77, "session_loaded records the Session identity");
   equal(loaded.activePathTurnIds, [1], "session_loaded adopts the server's active path");
-  equal(loaded.maxTurns, 8, "session_loaded keeps the effective Turn cap");
+  equal(loaded.tokenLimit, 5_000, "session_loaded keeps the Session token limit");
+  equal(loaded.tokensUsed, 0, "session_loaded keeps the recorded usage");
   assert(loaded.streaming === false && loaded.pending === null, "a loaded Session is not streaming");
   equal(loaded.capabilities.branching, true, "session_loaded carries the interaction capabilities");
 
@@ -251,14 +254,43 @@ function main(): void {
   );
   equal(recordedTurnCount(resumed), 3, "a resumed Session counts Turns displaced before the reload");
   equal(activeTranscript(resumed).length, 2, "a resumed Session renders only its Active Path");
-  const atCap = load(
+  const branchedThree = load(
     [turn(1, null, 0, "One"), turn(2, 1, 1, "Two"), turn(3, null, 2, "Edited")],
     [3],
     9,
   );
-  equal(recordedTurnCount(atCap), 3, "the recorded count is the value the Turn cap compares against");
-  const capped = { ...atCap, maxTurns: 3 };
-  equal(recordedTurnCount(capped), capped.maxTurns, "the header shows max / max when the engine Turn cap is reached");
+  equal(recordedTurnCount(branchedThree), 3, "the recorded count includes displaced Turns after a resume");
+
+  console.log("Session token usage (ADR-0043)");
+  const usageLoaded = load([turn(1, null, 0, "Hello")], [1], 2);
+  const afterUsage = reduceTranscript(usageLoaded, {
+    type: "event",
+    event: event(3, "usage", { tokens: { input: 3000, output: 800, total: 3800 } }),
+  });
+  equal(afterUsage.tokensUsed, 3_800, "a usage Event adds the Turn's recorded tokens to the Session total");
+  const displacedUsage = reduceTranscript(branch, {
+    type: "event",
+    event: event(6, "usage", { tokens: { input: 100, output: 50, total: 150 } }),
+  });
+  equal(
+    displacedUsage.tokensUsed,
+    150,
+    "usage from the active Turn is counted once, never duplicated by a displaced sibling",
+  );
+  const loadedUsage = load([turn(1, null, 0, "Hello")], [1], 2);
+  const exhaustedLoad = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello")],
+      activePathTurnIds: [1],
+      lastEventSeq: 2,
+      tokensUsed: 5_000,
+      tokenLimit: 5_000,
+    }),
+  });
+  equal(exhaustedLoad.tokenLimit, 5_000, "a loaded Session carries its token limit");
+  equal(exhaustedLoad.tokensUsed, 5_000, "a loaded Session carries its recorded usage");
+  void loadedUsage;
 
   console.log("Streaming lifecycle");
   const startedTurn = reduceTranscript(loaded, {

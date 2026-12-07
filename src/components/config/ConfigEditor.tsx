@@ -173,7 +173,6 @@ export function ConfigEditor({
   const [activeTab, setActiveTab] = useState<WorkbenchTab>(initialTab);
   const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
   const [temperature, setTemperature] = useState(String(configuration?.harness.model.temperature ?? 0));
-  const [maxTokens, setMaxTokens] = useState(String(configuration?.harness.model.maxTokens ?? 1200));
   const [topP, setTopP] = useState(
     configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP),
   );
@@ -186,13 +185,10 @@ export function ConfigEditor({
   const systemPromptSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
   const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
-  const [tokenBudget, setTokenBudget] = useState(String(configuration?.budgets.tokenBudget ?? 10000));
   const [executionBudgetSeconds, setExecutionBudgetSeconds] = useState(
     String(Math.round((configuration?.budgets.executionBudgetMs ?? 15000) / 1000)),
   );
   const [limits, setLimits] = useState<HarnessLimits>({
-    maxTurns: configuration?.harness.limits.maxTurns ?? HARNESS_LIMIT_DEFAULTS.maxTurns,
-    maxTokensPerTurn: configuration?.harness.limits.maxTokensPerTurn ?? 1200,
     maxSessionTokens: configuration?.harness.limits.maxSessionTokens ?? HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
     maxFileBytes: configuration?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes,
     maxSteps: configuration?.harness.limits.maxSteps ?? HARNESS_LIMIT_DEFAULTS.maxSteps,
@@ -367,13 +363,11 @@ export function ConfigEditor({
     const model: {
       id: string;
       temperature: number;
-      maxTokens: number;
       topP?: number;
       reasoningEffort?: string;
     } = {
       id: modelId,
       temperature: Number(temperature) || 0,
-      maxTokens: Math.max(1, Math.round(Number(maxTokens) || 1200)),
     };
     if (type === "conversation" && topP.trim() !== "") model.topP = Number(topP);
     if (reasoningEffort.trim() !== "") model.reasoningEffort = reasoningEffort.trim();
@@ -389,8 +383,9 @@ export function ConfigEditor({
         limits,
       },
       agent: { name: agentName, description: agentDescription },
+      // Token Efficiency is scored against the Session token limit authored on
+      // the Agent tab, so no separate token budget is authored here (ADR-0043).
       budgets: {
-        tokenBudget: Math.max(1, Math.round(Number(tokenBudget) || 10000)),
         executionBudgetMs: Math.max(1000, Math.round(Number(executionBudgetSeconds) * 1000 || 15000)),
       },
       screening:
@@ -1236,24 +1231,6 @@ export function ConfigEditor({
                 />
               </div>
               <div>
-                <label className="label" htmlFor="agent-max-tokens">
-                  Max output tokens
-                </label>
-                <input
-                  id="agent-max-tokens"
-                  type="number"
-                  min={1}
-                  step={1}
-                  className="input"
-                  value={maxTokens}
-                  onChange={(event) => setMaxTokens(event.target.value)}
-                />
-                <p className="hint">
-                  The per-call cap. Hidden reasoning counts against it; the request uses the lower of this and Tokens
-                  per Turn, and a reasoning-only reply that exhausts this cap is retried once at the Turn budget.
-                </p>
-              </div>
-              <div>
                 <label className="label" htmlFor="agent-name">
                   Agent display name
                 </label>
@@ -1317,7 +1294,7 @@ export function ConfigEditor({
                         value={reasoningEffort}
                         onChange={(event) => setReasoningEffort(event.target.value)}
                       />
-                      <p className="hint">Sent to the provider for reasoning models; hidden reasoning counts against the token caps.</p>
+                      <p className="hint">Sent to the provider for reasoning models; hidden reasoning counts against the Session token limit.</p>
                     </div>
                   </div>
                 ) : null}
@@ -1398,23 +1375,32 @@ export function ConfigEditor({
             <div className="plate-head">
               <SectionHeading
                 title="Budgets"
-                subtitle="Token Efficiency and Execution Time are scored against these budgets, not a global default."
+                subtitle="The Session token limit is the one token number: it caps the whole Session and Token Efficiency is scored against it. Execution Time is scored against the execution budget."
               />
             </div>
             <div className="plate-body grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label" htmlFor="token-budget">
-                  Token budget
+                <label className="label" htmlFor="limit-maxSessionTokens">
+                  Session token limit
                 </label>
                 <input
-                  id="token-budget"
+                  id="limit-maxSessionTokens"
                   type="number"
                   min={1}
                   step={100}
                   className="input"
-                  value={tokenBudget}
-                  onChange={(event) => setTokenBudget(event.target.value)}
+                  value={limits.maxSessionTokens}
+                  onChange={(event) =>
+                    setLimits((current) => ({
+                      ...current,
+                      maxSessionTokens: Math.max(1, Math.round(Number(event.target.value) || 1)),
+                    }))
+                  }
                 />
+                <p className="hint">
+                  Caps every Turn and every model call, hidden reasoning included, and is the Token Efficiency
+                  scoring budget. There is no Turn cap: the examinee works until this limit is spent.
+                </p>
               </div>
               <div>
                 <label className="label" htmlFor="execution-budget">
@@ -1444,16 +1430,13 @@ export function ConfigEditor({
                 onClick={() => setShowLimits((current) => !current)}
                 aria-expanded={showLimits}
               >
-                {showLimits ? "Hide limits" : `${limits.maxTurns} turns · ${limits.maxSessionTokens.toLocaleString()} session tokens · edit`}
+                {showLimits ? "Hide limits" : `${limits.maxOutputChars.toLocaleString()} output chars · edit`}
               </button>
             </div>
             {showLimits ? (
               <div className="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {(
                   [
-                    ["maxTurns", "Max Turns"],
-                    ["maxTokensPerTurn", "Tokens per Turn"],
-                    ["maxSessionTokens", "Session tokens"],
                     ["maxOutputChars", "Output characters"],
                     ["maxTurnInputChars", "Turn input characters"],
                     ["maxSubmissionChars", "Submission characters"],
@@ -1476,12 +1459,6 @@ export function ConfigEditor({
                         setLimits((current) => ({ ...current, [key]: Math.max(1, Math.round(Number(event.target.value) || 1)) }))
                       }
                     />
-                    {key === "maxTokensPerTurn" ? (
-                      <p className="hint">
-                        The per-Turn output cap, including hidden reasoning. The request uses the lower of this and
-                        Max output tokens; raise both when validation reports a reasoning-only empty reply.
-                      </p>
-                    ) : null}
                   </div>
                 ))}
                 <div className="sm:col-span-2 lg:col-span-3">
@@ -1494,9 +1471,7 @@ export function ConfigEditor({
             ) : (
               <div className="plate-foot">
                 <span className="margin-note">
-                  {limits.maxTurns} Turns · {limits.maxTokensPerTurn} tokens/Turn ·{" "}
-                  {limits.maxSessionTokens.toLocaleString()} session tokens · {limits.maxOutputChars} output chars ·{" "}
-                  {limits.maxSteps} tool steps (reserved, read-only)
+                  {limits.maxOutputChars} output chars · {limits.maxSteps} tool steps (reserved, read-only)
                 </span>
               </div>
             )}

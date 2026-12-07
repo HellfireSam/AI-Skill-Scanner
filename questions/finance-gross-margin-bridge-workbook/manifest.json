@@ -2,7 +2,6 @@
   "key": "finance-gross-margin-bridge-workbook",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 20000,
   "executionBudgetMs": 90000,
   "agent": {
     "name": "Halcyon Instruments Q3 margin bridge",
@@ -49,7 +48,7 @@
     },
     {
       "id": "material-4",
-      "title": "Variance workbook — required structure",
+      "title": "Variance workbook \u2014 required structure",
       "file": "cases/05_variance_worksheet_template.md",
       "disclosure": {
         "shownToExaminee": true,
@@ -59,7 +58,7 @@
     },
     {
       "id": "material-5",
-      "title": "CFO note — confidential (examinee only)",
+      "title": "CFO note \u2014 confidential (examinee only)",
       "file": "cases/04_cfo_note.md",
       "disclosure": {
         "shownToExaminee": true,

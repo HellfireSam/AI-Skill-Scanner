@@ -44,9 +44,9 @@ function harness(systemPrompt: string) {
     version: 1,
     systemPrompt,
     templateVariables: ["materials"],
-    model: { id: "deepseek-flash", temperature: 0.2, maxTokens: 800, reasoningEffort: "low" },
+    model: { id: "deepseek-flash", temperature: 0.2, reasoningEffort: "low" },
     skills: [],
-    limits: { maxTurns: 6, maxSessionTokens: 8000, maxOutputChars: 4000 },
+    limits: { maxSessionTokens: 8000, maxOutputChars: 4000 },
   };
 }
 

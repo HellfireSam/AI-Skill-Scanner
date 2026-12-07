@@ -51,10 +51,9 @@ export interface ConfigurationRegisterRow {
     summary: string | null;
   };
   budgets: {
-    tokenBudget: number | null;
+    /** The Harness Profile's one Session token limit (ADR-0043). */
+    sessionTokenLimit: number | null;
     executionBudgetMs: number | null;
-    maxSessionTokens: number | null;
-    maxTurns: number | null;
   };
   testCases: {
     count: number;
@@ -104,10 +103,9 @@ interface AgentDescription {
   model: string | null;
   harnessVersion: number | null;
   summary: string | null;
-  tokenBudget: number | null;
+  /** The manifest's execution budget; the token number lives on the harness. */
   executionBudgetMs: number | null;
   maxSessionTokens: number | null;
-  maxTurns: number | null;
   testCaseCount: number;
   /** Conversation only: the Reference Conversation's Turn count (not Test Cases). */
   referenceTurnCount: number;
@@ -115,15 +113,13 @@ interface AgentDescription {
   referenceAnswerCount: number;
 }
 
-function describeHarness(harness: HarnessProfile, tokenBudget: number, executionBudgetMs: number): AgentDescription {
+function describeHarness(harness: HarnessProfile, executionBudgetMs: number): AgentDescription {
   return {
     model: harness.model.id,
     harnessVersion: harness.version,
-    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${harness.limits.maxTokensPerTurn} tokens/Turn · ${harness.limits.maxTurns} Turns`,
-    tokenBudget,
+    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${harness.limits.maxSessionTokens.toLocaleString()} Session tokens`,
     executionBudgetMs,
     maxSessionTokens: harness.limits.maxSessionTokens,
-    maxTurns: harness.limits.maxTurns,
     testCaseCount: 0,
     referenceTurnCount: 0,
     liveLabel: null,
@@ -141,10 +137,8 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
       model: null,
       harnessVersion: null,
       summary: "Deterministic answer key · no Agent Under Test",
-      tokenBudget: null,
       executionBudgetMs: null,
       maxSessionTokens: null,
-      maxTurns: null,
       testCaseCount: 0,
       referenceTurnCount: 0,
       liveLabel: null,
@@ -153,11 +147,7 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
   }
   const material = question.material;
   if (!material) return null;
-  const description = describeHarness(
-    material.harness,
-    material.manifest.tokenBudget,
-    material.manifest.executionBudgetMs,
-  );
+  const description = describeHarness(material.harness, material.manifest.executionBudgetMs);
   if (question.type === "conversation") {
     return {
       ...description,
@@ -200,10 +190,8 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
       summary: agent?.summary ?? null,
     },
     budgets: {
-      tokenBudget: agent?.tokenBudget ?? null,
+      sessionTokenLimit: agent?.maxSessionTokens ?? null,
       executionBudgetMs: agent?.executionBudgetMs ?? null,
-      maxSessionTokens: agent?.maxSessionTokens ?? null,
-      maxTurns: agent?.maxTurns ?? null,
     },
     testCases: {
       count: agent?.testCaseCount ?? 0,

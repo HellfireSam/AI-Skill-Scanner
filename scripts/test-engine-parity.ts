@@ -390,7 +390,7 @@ async function main(): Promise<void> {
       response,
       timeSpentMs: edgeFixture.baseTimeSpentMs,
       budgets: {
-        tokenBudget: edgeMaterial.manifest.tokenBudget,
+        tokenBudget: edgeMaterial.harness.limits.maxSessionTokens,
         executionBudgetMs: edgeMaterial.manifest.executionBudgetMs,
       },
       preview: true,

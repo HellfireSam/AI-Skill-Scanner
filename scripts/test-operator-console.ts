@@ -200,8 +200,8 @@ async function testRegister(): Promise<void> {
   const riskRegister = byKey.get("sales-northwind-risk-register");
   assert(riskRegister?.agent.model === "deepseek-flash", "an Open-Ended row prints its effective model");
   assert(
-    riskRegister?.budgets.tokenBudget !== null && riskRegister?.testCases.count === 2,
-    "an Open-Ended row prints its token budget and Test Case count",
+    riskRegister?.budgets.sessionTokenLimit !== null && riskRegister?.testCases.count === 2,
+    "an Open-Ended row prints its Session token limit and Test Case count",
   );
   assert(riskRegister?.testCases.referenceAnswerCount === 2, "the row counts the Reference Answers present");
   assert(riskRegister?.readiness.status === "ready", "a settled passing certificate leaves the row Ready");

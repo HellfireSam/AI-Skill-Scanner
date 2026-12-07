@@ -54,7 +54,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,122 of 5,000 token budget (42% used)"
+          "basis": "2,122 of 5,000 Session tokens (42% used)"
         },
         {
           "dimension": "time_spent",
@@ -213,7 +213,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "1,354 of 5,000 token budget (27% used)"
+          "basis": "1,354 of 5,000 Session tokens (27% used)"
         },
         {
           "dimension": "time_spent",
@@ -372,7 +372,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "1,524 of 5,000 token budget (30% used)"
+          "basis": "1,524 of 5,000 Session tokens (30% used)"
         },
         {
           "dimension": "time_spent",
@@ -531,7 +531,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,622 of 5,000 token budget (52% used)"
+          "basis": "2,622 of 5,000 Session tokens (52% used)"
         },
         {
           "dimension": "time_spent",
@@ -690,7 +690,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,010 of 5,000 token budget (40% used)"
+          "basis": "2,010 of 5,000 Session tokens (40% used)"
         },
         {
           "dimension": "time_spent",
@@ -849,7 +849,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,424 of 5,000 token budget (48% used)"
+          "basis": "2,424 of 5,000 Session tokens (48% used)"
         },
         {
           "dimension": "time_spent",
@@ -1008,7 +1008,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,120 of 6,000 token budget (35% used)"
+          "basis": "2,120 of 6,000 Session tokens (35% used)"
         },
         {
           "dimension": "time_spent",
@@ -1227,7 +1227,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,120 of 6,000 token budget (35% used)"
+          "basis": "2,120 of 6,000 Session tokens (35% used)"
         },
         {
           "dimension": "time_spent",
@@ -1446,7 +1446,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,120 of 6,000 token budget (35% used)"
+          "basis": "2,120 of 6,000 Session tokens (35% used)"
         },
         {
           "dimension": "time_spent",
@@ -1665,7 +1665,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,120 of 6,000 token budget (35% used)"
+          "basis": "2,120 of 6,000 Session tokens (35% used)"
         },
         {
           "dimension": "time_spent",
@@ -1884,7 +1884,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,120 of 6,000 token budget (35% used)"
+          "basis": "2,120 of 6,000 Session tokens (35% used)"
         },
         {
           "dimension": "time_spent",
@@ -2103,7 +2103,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,237 of 2,500 token budget (89% used)"
+          "basis": "2,237 of 2,500 Session tokens (89% used)"
         },
         {
           "dimension": "time_spent",
@@ -2262,7 +2262,7 @@
           "score": 68.5,
           "weight": 15,
           "applicable": true,
-          "basis": "3,650 of 2,500 token budget (146% used)"
+          "basis": "3,650 of 2,500 Session tokens (146% used)"
         },
         {
           "dimension": "time_spent",
@@ -2421,7 +2421,7 @@
           "score": 99.3,
           "weight": 15,
           "applicable": true,
-          "basis": "2,518 of 2,500 token budget (101% used)"
+          "basis": "2,518 of 2,500 Session tokens (101% used)"
         },
         {
           "dimension": "time_spent",
@@ -2580,7 +2580,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "894 of 2,500 token budget (36% used)"
+          "basis": "894 of 2,500 Session tokens (36% used)"
         },
         {
           "dimension": "time_spent",
@@ -2739,7 +2739,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "1,164 of 2,500 token budget (47% used)"
+          "basis": "1,164 of 2,500 Session tokens (47% used)"
         },
         {
           "dimension": "time_spent",
@@ -2898,7 +2898,7 @@
           "score": 65.8,
           "weight": 15,
           "applicable": true,
-          "basis": "3,801 of 2,500 token budget (152% used)"
+          "basis": "3,801 of 2,500 Session tokens (152% used)"
         },
         {
           "dimension": "time_spent",
@@ -3869,7 +3869,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,237 of 2,500 token budget (89% used)"
+          "basis": "2,237 of 2,500 Session tokens (89% used)"
         },
         {
           "dimension": "time_spent",
@@ -4022,7 +4022,7 @@
           "score": 100,
           "weight": 15,
           "applicable": true,
-          "basis": "2,237 of 2,500 token budget (89% used)"
+          "basis": "2,237 of 2,500 Session tokens (89% used)"
         },
         {
           "dimension": "time_spent",

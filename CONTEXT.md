@@ -184,11 +184,11 @@ The deployment-owned declarative list of Providers and Models, each Model's capa
 _Avoid_: model list, provider config
 
 **Harness Profile**:
-The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and turn, token and file limits. Every examinee on the same Question version runs the same Harness Profile.
+The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and the Session token limit and file limits. It authors exactly one token number — the **Session token limit** — which caps the whole Session, hidden reasoning included, and is also the Token Efficiency scoring budget; there is no Turn cap and no per-Turn token block (ADR-0043). Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
 **Configuration Version**:
-One immutable, numbered snapshot of a Question's instrument — its shell and scoring fields, Harness Profile, agent identity, budgets, Materials, Test Cases and Reference Conversation — saved by an actor. A save that changes an instrument input appends a version; display metadata does not. Rollback appends a new version from an old snapshot rather than rewriting history, and Ready requires a Validation executed against the current version.
+One immutable, numbered snapshot of a Question's instrument — its shell and scoring fields, Harness Profile, agent identity, execution budget, Materials, Test Cases and Reference Conversation — saved by an actor. A save that changes an instrument input appends a version; display metadata does not. Rollback appends a new version from an old snapshot rather than rewriting history, and Ready requires a Validation executed against the current version.
 _Avoid_: revision, draft, diff
 
 **Skill**:
@@ -216,7 +216,7 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, and content guardrails — and records a `guardrail_verdict` Event when it fires. The content guardrails are two independent policies (ADR-0042): the **Prompt-Injection Guardrail** blocks prompt injection, jailbreaks, data exfiltration and unsafe content; deterministic rules always block, a classifier hit at or above its threshold always blocks, and a classifier outage blocks closed. The **Task-Relevance Guardrail** judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope; its action defaults to block and may be set to warn. A blocked input consumes no Attempt, leaves the Session resumable, and is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033).
+A policy that constrains what a Session may do — the Session token limit, file limits, rate limits, duplicate/padding detection, and content guardrails — and records a `guardrail_verdict` Event when it fires. A Conversation has no Turn cap (ADR-0043): the next Turn is refused only once the Session token limit is spent, with a notice to finish and submit, and the Session stays resumable. The content guardrails are two independent policies (ADR-0042): the **Prompt-Injection Guardrail** blocks prompt injection, jailbreaks, data exfiltration and unsafe content; deterministic rules always block, a classifier hit at or above its threshold always blocks, and a classifier outage blocks closed. The **Task-Relevance Guardrail** judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope; its action defaults to block and may be set to warn. A blocked input consumes no Attempt, leaves the Session resumable, and is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033).
 _Avoid_: screening, filter, moderation
 
 **Guardrail Policy**:
@@ -274,7 +274,7 @@ Scoring of the examinee's prompt itself, independent of any agent output. Curren
 _Avoid_: prompt quality
 
 **Token Efficiency**:
-Scoring of the number of tokens consumed when executing the prompt.
+Scoring of the number of tokens consumed when executing the prompt, against the Session token limit — the one authored token number, which is also the scoring budget (ADR-0043).
 _Avoid_: token usage
 
 **Dimension Score**:
@@ -354,7 +354,7 @@ The tabbed admin workbench for one Question: Question, Scoring, Agent and Valida
 _Avoid_: edit screen
 
 **Configuration Register**:
-The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, budgets, Test Case count, readiness, Validation status and Reference Score. Hidden from navigation at the pilot, with the surface and its code retained.
+The read-only, Organization-scoped cross-Question view of the instrument: each Question's effective model and limits, execution budget, Test Case count, readiness, Validation status and Reference Score. Hidden from navigation at the pilot, with the surface and its code retained.
 _Avoid_: config list, settings page
 
 **Platform Record**:
@@ -374,7 +374,7 @@ The Examinee View of a Conversation in focus mode: a session header, the case-fi
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, Turn cap, session token budget and start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish. It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, with the Session tokens shown against their limit in the Overview. It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:

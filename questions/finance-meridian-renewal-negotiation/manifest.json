@@ -2,7 +2,6 @@
   "key": "finance-meridian-renewal-negotiation",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 16000,
   "executionBudgetMs": 45000,
   "agent": {
     "name": "Revenue Analyst",

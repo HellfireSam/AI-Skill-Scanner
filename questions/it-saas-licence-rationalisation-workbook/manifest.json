@@ -2,7 +2,6 @@
   "key": "it-saas-licence-rationalisation-workbook",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 20000,
   "executionBudgetMs": 90000,
   "agent": {
     "name": "Brightline Freight SaaS rationalisation",

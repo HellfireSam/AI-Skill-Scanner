@@ -699,7 +699,7 @@ So the product does **not** display a "4D score", an "AI fluency level", or a pe
 | --- | --- | --- | --- |
 | `output` (display: *Deliverable*) | the Submission — text plus extracted text of attached Artifacts — against admin-authored delivery fields | the declared deliverable | 35 |
 | `prompt` (display: *Conversation*) | the examinee's Turn inputs across the Active Path, against admin-authored process fields | the Active Path | 35 |
-| `token_efficiency` | session tokens (including displaced Turns; the real consumption already recorded) vs the Question's token budget | engine | 10 |
+| `token_efficiency` | session tokens (including displaced Turns; the real consumption already recorded) vs the Session token limit | engine | 10 |
 | `time_spent` | Session start → finish vs the time limit | engine | 10 |
 | `execution_time` | summed Agent Under Test latency vs the execution budget | engine | 10 |
 

@@ -2,7 +2,6 @@
   "key": "sales-kestrel-save-plan",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 16000,
   "executionBudgetMs": 45000,
   "agent": {
     "name": "Kestrel Health at-risk renewal: verified save plan before th",

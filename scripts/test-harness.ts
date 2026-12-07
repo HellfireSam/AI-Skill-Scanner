@@ -1,24 +1,22 @@
 /**
- * Harness Profile Agent-run contract (issue: reasoning models returning no visible
- * reply during Conversation validation).
+ * Harness Profile Agent-run contract (ADR-0043, superseding ADR-0038's two-budget
+ * design).
  *
- * A reasoning model can spend the whole completion budget on hidden thinking and
- * return no visible text; the request cap was `min(model.maxTokens,
- * limits.maxTokensPerTurn)`, so raising either budget alone changed nothing. This
- * suite pins the fix at the `runHarnessAgent` seam — the same function every
- * Conversation Turn and every Validation replay goes through:
+ * A reasoning model can spend the whole completion allowance on hidden thinking
+ * and return no visible text. The provider completion cap is now an internal
+ * detail derived from the one Session token limit: the smaller of the internal
+ * allowance and what the Session has left, with one bounded retry at a larger
+ * allowance. This suite pins that at the `runHarnessAgent` seam — the same
+ * function every Conversation Turn and every Validation replay goes through:
  *
- * - a model-bound cap that returns only hidden reasoning is retried once at the
- *   larger Turn budget, and the visible reply is returned;
- * - a Turn-bound cap (both equal) cannot escalate and fails with a message that
- *   names both budgets;
+ * - a reasoning-only empty reply is retried once at the bounded retry allowance;
+ * - the internal cap never promises more than the Session has left, and there is
+ *   no retry headroom when the remaining budget is the binding cap;
+ * - the failure message names the completion allowance and the one Session limit;
  * - a non-`length` empty reply is not retried;
- * - a normal reply makes exactly one call at the lower budget;
- * - the declared reasoning effort travels on the request.
- *
- * It covers live Conversation Turns and the live Validation replay, which both go
- * through `runHarnessAgent`; the offline demo seed injects a recorded runner and is
- * not exercised here.
+ * - a normal reply makes exactly one call at the internal allowance;
+ * - the declared reasoning effort travels on the request;
+ * - without a recorded spend the internal allowance stands alone.
  *
  * No database, provider key, network or Python: the provider is a local stub.
  *
@@ -27,6 +25,7 @@
 
 import { AgentRunError, runHarnessAgent } from "../src/lib/harness";
 import type { Provider, ProviderEvent, ProviderRequest, ProviderUsage } from "../src/lib/provider";
+import { PROVIDER_COMPLETION_ALLOWANCE, PROVIDER_RETRY_ALLOWANCE } from "../src/lib/session-limits";
 import type { HarnessProfile, TokenUsage } from "../src/lib/types";
 
 let passed = 0;
@@ -42,7 +41,7 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
-function harness(overrides: { modelMaxTokens: number; turnMaxTokens: number; reasoningEffort?: string }): HarnessProfile {
+function harness(overrides: { sessionTokenLimit?: number; reasoningEffort?: string } = {}): HarnessProfile {
   return {
     version: 1,
     systemPrompt: "You are helping with the case. Materials: {{materials}}",
@@ -50,14 +49,11 @@ function harness(overrides: { modelMaxTokens: number; turnMaxTokens: number; rea
     model: {
       id: "stub-model",
       temperature: 0.2,
-      maxTokens: overrides.modelMaxTokens,
       ...(overrides.reasoningEffort !== undefined ? { reasoningEffort: overrides.reasoningEffort } : {}),
     },
     skills: [],
     limits: {
-      maxTurns: 6,
-      maxTokensPerTurn: overrides.turnMaxTokens,
-      maxSessionTokens: 40_000,
+      maxSessionTokens: overrides.sessionTokenLimit ?? 40_000,
       maxFileBytes: 1024,
       maxSteps: 4,
       maxOutputChars: 4000,
@@ -75,7 +71,7 @@ interface StubCall {
 
 /**
  * A provider whose scripted replies are returned in order. Every call's request is
- * recorded so the suite can assert which completion budget was sent.
+ * recorded so the suite can assert which completion cap was sent.
  */
 function stubProvider(script: ProviderEvent[][]): { provider: Provider; calls: StubCall[] } {
   const calls: StubCall[] = [];
@@ -106,64 +102,44 @@ const visibleReply = (text: string): ProviderEvent[] => [
 ];
 
 async function main(): Promise<void> {
-  console.log("Reasoning-only reply under a model-bound cap is retried at the Turn budget");
+  console.log("A reasoning-only reply is retried inside the Session's remaining budget");
   {
-    const { provider, calls } = stubProvider([hiddenReasoning(1200), visibleReply("Here is the brief.")]);
+    const { provider, calls } = stubProvider([
+      hiddenReasoning(PROVIDER_COMPLETION_ALLOWANCE),
+      visibleReply("Here is the brief."),
+    ]);
     const result = await runHarnessAgent({
-      harness: harness({ modelMaxTokens: 1200, turnMaxTokens: 4000, reasoningEffort: "low" }),
+      harness: harness({ reasoningEffort: "low" }),
       examineePrompt: "",
       testCaseInput: "Frame the decision.",
       templateVariables: { materials: "Working documents." },
+      sessionTokenLimit: 40_000,
+      sessionTokensUsed: 0,
       provider,
     });
     assert(result.agentOutput === "Here is the brief.", "the retry's visible reply is returned");
     assert(calls.length === 2, "the run makes two model calls");
     assert(
-      calls[0]?.request.maxTokens === 1200 && calls[1]?.request.maxTokens === 4000,
-      "the first call uses the model cap and the retry uses the Turn budget",
+      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE &&
+        calls[1]?.request.maxTokens === PROVIDER_RETRY_ALLOWANCE,
+      "the first call uses the internal allowance and the retry uses the bounded retry allowance",
     );
     assert(calls[0]?.request.reasoningEffort === "low", "the declared reasoning effort is sent");
     assert(result.tokens.total === 4120, "the returned usage is the answered attempt's usage");
   }
 
-  console.log("\nA Turn-bound cap cannot escalate and reports both budgets");
+  console.log("\nThe retry is bounded by the Session tokens that remain");
   {
-    const { provider, calls } = stubProvider([hiddenReasoning(4000)]);
-    let error: AgentRunError | null = null;
-    try {
-      await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 4000, turnMaxTokens: 4000, reasoningEffort: "low" }),
-        examineePrompt: "",
-        testCaseInput: "Frame the decision.",
-        templateVariables: { materials: "Working documents." },
-        provider,
-      });
-    } catch (caught) {
-      error = caught as AgentRunError;
-    }
-    assert(calls.length === 1, "no retry is attempted when the Turn budget already bounds the cap");
-    assert(error?.code === "invalid_response", "the run fails as an invalid response");
-    assert(
-      (error?.message ?? "").includes("Max output tokens (4,000)") &&
-        (error?.message ?? "").includes("Tokens per Turn (4,000)"),
-      "the message names both budgets",
-    );
-    assert(
-      (error?.message ?? "").includes("raise both budgets or lower the reasoning effort"),
-      "the message says how to fix it",
-    );
-  }
-
-  console.log("\nThe retried-budget clause and diagnosis survive a second empty attempt");
-  {
-    const { provider, calls } = stubProvider([hiddenReasoning(1200), hiddenReasoning(4000)]);
+    const { provider, calls } = stubProvider([hiddenReasoning(4000), hiddenReasoning(5000)]);
     let message = "";
     try {
       await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 1200, turnMaxTokens: 4000, reasoningEffort: "low" }),
+        harness: harness({ reasoningEffort: "low" }),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 5_000,
+        sessionTokensUsed: 0,
         provider,
       });
     } catch (caught) {
@@ -171,29 +147,57 @@ async function main(): Promise<void> {
     }
     assert(calls.length === 2, "two model calls are made, then the run stops");
     assert(
-      message.includes("a retry with the 4,000-token Turn budget also produced no visible text"),
-      "the message says the retry also failed",
+      calls[0]?.request.maxTokens === 4000 && calls[1]?.request.maxTokens === 5_000,
+      "the retry never asks for more than the Session has left",
     );
-    assert(message.includes("raise both budgets"), "the fix advice is kept after the retry");
+    assert(
+      message.includes("a retry with the 5,000-token retry allowance also produced no visible text"),
+      "the message says the retry also failed and names its allowance",
+    );
+    assert(message.includes("Session token limit is 5,000"), "the message names the one Session limit");
+    assert(message.includes("raise the Session token limit"), "the message says how to fix it");
   }
+
+  console.log("\nA nearly spent Session can only ask for what remains");
   {
-    const { provider, calls } = stubProvider([hiddenReasoning(1200), [done("", "stop", { input: 10, output: 0, total: 10 })]]);
-    let message = "";
+    const { provider, calls } = stubProvider([visibleReply("A short reply.")]);
+    const result = await runHarnessAgent({
+      harness: harness(),
+      examineePrompt: "",
+      testCaseInput: "Frame the decision.",
+      sessionTokenLimit: 10_000,
+      sessionTokensUsed: 9_500,
+      provider,
+    });
+    assert(result.agentOutput === "A short reply.", "the reply is returned");
+    assert(calls[0]?.request.maxTokens === 500, "the request asks only for the 500 tokens that remain");
+  }
+
+  console.log("\nAn exhausted completion allowance cannot escalate and names the one limit");
+  {
+    const { provider, calls } = stubProvider([hiddenReasoning(3000)]);
+    let error: AgentRunError | null = null;
     try {
       await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 1200, turnMaxTokens: 4000, reasoningEffort: "low" }),
+        harness: harness({ sessionTokenLimit: 3_000, reasoningEffort: "low" }),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 3_000,
+        sessionTokensUsed: 0,
         provider,
       });
     } catch (caught) {
-      message = (caught as Error).message;
+      error = caught as AgentRunError;
     }
+    assert(calls.length === 1, "no retry is attempted when the remaining budget already bounds the cap");
+    assert(error?.code === "invalid_response", "the run fails as an invalid response");
     assert(
-      message.includes("raise both budgets"),
-      "the budget diagnosis is kept when the retry returns an empty non-length reply",
+      (error?.message ?? "").includes("the 3,000-token completion allowance"),
+      "the message names the internal completion allowance",
     );
+    assert((error?.message ?? "").includes("Session token limit is 3,000"), "the message names the one Session limit");
+    assert((error?.message ?? "").includes("raise the Session token limit"), "the message says how to fix it");
   }
 
   console.log("\nA length-capped reply with a Tool call is not retried");
@@ -207,17 +211,18 @@ async function main(): Promise<void> {
     let message = "";
     try {
       await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 1200, turnMaxTokens: 4000 }),
+        harness: harness(),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 40_000,
         provider,
       });
     } catch (caught) {
       message = (caught as Error).message;
     }
     assert(calls.length === 1, "a Tool-loop reply is never retried");
-    assert(message.includes("cut off after a Tool call"), "the message points at the Tool truncation, not a hidden-reasoning budget");
+    assert(message.includes("cut off after a Tool call"), "the message points at the Tool truncation, not a budget");
   }
 
   console.log("\nWithout a declared reasoning effort the copy does not claim hidden reasoning");
@@ -226,17 +231,19 @@ async function main(): Promise<void> {
     let message = "";
     try {
       await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 4000, turnMaxTokens: 4000 }),
+        harness: harness({ sessionTokenLimit: 4_000 }),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 4_000,
         provider,
       });
     } catch (caught) {
       message = (caught as Error).message;
     }
     assert(
-      message.includes("the 4,000-token output budget was exhausted") && !message.includes("hidden reasoning consumed"),
+      message.includes("the 4,000-token completion allowance was exhausted") &&
+        !message.includes("hidden reasoning consumed"),
       "the message does not assert hidden reasoning when none was declared",
     );
   }
@@ -247,10 +254,11 @@ async function main(): Promise<void> {
     let message = "";
     try {
       await runHarnessAgent({
-        harness: harness({ modelMaxTokens: 1200, turnMaxTokens: 4000 }),
+        harness: harness(),
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
+        sessionTokenLimit: 40_000,
         provider,
       });
     } catch (caught) {
@@ -260,28 +268,45 @@ async function main(): Promise<void> {
     assert(message === "The Agent Under Test returned an empty response.", "the generic empty-response message is used");
   }
 
-  console.log("\nA normal reply is one call at the lower budget");
+  console.log("\nA normal reply is one call at the internal completion allowance");
   {
     const { provider, calls } = stubProvider([visibleReply("Done.")]);
     const result = await runHarnessAgent({
-      harness: harness({ modelMaxTokens: 5000, turnMaxTokens: 2000 }),
+      harness: harness(),
       examineePrompt: "",
       testCaseInput: "Frame the decision.",
-      templateVariables: { materials: "Working documents." },
+      sessionTokenLimit: 40_000,
+      sessionTokensUsed: 1_000,
       provider,
     });
     assert(result.agentOutput === "Done.", "the visible reply is returned");
     assert(calls.length === 1, "a successful reply makes one model call");
-    assert(calls[0]?.request.maxTokens === 2000, "the request uses the smaller Turn budget");
+    assert(
+      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE,
+      "the request uses the internal allowance, not an authored cap",
+    );
+  }
+
+  console.log("\nA caller that records no Session budget keeps the internal allowance shape");
+  {
+    const { provider, calls } = stubProvider([visibleReply("Done.")]);
+    await runHarnessAgent({
+      harness: harness(),
+      examineePrompt: "",
+      testCaseInput: "Frame the decision.",
+      provider,
+    });
+    assert(calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE, "the internal allowance is the fallback");
   }
 
   console.log("\nAn Open-Ended run keeps the examinee prompt in the system role");
   {
     const { provider, calls } = stubProvider([visibleReply("Done.")]);
     await runHarnessAgent({
-      harness: { ...harness({ modelMaxTokens: 4000, turnMaxTokens: 4000 }), systemPrompt: null },
+      harness: { ...harness(), systemPrompt: null },
       examineePrompt: "You are an auditor. Report every defect.",
       testCaseInput: "Handover pack.",
+      sessionTokenLimit: 6_000,
       provider,
     });
     assert(

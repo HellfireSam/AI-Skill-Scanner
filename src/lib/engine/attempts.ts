@@ -23,7 +23,6 @@ export function buildRubricSnapshot(
   question: QuestionRecord,
   session: Pick<SessionSnapshot, "materialHash" | "harnessVersion" | "modelId">,
   extras: {
-    maxTurns?: number;
     skillExecutionEnabled?: boolean;
     networkEgress?: NetworkEgressPin;
     egressPolicy?: EgressPolicy;
@@ -38,11 +37,10 @@ export function buildRubricSnapshot(
     fields: question.fields,
     answerKey: question.options.filter((option) => option.isCorrect).map((option) => option.id),
     questionType: question.type,
-    // Question capabilities and the effective Turn cap are snapshotted so a later
-    // admin edit cannot change how this Session is read or enforced.
+    // Question capabilities are snapshotted so a later admin edit cannot change
+    // how this Session is read or enforced. There is no Turn cap (ADR-0043).
     capabilities: question.capabilities,
-    maxTurns: extras.maxTurns ?? null,
-    // The Skills deployment flag is snapshotted like the Turn cap: flipping it
+    // The Skills deployment flag is snapshotted like the capabilities: flipping it
     // affects new saves and starts, never an in-flight Session (ADR-0035).
     skillExecutionEnabled: extras.skillExecutionEnabled ?? false,
     // Network egress enablement and credential presence are snapshotted exactly

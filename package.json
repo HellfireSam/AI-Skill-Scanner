@@ -30,6 +30,7 @@
     "test:config": "tsx scripts/test-config.ts",
     "test:question-bank": "tsx scripts/test-question-bank.ts",
     "test:harness": "tsx scripts/test-harness.ts",
+    "test:session-limits": "tsx scripts/test-session-limits.ts",
     "test:db": "tsx scripts/test-db.ts",
     "test:persistence": "tsx scripts/test-persistence.ts",
     "test:operator-console": "tsx scripts/test-operator-console.ts",

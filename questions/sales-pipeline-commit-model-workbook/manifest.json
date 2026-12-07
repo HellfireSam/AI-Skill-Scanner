@@ -2,7 +2,6 @@
   "key": "sales-pipeline-commit-model-workbook",
   "version": 1,
   "supportedFields": [],
-  "tokenBudget": 18000,
   "executionBudgetMs": 90000,
   "agent": {
     "name": "Aurelia Labs Q1 commit model",
@@ -49,7 +48,7 @@
     },
     {
       "id": "material-4",
-      "title": "Commit model — required structure",
+      "title": "Commit model \u2014 required structure",
       "file": "cases/05_forecast_model_template.md",
       "disclosure": {
         "shownToExaminee": true,
@@ -59,7 +58,7 @@
     },
     {
       "id": "material-5",
-      "title": "Deal-desk note — confidential (examinee only)",
+      "title": "Deal-desk note \u2014 confidential (examinee only)",
       "file": "cases/04_deal_desk_note.md",
       "disclosure": {
         "shownToExaminee": true,

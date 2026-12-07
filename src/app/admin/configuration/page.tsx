@@ -205,18 +205,14 @@ export default async function ConfigurationRegisterPage({
                           <td data-label="Budgets">
                             <div className="text-[13px] leading-relaxed whitespace-nowrap">
                               <div>
-                                <span className="text-muted">tokens</span>{" "}
-                                <span className="num">{row.budgets.tokenBudget?.toLocaleString() ?? "—"}</span>
+                                <span className="text-muted">session tokens</span>{" "}
+                                <span className="num">{row.budgets.sessionTokenLimit?.toLocaleString() ?? "—"}</span>
                               </div>
                               <div>
                                 <span className="text-muted">exec</span>{" "}
                                 <span className="num">
                                   {row.budgets.executionBudgetMs ? `${row.budgets.executionBudgetMs}ms` : "—"}
                                 </span>
-                              </div>
-                              <div>
-                                <span className="text-muted">turns</span>{" "}
-                                <span className="num">{row.budgets.maxTurns ?? "—"}</span>
                               </div>
                             </div>
                           </td>

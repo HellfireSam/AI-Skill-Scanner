@@ -162,8 +162,7 @@ function sessionState(args: {
     interruptedAttempts: args.interruptedAttempts ?? [],
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
-    maxTurns: 8,
-    tokenBudget: 5_000,
+    tokenUsage: { used: 0, limit: 5_000, remaining: 5_000, ratio: 0, status: "ok" },
     submission: null,
     artifacts: args.artifacts ?? [],
     result: null,
@@ -373,7 +372,7 @@ function main(): void {
   ]);
   const noticeItems = projectChat(noticeState, CONTEXT);
   const warn = noticeItems.find((item) => item.kind === "system" && item.key === "system:notice:3");
-  assert(warn?.kind === "system" && warn.tone === "warn" && warn.title === "Session token budget", "a token-budget warning is one inline system message");
+  assert(warn?.kind === "system" && warn.tone === "warn" && warn.title === "Session token limit", "a token-limit warning is one inline system message");
   const warnIndex = noticeItems.findIndex((item) => item.key === "system:notice:3");
   const firstAgentIndex = noticeItems.findIndex((item) => item.key === "agent:1");
   assert(warnIndex > firstAgentIndex, "a warning that landed after the reply renders after it, before the next Turn");

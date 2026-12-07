@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDownIcon, ArrowLeftIcon } from "@/components/icons";
 import { Menu } from "@/components/Menu";
 import { formatUtcTimestamp } from "@/lib/format";
+import type { SessionTokenUsage } from "@/lib/session-limits";
 import type { SessionStatus } from "@/lib/engine/types";
 
 function formatClock(seconds: number): string {
@@ -22,21 +23,20 @@ function subline(harnessVersion: number | null, modelId: string | null): string 
  *
  * The app chrome is absent on the chat surface; this bar carries the identity a
  * conversation needs — where to go back to, which Question this is, the one
- * Preview disclosure, the two constraints (time and Turns) and the audit details
- * behind one disclosure — and nothing else. Role is never stamped here.
+ * Preview disclosure, the two operational constraints (time and the Session token
+ * limit) and the operational facts behind one disclosure — and nothing else. Role
+ * is never stamped here. There is no Turn counter: a Conversation runs until the
+ * Session token limit is spent (ADR-0043).
  */
 export function ChatSessionHeader({
   title,
   harnessVersion,
   modelId,
-  configHash,
   startedAt,
-  tokenBudget,
+  tokenUsage,
   preview,
   status,
   remainingSeconds,
-  recordedTurns,
-  maxTurns,
   backHref,
   backLabel,
   exitHref,
@@ -46,14 +46,11 @@ export function ChatSessionHeader({
   title: string;
   harnessVersion: number | null;
   modelId: string | null;
-  configHash: string | null;
   startedAt: string | null;
-  tokenBudget: number | null;
+  tokenUsage: SessionTokenUsage;
   preview: boolean;
   status: SessionStatus;
   remainingSeconds: number;
-  recordedTurns: number;
-  maxTurns: number;
   backHref: string;
   backLabel: string;
   exitHref: string;
@@ -61,6 +58,11 @@ export function ChatSessionHeader({
   onOpenRail: () => void;
 }) {
   const urgent = remainingSeconds <= 60 && status === "active";
+  const tokensLow = tokenUsage.status !== "ok";
+  const tokenValue =
+    tokenUsage.limit === null
+      ? tokenUsage.used.toLocaleString()
+      : `${tokenUsage.used.toLocaleString()} of ${tokenUsage.limit.toLocaleString()}`;
   return (
     <header className="session-header">
       <div className="session-header-inner">
@@ -80,10 +82,19 @@ export function ChatSessionHeader({
             <div className="label">Time remaining</div>
             <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>
           </div>
-          <div className="meta-block">
-            <div className="label">Turn</div>
-            <div className="value num" title="Every recorded Turn counts, including Turns displaced by a branch.">
-              {recordedTurns} <small>of {maxTurns}</small>
+          <div className="meta-block" role="status" aria-live={tokensLow ? "polite" : "off"}>
+            <div className="label">Session tokens</div>
+            <div
+              className={
+                tokenUsage.status === "exhausted"
+                  ? "value num token-exhausted"
+                  : tokenUsage.status === "warning"
+                    ? "value num token-warning"
+                    : "value num"
+              }
+              title="The Session token limit caps every Turn and every model call, hidden reasoning included."
+            >
+              {tokenValue}
             </div>
           </div>
           <div className="session-actions">
@@ -113,23 +124,11 @@ export function ChatSessionHeader({
                 <div className="meta">
                   Model · {modelId ?? "model pending"}
                   <br />
-                  Harness · Standard v{harnessVersion ?? "—"}
+                  Session token limit · {tokenUsage.limit === null ? "—" : tokenUsage.limit.toLocaleString()}
                   <br />
-                  Turn cap · {maxTurns}
-                  <br />
-                  Session tokens · {tokenBudget === null ? "—" : tokenBudget.toLocaleString()}
-                  <br />
-                  Config hash · {configHash ? configHash.slice(0, 8) : "—"}
+                  Tokens used · {tokenUsage.used.toLocaleString()}
                   <br />
                   Started · {formatUtcTimestamp(startedAt)}
-                </div>
-              </div>
-              <div className="popover-divider" />
-              <div className="popover-label">Provenance</div>
-              <div className="account-summary">
-                <div className="meta">
-                  Every Turn is recorded against these values; the Session keeps them even if the Question is edited
-                  later.
                 </div>
               </div>
             </Menu>

@@ -4,7 +4,7 @@
 
 **Why it is a Conversation.** The savings number is not the dormant-seat count. The contract sets a floor (Suite 420, Collab 380), the Security product is locked by a term to 31 March 2027, three mailboxes are under a litigation hold, and written notice closes on 2 June 2026. The AI draft does the tempting arithmetic — 114 dormant seats × a single rate = "136.8k savings now" — and the examinee has to correct the basis, the arithmetic and the deadline before the committee signs.
 
-**Capabilities:** Files In, Files Out, Branching. **Time limit:** 30 minutes. **Token budget:** 20,000.
+**Capabilities:** Files In, Files Out, Branching. **Time limit:** 30 minutes. **Session token limit:** 20,000.
 
 ## Materials
 

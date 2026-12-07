@@ -8,7 +8,6 @@
     "format_lines",
     "no_invented_data"
   ],
-  "tokenBudget": 6000,
   "executionBudgetMs": 30000,
   "agent": {
     "name": "Lease Classifier",

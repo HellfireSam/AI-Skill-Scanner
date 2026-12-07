@@ -27,6 +27,7 @@ import {
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import { conversationJudgeUsageModelId } from "./cost";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
+import { resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,
   DEFAULT_SCREENING_POLICY,
@@ -70,25 +71,20 @@ export type ConfigurationResult =
 // Defaults
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_TOKEN_BUDGET = 10_000;
 export const DEFAULT_EXECUTION_BUDGET_MS = 15_000;
 
-// Reasoning models count hidden thinking against `maxTokens`; a 1,200-token
-// completion budget can be spent before any visible text is written, which made a
-// new Conversation Question fail its first live Validation. 4,000 leaves headroom
-// for hidden reasoning plus a visible reply; the operator can still tune it.
-const DEFAULT_HARNESS_MODEL = { temperature: 0, maxTokens: 4000 };
+// The provider completion cap is internal (ADR-0043); only sampling is authored
+// on the model. A low starting reasoning effort keeps a new Question's first
+// Validation from spending the completion allowance on hidden thinking.
+const DEFAULT_HARNESS_MODEL = { temperature: 0, reasoningEffort: "low" };
 
 function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   const model: HarnessModel = {
     id: modelId,
     temperature: DEFAULT_HARNESS_MODEL.temperature,
-    maxTokens: DEFAULT_HARNESS_MODEL.maxTokens,
-    reasoningEffort: "low",
+    reasoningEffort: DEFAULT_HARNESS_MODEL.reasoningEffort,
   };
   const limits: HarnessLimits = {
-    maxTurns: HARNESS_LIMIT_DEFAULTS.maxTurns,
-    maxTokensPerTurn: model.maxTokens,
     maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
     maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
     maxSteps: HARNESS_LIMIT_DEFAULTS.maxSteps,
@@ -123,7 +119,7 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
           ? "The account-brief writing agent the examinee works with."
           : "The agent that executes the examinee's prompt.",
     },
-    budgets: { tokenBudget: DEFAULT_TOKEN_BUDGET, executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
+    budgets: { executionBudgetMs: DEFAULT_EXECUTION_BUDGET_MS },
     // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
     // every Turn, so an operator enables it explicitly on the Questions it guards.
     screening: { ...DEFAULT_SCREENING_POLICY },
@@ -184,6 +180,12 @@ function normaliseHarness(
   type: QuestionType,
   approvedModels: string[],
   availableMaterials: readonly string[] = [],
+  /**
+   * A pre-change document carried a separate scoring "Token budget"; it is the
+   * only honest source when the stored Harness Profile predates the one Session
+   * token limit (ADR-0043). Never a silent NaN cap.
+   */
+  legacyTokenBudget: unknown = undefined,
 ): HarnessProfile {
   if (!isPlainObject(raw)) throw new Error("Harness Profile is required.");
   const modelRaw = raw.model;
@@ -192,10 +194,12 @@ function normaliseHarness(
   if (!approvedModels.includes(modelId)) {
     throw new Error(`Model "${modelId}" is not on the approved list (${approvedModels.join(", ")}).`);
   }
+  // `model.maxTokens` and `limits.maxTokensPerTurn`/`maxTurns` are retired
+  // authored fields (ADR-0043): stored documents that still carry them keep
+  // parsing and are normalised away rather than silently mis-scoping the run.
   const model: HarnessModel = {
     id: modelId,
     temperature: optionalNumberInRange(modelRaw.temperature, "Temperature", 0, 2) ?? 0,
-    maxTokens: positiveNumber(modelRaw.maxTokens ?? DEFAULT_HARNESS_MODEL.maxTokens, "Max tokens", { integer: true }),
   };
   const topP = optionalNumberInRange(modelRaw.topP, "Top-p", 0, 1);
   if (topP !== undefined) model.topP = topP;
@@ -207,9 +211,11 @@ function normaliseHarness(
   const limit = (name: keyof HarnessLimits, fallback: number): number =>
     positiveNumber(limitsRaw[name] ?? fallback, `Limits · ${name}`, { integer: true });
   const limits: HarnessLimits = {
-    maxTurns: limit("maxTurns", HARNESS_LIMIT_DEFAULTS.maxTurns),
-    maxTokensPerTurn: limit("maxTokensPerTurn", model.maxTokens),
-    maxSessionTokens: limit("maxSessionTokens", HARNESS_LIMIT_DEFAULTS.maxSessionTokens),
+    maxSessionTokens: resolveSessionTokenLimit(
+      limitsRaw.maxSessionTokens,
+      legacyTokenBudget,
+      HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+    ),
     maxFileBytes: limit("maxFileBytes", HARNESS_LIMIT_DEFAULTS.maxFileBytes),
     maxSteps: limit("maxSteps", HARNESS_LIMIT_DEFAULTS.maxSteps),
     maxOutputChars: limit("maxOutputChars", HARNESS_LIMIT_DEFAULTS.maxOutputChars),
@@ -540,20 +546,20 @@ export function normaliseQuestionConfiguration(
     // their identifiers (`{{material_N}}`), so save validation checks one document
     // contract against the same items the author authored (#40–#41).
     const materials = context.type === "conversation" ? normaliseMaterialItems(raw.materials, context.type) : [];
+    const budgetsRaw = isPlainObject(raw.budgets) ? raw.budgets : {};
     const harness = normaliseHarness(
       raw.harness,
       context.type,
       approvedModels,
       context.type === "conversation" ? availableMaterialIdentifiers(materials) : [],
+      budgetsRaw.tokenBudget,
     );
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
     const agent = {
       name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
       description: stringValue(agentRaw.description ?? "", "Agent description", { allowEmpty: true }).trim(),
     };
-    const budgetsRaw = isPlainObject(raw.budgets) ? raw.budgets : {};
     const budgets = {
-      tokenBudget: positiveNumber(budgetsRaw.tokenBudget ?? DEFAULT_TOKEN_BUDGET, "Token budget", { integer: true }),
       executionBudgetMs: positiveNumber(budgetsRaw.executionBudgetMs ?? DEFAULT_EXECUTION_BUDGET_MS, "Execution budget", {
         integer: true,
       }),
@@ -816,7 +822,6 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
       key: questionKey,
       version,
       supportedFields,
-      tokenBudget: configuration.budgets.tokenBudget,
       executionBudgetMs: configuration.budgets.executionBudgetMs,
       agent: { ...configuration.agent },
       testCases,

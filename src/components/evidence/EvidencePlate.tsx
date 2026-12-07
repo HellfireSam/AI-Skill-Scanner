@@ -505,8 +505,12 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
       />
       <MeasureCell
         label="Session tokens"
-        value={(conversation?.tokens.total ?? 0).toLocaleString()}
-        hint="every Turn, including displaced branches"
+        value={
+          evidence.tokenLimit === null
+            ? (conversation?.tokens.total ?? 0).toLocaleString()
+            : `${(conversation?.tokens.total ?? 0).toLocaleString()} of ${evidence.tokenLimit.toLocaleString()}`
+        }
+        hint="every Turn, including displaced branches, against the Session token limit"
       />
       <MeasureCell
         label="Guardrail verdicts"

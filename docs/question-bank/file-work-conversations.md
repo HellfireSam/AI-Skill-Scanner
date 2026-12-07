@@ -59,7 +59,7 @@ The judge receives each Submission attachment as extracted text (`Artifact.extra
 
 ## 3. Coverage map
 
-| Key | Function | Decision | Non-text input(s) | Capabilities | File deliverable | Time / token budget |
+| Key | Function | Decision | Non-text input(s) | Capabilities | File deliverable | Time / Session token limit |
 | --- | --- | --- | --- | --- | --- | --- |
 | `finance-gross-margin-bridge-workbook` | Finance | Sign off the Q3 gross-margin bridge for the board | XLSX GL extract; DOCX AI commentary | Files In, Files Out, Branching | `Q3_margin_bridge.xlsx` — Bridge / Mix / Price / Cost / Notes | 30 min / 20,000 |
 | `sales-pipeline-commit-model-workbook` | Sales | Choose the number to commit at the forecast call | CSV pipeline export; XLSX AI forecast draft | Files In, Files Out, Branching | `Q_commit_model.xlsx` — Commit / BestCase / Excluded / Assumptions | 25 min / 18,000 |

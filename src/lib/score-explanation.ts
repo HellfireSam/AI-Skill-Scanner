@@ -102,7 +102,7 @@ const STATE_LABEL: Record<FieldJudgementState, string> = {
 
 const JUDGED_FULL_MARKS = "Every field meets its target.";
 const MEASURED_FULL_MARKS: Record<Exclude<Dimension, "output" | "prompt">, string> = {
-  token_efficiency: "Stay inside the token budget.",
+  token_efficiency: "Stay inside the Session token limit.",
   time_spent: "Finish within half the time limit.",
   execution_time: "Run the agent within half the execution budget.",
 };

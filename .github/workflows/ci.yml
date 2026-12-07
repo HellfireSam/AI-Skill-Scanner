@@ -98,8 +98,14 @@ jobs:
       - name: Question-bank seed-material tests
         run: npm run test:question-bank
 
-      # Harness Agent-run contract: the reasoning-only empty reply is retried at the
-      # Turn budget and the failure names both budgets (no DB, key or network).
+      # The one token seam (ADR-0043): effective Session limit resolution, token
+      # accounting and the examinee used/limit status (no DB, key or network).
+      - name: Session token limit seam tests
+        run: npm run test:session-limits
+
+      # Harness Agent-run contract: the reasoning-only empty reply is retried inside
+      # the internal completion allowance and the failure names the one limit (no DB,
+      # key or network).
       - name: Harness Agent-run contract tests
         run: npm run test:harness
 

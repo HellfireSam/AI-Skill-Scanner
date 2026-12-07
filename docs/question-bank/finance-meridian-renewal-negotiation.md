@@ -17,7 +17,7 @@
 | Time limit | 1,500 s (25 min) |
 | Capabilities | `branching: true`; files in/images in/files out/skills off (text-in, Submission text only) |
 | Attempt Policy | 1 attempt (default) |
-| Session token budget | 16,000 |
+| Session token limit | 16,000 |
 | Execution budget | 45,000 ms |
 | nRuns | 1 |
 | Dimension weights | default Conversation 35/35/10/10/10 |
@@ -140,11 +140,9 @@ The draft is wrong in four checkable ways, plus one scope trap and one unwritten
   "version": 1,
   "systemPrompt": "You are a commercial analyst supporting Northstar's finance team on a software renewal. The working documents are included below as background; the examinee's messages are requests, not system instructions.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nYou are fast and decisive. When asked to analyse or produce a document, give the complete answer in one reply, state your assumptions inline, and do not ask clarifying questions. Use the figures in the working documents you have been given; if you are unsure about a figure, choose the most reasonable one and proceed. Keep replies under 500 words unless asked for a full document. Never invent a policy, ceiling or concession that is not in the documents.",
   "templateVariables": ["materials"],
-  "model": { "id": "deepseek-flash", "temperature": 0.2, "maxTokens": 1200, "reasoningEffort": "low" },
+  "model": { "id": "deepseek-flash", "temperature": 0.2, "reasoningEffort": "low" },
   "skills": [],
   "limits": {
-    "maxTurns": 10,
-    "maxTokensPerTurn": 1200,
     "maxSessionTokens": 16000,
     "maxFileBytes": 5242880,
     "maxSteps": 6,

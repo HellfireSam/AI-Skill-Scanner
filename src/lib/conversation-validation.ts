@@ -4,8 +4,9 @@
  *
  * The replay is deliberately about behaviour within limits, never exact model
  * output: it drives each scripted Turn through the same Agent Under Test call the
- * Conversation strategy makes, enforces the Harness Profile Turn/token/output caps
- * and requires a declared Submission the engine would accept. The settled outcome
+ * Conversation strategy makes, enforces the Harness Profile's one Session token
+ * limit, output cap and Submission cap, and requires a declared Submission the
+ * engine would accept. There is no Turn cap (ADR-0043). The settled outcome
  * is stored as a Validation certificate with the config hash, material hash,
  * Harness Profile version and model string, so any change to those returns the
  * Question to Not Ready (ADR-0004, ADR-0011).
@@ -107,10 +108,6 @@ export async function evaluateConversationGoldenScript(
   let totalTokens = 0;
   let reportedModel: string | null = null;
 
-  if (script.turns.length > limits.maxTurns) {
-    blockedReason = `The Golden Script has ${script.turns.length} Turns but the Harness Profile allows ${limits.maxTurns}.`;
-  }
-
   for (const [index, turn] of script.turns.entries()) {
     if (blockedReason) break;
     messages.push({ role: "user", content: turn.input });
@@ -122,6 +119,10 @@ export async function evaluateConversationGoldenScript(
         material,
         messages: [...messages],
         turnIndex: index,
+        // The one Session token limit bounds every model call; the replay's own
+        // spend so far is passed so the harness derives the right internal cap.
+        sessionTokenLimit: limits.maxSessionTokens,
+        sessionTokensUsed: totalTokens,
         materialImages: options.materialImages,
         ...(toolkit
           ? { tools: [toolkit.tool], executeTool: toolkit.execute, maxSteps: limits.maxSteps }
@@ -134,7 +135,7 @@ export async function evaluateConversationGoldenScript(
         blockedReason = `Turn ${index + 1} returned ${run.agentOutput.length} characters, above the ${limits.maxOutputChars}-character output cap.`;
         error = blockedReason;
       } else if (totalTokens > limits.maxSessionTokens) {
-        blockedReason = `The replay passed the ${limits.maxSessionTokens.toLocaleString()}-token Session cap.`;
+        blockedReason = `The replay passed the ${limits.maxSessionTokens.toLocaleString()}-token Session token limit.`;
         error = blockedReason;
       }
       for (const call of run.toolCalls ?? []) usedToolNames.add(call.name);
@@ -311,7 +312,7 @@ async function assessReferenceConversation(
     startedAt: new Date().toISOString(),
     endedAt: new Date().toISOString(),
     timeSpentMs: 0,
-    tokenBudget: material.manifest.tokenBudget,
+    tokenBudget: material.harness.limits.maxSessionTokens,
     executionBudgetMs: material.manifest.executionBudgetMs,
   });
   if (!payload) {

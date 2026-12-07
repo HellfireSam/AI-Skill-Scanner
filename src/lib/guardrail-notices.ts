@@ -62,7 +62,7 @@ export function guardrailNoticeTitle(rule: string, outcome: "warn" | "block"): s
     if (rule === "egress_relevance" || rule.startsWith("egress_")) return "Source notice";
     if (rule === "agent_output_screening") return "Reply warning";
     if (rule === "screening") return "Screening warning";
-    if (rule === "session_token_cap") return "Session token budget";
+    if (rule === "session_token_cap") return "Session token limit";
     return "Guardrail warning";
   }
   return guardrailRuleLabel(rule);

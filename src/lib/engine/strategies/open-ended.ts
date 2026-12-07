@@ -11,6 +11,7 @@
 import { buildJudgeRequest } from "../../judge";
 import { clampRepeatCount } from "../../repeat-count";
 import type { AgentRunEvidence } from "../types";
+import { totalSessionTokens } from "../conversation";
 import { decodeAgentRuns } from "../turn-evidence";
 import { SessionEngineError } from "../types";
 import type { DeveloperMaterial } from "../../types";
@@ -24,16 +25,13 @@ function liveTestCaseOf(material: DeveloperMaterial) {
 
 export const openEndedStrategy: QuestionStrategy = {
   type: "open_ended",
-  maxTurns() {
-    return 1;
-  },
   async start({ material }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },
-  async handleUserTurn({ question, material, input, timeSpentMs, agentRunner }) {
+  async handleUserTurn({ question, material, input, timeSpentMs, agentRunner, turns }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
     }
@@ -46,9 +44,22 @@ export const openEndedStrategy: QuestionStrategy = {
       throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
     }
     const runs: AgentRunEvidence[] = [];
+    // One Turn may make Repeat Count model calls; every call is bounded by the
+    // Session token limit and what the earlier calls in this Session really spent.
+    const sessionTokensUsed = totalSessionTokens(turns).total;
+    let runTokensUsed = 0;
     try {
       for (let run = 0; run < clampRepeatCount(question.nRuns); run += 1) {
-        const agent = await agentRunner({ question, material, prompt, testCase, run });
+        const agent = await agentRunner({
+          question,
+          material,
+          prompt,
+          testCase,
+          run,
+          sessionTokenLimit: material.harness.limits.maxSessionTokens,
+          sessionTokensUsed: sessionTokensUsed + runTokensUsed,
+        });
+        runTokensUsed += agent.tokens.total;
         runs.push({
           run,
           agentOutput: agent.agentOutput,

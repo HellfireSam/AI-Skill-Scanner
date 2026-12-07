@@ -18,7 +18,7 @@ A Conversation Attempt is assessed as **the declared deliverable plus the examin
 | --- | --- | --- | --- | --- |
 | `output` — **Deliverable** | the Submission against case-specific delivery fields | Submission text + extracted attachment text | 35 | judged |
 | `prompt` — **Conversation** | the examinee's Turn inputs against process fields | Active-Path Turn inputs | 35 | judged |
-| `token_efficiency` — **Token Efficiency** | session token use against the Question's token budget | engine measurement | 10 | computed |
+| `token_efficiency` — **Token Efficiency** | session token use against the Session token limit | engine measurement | 10 | computed |
 | `time_spent` — **Time Spent** | session duration against the time limit | engine measurement | 10 | computed |
 | `execution_time` — **Execution Time** | summed Agent Under Test latency against the execution budget | engine measurement | 10 | computed |
 
@@ -105,14 +105,14 @@ The Deliverable fields are **case-specific by design**: the facts, format and su
 
 ## 4. Dimension `token_efficiency` — Token Efficiency (computed)
 
-Not a judged rubric: a deterministic measurement of real consumption. **Conversation basis:** the Session's total Agent Under Test tokens for the Attempt, **including displaced branch Turns** (the tokens were actually spent), against the Question's token budget.
+Not a judged rubric: a deterministic measurement of real consumption. **Conversation basis:** the Session's total Agent Under Test tokens for the Attempt, **including displaced branch Turns** (the tokens were actually spent), against the Harness Profile's one Session token limit (ADR-0043).
 
 | Rule | Value |
 | --- | --- |
 | Field | session total tokens (input + output, all Turns) |
-| Budget | the Question's token budget |
+| Budget | the Session token limit |
 | Score | `clamp(budget / max(tokens, 1), 0, 1) × 100` — full marks at or under budget, falling linearly with overuse, floored at 0 |
-| Evidence shown | "N of M token budget (X% used)" |
+| Evidence shown | "N of M Session tokens (X% used)" |
 
 *Inspiration: **platform legacy, self-designed**. No external framework or vendor publishes a token-efficiency score; the three vendors reviewed treat time/attempt limits as constraints, not as scored dimensions (see [research/reference-platforms.md](research/reference-platforms.md), takeaway 5). This dimension is the product's differentiator and must be labelled as such, not attributed to a framework.*
 

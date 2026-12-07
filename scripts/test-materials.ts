@@ -81,6 +81,7 @@ import {
   defaultQuestionConfiguration,
   normaliseMaterialItems,
   upgradeLegacyMaterials,
+  type PersistedQuestionConfiguration,
 } from "../src/lib/question-configuration";
 import { parseQuestionBody } from "../src/lib/question-input";
 import { checkReadiness } from "../src/lib/readiness";
@@ -384,6 +385,8 @@ function testMaterialContract(): void {
   );
 
   console.log("Legacy Materials upgrade and the single source of truth");
+  // The fixture is a pre-change persisted snapshot: it still carries the retired
+  // authored token fields (ADR-0043), which the defensive read path tolerates.
   const legacy = upgradeLegacyMaterials(
     {
       harness: {
@@ -412,7 +415,7 @@ function testMaterialContract(): void {
       materials: "Legacy account notes" as unknown as MaterialItem[],
       testCases: [],
       referenceConversation: null,
-    },
+    } as unknown as PersistedQuestionConfiguration,
     "conversation",
   );
   equal(

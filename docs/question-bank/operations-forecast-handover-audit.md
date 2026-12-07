@@ -18,7 +18,7 @@
 | Capabilities | none (single-turn) |
 | Attempt Policy | 1 attempt (default) |
 | nRuns | 1 |
-| Session token budget | 6,000 |
+| Session token limit | 6,000 |
 | Execution budget | 30,000 ms |
 | Dimension weights | default Open-Ended |
 

@@ -31,11 +31,9 @@ The workbench edits this configuration in the database; this file documents the 
   "version": 1,
   "systemPrompt": "You are helping an employee. Use the materials provided. The date is {{date}}.",
   "templateVariables": ["date", "questionContext"],
-  "model": { "id": "deepseek-flash", "temperature": 0.0, "maxTokens": 5000, "reasoningEffort": "low" },
+  "model": { "id": "deepseek-flash", "temperature": 0.0, "reasoningEffort": "low" },
   "skills": [],
   "limits": {
-    "maxTurns": 20,
-    "maxTokensPerTurn": 4000,
     "maxSessionTokens": 60000,
     "maxFileBytes": 10485760,
     "maxSteps": 8,
@@ -53,9 +51,9 @@ The workbench edits this configuration in the database; this file documents the 
 | `systemPrompt` | Template for the Agent Under Test's system prompt. `null` for `open_ended`: the examinee's prompt stays in the system role (score parity), and the harness contributes model, sampling and limits only. |
 | `model` | The **catalog Model id** (ADR-0030) and sampling. The catalog resolves the id to the Provider's wire model id and connection; the provider's exact reported model string is stored with the Session, and a change under a frozen harness drops Ready until re-validated. |
 | `skills` | Whitelisted skills (Phase 5). |
-| `limits` | Turn, token, file-size and tool-step limits enforced by the engine's guardrail chain and the provider adapter. `maxOutputChars` caps one Conversation reply (an oversized reply is discarded and the Turn is blocked with a recorded verdict); `maxTurnInputChars` caps one examinee Turn input; `maxSubmissionChars` caps the Submission; `maxFilesPerSubmission` caps Submission Artifacts. Optional fields default to 16000, 8000, 20000 and 3. |
+| `limits` | Enforced by the engine's guardrail chain and the provider adapter. The Harness Profile authors exactly one token number, the **Session token limit** (`maxSessionTokens`), which caps the whole Session — every Turn and every model call, hidden reasoning included — and is also the Token Efficiency scoring budget; there is no Turn cap and no per-Turn token block (ADR-0043). `maxOutputChars` caps one Conversation reply (an oversized reply is discarded and the Turn is blocked with a recorded verdict); `maxTurnInputChars` caps one examinee Turn input; `maxSubmissionChars` caps the Submission; `maxFilesPerSubmission` caps Submission Artifacts. Optional fields default to 16000, 8000, 20000 and 3. |
 
-The provider request's completion cap is the **lower of `model.maxTokens` and `limits.maxTokensPerTurn`**, and reasoning tokens count against it. When a reasoning-only reply exhausts a model-bound cap, the harness retries once at the larger Turn budget before failing; the failure message names both fields (whether or not the retry ran). The Conversation session budget should be sized for `maxTurns ×` the expected per-Turn output. Raise both budgets (or lower the reasoning effort) when validation reports a reasoning-only empty reply.
+The provider request's completion cap is **internal and derived, never authored** (ADR-0043). Each model call asks for the smaller of the **provider completion allowance** (4,000 tokens) and the Session tokens that remain, so a call can never promise more than the Session can pay for; reasoning tokens count against it. A reasoning-only empty reply at that first allowance is retried once at the bounded retry allowance (8,000 tokens, or the remaining Session budget if smaller); when the remaining budget already bounded the first call there is no headroom and the run fails. The failure message names the internal allowance, the Session token limit and the two levers — lower the reasoning effort, or raise the Session token limit. A larger Session token limit buys more Turns, not a larger per-Turn cap.
 
 The workbench's **Agent** tab edits this configuration (the repository file is the seed source only). Editing it appends a configuration version, drops Ready and requires a replay; the aside shows the execution certificate and offers the replay action.
 
@@ -66,7 +64,6 @@ The workbench's **Agent** tab edits this configuration (the repository file is t
   "key": "sales-northwind-risk-register",
   "version": 2,
   "supportedFields": ["risks_identified", "unsupported_claims", "evidence_gaps", "malformed_lines"],
-  "tokenBudget": 2500,
   "executionBudgetMs": 25000,
   "agent": { "name": "Account Risk Analyst", "description": "Reads CRM account notes and compiles a risk register." },
   "testCases": [
@@ -84,12 +81,13 @@ The workbench's **Agent** tab edits this configuration (the repository file is t
 |---|---|
 | `key` | Must equal the directory name. |
 | `supportedFields` | Legacy seed metadata only. The runtime does not consult it: every configured Rubric Field is judged by the shared generic engine unless a custom `judge.py` overrides, so an operator can add fields without a developer change. |
-| `tokenBudget` | Agent tokens considered efficient (scored as `budget / actual`, capped at 100). |
 | `executionBudgetMs` | Agent wall-clock budget: full marks at ≤ half, linear to 0 at the budget. |
 | `agent` | Display metadata for the Config View. |
 | `testCases` | At least one. `testCases[0]` is the case shown to examinees during a live run; all cases are used for validation. Each case may inline `input`/`goldenAnswer` or reference files (paths relative to the directory). |
 | `materials` | Conversation only, optional: an ordered list of Material Items, each with `id`, `title`, a `file` relative to the Question directory, and a full `disclosure` object (`shownToExaminee`, `downloadable`, `inAgentContext`). When absent, the legacy single-text migration from `testCases[0].input` is used unchanged. This is how a seed-authored examinee-only note stays out of the Agent Under Test's context. |
 | `goldenScript` | Conversation only: path to `golden-script.json`. |
+
+A pre-change `manifest.json` carried a separate scoring `tokenBudget`; it is retired (ADR-0043). The loader reads it only as the fallback for the Session token limit and normalises it away, so no separate scoring token budget is authored.
 
 The Reference Answer is a **prompt** (what a strong examinee would write) for Open-Ended Questions. Validation runs it through the engine and requires the replay to complete with a judgement for every rubric field; its score is a baseline, not a pass line. Every configured field is judged by the shared generic judging engine unless a custom `judge.py` overrides, so operators can add prompt and output fields without a developer change and there is no `supportedFields` list to keep in step.
 
@@ -211,7 +209,7 @@ The default catalogue is **data-only** (`data/instruments/conversation-default.j
     "statement": "<question statement>",
     "materials": [{ "id": "material-1", "kind": "text", "title": "…", "text": "…", "deliveredToExaminee": true, "deliveredToAgent": true }],
     "capabilities": { "branching": true, "filesIn": false, "filesOut": false, "imagesIn": false, "skills": [] },
-    "limits": { "maxTurns": 8, "maxSessionTokens": 12000, "maxSubmissionChars": 20000 },
+    "limits": { "maxSessionTokens": 12000, "maxSubmissionChars": 20000 },
     "fields": [{ "key": "conv_goal_before_work", "label": "…", "description": "…", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "elicitation": "required", "sourceRef": "4d-indicators@2025#9" }]
   },
   "activePath": [{ "turnId": 42, "examineeInput": "…", "agentOutput": "…" }],
