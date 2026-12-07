@@ -12,6 +12,7 @@
 
 import type { QuestionCapabilities, TokenUsage } from "./types";
 import type {
+  InterruptedAttemptState,
   RefusedAttemptState,
   SessionArtifactState,
   SessionEvent,
@@ -22,6 +23,7 @@ import type {
 } from "./engine/types";
 import { parseSkillInvocations, parseTurnInputs } from "./engine/turn-evidence";
 import { decodeRefusedAttemptEvent } from "./engine/refused-attempts";
+import { decodeInterruptedAttemptEvent } from "./engine/interrupted-attempts";
 import type { RecordedSkillInvocation } from "./skills/types";
 
 /** The slice of a Session Event the reducer needs (SSE frames are exactly this). */
@@ -46,6 +48,7 @@ export const CONVERSATION_STREAM_EVENT_KINDS: readonly SessionEvent["kind"][] = 
   "usage",
   "guardrail_verdict",
   "turn_refused",
+  "turn_interrupted",
   "branch_created",
   "submission_updated",
   "judging_started",
@@ -144,6 +147,8 @@ export interface ConversationTranscriptState {
   turns: Record<number, ConversationTurnView>;
   /** Guardrail-refused Turn inputs, retained evidence that never became Turns (#113). */
   refusedAttempts: RefusedAttemptState[];
+  /** Turn attempts the examinee stopped mid-reply, retained evidence (#108). */
+  interruptedAttempts: InterruptedAttemptState[];
   activePathTurnIds: number[];
   lastEventSeq: number;
   pending: PendingTurn | null;
@@ -185,6 +190,7 @@ export const initialTranscriptState: ConversationTranscriptState = {
   tokenBudget: null,
   turns: {},
   refusedAttempts: [],
+  interruptedAttempts: [],
   activePathTurnIds: [],
   lastEventSeq: 0,
   pending: null,
@@ -275,6 +281,16 @@ function turnsFromSession(
     turns[turn.id] = fromSessionTurn(turn, promptSeq, agentSeq);
   }
   return turns;
+}
+
+/** Union interrupted attempts by Event position, keeping Event order (#108). */
+function mergeInterruptedAttempts(
+  current: readonly InterruptedAttemptState[],
+  incoming: readonly InterruptedAttemptState[],
+): InterruptedAttemptState[] {
+  const bySeq = new Map<number, InterruptedAttemptState>();
+  for (const attempt of [...current, ...incoming]) bySeq.set(attempt.seq, attempt);
+  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
 /** Union refused attempts by Event position, keeping Event order (#113). */
@@ -472,6 +488,19 @@ function applyEvent(state: ConversationTranscriptState, event: TranscriptEvent):
         }),
       };
     }
+    case "turn_interrupted": {
+      // The live interruption is retained evidence: it ends the working state,
+      // never becomes a Turn, and the Session stays active (#108).
+      const interrupted = decodeInterruptedAttemptEvent(event);
+      if (!interrupted) return next;
+      return {
+        ...next,
+        interruptedAttempts: mergeInterruptedAttempts(state.interruptedAttempts, [interrupted]),
+        streaming: false,
+        pending: null,
+        streamingTurnId: null,
+      };
+    }
     case "turn_refused": {
       // The live refusal is retained evidence: it never becomes a Turn, and the
       // blocked verdicts that produced it are grouped onto this one item.
@@ -665,6 +694,10 @@ export function reduceTranscript(
         tokenBudget: session.tokenBudget,
         turns,
         refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
+        interruptedAttempts: mergeInterruptedAttempts(
+          state.interruptedAttempts,
+          session.interruptedAttempts,
+        ),
         activePathTurnIds: session.activePathTurnIds,
         lastEventSeq: Math.max(state.lastEventSeq, session.lastEventSeq),
         submission: {
@@ -707,6 +740,10 @@ export function reduceTranscript(
         tokenBudget: session.tokenBudget,
         turns,
         refusedAttempts: mergeRefusedAttempts(state.refusedAttempts, session.refusedAttempts),
+        interruptedAttempts: mergeInterruptedAttempts(
+          state.interruptedAttempts,
+          session.interruptedAttempts,
+        ),
         activePathTurnIds: session.activePathTurnIds,
         submission: {
           text: session.submission?.text ?? state.submission.text,
@@ -726,12 +763,12 @@ export function reduceTranscript(
         pending: null,
         streaming: false,
         streamingTurnId: null,
-        // A guardrail refusal is represented by its recorded refused attempt and
-        // its one violation notice; a generic "That Turn was not recorded" notice
-        // would duplicate it (#113). Other failures keep that notice, anchored at
-        // the point they happened rather than at the end (#111).
+        // A guardrail refusal or an examinee Stop is represented by its recorded
+        // attempt and its own notice; a generic "That Turn was not recorded"
+        // notice would duplicate it (#108/#113). Other failures keep that notice,
+        // anchored at the point they happened rather than at the end (#111).
         error:
-          action.code === "GUARDRAIL_BLOCKED"
+          action.code === "GUARDRAIL_BLOCKED" || action.code === "TURN_INTERRUPTED"
             ? null
             : { code: action.code ?? null, message: action.message, seq: state.lastEventSeq },
       };

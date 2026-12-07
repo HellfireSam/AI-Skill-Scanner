@@ -420,3 +420,11 @@ stack, waits for the web (`/api/health`) and worker (`/health`) probes and tears
 down. A separate **G5 acceptance job** boots the stack in fixture mode, seeds the
 offline demo, runs the Playwright journey (`e2e/`) and uploads failure traces.
 Nothing needs a provider key or the public network.
+
+## Single-replica assumptions
+
+Two pieces of runtime state are deliberately process-local at the pilot: the per-user rate
+limiter (see above) and the in-flight Turn registry that backs the Conversation Stop control
+(`src/lib/engine/active-runs.ts`). With one web container both work as documented; behind more
+than one web replica a Stop reaches only the replica serving the Turn, and rate limits are per
+replica. Plan a shared store before scaling the web tier beyond one replica.

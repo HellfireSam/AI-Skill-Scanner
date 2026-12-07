@@ -121,6 +121,10 @@ _Avoid_: message, exchange, round
 A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the screening-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Evidence Plate prints it.
 _Avoid_: blocked message, error turn, rejected Turn, failed Turn
 
+**Interrupted Attempt**:
+A Turn the examinee stopped while the Agent Under Test was still replying: the input verbatim, the client request id and how long it ran, kept as one `turn_interrupted` Event. The model run is cancelled; the attempt is evidence but never a Turn — no Turn row or number, no Active Path membership, no Attempt consumption, no stored reply and no scoring — and the Session stays active and resumable. The transcript flags the message **Not counted toward the Attempt** and the Evidence Plate lists it.
+_Avoid_: cancelled Turn, aborted Turn, stopped Turn
+
 **Active Path**:
 The root-to-active-leaf chain of Turns in a Conversation Session. It is the transcript that will be assessed; Turns displaced by a branch stay in the Event log but leave the Active Path.
 _Avoid_: branch, thread, current conversation

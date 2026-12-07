@@ -91,6 +91,7 @@ function sessionState(args: {
   lastEventSeq?: number;
   status?: SessionState["status"];
   submission?: SessionState["submission"];
+  interruptedAttempts?: SessionState["interruptedAttempts"];
 }): SessionState {
   return {
     id: 77,
@@ -119,6 +120,7 @@ function sessionState(args: {
     materials: [],
     turns: args.turns,
     refusedAttempts: [],
+    interruptedAttempts: args.interruptedAttempts ?? [],
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
     maxTurns: 8,
@@ -291,6 +293,37 @@ function main(): void {
     code: "GUARDRAIL_BLOCKED",
   });
   assert(guardrailFailed.error === null, "a guardrail refusal is represented by its refused attempt, not a generic failure");
+
+  console.log("Interrupted attempts are evidence, never Turns (#108)");
+  const interruptedEvent = event(6, "turn_interrupted", {
+    input: "Write the whole brief.",
+    clientRequestId: "stop-1",
+    reason: "examinee_stopped",
+    elapsedMs: 1_200,
+  });
+  const interruptedState = reduceTranscript(startedTurn, { type: "event", event: interruptedEvent });
+  equal(interruptedState.interruptedAttempts.length, 1, "a turn_interrupted Event becomes one interrupted attempt");
+  equal(interruptedState.interruptedAttempts[0]?.input, "Write the whole brief.", "the interrupted attempt keeps the input verbatim");
+  equal(interruptedState.interruptedAttempts[0]?.elapsedMs, 1_200, "the interrupted attempt keeps how long it ran");
+  equal(interruptedState.interruptedAttempts[0]?.reason, "examinee_stopped", "the interrupted attempt records the examinee stop");
+  assert(interruptedState.streaming === false && interruptedState.pending === null, "an interruption ends the working state");
+  equal(interruptedState.turns, loaded.turns, "an interrupted attempt adds no Turn");
+  const interruptedFailure = reduceTranscript(startedTurn, {
+    type: "turn_failed",
+    message: "You stopped this reply.",
+    code: "TURN_INTERRUPTED",
+  });
+  assert(interruptedFailure.error === null, "an interrupted Turn does not also show the generic failure notice");
+  const interruptedLoad = reduceTranscript(loaded, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "Hello")],
+      activePathTurnIds: [1],
+      lastEventSeq: 9,
+      interruptedAttempts: interruptedState.interruptedAttempts,
+    }),
+  });
+  equal(interruptedLoad.interruptedAttempts.length, 1, "a Session reload keeps the interrupted attempts from the read model");
 
   console.log("Refused attempts are evidence, never Turns (#113)");
   const refusedEvent = event(5, "turn_refused", {

@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { sha256, stableStringify } from "../hash";
-import { errorMessage, isRecord } from "./shared";
+import { cancelledError, errorMessage, isRecord } from "./shared";
 import type { Provider, ProviderEvent, ProviderRequest } from "./types";
 
 export interface RecordedExchange {
@@ -59,6 +59,10 @@ export function createFixtureProvider(bundle: FixtureBundle): Provider {
 
   return {
     async *stream(request: ProviderRequest): AsyncGenerator<ProviderEvent> {
+      if (request.signal?.aborted) {
+        yield cancelledError();
+        return;
+      }
       const key = requestKey(request);
       const events = byKey.get(key);
       if (!events) {
@@ -71,6 +75,10 @@ export function createFixtureProvider(bundle: FixtureBundle): Provider {
         return;
       }
       for (const event of events) {
+        if (request.signal?.aborted) {
+          yield cancelledError();
+          return;
+        }
         await Promise.resolve();
         yield event;
       }

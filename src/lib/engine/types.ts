@@ -85,6 +85,7 @@ export type EventKind =
   | "usage"
   | "guardrail_verdict"
   | "turn_refused"
+  | "turn_interrupted"
   | "branch_created"
   | "submission_updated"
   | "judging_started"
@@ -115,6 +116,27 @@ export interface RefusedAttemptState {
    * notice per verdict.
    */
   verdictSeqs: number[];
+}
+
+/**
+ * A Turn the examinee stopped while the Agent Under Test was replying (#108).
+ *
+ * An interrupted attempt is evidence, never a Turn: no `turns` row, no Turn
+ * number, no Active Path membership, no Attempt consumption and no scoring. The
+ * `turn_interrupted` Event keeps the input verbatim, the idempotency key and how
+ * long the attempt ran; the Session stays active and resumable.
+ */
+export interface InterruptedAttemptState {
+  /** The Event sequence of the interruption, i.e. its position in the record. */
+  seq: number;
+  /** The examinee's input exactly as written. */
+  input: string;
+  /** The idempotency key of the interrupted request, when the client supplied one. */
+  clientRequestId: string | null;
+  /** Why the Turn stopped. */
+  reason: "examinee_stopped";
+  /** How long the attempt ran before it was stopped, in milliseconds. */
+  elapsedMs: number;
 }
 
 /** The examinee's declared deliverable for a Conversation Session. */
@@ -461,6 +483,11 @@ export interface SessionState {
    * outside the Active Path. The client rebuilds the flagged messages from here.
    */
   refusedAttempts: RefusedAttemptState[];
+  /**
+   * Turn attempts the examinee stopped while the reply was generating, in Event
+   * order (#108). The Session stays active and no Turn or Attempt was created.
+   */
+  interruptedAttempts: InterruptedAttemptState[];
   /** Root-to-active-leaf Turn ids; displaced branches stay in `turns` but not here. */
   activePathTurnIds: number[];
   activeTurnId: number | null;
@@ -558,6 +585,7 @@ export type SessionEngineErrorCode =
   | "SUBMISSION_REQUIRED"
   | "BRANCHING_DISABLED"
   | "TURN_CONFLICT"
+  | "TURN_INTERRUPTED"
   | "ATTEMPT_LIMIT_REACHED"
   | "ARTIFACT_TYPE_REJECTED"
   | "ARTIFACT_TOO_LARGE"
@@ -588,6 +616,7 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   SUBMISSION_REQUIRED: 422,
   BRANCHING_DISABLED: 422,
   TURN_CONFLICT: 409,
+  TURN_INTERRUPTED: 409,
   ATTEMPT_LIMIT_REACHED: 409,
   ARTIFACT_TYPE_REJECTED: 422,
   ARTIFACT_TOO_LARGE: 413,

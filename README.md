@@ -27,6 +27,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 | Phase 2 cutover: legacy path deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type: branching Turn tree + active path, guardrail caps, Submission engine, unscored evidence Attempts, seeded Conversation Question | **Built** — Phase 3 (#16) |
 | Conversation chat surface: transcript records, composer, branch controls, timer, Standard-harness stamp, guardrail messages, pure reconnect-safe reducer | **Built** — Phase 3 (#17) |
+| Conversation composer drafting while a Turn runs, a Stop control that cancels the pending model run, and interrupted attempts kept as evidence (never Turns) | **Built** — #108 |
 | Conversation authoring: shell + Capabilities, Reference Conversation, queued replay with derived expectations, admin preview of not-ready | **Built** — Phase 3 (#20); configuration moved into the console by #27 |
 | Operator console: deployment flag, read-only Configuration Register and masked Platform record | **Built** — ticket #27 Phase 1 |
 | Execution-validated Ready: replay completes and every Rubric Field is judged, Reference Score per Test Case, drift flag, generic judging fallback | **Built** — ticket #27 Phase 2 |

@@ -22,7 +22,13 @@ import {
   type ChatItem,
   type ChatRenderContext,
 } from "../src/lib/chat-view-model";
-import type { RefusedAttemptState, SessionEvent, SessionState, SessionTurnState } from "../src/lib/engine/types";
+import type {
+  InterruptedAttemptState,
+  RefusedAttemptState,
+  SessionEvent,
+  SessionState,
+  SessionTurnState,
+} from "../src/lib/engine/types";
 import {
   guardrailNoticeTitle,
   guardrailRuleLabel,
@@ -124,6 +130,7 @@ function sessionState(args: {
   status?: SessionState["status"];
   artifacts?: SessionState["artifacts"];
   refusedAttempts?: RefusedAttemptState[];
+  interruptedAttempts?: InterruptedAttemptState[];
 }): SessionState {
   return {
     id: 77,
@@ -152,6 +159,7 @@ function sessionState(args: {
     materials: [],
     turns: args.turns,
     refusedAttempts: args.refusedAttempts ?? [],
+    interruptedAttempts: args.interruptedAttempts ?? [],
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
     maxTurns: 8,
@@ -804,6 +812,63 @@ function main(): void {
   assert(
     projectChat(afterRefresh, CONTEXT).some((item) => item.kind === "refused"),
     "a Turn success/snapshot refresh keeps the refused attempt in place",
+  );
+
+  console.log("An interrupted prompt stays in place and says what happened (#108)");
+  const interruptedAttempt: InterruptedAttemptState = {
+    seq: 8,
+    input: "Draft the whole client brief in one go.",
+    clientRequestId: "stop-req",
+    reason: "examinee_stopped",
+    elapsedMs: 2_400,
+  };
+  const interruptedState = stateFromEvents([
+    event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", null))),
+    event(6, "user_prompt", turnPayload(turn(2, 1, 1, "Second", null))),
+    event(7, "model_response", { agentOutput: "Second reply" }),
+    event(8, "turn_interrupted", {
+      input: interruptedAttempt.input,
+      clientRequestId: interruptedAttempt.clientRequestId,
+      reason: interruptedAttempt.reason,
+      elapsedMs: interruptedAttempt.elapsedMs,
+    }),
+  ]);
+  const interruptedItems = projectChat(interruptedState, CONTEXT);
+  const interruptedItem = interruptedItems.find((item) => item.kind === "interrupted");
+  assert(
+    interruptedItem?.kind === "interrupted" && interruptedItem.input === interruptedAttempt.input,
+    "an interrupted prompt renders verbatim as the examinee's message",
+  );
+  assert(
+    interruptedItem?.kind === "interrupted" && interruptedItem.notice.title === "Turn stopped",
+    "an interrupted prompt carries one Turn stopped notice",
+  );
+  assert(interruptedItem?.kind === "interrupted" && !("turnNumber" in interruptedItem), "an interrupted prompt carries no Turn number");
+  assert(
+    interruptedItems.filter((item) => item.kind === "interrupted").length === 1,
+    "one interrupted attempt renders one flagged message",
+  );
+  assert(
+    interruptedItems.findIndex((item) => item.key === "interrupted:8") > interruptedItems.findIndex((item) => item.key === "agent:2"),
+    "the interrupted prompt keeps its Event position after the reply it followed",
+  );
+  equal(
+    activeTranscript(interruptedState).map((entry) => entry.examineeInput),
+    ["First", "Second"],
+    "the interrupted prompt is not part of the Active Path",
+  );
+  const interruptedReload = reduceTranscript(initialTranscriptState, {
+    type: "session_loaded",
+    session: sessionState({
+      turns: [turn(1, null, 0, "First", null)],
+      activePathTurnIds: [1],
+      interruptedAttempts: [interruptedAttempt],
+    }),
+  });
+  const reloadedInterrupted = projectChat(interruptedReload, CONTEXT).find((item) => item.kind === "interrupted");
+  assert(
+    reloadedInterrupted?.kind === "interrupted" && reloadedInterrupted.input === interruptedAttempt.input,
+    "a reload rebuilds the interrupted prompt from the Session read model",
   );
 
   console.log("The violation-copy map is centralised (#113)");

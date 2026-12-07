@@ -122,6 +122,9 @@ export function ConversationRunner({
   const lastSeqRef = useRef(0);
   const startedRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  /** The client request id of the Turn currently generating, for the Stop call. */
+  const activeClientRequestIdRef = useRef<string | null>(null);
+  const [stopping, setStopping] = useState(false);
   const expiredRef = useRef(false);
   const startedAtRef = useRef<number>(Date.now());
   const statusRef = useRef<string>("active");
@@ -131,7 +134,9 @@ export function ConversationRunner({
   const streaming = state.streaming;
   const terminal = state.status !== "active";
   const canCompose = state.sessionId !== null && state.status === "active" && remainingSeconds > 0 && !starting;
-  const composing = !canCompose || streaming;
+  // The composer stays editable while a Turn is in flight so the examinee can draft
+  // the next message; only sending (and attachments/edit/regenerate) are gated.
+  const composing = !canCompose;
   const branching = state.capabilities.branching;
   const filesIn = state.capabilities.filesIn;
   const imagesIn = state.capabilities.imagesIn;
@@ -370,6 +375,7 @@ export function ConversationRunner({
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
           : `turn-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      activeClientRequestIdRef.current = clientRequestId;
       dispatch({ type: "turn_started", clientRequestId, input, mode, targetTurnId });
       setComposer("");
       setEditTurnId(null);
@@ -391,13 +397,15 @@ export function ConversationRunner({
         setTimeout(() => composerRef.current?.focus(), 0);
       } catch (error) {
         const failure = error as Error & { code?: string };
-        if (failure.code === "GUARDRAIL_BLOCKED") {
-          // The refusal is retained Session evidence (a flagged prompt and its one
-          // notice). Refresh the read model so it renders even when the SSE frame
-          // is late or the stream is down (#113); the reducer clears the streaming
-          // state and never shows the generic Turn-failure notice for a refusal.
+        if (failure.code === "GUARDRAIL_BLOCKED" || failure.code === "TURN_INTERRUPTED") {
+          // The refusal/interruption is retained Session evidence (a flagged prompt
+          // and its one notice). Refresh the read model so it renders even when the
+          // SSE frame is late or the stream is down (#108/#113); the reducer clears
+          // the streaming state and never shows the generic Turn-failure notice.
           try {
             await loadSession(state.sessionId);
+            activeClientRequestIdRef.current = null;
+            setStopping(false);
           } catch {
             dispatch({ type: "turn_failed", message: failure.message, code: failure.code });
           }
@@ -475,8 +483,40 @@ export function ConversationRunner({
     void sendTurn(editTurnId === null ? "append" : "edit", editTurnId);
   }, [editTurnId, sendTurn]);
 
+  /**
+   * Stops the running Turn (#108). The interrupt route aborts the in-flight model
+   * run; the Turn POST then settles as "interrupted" and the recorded attempt lands
+   * in the transcript and evidence. The drafted next message stays in the composer.
+   */
+  const stopTurn = useCallback(async () => {
+    if (!state.sessionId || !state.streaming || stopping) return;
+    setStopping(true);
+    try {
+      const data = await requestJson<{ interrupted: boolean }>(`/api/sessions/${state.sessionId}/interrupt`, {
+        method: "POST",
+        body: JSON.stringify({ clientRequestId: activeClientRequestIdRef.current }),
+      });
+      // Nothing was running (the reply landed first): let the examinee try again
+      // rather than leaving the control stuck on "Stopping…".
+      if (!data.interrupted) setStopping(false);
+    } catch {
+      // A Stop that arrives just after the reply landed is a no-op; the stream
+      // still settles the working state, so there is nothing to surface here.
+      setStopping(false);
+    }
+  }, [state.sessionId, state.streaming, stopping]);
+
+  // Clear the Stop state once the Turn has settled for any reason.
+  useEffect(() => {
+    if (!streaming) {
+      setStopping(false);
+      activeClientRequestIdRef.current = null;
+    }
+  }, [streaming]);
+
   const canSend =
     !composing &&
+    !streaming &&
     state.sessionId !== null &&
     (composer.trim().length > 0 || pendingInputs.length > 0 || forwardedIds.length > 0);
 
@@ -605,6 +645,8 @@ export function ConversationRunner({
                 forwardedIds={forwardedIds}
                 materials={materialItems}
                 onToggleForward={toggleForwarded}
+                onStop={() => void stopTurn()}
+                stopping={stopping}
               />
             </>
           )}

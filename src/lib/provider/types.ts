@@ -57,6 +57,11 @@ export interface ProviderRequest {
   tools?: ProviderTool[];
   /** Maximum model calls when the tool loop is active. Clamped by the adapter. */
   maxSteps?: number;
+  /**
+   * Cancels the pending model run (#108). The examinee's Stop control fires it;
+   * the adapter surfaces one non-retryable `cancelled` error and closes the stream.
+   */
+  signal?: AbortSignal;
 }
 
 /** Sampling settings a harness profile can carry for a provider. */
@@ -84,7 +89,8 @@ export type ProviderErrorCode =
   | "invalid_response"
   | "tool_failed"
   | "fixture_missing"
-  | "step_limit";
+  | "step_limit"
+  | "cancelled";
 
 export type ProviderEvent =
   /** A streamed assistant text delta. */

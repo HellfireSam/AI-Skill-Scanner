@@ -420,6 +420,42 @@ async function testTimeout(stub: StubServer): Promise<void> {
   assert(stub.requests.length === 2, "a timeout uses the normal retry path once");
 }
 
+async function testExternalCancellation(stub: StubServer): Promise<void> {
+  console.log("external cancellation (examinee Stop)");
+  stub.reset();
+  stub.setHandler((_request, response) => {
+    response.writeHead(200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+    });
+    response.write(`data: ${JSON.stringify(chunk({ content: "partial" }))}\n\n`);
+    // Keep the stream open: the Stop arrives while the model is still replying.
+    response.on("close", () => undefined);
+  });
+  const controller = new AbortController();
+  const events: ProviderEvent[] = [];
+  const iterator = providerAt(stub, { timeoutMs: 30_000, maxRetries: 2 })
+    .stream({ ...makeRequest(), signal: controller.signal })
+    [Symbol.asyncIterator]();
+  const first = await iterator.next();
+  assert(first.value?.type === "token", "the run streamed a partial reply before the Stop");
+  controller.abort();
+  for (;;) {
+    const next = await iterator.next();
+    if (next.done) break;
+    events.push(next.value);
+  }
+  const cancelled = ofType(events, "error");
+  assert(
+    cancelled.length === 1 && cancelled[0].code === "cancelled",
+    "a Stop yields exactly one cancelled error",
+  );
+  assert(cancelled[0]?.retryable === false, "the cancelled error is not retryable");
+  assert(!events.some((event) => event.type === "done"), "a cancelled run emits no done event");
+  assert(stub.requests.length === 1, "a cancelled run makes one provider request and is never retried");
+}
+
 async function testHttpFailure(stub: StubServer): Promise<void> {
   console.log("http failure");
   stub.reset();
@@ -801,6 +837,7 @@ async function main(): Promise<void> {
     await testReasoningEffort(stub);
     await testRateLimitRetry(stub);
     await testTimeout(stub);
+    await testExternalCancellation(stub);
     await testHttpFailure(stub);
     await testNetworkFailure(stub);
     await testInvalidResponse(stub);

@@ -14,7 +14,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
-| **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only; and the refused Turn input retained as one `turn_refused` Event with its verdicts, never a Turn or Attempt (#112). | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039; #112), `test:refused-attempts` |
+| **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only; the refused Turn input retained as one `turn_refused` Event with its verdicts, never a Turn or Attempt (#112); and the interrupted Turn retained as one `turn_interrupted` Event, never a Turn or Attempt (#108). | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039; #112), `test:refused-attempts` (#112, #108 interrupted-plate rendering) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
 | **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, ADR-0036); calibration pending |
 | **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Submission uploads and Files Out generated documents extracted so protocol v3 judges the workbook's cells; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and file Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:files`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
@@ -137,6 +137,10 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   output-token cap and per-Turn output-character cap block with `423 GUARDRAIL_BLOCKED` and
   recorded `guardrail_verdict` Events; an oversized or over-budget reply never enters the
   transcript.
+- **Stop:** a Turn stopped mid-reply settles as `TURN_INTERRUPTED`, records one `turn_interrupted`
+  Event with the input verbatim, reason and elapsed time, creates no Turn and no Attempt, keeps the
+  Session active, is not duplicated by a retried request id, accepts the next Turn, and does not
+  block finishing.
 - **Branching limits:** editing or regenerating a Turn that is no longer on the active path is
   rejected with a clear error instead of appending a Turn that can never become active.
 - **Submission and evidence:** revisions are Events, the last revision at finish wins, a
@@ -168,9 +172,11 @@ or stale sequence is ignored byte-for-byte); branch Events moving the active pat
 while displaced Turns stay in the map/evidence; streaming lifecycle
 (`turn_started` → `model_response`/`usage` or `turn_failed`); guardrail warn/block
 notices with their human-readable reasons; tool-call and Artifact evidence rows;
-reconnect state and replay from the last sequence number; Submission draft updates;
-terminal Session close; and the POST response never advancing the Event watermark
-(the stream owns it).
+reconnect state and replay from the last sequence number; a `turn_interrupted`
+Event becoming one interrupted attempt (input, elapsed time, working state cleared,
+no Turn) and a `TURN_INTERRUPTED` failure not duplicating the generic notice;
+Submission draft updates; terminal Session close; and the POST response never
+advancing the Event watermark (the stream owns it).
 
 ## Chat view-model projection (spec #63, W2.1)
 
@@ -187,7 +193,8 @@ carried it), generated deliverables landing only on the agent Turn that produced
 steps from Tool calls and Skill invocations including failed outcomes, inline system notices
 anchored to their Event sequence (a budget warning that landed after a reply renders after it; a
 guardrail block names its own limit or violation instead of a generic "Limit reached"), a refused
-prompt that stays where it was written, flagged and grouped into one violation notice, the branch
+prompt that stays where it was written, flagged and grouped into one violation notice, a Turn the
+examinee stopped mid-reply rendered in place with one "Turn stopped" notice and no Turn number, the branch
 notice counting displaced Turns while only the active path is shown, the optimistic/working state
 for an appended Turn and the live tool steps, and the dismissible Turn failure, finish, expiry,
 connection-failure and finish-error notices.
@@ -575,7 +582,7 @@ harness and judge are injected with recorded evidence):
 npm run test:provider
 ```
 
-Offline contract tests for `src/lib/provider/` drive the streaming adapter against a **local** OpenAI-compatible stub server on `127.0.0.1` (never the public network) and cover: SSE token streaming and usage mapping, the tool loop with a maximum step count, retries on 429/5xx with observable logs, timeouts, terminal HTTP failures, and fixture-mode record/replay determinism (including a `fixture_missing` error for an unmatched request).
+Offline contract tests for `src/lib/provider/` drive the streaming adapter against a **local** OpenAI-compatible stub server on `127.0.0.1` (never the public network) and cover: SSE token streaming and usage mapping, the tool loop with a maximum step count, retries on 429/5xx with observable logs, timeouts, terminal HTTP failures, external cancellation (a Stop yields exactly one non-retryable `cancelled` error, no done event and no retry), and fixture-mode record/replay determinism (including a `fixture_missing` error for an unmatched request).
 
 ## Provider/Model catalog
 

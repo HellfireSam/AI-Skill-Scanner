@@ -24,6 +24,7 @@ import type {
   ChatAgentItem,
   ChatAttachment,
   ChatDeliverable,
+  ChatInterruptedItem,
   ChatItem,
   ChatRefusedItem,
   ChatSystemItem,
@@ -169,13 +170,15 @@ function UserMessage({
 }
 
 /**
- * A guardrail-refused Turn input (#113): the examinee's message, verbatim, flagged
- * as not counted toward the Attempt, with the one violation notice naming the real
- * reason. No Turn number and no edit action — it never became a Turn.
+ * A Turn that never became a Turn — refused by a guardrail (#113) or stopped by
+ * the examinee while replying (#108). The written message stays verbatim, flagged
+ * as not counted toward the Attempt, with one notice naming what happened. No Turn
+ * number and no edit/regenerate action.
  */
-function RefusedMessage({ item }: { item: ChatRefusedItem }) {
+function FlaggedMessage({ item }: { item: ChatRefusedItem | ChatInterruptedItem }) {
+  const tone = item.notice.tone === "error" ? " system-error" : item.notice.tone === "warn" ? " system-warn" : "";
   return (
-    <article className="msg msg-user msg-refused">
+    <article className="msg msg-user msg-flagged">
       <div>
         <div className="bubble">{item.input}</div>
         <div className="meta">
@@ -183,8 +186,11 @@ function RefusedMessage({ item }: { item: ChatRefusedItem }) {
           <span className="status status-pending" title="Not counted toward the Attempt">
             Not counted toward the Attempt
           </span>
+          {item.kind === "interrupted" ? (
+            <span className="faint"> · stopped after {formatDuration(item.elapsedMs) ?? "0ms"}</span>
+          ) : null}
         </div>
-        <div className="system system-error" role="alert">
+        <div className={`system${tone}`} role={item.notice.tone === "error" ? "alert" : "status"}>
           <AlertIcon aria-hidden="true" />
           <div>
             <strong>{item.notice.title}.</strong> {item.notice.text}
@@ -353,8 +359,8 @@ export function ChatTranscript({
           if (item.kind === "system") {
             return <SystemMessage key={item.key} item={item} onDismiss={onDismissError} />;
           }
-          if (item.kind === "refused") {
-            return <RefusedMessage key={item.key} item={item} />;
+          if (item.kind === "refused" || item.kind === "interrupted") {
+            return <FlaggedMessage key={item.key} item={item} />;
           }
           if (item.kind === "user") {
             return <UserMessage key={item.key} item={item} onEdit={onEdit} />;

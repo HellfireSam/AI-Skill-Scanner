@@ -60,6 +60,8 @@ export interface ConversationAgentRunnerArgs {
    * configuration on every Turn; an image-free Question passes none.
    */
   materialImages?: ProviderContentPart[];
+  /** Cancels the pending model run for the examinee's Stop control (#108). */
+  signal?: AbortSignal;
 }
 
 /**

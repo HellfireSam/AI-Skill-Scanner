@@ -343,8 +343,10 @@ fabricates one.
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).
 - The record is **sectioned, not one long scroll**: `EvidenceSections` renders
-  **Overview · Scoring · Transcript · Deliverable · Refused attempts · Checks · Session details**, and
-  only the sections that apply to the Question Type and stored data appear. **Refused attempts** prints
+  **Overview · Scoring · Transcript · Deliverable · Interrupted attempts · Refused attempts · Checks ·
+  Session details**, and only the sections that apply to the Question Type and stored data appear.
+  **Interrupted attempts** prints each Turn the examinee stopped mid-reply with its input verbatim and
+  how long it ran, marked not counted. **Refused attempts** prints
   each guardrail-refused Turn input verbatim with its Event position and the refusing verdicts (rule,
   outcome, categories, confidence, layer, reason, screener-unavailable marker), flagged as not counted
   toward the Attempt. Overview is the default; a section is
@@ -399,7 +401,10 @@ has no app chrome:
   replace/remove, the finish rule and a read-only state once finished. On narrow screens the rail becomes
   a full-screen dialog sheet opened from **Brief** and closed from inside.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
-  their files/Materials inside, `You · Turn n` metadata and an edit icon. Agent replies carry a 28px
+  their files/Materials inside, `You · Turn n` metadata and an edit icon. A Turn that never became a
+  Turn — guardrail-refused (#113) or stopped while replying (#108) — stays at its position with the text
+  verbatim and the flagged words **Not counted toward the Attempt**, no Turn number and no
+  edit/regenerate action, followed by its one notice. Agent replies carry a 28px
   outlined agent mark, token/latency metadata, copy and capability-gated regenerate icon actions, the
   sanitised GFM markdown body (serif headings, lists, tables, code, tinted quotes, safe links), a
   collapsible activity timeline ("Worked through n steps", or Live steps while working), and generated
@@ -418,8 +423,11 @@ has no app chrome:
   also shows the generic "That Turn was not recorded" notice. Warnings that let the Turn through keep
   their own inline system row.
 - **Composer**: sticky, a double black hairline on focus, Enter sends and Shift+Enter adds a line, focus
-  returns after send, disabled with an explicit placeholder while a Turn is in flight and closed after
-  finish. Attachments and forwarded Materials are removable chips before send.
+  returns after send, and it stays editable while a Turn is in flight so the examinee can draft the next
+  message: Send/Enter are disabled with the stated reason, typed text, caret and focus survive, and a
+  visible **Stop** control interrupts the running Turn (recorded as an interrupted attempt, not a Turn)
+  so the next Turn can be sent. Attachments, edit and regenerate stay gated with the sending rule;
+  removable attachment/Material chips sit before send; the composer closes after finish.
 - **Markdown is sanitised**: model output is untrusted, raw HTML never renders and `javascript:`/`data:`
   URLs are dropped. Tables scroll inside their message, never the page.
 

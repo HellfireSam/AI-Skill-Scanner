@@ -52,6 +52,8 @@ export interface StrategyTurnContext {
   turnInputs?: TurnInputPlan;
   /** In-Agent-context image Materials as native parts (ticket #44). */
   materialImages?: ProviderContentPart[];
+  /** Cancels the pending model run for the examinee's Stop control (#108). */
+  signal?: AbortSignal;
 }
 
 export interface StrategyTurnResult {

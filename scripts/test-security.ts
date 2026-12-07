@@ -40,6 +40,7 @@ import { POST as startSessionRoute } from "../src/app/api/sessions/route";
 import { GET as readSessionRoute } from "../src/app/api/sessions/[id]/route";
 import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
 import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/route";
+import { POST as interruptSessionRoute } from "../src/app/api/sessions/[id]/interrupt/route";
 import { PUT as submissionRoute } from "../src/app/api/sessions/[id]/submission/route";
 import { GET as listArtifactsRoute, POST as uploadRoute } from "../src/app/api/sessions/[id]/artifacts/route";
 import { POST as turnInputUploadRoute } from "../src/app/api/sessions/[id]/turn-inputs/route";
@@ -208,6 +209,14 @@ const mutatingRoutes: RouteCase[] = [
     path: "/api/invite/security-probe",
     anonymous: true,
     invoke: (request) => exchangeInviteRoute(request, { params: Promise.resolve({ token: "security-probe" }) }),
+  },
+  // Appended after the existing cases so the route indexes the specific
+  // ownership assertions use stay stable.
+  {
+    name: "POST /api/sessions/:id/interrupt",
+    method: "POST",
+    path: "/api/sessions/1/interrupt",
+    invoke: (request) => interruptSessionRoute(request, { params: Promise.resolve({ id: "1" }) }),
   },
 ];
 

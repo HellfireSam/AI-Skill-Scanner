@@ -62,6 +62,7 @@ export const conversationStrategy: QuestionStrategy = {
     maxSteps,
     turnInputs,
     materialImages,
+    signal,
   }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
@@ -88,6 +89,7 @@ export const conversationStrategy: QuestionStrategy = {
         ...(tools && tools.length > 0 ? { tools } : {}),
         ...(executeTool ? { executeTool } : {}),
         ...(maxSteps !== undefined ? { maxSteps } : {}),
+        ...(signal ? { signal } : {}),
         materialImages,
       });
     } catch (error) {

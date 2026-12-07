@@ -434,6 +434,45 @@ export function RefusedAttemptsPlate({ attempts }: { attempts: SessionEvidence["
 }
 
 /**
+ * Interrupted Turn attempts (#108): a Turn the examinee stopped while the Agent
+ * was replying. The written input is retained verbatim; no reply was stored and
+ * the attempt is not counted toward the Attempt.
+ */
+export function InterruptedAttemptsPlate({ attempts }: { attempts: SessionEvidence["interruptedAttempts"] }) {
+  return (
+    <section className="plate" aria-label="Interrupted attempts">
+      <div className="plate-head">
+        <SectionHeading
+          title="Interrupted attempts"
+          subtitle="Turns the examinee stopped while the Agent was replying. Retained as evidence; no reply was stored and none became a Turn or an Attempt."
+        />
+        <Stamp tone="neutral">{attempts.length} interrupted</Stamp>
+      </div>
+      <div className="space-y-4">
+        {attempts.map((attempt) => (
+          <div key={`interrupted:${attempt.seq}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[13px] font-bold text-ink">Event {attempt.seq}</span>
+              <span className="text-[12px] text-faint">
+                stopped after {formatDuration(attempt.elapsedMs) ?? "0ms"} · not counted toward the Attempt
+              </span>
+            </div>
+            <p className="mono-block mt-1 whitespace-pre-wrap text-[12px]">
+              {attempt.input.trim() === "" ? "(no text)" : attempt.input}
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              The examinee stopped this reply. No reply was recorded and the Session stayed active. Token use the
+              provider had not reported when the run was cancelled is not available; screening and egress spend
+              already made stays in the usage and cost records.
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
  * The headline of a scored Conversation: the certificate, the dimension readout
  * and the session's measured facts. The field-by-field judgement is the Scoring
  * section; this is the answer at a glance.
@@ -478,6 +517,11 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
         label="Refused attempts"
         value={evidence.refusedAttempts.length}
         hint="retained as evidence, never Turns"
+      />
+      <MeasureCell
+        label="Interrupted attempts"
+        value={evidence.interruptedAttempts.length}
+        hint="stopped by the examinee, never Turns"
       />
     </MeasureStrip>
   );
@@ -828,6 +872,14 @@ export function EvidencePlate({
       id: "scoring",
       label: "Scoring",
       content: <NonConversationScoring result={result} />,
+    });
+  }
+
+  if (evidence.interruptedAttempts.length > 0) {
+    sections.push({
+      id: "interrupted",
+      label: "Interrupted attempts",
+      content: <InterruptedAttemptsPlate attempts={evidence.interruptedAttempts} />,
     });
   }
 

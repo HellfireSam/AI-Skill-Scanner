@@ -47,6 +47,7 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
       ...materialValues,
       materials,
     },
+    ...(args.signal ? { signal: args.signal } : {}),
     // Offline fixture replay injects the recorded provider; production reads config.
     provider: args.provider,
     ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),

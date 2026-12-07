@@ -12,6 +12,7 @@
 import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType } from "../types";
 import type {
   ConversationEvidence,
+  InterruptedAttemptState,
   RecordedGuardrailVerdict,
   RefusedAttemptState,
   SessionArtifactState,
@@ -23,6 +24,7 @@ import type {
 } from "./types";
 import { decodeGuardrailVerdict, guardrailVerdictsFromEvents } from "./conversation";
 import { refusedAttemptsFromEvents } from "./refused-attempts";
+import { interruptedAttemptsFromEvents } from "./interrupted-attempts";
 import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
 
 export interface EvidenceEmployee {
@@ -90,6 +92,8 @@ export interface SessionEvidence {
   guardrailVerdicts: RecordedGuardrailVerdict[];
   /** Turn inputs refused before recording, in Event order (#112). */
   refusedAttempts: RefusedAttemptState[];
+  /** Turn attempts the examinee stopped mid-reply, in Event order (#108). */
+  interruptedAttempts: InterruptedAttemptState[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -233,5 +237,6 @@ export function buildSessionEvidence(args: {
     artifacts: session.artifacts,
     guardrailVerdicts: guardrailVerdictsFromEvents(events),
     refusedAttempts: refusedAttemptsFromEvents(events),
+    interruptedAttempts: interruptedAttemptsFromEvents(events),
   };
 }

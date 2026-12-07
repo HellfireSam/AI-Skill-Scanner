@@ -39,6 +39,7 @@ import {
   getSessionEvents,
   getSessionEventsAfter,
   getSessionProjectionSnapshot,
+  interruptSessionTurn,
   rebuildSessionProjections,
   recordArtifact,
   startSession,
@@ -968,6 +969,95 @@ async function main(): Promise<void> {
   equal(turnTokenState.refusedAttempts.length, 1, "the per-Turn token cap records one refused attempt");
   equal(turnTokenState.refusedAttempts[0]?.verdicts[0]?.rule, "token_per_turn", "the refusal names the per-Turn token cap");
   equal(turnTokenState.refusedAttempts[0]?.input, "Use more tokens than allowed.", "the per-Turn refusal keeps the input verbatim");
+
+  console.log("Stop interrupts the running Turn (#108)");
+  const stopEmployee = await createExaminee(
+    organizationId,
+    adminIdentity.userId,
+    salesFunctionId,
+    "Stop Reply Employee",
+    "stop.reply@northstar-demo.com",
+  );
+  let stopStarted!: () => void;
+  const stopStartedPromise = new Promise<void>((resolve) => {
+    stopStarted = resolve;
+  });
+  const stoppableRunner: ConversationAgentRunner = async (args) => {
+    stopStarted();
+    await new Promise<never>((_resolve, reject) => {
+      if (args.signal?.aborted) reject(new Error("aborted"));
+      args.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    });
+    throw new Error("unreachable");
+  };
+  const stopClock = makeClock("2026-02-04T09:00:00.000Z");
+  const stoppable = await startSession(
+    organizationId,
+    { questionKey: question.key, origin: "examinee", employeeId: stopEmployee.employeeId ?? -1 },
+    { clock: stopClock.clock, conversationAgentRunner: stoppableRunner },
+  );
+  const pendingTurn = submitTurn(
+    organizationId,
+    stoppable.id,
+    { examineeInput: "Summarise everything in one reply.", clientRequestId: "stop-turn-1" },
+    { clock: stopClock.clock, conversationAgentRunner: stoppableRunner },
+  );
+  await stopStartedPromise;
+  stopClock.advance(2_000);
+  assert(await interruptSessionTurn(organizationId, stoppable.id), "the running Turn is stopped");
+  await expectEngineError(
+    "TURN_INTERRUPTED",
+    () => pendingTurn,
+    "the interrupted Turn request settles as TURN_INTERRUPTED",
+  );
+  const stopEvents = await getSessionEvents(organizationId, stoppable.id);
+  const interruptedEvent = stopEvents.find((event) => event.kind === "turn_interrupted");
+  assert(interruptedEvent !== undefined, "the interruption is recorded as one turn_interrupted Event");
+  equal(interruptedEvent?.payload.input, "Summarise everything in one reply.", "the interrupted attempt keeps the input verbatim");
+  equal(interruptedEvent?.payload.reason, "examinee_stopped", "the interrupted attempt records the examinee stop");
+  equal(interruptedEvent?.payload.elapsedMs, 2_000, "the interrupted attempt records how long it ran");
+  equal(
+    stopEvents.filter((event) => event.kind === "turn_interrupted").length,
+    1,
+    "an interruption is recorded exactly once",
+  );
+  const stoppedState = await getSession(organizationId, stoppable.id, { clock: stopClock.clock });
+  equal(stoppedState.status, "active", "an interrupted Turn leaves the Session active");
+  equal(stoppedState.turns.length, 0, "an interrupted Turn is not recorded as a Turn");
+  equal(stoppedState.interruptedAttempts.length, 1, "the Session read model returns the interrupted attempt");
+  equal(stoppedState.interruptedAttempts[0]?.input, "Summarise everything in one reply.", "the read model keeps the input verbatim");
+  equal(stoppedState.attempt, null, "an interrupted Turn consumes no Attempt");
+  await expectEngineError(
+    "TURN_INTERRUPTED",
+    () =>
+      submitTurn(
+        organizationId,
+        stoppable.id,
+        { examineeInput: "Summarise everything in one reply.", clientRequestId: "stop-turn-1" },
+        { clock: stopClock.clock, conversationAgentRunner: fakeRunner(() => "Should not run.").runner },
+      ),
+    "a retried interrupted request settles as interrupted",
+  );
+  equal(
+    (await getSessionEvents(organizationId, stoppable.id)).filter((event) => event.kind === "turn_interrupted").length,
+    1,
+    "a retried interrupted request records no duplicate interruption",
+  );
+  stopClock.advance(1_000);
+  const recovered = await submitTurn(
+    organizationId,
+    stoppable.id,
+    { examineeInput: "Try again, briefly.", clientRequestId: "stop-turn-2" },
+    { clock: stopClock.clock, conversationAgentRunner: fakeRunner(() => "Recovered reply.").runner },
+  );
+  equal(recovered.turns.length, 1, "the Session is resumable and the next Turn can be sent");
+  assert(!(await interruptSessionTurn(organizationId, stoppable.id)), "a Stop with no running Turn is a no-op");
+  await updateSubmission(organizationId, stoppable.id, { text: "Finished after an interrupted Turn." }, { clock: stopClock.clock });
+  const finishedAfterStop = await finishSession(organizationId, stoppable.id, {
+    clock: stopClock.clock,
+    judgeDispatcher: captureDispatcher,
+  });
+  equal(finishedAfterStop.status, "finished", "an interrupted attempt does not block finishing and submitting");
 
   console.log("Expiry semantics");
   const expiryEmployee = salesEmployees[4];

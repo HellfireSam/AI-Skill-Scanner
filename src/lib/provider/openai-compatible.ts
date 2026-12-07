@@ -12,7 +12,7 @@
  */
 
 import type { Logger } from "../logging";
-import { errorMessage, isRecord } from "./shared";
+import { cancelledError, errorMessage, isRecord } from "./shared";
 import type {
   Provider,
   ProviderContentPart,
@@ -566,6 +566,10 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
     let finishReason: string | null = null;
 
     for (;;) {
+      if (request.signal?.aborted) {
+        yield cancelledError();
+        return;
+      }
       if (steps >= maxSteps) {
         yield stepLimitError(maxSteps);
         return;
@@ -579,6 +583,9 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
       for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
         triesUsed = attempt + 1;
         const controller = new AbortController();
+        const external = request.signal;
+        const onExternalAbort = (): void => controller.abort();
+        external?.addEventListener("abort", onExternalAbort, { once: true });
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         let failure: ProviderFailure | null = null;
         let relayed = false;
@@ -619,6 +626,14 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
           }
         } finally {
           clearTimeout(timer);
+          external?.removeEventListener("abort", onExternalAbort);
+        }
+
+        // An examinee Stop wins over every transport outcome: yield one cancelled
+        // error and close, never retry and never store a partial reply (#108).
+        if (external?.aborted) {
+          yield cancelledError();
+          return;
         }
 
         if (state !== null) break;

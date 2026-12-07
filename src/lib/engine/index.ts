@@ -93,11 +93,22 @@ import {
 } from "./turn-evidence";
 import {
   appendSessionEvents,
+  findInterruptedAttemptEventByClientRequestId,
   findRefusedAttemptEventByClientRequestId,
+  listInterruptedAttemptEvents,
   listRefusedAttemptEvents,
   listSessionEvents,
   verifyEventChain,
 } from "./event-store";
+import {
+  finishActiveTurnRun,
+  interruptActiveTurnRun,
+  registerActiveTurnRun,
+} from "./active-runs";
+import {
+  interruptedAttemptPayload,
+  interruptedAttemptsFromEvents,
+} from "./interrupted-attempts";
 import {
   firstBlockingVerdict,
   guardrailChainFor,
@@ -759,13 +770,15 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
   const db = getDb();
   const row = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const [turnRows, attemptRow, artifactRows, refusedEvents] = await Promise.all([
+  const [turnRows, attemptRow, artifactRows, refusedEvents, interruptedEvents] = await Promise.all([
     listTurns(db, organizationId, sessionId),
     findAttemptBySession(db, organizationId, sessionId),
     listArtifacts(db, organizationId, sessionId),
     listRefusedAttemptEvents(db, organizationId, sessionId),
+    listInterruptedAttemptEvents(db, organizationId, sessionId),
   ]);
   const refusedAttempts = refusedAttemptsFromEvents(refusedEvents);
+  const interruptedAttempts = interruptedAttemptsFromEvents(interruptedEvents);
   const resultJson = row.session.resultJson ?? attemptRow?.resultJson ?? null;
   const result = resultJson ? (JSON.parse(resultJson) as EvaluationResult) : null;
   const attempt: SessionAttemptState | null = attemptRow
@@ -816,6 +829,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
       configurationVersion: row.session.configurationVersion,
     }),
     refusedAttempts,
+    interruptedAttempts,
     turns: turnSnapshots.map(
       (turn): SessionTurnState => ({
         id: turn.id,
@@ -1106,6 +1120,21 @@ export async function submitTurn(
         "GUARDRAIL_BLOCKED",
         blocking?.reason ?? "This Turn was refused before it was recorded.",
         { rule: blocking?.rule ?? "guardrail", replayed: true },
+      );
+    }
+    // An interrupted attempt also has no Turn row: the `turn_interrupted` Event
+    // carries the client request id, so a retry records no duplicate (#108).
+    const interrupted = await findInterruptedAttemptEventByClientRequestId(
+      db,
+      organizationId,
+      sessionId,
+      clientRequestId,
+    );
+    if (interrupted) {
+      throw new SessionEngineError(
+        "TURN_INTERRUPTED",
+        "You stopped this reply. It was not counted as a Turn.",
+        { replayed: true },
       );
     }
   }
@@ -1446,6 +1475,12 @@ export async function submitTurn(
   const egressPriceMicroUsdPerCall = skillToolSet?.egress?.priceMicroUsdPerCall ?? 0;
   const egressCostCurrency = catalogCostCurrency();
 
+  // The examinee's Stop control cancels this run through the in-process registry
+  // (#108): the controller's signal reaches the provider adapter, which surfaces a
+  // `cancelled` error instead of a reply.
+  const activeRun = registerActiveTurnRun(sessionId, clientRequestId);
+  const signal = activeRun.controller.signal;
+
   let turnResult: StrategyTurnResult;
   try {
     turnResult = await strategy.handleUserTurn({
@@ -1459,6 +1494,7 @@ export async function submitTurn(
       timeSpentMs,
       agentRunner,
       conversationRunner,
+      signal,
       ...(offeredTools.length > 0
         ? {
             tools: offeredTools,
@@ -1470,6 +1506,82 @@ export async function submitTurn(
       materialImages,
     });
   } catch (error) {
+    // A Stop wins over whatever the strategy threw: record the interrupted attempt
+    // (with any spend already made) and leave the Session active and resumable.
+    if (signal.aborted) {
+      const interruptedAt = clock();
+      const elapsedMs = Math.max(0, new Date(interruptedAt).getTime() - new Date(now).getTime());
+      const interruptedEgressUsage = egressUsageRows(
+        egressGuard?.callEvidence() ?? [],
+        egressPriceMicroUsdPerCall,
+        egressCostCurrency,
+      );
+      // The guarded port's classifier calls are model calls too: their tokens are
+      // real spend and must not vanish just because the Turn was stopped.
+      const interruptedClassifierUsage = (egressGuard?.usage() ?? []).map((entry) => ({
+        activity: "screening" as const,
+        modelId: entry.modelId,
+        tokens: entry.tokens,
+        durationMs: entry.durationMs,
+        cost: computeCostSnapshot({
+          modelId: entry.modelId,
+          tokens: entry.tokens,
+          providerReported: entry.providerReported ?? null,
+        }),
+      }));
+      await db.transaction(async (tx) => {
+        await lockSessionRow(tx, organizationId, sessionId);
+        const current = await findSession(tx, organizationId, sessionId);
+        if (!current || current.status !== "active") return;
+        // Concurrent retries with one client request id must not double-record.
+        if (
+          clientRequestId &&
+          (await findInterruptedAttemptEventByClientRequestId(tx, organizationId, sessionId, clientRequestId))
+        ) {
+          return;
+        }
+        // Screening and egress calls already made are real spend: keep their usage
+        // rows so an interrupted attempt's cost never vanishes (#108).
+        await insertUsageRecords(
+          tx,
+          [...screeningUsage, ...interruptedClassifierUsage, ...interruptedEgressUsage].map((entry) => ({
+            organizationId,
+            sessionId,
+            questionId: question.id,
+            employeeId: session.employeeId ?? null,
+            turnId: null,
+            attemptId: null,
+            activity: entry.activity,
+            modelId: entry.modelId,
+            tokens: entry.tokens,
+            cost: entry.cost,
+            durationMs: entry.durationMs,
+            createdAt: interruptedAt,
+          })),
+        );
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(session),
+          createdAt: interruptedAt,
+          events: [
+            {
+              kind: "turn_interrupted" as const,
+              payload: interruptedAttemptPayload({
+                input: input.examineeInput ?? "",
+                clientRequestId,
+                elapsedMs,
+              }),
+            },
+          ],
+        });
+      });
+      throw new SessionEngineError(
+        "TURN_INTERRUPTED",
+        "You stopped this reply. It was not counted as a Turn.",
+        { clientRequestId },
+      );
+    }
     // A Tool-loop step limit blocks the Turn and is recorded as a guardrail
     // verdict, exactly like the other engine-side caps (ADR-0032).
     if (error instanceof SessionEngineError && error.code === "GUARDRAIL_BLOCKED") {
@@ -1566,6 +1678,8 @@ export async function submitTurn(
       });
     }
     throw error;
+  } finally {
+    finishActiveTurnRun(activeRun);
   }
   const runs = turnResult.runs ?? [];
   const toolCalls = turnResult.toolCalls ?? [];
@@ -1638,6 +1752,7 @@ export async function submitTurn(
   }
 
   const blocked: { verdict: GuardrailVerdict | null } = { verdict: null };
+  const interrupted = { recorded: false };
   try {
     await db.transaction(async (tx) => {
       // The lock and the re-read are the concurrency gate: another submit may have
@@ -1652,6 +1767,48 @@ export async function submitTurn(
         // Another concurrent request already recorded this Turn: return the
         // Session as-is rather than appending a duplicate.
         if (existing) return;
+      }
+      // A Stop can land after the provider finished but before this transaction
+      // committed. The attempt is then interrupted, never stored as a success:
+      // record the spend that really happened and keep the Session resumable.
+      if (signal.aborted) {
+        const interruptedAt = clock();
+        const elapsedMs = Math.max(0, new Date(interruptedAt).getTime() - new Date(now).getTime());
+        await insertUsageRecords(
+          tx,
+          [...screeningUsage, ...agentUsage, ...egressUsage].map((entry) => ({
+            organizationId,
+            sessionId,
+            questionId: question.id,
+            employeeId: session.employeeId ?? null,
+            turnId: null,
+            attemptId: null,
+            activity: entry.activity,
+            modelId: entry.modelId,
+            tokens: entry.tokens,
+            cost: entry.cost,
+            durationMs: entry.durationMs,
+            createdAt: interruptedAt,
+          })),
+        );
+        await appendSessionEvents(tx, {
+          organizationId,
+          sessionId,
+          actor: sessionActor(currentSession),
+          createdAt: interruptedAt,
+          events: [
+            {
+              kind: "turn_interrupted" as const,
+              payload: interruptedAttemptPayload({
+                input: input.examineeInput ?? "",
+                clientRequestId,
+                elapsedMs,
+              }),
+            },
+          ],
+        });
+        interrupted.recorded = true;
+        return;
       }
       const verdicts = runGuardrailChain(guardrailChainFor(question), {
         question,
@@ -2019,6 +2176,13 @@ export async function submitTurn(
     throw error;
   }
 
+  if (interrupted.recorded) {
+    throw new SessionEngineError(
+      "TURN_INTERRUPTED",
+      "You stopped this reply. It was not counted as a Turn.",
+      { clientRequestId },
+    );
+  }
   if (blocked.verdict) {
     throw new SessionEngineError("GUARDRAIL_BLOCKED", blocked.verdict.reason, { rule: blocked.verdict.rule });
   }
@@ -2415,6 +2579,27 @@ export async function getSessionAccess(organizationId: number, sessionId: number
     employeeId: row.session.employeeId,
     status: row.session.status as SessionAccess["status"],
   };
+}
+
+/**
+ * Stops the Turn currently generating for a Conversation Session (#108).
+ *
+ * The in-flight model run is cancelled through the in-process registry; the
+ * Turn request itself settles with `TURN_INTERRUPTED` after recording one
+ * `turn_interrupted` Event. Returns whether a run was there to stop — a Stop can
+ * arrive just after the reply landed, which is a no-op rather than an error.
+ */
+export async function interruptSessionTurn(
+  organizationId: number,
+  sessionId: number,
+  clientRequestId: string | null = null,
+): Promise<boolean> {
+  const row = await findSessionWithQuestion(getDb(), organizationId, sessionId);
+  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  if (row.questionType !== "conversation") {
+    throw new SessionEngineError("UNSUPPORTED_QUESTION_TYPE", "Only Conversation Turns can be stopped.");
+  }
+  return interruptActiveTurnRun(sessionId, clientRequestId);
 }
 
 export async function getSession(

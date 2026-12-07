@@ -40,6 +40,8 @@ export function ChatComposer({
   forwardedIds,
   materials,
   onToggleForward,
+  onStop,
+  stopping,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -60,6 +62,10 @@ export function ChatComposer({
   forwardedIds: string[];
   materials: ExamineeMaterialItem[];
   onToggleForward: (materialItemId: string) => void;
+  /** Interrupts the running Turn; the control is only shown while streaming. */
+  onStop: () => void;
+  /** True while the Stop request is in flight. */
+  stopping: boolean;
 }) {
   const inputFileRef = useRef<HTMLInputElement>(null);
 
@@ -102,7 +108,7 @@ export function ChatComposer({
             disabled={disabled}
             placeholder={
               streaming
-                ? "The agent is working on this Turn…"
+                ? "Keep typing your next Turn — sending pauses until this reply ends…"
                 : editMode
                   ? "Revise this Turn and resend…"
                   : filesIn
@@ -142,7 +148,7 @@ export function ChatComposer({
                   className="icon-btn"
                   title="Attach a file"
                   aria-label="Attach a file"
-                  disabled={uploading || disabled}
+                  disabled={uploading || disabled || streaming}
                   onClick={() => inputFileRef.current?.click()}
                 >
                   <PaperclipIcon aria-hidden="true" />
@@ -150,10 +156,33 @@ export function ChatComposer({
               </>
             ) : null}
             <span className="composer-hint">
-              {uploading ? "Uploading…" : "Enter sends · Shift + Enter for a new line"}
+              {uploading
+                ? "Uploading…"
+                : streaming
+                  ? stopping
+                    ? "Stopping the reply…"
+                    : "Sending is paused while the agent replies — Stop to interrupt"
+                  : "Enter sends · Shift + Enter for a new line"}
             </span>
             <div className="composer-send">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={!canSend}>
+              {streaming ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={onStop}
+                  disabled={stopping}
+                  aria-label="Stop the current Turn"
+                  title="Stop the running Turn; it is recorded as interrupted, not counted"
+                >
+                  {stopping ? "Stopping…" : "Stop"}
+                </button>
+              ) : null}
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={!canSend}
+                title={streaming ? "Sending resumes when this reply ends or is stopped" : undefined}
+              >
                 {editMode ? "Resend" : "Send"}
                 <ChevronRightIcon aria-hidden="true" />
               </button>

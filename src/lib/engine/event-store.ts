@@ -148,6 +148,54 @@ export async function findRefusedAttemptEventByClientRequestId(
   return row ? toSessionEvent(row) : null;
 }
 
+/**
+ * An interrupted Turn attempt already recorded for this client request id (#108).
+ * A retried request with the same key must not append a second event and gets the
+ * same interrupted outcome back.
+ */
+export async function findInterruptedAttemptEventByClientRequestId(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  clientRequestId: string,
+): Promise<SessionEvent | null> {
+  const rows = await executor
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        eq(events.kind, "turn_interrupted"),
+        sql`(${events.payloadJson}::jsonb ->> 'clientRequestId') = ${clientRequestId}`,
+      ),
+    )
+    .orderBy(asc(events.seq))
+    .limit(1);
+  const row = rows[0];
+  return row ? toSessionEvent(row) : null;
+}
+
+/** Every interrupted Turn attempt of a Session, in Event order (#108). */
+export async function listInterruptedAttemptEvents(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+): Promise<SessionEvent[]> {
+  const rows = await executor
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        eq(events.kind, "turn_interrupted"),
+      ),
+    )
+    .orderBy(asc(events.seq));
+  return rows.map(toSessionEvent);
+}
+
 /** Every refused Turn attempt of a Session, in Event order (#112). */
 export async function listRefusedAttemptEvents(
   executor: Executor,

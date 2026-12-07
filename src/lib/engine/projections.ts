@@ -243,6 +243,7 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
       case "usage":
       case "guardrail_verdict":
       case "turn_refused":
+      case "turn_interrupted":
         // Turn/Event projections carried by `user_prompt` or deliberately not
         // projected yet: the Event log is the authoritative record.
         break;

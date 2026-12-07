@@ -17,7 +17,7 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RefusedAttemptsPlate } from "../src/components/evidence/EvidencePlate";
+import { InterruptedAttemptsPlate, RefusedAttemptsPlate } from "../src/components/evidence/EvidencePlate";
 import {
   decodeRefusedAttemptEvent,
   refusedAttemptPayload,
@@ -177,10 +177,36 @@ function testPlateRendering(): void {
   equal((text.match(/Refused attempts/g) ?? []).length, 1, "the section title renders once");
 }
 
+function testInterruptedPlateRendering(): void {
+  console.log("The Evidence Plate renders interrupted attempts (#108)");
+  const attempts = [
+    {
+      seq: 8,
+      input: "Draft the whole brief in one go.",
+      clientRequestId: "stop-req",
+      reason: "examinee_stopped" as const,
+      elapsedMs: 2_400,
+    },
+  ];
+  const html = renderToStaticMarkup(createElement(InterruptedAttemptsPlate, { attempts }));
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  assert(text.includes("Interrupted attempts"), "the plate has one Interrupted attempts section");
+  assert(text.includes("Draft the whole brief in one go."), "the interrupted input is printed verbatim");
+  assert(text.includes("Event 8"), "the interrupted attempt prints its Event position");
+  assert(text.includes("2.4s"), "the interrupted attempt prints how long it ran");
+  assert(text.includes("not counted toward the Attempt"), "the interrupted attempt is marked as not counted");
+  assert(text.includes("No reply was recorded"), "the plate says no reply was stored");
+}
+
 function main(): void {
-  console.log("Refused Turn attempts (#112)\n");
+  console.log("Refused and interrupted Turn attempts (#112, #108)\n");
   testPayloadContract();
   testPlateRendering();
+  testInterruptedPlateRendering();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

@@ -14,7 +14,7 @@
 import { activeTranscript, displacedTurnCount } from "./conversation-transcript";
 import type { ConversationTranscriptState, ConversationTurnView } from "./conversation-transcript";
 import { guardrailNoticeTitle, refusedAttemptNotice, type GuardrailNoticeCopy } from "./guardrail-notices";
-import type { RefusedAttemptState } from "./engine/types";
+import type { InterruptedAttemptState, RefusedAttemptState } from "./engine/types";
 import type { ExamineeMaterialItem } from "./examinee-view";
 import type { TurnInputEvidence } from "./engine/types";
 
@@ -120,7 +120,24 @@ export interface ChatRefusedItem {
   notice: GuardrailNoticeCopy;
 }
 
-export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem | ChatRefusedItem;
+/**
+ * A Turn the examinee stopped while the Agent was replying (#108): the message
+ * they wrote, flagged as not counted toward the Attempt, with one "Turn stopped"
+ * notice. It has no Turn number and no action, and is never part of the Active
+ * Path.
+ */
+export interface ChatInterruptedItem {
+  kind: "interrupted";
+  key: string;
+  /** The `turn_interrupted` Event sequence: where it happened. */
+  seq: number;
+  input: string;
+  /** How long the attempt ran before it was stopped. */
+  elapsedMs: number;
+  notice: GuardrailNoticeCopy;
+}
+
+export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem | ChatRefusedItem | ChatInterruptedItem;
 
 /** Everything the projection needs that is not Session state. */
 export interface ChatRenderContext {
@@ -342,6 +359,23 @@ export function projectChat(
       seq: attempt.seq,
       input: attempt.input,
       notice: refusedAttemptNotice(attempt),
+    });
+  }
+
+  // An interrupted Turn keeps its position too, and says plainly that the examinee
+  // stopped it and that it is not counted (#108).
+  for (const attempt of state.interruptedAttempts) {
+    push(attempt.seq, {
+      kind: "interrupted",
+      key: `interrupted:${attempt.seq}`,
+      seq: attempt.seq,
+      input: attempt.input,
+      elapsedMs: attempt.elapsedMs,
+      notice: {
+        title: "Turn stopped",
+        text: "You stopped this reply before the Agent finished. It was not recorded as a Turn and is not counted toward the Attempt; the Session is still active.",
+        tone: "warn",
+      },
     });
   }
 

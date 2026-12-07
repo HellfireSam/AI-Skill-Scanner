@@ -78,6 +78,8 @@ export interface RunAgentArgs {
   executeTool?: ToolExecutor;
   /** Tool-loop step cap from the Harness Profile (`limits.maxSteps`). */
   maxSteps?: number;
+  /** Cancels the pending run for the examinee's Stop control (#108). */
+  signal?: AbortSignal;
   /** Injectable for contract tests; defaults to the configured adapter. */
   provider?: Provider;
 }
@@ -211,6 +213,7 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
       reasoningEffort: harness.model.reasoningEffort,
       // The Tool loop is the adapter's existing bounded loop; the Harness Profile
       // supplies the step cap and the engine supplies the executors.
+      ...(args.signal ? { signal: args.signal } : {}),
       ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
       ...(args.tools && args.tools.length > 0 && args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
     });

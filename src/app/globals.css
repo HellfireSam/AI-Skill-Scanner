@@ -2813,17 +2813,17 @@
     text-align: right;
     margin-top: 6px;
   }
-  /* A guardrail-refused Turn input (#113): the message stays where it was written,
-     visibly flagged, with its one violation notice beneath it. */
-  .msg-refused .bubble {
+  /* A Turn that never became a Turn — refused (#113) or stopped (#108): the
+     message stays where it was written, visibly flagged, with its one notice. */
+  .msg-flagged .bubble {
     background: var(--error-wash);
     border-left: 2px solid var(--error);
     color: var(--error-text);
   }
-  .msg-refused .meta .status {
+  .msg-flagged .meta .status {
     font-size: 11px;
   }
-  .msg-refused .system {
+  .msg-flagged .system {
     margin-top: 8px;
     text-align: left;
   }
