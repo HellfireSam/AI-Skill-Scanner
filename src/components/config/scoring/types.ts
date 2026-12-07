@@ -44,6 +44,12 @@ export interface RubricSectionProps {
   updateField: (index: number, patch: Partial<EditableField>) => void;
   removeField: (index: number) => void;
   addField: (dimension: FieldDimension) => void;
+  /** The documented default instrument fields for this Question Type. */
+  libraryFields: EditableField[];
+  /** Provenance label for the library (catalogue version or built-in element set). */
+  librarySourceLabel: string;
+  /** Appends the selected documented fields, preserving their authored defaults. */
+  onAddLibraryFields: (fields: EditableField[]) => void;
 }
 
 export interface AnswerOptionsSectionProps {

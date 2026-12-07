@@ -12,7 +12,21 @@ import { WeightsSection } from "./WeightsSection";
 import type { ScoringTabProps } from "./types";
 
 export function ScoringTab(props: ScoringTabProps) {
-  const { type, applicable, weights, weightSum, setWeights, onResetWeights, fields, updateField, removeField, addField } = props;
+  const {
+    type,
+    applicable,
+    weights,
+    weightSum,
+    setWeights,
+    onResetWeights,
+    fields,
+    updateField,
+    removeField,
+    addField,
+    libraryFields,
+    librarySourceLabel,
+    onAddLibraryFields,
+  } = props;
   return (
     <>
       {applicable.length > 0 ? (
@@ -32,6 +46,9 @@ export function ScoringTab(props: ScoringTabProps) {
           updateField={updateField}
           removeField={removeField}
           addField={addField}
+          libraryFields={libraryFields}
+          librarySourceLabel={librarySourceLabel}
+          onAddLibraryFields={onAddLibraryFields}
         />
       ) : (
         <AnswerOptionsSection

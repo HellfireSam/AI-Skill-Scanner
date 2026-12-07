@@ -1284,6 +1284,214 @@
     color: var(--muted);
   }
 
+  /* default scoring library dialog (Scoring tab) --------------------- */
+  .library-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.4);
+  }
+  .library-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(820px, 100%);
+    max-height: 86vh;
+    background: var(--white);
+    border-top: 3px solid var(--orange);
+  }
+  .library-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .library-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .library-sub {
+    margin: 3px 0 0;
+    max-width: 74ch;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .library-sub code {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    border: 1px solid var(--line);
+    background: var(--grey-50);
+    padding: 0 3px;
+  }
+  .library-close {
+    flex: none;
+    border: 0;
+    background: none;
+    padding: 2px 4px;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .library-close:hover {
+    color: var(--ink);
+  }
+  .library-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .library-tools .input {
+    height: 36px;
+    font-size: 13px;
+  }
+  .library-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .library-tabs button {
+    border: 1px solid var(--line);
+    background: var(--white);
+    padding: 4px 8px;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .library-tabs button:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .library-tabs button[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--white);
+  }
+  .library-tabs .segmented-count {
+    margin-left: 4px;
+    font-size: 10.5px;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+  .library-group-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 14px 0 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .library-group-heading strong {
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .library-group-heading span {
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .library-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .library-row:hover {
+    background: var(--grey-50);
+  }
+  .library-row.is-included {
+    cursor: default;
+    opacity: 0.62;
+  }
+  .library-row .checkbox {
+    margin-top: 2px;
+  }
+  .library-row-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .library-row-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .library-row-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .library-row-meta {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 240px;
+  }
+  .library-included {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--success-text);
+    white-space: nowrap;
+  }
+  .weight-chip-label {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    background: var(--grey-50);
+    padding: 1px 6px;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .library-body {
+    flex: 1;
+    overflow: auto;
+    padding: 4px 20px 16px;
+  }
+  .library-empty {
+    padding: 24px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .library-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+  }
+  .library-foot .margin-note {
+    margin: 0;
+  }
+
   /* Dimension weight allocation ruler -------------------------------- */
   .weight-ruler {
     position: relative;

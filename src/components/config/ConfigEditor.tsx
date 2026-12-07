@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { applicableDimensions } from "@/lib/scoring";
+import { mergeLibraryFields } from "@/lib/scoring-editor";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { DangerZone } from "@/components/config/DangerZone";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
@@ -64,6 +65,10 @@ interface Props {
   /** The enabled default Conversation instrument (ADR-0036, #59), used on a type change. */
   defaultConversationFields: EditableField[];
   defaultConversationWeights: DimensionWeights;
+  /** Every field of the pinned Conversation catalogue, for the Scoring default library. */
+  defaultConversationLibraryFields: EditableField[];
+  /** The resolved catalogue's provenance label, shown in the default library. */
+  conversationInstrumentVersion: string;
 }
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
@@ -79,6 +84,8 @@ export function ConfigEditor({
   attempts,
   defaultConversationFields,
   defaultConversationWeights,
+  defaultConversationLibraryFields,
+  conversationInstrumentVersion,
 }: Props) {
   const router = useRouter();
   const question = workbench.question;
@@ -228,6 +235,25 @@ export function ConfigEditor({
     () => applicable.reduce((sum, dimension) => sum + (Number(weights[dimension]) || 0), 0),
     [applicable, weights],
   );
+  // The default library is the documented instrument for this Question Type:
+  // the pinned Conversation catalogue (per-Question where it exists) or the
+  // built-in Open-Ended prompt elements. Multiple Choice has no rubric.
+  const instrumentLibraryFields = useMemo<EditableField[]>(() => {
+    if (type === "conversation") return defaultConversationLibraryFields;
+    if (type === "open_ended") {
+      return defaultPromptFields().map((field) => ({
+        ...field,
+        elicitation: "required" as const,
+        sourceRef: "",
+      }));
+    }
+    return [];
+  }, [type, defaultConversationLibraryFields]);
+  const instrumentLibraryLabel =
+    type === "conversation" ? conversationInstrumentVersion : "Built-in default prompt elements";
+  const addLibraryFields = (incoming: EditableField[]) => {
+    setFields((current) => mergeLibraryFields(current, incoming).fields);
+  };
   const typeChanged = type !== question.type;
   const correctCount = options.filter((option) => option.isCorrect).length;
   const tabs: { id: WorkbenchTab; label: string }[] = [
@@ -740,6 +766,9 @@ export function ConfigEditor({
           setWeights={setWeights}
           onResetWeights={() => setWeights(defaultWeights(type))}
           fields={fields}
+          libraryFields={instrumentLibraryFields}
+          librarySourceLabel={instrumentLibraryLabel}
+          onAddLibraryFields={addLibraryFields}
           updateField={updateField}
           removeField={removeField}
           addField={addField}

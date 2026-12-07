@@ -25,6 +25,12 @@ export interface ConversationInstrumentDefaults {
   fields: RubricField[];
 }
 
+/** The whole pinned catalogue for the Rubric Field library (enabled + opt-in). */
+export interface ConversationInstrumentCatalogue {
+  instrumentVersion: string;
+  fields: RubricField[];
+}
+
 function dimensionWeightsOf(catalogue: ConversationRubricCatalogue): DimensionWeights {
   const weights: DimensionWeights = { ...DEFAULT_WEIGHTS.conversation };
   for (const dimension of Object.keys(weights) as (keyof DimensionWeights)[]) {
@@ -49,5 +55,18 @@ export function conversationInstrumentDefaults(questionKey?: string): Conversati
     instrumentVersion: catalogue.instrumentVersion,
     dimensionWeights: dimensionWeightsOf(catalogue),
     fields: defaultEnabledInstrumentFields(catalogue).map((field, index) => ({ ...field, sortOrder: index })),
+  };
+}
+
+/**
+ * Every field in the resolved catalogue, including the opt-in conditional ones.
+ * The Scoring tab's default library offers these; the runtime never reads the
+ * file, it scores from the pinned database configuration.
+ */
+export function conversationInstrumentCatalogue(questionKey?: string): ConversationInstrumentCatalogue {
+  const catalogue = questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
+  return {
+    instrumentVersion: catalogue.instrumentVersion,
+    fields: [...catalogue.fields].sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }

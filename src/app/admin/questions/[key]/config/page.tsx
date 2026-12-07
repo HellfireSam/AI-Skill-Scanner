@@ -4,7 +4,10 @@ import { countAttempts, listFunctions } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
-import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
+import {
+  conversationInstrumentCatalogue,
+  conversationInstrumentDefaults,
+} from "@/lib/conversation-instrument";
 import { shortHash } from "@/lib/hash";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ConfigurationHistory } from "@/components/config/ConfigurationHistory";
@@ -38,6 +41,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const currentVersion = workbench.versions.find((version) => version.current) ?? null;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
   const conversationDefaults = conversationInstrumentDefaults();
+  // The Scoring default library offers the resolved catalogue's full field set
+  // (enabled defaults + the opt-in conditionals), not only the type-change seed.
+  const conversationCatalogue = conversationInstrumentCatalogue(question.key);
 
   return (
     <div>
@@ -89,6 +95,18 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               sourceRef: field.sourceRef ?? "",
             }))}
             defaultConversationWeights={conversationDefaults.dimensionWeights}
+            defaultConversationLibraryFields={conversationCatalogue.fields.map((field) => ({
+              key: field.key,
+              label: field.label,
+              description: field.description,
+              kind: field.kind,
+              target: field.target,
+              weight: field.weight,
+              dimension: field.dimension,
+              elicitation: field.elicitation ?? "required",
+              sourceRef: field.sourceRef ?? "",
+            }))}
+            conversationInstrumentVersion={conversationCatalogue.instrumentVersion}
           />
         </div>
 

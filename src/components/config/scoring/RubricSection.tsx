@@ -18,6 +18,7 @@ import {
   type FieldKind,
   type RubricElicitation,
 } from "@/lib/types";
+import { InstrumentLibrary } from "./InstrumentLibrary";
 import { ScoringSectionHead } from "./ScoringSectionHead";
 import type { EditableField, RubricSectionProps } from "./types";
 
@@ -32,9 +33,22 @@ function editInstruction(field: EditableField): string {
   return field.description.trim() === "" ? "No judge instruction yet — expand to write one." : field.description;
 }
 
-export function RubricSection({ type, fields, updateField, removeField, addField }: RubricSectionProps) {
+export function RubricSection({
+  type,
+  fields,
+  updateField,
+  removeField,
+  addField,
+  libraryFields,
+  librarySourceLabel,
+  onAddLibraryFields,
+}: RubricSectionProps) {
   const [view, setView] = useState<FieldDimension>("prompt");
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+
+  const includedKeys = new Set(fields.map((field) => field.key).filter((key): key is string => Boolean(key)));
+  const libraryAvailable = libraryFields.filter((field) => field.key && !includedKeys.has(field.key)).length;
 
   const counts = {
     output: fields.filter((field) => field.dimension === "output").length,
@@ -82,6 +96,11 @@ export function RubricSection({ type, fields, updateField, removeField, addField
             Prompt <span className="segmented-count">{counts.prompt}</span>
           </button>
         </div>
+        {libraryFields.length > 0 ? (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLibraryOpen(true)}>
+            Browse defaults{libraryAvailable > 0 ? ` (${libraryAvailable})` : ""}
+          </button>
+        ) : null}
       </ScoringSectionHead>
 
       <div className="plate-body">
@@ -102,12 +121,12 @@ export function RubricSection({ type, fields, updateField, removeField, addField
           <div className="table-wrap">
             <table className="data rubric-table">
               <colgroup>
-                <col style={{ width: "43%" }} />
+                <col style={{ width: "40%" }} />
                 <col style={{ width: "10%" }} />
                 <col style={{ width: "15%" }} />
-                <col style={{ width: "6%" }} />
-                <col style={{ width: "18%" }} />
-                <col style={{ width: "8%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "19%" }} />
+                <col style={{ width: "7%" }} />
               </colgroup>
               <thead>
                 <tr>
@@ -321,6 +340,23 @@ export function RubricSection({ type, fields, updateField, removeField, addField
           </div>
         ) : null}
       </div>
+
+      {libraryOpen ? (
+        <InstrumentLibrary
+          type={type === "open_ended" ? "open_ended" : "conversation"}
+          fields={libraryFields}
+          includedKeys={includedKeys}
+          instrumentVersion={librarySourceLabel}
+          onClose={() => setLibraryOpen(false)}
+          onAdd={(incoming) => {
+            if (incoming.length === 0) return;
+            onAddLibraryFields(incoming);
+            setView(incoming[0].dimension);
+            setExpanded(fields.length);
+            setLibraryOpen(false);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
