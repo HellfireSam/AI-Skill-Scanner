@@ -105,18 +105,56 @@ function countFields(fieldResults: FieldResult[]) {
   };
 }
 
+/**
+ * The resolved token target Token Efficiency is scored against (ADR-0044).
+ * `goalSessionTokens` is the budget; `goalRecorded` decides whether the stored
+ * basis names the authored goal or keeps the historic Session-limit wording, so
+ * a Question whose goal resolves to its limit behaves exactly as it did before.
+ */
+export interface TokenEfficiencyTarget {
+  /** The resolved Goal token usage: the Token Efficiency scoring budget. */
+  goalSessionTokens: number;
+  /** The Session token limit the examinee surface measures against. */
+  sessionTokenLimit: number;
+  /** True when the Harness Profile records its own goal; false for the legacy fallback. */
+  goalRecorded: boolean;
+}
+
+/**
+ * Builds the Token Efficiency target a scoring path passes to
+ * {@link tokenEfficiencyScore}: the resolved goal, the Session limit and whether
+ * the goal was authored (which selects the basis wording).
+ */
+export function tokenEfficiencyTarget(args: {
+  goalSessionTokens: number;
+  sessionTokenLimit: number;
+  goalRecorded: boolean;
+}): TokenEfficiencyTarget {
+  return {
+    goalSessionTokens: args.goalSessionTokens,
+    sessionTokenLimit: args.sessionTokenLimit,
+    goalRecorded: args.goalRecorded,
+  };
+}
+
 export function tokenEfficiencyScore(
   tokens: TokenUsage | null,
   budget: number,
+  target?: TokenEfficiencyTarget,
 ): { score: number | null; basis: string } {
   if (!tokens || tokens.total <= 0) {
     return { score: null, basis: "No token usage reported." };
   }
   const ratio = budget > 0 ? tokens.total / budget : 1;
   const score = clamp(budget / Math.max(tokens.total, 1), 0, 1) * 100;
+  // The basis names the target the score was measured against. A recorded goal is
+  // named as the goal; without one the resolved budget is the Session limit, whose
+  // historic wording keeps the committed parity oracle and seeded scores
+  // byte-identical (ADR-0044 decision 5).
+  const noun = target?.goalRecorded === true ? "goal tokens" : "Session tokens";
   return {
     score: round(score),
-    basis: `${tokens.total.toLocaleString()} of ${budget.toLocaleString()} Session tokens (${round(ratio * 100, 0)}% used)`,
+    basis: `${tokens.total.toLocaleString()} of ${budget.toLocaleString()} ${noun} (${round(ratio * 100, 0)}% used)`,
   };
 }
 

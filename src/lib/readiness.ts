@@ -1,4 +1,5 @@
 import { conversationInstrumentError, validateWeights } from "./scoring";
+import { tokenGoalViolationOf } from "./session-limits";
 import { conversationJudgeIdentity } from "./question-configuration";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
 import { availableMaterialIdentifiers } from "./material-items";
@@ -85,6 +86,14 @@ export function materialGate(question: QuestionRecord): MaterialGate {
       reason: "No Question configuration found — configure the Harness Profile and Reference Answer in the Config View.",
       material: null,
     };
+  }
+  // The two authored token numbers (ADR-0044): an unreachable goal (larger than
+  // the Session token limit) can never be met before the Session is blocked, so
+  // the same machine-readable reason the save path prints keeps the Question Not
+  // Ready even if a direct write or a rollback stored the pair.
+  const goalViolation = tokenGoalViolationOf(material.harness.limits);
+  if (goalViolation !== null) {
+    return { ok: false, reason: goalViolation.message, material };
   }
   if (question.type === "conversation") {
     if (!material.harness.systemPrompt) {

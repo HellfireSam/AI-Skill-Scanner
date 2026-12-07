@@ -51,6 +51,7 @@ import {
   loadDefaultConversationRubricCatalogue,
 } from "../src/lib/developer-material";
 import { validateWeights } from "../src/lib/scoring";
+import { resolveTokenGoals } from "../src/lib/session-limits";
 import {
   buildConfigurationWorkbench,
   configurationHistory,
@@ -69,6 +70,7 @@ import {
   listEmployees,
   listFunctions,
   listQuestionConfigurations,
+  updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { getDb } from "../src/lib/db/client";
@@ -1052,6 +1054,127 @@ async function testReferenceConversationAuthoring(organizationId: number, admin:
   equal(ready.status, "not_ready", "a Turn reorder drops the Question out of Ready for revalidation");
 }
 
+/**
+ * The Goal token usage (ADR-0044): an authored instrument input beside the
+ * Session token limit. It participates in the hash and versioning, refuses a
+ * target above the cap with the shared machine-readable reason, and keeps a
+ * Question that records none behaviourally identical to before.
+ */
+async function testTokenGoals(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("the Goal token usage is an authored instrument input (ADR-0044)");
+  const actor = { userId: admin.userId, name: admin.name };
+  const cookie = (await createSessionCookie(admin)).header;
+  const question = await reload(organizationId, "operations-forecast-handover-audit");
+  const limits = question.configuration?.harness.limits;
+  if (!limits) throw new Error("The seeded Open-Ended Question has no harness limits.");
+  const limit = limits.maxSessionTokens;
+  equal(limits.goalSessionTokens, undefined, "the seeded Question records no goal of its own");
+  equal(
+    resolveTokenGoals(limits),
+    { sessionTokenLimit: limit, goalSessionTokens: limit, goalRecorded: false },
+    "a Question with no recorded goal resolves its goal to the Session token limit, exactly as before",
+  );
+
+  const goal = Math.max(1, Math.floor(limit / 2));
+  const withGoal = configurationOf(question);
+  withGoal.harness.limits.goalSessionTokens = goal;
+  const saved = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(question),
+    configuration: withGoal,
+  });
+  assert(
+    saved.configurationVersion === (question.configurationVersion ?? 0) + 1,
+    "authoring a goal appends a configuration version",
+  );
+  assert(saved.configHash !== question.configHash, "the goal participates in the configuration hash");
+  assert(
+    saved.material?.harnessHash !== question.material?.harnessHash,
+    "the goal participates in the harness hash, so Ready drops",
+  );
+  equal(saved.configuration?.harness.limits.goalSessionTokens, goal, "the goal round-trips through the stored configuration");
+  const ready = checkReadiness(saved, await getLatestValidation(organizationId, saved.id));
+  equal(ready.status, "not_ready", "a goal edit drops the Question out of Ready");
+  assert(ready.reason.includes("Needs revalidation"), `the Not Ready reason is the existing one (got: ${ready.reason})`);
+
+  const settled = await reload(organizationId, question.key);
+  const repeat = await saveQuestionConfiguration(organizationId, settled.key, actor, {
+    shell: shellOf(settled),
+    configuration: configurationOf(settled),
+  });
+  assert(
+    repeat.configurationVersion === settled.configurationVersion && repeat.configHash === settled.configHash,
+    "saving the same goal again appends no version",
+  );
+
+  console.log("an unreachable goal is refused on save and the Ready gate");
+  const unreachable = configurationOf(await reload(organizationId, question.key));
+  unreachable.harness.limits.goalSessionTokens = limit + 1;
+  const serviceError = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(await reload(organizationId, question.key)),
+    configuration: unreachable,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    serviceError instanceof ConfigurationSaveError && serviceError.code === "INVALID_CONFIGURATION",
+    "a goal larger than the Session token limit is an INVALID_CONFIGURATION",
+  );
+  assert(
+    (serviceError as Error | null)?.message.includes("must not exceed") === true,
+    "the refusal names the goal/limit relationship, not a generic failure",
+  );
+  const current = await reload(organizationId, question.key);
+  const badConfiguration = configurationOf(current);
+  badConfiguration.harness.limits.goalSessionTokens = limit + 1;
+  const badResponse = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${current.key}/configuration`, cookie, {
+      question: shellOf(current),
+      configuration: badConfiguration,
+    }),
+    { params: Promise.resolve({ key: current.key }) },
+  );
+  const badBody = await body<{ ok: boolean; code: string; error: string }>(badResponse);
+  assert(
+    badResponse.status === 422 &&
+      badBody.code === "INVALID_INPUT" &&
+      badBody.error.includes("must not exceed") &&
+      /goal token usage/i.test(badBody.error),
+    `the API refuses an unreachable goal with the machine-readable reason (got ${badResponse.status} ${badBody.code}: ${badBody.error})`,
+  );
+  const afterRefusal = await reload(organizationId, question.key);
+  equal(afterRefusal.configurationVersion, current.configurationVersion, "a refused save stores nothing");
+  equal(
+    afterRefusal.configuration?.harness.limits.goalSessionTokens,
+    current.configuration?.harness.limits.goalSessionTokens,
+    "a refused save leaves the stored goal untouched",
+  );
+
+  console.log("the Ready check refuses a stored unreachable goal even if a direct write bypassed the save");
+  const storedLimits = afterRefusal.configuration?.harness.limits;
+  if (!storedLimits) throw new Error("The stored harness limits are missing.");
+  const bypassed = await updateQuestion(
+    organizationId,
+    afterRefusal.key,
+    {
+      configuration: {
+        ...configurationOf(afterRefusal),
+        harness: {
+          ...configurationOf(afterRefusal).harness,
+          limits: { ...storedLimits, goalSessionTokens: limit + 1 },
+        },
+      },
+    },
+    { actor },
+  );
+  const readyGate = checkReadiness(bypassed, await getLatestValidation(organizationId, bypassed.id));
+  equal(readyGate.status, "not_ready", "a stored goal larger than the Session token limit keeps the Question Not Ready");
+  assert(
+    readyGate.reason.includes("must not exceed") && /goal token usage/i.test(readyGate.reason),
+    `the Ready reason is the shared goal/limit refusal (got: ${readyGate.reason})`,
+  );
+}
+
 async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -1065,6 +1188,7 @@ async function main(): Promise<void> {
   await testSeedMigration(organizationId);
   await testHttpBoundary(organizationId, admin);
   await testSaveSemantics(organizationId, admin);
+  await testTokenGoals(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);
   await testConversationInstrument(organizationId, admin);
   await testReferenceConversationAuthoring(organizationId, admin);

@@ -30,6 +30,7 @@ import {
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "./scoring";
+import type { TokenEfficiencyTarget } from "./scoring";
 
 /** One settled Validation's per-Test-Case Reference Scores, in result order. */
 export function referenceScoresOf(validation: ValidationRecord | null): Array<number | null> {
@@ -147,8 +148,8 @@ function roundOneDecimal(value: number): number {
  * Computed at Validation time and stored on the case result, so the replay-log
  * dialog explains what actually ran instead of re-deriving it from the current
  * configuration. The output/prompt dimensions aggregate the stored field
- * judgements; Token Efficiency is the replay's token spend against the one
- * Session token limit, the same measurement a live Attempt uses.
+ * judgements; Token Efficiency is the replay's token spend against the resolved
+ * Goal token usage (ADR-0044), the same target and formula a live Attempt uses.
  */
 export function buildValidationDimensionRollup(args: {
   type: QuestionType;
@@ -156,8 +157,10 @@ export function buildValidationDimensionRollup(args: {
   fields: FieldResult[];
   promptFields: FieldResult[];
   tokens: TokenUsage | null;
-  /** The one authored Session token limit, used as the Token Efficiency budget. */
+  /** The resolved Goal token usage: the Token Efficiency advisory target. */
   tokenBudget: number;
+  /** The two-number target, so the roll-up names the goal when one was authored. */
+  tokenTarget?: TokenEfficiencyTarget;
 }): { dimensions: ValidationDimensionRollup[]; weightedTotal: number | null } {
   const labels = args.type === "conversation" ? CONVERSATION_DIMENSION_LABELS : DIMENSION_LABELS;
   const dimensions: ValidationDimensionRollup[] = [];
@@ -178,10 +181,12 @@ export function buildValidationDimensionRollup(args: {
           ? "No fields configured for this dimension."
           : `All ${fields.length} field${fields.length === 1 ? "" : "s"} at full marks.`;
     } else {
-      const token = tokenEfficiencyScore(args.tokens, args.tokenBudget);
+      const token = tokenEfficiencyScore(args.tokens, args.tokenBudget, args.tokenTarget);
       score = token.score;
       measurement = token.basis;
-      fullMarksRequires = `Use at most ${args.tokenBudget.toLocaleString()} tokens across the replay.`;
+      // The Validation baseline reads against the same target live Attempts are
+      // scored against: full marks means at most the goal number of tokens.
+      fullMarksRequires = `Use at most ${args.tokenBudget.toLocaleString()} goal tokens across the replay.`;
     }
     dimensions.push({
       dimension,

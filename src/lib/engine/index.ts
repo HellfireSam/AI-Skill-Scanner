@@ -74,6 +74,7 @@ import {
   scoringAttemptInsertValues,
   scoringColumns,
   scoringConversationAttemptInsertValues,
+  tokenGoalsFromRubricSnapshot,
   unscoredAttemptInsertValues,
 } from "./attempts";
 import { scoreConversationAttempt, conversationScoringTurns, conversationTimeSpentMs } from "./conversation-scoring";
@@ -119,7 +120,8 @@ import {
   sessionTokenWarning,
   type GuardrailVerdict,
 } from "./guardrails";
-import { sessionTokenUsage } from "../session-limits";
+import { resolveTokenGoals, sessionTokenUsage } from "../session-limits";
+import { tokenEfficiencyTarget, type TokenEfficiencyTarget } from "../scoring";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
 import {
   decodeRefusedAttemptEvent,
@@ -695,13 +697,45 @@ function artifactStorageKey(organizationId: number, contentHash: string): string
 }
 
 /**
- * The Session token limit snapshotted at start: the Harness Profile's one token
- * number for every Question Type that has a harness (ADR-0043). It caps the whole
- * Session and is also the Token Efficiency scoring budget.
+ * The Session token limit snapshotted at start: the hard cap for every Question
+ * Type that has a harness (ADR-0043, ADR-0044). It is the enforcement number and
+ * what the examinee surface and the Overview cell measure against; Token
+ * Efficiency scores against the separately snapshotted Goal token usage.
  */
 function tokenBudgetFor(question: QuestionRecord, material: DeveloperMaterial | null): number | null {
   if (!material) return null;
   return material.harness.limits.maxSessionTokens;
+}
+
+/**
+ * The two authored token numbers a new Session pins (ADR-0044). Both are resolved
+ * through the one seam, so a legacy document or a seeded Question with no goal
+ * snapshots the Session limit as its goal and scores exactly as before.
+ */
+function tokenGoalsFor(material: DeveloperMaterial | null): { goalSessionTokens: number; goalRecorded: boolean } | null {
+  if (!material) return null;
+  const resolved = resolveTokenGoals(material.harness.limits);
+  return { goalSessionTokens: resolved.goalSessionTokens, goalRecorded: resolved.goalRecorded };
+}
+
+/**
+ * The Token Efficiency target of a stored Session, read from the frozen rubric
+ * snapshot — never from the live configuration (ADR-0044). A snapshot that
+ * predates the two-number model (or a Session with no harness) falls back to the
+ * pinned Session token limit, which was the old scoring budget.
+ */
+function tokenEfficiencyTargetForSession(
+  session: SessionSnapshot,
+  question: QuestionRecord,
+): TokenEfficiencyTarget {
+  const sessionTokenLimit = tokenBudgetForSession(session, question);
+  const pinned = tokenGoalsFromRubricSnapshot(session.rubricSnapshot);
+  const goalRecorded = pinned?.goalRecorded === true;
+  return tokenEfficiencyTarget({
+    goalSessionTokens: pinned?.goalSessionTokens ?? sessionTokenLimit,
+    sessionTokenLimit,
+    goalRecorded,
+  });
 }
 
 /** Records an abandoned Session: no Attempt, terminal Event, ended timestamp. */
@@ -986,6 +1020,10 @@ export async function startSession(
       egressPolicy: isEgressRelevanceEnabled()
         ? (question.material?.egress ?? DEFAULT_EGRESS_POLICY)
         : { ...DEFAULT_EGRESS_POLICY },
+      // The resolved Goal token usage is pinned with the rest of the instrument
+      // (ADR-0044): a mid-Session edit to either token number cannot change the
+      // Token Efficiency budget this Session is judged against.
+      tokenGoals: tokenGoalsFor(material),
     },
   );
   const actor = input.actor ?? (input.origin === "preview" ? "admin" : "employee");
@@ -2696,6 +2734,11 @@ export async function getSessionEvidence(
           downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId),
         }))
       : [];
+  // The Goal token usage the Session pinned at start (ADR-0044). Evidence reads
+  // the frozen snapshot, never the current configuration; a snapshot written
+  // before the two-number model falls back to the pinned Session token limit.
+  const pinnedTokenGoals = tokenGoalsFromRubricSnapshot(projection.session.rubricSnapshot);
+  const tokenGoal = pinnedTokenGoals?.goalSessionTokens ?? session.tokenUsage.limit;
   return buildSessionEvidence({
     session,
     events,
@@ -2707,6 +2750,7 @@ export async function getSessionEvidence(
     materials: question.type === "conversation" ? question.materials : [],
     materialAssets: question.type === "conversation" ? question.materialAssets : [],
     deliveredImages,
+    tokenGoal,
   });
 }
 
@@ -3147,12 +3191,16 @@ export async function applyJudgeOutcome(
     });
     const attempt = await findAttemptBySession(tx, organizationId, sessionId);
     const scoringQuestion = questionForScoring(question, session, attempt?.rubricSnapshot ?? null);
+    // Token Efficiency is scored against the goal pinned at start (ADR-0044), not
+    // the Session token limit that caps the run.
+    const tokenTarget = tokenEfficiencyTargetForSession(session, question);
     const result = scoreOpenEndedAttempt({
       question: scoringQuestion,
       prompt: turn.examineeInput ?? "",
       response,
       timeSpentMs: turn.timeSpentMs ?? 0,
-      tokenBudget: tokenBudgetForSession(session, question),
+      tokenBudget: tokenTarget.goalSessionTokens,
+      tokenTarget,
       preview: session.origin === "preview",
       now,
     });
@@ -3310,7 +3358,9 @@ async function applyConversationJudgeOutcome(
       throw new SessionEngineError("EVENT_LOG_CORRUPT", "An instrumented Conversation Attempt has no rubric fields.");
     }
     const verdicts = (run.response.fields ?? {}) as Record<string, ConversationFieldVerdict>;
-    const budgetToken = session.tokenBudget ?? scoringQuestion.configuration?.harness.limits.maxSessionTokens ?? 0;
+    // The goal pinned at start is the Token Efficiency budget (ADR-0044); the
+    // Session token limit stays the cap the Turn guardrails already enforce.
+    const tokenTarget = tokenEfficiencyTargetForSession(session, scoringQuestion);
     const result = scoreConversationAttempt({
       question: scoringQuestion,
       session,
@@ -3319,7 +3369,8 @@ async function applyConversationJudgeOutcome(
       judgeWarnings: run.warnings,
       judgeDurationMs: run.response.judgeDurationMs,
       timeSpentMs: conversationTimeSpentMs(session.startedAt, now),
-      tokenBudget: budgetToken,
+      tokenBudget: tokenTarget.goalSessionTokens,
+      tokenTarget,
       now,
       judge: {
         modelId: conversationJudgeUsageModelId(),

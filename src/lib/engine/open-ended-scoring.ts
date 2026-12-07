@@ -21,6 +21,7 @@ import {
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "../scoring";
+import type { TokenEfficiencyTarget } from "../scoring";
 import type {
   AttemptRunResult,
   DimensionScore,
@@ -36,8 +37,14 @@ export interface ScoreOpenEndedInput {
   prompt: string;
   response: AttemptRunResult;
   timeSpentMs: number;
-  /** Token Efficiency is scored against the Session token limit (ADR-0043). */
+  /**
+   * The resolved Goal token usage: the Token Efficiency scoring budget (ADR-0044).
+   * A caller that omits `tokenTarget` gets the historic basis wording, which is
+   * what keeps the committed parity oracle byte-identical.
+   */
   tokenBudget: number;
+  /** The two-number target, so the stored basis names the goal when one was authored. */
+  tokenTarget?: TokenEfficiencyTarget;
   preview: boolean;
   /** Injected clock timestamp; defaults to now. */
   now?: string;
@@ -45,7 +52,7 @@ export interface ScoreOpenEndedInput {
 
 /** Scores one Open-Ended Prompt Attempt from its aggregated run evidence. */
 export function scoreOpenEndedAttempt(input: ScoreOpenEndedInput): EvaluationResult {
-  const { question, prompt, response, timeSpentMs, tokenBudget, preview } = input;
+  const { question, prompt, response, timeSpentMs, tokenBudget, tokenTarget, preview } = input;
   const warnings: string[] = [...(response.warnings ?? [])];
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
@@ -53,7 +60,7 @@ export function scoreOpenEndedAttempt(input: ScoreOpenEndedInput): EvaluationRes
   const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
   const outputAgg = aggregateFields(fieldResults, "output");
   const promptAgg = aggregateFields(promptFieldResults, "prompt");
-  const token = tokenEfficiencyScore(response.tokens ?? null, tokenBudget);
+  const token = tokenEfficiencyScore(response.tokens ?? null, tokenBudget, tokenTarget);
 
   const dimensions: DimensionScore[] = [
     dimensionEntry("output", question.dimensionWeights.output, outputAgg.score, outputAgg.basis),

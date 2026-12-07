@@ -569,12 +569,25 @@ export interface HarnessModel {
 
 export interface HarnessLimits {
   /**
-   * The one authored token number (ADR-0043): it caps the whole Session — every
-   * Turn and every model call, hidden reasoning included — and is also the Token
-   * Efficiency scoring budget. There is no separate Turn, per-Turn or scoring
-   * token budget.
+   * The hard cap on a whole Session (ADR-0043, ADR-0044): every Turn and every
+   * model call, hidden reasoning included, counts against it. It drives the
+   * examinee's ring, warning and exhausted state and refuses the next Turn once
+   * spent; it is no longer the Token Efficiency scoring budget. There is still no
+   * Turn cap and no per-Turn token cap.
    */
   maxSessionTokens: number;
+  /**
+   * The authored **Goal token usage** (ADR-0044): the Token Efficiency scoring
+   * target. It never blocks, warns or truncates anything. It must be ≤
+   * `maxSessionTokens`.
+   *
+   * Absent on a pre-change document and on a seeded Question that never authored
+   * one; every reader resolves it through `resolveTokenGoals`/`resolveGoalSessionTokens`,
+   * so absence means "score against the Session token limit", exactly the old
+   * single-number rule (§ "resolution: recorded goal → Session token limit → safe
+   * default").
+   */
+  goalSessionTokens?: number;
   maxFileBytes: number;
   maxSteps: number;
   /** Conversation only: maximum characters the Agent Under Test may return in one Turn. */

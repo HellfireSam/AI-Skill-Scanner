@@ -20,6 +20,7 @@ import {
   listQuestions,
 } from "./repository";
 import { checkReadiness } from "./readiness";
+import { resolveTokenGoals } from "./session-limits";
 import { driftNote, referenceDrift, referenceScoreOfValidation, type ReferenceDrift } from "./validation-report";
 import {
   CONVERSATION_INSTRUMENT_LABEL,
@@ -51,8 +52,10 @@ export interface ConfigurationRegisterRow {
     summary: string | null;
   };
   budgets: {
-    /** The Harness Profile's one Session token limit (ADR-0043). */
+    /** The Harness Profile's Session token limit: the hard cap (ADR-0043). */
     sessionTokenLimit: number | null;
+    /** The resolved Goal token usage: the Token Efficiency target (ADR-0044). */
+    goalSessionTokens: number | null;
   };
   testCases: {
     count: number;
@@ -103,6 +106,8 @@ interface AgentDescription {
   harnessVersion: number | null;
   summary: string | null;
   maxSessionTokens: number | null;
+  /** The resolved Goal token usage; null for a Question with no harness. */
+  goalSessionTokens: number | null;
   testCaseCount: number;
   /** Conversation only: the Reference Conversation's Turn count (not Test Cases). */
   referenceTurnCount: number;
@@ -111,11 +116,15 @@ interface AgentDescription {
 }
 
 function describeHarness(harness: HarnessProfile): AgentDescription {
+  // Both authored token numbers are shown (ADR-0044): the cap and the Token
+  // Efficiency goal, which resolves to the cap when the Question records none.
+  const goals = resolveTokenGoals(harness.limits);
   return {
     model: harness.model.id,
     harnessVersion: harness.version,
-    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${harness.limits.maxSessionTokens.toLocaleString()} Session tokens`,
-    maxSessionTokens: harness.limits.maxSessionTokens,
+    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${goals.sessionTokenLimit.toLocaleString()} Session tokens · ${goals.goalSessionTokens.toLocaleString()} goal tokens`,
+    maxSessionTokens: goals.sessionTokenLimit,
+    goalSessionTokens: goals.goalSessionTokens,
     testCaseCount: 0,
     referenceTurnCount: 0,
     liveLabel: null,
@@ -134,6 +143,7 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
       harnessVersion: null,
       summary: "Deterministic answer key · no Agent Under Test",
       maxSessionTokens: null,
+      goalSessionTokens: null,
       testCaseCount: 0,
       referenceTurnCount: 0,
       liveLabel: null,
@@ -186,6 +196,7 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
     },
     budgets: {
       sessionTokenLimit: agent?.maxSessionTokens ?? null,
+      goalSessionTokens: agent?.goalSessionTokens ?? null,
     },
     testCases: {
       count: agent?.testCaseCount ?? 0,

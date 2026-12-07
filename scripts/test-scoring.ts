@@ -13,11 +13,13 @@ import {
   fieldResultsFor,
   fieldScore,
   tokenEfficiencyScore,
+  tokenEfficiencyTarget,
   validateWeights,
   weightedTotalFrom,
   dimensionEntry,
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
+import { scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
 import { explainField, explainScore } from "../src/lib/score-explanation";
 import {
   DEFAULT_WEIGHTS,
@@ -91,6 +93,71 @@ console.log("tokenEfficiencyScore");
 assert(close(tokenEfficiencyScore({ input: 300, output: 200, total: 500 }, 1000).score, 100), "under budget scores 100");
 assert(close(tokenEfficiencyScore({ input: 1000, output: 1000, total: 2000 }, 1000).score, 50), "double budget scores 50");
 assert(tokenEfficiencyScore(null, 1000).score === null, "missing token usage is not scored");
+
+console.log("tokenEfficiencyScore against the Goal token usage (ADR-0044)");
+const authoredGoal = tokenEfficiencyTarget({ goalSessionTokens: 1_000, sessionTokenLimit: 4_000, goalRecorded: true });
+const fallbackGoal = tokenEfficiencyTarget({ goalSessionTokens: 4_000, sessionTokenLimit: 4_000, goalRecorded: false });
+const goalResult = (total: number) =>
+  tokenEfficiencyScore({ input: 0, output: 0, total }, 1_000, authoredGoal);
+assert(close(goalResult(500).score, 100), "under the goal scores full marks");
+assert(close(goalResult(1_000).score, 100), "at the goal scores full marks");
+assert(close(goalResult(2_000).score, 50), "double the goal scores 50");
+assert(close(goalResult(10_000).score, 10), "ten times the goal scores 10: no threshold and no floor");
+assert(goalResult(500).basis === "500 of 1,000 goal tokens (50% used)", "the stored basis reads X of Y goal tokens (Z% used)");
+assert(
+  goalResult(2_000).basis === "2,000 of 1,000 goal tokens (200% used)",
+  "an over-goal basis still names the goal and the percentage used",
+);
+assert(
+  tokenEfficiencyScore({ input: 0, output: 0, total: 500 }, 4_000, fallbackGoal).basis ===
+    "500 of 4,000 Session tokens (13% used)",
+  "a Question whose goal resolves to its cap keeps the historic basis wording, so committed fixtures stay byte-identical",
+);
+assert(
+  tokenEfficiencyScore({ input: 0, output: 0, total: 500 }, 4_000).basis === "500 of 4,000 Session tokens (13% used)",
+  "no target keeps the pre-ADR-0044 wording exactly",
+);
+assert(tokenEfficiencyScore(null, 1_000, authoredGoal).score === null, "no token usage is still not scored against a goal");
+
+console.log("the Open-Ended scoring path uses the goal target (ADR-0044)");
+const openEndedQuestion = {
+  key: "goal-scored",
+  title: "Goal-scored",
+  type: "open_ended" as const,
+  fields: [],
+  dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
+  timeLimitSeconds: 600,
+} as unknown as import("../src/lib/types").QuestionRecord;
+const goalScored = scoreOpenEndedAttempt({
+  question: openEndedQuestion,
+  prompt: "A prompt",
+  response: { protocolVersion: 2, ok: true, tokens: { input: 1_000, output: 1_000, total: 2_000 } },
+  timeSpentMs: 0,
+  tokenBudget: 1_000,
+  tokenTarget: authoredGoal,
+  preview: true,
+  now: "2026-03-01T09:00:00.000Z",
+});
+const goalTokenScore = goalScored.dimensions.find((dimension) => dimension.dimension === "token_efficiency");
+assert(close(goalTokenScore?.score ?? null, 50), "2,000 tokens against a 1,000 goal scores 50, not 100 against the cap");
+assert(
+  goalTokenScore?.basis === "2,000 of 1,000 goal tokens (200% used)",
+  "the stored Open-Ended basis names the goal",
+);
+const legacyScored = scoreOpenEndedAttempt({
+  question: openEndedQuestion,
+  prompt: "A prompt",
+  response: { protocolVersion: 2, ok: true, tokens: { input: 1_000, output: 1_000, total: 2_000 } },
+  timeSpentMs: 0,
+  tokenBudget: 4_000,
+  preview: true,
+  now: "2026-03-01T09:00:00.000Z",
+});
+assert(
+  legacyScored.dimensions.find((dimension) => dimension.dimension === "token_efficiency")?.basis ===
+    "2,000 of 4,000 Session tokens (50% used)",
+  "a caller without a target keeps the historic Session-limit wording (parity oracle)",
+);
 
 console.log("weightedTotalFrom");
 const dimensions = [
@@ -288,6 +355,38 @@ assert(excluded.dimensions.length === 1, "a dimension with no score is excluded 
 assert(close(excluded.dimensions[0]?.weightShare ?? 0, 100), "excluded weight is redistributed across the applicable dimensions");
 assert(excluded.nextBand?.band === "Proficient" && close(excluded.nextBand.pointsNeeded, 60), "a zero total needs the whole next band");
 assert(excluded.fullMarks.includes("100"), "the explanation states that full marks is 100");
+
+console.log("explainScore states the Goal token usage (ADR-0044)");
+const goalExplained = explainScore(evaluationResult({
+  weightedTotal: 70,
+  band: "Proficient",
+  dimensions: [
+    dimensionEntry("output", 50, 80, "4 fields"),
+    dimensionEntry("prompt", 35, 80, "3 fields"),
+    dimensionEntry("token_efficiency", 15, 50, "500 of 1,000 goal tokens (50% used)"),
+  ],
+}), { tokenGoal: 1_000 });
+const tokenExplanation = goalExplained.dimensions.find((entry) => entry.dimension === "token_efficiency");
+assert(
+  tokenExplanation?.fullMarks === "Use at most 1,000 goal tokens.",
+  "the Token Efficiency full-marks line states the goal",
+);
+assert(
+  goalExplained.fullMarks.includes("1,000 goal tokens"),
+  "the overall full-marks sentence states the goal",
+);
+const noGoalExplained = explainScore(evaluationResult({
+  dimensions: [
+    dimensionEntry("output", 50, 80, "4 fields"),
+    dimensionEntry("prompt", 35, 80, "3 fields"),
+    dimensionEntry("token_efficiency", 15, 50, "500 of 4,000 Session tokens (13% used)"),
+  ],
+}));
+assert(
+  noGoalExplained.dimensions.find((entry) => entry.dimension === "token_efficiency")?.fullMarks ===
+    "Stay inside the Session token limit.",
+  "without a goal the explanation keeps the historic Session-limit wording",
+);
 const renormalised = explainScore(evaluationResult({
   weightedTotal: 88.2,
   band: "Advanced",

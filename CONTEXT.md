@@ -184,7 +184,7 @@ The deployment-owned declarative list of Providers and Models, each Model's capa
 _Avoid_: model list, provider config
 
 **Harness Profile**:
-The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and the Session token limit and file limits. It authors exactly one token number — the **Session token limit** — which caps the whole Session, hidden reasoning included, and is also the Token Efficiency scoring budget; there is no Turn cap and no per-Turn token block (ADR-0043). Every examinee on the same Question version runs the same Harness Profile.
+The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and the token and file limits. It authors two admin-authored token numbers (ADR-0044): the **Session token limit**, which caps the whole Session, hidden reasoning included, and the **Goal token usage**, the Token Efficiency scoring target, which must not exceed the limit and never blocks anything. A Question with no recorded goal resolves it to its Session token limit, which is exactly the old single-number budget; there is no Turn cap and no per-Turn token block (ADR-0043). Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
 **Configuration Version**:
@@ -274,7 +274,7 @@ Scoring of the examinee's prompt itself, independent of any agent output. Curren
 _Avoid_: prompt quality
 
 **Token Efficiency**:
-Scoring of the number of tokens consumed when executing the prompt, against the Session token limit — the one authored token number, which is also the scoring budget (ADR-0043).
+Scoring of the number of tokens consumed when executing the prompt, against the **Goal token usage** — the admin-authored target the Harness Profile resolves from its recorded goal, then its Session token limit, then the safe default (ADR-0044). Full marks at or under the goal; above it the score falls proportionally (`goal / actual × 100`) with no threshold and no floor. The Session token limit stays the hard cap the examinee sees and is refused at; the goal never blocks, warns or truncates anything.
 _Avoid_: token usage
 
 **Dimension Score**:
@@ -374,7 +374,7 @@ The Examinee View of a Conversation in focus mode: a session header, the case-fi
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, with the Session tokens shown against their limit in the Overview. It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, the **Goal token usage** the Session pinned (the Token Efficiency target), and the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:

@@ -96,9 +96,16 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
   );
 }
 
-/** The weighted total, its computation, each dimension's points, and the next band. */
-export function ScoreSummary({ result }: { result: EvaluationResult }) {
-  const explanation = explainScore(result);
+/**
+ * The weighted total, its computation, each dimension's points, and the next band.
+ *
+ * `tokenGoal` is the Goal token usage the Attempt was scored against (ADR-0044),
+ * passed by the Evidence Plate so its Scoring explanation states the target. The
+ * examinee's live result page omits it: the examinee surface never reveals the
+ * goal.
+ */
+export function ScoreSummary({ result, tokenGoal }: { result: EvaluationResult; tokenGoal?: number | null }) {
+  const explanation = explainScore(result, { tokenGoal });
   const judged = [...result.fieldResults, ...result.promptFieldResults];
   const notElicited = judged.filter((field) => field.elicited === false).length;
   const judge = result.judge ?? null;

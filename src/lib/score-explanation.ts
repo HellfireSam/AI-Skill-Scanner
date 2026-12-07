@@ -101,9 +101,26 @@ const STATE_LABEL: Record<FieldJudgementState, string> = {
 };
 
 const JUDGED_FULL_MARKS = "Every field meets its target.";
-const MEASURED_FULL_MARKS: Record<Exclude<Dimension, "output" | "prompt">, string> = {
-  token_efficiency: "Stay inside the Session token limit.",
-};
+const TOKEN_EFFICIENCY_FULL_MARKS = "Stay inside the Session token limit.";
+
+function resolvedGoalText(tokenGoal: number | null | undefined): string | null {
+  return typeof tokenGoal === "number" && Number.isFinite(tokenGoal) && tokenGoal > 0
+    ? tokenGoal.toLocaleString()
+    : null;
+}
+
+function tokenEfficiencyFullMarks(tokenGoal: number | null | undefined): string {
+  const goal = resolvedGoalText(tokenGoal);
+  return goal === null ? TOKEN_EFFICIENCY_FULL_MARKS : `Use at most ${goal} goal tokens.`;
+}
+
+/** The full-marks sentence clause: states the goal when one is known. */
+function tokenEfficiencySentence(tokenGoal: number | null | undefined): string {
+  const goal = resolvedGoalText(tokenGoal);
+  return goal === null
+    ? "Token Efficiency stays inside the Session limit."
+    : `Token Efficiency uses at most ${goal} goal tokens.`;
+}
 
 function fieldFullMarks(kind: FieldKind, target: number): string {
   if (kind === "boolean") return "Full marks: the behaviour is present.";
@@ -163,18 +180,33 @@ export function explainField(field: FieldResult): FieldExplanation {
   };
 }
 
-function dimensionFullMarks(result: EvaluationResult, dimension: Dimension): string {
+/**
+ * The options the Evidence Plate passes so its Scoring explanation states the
+ * **Goal token usage** (ADR-0044). The examinee's live result page omits it: the
+ * examinee surface never reads or reveals the scoring target.
+ */
+export interface ScoreExplanationOptions {
+  /** The Goal token usage the Attempt was scored against, when known. */
+  tokenGoal?: number | null;
+}
+
+function dimensionFullMarks(
+  result: EvaluationResult,
+  dimension: Dimension,
+  options: ScoreExplanationOptions,
+): string {
   if (dimension === "output") {
     return result.type === "multiple_choice" ? "Select exactly the correct options." : JUDGED_FULL_MARKS;
   }
   if (dimension === "prompt") return JUDGED_FULL_MARKS;
-  return MEASURED_FULL_MARKS[dimension];
+  return tokenEfficiencyFullMarks(options.tokenGoal);
 }
 
 function explainDimension(
   result: EvaluationResult,
   dimension: DimensionScore,
   appliedWeight: number,
+  options: ScoreExplanationOptions,
 ): DimensionExplanation {
   // Keep the share and the points unrounded: the display rounds them once, and
   // the earned total must still reproduce the stored weighted total exactly.
@@ -191,15 +223,21 @@ function explainDimension(
     pointsEarned: points,
     pointsAvailable: scored ? Math.max(0, weightShare - points) : 0,
     basis: dimension.basis,
-    fullMarks: dimensionFullMarks(result, dimension.dimension),
+    fullMarks: dimensionFullMarks(result, dimension.dimension, options),
   };
 }
 
 /**
  * Explains a stored result: how the weighted total was produced, what each
  * dimension contributed and still offers, and how far the next band is.
+ *
+ * `options.tokenGoal` states what Token Efficiency was measured against
+ * (ADR-0044); omitting it keeps the legacy Session-limit wording.
  */
-export function explainScore(result: EvaluationResult): ScoreExplanation {
+export function explainScore(
+  result: EvaluationResult,
+  options: ScoreExplanationOptions = {},
+): ScoreExplanation {
   // Same applicability rule as weightedTotalFrom (scoring.ts): a dimension
   // contributes only when it is applicable and scored. Using a different rule
   // here could explain a total the score did not use. A legacy five-dimension
@@ -207,10 +245,10 @@ export function explainScore(result: EvaluationResult): ScoreExplanation {
   const dimensionsInModel = currentDimensions(result.dimensions);
   const applicable = dimensionsInModel.filter((dimension) => dimension.applicable && dimension.score !== null);
   const appliedWeight = applicable.reduce((sum, dimension) => sum + dimension.weight, 0);
-  const dimensions = applicable.map((dimension) => explainDimension(result, dimension, appliedWeight));
+  const dimensions = applicable.map((dimension) => explainDimension(result, dimension, appliedWeight, options));
   const excluded = dimensionsInModel
     .filter((dimension) => !dimension.applicable || dimension.score === null)
-    .map((dimension) => explainDimension(result, dimension, appliedWeight));
+    .map((dimension) => explainDimension(result, dimension, appliedWeight, options));
   const total = displayWeightedTotal(result);
   const earned = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsEarned, 0));
   const available = round(100 - earned);
@@ -222,7 +260,7 @@ export function explainScore(result: EvaluationResult): ScoreExplanation {
     howComputed:
       "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
     fullMarks: judged
-      ? "Full marks is 100: every judged field meets its target and Token Efficiency stays inside the Session limit."
+      ? `Full marks is 100: every judged field meets its target and ${tokenEfficiencySentence(options.tokenGoal)}`
       : "Full marks is 100: select exactly the correct options.",
     dimensions,
     excluded,

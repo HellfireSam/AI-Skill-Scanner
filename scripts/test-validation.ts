@@ -47,7 +47,12 @@ import {
 } from "../src/lib/queue/validation";
 import { checkReadiness } from "../src/lib/readiness";
 import { getPreviousValidationAtFingerprint } from "../src/lib/repository";
-import { referenceDrift, referenceScoreOfValidation } from "../src/lib/validation-report";
+import {
+  buildValidationDimensionRollup,
+  referenceDrift,
+  referenceScoreOfValidation,
+} from "../src/lib/validation-report";
+import { tokenEfficiencyTarget } from "../src/lib/scoring";
 import {
   countAttempts,
   createQuestion,
@@ -233,8 +238,70 @@ function queueRun(organizationId: number, questionId: number, fingerprint: Valid
   return insertQueuedValidation(organizationId, { questionId, ...fingerprint });
 }
 
+/**
+ * The Validation dimension roll-up scores Token Efficiency against the resolved
+ * Goal token usage (ADR-0044), not the Session token limit. Pure: no database.
+ */
+function testTokenGoalRollup(): void {
+  console.log("Validation roll-up scores Token Efficiency against the Goal token usage (ADR-0044)");
+  const weights = { output: 45, prompt: 45, token_efficiency: 10 };
+  const goalRollup = buildValidationDimensionRollup({
+    type: "conversation",
+    weights,
+    fields: [],
+    promptFields: [],
+    tokens: { input: 0, output: 0, total: 180 },
+    tokenBudget: 90,
+    tokenTarget: tokenEfficiencyTarget({ goalSessionTokens: 90, sessionTokenLimit: 12_000, goalRecorded: true }),
+  });
+  const goalTokenDimension = goalRollup.dimensions.find((dimension) => dimension.dimension === "token_efficiency");
+  equal(
+    goalTokenDimension?.score,
+    50,
+    "the roll-up's Token Efficiency uses the goal (180 of 90 goal tokens scores 50, not 100 against the cap)",
+  );
+  equal(
+    goalTokenDimension?.measurement,
+    "180 of 90 goal tokens (200% used)",
+    "the roll-up measurement reads X of Y goal tokens (Z% used)",
+  );
+  equal(
+    goalTokenDimension?.fullMarksRequires,
+    "Use at most 90 goal tokens across the replay.",
+    "full marks requires using at most the goal number of tokens",
+  );
+  equal(
+    goalRollup.weightedTotal,
+    50,
+    "the roll-up's weighted total carries the goal-scored Token Efficiency",
+  );
+  const fallbackRollup = buildValidationDimensionRollup({
+    type: "conversation",
+    weights,
+    fields: [],
+    promptFields: [],
+    tokens: { input: 0, output: 0, total: 180 },
+    tokenBudget: 12_000,
+    tokenTarget: tokenEfficiencyTarget({ goalSessionTokens: 12_000, sessionTokenLimit: 12_000, goalRecorded: false }),
+  });
+  const fallbackTokenDimension = fallbackRollup.dimensions.find(
+    (dimension) => dimension.dimension === "token_efficiency",
+  );
+  equal(
+    fallbackTokenDimension?.measurement,
+    "180 of 12,000 Session tokens (2% used)",
+    "a Question with no recorded goal keeps the historic measurement wording",
+  );
+  equal(
+    fallbackTokenDimension?.fullMarksRequires,
+    "Use at most 12,000 goal tokens across the replay.",
+    "the full-marks line still states the resolved goal when it equals the cap",
+  );
+}
+
 async function main(): Promise<void> {
   console.log("Queued Validation test");
+  testTokenGoalRollup();
   const { databaseName } = await resetTestDatabase();
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
@@ -606,6 +673,19 @@ async function main(): Promise<void> {
       assessmentCase?.dimensionRollup?.length,
       3,
       "the Conversation certificate stores the three-dimension roll-up",
+    );
+    const storedTokenRollup = assessmentCase?.dimensionRollup?.find(
+      (dimension) => dimension.dimension === "token_efficiency",
+    );
+    const expectedGoal = conversationMaterial.harness.limits.maxSessionTokens;
+    equal(
+      storedTokenRollup?.fullMarksRequires,
+      `Use at most ${expectedGoal.toLocaleString()} goal tokens across the replay.`,
+      "the stored certificate states full marks requires at most the resolved goal number of tokens",
+    );
+    assert(
+      storedTokenRollup?.measurement.includes("Session tokens") === true,
+      "a seeded Question with no recorded goal keeps the historic measurement wording (parity-preserving)",
     );
     assert(
       typeof assessmentCase?.weightedTotal === "number",

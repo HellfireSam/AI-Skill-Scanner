@@ -225,6 +225,17 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
             <dt className="kv-key">Provider model</dt>
             <dd className="kv-val text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>
           </div>
+          {evidence.tokenGoal !== null ? (
+            <div className="kv-row">
+              <dt className="kv-key">Goal token usage</dt>
+              <dd className="kv-val">
+                <span className="num text-[12px]">{evidence.tokenGoal.toLocaleString()}</span>
+                <span className="ml-2 text-[12.5px] text-faint">
+                  Token Efficiency target, pinned at Session start
+                </span>
+              </dd>
+            </div>
+          ) : null}
           <div className="kv-row">
             <dt className="kv-key">Attempt</dt>
             <dd className="kv-val">
@@ -778,10 +789,10 @@ function SubmissionPlate({
 }
 
 /** The scored open-ended or Multiple Choice result, split into readable plates. */
-function NonConversationScoring({ result }: { result: EvaluationResult }) {
+function NonConversationScoring({ result, tokenGoal }: { result: EvaluationResult; tokenGoal: number | null }) {
   return (
     <div className="space-y-6">
-      <ScoreSummary result={result} />
+      <ScoreSummary result={result} tokenGoal={tokenGoal} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
       <FieldEvidenceForDimension
         result={result}
@@ -843,7 +854,7 @@ export function EvidencePlate({
         label: "Scoring",
         content: (
           <div className="space-y-6">
-            <ScoreSummary result={result} />
+            <ScoreSummary result={result} tokenGoal={evidence.tokenGoal} />
             <FieldEvidenceForDimension
               result={result}
               dimension="output"
@@ -875,7 +886,7 @@ export function EvidencePlate({
     sections.push({
       id: "scoring",
       label: "Scoring",
-      content: <NonConversationScoring result={result} />,
+      content: <NonConversationScoring result={result} tokenGoal={evidence.tokenGoal} />,
     });
   }
 

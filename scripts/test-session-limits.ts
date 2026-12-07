@@ -1,10 +1,13 @@
 /**
- * The one token seam contract (ADR-0043): effective Session limit resolution,
- * token accounting and the examinee status derivation.
+ * The one token seam contract (ADR-0043, amended by ADR-0044): the two authored
+ * token numbers — the Session token limit and the Goal token usage — their
+ * resolution, the goal/limit refusal, token accounting and the examinee status
+ * derivation.
  *
- * The Harness Profile authors exactly one token number. This suite pins the pure
- * seam that config, enforcement, scoring, evidence and the examinee view all read,
- * so they cannot disagree about the limit, what was spent, or when to warn.
+ * The Harness Profile authors two token numbers. This suite pins the pure seam
+ * that config, enforcement, scoring, evidence and the examinee view all read, so
+ * they cannot disagree about the cap, the scoring goal, what was spent, or when
+ * to warn. The cap's enforcement is unchanged by the goal.
  *
  * No database, provider key, network or Python.
  *
@@ -14,12 +17,17 @@
 import { normaliseQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   DEFAULT_SESSION_TOKEN_LIMIT,
+  GOAL_EXCEEDS_SESSION_LIMIT,
   PROVIDER_COMPLETION_ALLOWANCE,
   PROVIDER_RETRY_ALLOWANCE,
   addTokenUsage,
+  goalTokenLimitViolation,
   resolveCompletionBudgets,
+  resolveGoalSessionTokens,
+  resolveTokenGoals,
   resolveSessionTokenLimit,
   sessionTokenUsage,
+  tokenGoalViolationOf,
 } from "../src/lib/session-limits";
 
 let passed = 0;
@@ -204,6 +212,171 @@ function main(): void {
         10_000,
         "the legacy scoring token budget is the fallback Session limit",
       );
+    }
+  }
+
+  console.log("\nThe Goal token usage resolves through the same precedence");
+  {
+    equal(resolveGoalSessionTokens(8_000, 12_000), 8_000, "a recorded goal is used as-is");
+    equal(resolveGoalSessionTokens(undefined, 12_000), 12_000, "a missing goal falls back to the Session token limit");
+    equal(
+      resolveGoalSessionTokens(undefined, undefined, DEFAULT_SESSION_TOKEN_LIMIT),
+      DEFAULT_SESSION_TOKEN_LIMIT,
+      "an unconfigured goal gets the safe default",
+    );
+    equal(
+      resolveGoalSessionTokens(Number.NaN, 0, -5, "7500"),
+      7_500,
+      "invalid and non-positive goal candidates are skipped, never a silent NaN target",
+    );
+    equal(resolveGoalSessionTokens(12_345.6), 12_346, "a fractional goal is rounded to a whole token count");
+  }
+
+  console.log("\nThe resolved pair keeps the cap and the goal distinct");
+  {
+    equal(
+      resolveTokenGoals({ maxSessionTokens: 20_000, goalSessionTokens: 15_000 }),
+      { sessionTokenLimit: 20_000, goalSessionTokens: 15_000, goalRecorded: true },
+      "an authored goal resolves beside its Session token limit",
+    );
+    equal(
+      resolveTokenGoals({ maxSessionTokens: 20_000 }),
+      { sessionTokenLimit: 20_000, goalSessionTokens: 20_000, goalRecorded: false },
+      "a Question with no recorded goal scores against the Session limit, exactly as before",
+    );
+    equal(
+      resolveTokenGoals({ maxSessionTokens: 20_000, goalSessionTokens: 20_000 }).goalRecorded,
+      true,
+      "an authored goal equal to the limit is still recorded (the basis names the goal)",
+    );
+    equal(
+      resolveTokenGoals(null),
+      {
+        sessionTokenLimit: DEFAULT_SESSION_TOKEN_LIMIT,
+        goalSessionTokens: DEFAULT_SESSION_TOKEN_LIMIT,
+        goalRecorded: false,
+      },
+      "a missing harness resolves both numbers to the safe default",
+    );
+    const smallGoal = resolveTokenGoals({ maxSessionTokens: 20_000, goalSessionTokens: 5_000 });
+    equal(smallGoal.sessionTokenLimit, 20_000, "a small goal leaves the Session token limit alone");
+    equal(
+      sessionTokenUsage(5_000, smallGoal.sessionTokenLimit).status,
+      "ok",
+      "the examinee status still measures against the cap, never the goal",
+    );
+    equal(
+      sessionTokenUsage(20_000, smallGoal.sessionTokenLimit).status,
+      "exhausted",
+      "the cap is still what gets exhausted, even though the goal is far lower",
+    );
+  }
+
+  console.log("\nA goal larger than the Session token limit is refused with a machine-readable reason");
+  {
+    const violation = goalTokenLimitViolation(12_000, 8_000);
+    assert(violation !== null, "a goal larger than the cap is a violation");
+    equal(violation?.code, GOAL_EXCEEDS_SESSION_LIMIT, "the refusal carries a stable machine-readable code");
+    equal(violation?.goalSessionTokens, 12_000, "the refusal carries the goal");
+    equal(violation?.sessionTokenLimit, 8_000, "the refusal carries the Session token limit");
+    assert(
+      violation?.message.includes("must not exceed") === true &&
+        violation.message.includes("12,000") &&
+        violation.message.includes("8,000"),
+      "the refusal copy names both numbers",
+    );
+    assert(goalTokenLimitViolation(8_000, 8_000) === null, "a goal equal to the limit is accepted");
+    assert(goalTokenLimitViolation(7_999, 8_000) === null, "a goal under the limit is accepted");
+    assert(goalTokenLimitViolation(undefined, 8_000) === null, "an absent goal is never a violation");
+    equal(
+      tokenGoalViolationOf({ maxSessionTokens: 8_000, goalSessionTokens: 12_000 })?.code,
+      GOAL_EXCEEDS_SESSION_LIMIT,
+      "a stored unreachable pair is detected for the Ready check",
+    );
+    assert(tokenGoalViolationOf({ maxSessionTokens: 8_000 }) === null, "a stored legacy pair is never a violation");
+  }
+
+  console.log("\nA stored configuration normalises the goal honestly");
+  {
+    const document = (limits: Record<string, unknown>) => ({
+      harness: {
+        version: 1,
+        systemPrompt: "Use {{materials}}.",
+        templateVariables: ["materials"],
+        model: { id: "deepseek-flash", temperature: 0.2 },
+        skills: [],
+        limits: {
+          maxSessionTokens: 64_000,
+          maxFileBytes: 1_000,
+          maxSteps: 4,
+          maxOutputChars: 4_000,
+          maxTurnInputChars: 2_000,
+          maxSubmissionChars: 4_000,
+          maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
+          ...limits,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
+      materials: [],
+      testCases: [],
+      referenceConversation: { turns: [{ input: "Hello" }], submission: "Done." },
+    });
+
+    const withGoal = normaliseQuestionConfiguration(document({ goalSessionTokens: 32_000 }), {
+      type: "conversation",
+      approvedModels: ["deepseek-flash"],
+    });
+    assert(withGoal.ok, "a document that records a goal parses");
+    if (withGoal.ok && withGoal.value) {
+      equal(withGoal.value.harness.limits.goalSessionTokens, 32_000, "the recorded goal is preserved");
+      equal(
+        resolveTokenGoals(withGoal.value.harness.limits),
+        { sessionTokenLimit: 64_000, goalSessionTokens: 32_000, goalRecorded: true },
+        "the normalised pair keeps both numbers distinct",
+      );
+    }
+
+    const legacyDocument = normaliseQuestionConfiguration(document({}), {
+      type: "conversation",
+      approvedModels: ["deepseek-flash"],
+    });
+    assert(legacyDocument.ok, "a document with no goal still parses");
+    if (legacyDocument.ok && legacyDocument.value) {
+      assert(
+        !("goalSessionTokens" in legacyDocument.value.harness.limits),
+        "absence is preserved, so a no-op save does not invent a goal or a version",
+      );
+      equal(
+        resolveTokenGoals(legacyDocument.value.harness.limits),
+        { sessionTokenLimit: 64_000, goalSessionTokens: 64_000, goalRecorded: false },
+        "a legacy document behaves exactly as the old single-number rule",
+      );
+    }
+
+    const unreachable = normaliseQuestionConfiguration(document({ goalSessionTokens: 70_000 }), {
+      type: "conversation",
+      approvedModels: ["deepseek-flash"],
+    });
+    assert(!unreachable.ok, "a goal larger than the Session limit is refused at save");
+    if (!unreachable.ok) {
+      assert(
+        unreachable.error.includes("must not exceed") && unreachable.error.includes("70,000"),
+        `the save refusal is the shared machine-readable reason (got: ${unreachable.error})`,
+      );
+    }
+
+    for (const [label, value] of [
+      ["zero", 0],
+      ["negative", -1],
+      ["fractional", 1_000.5],
+    ] as const) {
+      const refused = normaliseQuestionConfiguration(document({ goalSessionTokens: value }), {
+        type: "conversation",
+        approvedModels: ["deepseek-flash"],
+      });
+      assert(!refused.ok, `a ${label} goal is refused rather than rounded into the instrument`);
     }
   }
 
