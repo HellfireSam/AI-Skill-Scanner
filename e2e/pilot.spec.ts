@@ -53,7 +53,8 @@ async function sendConversationTurn(
   repliesAfter: number,
   options: { expectStreamingState?: boolean } = {},
 ): Promise<void> {
-  const composer = page.getByLabel("Your next Turn");
+  // #140: the composer's accessible name is the plain word Message.
+  const composer = page.getByLabel("Message", { exact: true });
   await expect(composer).toBeEnabled();
   await composer.fill(input);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -61,6 +62,11 @@ async function sendConversationTurn(
     // The surface shows the in-progress state while the Turn is being generated;
     // the reply itself arrives over the SSE Event tail (ADR-0020).
     await expect(page.getByText("Working", { exact: true })).toBeVisible();
+    // #140: the composer stays editable and says that sending resumes.
+    await expect(composer).toHaveAttribute(
+      "placeholder",
+      "You can keep typing — sending resumes when this reply finishes…",
+    );
   }
   await expect(page.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(repliesAfter);
 }
@@ -132,6 +138,30 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("This is the real assessment experience")).toHaveCount(0);
       await expect(admin.getByText("The Standard harness is fixed for this Question")).toHaveCount(0);
       await expect(admin.getByText(/Conversation · Standard harness v/)).toBeVisible();
+      // #140: the composer speaks the examinee's language. The seeded Conversation
+      // has no Turn-file capability, so the file-less placeholder renders, and the
+      // composer's accessible name is the plain word Message.
+      const previewComposer = admin.getByLabel("Message", { exact: true });
+      await expect(previewComposer).toBeEnabled();
+      await expect(previewComposer).toHaveAttribute("placeholder", "Message the agent…");
+      // #140: Session tokens read as a measure, not a string. The ring's accessible
+      // name carries the numbers, and its tooltip — revealed on hover and on
+      // keyboard focus — carries the exact used, limit and remaining figures.
+      const tokenRing = admin.getByRole("img", { name: /^Session tokens:/ });
+      await expect(tokenRing).toBeVisible();
+      await expect(tokenRing).toHaveAccessibleName(/^Session tokens: 0 of [\d,]+ used \(0%\)\. /);
+      const tokenTooltip = admin.getByRole("tooltip");
+      await expect(tokenTooltip).toBeHidden();
+      await tokenRing.hover();
+      await expect(tokenTooltip).toBeVisible();
+      await expect(tokenTooltip.getByText("Used", { exact: true })).toBeVisible();
+      await expect(tokenTooltip.getByText("Session token limit", { exact: true })).toBeVisible();
+      await expect(tokenTooltip.getByText("Remaining", { exact: true })).toBeVisible();
+      await expect(tokenTooltip.getByText(/caps every Turn and every model call/)).toBeVisible();
+      await admin.mouse.move(0, 0);
+      await expect(tokenTooltip).toBeHidden();
+      await tokenRing.focus();
+      await expect(tokenTooltip).toBeVisible();
       // #117: Session details keeps the operational facts — Provider Model, the
       // Session token limit, tokens used and the start time — and drops the Harness
       // Profile version, the config hash and the Provenance explanation.
@@ -469,7 +499,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(readyRow).toBeVisible();
       await readyRow.getByRole("link", { name: "Start" }).click();
       await expect(employee).toHaveURL(new RegExp(`/employee/questions/${CONVERSATION_KEY}$`));
-      await expect(employee.getByLabel("Your next Turn")).toBeEnabled();
+      await expect(employee.getByLabel("Message", { exact: true })).toBeEnabled();
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
       holdNextTurn = true;
@@ -480,7 +510,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // moves to the new branch. The edit affordance is an icon button on the
       // examinee's own Turn, and an inline system message explains the branch.
       await employee.getByRole("button", { name: "Edit Turn 1" }).click();
-      const composer = employee.getByLabel("Your next Turn");
+      const composer = employee.getByLabel("Message", { exact: true });
+      // #140: editing an earlier message states what sending will do.
+      await expect(composer).toHaveAttribute("placeholder", "Edit your message and resend…");
       await expect(composer).toHaveValue(EMPLOYEE_TURNS.first);
       await composer.fill(EMPLOYEE_TURNS.editedFirst);
       await employee.getByRole("button", { name: "Resend", exact: true }).click();

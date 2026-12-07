@@ -437,9 +437,14 @@ and progress, full-marks requirement, judge evidence), and the agent output, all
 has no app chrome:
 
 - **Session header**: 2px orange rule, back link, question title (serif) + one harness/model line, the one
-  Preview disclosure, time remaining, **Session tokens** used of the limit (a warning from 80% and an
-  exhausted state), a keyboard-operable **Session details** popover (model, Session token limit, tokens used,
-  started) and Exit. There is no Turn counter on the examinee surface (ADR-0043).
+  Preview disclosure, time remaining, **Session tokens** as a small circular ring whose filled arc is
+  used/limit and whose centre is the percentage used; hovering or keyboard-focusing the ring opens a tooltip
+  with the exact used, limit and remaining figures and the one-line explanation, and the ring's accessible
+  name carries the same numbers. A warning from 80% and the exhausted state keep the shared state colour plus
+  a visible state word with the square marker and the polite live region; with no recorded limit the ring
+  degrades to a used-tokens measure with no percentage. A keyboard-operable **Session details** popover
+  (model, Session token limit, tokens used, started) and Exit follow unchanged. There is no Turn counter on
+  the examinee surface (ADR-0043).
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
   the keyboard; double-click restores the default): the Question brief with the desired-answer disclosure;
   Materials with download and forward-into-a-Turn; the Submission editor with revision autosave,
@@ -472,8 +477,13 @@ has no app chrome:
   returns after send, and it stays editable while a Turn is in flight so the examinee can draft the next
   message: Send/Enter are disabled with the stated reason, typed text, caret and focus survive, and a
   visible **Stop** control interrupts the running Turn (recorded as an interrupted attempt, not a Turn)
-  so the next Turn can be sent. Attachments, edit and regenerate stay gated with the sending rule;
-  removable attachment/Material chips sit before send; the composer closes after finish.
+  so the next Turn can be sent. Its accessible name is **Message** and its placeholder speaks the examinee's
+  language rather than assessment vocabulary: **Message the agent…** by default, **Message the agent, or
+  attach files…** when the Question accepts Turn files, **You can keep typing — sending resumes when this
+  reply finishes…** while a reply is in flight, and **Edit your message and resend…** when editing an earlier
+  message. The Send / Resend / Stop labels and the Enter hint line are unchanged. Attachments, edit and
+  regenerate stay gated with the sending rule; removable attachment/Material chips sit before send; the
+  composer closes after finish.
 - **Markdown is sanitised**: model output is untrusted, raw HTML never renders and `javascript:`/`data:`
   URLs are dropped. Tables scroll inside their message, never the page.
 

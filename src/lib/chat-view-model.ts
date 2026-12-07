@@ -6,9 +6,11 @@
  * chatbot Examinee View renders — user messages with the files they carried,
  * agent replies with their markdown body, collapsible activity steps and the
  * deliverables they produced, and inline system messages that never take a Turn
- * number. It never touches the network, the database or the DOM, so message
- * placement, attachment ownership and notice ordering are unit-testable without
- * a browser (`npm run test:chat-view-model`).
+ * number. It also owns the chat surface's header and composer copy (#140): the
+ * Session-token measure behind the header's ring and the composer's placeholder
+ * for each state. It never touches the network, the database or the DOM, so
+ * message placement, attachment ownership and notice ordering are unit-testable
+ * without a browser (`npm run test:chat-view-model`).
  */
 
 import { activeTranscript, displacedTurnCount } from "./conversation-transcript";
@@ -17,6 +19,7 @@ import { guardrailNoticeTitle, refusedAttemptNotice, type GuardrailNoticeCopy } 
 import type { InterruptedAttemptState, RefusedAttemptState } from "./engine/types";
 import type { ExamineeMaterialItem } from "./examinee-view";
 import type { TurnInputEvidence } from "./engine/types";
+import type { SessionTokenUsage } from "./session-limits";
 
 export type ChatSystemTone = "info" | "warn" | "error";
 
@@ -155,6 +158,111 @@ export interface ChatRenderContext {
   evidenceHref: string | null;
   /** The employee home, linked from the finished state; null for an admin Preview. */
   homeHref: string | null;
+}
+
+/* ------------------------------------------------ header and composer copy
+   The chat surface's presentation copy lives with the rest of its view model so
+   the wording and the measure are testable without a browser (#140). */
+
+/** The composer's accessible name (#140): one plain word for the message box. */
+export const COMPOSER_ACCESSIBLE_NAME = "Message";
+
+/**
+ * The composer placeholder for its current state (#140).
+ *
+ * Order matters: while a reply is in flight the one useful thing to say is that
+ * sending will resume; then edit mode explains what sending will do; then the
+ * file capability is advertised; otherwise the default states the plain action.
+ */
+export function composerPlaceholder(state: { streaming: boolean; editMode: boolean; filesIn: boolean }): string {
+  if (state.streaming) return "You can keep typing — sending resumes when this reply finishes…";
+  if (state.editMode) return "Edit your message and resend…";
+  if (state.filesIn) return "Message the agent, or attach files…";
+  return "Message the agent…";
+}
+
+/** The one-line explanation of what the Session token limit caps (ADR-0043). */
+export const SESSION_TOKEN_EXPLANATION =
+  "The Session token limit caps every Turn and every model call, hidden reasoning included.";
+
+/** One exact figure row in the ring's tooltip. */
+export interface SessionTokenMeasureRow {
+  key: string;
+  value: string;
+}
+
+/**
+ * The header's Session-token measure (#140): the ring's geometry, the exact
+ * figures its tooltip carries and the ring's accessible name.
+ */
+export interface SessionTokenMeasure {
+  /** Fill of the ring's arc, 0–1; 0 when no limit is recorded. */
+  fraction: number;
+  tone: "ok" | "warning" | "exhausted";
+  /** Whole percentage used; null when no limit is recorded (no percentage). */
+  percent: number | null;
+  /** The ring's centre text: the percentage used, or the used count with no limit. */
+  center: string;
+  /** The tooltip's exact figures, in reading order. */
+  rows: SessionTokenMeasureRow[];
+  /** The one-line explanation the old text block carried in its title. */
+  explanation: string;
+  /** The state word shown beside the ring when a threshold is crossed; null while ok. */
+  stateWord: "Warning" | "Limit reached" | null;
+  /** The ring's accessible name, carrying the same numbers as the tooltip. */
+  label: string;
+}
+
+/**
+ * Project one Session's token usage into the header's ring (#140, ADR-0043).
+ *
+ * The state comes from `sessionTokenUsage`, the same seam the engine enforces
+ * with, so the measure and the enforcement cannot disagree. The displayed
+ * percentage is floored rather than rounded: a sighted reader must never see 80%
+ * before the warning state, and 100% only once the limit is actually spent.
+ */
+export function sessionTokenMeasure(usage: SessionTokenUsage): SessionTokenMeasure {
+  const used = usage.used.toLocaleString();
+  if (usage.limit === null) {
+    return {
+      fraction: 0,
+      tone: "ok",
+      percent: null,
+      center: used,
+      rows: [
+        { key: "Used", value: used },
+        { key: "Session token limit", value: "Not recorded" },
+      ],
+      explanation: SESSION_TOKEN_EXPLANATION,
+      stateWord: null,
+      label: `Session tokens: ${used} used. No Session token limit is recorded.`,
+    };
+  }
+  const limit = usage.limit.toLocaleString();
+  const remaining = (usage.remaining ?? 0).toLocaleString();
+  const exhausted = usage.status === "exhausted";
+  const percent = exhausted ? 100 : Math.min(99, Math.floor(usage.ratio * 100));
+  const stateWord = usage.status === "exhausted" ? "Limit reached" : usage.status === "warning" ? "Warning" : null;
+  const stateNote =
+    usage.status === "exhausted"
+      ? " The Session token limit is reached; finish and submit what you have."
+      : usage.status === "warning"
+        ? " Warning: approaching the Session token limit."
+        : "";
+  return {
+    fraction: exhausted ? 1 : Math.min(1, Math.max(0, usage.ratio)),
+    tone: usage.status,
+    percent,
+    center: `${percent}%`,
+    rows: [
+      { key: "Used", value: used },
+      { key: "Session token limit", value: limit },
+      { key: "Remaining", value: remaining },
+    ],
+    explanation: SESSION_TOKEN_EXPLANATION,
+    stateWord,
+    label: `Session tokens: ${used} of ${limit} used (${percent}%). ${remaining} remaining.${stateNote}`,
+  };
 }
 
 /** Sort anchors: real Event sequences are integers, so each item gets a unique slot. */

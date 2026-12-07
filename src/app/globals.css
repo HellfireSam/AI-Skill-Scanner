@@ -2328,6 +2328,7 @@
 
   /* session header ------------------------------------------------- */
   .session-header {
+    position: relative;
     flex: none;
     border-top: 2px solid var(--orange);
     border-bottom: 1px solid var(--line);
@@ -2418,11 +2419,124 @@
   .timer-urgent {
     color: var(--error);
   }
-  .token-warning {
+  /* The Session-token ring (#140). The arc is used/limit and the centre is the
+     percentage used; the tooltip is anchored to the header so it never runs off
+     a narrow viewport. Warning/exhausted reuse the shared state colours, and the
+     square marker plus state word beside the ring keep state from being colour
+     alone. */
+  .session-tokens {
+    line-height: 1.25;
+  }
+  .session-token-measure {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .session-token-ring-wrap {
+    display: inline-flex;
+  }
+  .session-token-ring {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+  }
+  .session-token-ring svg {
+    display: block;
+  }
+  .session-token-track {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 3;
+  }
+  .session-token-arc {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    transition: stroke-dasharray 150ms var(--ease);
+  }
+  .session-token-warning {
     color: var(--measure);
   }
-  .token-exhausted {
+  .session-token-exhausted {
     color: var(--error);
+  }
+  .session-token-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: currentColor;
+  }
+  .session-token-center-used {
+    font-size: 10px;
+  }
+  .session-token-state {
+    font-size: 12px;
+  }
+  .token-tooltip {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 24px;
+    width: 264px;
+    padding: 10px 12px;
+    background: var(--white);
+    border: 1px solid var(--ink);
+    z-index: 60;
+    text-align: left;
+    white-space: normal;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 150ms var(--ease);
+  }
+  .session-token-ring-wrap:hover .token-tooltip,
+  .session-token-ring-wrap:focus-within .token-tooltip {
+    visibility: visible;
+    opacity: 1;
+  }
+  .token-tooltip-kv {
+    border-top: 0;
+  }
+  .token-tooltip-kv .kv-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 3px 0;
+    border-bottom: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .token-tooltip-kv .kv-key,
+  .token-tooltip-kv .kv-val {
+    font-size: 12.5px;
+  }
+  .token-tooltip-kv .kv-val {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .token-tooltip-note {
+    margin: 6px 0 0;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  @media (max-width: 860px) {
+    .token-tooltip {
+      right: auto;
+      left: 16px;
+      max-width: calc(100vw - 32px);
+    }
   }
   .session-actions {
     display: flex;

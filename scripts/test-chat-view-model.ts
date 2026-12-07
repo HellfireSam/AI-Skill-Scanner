@@ -4,8 +4,11 @@
  * Unit tests for the projection that decides where each item lands in the new
  * chatbot Examinee View: message order, Turn numbering, attachment ownership,
  * activity steps, deliverables, inline system-notice ordering, the branch
- * explanation and the optimistic working state. No database, browser or network
- * is needed.
+ * explanation and the optimistic working state. It also pins the chat surface's
+ * header and composer copy (#140): the composer's four placeholders and its
+ * accessible name, and the Session-token ring's measure, tooltip figures, state
+ * words and accessible name across ok / warning / exhausted / no-limit. No
+ * database, browser or network is needed.
  *
  * Run with: npm run test:chat-view-model
  */
@@ -18,10 +21,14 @@ import {
 } from "../src/lib/conversation-transcript";
 import {
   chatHasTurns,
+  COMPOSER_ACCESSIBLE_NAME,
+  composerPlaceholder,
   projectChat,
+  sessionTokenMeasure,
   type ChatItem,
   type ChatRenderContext,
 } from "../src/lib/chat-view-model";
+import { sessionTokenUsage } from "../src/lib/session-limits";
 import type {
   InterruptedAttemptState,
   RefusedAttemptState,
@@ -887,6 +894,94 @@ function main(): void {
   equal(guardrailRuleLabel("a_new_rule"), "Turn refused", "an unmapped rule never silently inherits a limit label");
   equal(guardrailNoticeTitle("screening", "warn"), "Screening warning", "a screening warning is labelled as screening");
   equal(guardrailNoticeTitle("egress_relevance", "warn"), "Source notice", "a source warning keeps its own label");
+
+  console.log("The composer copy and the header's token measure (#140)");
+  equal(COMPOSER_ACCESSIBLE_NAME, "Message", "the composer's accessible name is the plain word Message");
+  equal(
+    composerPlaceholder({ streaming: false, editMode: false, filesIn: false }),
+    "Message the agent…",
+    "the default placeholder speaks the examinee's language",
+  );
+  equal(
+    composerPlaceholder({ streaming: false, editMode: false, filesIn: true }),
+    "Message the agent, or attach files…",
+    "the file-capable placeholder still advertises attaching files",
+  );
+  equal(
+    composerPlaceholder({ streaming: true, editMode: false, filesIn: false }),
+    "You can keep typing — sending resumes when this reply finishes…",
+    "the streaming placeholder explains that typing continues and sending resumes",
+  );
+  equal(
+    composerPlaceholder({ streaming: false, editMode: true, filesIn: false }),
+    "Edit your message and resend…",
+    "the edit placeholder says what sending will do",
+  );
+  equal(
+    composerPlaceholder({ streaming: true, editMode: true, filesIn: true }),
+    "You can keep typing — sending resumes when this reply finishes…",
+    "an in-flight reply states the sending pause before edit or file copy",
+  );
+
+  const okMeasure = sessionTokenMeasure(sessionTokenUsage(3_420, 5_000));
+  equal(okMeasure.percent, 68, "the ring's centre carries the whole percentage used");
+  equal(okMeasure.center, "68%", "the ring's centre reads as a percentage");
+  equal(okMeasure.tone, "ok", "a Session below 80% is in the ok state");
+  equal(okMeasure.stateWord, null, "no state word is shown below the warning threshold");
+  equal(okMeasure.rows, [
+    { key: "Used", value: "3,420" },
+    { key: "Session token limit", value: "5,000" },
+    { key: "Remaining", value: "1,580" },
+  ], "the tooltip carries the exact used, limit and remaining figures");
+  equal(
+    okMeasure.explanation,
+    "The Session token limit caps every Turn and every model call, hidden reasoning included.",
+    "the tooltip keeps the existing one-line explanation",
+  );
+  equal(
+    okMeasure.label,
+    "Session tokens: 3,420 of 5,000 used (68%). 1,580 remaining.",
+    "the ring's accessible name carries the same numbers as the tooltip",
+  );
+  assert(Math.abs(okMeasure.fraction - 0.684) < 1e-9, "the ring's arc fill is used/limit");
+
+  const warningMeasure = sessionTokenMeasure(sessionTokenUsage(4_100, 5_000));
+  equal(warningMeasure.tone, "warning", "a Session at or above 80% is in the warning state");
+  equal(warningMeasure.percent, 82, "the warning percentage is the whole share used");
+  equal(warningMeasure.stateWord, "Warning", "the warning state carries a visible word, not colour alone");
+  assert(warningMeasure.label.endsWith("Warning: approaching the Session token limit."), "the warning state is in the accessible name");
+
+  const exhaustedMeasure = sessionTokenMeasure(sessionTokenUsage(5_000, 5_000));
+  equal(exhaustedMeasure.tone, "exhausted", "a spent Session is in the exhausted state");
+  equal(exhaustedMeasure.percent, 100, "the exhausted ring reads 100%");
+  equal(exhaustedMeasure.fraction, 1, "the exhausted ring's arc is full");
+  equal(exhaustedMeasure.stateWord, "Limit reached", "the exhausted state carries a visible word");
+  equal(exhaustedMeasure.rows[2], { key: "Remaining", value: "0" }, "the exhausted tooltip says nothing remains");
+
+  equal(
+    sessionTokenMeasure(sessionTokenUsage(799, 1_000)).percent,
+    79,
+    "a rounded-up percentage can never show the warning threshold before it is reached",
+  );
+  equal(
+    sessionTokenMeasure(sessionTokenUsage(999, 1_500)).percent,
+    66,
+    "the percentage is floored so the ring never overstates usage",
+  );
+
+  const unlimitedMeasure = sessionTokenMeasure(sessionTokenUsage(3_420, null));
+  equal(unlimitedMeasure.percent, null, "with no recorded limit the ring carries no percentage");
+  equal(unlimitedMeasure.center, "3,420", "with no recorded limit the ring shows the used count");
+  equal(unlimitedMeasure.fraction, 0, "with no recorded limit there is no arc to fill");
+  equal(unlimitedMeasure.rows, [
+    { key: "Used", value: "3,420" },
+    { key: "Session token limit", value: "Not recorded" },
+  ], "the no-limit tooltip degrades to the used-token measure");
+  equal(
+    unlimitedMeasure.label,
+    "Session tokens: 3,420 used. No Session token limit is recorded.",
+    "the no-limit ring's accessible name carries the used figure",
+  );
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
