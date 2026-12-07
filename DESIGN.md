@@ -343,8 +343,11 @@ fabricates one.
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label).
 - The record is **sectioned, not one long scroll**: `EvidenceSections` renders
-  **Overview · Scoring · Transcript · Deliverable · Checks · Session details**, and only the
-  sections that apply to the Question Type and stored data appear. Overview is the default; a section is
+  **Overview · Scoring · Transcript · Deliverable · Refused attempts · Checks · Session details**, and
+  only the sections that apply to the Question Type and stored data appear. **Refused attempts** prints
+  each guardrail-refused Turn input verbatim with its Event position and the refusing verdicts (rule,
+  outcome, categories, confidence, layer, reason, screener-unavailable marker), flagged as not counted
+  toward the Attempt. Overview is the default; a section is
   deep-linkable (`#scoring`), follows browser back/forward, and is a proper ARIA tab set with a
   roving tab index and Left/Right/Home/End keyboard operation. Only the active section is mounted.
 - **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,

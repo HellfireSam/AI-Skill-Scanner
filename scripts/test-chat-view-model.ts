@@ -144,6 +144,7 @@ function sessionState(args: {
     capabilities: CAPABILITIES,
     materials: [],
     turns: args.turns,
+    refusedAttempts: [],
     activePathTurnIds: args.activePathTurnIds,
     activeTurnId: args.activePathTurnIds.at(-1) ?? null,
     maxTurns: 8,

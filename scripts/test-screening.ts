@@ -505,6 +505,37 @@ async function main(): Promise<void> {
     "the blocked verdict records its categories",
   );
   equal(blockVerdict?.payload.layer, "rule", "the blocked verdict records that a deterministic rule fired");
+  // #112: the refused input is retained as evidence, never as a Turn.
+  const blockRefusals = blockEvents.filter((event) => event.kind === "turn_refused");
+  equal(blockRefusals.length, 1, "a screening detection records exactly one refused-attempt Event");
+  equal(blockRefusals[0]?.payload.input, hostileText(), "the refused-attempt Event carries the input verbatim");
+  const blockRefusedVerdicts = blockRefusals[0]?.payload.verdicts as Array<Record<string, unknown>> | undefined;
+  equal(blockRefusedVerdicts?.[0]?.outcome, "block", "the refused attempt carries the refusing verdict");
+  equal(blockRefusedVerdicts?.[0]?.layer, "rule", "the refused attempt keeps the producing layer");
+  assert(
+    Array.isArray(blockRefusedVerdicts?.[0]?.categories) &&
+      (blockRefusedVerdicts?.[0]?.categories as string[]).includes("prompt_injection"),
+    "the refused attempt keeps the category labels",
+  );
+  equal(afterBlock.refusedAttempts.length, 1, "the Session read model returns the refused attempt");
+  equal(afterBlock.refusedAttempts[0]?.verdicts[0]?.rule, "screening", "the read model names the screening rule");
+  const screeningReplay = await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        started.id,
+        { examineeInput: hostileText(), clientRequestId: "screen-hostile" },
+        { conversationAgentRunner: fakeRunner(), screeningClassifier: classifier },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "a retried refused request is still refused",
+  );
+  assert(screeningReplay?.details.replayed === true, "the retry recognises the recorded refusal");
+  equal(
+    (await getSessionEvents(organizationId, started.id)).filter((event) => event.kind === "turn_refused").length,
+    1,
+    "a retried refused request records no duplicate refused attempt",
+  );
 
   classifierState.mode = "block";
   const classifierBlock = await expectEngineError(
@@ -530,6 +561,15 @@ async function main(): Promise<void> {
     (classifierVerdict?.payload.categoryConfidence as Array<{ category: string }> | undefined)?.[0]?.category,
     "prompt_injection",
     "the classifier verdict records its category scores",
+  );
+  const classifierRefusal = (await getSessionEvents(organizationId, started.id))
+    .filter((event) => event.kind === "turn_refused")
+    .at(-1);
+  equal(classifierRefusal?.payload.input, "Summarise the account notes.", "a classifier detection keeps the refused input verbatim");
+  equal(
+    (classifierRefusal?.payload.verdicts as Array<Record<string, unknown>> | undefined)?.[0]?.confidence,
+    0.95,
+    "a classifier refusal keeps its confidence",
   );
 
   const blockedUsage = (await listUsageRecords(organizationId)).filter(
@@ -560,6 +600,15 @@ async function main(): Promise<void> {
     (event) => event.kind === "guardrail_verdict" && event.payload.layer === "classifier_error",
   );
   equal(outageVerdict?.payload.unavailable, true, "the outage verdict is marked unavailable in evidence");
+  const outageRefusal = (await getSessionEvents(organizationId, started.id))
+    .filter((event) => event.kind === "turn_refused")
+    .at(-1);
+  equal(
+    (outageRefusal?.payload.verdicts as Array<Record<string, unknown>> | undefined)?.[0]?.unavailable,
+    true,
+    "a screening outage keeps its unavailable marker on the refused attempt",
+  );
+  equal((await getSession(organizationId, started.id)).refusedAttempts.length, 3, "each refused screening attempt is retained in Event order");
 
   classifierState.mode = "allow";
   const resumed = await submitTurn(

@@ -349,6 +349,22 @@ async function main(): Promise<void> {
     capEvidence.conversation?.guardrailVerdicts.some((verdict) => verdict.outcome === "block") === true,
     "a blocked guardrail verdict is visible in the evidence",
   );
+  // #112: a refused Turn input is retained evidence, printed on the Plate, and is
+  // never a Turn.
+  equal(capEvidence.refusedAttempts.length, 1, "the evidence read model returns the refused attempt");
+  equal(capEvidence.refusedAttempts[0]?.input, "One turn too many.", "the refused attempt keeps the input verbatim");
+  equal(
+    capEvidence.refusedAttempts[0]?.verdicts[0]?.rule,
+    "session_token_cap",
+    "the refused attempt carries the refusing verdict",
+  );
+  assert(
+    capEvidence.refusedAttempts[0]?.seq !== undefined && capEvidence.refusedAttempts[0].seq > 0,
+    "the refused attempt carries its Event position",
+  );
+  const capStateAfterRefusal = await getSession(organizationId, capSession.id, { clock: capClock.clock });
+  equal(capStateAfterRefusal.turns.length, 2, "the refused attempt is not a Turn");
+  equal(capStateAfterRefusal.refusedAttempts.length, 1, "the Session read model and the evidence agree on the refusal");
 
   console.log("Preview Sessions expose evidence without becoming Attempts");
   const previewClock = makeClock("2026-04-03T09:00:00.000Z");

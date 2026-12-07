@@ -8,7 +8,7 @@
  * update or delete path: the only way state changes is by appending an event.
  */
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { events, sessions } from "../db/schema";
 import { sha256, stableStringify } from "../hash";
 import type { Executor } from "./db";
@@ -115,6 +115,55 @@ export async function listSessionEvents(
     .select()
     .from(events)
     .where(and(eq(events.organizationId, organizationId), eq(events.sessionId, sessionId)))
+    .orderBy(asc(events.seq));
+  return rows.map(toSessionEvent);
+}
+
+/**
+ * A refused Turn attempt already recorded for this client request id (#112), if
+ * any. A retried request with the same key must not append a second
+ * `turn_refused` Event; the payload's `clientRequestId` is the idempotency key
+ * because a refused attempt has no `turns` row to carry it.
+ */
+export async function findRefusedAttemptEventByClientRequestId(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+  clientRequestId: string,
+): Promise<SessionEvent | null> {
+  const rows = await executor
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        eq(events.kind, "turn_refused"),
+        sql`(${events.payloadJson}::jsonb ->> 'clientRequestId') = ${clientRequestId}`,
+      ),
+    )
+    .orderBy(asc(events.seq))
+    .limit(1);
+  const row = rows[0];
+  return row ? toSessionEvent(row) : null;
+}
+
+/** Every refused Turn attempt of a Session, in Event order (#112). */
+export async function listRefusedAttemptEvents(
+  executor: Executor,
+  organizationId: number,
+  sessionId: number,
+): Promise<SessionEvent[]> {
+  const rows = await executor
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.organizationId, organizationId),
+        eq(events.sessionId, sessionId),
+        eq(events.kind, "turn_refused"),
+      ),
+    )
     .orderBy(asc(events.seq));
   return rows.map(toSessionEvent);
 }

@@ -43,6 +43,7 @@ export const CONVERSATION_STREAM_EVENT_KINDS: readonly SessionEvent["kind"][] = 
   "egress_call",
   "usage",
   "guardrail_verdict",
+  "turn_refused",
   "branch_created",
   "submission_updated",
   "judging_started",

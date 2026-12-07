@@ -376,6 +376,64 @@ function GuardrailVerdictsPlate({ verdicts }: { verdicts: SessionEvidence["guard
 }
 
 /**
+ * Refused Turn attempts (#112): the examinee's input verbatim and the verdict that
+ * refused it. A refused attempt is retained evidence, never a Turn — it has no Turn
+ * number, consumes no Attempt and is outside the Active Path and the score.
+ */
+export function RefusedAttemptsPlate({ attempts }: { attempts: SessionEvidence["refusedAttempts"] }) {
+  return (
+    <section className="plate" aria-label="Refused attempts">
+      <div className="plate-head">
+        <SectionHeading
+          title="Refused attempts"
+          subtitle="Turn inputs a guardrail refused before recording. The input and the refusing verdicts stay as evidence; no Turn, Attempt or score was created."
+        />
+        <Stamp tone="neutral">{attempts.length} refused</Stamp>
+      </div>
+      <div className="space-y-4">
+        {attempts.map((attempt) => (
+          <div key={`refused:${attempt.seq}`} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[13px] font-bold text-ink">Event {attempt.seq}</span>
+              <span className="text-[12px] text-faint">
+                not counted toward the Attempt
+              </span>
+            </div>
+            <p className="mono-block mt-1 whitespace-pre-wrap text-[12px]">
+              {attempt.input.trim() === "" ? "(no text)" : attempt.input}
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {attempt.verdicts.map((verdict, index) => (
+                <li
+                  key={`${attempt.seq}:${verdict.rule}:${index}`}
+                  className="text-[12px] leading-relaxed text-muted"
+                >
+                  <Stamp tone={GUARDRAIL_OUTCOME_COPY[verdict.outcome].tone}>
+                    {GUARDRAIL_OUTCOME_COPY[verdict.outcome].label}
+                  </Stamp>{" "}
+                  <span className="text-graphite">{verdict.rule}</span>
+                  {verdict.layer ? <span className="text-faint"> · {verdict.layer}</span> : null}
+                  {verdict.unavailable ? <span className="text-pending"> · screener unavailable</span> : null}
+                  <span className="mt-0.5 block">{verdict.reason}</span>
+                  {verdict.categories && verdict.categories.length > 0 ? (
+                    <span className="mt-0.5 block text-[10.5px] text-faint">
+                      {verdict.categories.join(", ")}
+                      {verdict.confidence !== undefined
+                        ? ` · ${Math.round(verdict.confidence * 100)}% confidence`
+                        : ""}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
  * The headline of a scored Conversation: the certificate, the dimension readout
  * and the session's measured facts. The field-by-field judgement is the Scoring
  * section; this is the answer at a glance.
@@ -415,6 +473,11 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
         label="Guardrail verdicts"
         value={evidence.guardrailVerdicts.length}
         hint="recorded allow / warn / block decisions"
+      />
+      <MeasureCell
+        label="Refused attempts"
+        value={evidence.refusedAttempts.length}
+        hint="retained as evidence, never Turns"
       />
     </MeasureStrip>
   );
@@ -765,6 +828,14 @@ export function EvidencePlate({
       id: "scoring",
       label: "Scoring",
       content: <NonConversationScoring result={result} />,
+    });
+  }
+
+  if (evidence.refusedAttempts.length > 0) {
+    sections.push({
+      id: "refused",
+      label: "Refused attempts",
+      content: <RefusedAttemptsPlate attempts={evidence.refusedAttempts} />,
     });
   }
 

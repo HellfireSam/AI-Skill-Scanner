@@ -260,7 +260,17 @@ async function main(): Promise<void> {
   const finishEvents = await getSessionEvents(organizationId, started.id);
   equal(
     finishEvents.map((event) => event.kind),
-    ["session_started", "guardrail_verdict", "guardrail_verdict", "user_prompt", "guardrail_verdict", "guardrail_verdict", "session_finished"],
+    [
+      "session_started",
+      "guardrail_verdict",
+      "guardrail_verdict",
+      "user_prompt",
+      "guardrail_verdict",
+      "guardrail_verdict",
+      // #112: a refused Turn input is retained as evidence, never as a Turn.
+      "turn_refused",
+      "session_finished",
+    ],
     "the Event log ends with session_finished",
   );
   assert(verifyEventChain(finishEvents).ok, "the finished Session hash chain verifies");

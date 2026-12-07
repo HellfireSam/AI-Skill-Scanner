@@ -84,12 +84,32 @@ export type EventKind =
   | "egress_call"
   | "usage"
   | "guardrail_verdict"
+  | "turn_refused"
   | "branch_created"
   | "submission_updated"
   | "judging_started"
   | "judging_completed"
   | "session_finished"
   | "session_expired";
+
+/**
+ * A Turn input a guardrail refused before it could become a Turn (#112).
+ *
+ * A refused attempt is retained evidence, never a Turn: no `turns` row, no Turn
+ * number, no Active Path membership, no Attempt consumption and no scoring. The
+ * typed input and the refusing verdicts are recorded once per attempt in the
+ * `turn_refused` Event, in the same transaction as the guardrail verdicts.
+ */
+export interface RefusedAttemptState {
+  /** The Event sequence of the refusal, i.e. its position in the Session record. */
+  seq: number;
+  /** The examinee's input exactly as written. */
+  input: string;
+  /** The idempotency key of the refused request, when the client supplied one. */
+  clientRequestId: string | null;
+  /** The verdicts that refused the input, with their screening detail. */
+  verdicts: RecordedGuardrailVerdict[];
+}
 
 /** The examinee's declared deliverable for a Conversation Session. */
 export interface SubmissionSnapshot {
@@ -429,6 +449,12 @@ export interface SessionState {
    */
   materials: MaterialView[];
   turns: SessionTurnState[];
+  /**
+   * Turn inputs a guardrail refused before recording, in Event order (#112). They
+   * are evidence, never Turns: they carry no Turn id, consume no Attempt and are
+   * outside the Active Path. The client rebuilds the flagged messages from here.
+   */
+  refusedAttempts: RefusedAttemptState[];
   /** Root-to-active-leaf Turn ids; displaced branches stay in `turns` but not here. */
   activePathTurnIds: number[];
   activeTurnId: number | null;

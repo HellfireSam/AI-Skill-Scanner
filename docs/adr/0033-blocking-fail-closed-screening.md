@@ -31,3 +31,9 @@ Once an examinee can attach documents and forward Materials, hostile content has
 - The Event log grows by verdict and usage Events per Turn; G3 rebuild and the frozen Conversation evidence tests prove they project and rebuild identically.
 - `SKILL_EXECUTION_ENABLED` and the Provider catalog are unchanged: screening is per-Question policy, not a second deployment flag or a second provider stack.
 - `test:screening` is the G9 gate and runs offline (real Postgres, injected classifier, no key or network).
+
+## Addendum — refused input is retained as evidence (#112, December 2026)
+
+The original decision said "No Turn is recorded" when screening blocks. That remains true, but the refused input itself must not be lost: the examinee wrote something and the platform decided not to run it, and that decision is part of the Session's story. Every refusal path — a pre-flight cap, a screening detection, a screening outage, the Tool step limit or a post-call reply cap — therefore writes **one** `turn_refused` Event in the same transaction as its `guardrail_verdict` Events. It carries the examinee's input verbatim, the request's client request id (so a retried request with the same id records no duplicate), and the refusing verdict(s) with their rule, outcome, category labels, confidence, layer, reason and `unavailable` marker.
+
+A refused attempt is **evidence, never a Turn**: it has no `turns` row, no Turn number, no Active Path membership, no Attempt consumption, and no token or scoring effect. The Session read model returns the refused attempts in Event order so the Examinee View can rebuild the flagged prompt and its one violation notice after a reload or reconnect, and the Evidence Plate prints the input and verdicts alongside the guardrail verdicts. The frozen Event contract gains the `turn_refused` kind; projection rebuild and the offline suites treat it as a record-only Event.

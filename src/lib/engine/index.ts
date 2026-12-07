@@ -91,7 +91,13 @@ import {
   decodeTurnInputs,
   decodeWarnings,
 } from "./turn-evidence";
-import { appendSessionEvents, listSessionEvents, verifyEventChain } from "./event-store";
+import {
+  appendSessionEvents,
+  findRefusedAttemptEventByClientRequestId,
+  listRefusedAttemptEvents,
+  listSessionEvents,
+  verifyEventChain,
+} from "./event-store";
 import {
   firstBlockingVerdict,
   guardrailChainFor,
@@ -102,6 +108,11 @@ import {
   type GuardrailVerdict,
 } from "./guardrails";
 import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
+import {
+  decodeRefusedAttemptEvent,
+  refusedAttemptPayload,
+  refusedAttemptsFromEvents,
+} from "./refused-attempts";
 import { submissionColumns } from "./submission";
 import { loadMaterialImages } from "./material-images";
 import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
@@ -739,11 +750,13 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
   const db = getDb();
   const row = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const [turnRows, attemptRow, artifactRows] = await Promise.all([
+  const [turnRows, attemptRow, artifactRows, refusedEvents] = await Promise.all([
     listTurns(db, organizationId, sessionId),
     findAttemptBySession(db, organizationId, sessionId),
     listArtifacts(db, organizationId, sessionId),
+    listRefusedAttemptEvents(db, organizationId, sessionId),
   ]);
+  const refusedAttempts = refusedAttemptsFromEvents(refusedEvents);
   const resultJson = row.session.resultJson ?? attemptRow?.resultJson ?? null;
   const result = resultJson ? (JSON.parse(resultJson) as EvaluationResult) : null;
   const attempt: SessionAttemptState | null = attemptRow
@@ -793,6 +806,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
       questionKey: row.questionKey,
       configurationVersion: row.session.configurationVersion,
     }),
+    refusedAttempts,
     turns: turnSnapshots.map(
       (turn): SessionTurnState => ({
         id: turn.id,
@@ -1067,6 +1081,24 @@ export async function submitTurn(
   if (clientRequestId) {
     const existing = await findTurnByClientRequestId(db, organizationId, sessionId, clientRequestId);
     if (existing) return loadSessionState(organizationId, sessionId);
+    // A refused attempt is not a Turn, so it has no Turn row to make the retry
+    // idempotent. The `turn_refused` Event carries the client request id instead:
+    // a retry records no duplicate and gets the same refusal back (#112).
+    const refused = await findRefusedAttemptEventByClientRequestId(
+      db,
+      organizationId,
+      sessionId,
+      clientRequestId,
+    );
+    if (refused) {
+      const prior = decodeRefusedAttemptEvent(refused);
+      const blocking = prior?.verdicts.find((verdict) => verdict.outcome === "block") ?? null;
+      throw new SessionEngineError(
+        "GUARDRAIL_BLOCKED",
+        blocking?.reason ?? "This Turn was refused before it was recorded.",
+        { rule: blocking?.rule ?? "guardrail", replayed: true },
+      );
+    }
   }
 
   let input: SubmitTurnInput = { ...rawInput, clientRequestId };
@@ -1123,15 +1155,36 @@ export async function submitTurn(
       await lockSessionRow(tx, organizationId, sessionId);
       const current = await findSession(tx, organizationId, sessionId);
       if (!current || current.status !== "active") throw inactiveSessionError(current);
+      // Concurrent retries with one client request id must not double-record.
+      if (
+        clientRequestId &&
+        (await findRefusedAttemptEventByClientRequestId(tx, organizationId, sessionId, clientRequestId))
+      ) {
+        return;
+      }
       await appendSessionEvents(tx, {
         organizationId,
         sessionId,
         actor: sessionActor(session),
         createdAt: now,
-        events: preflightVerdicts.map((verdict) => ({
-          kind: "guardrail_verdict" as const,
-          payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
-        })),
+        events: [
+          ...preflightVerdicts.map((verdict) => ({
+            kind: "guardrail_verdict" as const,
+            payload: { rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason },
+          })),
+          // One refused-attempt Event per attempt, beside its guardrail verdicts:
+          // the input verbatim and the verdicts that refused it (#112).
+          {
+            kind: "turn_refused" as const,
+            payload: refusedAttemptPayload({
+              input: input.examineeInput ?? "",
+              clientRequestId,
+              verdicts: preflightVerdicts
+                .filter((verdict) => verdict.outcome === "block")
+                .map((verdict) => ({ rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason })),
+            }),
+          },
+        ],
       });
     });
     throw new SessionEngineError("GUARDRAIL_BLOCKED", preflightBlocking.reason, { rule: preflightBlocking.rule });
@@ -1257,6 +1310,13 @@ export async function submitTurn(
         await lockSessionRow(tx, organizationId, sessionId);
         const current = await findSession(tx, organizationId, sessionId);
         if (!current || current.status !== "active") return;
+        // Concurrent retries with one client request id must not double-record.
+        if (
+          clientRequestId &&
+          (await findRefusedAttemptEventByClientRequestId(tx, organizationId, sessionId, clientRequestId))
+        ) {
+          return;
+        }
         // The classifier that produced a block spent real tokens: record them
         // (with the block's context) even though no Turn exists, so screening
         // cost is never lost when the guardrail fires.
@@ -1298,6 +1358,19 @@ export async function submitTurn(
                 cost: { amount: entry.cost.amount, currency: entry.cost.currency, source: entry.cost.source },
               },
             })),
+            // The refused attempt keeps the typed input and the screening verdict
+            // detail (categories, confidence, layer and the unavailable marker),
+            // so the Examinee View and the Evidence Plate can rebuild it (#112).
+            {
+              kind: "turn_refused" as const,
+              payload: refusedAttemptPayload({
+                input: input.examineeInput ?? "",
+                clientRequestId,
+                verdicts: screeningRun!
+                  .verdicts.filter((verdict) => verdict.outcome === "block")
+                  .map((verdict) => screeningVerdictPayload(verdict)),
+              }),
+            },
           ],
         });
       });
@@ -1395,6 +1468,13 @@ export async function submitTurn(
         await lockSessionRow(tx, organizationId, sessionId);
         const current = await findSession(tx, organizationId, sessionId);
         if (!current || current.status !== "active") return;
+        // Concurrent retries with one client request id must not double-record.
+        if (
+          clientRequestId &&
+          (await findRefusedAttemptEventByClientRequestId(tx, organizationId, sessionId, clientRequestId))
+        ) {
+          return;
+        }
         await insertUsageRecords(tx, [
           ...screeningUsage,
           ...blockedClassifierUsage,
@@ -1435,6 +1515,16 @@ export async function submitTurn(
               kind: "egress_call" as const,
               payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
             })),
+            // A Tool-step-limit (or other strategy) refusal keeps the input and the
+            // refusing rule as Session evidence, without becoming a Turn (#112).
+            {
+              kind: "turn_refused" as const,
+              payload: refusedAttemptPayload({
+                input: input.examineeInput ?? "",
+                clientRequestId,
+                verdicts: [{ rule, outcome: "block", reason: error.message }],
+              }),
+            },
           ],
         });
       });
@@ -1554,6 +1644,15 @@ export async function submitTurn(
       }
       const blocking = firstBlockingVerdict(verdicts);
       if (blocking) {
+        // A concurrent retry with the same client request id already recorded this
+        // refusal: skip the duplicate append but still tell the caller why (#112).
+        if (
+          clientRequestId &&
+          (await findRefusedAttemptEventByClientRequestId(tx, organizationId, sessionId, clientRequestId))
+        ) {
+          blocked.verdict = blocking;
+          return;
+        }
         // The Tool loop may already have made external calls before a post-call
         // cap refused the Turn: their evidence and cost must not vanish
         // (ADR-0037 decision 8, ADR-0008). They are recorded against the Session
@@ -1592,6 +1691,18 @@ export async function submitTurn(
               kind: "egress_call" as const,
               payload: { turnId: null, ...entry.call, verdicts: egressVerdictSummary(entry.verdicts) },
             })),
+            // A post-call cap discards the reply and refuses the Turn: the input and
+            // the refusing cap stay as Session evidence, with no Turn row (#112).
+            {
+              kind: "turn_refused" as const,
+              payload: refusedAttemptPayload({
+                input: input.examineeInput ?? "",
+                clientRequestId,
+                verdicts: verdicts
+                  .filter((verdict) => verdict.outcome === "block")
+                  .map((verdict) => ({ rule: verdict.rule, outcome: verdict.outcome, reason: verdict.reason })),
+              }),
+            },
           ],
         });
         blocked.verdict = blocking;

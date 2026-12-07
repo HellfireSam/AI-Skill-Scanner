@@ -810,6 +810,33 @@ async function main(): Promise<void> {
     ),
     "the Turn-cap block is recorded as a guardrail verdict",
   );
+  // #112: the refused input is retained as evidence, never as a Turn.
+  const capRefusalEvents = capEvents.filter((event) => event.kind === "turn_refused");
+  equal(capRefusalEvents.length, 1, "the Turn-cap refusal records exactly one refused-attempt Event");
+  equal(capRefusalEvents[0]?.payload.input, "One too many", "the refused-attempt Event carries the input verbatim");
+  const cappedState = await getSession(organizationId, capped.id, { clock: clock.clock });
+  equal(cappedState.refusedAttempts.length, 1, "the Session read model returns the refused attempt in Event order");
+  equal(cappedState.refusedAttempts[0]?.verdicts[0]?.rule, "turn_cap", "the read model carries the refusing verdict");
+  equal(cappedState.refusedAttempts[0]?.clientRequestId, "cap-over", "the read model keeps the idempotency key");
+  equal(cappedState.turns.length, maxTurns, "the refused attempt adds no Turn");
+  // A retry with the same client request id must not append a second refusal.
+  const capReplay = await expectEngineError(
+    "GUARDRAIL_BLOCKED",
+    () =>
+      submitTurn(
+        organizationId,
+        capped.id,
+        { examineeInput: "One too many", clientRequestId: "cap-over" },
+        { clock: clock.clock, conversationAgentRunner: capRunner.runner },
+      ),
+    "a retried refused request is still refused",
+  );
+  assert(capReplay?.details.replayed === true, "the retry recognises the recorded refusal");
+  equal(
+    (await getSessionEvents(organizationId, capped.id)).filter((event) => event.kind === "turn_refused").length,
+    1,
+    "a retried refused request records no duplicate refused attempt",
+  );
 
   const tokenEmployee = salesEmployees[2];
   // Derive the synthetic per-turn usage from the Question's configured cap so the
@@ -891,7 +918,12 @@ async function main(): Promise<void> {
     ),
     "the output-cap block is recorded as a guardrail verdict",
   );
-  assert((await getSession(organizationId, outputSession.id)).turns.length === 0, "the blocked reply never enters the transcript");
+  const outputState = await getSession(organizationId, outputSession.id, { clock: clock.clock });
+  assert(outputState.turns.length === 0, "the blocked reply never enters the transcript");
+  equal(outputState.refusedAttempts.length, 1, "the post-call output cap records one refused attempt");
+  equal(outputState.refusedAttempts[0]?.input, "Give me everything.", "the post-call refusal keeps the input verbatim");
+  equal(outputState.refusedAttempts[0]?.verdicts[0]?.rule, "output_cap", "the post-call refusal names the output cap");
+  equal(outputState.attempt, null, "the refused post-call Turn consumes no Attempt");
 
   const turnTokenEmployee = await createExaminee(
     organizationId,
@@ -931,7 +963,11 @@ async function main(): Promise<void> {
     ),
     "the per-Turn token block is recorded as a guardrail verdict",
   );
-  assert((await getSession(organizationId, turnTokenSession.id)).turns.length === 0, "the over-budget Turn never enters the transcript");
+  const turnTokenState = await getSession(organizationId, turnTokenSession.id, { clock: clock.clock });
+  assert(turnTokenState.turns.length === 0, "the over-budget Turn never enters the transcript");
+  equal(turnTokenState.refusedAttempts.length, 1, "the per-Turn token cap records one refused attempt");
+  equal(turnTokenState.refusedAttempts[0]?.verdicts[0]?.rule, "token_per_turn", "the refusal names the per-Turn token cap");
+  equal(turnTokenState.refusedAttempts[0]?.input, "Use more tokens than allowed.", "the per-Turn refusal keeps the input verbatim");
 
   console.log("Expiry semantics");
   const expiryEmployee = salesEmployees[4];

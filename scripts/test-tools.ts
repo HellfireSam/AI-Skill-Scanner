@@ -631,6 +631,11 @@ async function main(): Promise<void> {
     assert(limitVerdict !== undefined, "the step-limit block is recorded as a guardrail verdict");
     const limitState = await getSession(organizationId, limitSession.id);
     equal(limitState.turns.length, 0, "a step-limited Turn is not recorded in the transcript");
+    // #112: the step-limit refusal keeps the input and rule as evidence, no Turn.
+    equal(limitState.refusedAttempts.length, 1, "the step-limit refusal records one refused attempt");
+    equal(limitState.refusedAttempts[0]?.input, "Loop forever.", "the step-limit refusal keeps the input verbatim");
+    equal(limitState.refusedAttempts[0]?.verdicts[0]?.rule, "tool_step_limit", "the step-limit refusal names its rule");
+    equal((await getSessionEvents(organizationId, limitSession.id)).filter((event) => event.kind === "turn_refused").length, 1, "the step-limit refusal writes exactly one turn_refused Event");
 
     console.log("Catalog without tools: the Tool is absent at request time");
     await setMaxSteps(organizationId, 8);

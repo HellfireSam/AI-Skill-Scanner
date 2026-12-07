@@ -117,6 +117,10 @@ _Avoid_: chat, thread, conversation
 One examinee input together with everything the Agent Under Test produces in response to it, including tool calls; it may carry Turn-input Artifacts. It is the unit of branching in a Conversation.
 _Avoid_: message, exchange, round
 
+**Refused Attempt**:
+A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the screening-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Evidence Plate prints it.
+_Avoid_: blocked message, error turn, rejected Turn, failed Turn
+
 **Active Path**:
 The root-to-active-leaf chain of Turns in a Conversation Session. It is the transcript that will be assessed; Turns displaced by a branch stay in the Event log but leave the Active Path.
 _Avoid_: branch, thread, current conversation
@@ -142,7 +146,7 @@ An admin's Session of a Question through the Examinee View. It is flagged as a p
 _Avoid_: test run, admin attempt
 
 **Evidence Plate**:
-The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts and the Submission, plus the dimension and field evidence for a scored type. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
+The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency, tool calls, Artifacts, guardrail verdicts, any Refused Attempts and the Submission, plus the dimension and field evidence for a scored type. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: results page, report card, transcript viewer
 
 **Attempt Policy**:
@@ -204,7 +208,7 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, prompt-injection screening and opt-in off-task screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; duplicate and padding detection is advisory only (ADR-0033). Off-task screening is per-Question opt-in: the classifier judges whether the examinee's typed Turn is unrelated to the Question's task and records the `off_task` category, which the same block/warn action and threshold govern (ADR-0039).
+A policy that constrains what a Session may do — token, turn, file and rate limits, duplicate/padding detection, prompt-injection screening and opt-in off-task screening — and records a `guardrail_verdict` Event when it fires. Token, turn, file and rate limits are built. Screening blocks examinee-originated content on high confidence (deterministic rules or a classifier at/above the threshold), fails closed when the screener is unavailable, consumes no Attempt on a block and leaves the Session resumable; a refused input is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033). Off-task screening is per-Question opt-in: the classifier judges whether the examinee's typed Turn is unrelated to the Question's task and records the `off_task` category, which the same block/warn action and threshold govern (ADR-0039).
 _Avoid_: filter, moderation
 
 **Screening Policy**:

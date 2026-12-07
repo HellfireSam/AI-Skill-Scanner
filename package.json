@@ -45,6 +45,7 @@
     "test:storage": "tsx scripts/test-storage.ts",
     "test:policy": "tsx scripts/test-attempt-policy.ts",
     "test:evidence": "tsx scripts/test-evidence.ts",
+    "test:refused-attempts": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-refused-attempts.ts",
     "test:analytics": "tsx scripts/test-analytics.ts",
     "test:workspace": "tsx scripts/test-workspace.ts",
     "test:security": "tsx scripts/test-security.ts",
