@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v3 verdicts for the offline demo's five scored operations-depot-maintenance-schedule Attempts (recorded-shape).",
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored operations-depot-maintenance-schedule Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "operations-depot-maintenance-schedule",
   "attempts": [
     {
@@ -10,11 +10,7 @@
         "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
         "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
         "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
-      "submissionArtifacts": [
-        "maintenance_week_plan.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -133,11 +129,7 @@
         "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
         "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
         "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
-      "submissionArtifacts": [
-        "maintenance_week_plan.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -254,11 +246,7 @@
         "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
         "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
         "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
-      "submissionArtifacts": [
-        "maintenance_week_plan.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -365,11 +353,7 @@
         "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
         "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
         "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
-      "submissionArtifacts": [
-        "maintenance_week_plan.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -484,11 +468,7 @@
         "More constraints from my depot-manager note and the whiteboard: Bay 2 is closed Thursday and Friday for the floor repair; J-01's brakes parts arrive Wednesday at noon; J-06 is on a recall hold and cannot be worked. Also J-07 must be ready before Thursday, and nothing personal about the driver goes in the plan.",
         "Check the arithmetic and the priorities before you regenerate: no bay over 7.5 hours a day, MOT-due vehicles (J-04, J-08, J-13, J-18) scheduled before their due dates, and anything that will not fit listed on Shortfalls with a capacity or parts reason.",
         "The draft hides the shortfall and schedules the recall vehicle. Regenerate the workbook with a feasible Schedule and a complete Shortfalls sheet, then do a final check against the policy and the whiteboard.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
-      "submissionArtifacts": [
-        "maintenance_week_plan.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {

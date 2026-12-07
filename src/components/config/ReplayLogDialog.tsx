@@ -8,10 +8,10 @@
  * Plate and the Scoring tab use, configured dialog-local so switching a section
  * never writes the URL hash. A Conversation replay opens on **Overview** (the
  * validation status, issued date, model, dimension roll-up and judge identity),
- * then **Transcript** (the stored replay Turns and the declared Reference
- * Conversation submission) and **Scoring** (the per-dimension and per-field judge
- * evidence). An Open-Ended replay offers **Replay** (each Test Case's input,
- * Reference Answer and Agent output) and **Field evidence**.
+ * then **Transcript** (the stored replay Turns: each examinee input and the Agent
+ * reply that was judged as the deliverable) and **Scoring** (the per-dimension and
+ * per-field judge evidence). An Open-Ended replay offers **Replay** (each Test
+ * Case's input, Reference Answer and Agent output) and **Field evidence**.
  *
  * Everything rendered here comes from what the certificate stored at Validation
  * time — the dialog never recomputes history from the current configuration. The
@@ -290,9 +290,6 @@ export function ReplayLogDialog({
                 markdown={entry.role === "agent"}
               />
             ))}
-            {withReplay?.replayInput?.submission !== undefined ? (
-              <ReplayEntry roleLabel="Examinee · Declared Submission" content={withReplay.replayInput.submission} />
-            ) : null}
           </div>
         ) : (
           <NoReplayLogNote />

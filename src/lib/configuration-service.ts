@@ -158,7 +158,8 @@ export function configurationFromDeveloperMaterial(
             input: turn.input,
             ...(turn.label ? { label: turn.label } : {}),
           })),
-          submission: material.goldenScript.expectations.submission ?? "",
+          // The retired authored submission is not migrated (#145): the judged
+          // deliverable is the replayed Active Path's own final reply.
           // Only present when declared, so existing migrated Questions keep their
           // exact configuration/material hashes and recorded certificates.
           ...(material.goldenScript.expectations.requiredToolCalls.length > 0

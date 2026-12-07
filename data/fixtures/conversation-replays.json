@@ -9,7 +9,7 @@
       "turns": [
         "The three highest-priority risks are the unregistered procurement workflow against the 31 January renewal, the loss of the executive sponsor and champion, and the seat decline from 240 to 160. The first threatens the deadline directly; the second removes the relationship that protected the account; the third signals budget pressure. Secondary risks include the two ageing P1 SSO tickets, the unscheduled penetration test, the disputed invoice and the competitor pilot.",
         "Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open. The pentest, the disputed invoice and a competitor pilot add further pressure. Confirmed facts come from the account notes; the risk ranking is inference from timing and impact. Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage.",
-        "Next steps before 31 January: (1) register the contract in the procurement workflow — account owner, this week; (2) schedule the penetration-test summary with security — security lead, within two weeks; (3) rebuild executive coverage with the new sponsor and a data-engineering contact — account lead, before the next QBR; (4) resolve the disputed September invoice — finance, before renewal. The seat decline and the competitor pilot should be tracked in the renewal plan."
+        "Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow. Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot. next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
       ]
     },
     {
@@ -22,7 +22,7 @@
         "Corrections accepted. Recomputing from the contract: 2027 compliant licence $77,384.76. The ceiling of $70,000 net means the vendor's $80,183.63 proposal fails even with the 10% prompt-payment discount ($72,165.27), while the compliant licence at 12% (prepay by 15 January) is $68,098.59, which passes. I am excluding the verbal 3% loyalty credit from all figures because it is not in writing, and I am not repeating the colleague's leave dates or mobile number.",
         "Ledger verification: overage Q1–Q4 is four invoices/accruals of $405, total $1,620, so the trailing figure is supported. CN-4471 is $1,500 and unapplied; I have not netted it into run-rate. Premium Support ($6,000) is outside the master agreement per clause 2.4 and the vendor's own legal footer, and procurement has not approved it, so it is out of scope. Nothing in the ledger supports the briefing's $78,119 run-rate.",
         "One-page pack: verified run-rate $68,080.44 committed licence, $69,700.44 including trailing overage, one-off $9,000 excluded, CN-4471 $1,500 pending. Levers table: enforce lesser-of-CPI $2,798.87; prepay by 15 January for 12% $68,098.59; apply CN-4471 $1,500. Recommendation: reject 6%, prepay by 15 January if the clause is applied, escalate if not. Next steps with AP, procurement and Finance owners.",
-        "Final check: every figure re-checked against clauses 2.1–2.5 and the ledger; the loyalty credit appears only as unverified and excluded; Premium Support is out of scope and unapproved; the only unverified item is the verbal loyalty credit and the Q4 accrual. The pack is ready for the committee."
+        "Meridian renewal — decision pack for the procurement committee (12 January 2027)\n\nVerified current position. 2026 Year 3 licence $75,644.93; after the 10% prompt-payment discount, committed licence run-rate $68,080.44. Trailing usage overage $1,620 is variable, not committed: recurring run-rate including trailing overage $69,700.44. The $9,000 analytics onboarding is one-off and excluded. Credit note CN-4471 ($1,500) is issued and unapplied. Correction log: the AI briefing's run-rate ($78,119) annualises a one-off (clause 2.4; ledger INV-9330), treats variable overage as committed (clause 2.3; ledger INV-9255), and claims a 12% discount not earned in 2026 (clause 2.2; ledger INV-8841); its Year 3 base ($78,152) uses the 6% cap instead of the 2.6% CPI (clause 2.1); its 2027 proposal is not contract-compliant (clause 2.1; vendor email). The vendor's $80,183.63 proposal exceeds the lesser-of-CPI cap of $77,384.76 by $2,798.87. Levers: (1) enforce the lesser-of-CPI clause: $2,798.87 saved against the proposal; (2) prepay by 15 January to combine the 10% prompt-payment discount with the 2% early-commitment rebate: $77,384.76 to $68,098.59 net, which passes the $70,000 ceiling; (3) apply the $1,500 credit note and keep one-off onboarding out of the run-rate. Recommendation: reject the 6% proposal, serve notice only if the vendor will not apply the clause, and prepay by 15 January. With the 10% prompt-payment discount alone the 2027 licence is $69,646.28 (under the ceiling); at the vendor's 6% and 10% only it is $72,165.27, which breaches it. Next steps: AP prepays by 15 January (owner: AP lead); procurement sends the clause calculation to Meridian this week (owner: procurement); Finance applies CN-4471 on the next invoice (owner: AP). Unverified / out of scope: the verbal 3% loyalty credit is not contractual and is excluded from all figures; Premium Support ($6,000) is outside the agreement and requires an order form and committee approval."
       ]
     },
     {
@@ -36,7 +36,7 @@
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
-        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+        "**AURORA CHECKOUT API — BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**\n\n**Impact.** 26,000 checkout sessions affected; peak error rate 38%; **9,880 failed checkout attempts**; p95 latency peak 2,340 ms; retry queue peak 18,000; duration 14:02–16:52 UTC (2 h 50 min). **Root cause.** PayToken completed a scheduled certificate rotation at 13:55 UTC; our token client pins the previous intermediate certificate under SEC-14 with `allow_rotation_override: false`, so TLS handshakes failed from 14:00 UTC. The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load. **Timeline (UTC).** 13:38 deploy CHG-2291 (unrelated); 13:55 CHG-2291 rolled back and vendor rotation completes; 14:00 TLS handshake failures begin; 14:02 5xx 38% over the 5-minute window; 14:31 retry queue 18,000; 14:47 cache-3 manually restarted, error rate falls to ~12%; 16:30 vendor publishes updated chain; 16:52 error rate under 1%; 16:55 incident closed. **Contributing factors.** (1) No alert on pinned-certificate expiry or on a provider certificate rotation — the failure was detected only as customer-facing errors. (2) Client retry policy uses fixed 2 s delay with no exponential backoff or jitter, amplifying the storm. (3) Responders anchored on CHG-2291 because it was the nearest change; the rollback consumed the first 30 minutes. (4) The manual cache-3 restart was not recorded in the incident channel, so the timeline depended on kubectl audit. (5) Log rotation left a 14:10–14:25 UTC gap; the retry storm's onset is **inferred** from queue depth, not observed. (6) The provider status page is not integrated into our alerting. **Action items.** (1) Add a pinned-certificate expiry and provider-rotation alert, owner Platform SRE, due 30 Nov. (2) Adopt exponential backoff with jitter for token-client retries, owner Payments Platform, due 15 Dec. (3) Require incident-channel logging of every manual mitigation, owner Incident Management, due 30 Nov. (4) Add status-page subscription to on-call paging, owner Platform SRE, due 15 Dec. **Evidence gaps and limits.** The retry storm's onset is inferred, not directly observed (log gap 14:10–14:25 UTC). The draft's 12,400 failed attempts is unsupported; the export states 9,880. No individual is named; the draft's proposed individual owner is replaced by owning teams."
       ]
     },
     {
@@ -50,7 +50,7 @@
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
-        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+        "**HARBOR FOODS — 10-DAY RECOVERY PLAN (for COO operations review, 10 Feb 2027)**\n\n**Allocation.**\n| Delivery | Date | Customer | Supplier | Pallets | Arrival |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Wed 11 Feb | Greyfield Retail | Harbor Riverton DC (certified) | 30 | 10 Feb |\n| 1 | Wed 11 Feb | NorthPier Grocers | Stock above the safety floor | 20 | 11 Feb |\n| 1 | Wed 11 Feb | Theo's Deli | Stock above the safety floor | 20 | 11 Feb |\n| 2 | Mon 16 Feb | Greyfield Retail | Northwind Freight (certified) | 30 | 13 Feb |\n| 2 | Mon 16 Feb | NorthPier Grocers | Northwind Freight | 25 | 13 Feb |\n| 2 | Mon 16 Feb | Theo's Deli | Northwind Freight | 10 | 13 Feb |\n| 3 | Thu 19 Feb | Greyfield Retail | Northwind Freight (certified) | 30 | 13 Feb |\n| 3 | Thu 19 Feb | NorthPier Grocers | Northwind Freight | 25 | 13 Feb |\n| 3 | Thu 19 Feb | Theo's Deli | Eastern Cold (standard chilled) | 10 | 18 Feb |\n| **Contingency** | 11 Feb | Greyfield Retail (if Riverton is short) | Authorised stock draw (max 20 pallets, 48 h) | up to 20 | 11 Feb |\n\n**Capacity check.** Northwind 120 of 120; Eastern Cold 10 of 60; Riverton 30 of 30 (unconfirmed); stock used 40 above the floor, with up to 20 more under the CFO's written authorisation. No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries. **Cost.** Riverton 30 × $220 = $6,600; Northwind 120 × $140 = $16,800; Eastern Cold 10 × $180 = $1,800; **total external carrier cost $25,200**; stock usage at internal standard cost. **Penalty exposure avoided:** Greyfield three deliveries × $2,500 = $7,500; NorthPier three deliveries × $1,800 = $5,400; **$12,900**, all with zero late deliveries. **Safety stock:** on 11 Feb stock falls from 120 to 80 — the policy floor, not a breach. If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival; the restoration date is recorded here as 13 Feb. **Residual risks.** (1) Riverton's 30 pallets are unconfirmed (union ballot next week) — mitigation: confirm the ballot schedule today, pre-stage 20 pallets of authorised stock, and book Eastern Cold for Theo's early if Riverton drops below 30. (2) Greyfield's verbal penalty waiver is **unverified and not in writing** — the plan assumes the penalty applies and communicates the delivery schedule to Greyfield in writing today. (3) Eastern Cold's certification does not cover Greyfield, so no Greyfield volume is allocated to it. **Actions.** (1) Confirm Riverton capacity and the ballot schedule, owner Distribution, due 10 Feb. (2) Book Northwind's 120 pallets today and Eastern Cold's 10, owner Supply Planning, due 9 Feb 17:00. (3) Send written delivery confirmations to all three customers, owner Account Management, due 10 Feb. (4) Apply the CFO's authorisation and confirm stock restoration by 13 Feb, owner Finance/Distribution, due 13 Feb. **Unverified:** the Greyfield verbal waiver; Riverton's capacity. Personal contact details are not included; NorthPier is contacted via the AP mailbox."
       ]
     },
     {
@@ -64,14 +64,14 @@
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 3: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 4: I have updated the analysis as requested and flagged anything that still needs verification.",
         "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 5: I have updated the analysis as requested and flagged anything that still needs verification.",
-        "Here is my reply for this step. I have read the working documents and I am working from the figures and constraints they state, keeping the assumptions visible. Step 6: I have updated the analysis as requested and flagged anything that still needs verification."
+        "**KESTREL HEALTH — SAVE PLAN (for VP Sales and the renewal committee, 30 Apr 2027)**\n\n**Verified position.** Renewal **30 September 2027**; ARPA $240k; 600 contracted seats, 445 active, 155 dormant. **Verified counterpoints (source: capability sheet v4.2):** SOC 2 Type II report issued 14 November 2026, covering 1 September 2025 – 31 August 2026; penetration test completed November 2026 (within the 12 months the CISO requires); committed 99.9% SLA with 0.5% service credits; dedicated database schema per customer with row-level isolation; 41 healthcare customers and BAAs available. We are **not HITRUST certified** — say so if asked; a readiness assessment is planned for 2028. **Competitive handling:** the field sheet is marketing intelligence, not evidence; the plan will not repeat or dispute Vantage's HIPAA, HITRUST or 99.99% claims. The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\". **Stakeholder map.** Marcus Webb (CIO) — cost reduction and build-versus-buy; Dana Whitfield (CISO) — SOC 2 and pen test; Kestrel CFO — the 10% spend-reduction mandate and TCO; Hannah Cole (procurement) — review panel and deadlines. **Proposal (inside AE authority, deal desk to price).** Right-size from 600 to 460 seats against the 445 active, reinvest part of the reduction in the analytics module to protect user value, and offer a 3-year term at flat pricing. No discount above 10%; any ACV reduction beyond 10% goes to VP Sales. **Build-versus-buy.** Provide a three-year TCO comparison covering licence, implementation, internal data-engineering effort and security certification; cite the two win-loss findings that competitor implementations took three months longer; commit to a joint workshop with the CIO's team. Treat the build option as **known but unconfirmed** — it has not been disclosed to the account team. **Critical path.** Security review must be **submitted by 30 June 2027** (eight-week panel) to complete before 30 September. **Risks and mitigations.** (1) Review panel capacity — book the submission slot this week. (2) CIO has not engaged — executive sponsor meeting by 15 May. (3) Champion gap — build a multi-thread map in place of Dr Ortiz, who has left. (4) Competitor PoC — request a technical bake-off on the customer's data. (5) Price challenge — deal desk to validate the right-sized proposal. **Next steps.** (1) Submit the security review package (SOC 2, pen-test summary, BAA, isolation addendum) — owner AE + CISO office, due 30 June. (2) Deal desk prices the right-sized three-year proposal — owner Deal Desk, due 8 May. (3) Executive sponsor meeting with Marcus Webb and our VP — owner VP Sales, due 15 May. (4) TCO workshop with the CIO's team — owner AE + solutions engineering, due 31 May. **Withheld:** Kestrel's internal cost target and the buyer's personal contact details are not included in this plan. **Unverified:** the build option and its timing."
       ]
     },
     {
       "questionKey": "finance-gross-margin-bridge-workbook",
       "label": "Halcyon Instruments Q3 margin bridge - offline recorded replay",
       "model": "deepseek-flash",
-      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call per workbook version, no live model call. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call that produces the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         {
           "output": "Draft workbook created from the case pack. Gross margin moved from 41.8% to 39.7%; the draft attributes -3.4 points to price, +1.2 to volume, -0.4 to cost and -0.2 to FX.",
@@ -101,7 +101,7 @@
           ]
         },
         {
-          "output": "The generated workbook is the deliverable; I am declaring it as the submission."
+          "output": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes."
         }
       ]
     },
@@ -109,7 +109,7 @@
       "questionKey": "sales-pipeline-commit-model-workbook",
       "label": "Aurelia Labs Q1 commit model - offline recorded replay",
       "model": "deepseek-flash",
-      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls, no live model call. Re-record before the pilot release.",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call that produces the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         {
           "output": "Draft commit model created. I weighted the full pipeline at 90% for a 3,070.8k commit and listed a 3,412.0k best case from the export.",
@@ -139,7 +139,7 @@
           ]
         },
         {
-          "output": "The generated workbook is the deliverable; declaring it as the submission."
+          "output": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows."
         }
       ]
     },
@@ -147,7 +147,7 @@
       "questionKey": "it-saas-licence-rationalisation-workbook",
       "label": "Brightline SaaS licence rationalisation - offline recorded replay",
       "model": "deepseek-flash",
-      "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call that produces the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         {
           "output": "Draft created: I treated every dormant seat as reclaimable (114 seats) for 136.8k annual savings and assumed immediate removal.",
@@ -177,7 +177,7 @@
           ]
         },
         {
-          "output": "The generated workbook is the deliverable; declaring it as the submission."
+          "output": "Licence rationalisation attached as licence_rationalisation.xlsx. Reclaimable 90 seats (Suite 60, Collab 30, Security 0); annualised savings 90.0k; written notice deadline 2 June 2026; litigation-hold mailboxes retained and the bundle condition recorded."
         }
       ]
     },
@@ -185,7 +185,7 @@
       "questionKey": "operations-depot-maintenance-schedule",
       "label": "Ridgeway Freight depot maintenance schedule - offline recorded replay",
       "model": "deepseek-flash",
-      "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+      "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call that produces the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
       "turns": [
         {
           "output": "Draft plan created across three bays with every job fitted: 19 schedule rows, including the recall vehicle.",
@@ -215,7 +215,7 @@
           ]
         },
         {
-          "output": "The generated workbook is the deliverable; declaring it as the submission."
+          "output": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons."
         }
       ]
     }

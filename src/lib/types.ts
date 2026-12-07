@@ -396,8 +396,9 @@ export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
     token_efficiency: 0,
   },
   // Conversation reuses the three-dimension envelope (ADR-0036): `output` scores
-  // the declared Submission, `prompt` the examinee's Active-Path Turn inputs and
-  // `token_efficiency` is the engine's one computed measurement.
+  // the confirmed final response composed from the Active Path at finish, `prompt`
+  // the examinee's Active-Path Turn inputs and `token_efficiency` is the engine's
+  // one computed measurement.
   conversation: {
     output: 45,
     prompt: 45,
@@ -534,6 +535,12 @@ export interface ConversationGoldenTurn {
 /**
  * Declared expectations for a Conversation replay. They are about completion and
  * behaviour within limits — never exact model output, which is non-deterministic.
+ *
+ * There is no `submission` expectation (#145): Validation judges the replayed
+ * Conversation's own Active Path, composed exactly as a live Session's is, so no
+ * authored deliverable has to be declared or kept in the configuration document.
+ * A legacy Golden Script that still carries the retired field is tolerated by the
+ * parser and simply ignored.
  */
 export interface ConversationGoldenExpectations {
   /** The script runs to completion within the Harness Profile's Turn and token limits. */
@@ -542,8 +549,6 @@ export interface ConversationGoldenExpectations {
   requiredToolCalls: string[];
   /** Artifact kinds the agent must produce (empty in the pilot: no files out). */
   requiredArtifacts: string[];
-  /** The Submission text the replay declares before finishing; null leaves it absent. */
-  submission: string | null;
   /** No guardrail verdict may block the replay. */
   noGuardrailBlock: boolean;
 }
@@ -643,10 +648,14 @@ export interface ConfigurationReferenceTurn {
   label?: string;
 }
 
-/** The Reference Conversation: ordered Turn inputs plus the declared Submission. */
+/**
+ * The Reference Conversation: the ordered Turn inputs replayed during Validation.
+ * The replay's own final Agent reply is the judged deliverable (#145); there is no
+ * authored submission in the document. A legacy stored document that still carries
+ * the retired `submission` field is read tolerantly and the field is ignored.
+ */
 export interface ConfigurationReferenceConversation {
   turns: ConfigurationReferenceTurn[];
-  submission: string;
   /**
    * Files Out only: Tool names the replay must invoke at least once. Migrated
    * from a seed Golden Script; empty for Questions that do not declare them.
@@ -952,15 +961,13 @@ export interface ValidationReplayInput {
   referenceAnswer?: string;
   /** Conversation: the ordered Reference Conversation Turn inputs. */
   turns?: string[];
-  /** Conversation: the Submission the replay declared. */
-  submission?: string;
 }
 
 /** One stored entry of a Validation's replay log (#129). */
 export interface ValidationReplayTurn {
   /** Who produced the entry: the examinee's Turn input or the Agent's reply. */
   role: "examinee" | "agent";
-  /** The replay-local Turn number (1..N); absent for the declared Submission. */
+  /** The replay-local Turn number (1..N). */
   turn?: number;
   content: string;
 }
@@ -1041,7 +1048,7 @@ export const CONVERSATION_ASSESSMENT_CASE_ID = "reference-assessment";
 export const CONVERSATION_INSTRUMENT_STATUS = "draft";
 export const CONVERSATION_INSTRUMENT_LABEL = "Not calibrated — evidence attached";
 export const CONVERSATION_DIMENSION_NOTE =
-  "The Deliverable dimension scores the declared Submission; the Conversation dimension scores the examinee's Turn inputs on the active path.";
+  "The Deliverable dimension scores the confirmed final response; the Conversation dimension scores the examinee's Turn inputs on the active path.";
 
 /** The Conversation judge identity recorded with a certificate (ADR-0036). */
 export interface ConversationJudgeIdentity {

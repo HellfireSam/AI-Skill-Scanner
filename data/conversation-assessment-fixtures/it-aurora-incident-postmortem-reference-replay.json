@@ -1,5 +1,5 @@
 {
-  "description": "Offline protocol v3 judge verdicts for the it-aurora-incident-postmortem Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and declared Submission; re-record before a live pilot.",
+  "description": "Offline protocol v3 judge verdicts for the it-aurora-incident-postmortem Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "it-aurora-incident-postmortem",
   "response": {
     "protocolVersion": 3,
@@ -78,7 +78,7 @@
       "del_requested_sections": {
         "value": 4,
         "elicited": true,
-        "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+        "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
       },
       "del_fact_vs_inference": {
         "value": true,

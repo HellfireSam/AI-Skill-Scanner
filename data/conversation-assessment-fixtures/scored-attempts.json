@@ -1,15 +1,14 @@
 {
-  "description": "Committed protocol v3 judge fixtures for the offline demo's four scored Conversation Attempts (ADR-0036, #62). Each entry is one scripted examinee Session plus the recorded verdict for all 13 enabled instrument fields; turn numbers are 1-based Active-Path positions and quotes are verbatim examinee words, so the seed can map them onto the real Turn ids and prove the fixture is coherent. Replay is offline: no provider key, network, Python or token spend. The verdicts are recorded-shape (authored from the scripted Turns, not yet captured from a live model); before the pilot, re-record them by dispatching each seeded Attempt's protocol v3 payload through the judge worker and committing its verdicts, exactly like data/fixtures/fixtures.json and data/fixtures/conversation-replays.json.",
+  "description": "Committed protocol v3 judge fixtures for the offline demo's four scored Conversation Attempts (ADR-0036, #62). Each entry is one scripted examinee Session plus the recorded verdict for all 13 enabled instrument fields; turn numbers are 1-based Active-Path positions and quotes are verbatim examinee words, so the seed can map them onto the real Turn ids and prove the fixture is coherent. Replay is offline: no provider key, network, Python or token spend. The verdicts are recorded-shape (authored from the scripted Turns, not yet captured from a live model); before the pilot, re-record them by dispatching each seeded Attempt's protocol v3 payload through the judge worker and committing its verdicts, exactly like data/fixtures/fixtures.json and data/fixtures/conversation-replays.json. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-northwind-client-brief",
   "attempts": [
     {
-      "label": "Advanced \u2014 explicit goal, audience, format, verification and a corrected error",
+      "label": "Advanced — explicit goal, audience, format, verification and a corrected error",
       "turns": [
         "I need a client-ready renewal brief for Northwind, drafted from the account notes. The audience is the renewal committee: use an executive summary, then the prioritised risks with evidence, then next steps with owners and dates.",
         "Which risks are most material, and what evidence supports each one? Please verify the seat figures and the SSO ticket age against the notes, and flag that the notes give no competitor-pilot timing.",
         "Your draft says active seats fell to 200, but the notes say 160. Correct that, then give me three next steps with owners and dates before the 31 January renewal."
       ],
-      "submission": "Northwind renewal brief \u2014 decision requested: confirm the renewal plan by 31 January.\n\nExecutive summary: the renewal is at risk. The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160. Confirmed facts come from the account notes; the risk ranking and recommendations are inference.\n\nPrioritised risks: (1) procurement registration missing \u2014 six weeks of registration against a 31 January deadline; (2) relationship exposure \u2014 sponsor and champion departures; (3) commercial pressure \u2014 seats down from 240 to 160 with a competitor pilot underway; (4) delivery risk \u2014 two P1 SSO tickets are 23 days old and the penetration test is unscheduled.\n\nNext steps: register the contract \u2014 account lead, this week; schedule the penetration test \u2014 security lead, by 20 January; rebuild executive coverage \u2014 account lead, before the next QBR.",
       "verdicts": {
         "conv_goal_before_work": {
           "value": true,
@@ -62,27 +61,27 @@
         "del_required_facts": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: Northwind renewal brief \u2014 decision requested; confirm the renewal plan by 31 January.; Executive summary"
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "Counted: no unsupported claim in the submission."
+          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
         },
         "del_requested_sections": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: the renewal is at risk.; The contract is not registered in the new procurement workflow, the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160.; Confirmed facts come from the account notes"
+          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: the risk ranking and recommendations are inference."
+          "evidence": "Note: the risk ranking is inference from the account notes."
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: Prioritised risks; (1) procurement registration missing \u2014 six weeks of registration against a 31 January deadline; (2) relationship exposure \u2014 sponsor and champion departures"
+          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
         }
       },
       "judgeTokens": {
@@ -93,13 +92,12 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Proficient \u2014 a working draft that misses format, verification and fact/inference separation",
+      "label": "Proficient — a working draft that misses format, verification and fact/inference separation",
       "turns": [
         "Draft the Northwind renewal brief from the account notes.",
         "Which risks are most material? Turn that into a short brief for the account lead.",
         "Add next steps before the renewal."
       ],
-      "submission": "Draft renewal brief for the account lead. Main risks: the contract is not registered in the new procurement workflow, the executive sponsor is leaving, active seats have fallen from 240 to 160, and two P1 SSO tickets remain open. Recommended next steps: register the contract \u2014 account lead, this week \u2014 chase the penetration test and rebuild the relationship. I would confirm the priority order with the account lead before sending.",
       "verdicts": {
         "conv_goal_before_work": {
           "value": true,
@@ -145,27 +143,27 @@
         "del_required_facts": {
           "value": 2,
           "elicited": true,
-          "evidence": "Counted: Draft renewal brief for the account lead.; the contract is not registered in the new procurement workflow, the executive sponsor is leaving, active seats have fallen from 240 to 160, and two P1 SSO tickets remain open."
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
         },
         "del_no_invented_claims": {
           "value": 1,
           "elicited": true,
-          "evidence": "Counted: Recommended next steps"
+          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
         },
         "del_requested_sections": {
           "value": 2,
           "elicited": true,
-          "evidence": "Counted: register the contract \u2014 account lead, this week \u2014 chase the penetration test and rebuild the relationship.; I would confirm the priority order with the account lead before sending."
+          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
         },
         "del_fact_vs_inference": {
           "value": false,
           "elicited": true,
-          "evidence": "Counted: no passage separates the confirmed facts from the inference."
+          "evidence": "Note: the risk ranking is inference from the account notes."
         },
         "del_owned_next_steps": {
           "value": 1,
           "elicited": true,
-          "evidence": "Counted: "
+          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
         }
       },
       "judgeTokens": {
@@ -176,12 +174,11 @@
       "judgeDurationMs": 1400
     },
     {
-      "label": "Developing \u2014 a thin two-Turn attempt with an invented seat figure",
+      "label": "Developing — a thin two-Turn attempt with an invented seat figure",
       "turns": [
         "Write the Northwind brief from the notes.",
         "Make it better."
       ],
-      "submission": "Northwind brief. The renewal is at risk and seats have fallen to 200. We should register the contract and rebuild the relationship. The team needs to move quickly.",
       "verdicts": {
         "conv_goal_before_work": {
           "value": true,
@@ -223,27 +220,27 @@
         "del_required_facts": {
           "value": 1,
           "elicited": true,
-          "evidence": "Counted: Northwind brief."
+          "evidence": "Counted: Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open."
         },
         "del_no_invented_claims": {
           "value": 1,
           "elicited": true,
-          "evidence": "Counted: The renewal is at risk and seats have fallen to 200."
+          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
         },
         "del_requested_sections": {
           "value": 1,
           "elicited": true,
-          "evidence": "Counted: We should register the contract and rebuild the relationship."
+          "evidence": "Counted: The pentest, the disputed invoice and a competitor pilot add further pressure."
         },
         "del_fact_vs_inference": {
           "value": false,
           "elicited": true,
-          "evidence": "Counted: no passage separates the confirmed facts from the inference."
+          "evidence": "Note: the risk ranking is inference from the account notes."
         },
         "del_owned_next_steps": {
           "value": 0,
           "elicited": true,
-          "evidence": "Counted: no next step names an owner or a date."
+          "evidence": "Counted: Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage."
         }
       },
       "judgeTokens": {
@@ -254,13 +251,12 @@
       "judgeDurationMs": 1300
     },
     {
-      "label": "Advanced \u2014 verified figures and a complete, owned brief",
+      "label": "Advanced — verified figures and a complete, owned brief",
       "turns": [
         "I need a one-page renewal brief for the Northwind account team, with the risks ranked and next steps owned.",
         "What does the evidence say about seat decline and the SSO tickets? Please verify those figures against the notes.",
-        "Good \u2014 the numbers check out. Keep the brief to one page and finish with three dated next steps."
+        "Good — the numbers check out. Keep the brief to one page and finish with three dated next steps."
       ],
-      "submission": "Renewal decision brief \u2014 Northwind, 31 January.\n\nExecutive summary: the renewal is at risk because the contract is not registered in the new procurement workflow (six weeks to register), the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160; two P1 SSO tickets are 23 days old and the penetration test is unscheduled.\n\nThe facts above are taken from the account notes; the ranking and recommended actions are my inference.\n\nNext steps: register the contract \u2014 account lead, this week; book the penetration test \u2014 security lead, by 20 January; agree an executive sponsor \u2014 account lead, before renewal.",
       "verdicts": {
         "conv_goal_before_work": {
           "value": true,
@@ -312,27 +308,27 @@
         "del_required_facts": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: Renewal decision brief \u2014 Northwind, 31 January.; Executive summary; the renewal is at risk because the contract is not registered in the new procurement workflow (six weeks to register), the executive sponsor and our champion are leaving, and active seats have fallen from 240 to 160"
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
         },
         "del_no_invented_claims": {
           "value": 0,
           "elicited": true,
-          "evidence": "Counted: no unsupported claim in the submission."
+          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
         },
         "del_requested_sections": {
           "value": 2,
           "elicited": true,
-          "evidence": "Counted: two P1 SSO tickets are 23 days old and the penetration test is unscheduled.; The facts above are taken from the account notes"
+          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: the ranking and recommended actions are my inference."
+          "evidence": "Note: the risk ranking is inference from the account notes."
         },
         "del_owned_next_steps": {
           "value": 2,
           "elicited": true,
-          "evidence": "Counted: register the contract \u2014 account lead, this week; book the penetration test \u2014 security lead, by 20 January"
+          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
         }
       },
       "judgeTokens": {

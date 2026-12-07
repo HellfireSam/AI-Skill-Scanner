@@ -221,9 +221,6 @@ export function ConfigEditor({
   const [referenceTurns, setReferenceTurns] = useState<EditableTurn[]>(
     (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ ...turn })),
   );
-  const [referenceSubmission, setReferenceSubmission] = useState(
-    configuration?.referenceConversation?.submission ?? "",
-  );
 
   // The Agent tab's template-variable chips, live preview and pre-save warning all
   // come from the same contract the backend validates with (#40–#42).
@@ -465,7 +462,6 @@ export function ConfigEditor({
               turns: referenceTurns
                 .filter((turn) => turn.input.trim() !== "")
                 .map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
-              submission: referenceSubmission,
             }
           : null,
     };
@@ -1511,17 +1507,6 @@ export function ConfigEditor({
                     </div>
                   </div>
                 ))}
-                <div>
-                  <label className="label" htmlFor="reference-submission">
-                    Declared Submission
-                  </label>
-                  <textarea
-                    id="reference-submission"
-                    className="textarea min-h-[120px] text-[12.5px]"
-                    value={referenceSubmission}
-                    onChange={(event) => setReferenceSubmission(event.target.value)}
-                  />
-                </div>
               </div>
             </section>
           ) : null}

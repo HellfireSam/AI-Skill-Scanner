@@ -331,17 +331,24 @@ async function main(): Promise<void> {
   assert(readiness.status === "ready", `the seeded Conversation is Ready (${readiness.reason})`);
   assert(
     seededValidation?.expectations?.completeWithinLimits === true &&
-      seededValidation?.expectations?.submission !== null,
+      seededValidation?.expectations?.noGuardrailBlock === true,
     "the seeded Conversation certificate stores its Golden Script replay expectations",
   );
   assert(
     (seededValidation?.results ?? []).some(
-      (result) =>
-        Array.isArray(result.replayInput?.turns) &&
-        (result.replayInput?.turns?.length ?? 0) > 0 &&
-        typeof result.replayInput?.submission === "string",
+      (result) => Array.isArray(result.replayInput?.turns) && (result.replayInput?.turns?.length ?? 0) > 0,
     ),
-    "the stored Conversation cases snapshot the Turn inputs and declared Submission (#118)",
+    "the stored Conversation cases snapshot the Turn inputs (#118)",
+  );
+  // #145: Validation judges the replay's own final reply, so the certificate's
+  // assessment case records the confirmed final response it judged — never an
+  // authored reference submission.
+  const seededAssessment = seededValidation?.results.find(
+    (result) => result.testCaseId === "reference-assessment",
+  );
+  assert(
+    typeof seededAssessment?.agentOutput === "string" && seededAssessment.agentOutput.length > 0,
+    "the seeded Conversation certificate records the replayed final reply as the judged deliverable",
   );
   assert(question.capabilities.branching === true, "branching is enabled on the seeded Conversation");
   assert(
@@ -369,10 +376,14 @@ async function main(): Promise<void> {
     });
     assert(
       outcome.results.some(
-        (result) =>
-          (result.replayInput?.turns?.length ?? 0) > 0 && result.replayInput?.submission !== undefined,
+        (result) => (result.replayInput?.turns?.length ?? 0) > 0,
       ),
-      "the replay result snapshots the Reference Conversation inputs and Submission (#118)",
+      "the replay result snapshots the Reference Conversation inputs (#118)",
+    );
+    assert(
+      outcome.results.find((result) => result.testCaseId === "reference-assessment")?.agentOutput ===
+        "Agent reply 3 to the account brief request.",
+      "the replay judges its own final Agent reply as the deliverable (#145)",
     );
     await insertValidation(organizationId, {
       questionId: current.id,

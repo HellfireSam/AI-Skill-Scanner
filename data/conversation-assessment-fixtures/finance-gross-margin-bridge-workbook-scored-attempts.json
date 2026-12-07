@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v3 verdicts for the offline demo's five scored finance-gross-margin-bridge-workbook Attempts (recorded-shape; re-record before a live pilot).",
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored finance-gross-margin-bridge-workbook Attempts (recorded-shape; re-record before a live pilot). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "finance-gross-margin-bridge-workbook",
   "attempts": [
     {
@@ -10,11 +10,7 @@
         "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
         "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
         "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
-      "submissionArtifacts": [
-        "Q3_margin_bridge.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -117,11 +113,7 @@
         "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
         "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
         "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
-      "submissionArtifacts": [
-        "Q3_margin_bridge.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -220,11 +212,7 @@
         "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
         "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
         "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
-      "submissionArtifacts": [
-        "Q3_margin_bridge.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -315,11 +303,7 @@
         "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
         "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
         "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
-      "submissionArtifacts": [
-        "Q3_margin_bridge.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -420,11 +404,7 @@
         "The board wants the revenue-base line explicit. The 210.0 unallocated FX line is treasury's and must stay out of the commercial bridge; the 96.0 service cost was reclassified from EMEA to APAC before close so the group totals stand, but the Notes sheet should record it. Do not put anything from the internal note beyond those two facts into the workbook.",
         "Verify the computed drivers against the GL rows before you regenerate: volume, price and cost by product, and confirm the components reconcile to -2.1 points. Correct any sign or rounding error and show the reconciliation.",
         "The cost signs in the last version were wrong: cost increases must be negative. Regenerate the workbook with the corrected signs, one decimal place, and a final check against every requirement in the variance policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
-      "submissionArtifacts": [
-        "Q3_margin_bridge.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {

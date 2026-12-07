@@ -1,6 +1,18 @@
 import type { ConversationGoldenExpectations } from "@/lib/types";
 
-/** The expectations a Reference Conversation replay checked. */
+/**
+ * The expectations a Reference Conversation replay checked. A certificate issued
+ * before #145 stored a `submission` expectation alongside the current fields; it is
+ * read defensively so the dialog renders the stored truth rather than recomputing
+ * history. A current certificate records no authored submission — the judged
+ * deliverable is the replay's own final Agent reply.
+ */
+function deliverableExpectation(expectations: ConversationGoldenExpectations): string {
+  const legacy = expectations as ConversationGoldenExpectations & { submission?: string | null };
+  if (!("submission" in legacy)) return "replayed final reply";
+  return legacy.submission === null ? "declared submission (absent)" : "declared submission (legacy certificate)";
+}
+
 export function ReplayExpectations({ expectations }: { expectations: ConversationGoldenExpectations }) {
   return (
     <div className="kv">
@@ -8,8 +20,8 @@ export function ReplayExpectations({ expectations }: { expectations: Conversatio
         <span className="kv-key">Replay expectations</span>
         <span className="kv-val text-[12px]">
           completion {expectations.completeWithinLimits ? "within limits" : "not asserted"} · guardrails{" "}
-          {expectations.noGuardrailBlock ? "no block" : "not asserted"} · submission{" "}
-          {expectations.submission === null ? "absent" : "declared"}
+          {expectations.noGuardrailBlock ? "no block" : "not asserted"} · deliverable{" "}
+          {deliverableExpectation(expectations)}
         </span>
       </div>
       <div className="kv-row">

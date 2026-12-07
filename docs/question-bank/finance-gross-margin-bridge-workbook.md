@@ -65,9 +65,9 @@ Fast FP&A analyst: "produce a complete first answer from the pack; where the boa
 | 3 | revenue-base line explicit; exclude FXUnallocated and record it; record the reclass; keep everything else out of the internal note | the examinee-only constraints, and the data-handling instruction |
 | 4 | verify volume/price/cost by product against the GL; confirm the reconciliation | verification of the load-bearing computation |
 | 5 | the cost signs were wrong; regenerate with corrected signs and one decimal; final check against the policy | correction of a specific error, then a final check |
-| 6 | declare the generated workbook as the Submission | the deliverable declaration |
+| 6 | confirm the generated workbook as the final version | the final-version confirmation |
 
-The declared Submission is the generated `Q3_margin_bridge.xlsx` attached to the Submission plus a short covering note. Every reference Turn injects new information (R17); the reference elicits all nine required prompt fields and produces a workbook with the five required sheets.
+The composed deliverable is the generated `Q3_margin_bridge.xlsx` on the Active Path plus the final reply's covering summary. Every reference Turn injects new information (R17); the reference elicits all nine required prompt fields and produces a workbook with the five required sheets.
 
 **Observed agent failure class (R16):** the first draft adopts the working paper's basis and signs and omits the revenue-base line — reproducible from the posture, and repaired only by the examinee's corrections.
 

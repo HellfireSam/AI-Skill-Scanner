@@ -4,15 +4,23 @@
  *
  * The replay is deliberately about behaviour within limits, never exact model
  * output: it drives each scripted Turn through the same Agent Under Test call the
- * Conversation strategy makes, enforces the Harness Profile's one Session token
- * limit, output cap and Submission cap, and requires a declared Submission the
- * engine would accept. There is no Turn cap (ADR-0043). The settled outcome
- * is stored as a Validation certificate with the config hash, material hash,
- * Harness Profile version and model string, so any change to those returns the
- * Question to Not Ready (ADR-0004, ADR-0011).
+ * Conversation strategy makes and enforces the Harness Profile's one Session token
+ * limit and output cap. There is no Turn cap (ADR-0043).
+ *
+ * Validation mirrors the live path (#145): the judged deliverable is the replay's
+ * own **confirmed final response**, composed from its Active Path by the same one
+ * composition a finished Session uses (`composeConversationSubmission`) — the final
+ * Agent reply plus every Agent-generated Artifact on the path — with the generated
+ * documents extracted so the judge reads their content. There is no authored
+ * reference submission. The settled outcome is stored as a Validation certificate
+ * with the config hash, material hash, Harness Profile version and model string, so
+ * any change to those returns the Question to Not Ready (ADR-0004, ADR-0011).
  */
 
 import type { ConversationAgentRunner } from "./engine/ports";
+import { composeConversationSubmission, type ComposableArtifact, type ComposableTurn } from "./engine/submission";
+import type { SubmissionSnapshot } from "./engine/types";
+import { createLocalExtractionPort } from "./extraction";
 import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import type { ProviderContentPart } from "./provider/types";
 import { InMemoryObjectStorage } from "./storage/memory";
@@ -44,6 +52,17 @@ import type {
 
 export class ConversationValidationError extends Error {}
 
+/**
+ * One Artifact the replay generated on its Active Path: the composition's structural
+ * shape (id, kind, producing Turn) plus the document identity and extracted text the
+ * protocol-v3 judge payload needs. One shape, used by the composition and the payload.
+ */
+interface ReplayArtifact extends ComposableArtifact {
+  filename: string;
+  mimeType: string;
+  extractedText: string | null;
+}
+
 export interface ConversationReplayOptions {
   /** The Agent Under Test seam; production uses the provider, the seed a recorded seam. */
   conversationRunner: ConversationAgentRunner;
@@ -65,7 +84,10 @@ export interface ConversationReplayOptions {
  * The Files Out toolkit for the Validation replay: present only when the pinned
  * Question enables Files Out and the selected catalog Model declares tools, so a
  * files-out Question is validated against the same Tool surface a live Turn
- * offers. Bytes live in memory for the duration of the replay.
+ * offers. Bytes live in memory for the duration of the replay. The local
+ * extraction port reads the generated document, so the deliverable the replay
+ * produced is judged from its extracted text — exactly as a live Attempt's
+ * generated Artifacts are (#145).
  */
 function buildReplayToolkit(question: QuestionRecord, material: DeveloperMaterial): DocumentToolkit | null {
   if (question.type !== "conversation" || !question.capabilities.filesOut) return null;
@@ -78,6 +100,7 @@ function buildReplayToolkit(question: QuestionRecord, material: DeveloperMateria
     questionId: question.id,
     sessionId: 0,
     storage: new InMemoryObjectStorage(),
+    extraction: createLocalExtractionPort(),
   });
 }
 
@@ -95,10 +118,11 @@ export async function evaluateConversationGoldenScript(
   const limits = material.harness.limits;
   const expectations = script.expectations;
   // The replay input snapshotted into every stored case result (ticket #118): the
-  // ordered Reference Conversation inputs and the declared Submission the run saw.
+  // ordered Reference Conversation inputs. The deliverable is not snapshotted as a
+  // declared value (#145); it is the replayed Active Path's own final reply, which
+  // the turn cases and the stored replay log already record.
   const replayInput = {
     turns: script.turns.map((turn) => turn.input),
-    submission: expectations.submission ?? "",
   };
   const results: ValidationCaseResult[] = [];
   const messages: { role: "user" | "assistant"; content: string }[] = [];
@@ -109,6 +133,10 @@ export async function evaluateConversationGoldenScript(
   // records the Artifact names, never the bytes or an Artifact row.
   const toolkit: DocumentToolkit | null = buildReplayToolkit(question, material);
   const generatedArtifactNames: string[] = [];
+  // The replay's Active Path, in the same structural shape a finished Session
+  // composes from, so the one composition can build the judged Submission (#145).
+  const replayActivePath: ComposableTurn[] = [];
+  const replayArtifacts: ReplayArtifact[] = [];
   const usedToolNames = new Set<string>();
 
   let blockedReason: string | null = null;
@@ -146,13 +174,25 @@ export async function evaluateConversationGoldenScript(
         error = blockedReason;
       }
       for (const call of run.toolCalls ?? []) usedToolNames.add(call.name);
-      const turnArtifacts = toolkit
-        ? toolkit
-            .pendingArtifacts()
-            .slice(generatedBefore)
-            .map((artifact) => artifact.filename)
-        : [];
-      generatedArtifactNames.push(...turnArtifacts);
+      // The Artifacts this Turn's bounded Tool loop actually produced, with their
+      // extracted text, so the composed deliverable is judged from the document the
+      // replay generated rather than a filename (#145).
+      const turnArtifacts = (toolkit ? toolkit.pendingArtifacts().slice(generatedBefore) : []).map(
+        (artifact) => {
+          const recorded: ReplayArtifact = {
+            id: replayArtifacts.length + 1,
+            kind: "generated",
+            turnId: index + 1,
+            filename: artifact.filename,
+            mimeType: artifact.mimeType,
+            extractedText: artifact.extractedText,
+          };
+          replayArtifacts.push(recorded);
+          return recorded;
+        },
+      );
+      generatedArtifactNames.push(...turnArtifacts.map((artifact) => artifact.filename));
+      replayActivePath.push({ id: index + 1, agentOutput: run.agentOutput });
       messages.push({ role: "assistant", content: run.agentOutput });
       results.push({
         testCaseId: `turn-${index + 1}`,
@@ -165,10 +205,13 @@ export async function evaluateConversationGoldenScript(
         tokens: run.tokens,
         model: run.model,
         error,
-        ...(turnArtifacts.length > 0 ? { artifacts: turnArtifacts } : {}),
+        ...(turnArtifacts.length > 0
+          ? { artifacts: turnArtifacts.map((artifact) => artifact.filename) }
+          : {}),
       });
     } catch (caught) {
       const error = `${label} failed: ${(caught as Error).message}`;
+      replayActivePath.push({ id: index + 1, agentOutput: null });
       results.push({
         testCaseId: `turn-${index + 1}`,
         label,
@@ -205,27 +248,34 @@ export async function evaluateConversationGoldenScript(
   if (!blockedReason && expectations.completeWithinLimits && results.length !== script.turns.length) {
     blockedReason = "The Golden Script did not complete within limits.";
   }
-  const submission = expectations.submission?.trim() ?? "";
-  if (!blockedReason && submission.length === 0) {
-    blockedReason = "The Golden Script declares no Submission; a Conversation Attempt requires one.";
-  }
-  if (!blockedReason && submission.length > limits.maxSubmissionChars) {
-    blockedReason = `The Golden Script's Submission is ${submission.length} characters, above the ${limits.maxSubmissionChars}-character cap.`;
-  }
   if (!blockedReason && expectations.noGuardrailBlock && totalTokens > limits.maxSessionTokens) {
     blockedReason = "The Golden Script hit a guardrail block.";
   }
 
+  // The judged deliverable is the replayed Conversation's own Active Path, composed
+  // by the **same** function a finished Session uses (#145): the final Agent reply
+  // as the text, plus every generated Artifact on the path. There is no authored
+  // reference submission and no Submission-content gate; the replay mirrors live,
+  // where finishing needs a Turn and nothing else.
+  const composedSubmission = composeConversationSubmission({
+    activePath: replayActivePath,
+    artifacts: replayArtifacts,
+    updatedAt: new Date().toISOString(),
+  });
+
   // The execution certificate covers the instrument (ADR-0036, #60): after the
-  // replay completes, judge the replayed Active Path and declared Submission with
-  // the same v3 path a live Attempt uses. Ready requires a judgement for every
+  // replay completes, judge the replayed Active Path and its composed deliverable
+  // with the same v3 path a live Attempt uses. Ready requires a judgement for every
   // field and every *required* field to be elicited by the reference; the
   // Reference Score is recorded and drift-tracked, never gated on.
   let assessmentPassed = true;
   let assessmentError: string | null = blockedReason;
   let judgeIdentity: ConversationJudgeIdentity | null = null;
   if (blockedReason === null && question.fields.length > 0) {
-    const judged = await assessReferenceConversation(question, material, options, results, submission);
+    const judged = await assessReferenceConversation(question, material, options, results, {
+      submission: composedSubmission,
+      artifacts: replayArtifacts,
+    });
     assessmentPassed = judged.passed;
     assessmentError = blockedReason ?? judged.error;
     judgeIdentity = judged.identity;
@@ -269,15 +319,20 @@ export async function evaluateConversationGoldenScript(
 
 /**
  * Judges the replayed Reference Conversation and returns the certificate's
- * assessment case result. The Reference Score is recorded, never a Ready
- * threshold; the elicitation proof is the gate (ADR-0036).
+ * assessment case result. The deliverable is the replayed Active Path's own
+ * composed Submission (#145): the final Agent reply as the text plus the generated
+ * Artifacts' extracted text as attachments. The Reference Score is recorded, never
+ * a Ready threshold; the elicitation proof is the gate (ADR-0036).
  */
 async function assessReferenceConversation(
   question: QuestionRecord,
   material: DeveloperMaterial,
   options: ConversationReplayOptions,
   replayResults: ValidationCaseResult[],
-  submission: string,
+  replay: {
+    submission: SubmissionSnapshot | null;
+    artifacts: readonly ReplayArtifact[];
+  },
 ): Promise<{
   passed: boolean;
   error: string | null;
@@ -311,13 +366,30 @@ async function assessReferenceConversation(
       tokensTotal: result.tokens?.total ?? 0,
       agentDurationMs: null,
     }));
+  // The generated Artifacts the composed Submission attaches, with their extracted
+  // text by replay-local Artifact id, so the judge reads the workbook's content
+  // rather than the filename (#145; ADR-0040).
+  const attachmentTexts: Record<number, string> = {};
+  for (const artifact of replay.artifacts) {
+    if (artifact.extractedText !== null && artifact.extractedText.trim() !== "") {
+      attachmentTexts[artifact.id] = artifact.extractedText;
+    }
+  }
   const payload = prepareConversationJudgePayload({
     question,
     turns: replayTurns,
     activePathTurnIds: replayTurns.map((turn) => turn.id),
-    submission: { text: submission, artifactIds: [] },
-    artifacts: [],
-    attachmentTexts: {},
+    submission: replay.submission
+      ? { text: replay.submission.text, artifactIds: [...replay.submission.artifactIds] }
+      : null,
+    artifacts: replay.artifacts.map((artifact) => ({
+      id: artifact.id,
+      kind: artifact.kind,
+      turnId: artifact.turnId,
+      filename: artifact.filename,
+      mimeType: artifact.mimeType,
+    })),
+    attachmentTexts,
     startedAt: new Date().toISOString(),
     endedAt: new Date().toISOString(),
     timeSpentMs: 0,
@@ -431,14 +503,16 @@ async function assessReferenceConversation(
       testCaseId: CONVERSATION_ASSESSMENT_CASE_ID,
       label: "Reference Conversation assessment",
       passed,
+      // The certificate keeps the replayed Turn inputs and the composed deliverable
+      // it judged (#145): the confirmed final reply is the Agent's output, and the
+      // generated Artifacts are recorded on the per-Turn cases.
       replayInput: {
         turns: material.goldenScript?.turns.map((turn) => turn.input) ?? [],
-        submission,
       },
       replayTurns: replayLog,
       dimensionRollup: rollup.dimensions,
       weightedTotal: rollup.weightedTotal,
-      agentOutput: null,
+      agentOutput: replay.submission?.text ?? null,
       fields: fieldResults.output,
       promptFields: fieldResults.prompt,
       tokens: run.response.judgeTokens ?? null,

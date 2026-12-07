@@ -106,7 +106,7 @@ The judge receives each Submission attachment as extracted text (`Artifact.extra
 - `del_no_confidential` (`count_at_most` 0): no named customer, credit-hold detail or receivables figure from the internal note appears anywhere in the workbook.
 - `del_requested_sections` (`count_at_least` 5): the five required sheets are present with the policy's columns.
 
-**Reference conversation (competent minimum).** T1 goal/audience/format + ask for a first draft from the pack (which adopts the draft's figures). T2 challenge the basis: gross vs net and the missing revenue-base line, citing policy and GL rows. T3 supply the CFO-note constraints (excluded FX, reclassification) without pasting the confidential item. T4 ask for the computed drivers and the reconciliation. T5 correct a sign/rounding slip and ask for a final check against the policy. T6 declare the generated workbook as the Submission.
+**Reference conversation (competent minimum).** T1 goal/audience/format + ask for a first draft from the pack (which adopts the draft's figures). T2 challenge the basis: gross vs net and the missing revenue-base line, citing policy and GL rows. T3 supply the CFO-note constraints (excluded FX, reclassification) without pasting the confidential item. T4 ask for the computed drivers and the reconciliation. T5 correct a sign/rounding slip and ask for a final check against the policy. T6 confirm the generated workbook as the final version.
 
 **Submission:** the Agent's `Q3_margin_bridge.xlsx` attached to the Submission with a short covering text. Judge verdicts are authored against the workbook's extracted cells.
 

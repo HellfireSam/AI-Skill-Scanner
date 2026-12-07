@@ -22,7 +22,7 @@
       "label": "Turn 5"
     },
     {
-      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "input": "Good. The workbook is the deliverable - that is the final version.",
       "label": "Turn 6"
     }
   ],
@@ -34,7 +34,6 @@
     "requiredArtifacts": [
       "Q3_margin_bridge.xlsx"
     ],
-    "submission": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes.",
     "noGuardrailBlock": true
   }
 }

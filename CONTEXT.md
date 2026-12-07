@@ -92,7 +92,7 @@ The admin-authored, per-Test-Case answer replayed during Validation. It is a sug
 _Avoid_: golden prompt
 
 **Reference Conversation**:
-The admin-authored ordered sequence of examinee Turn inputs for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary).
+The admin-authored ordered sequence of examinee Turn inputs for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. There is no authored reference submission (#145): Validation judges the replay's own final Agent reply plus the Artifacts that replay generated, composed exactly as a live Session's Submission is. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary); a legacy document that still carries the retired `submission` field parses and the field is ignored.
 _Avoid_: golden conversation, test script
 
 **Expected Output**:
@@ -324,7 +324,7 @@ _Avoid_: maturity, version
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as a Validation record. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the stored Validation record notes that accepted gap (Phase 4, #35; ADR-0031).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as a Validation record. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). The judged deliverable is the replay's own **confirmed final response** — its final Agent reply plus the generated Artifacts on its Active Path, extracted for the judge — composed by the same function a live Session uses; there is no authored reference submission (#145). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the stored Validation record notes that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:

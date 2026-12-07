@@ -639,9 +639,8 @@ async function main(): Promise<void> {
     assert(
       conversationSettled?.expectations !== null &&
         conversationSettled?.expectations?.completeWithinLimits === true &&
-        conversationSettled?.expectations?.noGuardrailBlock === true &&
-        conversationSettled?.expectations?.submission !== null,
-      "the certificate stores the declared Golden Script expectations",
+        conversationSettled?.expectations?.noGuardrailBlock === true,
+      "the certificate stores the derived Golden Script expectations",
     );
     equal(
       replayTurns.every((result) => typeof result.agentOutput === "string") === true,
@@ -692,9 +691,10 @@ async function main(): Promise<void> {
       "the Conversation certificate stores the weighted total",
     );
     assert(
-      (assessmentCase?.replayInput?.submission ?? "") ===
-        (conversationMaterial.goldenScript?.expectations.submission ?? ""),
-      "the stored replay names the declared Submission",
+      (assessmentCase?.agentOutput ?? "") ===
+        (replayTurns[replayTurns.length - 1]?.agentOutput ?? "") &&
+        (assessmentCase?.agentOutput ?? "").length > 0,
+      "the stored replay records the replayed final reply as the judged deliverable (#145)",
     );
     const conversationReady = checkReadiness(
       conversationQuestion,

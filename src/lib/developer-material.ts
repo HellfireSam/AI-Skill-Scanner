@@ -442,9 +442,10 @@ function parseGoldenScript(file: string): ConversationGoldenScript {
     }
     return value as string[];
   };
-  if (exp.submission !== undefined && exp.submission !== null && typeof exp.submission !== "string") {
-    throw new Error("golden-script.expectations.submission must be a string or null.");
-  }
+  // The retired `expectations.submission` field (#145) is deliberately ignored:
+  // Validation judges the replayed final Agent reply, so a legacy Golden Script
+  // that still carries an authored submission parses and behaves identically to
+  // one that does not. It is never validated, so a stale value cannot throw.
   return {
     version: record.version,
     turns,
@@ -452,7 +453,6 @@ function parseGoldenScript(file: string): ConversationGoldenScript {
       completeWithinLimits: exp.completeWithinLimits !== false,
       requiredToolCalls: stringArray(exp.requiredToolCalls, "requiredToolCalls"),
       requiredArtifacts: stringArray(exp.requiredArtifacts, "requiredArtifacts"),
-      submission: typeof exp.submission === "string" ? exp.submission : null,
       noGuardrailBlock: exp.noGuardrailBlock !== false,
     },
   };

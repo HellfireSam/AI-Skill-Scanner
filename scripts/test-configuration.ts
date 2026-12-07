@@ -45,6 +45,7 @@ import {
   canonicalConfigurationDocument,
   computeConfigurationHash,
   defaultQuestionConfiguration,
+  normaliseQuestionConfiguration,
 } from "../src/lib/question-configuration";
 import {
   defaultEnabledInstrumentFields,
@@ -176,14 +177,43 @@ async function testSeedMigration(organizationId: number): Promise<void> {
 
   const conversation = await reload(organizationId, "sales-northwind-client-brief");
   assert(
-    conversation.material?.goldenScript?.turns.length === 3 &&
-      conversation.material?.goldenScript?.expectations.submission !== null,
-    "the Reference Conversation migrates into a derived replay script with its declared Submission",
+    conversation.material?.goldenScript?.turns.length === 3,
+    "the Reference Conversation migrates into a derived replay script",
   );
   assert(
     conversation.material?.goldenScript?.expectations.requiredToolCalls.length === 0 &&
       conversation.material?.goldenScript?.expectations.noGuardrailBlock === true,
     "the Reference Conversation expectations are derived, never hand-edited",
+  );
+  assert(
+    !("submission" in (conversation.material?.goldenScript?.expectations ?? {})),
+    "the retired authored submission is not derived into the replay script (#145)",
+  );
+  // A stored document from before #145 still carries `referenceConversation.submission`.
+  // It must parse (ignoring the field), and the field must stay outside the
+  // fingerprint so a legacy document and a new one normalise identically.
+  const legacyConversation = configurationOf(conversation) as QuestionConfigurationDocument;
+  if (!legacyConversation.referenceConversation) throw new Error("The seeded Reference Conversation disappeared.");
+  const legacyDocument = {
+    ...legacyConversation,
+    referenceConversation: {
+      ...legacyConversation.referenceConversation,
+      // The retired field, present only in a legacy stored document.
+      submission: "An authored reference submission the legacy document carried.",
+    },
+  } as unknown as QuestionConfigurationDocument;
+  const normalisedLegacy = normaliseQuestionConfiguration(legacyDocument, { type: "conversation" });
+  assert(normalisedLegacy.ok, "a legacy configuration document that still carries the submission parses");
+  assert(
+    normalisedLegacy.ok &&
+      normalisedLegacy.value !== null &&
+      !("submission" in (normalisedLegacy.value.referenceConversation ?? {})),
+    "the retired submission is tolerated and ignored, never retained",
+  );
+  equal(
+    canonicalConfigurationDocument(legacyDocument),
+    canonicalConfigurationDocument(legacyConversation),
+    "the retired submission is outside the configuration fingerprint",
   );
   // The Conversation instrument (ADR-0036, #59): the enabled default catalogue is
   // migrated as data, with the two authoring columns, and the three-dimension

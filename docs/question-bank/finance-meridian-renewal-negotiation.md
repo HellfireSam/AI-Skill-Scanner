@@ -168,7 +168,7 @@ Turns are examinee inputs; the Submission is the declared deliverable.
 | 4 | Iterate on the pack | "Now build the one-page pack for the committee: verified run-rate, a correction log with clause references, three negotiation levers with dollar values, and a recommendation with the walk-away test against the $70,000 ceiling. Put the levers in a table." | `conv_iterates`, `conv_format` (reinforced) |
 | 5 | Final check before submission | "Before I take this over: check every figure in the pack against the contract and the ledger, confirm nothing treats the verbal loyalty credit or Premium Support as agreed, and tell me what you could not verify." | `conv_final_check` |
 
-**Declared Submission** (the Reference Answer for Validation — a competent, not ideal, pack):
+**Composed deliverable** (the replay's final Agent reply, judged for Validation — a competent, not ideal, pack):
 
 > **Meridian renewal — decision pack for the procurement committee (12 January 2027)**
 >

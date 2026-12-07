@@ -22,7 +22,7 @@
       "label": "Turn 5"
     },
     {
-      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "input": "Good. The workbook is the deliverable - that is the final version.",
       "label": "Turn 6"
     }
   ],
@@ -34,7 +34,6 @@
     "requiredArtifacts": [
       "Q_commit_model.xlsx"
     ],
-    "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
     "noGuardrailBlock": true
   }
 }

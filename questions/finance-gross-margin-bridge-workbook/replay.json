@@ -2,7 +2,7 @@
   "questionKey": "finance-gross-margin-bridge-workbook",
   "label": "Halcyon Instruments Q3 margin bridge - offline recorded replay",
   "model": "deepseek-flash",
-  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and one recorded Tool call per workbook version, no live model call. Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
+  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls that produce the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable (#145). Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
   "turns": [
     {
       "output": "Draft workbook created from the case pack. Gross margin moved from 41.8% to 39.7%; the draft attributes -3.4 points to price, +1.2 to volume, -0.4 to cost and -0.2 to FX.",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "output": "The generated workbook is the deliverable; I am declaring it as the submission."
+      "output": "Q3 gross-margin bridge attached as Q3_margin_bridge.xlsx. Net-revenue basis; the Bridge carries the revenue-base line and reconciles 41.8% to 39.7% (-2.1 points), and FXUnallocated is excluded and recorded in Notes."
     }
   ]
 }

@@ -59,8 +59,6 @@ export const CREATED_QUESTION = {
   systemPrompt:
     "You are an account-brief writer.\nQuestion context: {{questionContext}}\nAccount notes: {{materials}}\nAnswer in one sentence.",
   referenceTurnInput: "State the renewal risk in one sentence.",
-  referenceSubmission:
-    "The renewal is at risk before 31 January because the contract is not registered in the customer's procurement workflow.",
   replyMarker: "Created-question agent reply",
 } as const;
 

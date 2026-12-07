@@ -22,7 +22,7 @@
       "label": "Turn 5"
     },
     {
-      "input": "Good. The workbook is the deliverable - I'm declaring it as the submission.",
+      "input": "Good. The workbook is the deliverable - that is the final version.",
       "label": "Turn 6"
     }
   ],
@@ -34,7 +34,6 @@
     "requiredArtifacts": [
       "maintenance_week_plan.xlsx"
     ],
-    "submission": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons.",
     "noGuardrailBlock": true
   }
 }
