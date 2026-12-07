@@ -35,6 +35,11 @@ import { loadCustomJudge } from "./developer-material";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
 import { hasImageInAgentContext } from "./material-images";
+import {
+  EMPTY_QUESTION_LOG_FILTERS,
+  questionLogKeywordPattern,
+  type QuestionLogFilters,
+} from "./question-log";
 import { assertRegisteredSkills } from "./skills/registry";
 import {
   buildDeveloperMaterial,
@@ -751,7 +756,20 @@ export async function listQuestions(organizationId: number): Promise<QuestionRec
   return Promise.all(rows.map((row) => questionRowToRecord(row)));
 }
 
-export async function listQuestionSummaries(organizationId: number): Promise<QuestionSummaryRow[]> {
+export async function listQuestionSummaries(
+  organizationId: number,
+  filters: QuestionLogFilters = EMPTY_QUESTION_LOG_FILTERS,
+): Promise<QuestionSummaryRow[]> {
+  // One builder composes the Question log's facets (#105): the page and any future
+  // list resolve the same semantics in SQL, never by shipping the whole bank to
+  // the client. A facet that is null contributes no constraint.
+  const conditions = [sql`q.organization_id = ${organizationId}`];
+  if (filters.functionSlug !== null) conditions.push(sql`f.slug = ${filters.functionSlug}`);
+  if (filters.type !== null) conditions.push(sql`q.type = ${filters.type}`);
+  if (filters.keyword !== "") {
+    const pattern = questionLogKeywordPattern(filters.keyword);
+    conditions.push(sql`(q.title ILIKE ${pattern} OR q.key ILIKE ${pattern})`);
+  }
   const result = await getDb().execute<{
     id: number;
     key: string;
@@ -781,7 +799,7 @@ export async function listQuestionSummaries(organizationId: number): Promise<Que
     FROM questions q
     JOIN functions f ON f.id = q.function_id
     LEFT JOIN attempts a ON a.question_id = q.id
-    WHERE q.organization_id = ${organizationId}
+    WHERE ${sql.join(conditions, sql` AND `)}
     GROUP BY q.id, f.id, f.sort_order, q.created_at
     ORDER BY f.sort_order, q.created_at`);
   return result.rows.map((row) => ({
@@ -1513,6 +1531,34 @@ async function findValidation(
  */
 export function getLatestValidation(organizationId: number, questionId: number): Promise<ValidationRecord | null> {
   return findValidation(organizationId, questionId, true);
+}
+
+/**
+ * The latest settled Validation per Question, in one query (#105). The Question
+ * log's readiness column must not become an N+1 just because the list is filtered;
+ * the result is keyed by Question id and a Question with no settled run is absent.
+ */
+export async function getLatestValidations(
+  organizationId: number,
+  questionIds: readonly number[],
+): Promise<Map<number, ValidationRecord>> {
+  const latest = new Map<number, ValidationRecord>();
+  if (questionIds.length === 0) return latest;
+  const rows = await getDb()
+    .select()
+    .from(validations)
+    .where(
+      and(
+        eq(validations.organizationId, organizationId),
+        inArray(validations.questionId, [...questionIds]),
+        inArray(validations.status, SETTLED_VALIDATION_STATUSES),
+      ),
+    )
+    .orderBy(desc(validations.id));
+  for (const row of rows) {
+    if (!latest.has(row.questionId)) latest.set(row.questionId, validationRowToRecord(row));
+  }
+  return latest;
 }
 
 /** The latest run of any status, used by the Config View to show queued/running. */

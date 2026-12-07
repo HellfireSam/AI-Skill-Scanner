@@ -1,0 +1,128 @@
+/**
+ * The Question log's filter contract (#105).
+ *
+ * The log composes three facets — Function scope, Question Type and a free-text
+ * keyword over the Question title and key — and the URL query string is the source
+ * of truth: every facet link and the search form rewrite it, a copied URL restores
+ * the same view, and Back returns to the previous filter state. This module is the
+ * one pure seam for parsing, composing and describing those filters; the page
+ * resolves the data through `listQuestionSummaries(organizationId, filters)` so the
+ * same semantics serve the page and any future list.
+ *
+ * Invalid parameter values never throw: an unknown Function slug, an unknown Type
+ * token and an empty keyword each degrade to "no constraint" for that facet, so a
+ * hand-edited or truncated URL yields the unfiltered or partially filtered view.
+ */
+
+import type { QuestionType } from "./types";
+
+export interface QuestionLogFilters {
+  /** The resolved Function slug, or null for every Function. */
+  functionSlug: string | null;
+  /** The Question Type facet, or null for every Type. */
+  type: QuestionType | null;
+  /** The trimmed keyword; an empty string means "all". */
+  keyword: string;
+}
+
+export const EMPTY_QUESTION_LOG_FILTERS: QuestionLogFilters = {
+  functionSlug: null,
+  type: null,
+  keyword: "",
+};
+
+export const QUESTION_LOG_PATH = "/admin/questions";
+
+/** The Type facet values, in the log's display order. */
+export const QUESTION_LOG_TYPE_FACETS: QuestionType[] = ["multiple_choice", "open_ended", "conversation"];
+
+/** The longest keyword a URL may carry; longer input is truncated, never refused. */
+export const MAX_QUESTION_LOG_KEYWORD_LENGTH = 200;
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function isQuestionType(value: string): value is QuestionType {
+  return (QUESTION_LOG_TYPE_FACETS as readonly string[]).includes(value);
+}
+
+/**
+ * Parses the log's query string into filters. `functionSlugs` is the Organization's
+ * Function set: when supplied, a slug outside it is ignored (there is nothing to
+ * resolve) while the other facets still apply.
+ */
+export function parseQuestionLogFilters(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+  options: { functionSlugs?: readonly string[] } = {},
+): QuestionLogFilters {
+  const rawFunction = (firstValue(params.function) ?? "").trim();
+  const rawType = (firstValue(params.type) ?? "").trim().toLowerCase();
+  const rawKeyword = (firstValue(params.q) ?? "").trim().slice(0, MAX_QUESTION_LOG_KEYWORD_LENGTH);
+
+  const functionSlug =
+    rawFunction !== "" && (options.functionSlugs === undefined || options.functionSlugs.includes(rawFunction))
+      ? rawFunction
+      : null;
+
+  return {
+    functionSlug,
+    type: isQuestionType(rawType) ? rawType : null,
+    keyword: rawKeyword,
+  };
+}
+
+/** Whether any facet constrains the log (the clear-filters action's visibility). */
+export function hasQuestionLogFilters(filters: QuestionLogFilters): boolean {
+  return filters.functionSlug !== null || filters.type !== null || filters.keyword !== "";
+}
+
+/** A copy of the filters with one or more facets replaced. */
+export function questionLogFiltersWith(
+  filters: QuestionLogFilters,
+  patch: Partial<QuestionLogFilters>,
+): QuestionLogFilters {
+  return { ...filters, ...patch };
+}
+
+/** The canonical href for a filter state; the bare path when nothing is filtered. */
+export function questionLogHref(filters: QuestionLogFilters): string {
+  const params = new URLSearchParams();
+  if (filters.functionSlug !== null) params.set("function", filters.functionSlug);
+  if (filters.type !== null) params.set("type", filters.type);
+  const keyword = filters.keyword.trim();
+  if (keyword !== "") params.set("q", keyword);
+  const query = params.toString();
+  return query === "" ? QUESTION_LOG_PATH : `${QUESTION_LOG_PATH}?${query}`;
+}
+
+/**
+ * Human phrases naming exactly the active facets, e.g. `["Function: Finance",
+ * `Type: Conversation", `Keyword: "margin"`]`. The empty-result state uses them so
+ * it can state which filters are active instead of blaming an empty bank.
+ */
+export function describeQuestionLogFilters(
+  filters: QuestionLogFilters,
+  functionName?: string | null,
+): string[] {
+  const parts: string[] = [];
+  if (filters.functionSlug !== null) parts.push(`Function: ${functionName ?? filters.functionSlug}`);
+  if (filters.type !== null) parts.push(`Type: ${questionTypeFilterLabel(filters.type)}`);
+  if (filters.keyword !== "") parts.push(`Keyword: "${filters.keyword}"`);
+  return parts;
+}
+
+/** The Type facet's link label. */
+export function questionTypeFilterLabel(type: QuestionType): string {
+  return type === "multiple_choice" ? "Multiple choice" : type === "open_ended" ? "Open-ended" : "Conversation";
+}
+
+/**
+ * The case-insensitive "contains" pattern the data layer applies to the title and
+ * key. LIKE metacharacters in the author's keyword are escaped so `%` and `_`
+ * search literally; Postgres treats backslash as the default escape character.
+ */
+export function questionLogKeywordPattern(keyword: string): string {
+  const escaped = keyword.trim().replace(/[\\%_]/g, (character) => `\\${character}`);
+  return `%${escaped}%`;
+}

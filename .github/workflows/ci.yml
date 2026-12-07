@@ -180,6 +180,12 @@ jobs:
       - name: Operator console read model test
         run: npm run test:operator-console
 
+      # Question log filters (#105): the Function/Type/keyword facets compose in
+      # the data layer, the URL contract degrades safely and the readiness lookup
+      # stays one batched query (real Postgres, offline seed).
+      - name: Question log filter test
+        run: npm run test:question-log
+
       # Database-backed configuration: versioned save, actor, type change,
       # rollback and runtime resolution from the database (ticket #27, Phase 3).
       - name: Database-backed configuration test

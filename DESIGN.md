@@ -293,8 +293,11 @@ Archived marker wherever it appears.
   carry units and n; a measured per-Function bar chart with 60/80 cut-lines **beside** the readiness gate;
   then the flat record tables, the dimension profile and the five-dimension model. No KPI cards, no hero
   metric row.
-- **Question log**: flat table of Questions by Function with a scope filter, readiness as a marked word
-  with its reason, attempts/average as plain numbers, and a neutral Archived marker. "Reading the log"
+- **Question log**: flat table of Questions by Function with composable **Function**, **Question Type** and
+  **Keyword** filters (keyword searches title and Question key), readiness as a marked word with its reason,
+  attempts/average as plain numbers, and a neutral Archived marker. The filter state lives in the query string:
+  every facet link and the search form rewrite it, a copied URL restores the view, and clear-filters returns to
+  the unfiltered log; the summary band and the attempts footnote count the filtered set. "Reading the log"
   education copy is page copy, not chrome.
 - **People**: one page with the **Employee access** invite form and the **Directory**. Login status is
   plain text — Active / Invited / Not set up — with a marker only on exceptions. The tab and page title are

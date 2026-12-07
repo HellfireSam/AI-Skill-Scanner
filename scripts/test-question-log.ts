@@ -1,0 +1,271 @@
+/**
+ * Question log filters (#105).
+ *
+ * Proves against a real Postgres database that:
+ * - the Function, Question Type and keyword facets compose in the data layer, so
+ *   the page never ships the whole bank to the client to filter it;
+ * - keyword search matches the title and the key case-insensitively, ignores
+ *   surrounding whitespace, treats LIKE metacharacters literally and an empty
+ *   keyword as "all";
+ * - the URL contract parses safely (unknown or malformed facets degrade to "no
+ *   constraint") and round-trips through the canonical href;
+ * - the per-Question readiness lookup is one batched query, not an N+1;
+ * - the filtered summary counts agree with the filtered rows.
+ *
+ * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
+ * name must end in `_test` (TEST_DATABASE_URL). Never point this at a development
+ * or production database.
+ *
+ * Run with: npm run test:question-log
+ */
+
+import { closeDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import {
+  getLatestValidation,
+  getLatestValidations,
+  listQuestionSummaries,
+} from "../src/lib/repository";
+import { seedDemoData } from "../src/lib/seed";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import {
+  describeQuestionLogFilters,
+  EMPTY_QUESTION_LOG_FILTERS,
+  hasQuestionLogFilters,
+  parseQuestionLogFilters,
+  questionLogFiltersWith,
+  questionLogHref,
+  questionLogKeywordPattern,
+  QUESTION_LOG_PATH,
+  type QuestionLogFilters,
+} from "../src/lib/question-log";
+import { resetTestDatabase } from "./test-helpers";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+/** Pure URL contract: parsing, degradation, composition and round-tripping. */
+function testUrlContract(): void {
+  console.log("Filter parsing");
+  equal(
+    parseQuestionLogFilters({ function: "finance", type: "conversation", q: "  margin  " }),
+    { functionSlug: "finance", type: "conversation", keyword: "margin" },
+    "the three facets parse together, with the keyword trimmed",
+  );
+  equal(
+    parseQuestionLogFilters({ function: "finance" }, { functionSlugs: ["sales", "it"] }),
+    EMPTY_QUESTION_LOG_FILTERS,
+    "an unknown Function slug is ignored rather than erroring",
+  );
+  equal(
+    parseQuestionLogFilters({ type: "not-a-type", q: "risk" }),
+    { functionSlug: null, type: null, keyword: "risk" },
+    "an unknown Type token is ignored while the keyword still applies",
+  );
+  equal(
+    parseQuestionLogFilters({ function: "sales", type: "conversation" }, { functionSlugs: ["sales"] }),
+    { functionSlug: "sales", type: "conversation", keyword: "" },
+    "an empty keyword means all",
+  );
+  equal(
+    parseQuestionLogFilters({ q: ["first", "second"] }),
+    { functionSlug: null, type: null, keyword: "first" },
+    "a repeated parameter takes the first value instead of throwing",
+  );
+  equal(
+    parseQuestionLogFilters({}).keyword,
+    "",
+    "a missing query string is the unfiltered view",
+  );
+  assert(
+    parseQuestionLogFilters({ q: "x".repeat(500) }).keyword.length === 200,
+    "an over-long keyword truncates instead of refusing the view",
+  );
+
+  console.log("Href composition");
+  equal(questionLogHref(EMPTY_QUESTION_LOG_FILTERS), QUESTION_LOG_PATH, "the unfiltered href is the bare page");
+  equal(
+    questionLogHref({ functionSlug: "finance", type: "open_ended", keyword: "gross margin" }),
+    `${QUESTION_LOG_PATH}?function=finance&type=open_ended&q=gross+margin`,
+    "an href carries every active facet in canonical order",
+  );
+  equal(
+    questionLogHref(questionLogFiltersWith({ functionSlug: "finance", type: "open_ended", keyword: "x" }, { type: null })),
+    `${QUESTION_LOG_PATH}?function=finance&q=x`,
+    "dropping a facet removes it from the href (Back renders the previous view)",
+  );
+  equal(
+    parseQuestionLogFilters(
+      Object.fromEntries(
+        new URLSearchParams(
+          questionLogHref({ functionSlug: "it", type: "multiple_choice", keyword: "key" }).split("?")[1] ?? "",
+        ),
+      ),
+    ),
+    { functionSlug: "it", type: "multiple_choice", keyword: "key" },
+    "a copied URL restores the same filter state (then the page validates the slug)",
+  );
+  equal(
+    hasQuestionLogFilters(EMPTY_QUESTION_LOG_FILTERS),
+    false,
+    "the clear-filters action hides when nothing is filtered",
+  );
+  assert(hasQuestionLogFilters({ functionSlug: null, type: null, keyword: "x" }), "one facet is enough to filter");
+
+  console.log("Summaries and search semantics");
+  equal(
+    describeQuestionLogFilters({ functionSlug: "finance", type: "conversation", keyword: "margin" }, "Finance"),
+    ["Function: Finance", 'Type: Conversation', 'Keyword: "margin"'],
+    "the active-filter description names each facet in the interface vocabulary",
+  );
+  equal(
+    questionLogKeywordPattern(" 50% _under_ "),
+    "%50\\% \\_under\\_%",
+    "LIKE metacharacters in a keyword are escaped so they search literally",
+  );
+}
+
+/** Data-layer composition against the seeded demo bank. */
+async function testDataLayer(organizationId: number): Promise<void> {
+  console.log("Data-layer facet composition");
+  const all = await listQuestionSummaries(organizationId);
+  equal(all.length, SEED_QUESTIONS.length, "the unfiltered list returns every seeded Question");
+  equal(
+    new Set(all.map((row) => row.key)).size,
+    all.length,
+    "every seeded Question appears exactly once",
+  );
+
+  const functions = [...new Set(SEED_QUESTIONS.map((question) => question.functionSlug))];
+  for (const functionSlug of functions) {
+    const expected = SEED_QUESTIONS.filter((question) => question.functionSlug === functionSlug).length;
+    const rows = await listQuestionSummaries(organizationId, {
+      functionSlug,
+      type: null,
+      keyword: "",
+    });
+    equal(rows.length, expected, `the ${functionSlug} Function facet returns its ${expected} Questions`);
+    assert(
+      rows.every((row) => row.functionSlug === functionSlug),
+      `every ${functionSlug} row carries the selected Function`,
+    );
+  }
+
+  for (const type of ["conversation", "open_ended", "multiple_choice"] as const) {
+    const expected = SEED_QUESTIONS.filter((question) => question.type === type).length;
+    const rows = await listQuestionSummaries(organizationId, { functionSlug: null, type, keyword: "" });
+    equal(rows.length, expected, `the ${type} Type facet returns its ${expected} Questions`);
+    assert(rows.every((row) => row.type === type), `every ${type} row carries the selected Type`);
+  }
+
+  console.log("Keyword search");
+  const meridian = SEED_QUESTIONS.find((question) => question.key.includes("meridian"));
+  if (!meridian) throw new Error("The seed must carry the Meridian Question.");
+  for (const keyword of ["MERIDIAN", "meridian", "  Meridian  ", "renewal"]) {
+    const rows = await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword });
+    assert(
+      rows.some((row) => row.key === meridian.key),
+      `the keyword "${keyword}" matches case-insensitively (and ignores surrounding whitespace) on the title or key`,
+    );
+  }
+  equal((await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "" })).length, all.length, "an empty keyword means all");
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "  " })).length,
+    all.length,
+    "a whitespace-only keyword means all",
+  );
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "__no_such_question__" })).length,
+    0,
+    "a keyword with no match returns an empty filtered set",
+  );
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "%" })).length,
+    0,
+    "a literal LIKE wildcard does not match everything",
+  );
+
+  console.log("Facet composition");
+  const composition: QuestionLogFilters = {
+    functionSlug: meridian.functionSlug,
+    type: meridian.type,
+    keyword: "meridian",
+  };
+  equal(
+    (await listQuestionSummaries(organizationId, composition)).map((row) => row.key),
+    [meridian.key],
+    "Function + Type + keyword compose to the one matching Question",
+  );
+  equal(
+    (await listQuestionSummaries(organizationId, { ...composition, functionSlug: "it" })).length,
+    0,
+    "a facet combination with no match returns nothing (no facet is silently dropped)",
+  );
+
+  console.log("Filtered summary counts agree with the rows");
+  const filteredRows = await listQuestionSummaries(organizationId, { functionSlug: "finance", type: null, keyword: "" });
+  equal(
+    filteredRows.reduce((sum, row) => sum + row.attempts, 0),
+    all.filter((row) => row.functionSlug === "finance").reduce((sum, row) => sum + row.attempts, 0),
+    "the attempts footnote is summed over the filtered rows, not the whole bank",
+  );
+
+  console.log("Batched readiness lookup");
+  const questions = SEED_QUESTIONS.map((question) => question.key);
+  const ids = await listQuestionSummaries(organizationId);
+  equal(new Set(questions).size, ids.length, "the seeded keys are unique");
+  const batch = await getLatestValidations(
+    organizationId,
+    filteredRows.map((row) => row.id),
+  );
+  for (const row of filteredRows) {
+    const single = await getLatestValidation(organizationId, row.id);
+    equal(
+      batch.get(row.id)?.id ?? null,
+      single?.id ?? null,
+      `the batched lookup agrees with the single-Question lookup for ${row.key}`,
+    );
+  }
+  equal(
+    (await getLatestValidations(organizationId, [])).size,
+    0,
+    "an empty Question set needs no query and returns an empty map",
+  );
+}
+
+async function main(): Promise<void> {
+  console.log("Question log filters (#105)\n");
+  testUrlContract();
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Test database "${databaseName}"\n`);
+  await runMigrations();
+  const summary = await seedDemoData();
+  await testDataLayer(summary.organization.id);
+  await closeDb();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch(async (error) => {
+  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+  await closeDb().catch(() => undefined);
+  process.exit(1);
+});

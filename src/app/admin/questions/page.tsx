@@ -1,11 +1,25 @@
 import Link from "next/link";
-import { getFunctionBySlug, getLatestValidation, listFunctions, listQuestionSummaries, listQuestions } from "@/lib/repository";
+import {
+  getLatestValidations,
+  listFunctions,
+  listQuestionSummaries,
+  listQuestions,
+} from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
+import {
+  describeQuestionLogFilters,
+  hasQuestionLogFilters,
+  parseQuestionLogFilters,
+  questionLogFiltersWith,
+  questionLogHref,
+  QUESTION_LOG_TYPE_FACETS,
+  questionTypeFilterLabel,
+} from "@/lib/question-log";
 
 export const dynamic = "force-dynamic";
 
@@ -15,30 +29,42 @@ export default async function QuestionLogPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
   const { organizationId } = await requireAdminIdentity();
   const functions = await listFunctions(organizationId);
-  const selected = rawFilter ? await getFunctionBySlug(organizationId, rawFilter) : null;
-  const filter = selected?.slug ?? null;
+  // The address bar is the source of truth: every facet is read from the query
+  // string, unknown values degrade to "no constraint", and the filtered list is
+  // resolved in the data layer rather than by shipping the bank to the client.
+  const filters = parseQuestionLogFilters(params, {
+    functionSlugs: functions.map((fn) => fn.slug),
+  });
+  const functionName = filters.functionSlug
+    ? (functions.find((fn) => fn.slug === filters.functionSlug)?.name ?? null)
+    : null;
+  const filtered = hasQuestionLogFilters(filters);
 
-  const questions = await listQuestions(organizationId);
+  // One bounded query per facet set; readiness is loaded for the filtered Questions
+  // in one more query so filtering never turns the column into an N+1.
+  const summaries = await listQuestionSummaries(organizationId, filters);
+  const filteredKeys = new Set(summaries.map((summary) => summary.key));
+  const questions = (await listQuestions(organizationId)).filter((question) => filteredKeys.has(question.key));
+  const latestValidations = await getLatestValidations(
+    organizationId,
+    questions.map((question) => question.id),
+  );
   const readinessByKey = new Map(
-    await Promise.all(
-      questions.map(async (question) => [
-        question.key,
-        checkReadiness(question, await getLatestValidation(organizationId, question.id)),
-      ] as const),
-    ),
+    questions.map((question) => [
+      question.key,
+      checkReadiness(question, latestValidations.get(question.id) ?? null),
+    ]),
   );
-  const summaries = (await listQuestionSummaries(organizationId)).filter((summary) =>
-    filter ? summary.functionSlug === filter : true,
-  );
+
   const activeQuestions = questions.filter((question) => !question.archived);
   const readyCount = activeQuestions.filter(
     (question) => readinessByKey.get(question.key)?.status === "ready",
   ).length;
   const archivedCount = questions.filter((question) => question.archived).length;
   const attemptCount = summaries.reduce((sum, summary) => sum + summary.attempts, 0);
+  const activeFilters = describeQuestionLogFilters(filters, functionName);
 
   return (
     <div>
@@ -72,18 +98,81 @@ export default async function QuestionLogPage({
           </div>
         </div>
 
-        <nav aria-label="Function scope" className="flex flex-wrap items-baseline gap-x-6 gap-y-2 pb-5">
-          <span className="text-[13px] text-muted">Scope</span>
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <FilterLink href="/admin/questions" active={filter === null}>
-              All functions
-            </FilterLink>
-            {functions.map((fn) => (
-              <FilterLink key={fn.slug} href={`/admin/questions?function=${fn.slug}`} active={filter === fn.slug}>
-                {fn.name}
+        <nav aria-label="Question log filters" className="pb-5">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            <span className="text-[13px] text-muted">Function</span>
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <FilterLink
+                href={questionLogHref(questionLogFiltersWith(filters, { functionSlug: null }))}
+                active={filters.functionSlug === null}
+              >
+                All functions
               </FilterLink>
-            ))}
+              {functions.map((fn) => (
+                <FilterLink
+                  key={fn.slug}
+                  href={questionLogHref(questionLogFiltersWith(filters, { functionSlug: fn.slug }))}
+                  active={filters.functionSlug === fn.slug}
+                >
+                  {fn.name}
+                </FilterLink>
+              ))}
+            </div>
           </div>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            <span className="text-[13px] text-muted">Type</span>
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <FilterLink
+                href={questionLogHref(questionLogFiltersWith(filters, { type: null }))}
+                active={filters.type === null}
+              >
+                All types
+              </FilterLink>
+              {QUESTION_LOG_TYPE_FACETS.map((type) => (
+                <FilterLink
+                  key={type}
+                  href={questionLogHref(questionLogFiltersWith(filters, { type }))}
+                  active={filters.type === type}
+                >
+                  {questionTypeFilterLabel(type)}
+                </FilterLink>
+              ))}
+            </div>
+          </div>
+          <form role="search" action="/admin/questions" method="get" className="mt-4 flex flex-wrap items-end gap-2">
+            {filters.functionSlug !== null ? (
+              <input type="hidden" name="function" value={filters.functionSlug} />
+            ) : null}
+            {filters.type !== null ? <input type="hidden" name="type" value={filters.type} /> : null}
+            <div>
+              <label className="label" htmlFor="question-log-keyword">
+                Keyword
+              </label>
+              <input
+                id="question-log-keyword"
+                className="input mt-1 w-[260px] text-[13px]"
+                type="search"
+                name="q"
+                defaultValue={filters.keyword}
+                placeholder="Search title or question key"
+                maxLength={200}
+              />
+            </div>
+            <button type="submit" className="btn btn-secondary">
+              Search
+            </button>
+            {filtered ? (
+              <Link href="/admin/questions" className="btn btn-secondary">
+                Clear filters
+              </Link>
+            ) : null}
+          </form>
+          {filtered ? (
+            <p className="mt-3 text-[13px] text-muted">
+              Showing {summaries.length} question{summaries.length === 1 ? "" : "s"} filtered by{" "}
+              {activeFilters.join(" · ")}.
+            </p>
+          ) : null}
         </nav>
 
         {summaries.length > 0 ? (
@@ -185,6 +274,18 @@ export default async function QuestionLogPage({
                 })}
               </tbody>
             </table>
+          </div>
+        ) : filtered ? (
+          <div>
+            <EmptyState
+              title="No questions match these filters"
+              body={`No Question in the current scope matches ${activeFilters.join(" · ")}. Clear the filters or loosen one facet to see the rest of the bank.`}
+            />
+            <div className="mt-4">
+              <Link href="/admin/questions" className="btn btn-secondary">
+                Clear filters
+              </Link>
+            </div>
           </div>
         ) : (
           <EmptyState
