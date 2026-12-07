@@ -23,7 +23,16 @@ import {
   sectionAnnouncement,
   sectionFromHash,
 } from "../src/lib/section-switcher";
-import { limitsFormState } from "../src/lib/question-config";
+import {
+  limitsFormState,
+  limitsResetFormState,
+  limitsSavePayload,
+} from "../src/lib/question-config";
+import {
+  GOAL_EXCEEDS_SESSION_LIMIT,
+  resolveTokenGoals,
+  tokenGoalViolationOf,
+} from "../src/lib/session-limits";
 import { HARNESS_LIMIT_DEFAULTS, type Dimension, type DimensionWeights } from "../src/lib/types";
 
 let passed = 0;
@@ -219,6 +228,121 @@ equal(
   HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
   "the defaults fill a missing profile",
 );
+
+// ---------------------------------------------------------------------------
+console.log("the two token numbers restore and a no-op save invents no goal (#144)");
+const legacyStored = { ...HARNESS_LIMIT_DEFAULTS, maxSessionTokens: 64_000 };
+const legacyForm = limitsFormState(legacyStored);
+equal(
+  resolveTokenGoals(legacyForm).goalSessionTokens,
+  64_000,
+  "a Question with no recorded goal shows its Session token limit as the goal, never a blank field",
+);
+const legacyPayload = limitsSavePayload(legacyForm, legacyStored);
+assert(
+  !("goalSessionTokens" in legacyPayload),
+  "a Question with no recorded goal does not gain one on a no-op save",
+);
+equal(
+  legacyPayload,
+  legacyStored,
+  "the no-op Limits payload is byte-identical to the stored document, so no version is appended",
+);
+equal(tokenGoalViolationOf(legacyPayload), null, "an absent goal resolves to the limit and can never violate it");
+
+const authoredStored = { ...HARNESS_LIMIT_DEFAULTS, maxSessionTokens: 64_000, goalSessionTokens: 32_000 };
+const authoredForm = limitsFormState(authoredStored);
+equal(
+  resolveTokenGoals(authoredForm).goalSessionTokens,
+  32_000,
+  "an authored goal restores from the saved configuration",
+);
+equal(authoredForm.maxSessionTokens, 64_000, "the Session token limit beside it restores independently");
+const authoredPayload = limitsSavePayload(authoredForm, authoredStored);
+equal(
+  authoredPayload,
+  authoredStored,
+  "an unchanged authored pair round-trips byte-identically, so the goal stays recorded",
+);
+
+const editedGoalPayload = limitsSavePayload({ ...legacyForm, goalSessionTokens: 50_000 }, legacyStored);
+equal(editedGoalPayload.goalSessionTokens, 50_000, "editing the goal away from the resolved default records it");
+equal(tokenGoalViolationOf(editedGoalPayload), null, "a goal under the Session token limit is accepted");
+
+const followLimitPayload = limitsSavePayload(
+  limitsFormState({ ...legacyStored, maxSessionTokens: 80_000 }),
+  legacyStored,
+);
+assert(
+  !("goalSessionTokens" in followLimitPayload),
+  "with no recorded goal the goal follows the Session token limit and is not written back as explicit",
+);
+equal(followLimitPayload.maxSessionTokens, 80_000, "the edited Session token limit is included");
+equal(tokenGoalViolationOf(followLimitPayload), null, "an omitted goal can never violate the limit");
+
+const equalToDefaultPayload = limitsSavePayload(
+  limitsFormState({ ...legacyStored, goalSessionTokens: 64_000 }),
+  legacyStored,
+);
+assert(
+  !("goalSessionTokens" in equalToDefaultPayload),
+  "typing the already-resolved default as the goal is not an edit away from it, so it stays absent",
+);
+equal(equalToDefaultPayload, legacyStored, "that save is still byte-identical, so it appends no version");
+
+console.log("a goal above the Session token limit is refused with the shared predicate");
+const overGoalPayload = limitsSavePayload({ ...legacyForm, goalSessionTokens: 80_000 }, legacyStored);
+const overGoalViolation = tokenGoalViolationOf(overGoalPayload);
+assert(overGoalViolation !== null, "a goal larger than the Session token limit is a violation");
+equal(overGoalViolation?.code, GOAL_EXCEEDS_SESSION_LIMIT, "the form refusal carries the machine-readable code");
+assert(
+  overGoalViolation?.message.includes("80,000") === true &&
+    overGoalViolation?.message.includes("64,000") === true,
+  "the reason beside the action bar names both token numbers",
+);
+assert(
+  JSON.stringify(overGoalViolation) === JSON.stringify({
+    code: GOAL_EXCEEDS_SESSION_LIMIT,
+    goalSessionTokens: 80_000,
+    sessionTokenLimit: 64_000,
+    message: "Goal token usage (80,000) must not exceed the Session token limit (64,000).",
+  }),
+  "the client refusal is the shared goalTokenLimitViolation result, not a re-derived comparison",
+);
+equal(
+  tokenGoalViolationOf(limitsSavePayload({ ...authoredForm, maxSessionTokens: 20_000 }, authoredStored))?.code,
+  GOAL_EXCEEDS_SESSION_LIMIT,
+  "a stored goal against an edited-down Session token limit is refused before saving",
+);
+
+console.log("Reset to defaults restores the authorable numbers and drops an explicit goal");
+const resetForm = limitsResetFormState({
+  ...HARNESS_LIMIT_DEFAULTS,
+  maxSessionTokens: 64_000,
+  goalSessionTokens: 32_000,
+  maxOutputChars: 1_000,
+  maxFileBytes: 2_000,
+  maxSubmissionChars: 3_000,
+  maxSteps: 5,
+  maxFilesPerTurn: 1,
+});
+equal(resetForm.maxSessionTokens, HARNESS_LIMIT_DEFAULTS.maxSessionTokens, "the Session token limit returns to the default");
+equal(resetForm.maxOutputChars, HARNESS_LIMIT_DEFAULTS.maxOutputChars, "the character caps return to their defaults");
+equal(resetForm.maxFileBytes, HARNESS_LIMIT_DEFAULTS.maxFileBytes, "the file cap returns to its default");
+assert(!("goalSessionTokens" in resetForm), "Reset to defaults leaves the Question with no explicit goal");
+equal(
+  resolveTokenGoals(resetForm).goalSessionTokens,
+  HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
+  "the goal then resolves to the default Session token limit",
+);
+equal(resetForm.maxSteps, 5, "an Engine-only cap the section does not render keeps its stored value");
+equal(resetForm.maxFilesPerTurn, 1, "a Conversation-only cap the section does not render keeps its stored value");
+const resetPayload = limitsSavePayload(resetForm, authoredStored);
+assert(
+  !("goalSessionTokens" in resetPayload),
+  "resetting a stored goal drops it from the save payload rather than rewriting it",
+);
+equal(tokenGoalViolationOf(resetPayload), null, "the reset pair is valid");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

@@ -484,18 +484,69 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#session-limits")).toHaveCount(0);
       await expect(admin.getByText("Tool steps (reserved)")).toHaveCount(0);
       await expect(admin.getByRole("button", { name: /Hide limits|output chars · edit/ })).toHaveCount(0);
+      // #144: both authored token numbers lead the section, side by side — the
+      // Session token limit (the hard cap) then the Goal token usage (the scoring
+      // target) — each with the one line that keeps a cap and a target apart.
+      const sessionTokenLimit = limitsSection.getByLabel("Session token limit", { exact: true });
+      const goalTokenUsage = limitsSection.getByLabel("Goal token usage", { exact: true });
+      await expect(sessionTokenLimit).toBeVisible();
+      await expect(goalTokenUsage).toBeVisible();
+      await expect(
+        limitsSection.getByText("Caps the whole Session, hidden reasoning included", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        limitsSection.getByText("Token Efficiency is scored against this target; it never blocks the Session", {
+          exact: true,
+        }),
+      ).toBeVisible();
       expect(
         await limitsSection
           .getByRole("spinbutton")
           .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).id)),
       ).toEqual([
         "limit-maxSessionTokens",
+        "limit-goalSessionTokens",
         "limit-maxOutputChars",
         "limit-maxTurnInputChars",
         "limit-maxSubmissionChars",
         "limit-maxFileBytes",
         "limit-maxFilesPerSubmission",
       ]);
+      // A Question with no recorded goal shows the resolved goal — its Session
+      // token limit — rather than a blank field.
+      await expect(sessionTokenLimit).toHaveValue("100000");
+      await expect(goalTokenUsage).toHaveValue("100000");
+
+      // #144: a goal above the Session token limit is refused beside the save
+      // actions, with both numbers, and nothing is sent. Reopening proves the
+      // refused save stored nothing and both values restore.
+      await goalTokenUsage.fill("150000");
+      await admin.getByRole("button", { name: "Save", exact: true }).click();
+      const goalRefusal = admin.getByRole("alert").filter({ hasText: /must not exceed/ });
+      await expect(goalRefusal).toBeVisible();
+      // The reason names both numbers; the group separators follow the browser
+      // locale, so pin the copy rather than one locale's formatting.
+      await expect(goalRefusal).toContainText(
+        /Goal token usage \(150[,.\s]?000\) must not exceed the Session token limit \(100[,.\s]?000\)\./,
+      );
+      await admin.reload();
+      await admin.getByRole("tab", { name: "Agent" }).click();
+      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
+      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("100000");
+
+      // Both numbers restore from the saved configuration when the workbench is
+      // reopened, and Reset to defaults returns the authorable numbers to the
+      // defaults and leaves the Question with no explicit goal at the limit.
+      await limitsSection.getByLabel("Goal token usage", { exact: true }).fill("90000");
+      await admin.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(admin.getByRole("status").filter({ hasText: /Saved/ })).toBeVisible();
+      await admin.reload();
+      await admin.getByRole("tab", { name: "Agent" }).click();
+      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
+      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("90000");
+      await limitsSection.getByRole("button", { name: "Reset to defaults" }).click();
+      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
+      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("100000");
       await admin.getByRole("tab", { name: "Question" }).click();
 
       await admin.getByRole("button", { name: "Add text item" }).click();
