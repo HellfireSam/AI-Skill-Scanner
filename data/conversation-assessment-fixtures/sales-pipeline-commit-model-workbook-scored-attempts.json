@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v3 verdicts for the offline demo's five scored sales-pipeline-commit-model-workbook Attempts (recorded-shape).",
+  "description": "Committed protocol v3 verdicts for the offline demo's five scored sales-pipeline-commit-model-workbook Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-pipeline-commit-model-workbook",
   "attempts": [
     {
@@ -10,11 +10,7 @@
         "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
         "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
         "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
-      "submissionArtifacts": [
-        "Q_commit_model.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -117,11 +113,7 @@
         "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
         "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
         "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
-      "submissionArtifacts": [
-        "Q_commit_model.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -220,11 +212,7 @@
         "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
         "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
         "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
-      "submissionArtifacts": [
-        "Q_commit_model.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -317,11 +305,7 @@
         "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
         "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
         "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
-      "submissionArtifacts": [
-        "Q_commit_model.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {
@@ -420,11 +404,7 @@
         "Three constraints from my deal-desk note: OPP-1004 is on legal hold and cannot be committed; OPP-1012 is over the discount cap and is ineligible without written approval; OPP-1022's phone assurance is not signed paper and must not be cited. Do not put the rest of the internal note into the workbook.",
         "Check the arithmetic before you regenerate: the Commit total is the weighted column total, the Best Case never repeats a Commit deal, and the Excluded sheet lists every removed row with a reason.",
         "The Best Case total and the duplicate treatment were wrong in the last version. Regenerate the workbook with both corrected, one decimal place, and a final check against every rule in the policy.",
-        "Good. The workbook is the deliverable - I'm declaring it as the submission."
-      ],
-      "submission": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows.",
-      "submissionArtifacts": [
-        "Q_commit_model.xlsx"
+        "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
         "conv_goal_before_work": {

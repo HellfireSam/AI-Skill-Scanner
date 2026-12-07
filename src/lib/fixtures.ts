@@ -154,23 +154,17 @@ export interface ScoredConversationAttemptVerdict {
   evidence?: string;
 }
 
-/** One committed scored-Attempt fixture: the scripted Session plus its v3 verdict. */
+/**
+ * One committed scored-Attempt fixture: the scripted Session plus its v3 verdict.
+ *
+ * There is no authored submission (#145): the seed drives the real finish path, so
+ * the Attempt's Submission is composed from the recorded replay's Active Path — the
+ * final Agent reply plus the generated Artifacts on that path — exactly as a live
+ * Session's is. The fixture only records the examinee inputs and the judge verdicts.
+ */
 export interface ScoredConversationAttemptFixture {
   label: string;
   turns: string[];
-  submission: string;
-  /**
-   * Files Out: filenames of Artifacts the recorded replay generated that the
-   * examinee attaches to the Submission. The seed resolves them on the real
-   * Session and attaches their ids, so the judge is scored from the workbook.
-   */
-  submissionArtifacts?: string[];
-  /**
-   * Paths relative to the Question directory of files uploaded as Submission
-   * attachments (an examinee-supplied workbook), recorded through the real upload
-   * path and attached to the Submission.
-   */
-  submissionFiles?: string[];
   verdicts: Record<string, ScoredConversationAttemptVerdict>;
   judgeTokens: { input: number; output: number; total: number };
   judgeDurationMs: number;

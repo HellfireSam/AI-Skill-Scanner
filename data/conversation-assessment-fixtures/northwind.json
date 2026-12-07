@@ -1,5 +1,5 @@
 {
-  "description": "A committed Conversation-assessment fixture (ADR-0036, #57): one recorded attempt's pinned payload and its protocol v3 judge verdicts. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend.",
+  "description": "A committed Conversation-assessment fixture (ADR-0036, #57): one recorded attempt's pinned payload and its protocol v3 judge verdicts. The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend.",
   "payload": {
     "questionKey": "sales-northwind-client-brief",
     "configuration": {
@@ -134,7 +134,7 @@
       }
     ],
     "submission": {
-      "text": "Northwind Traders renewal brief: the renewal is at risk before 31 January. Confirmed facts: the contract is not registered in the new procurement workflow (six-week registration), active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the pentest is unscheduled, the September invoice is disputed. Next steps: register the contract (account owner, this week), schedule the pentest (security, by 15 February), rebuild executive coverage (account lead, by 1 February).",
+      "text": "The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
       "attachments": []
     },
     "branchCounts": {
@@ -195,13 +195,13 @@
       "del_required_facts": {
         "value": 3,
         "elicited": true,
-        "evidence": "Counted: Northwind Traders renewal brief; the renewal is at risk before 31 January.; the contract is not registered in the new procurement workflow (six-week registration), active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the pentest is unscheduled, the September invoice is\u2026",
+        "evidence": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
         "agreement": 1
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "Counted: no unsupported claim in the submission.",
+        "evidence": "Counted: no unsupported claim in the confirmed final response.",
         "agreement": 1
       }
     },

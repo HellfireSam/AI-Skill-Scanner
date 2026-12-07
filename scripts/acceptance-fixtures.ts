@@ -99,9 +99,10 @@ function createdQuestionScenario(): { question: QuestionRecord; material: Develo
       disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
     },
   ];
+  // The Reference Conversation is Turn inputs only (#145): Validation judges the
+  // replay's own final reply, so no authored submission is configured here.
   configuration.referenceConversation = {
     turns: [{ input: CREATED_QUESTION.referenceTurnInput }],
-    submission: CREATED_QUESTION.referenceSubmission,
   };
   const material = buildDeveloperMaterial({
     questionKey: CREATED_QUESTION.key,

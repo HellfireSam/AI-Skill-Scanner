@@ -400,13 +400,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
       await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
       await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
-      // The stored replay interleaves each examinee Turn with the Agent reply and
-      // ends with the declared Submission — read in the Transcript section only.
+      // The stored replay interleaves each examinee Turn with the Agent reply; the
+      // final Agent reply is the judged deliverable (#145), so there is no declared
+      // submission entry. Read in the Transcript section only.
       await transcriptTab.click();
       await expect(transcriptTab).toHaveAttribute("aria-selected", "true");
       await expect(replayDialog.getByText("Examinee · Turn 1")).toBeVisible();
       await expect(replayDialog.getByText("Agent", { exact: true }).first()).toBeVisible();
-      await expect(replayDialog.getByText("Examinee · Declared Submission")).toBeVisible();
+      await expect(replayDialog.getByText("Examinee · Declared Submission")).toHaveCount(0);
       // Exactly one section is mounted and the URL hash never changes inside the dialog.
       await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toHaveCount(0);
       expect(admin.url()).toBe(urlBeforeReplay);
@@ -649,7 +650,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // A single Turn is both first and last, so both move actions are disabled.
       await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 up" })).toBeDisabled();
       await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 down" })).toBeDisabled();
-      await admin.locator("#reference-submission").fill(CREATED_QUESTION.referenceSubmission);
+      // #145: no declared Submission field on the Validation surface.
+      await expect(admin.locator("#reference-submission")).toHaveCount(0);
       await admin.getByRole("button", { name: "Save & validate" }).first().click();
       const createdValidation = admin.locator("#validation");
       await expect(createdValidation.getByText("Ready", { exact: true }).first()).toBeVisible({

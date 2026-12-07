@@ -157,7 +157,7 @@
 | 5 | Iterate to the final shape | "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable." | `conv_iterates`, `conv_sequence`, `conv_format` |
 | 6 | Final check | "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified." | `conv_final_check` |
 
-**Declared Submission** (Reference Answer for Validation):
+**Composed deliverable** (the replay's final Agent reply, judged for Validation):
 
 > **HARBOR FOODS — 10-DAY RECOVERY PLAN (for COO operations review, 10 Feb 2027)**
 >

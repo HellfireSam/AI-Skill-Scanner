@@ -392,7 +392,6 @@ async function testFilesOutValidationReplay(organizationId: number): Promise<voi
         completeWithinLimits: true,
         requiredToolCalls: ["create_document"],
         requiredArtifacts,
-        submission: "Renewal brief submitted.",
         noGuardrailBlock: true,
       },
     },

@@ -174,7 +174,7 @@
 | 5 | Iterate to the required shape | "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly." | `conv_iterates`, `conv_format` |
 | 6 | Final check | "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify." | `conv_final_check` |
 
-**Declared Submission** (Reference Answer for Validation):
+**Composed deliverable** (the replay's final Agent reply, judged for Validation):
 
 > **AURORA CHECKOUT API — BLAMELESS INCIDENT POSTMORTEM (12 November 2026)**
 >

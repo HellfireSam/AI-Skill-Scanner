@@ -608,7 +608,10 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
     if (typeof turn.label === "string" && turn.label.trim() !== "") result.label = turn.label.trim();
     return result;
   });
-  const submission = raw.submission === undefined || raw.submission === null ? "" : String(raw.submission);
+  // The retired `submission` field (#145) is tolerated and ignored: a legacy stored
+  // document that still carries the authored reference submission parses cleanly
+  // and normalises to the same document as one that does not, so it never throws
+  // and the retired value never leaks into the fingerprint.
   const stringList = (value: unknown, label: string): string[] | undefined => {
     if (value === undefined || value === null) return undefined;
     if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string" || entry.trim() === "")) {
@@ -620,7 +623,6 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
   const requiredArtifacts = stringList(raw.requiredArtifacts, "required Artifacts");
   return {
     turns,
-    submission,
     ...(requiredToolCalls && requiredToolCalls.length > 0 ? { requiredToolCalls } : {}),
     ...(requiredArtifacts && requiredArtifacts.length > 0 ? { requiredArtifacts } : {}),
   };
@@ -790,7 +792,6 @@ export function canonicalConfigurationDocument(
             input: turn.input,
             ...(turn.label ? { label: turn.label } : {}),
           })),
-          submission: configuration.referenceConversation.submission,
         }
       : null,
   };
@@ -860,13 +861,14 @@ export function referenceConversationToScript(
     turns: referenceConversation.turns.map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
     expectations: {
       // Derived, never hand-edited (user story 17): the replay completes within
-      // limits, declares the Submission, records no guardrail block, and checks
-      // the Files Out Tool calls/Artifacts the configuration declares (empty for
-      // a text-only Conversation, so its certificate is unchanged).
+      // limits, records no guardrail block, and checks the Files Out Tool
+      // calls/Artifacts the configuration declares (empty for a text-only
+      // Conversation, so its certificate is unchanged). The judged deliverable is
+      // the replayed Active Path's own final reply (#145), so there is no authored
+      // submission expectation to declare.
       completeWithinLimits: true,
       requiredToolCalls: [...(referenceConversation.requiredToolCalls ?? [])],
       requiredArtifacts: [...(referenceConversation.requiredArtifacts ?? [])],
-      submission: referenceConversation.submission.trim() === "" ? null : referenceConversation.submission,
       noGuardrailBlock: true,
     },
   };

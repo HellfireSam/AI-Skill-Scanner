@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v3 verdicts for the finance-gross-margin-bridge-workbook Reference Conversation replay. Recorded-shape, offline; re-record before a live pilot.",
+  "description": "Committed protocol v3 verdicts for the finance-gross-margin-bridge-workbook Reference Conversation replay. Recorded-shape, offline; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "finance-gross-margin-bridge-workbook",
   "response": {
     "protocolVersion": 3,

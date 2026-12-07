@@ -16,8 +16,8 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only; the refused Turn input retained as one `turn_refused` Event with its verdicts, never a Turn or Attempt (#112); and the interrupted Turn retained as one `turn_interrupted` Event, never a Turn or Attempt (#108). | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039; #112), `test:refused-attempts` (#112, #108 interrupted-plate rendering) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
-| **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, ADR-0036); calibration pending |
-| **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Submission uploads and Files Out generated documents extracted so protocol v3 judges the workbook's cells; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and file Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:files`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
+| **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
+| **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Files Out generated documents extracted so protocol v3 judges the workbook's cells from the composed Submission; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and composed Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:files`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
 
 ## G1 — unit baseline
 
@@ -514,6 +514,10 @@ proves, with no provider key, network or token spend:
 - the Reference Conversation certificate requires every field judged and every **required** field
   elicited, records the Reference Score (never a Ready threshold) with drift, and re-baselines when
   the judge Model or protocol changes;
+- Validation judges the replay's **own composed deliverable** (#145): the replayed final Agent reply
+  plus the generated Artifacts on its Active Path, extracted and carried as protocol v3 attachments,
+  composed by the same function a live Session uses — with no authored reference submission in the
+  configuration document, the replay input or the surface;
 - finishing an instrumented Conversation creates a `scoring` Attempt and enqueues v3 in the same
   transaction (a dispatch failure rolls both back), the judge result scores the three dimensions and
   stores per-field evidence with Turn anchors, judge usage is attributed to the judge Model, a
@@ -525,7 +529,9 @@ proves, with no provider key, network or token spend:
   drives v3 only, while v2 keeps the harness Model (G2 parity is untouched);
 - the offline seed itself is covered: four Conversation Attempts are scored through the assembled
   engine from committed protocol v3 judge fixtures (mapped onto the real Turn ids with verbatim
-  quotes proven in place) while the eight pre-instrument Attempts stay unscored. The replay and
+  quotes proven in place) while the eight pre-instrument Attempts stay unscored. The committed
+  replay fixture's final recorded Agent reply is the composed deliverable (#145), so Validation and
+  the demo Attempts judge the same text a live finish composes. The replay and
   judge fixtures are recorded-shape and must be re-recorded against a live provider before a live
   pilot; the committed demo needs no key, network or token spend.
 
@@ -873,17 +879,21 @@ limit blocks the Turn with a recorded `tool_step_limit` verdict.
 npm run test:question-bank   # binary Material manifest contract (no database)
 npm run test:files           # Turn-input and Artifact extraction; Evidence Plate read model
 npm run test:tools           # generated workbook extraction + recorded Files Out replay in Validation
-npm run test:persistence     # seeded file-work Questions, certificates and file Submissions
+npm run test:persistence     # seeded file-work Questions, certificates and composed Submissions
 ```
 
 Offline, no provider key or token spend. `test:question-bank` proves a manifest
 may declare XLSX/DOCX/PDF/PNG Material files, that the bytes enter the material
 hash, that a binary item without an uploaded Question Asset is refused rather
-than dropped, and that the migrated Reference Conversation carries the declared
-Files Out Tool/Artifact expectations. `test:tools` proves the generated workbook
+than dropped, that the migrated Reference Conversation carries the declared
+Files Out Tool/Artifact expectations, and that a legacy Golden Script which still
+carries the retired `expectations.submission` parses with the field ignored
+(#145). `test:tools` proves the generated workbook
 is extracted when it is recorded, that the Validation replay offers
 `create_document` and records the produced Artifact on the certificate, and that
-a missing required Artifact fails Validation with its name. `test:files` proves
+a missing required Artifact fails Validation with its name. `test:conversation-assessment`
+proves Validation judges the replayed final reply plus the generated workbook's
+extracted text as the composed deliverable (#145). `test:files` proves
 an uploaded document is extracted once for the Agent and the Evidence Plate prints
 its provenance. `test:evidence` proves the composed Submission of a seeded
 Files-Out Attempt attaches exactly the Artifacts generated on its Active Path, and
@@ -1011,7 +1021,10 @@ Admin role, Organization scope (cross-tenant 404s), CSRF and rate-limit contract
 `npm run test:configuration` (real Postgres) proves the database is the source of truth:
 the seeded repository material migrates byte-identically into configuration version 1 with
 the Demo seed actor; the runtime resolves the harness, Test Cases, Reference Answers and
-Reference Conversation from the database; an instrument save appends an immutable version
+Reference Conversation from the database; a legacy stored configuration document that still
+carries the retired `referenceConversation.submission` parses with the field ignored, and the
+field is not part of the fingerprint going forward (#145); an instrument save
+appends an immutable version
 with the acting Admin and drops Ready until revalidation, while a title/Function/Desired
 Answer edit appends nothing and keeps the certificate; an unapproved model, an unknown
 template variable and an Open-Ended harness system prompt are rejected at save; a type
@@ -1049,8 +1062,9 @@ The journey covers:
 - an **admin rollback** to the previous configuration version, which still requires
   revalidation, followed by a **Save & validate** replay restoring Ready;
 - an **admin creates a Conversation Question with no `questions/<key>/` directory**
-  through the workbench (Materials, harness system prompt, Reference Conversation and
-  Submission) and validates it, proving the self-service path end to end;
+  through the workbench (Materials, harness system prompt and Reference Conversation Turn
+  inputs — no authored submission) and validates it, proving the self-service path end to
+  end;
 - the **employee takes the admin-created Question** from the Ready list before the
   seeded Conversation flow;
 - an **employee account created through the bounded invite flow** (admin creates the

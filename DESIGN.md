@@ -330,13 +330,14 @@ Archived marker wherever it appears.
 - **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
   switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation status,
   issued date, model, dimension roll-up and judge identity), then **Transcript** (the stored replay Turns
-  and the declared Reference Conversation submission) and **Scoring** (the per-dimension and per-field
-  judge evidence). An Open-Ended replay offers **Replay** (each Test Case's input, Reference Answer and
-  Agent output) and **Field evidence**. The failed-validation note and the "no replay log stored" state
-  sit in the section they describe, and the modal head (title, subtitle, status stamp, Close) is
-  unchanged. Transcript entries use hairline-separated rows with a sentence-case bold role label
-  (Examinee · Turn n / Agent / Examinee · Declared Submission), with Agent entries through the sanitising
-  markdown renderer.
+  — each examinee input and the Agent reply; the final reply is the judged deliverable) and **Scoring**
+  (the per-dimension and per-field judge evidence). There is no declared-submission entry: Validation
+  judges the replay's own final response (#145). An Open-Ended replay offers **Replay** (each Test Case's
+  input, Reference Answer and Agent output) and **Field evidence**. The failed-validation note and the
+  "no replay log stored" state sit in the section they describe, and the modal head (title, subtitle,
+  status stamp, Close) is unchanged. Transcript entries use hairline-separated rows with a sentence-case
+  bold role label (Examinee · Turn n / Agent), with Agent entries through the sanitising markdown
+  renderer.
 
 ## 7. Admin surfaces
 
@@ -387,7 +388,9 @@ Archived marker wherever it appears.
   every enforcement decision, while Token Efficiency is scored against a separate **Goal token usage**
   target that resolves to the Session token limit when the Question records none (ADR-0044). The
   **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
-  **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation). The Validation
+  **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation) — Turn inputs
+  only; there is no authored submission field, because Validation judges the replay's own final Agent
+  reply and generated Artifacts (#145). The Validation
   rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
   replay log** button. Version, readiness reason and certificate state appear once each; the provenance
   aside, its History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;

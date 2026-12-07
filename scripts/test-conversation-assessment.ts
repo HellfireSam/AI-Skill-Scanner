@@ -320,6 +320,14 @@ async function testPayloadBuilder(): Promise<void> {
   equal(payload.configuration.fields[0].sourceRef, "4d-indicators@2025#9", "the field's provenance travels with the payload");
   assert(payload.configuration.materials[0].text.includes("Renewal deadline is 31 January"), "the pinned Materials enter as context");
   equal(payload.submission.text, fixture.payload.submission.text, "the confirmed final response enters as the deliverable");
+  // #145: the committed payload fixture's Submission is the recorded Active
+  // Path's own composed deliverable — the final Agent reply — never an authored
+  // reference submission.
+  equal(
+    fixture.payload.submission.text,
+    fixture.payload.activePath[fixture.payload.activePath.length - 1]?.agentOutput,
+    "the fixture's deliverable is composed from its recorded Active Path",
+  );
   equal(payload.evidence.timeLimitSeconds, 900, "the computed evidence inputs enter as data");
 
   const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
@@ -692,7 +700,7 @@ import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { getSessionEvidence } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
-import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
+import { loadConversationAssessmentFixtures, loadConversationReplays, type ConversationReplayFixture } from "../src/lib/fixtures";
 import { seedDemoData } from "../src/lib/seed";
 import { evaluateQuestionPipeline, type ValidationRunOptions } from "../src/lib/validation";
 import { checkReadiness } from "../src/lib/readiness";
@@ -919,51 +927,122 @@ async function testConversationScoringMath(): Promise<void> {
   );
 }
 
-function recordedAgentRunner(): ConversationAgentRunner {
-  return async ({ turnIndex }) => {
-    const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === "sales-northwind-client-brief");
-    const recorded = replay?.turns[turnIndex];
-    const agentOutput =
-      typeof recorded === "string" ? recorded : (recorded?.output ?? `Recorded reply ${turnIndex + 1}`);
+function replayFor(questionKey: string): ConversationReplayFixture {
+  const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === questionKey);
+  if (!replay) throw new Error(`No committed Conversation replay for ${questionKey}.`);
+  return replay;
+}
+
+/**
+ * The recorded-shape Agent Under Test for a committed replay. Recorded Tool calls
+ * are replayed through the same bounded Tool loop a live Turn uses, so a Files Out
+ * replay really produces (and extracts) its generated Artifact (#145).
+ */
+function replayRunner(questionKey: string): ConversationAgentRunner {
+  return async ({ turnIndex, executeTool }) => {
+    const replay = replayFor(questionKey);
+    const recorded = replay.turns[turnIndex];
+    if (recorded === undefined) throw new Error(`The ${questionKey} replay has no Turn ${turnIndex + 1}.`);
+    const agentOutput = typeof recorded === "string" ? recorded : recorded.output;
+    const toolCalls = typeof recorded === "string" ? [] : (recorded.toolCalls ?? []);
+    const recordedCalls: { id: string; name: string; arguments: string; ok: boolean; result?: string }[] = [];
+    for (const [index, call] of toolCalls.entries()) {
+      if (!executeTool) throw new Error(`The ${questionKey} replay records a Tool call but no Tool is offered.`);
+      const id = `replay-${turnIndex + 1}-${index + 1}`;
+      const result = await executeTool({ id, name: call.name, arguments: call.arguments });
+      recordedCalls.push({ id, name: call.name, arguments: call.arguments, ok: true, result });
+    }
     return {
       agentOutput,
       tokens: { input: 40, output: 20, total: 60 },
       agentDurationMs: 100,
-      model: "deepseek-flash",
+      model: replay.model || "deepseek-flash",
+      ...(recordedCalls.length > 0 ? { toolCalls: recordedCalls, steps: recordedCalls.length + 1 } : {}),
     };
   };
 }
 
 function recordedJudgeRun(
   fixtureResponse: NonNullable<ReturnType<typeof loadConversationAssessmentFixtures>[number]["response"]>,
+  captured?: ConversationJudgeRequest[],
 ): NonNullable<ValidationRunOptions["conversationJudgeRunner"]> {
-  return async () => ({ response: fixtureResponse, warnings: [], wallMs: 1, stderr: "" });
+  return async (request) => {
+    captured?.push(request);
+    return { response: fixtureResponse, warnings: [], wallMs: 1, stderr: "" };
+  };
+}
+
+/** The last recorded Agent reply of a committed replay: the composed deliverable. */
+function finalReplayReply(questionKey: string): string {
+  const replay = replayFor(questionKey);
+  const final = replay.turns[replay.turns.length - 1];
+  return typeof final === "string" ? final : final.output;
+}
+
+function referenceReplayResponse(questionKey: string): NonNullable<ReturnType<typeof loadConversationAssessmentFixtures>[number]["response"]> {
+  const fixture = loadConversationAssessmentFixtures().find(
+    (entry) => entry.questionKey === questionKey && entry.response !== undefined,
+  );
+  if (!fixture?.response) throw new Error(`The committed reference-replay fixtures are missing ${questionKey}.`);
+  return fixture.response;
 }
 
 function certificationFixture(): NonNullable<ReturnType<typeof loadConversationAssessmentFixtures>[number]["response"]> {
-  const fixture = loadConversationAssessmentFixtures().find((entry) => entry.questionKey === "sales-northwind-client-brief");
-  if (!fixture?.response) throw new Error("The committed reference-replay fixture is missing.");
-  return fixture.response;
+  return referenceReplayResponse("sales-northwind-client-brief");
 }
 
 async function testCertificate(organizationId: number, question: QuestionRecord): Promise<void> {
   console.log("Conversation execution certificate (ADR-0036, #60)");
-  const replay = recordedAgentRunner();
+  const replay = replayRunner(question.key);
+  // The pinned material carries no authored submission (#145): Validation judges
+  // the replay's own final reply.
+  assert(
+    !("submission" in (question.material?.goldenScript?.expectations ?? {})),
+    "the pinned Golden Script carries no authored submission",
+  );
 
   // A passing certificate: every field judged, every required field elicited,
   // the Reference Score recorded, never a threshold.
+  const replayedRequests: ConversationJudgeRequest[] = [];
   const passing = await evaluateQuestionPipeline(question, {
     conversationRunner: replay,
-    conversationJudgeRunner: recordedJudgeRun(certificationFixture()),
+    conversationJudgeRunner: recordedJudgeRun(certificationFixture(), replayedRequests),
   });
   assert(passing.passed, "a reference replay that elicits every required field passes");
   equal(passing.error, null, "a passing certificate carries no error");
+  // #145: the certificate's payload judges the replayed final Agent reply, composed
+  // exactly as a live Session's Submission is — no authored reference submission.
+  equal(replayedRequests.length, 1, "the certificate judges the replay once");
+  equal(
+    replayedRequests[0].submission.text,
+    finalReplayReply(question.key),
+    "Validation judges the replayed final Agent reply as the composed deliverable",
+  );
+  equal(
+    replayedRequests[0].submission.attachments,
+    [],
+    "a text-only Conversation replay attaches no generated Artifact",
+  );
+  assert(
+    !JSON.stringify(passing.expectations).includes("submission"),
+    "the stored certificate expectations carry no authored submission",
+  );
   const assessment = passing.results.find((result) => result.testCaseId === "reference-assessment");
   assert(assessment !== undefined, "the certificate stores a Reference Conversation assessment case");
   equal(assessment?.passed, true, "the assessment case passes");
   equal(assessment?.judge?.modelId, conversationJudgeIdentity().modelId, "the judge identity is recorded with the certificate");
   equal(assessment?.judge?.protocolVersion, 3, "the judge protocol version is recorded");
   equal(assessment?.referenceScore, 100, "the Reference Score is recorded");
+  equal(
+    assessment?.agentOutput,
+    finalReplayReply(question.key),
+    "the certificate records the replayed final reply it judged",
+  );
+  equal(assessment?.replayInput?.turns?.length, question.material?.goldenScript?.turns.length, "the replay input snapshots the Turn inputs");
+  assert(
+    !(assessment?.replayInput !== undefined && "submission" in assessment.replayInput),
+    "the stored replay input carries no declared submission",
+  );
   equal(assessment?.fields.length, 5, "the judge's output field judgements are stored");
   equal(assessment?.promptFields.length, 8, "the judge's prompt field judgements are stored");
   assert(
@@ -1048,6 +1127,64 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
   }
 }
 
+/**
+ * #145: Validation must judge the replayed Conversation exactly as a live Attempt
+ * is judged — the replayed final Agent reply plus the generated Artifacts on the
+ * Active Path, extracted and carried as protocol v3 attachments. There is no
+ * authored submission anywhere in the replay.
+ */
+async function testValidationJudgesComposedReplay(organizationId: number): Promise<void> {
+  console.log("Validation judges the replayed Conversation's composed deliverable (#145)");
+  const key = "finance-gross-margin-bridge-workbook";
+  const question = await getQuestionByKey(organizationId, key);
+  if (!question) throw new Error(`The seeded Question ${key} is missing.`);
+  assert(question.capabilities.filesOut === true, "the workbook Question enables Files Out");
+  const requests: ConversationJudgeRequest[] = [];
+  const settled = await evaluateQuestionPipeline(question, {
+    conversationRunner: replayRunner(key),
+    conversationJudgeRunner: recordedJudgeRun(referenceReplayResponse(key), requests),
+  });
+  assert(settled.passed, `a workbook replay that elicits every required field passes (${settled.error ?? "no error"})`);
+  equal(requests.length, 1, "Validation judges the replay once");
+  const request = requests[0];
+  const composedText = finalReplayReply(key);
+  equal(request.submission.text, composedText, "the judged deliverable text is the replayed final Agent reply");
+  assert(request.submission.attachments.length > 0, "the generated workbook on the Active Path is a judged attachment");
+  const attachment = request.submission.attachments[0];
+  assert(
+    attachment.filename.startsWith("Q3_margin_bridge.xlsx") &&
+      attachment.mimeType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "the attachment keeps the generated workbook's filename and MIME",
+  );
+  assert(
+    attachment.text.length > 0 && !attachment.text.includes("no extracted text"),
+    "the judge reads the generated workbook's extracted text, not a placeholder",
+  );
+  // The replay's bounded Tool loop really produced the document, and the
+  // certificate records what it produced per Turn.
+  const turnCases = settled.results.filter((result) => result.testCaseId.startsWith("turn-"));
+  assert(
+    turnCases.some((result) => (result.artifacts?.length ?? 0) > 0),
+    "the certificate records the Artifact the replay generated",
+  );
+  const assessment = settled.results.find((result) => result.testCaseId === "reference-assessment");
+  assert(assessment !== undefined, "the certificate stores the Reference Conversation assessment case");
+  equal(assessment?.agentOutput, composedText, "the certificate records the replayed final reply as the deliverable");
+  assert(typeof assessment?.referenceScore === "number", "the Reference Score is recorded from the replayed deliverable");
+  assert(
+    !("submission" in (question.material?.goldenScript?.expectations ?? {})),
+    "no authored reference submission exists to judge",
+  );
+  // The deliverable is the replayed Conversation's Active Path, so no displaced
+  // branch or Reference Conversation text enters the judged payload, and the
+  // protocol-v3 Submission shape is unchanged (text plus attachments only).
+  assert(
+    !JSON.stringify(request).includes("referenceConversation"),
+    "the judged payload carries only the replay's own evidence",
+  );
+  equal(Object.keys(request.submission).sort(), ["attachments", "text"], "the protocol v3 Submission shape is unchanged");
+}
+
 function testCalibrationArithmetic(): void {
   console.log("calibration tooling (ADR-0036, #62)");
   const agreements = fieldAgreementAcrossPasses([
@@ -1119,6 +1256,7 @@ async function partB(): Promise<void> {
   assert(question.fields.length === 13, "the seeded Question resolves the 13 enabled instrument fields");
   const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
   await testCertificate(organizationId, question);
+  await testValidationJudgesComposedReplay(organizationId);
 
   const clock = scriptedClock(Date.now());
   const captured: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];

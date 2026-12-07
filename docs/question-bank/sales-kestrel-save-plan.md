@@ -172,7 +172,7 @@
 | 5 | Iterate to the proposal | "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June." | `conv_iterates`, `conv_format` |
 | 6 | Final check | "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off." | `conv_final_check` |
 
-**Declared Submission** (Reference Answer for Validation):
+**Composed deliverable** (the replay's final Agent reply, judged for Validation):
 
 > **KESTREL HEALTH — SAVE PLAN (for VP Sales and the renewal committee, 30 Apr 2027)**
 >

@@ -58,7 +58,6 @@ function goldenScript(expectations: Record<string, unknown> = {}) {
       completeWithinLimits: true,
       requiredToolCalls: [],
       requiredArtifacts: [],
-      submission: "A short, verified recommendation.",
       noGuardrailBlock: true,
       ...expectations,
     },
@@ -361,6 +360,37 @@ async function main(): Promise<void> {
   const legacyMigrated = configurationFromDeveloperMaterial({ type: "conversation", materials: "" }, legacy.material!);
   assert(legacyMigrated.materials.length === 1, "a manifest without a materials list keeps the legacy single text item");
   assert(legacyMigrated.materials[0].title === "Materials", "the legacy item keeps its title and disclosure default");
+
+  // #145: a Golden Script stored before the authored reference submission was
+  // retired still carries `expectations.submission`. It must parse (tolerating and
+  // ignoring the field), and the migrated Reference Conversation must not carry it.
+  const legacySubmissionDir = path.join(root, "conv-legacy-submission");
+  fs.mkdirSync(path.join(legacySubmissionDir, "cases"), { recursive: true });
+  fs.writeFileSync(path.join(legacySubmissionDir, "cases", "source.md"), "Legacy source.\n");
+  writeJson(path.join(legacySubmissionDir, "manifest.json"), manifest("conv-legacy-submission", {}));
+  writeJson(path.join(legacySubmissionDir, "harness.json"), harness("You help.\n{{materials}}"));
+  writeJson(
+    path.join(legacySubmissionDir, "golden-script.json"),
+    goldenScript({ submission: "A legacy authored reference submission." }),
+  );
+  const legacySubmission = loadDeveloperMaterial("conv-legacy-submission");
+  assert(
+    legacySubmission.material !== null && legacySubmission.error === null,
+    "a legacy Golden Script that still carries an authored submission parses",
+  );
+  assert(
+    !("submission" in (legacySubmission.material?.goldenScript?.expectations ?? {})),
+    "the retired submission field is ignored, never retained",
+  );
+  const legacySubmissionMigrated = configurationFromDeveloperMaterial(
+    { type: "conversation", materials: "" },
+    legacySubmission.material!,
+  );
+  assert(
+    legacySubmissionMigrated.referenceConversation !== null &&
+      !("submission" in legacySubmissionMigrated.referenceConversation),
+    "the retired submission is not migrated into the Reference Conversation document",
+  );
 
   console.log("\nPer-Question Conversation instrument (#69)");
   const { loadQuestionRubricCatalogue, loadDefaultConversationRubricCatalogue } = await import(

@@ -1,5 +1,5 @@
 {
-  "description": "Offline protocol v3 judge verdicts for the operations-harbor-supplier-replan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and declared Submission; re-record before a live pilot.",
+  "description": "Offline protocol v3 judge verdicts for the operations-harbor-supplier-replan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "operations-harbor-supplier-replan",
   "response": {
     "protocolVersion": 3,
@@ -78,17 +78,17 @@
       "del_requested_sections": {
         "value": 4,
         "elicited": true,
-        "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+        "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+        "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
       },
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+        "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
       }
     },
     "warnings": [],

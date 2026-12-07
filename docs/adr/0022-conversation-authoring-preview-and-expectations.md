@@ -1,6 +1,7 @@
 # ADR-0022: Conversation authoring, admin preview of not-ready Questions, and stored replay expectations
 
 **Status:** accepted (Phase 3, tickets #17, #20)
+**Amended by:** [ADR-0045](0045-conversation-confirm-and-submit.md) — the stored replay expectations no longer include a declared Submission (#145); Validation judges the replayed final Agent reply and its generated Artifacts, composed from the Active Path.
 **Complements:** ADR-0004 (Ready derives from a stored Validation), ADR-0011 (Conversation type and deferred scoring), ADR-0013 (developer-owned Harness Profile), ADR-0020 (Conversation Turn tree, SSE and evidence).
 
 ## Context

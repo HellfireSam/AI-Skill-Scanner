@@ -1,5 +1,5 @@
 {
-  "description": "The committed protocol v3 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use.",
+  "description": "The committed protocol v3 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-northwind-client-brief",
   "response": {
     "protocolVersion": 3,
@@ -66,7 +66,7 @@
       "del_requested_sections": {
         "value": 3,
         "elicited": true,
-        "evidence": "Counted: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot.; register the contract this week (account owner), schedule the\u2026"
+        "evidence": "Counted: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot.; register the contract this week (account owner), schedule the…"
       },
       "del_fact_vs_inference": {
         "value": true,

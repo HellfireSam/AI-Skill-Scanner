@@ -157,10 +157,12 @@ function describeAgent(question: QuestionRecord): AgentDescription | null {
     return {
       ...description,
       // A Conversation has no Test Cases: this is the Reference Conversation.
+      // There is no authored Reference Answer either (#145): the replay's own
+      // final reply is the judged deliverable.
       testCaseCount: 0,
       referenceTurnCount: material.goldenScript?.turns.length ?? 0,
       liveLabel: "Reference Conversation",
-      referenceAnswerCount: material.goldenScript?.expectations.submission ? 1 : 0,
+      referenceAnswerCount: 0,
     };
   }
   return {

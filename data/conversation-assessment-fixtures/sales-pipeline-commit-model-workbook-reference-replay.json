@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v3 verdicts for the sales-pipeline-commit-model-workbook Reference Conversation replay (recorded-shape, offline).",
+  "description": "Committed protocol v3 verdicts for the sales-pipeline-commit-model-workbook Reference Conversation replay (recorded-shape, offline). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-pipeline-commit-model-workbook",
   "response": {
     "protocolVersion": 3,

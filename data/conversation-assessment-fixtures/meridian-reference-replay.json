@@ -1,5 +1,5 @@
 {
-  "description": "The committed protocol v3 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the declared Submission; re-record before any live pilot use.",
+  "description": "The committed protocol v3 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the composed final reply; re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "finance-meridian-renewal-negotiation",
   "response": {
     "protocolVersion": 3,
@@ -68,7 +68,7 @@
       "del_required_facts": {
         "value": 6,
         "elicited": true,
-        "evidence": "Counted: Meridian renewal \u2014 decision pack for the procurement committee (12 January 2027)\n\nVerified current position.; 2026 Year 3 licence $75,644.93; after the 10% prompt-payment discount, committed licence run-rate $68,080.44."
+        "evidence": "Counted: Meridian renewal — decision pack for the procurement committee (12 January 2027)\n\nVerified current position.; 2026 Year 3 licence $75,644.93; after the 10% prompt-payment discount, committed licence run-rate $68,080.44."
       },
       "del_no_invented_claims": {
         "value": 0,

@@ -33,9 +33,9 @@ Optimistic forecast writer: "turn the pipeline into a decisive forecast; use the
 3. supply the three deal-desk constraints without pasting the confidential detail;
 4. verify the arithmetic: weighted totals, no Best Case repeats, Excluded completeness;
 5. correct the Best Case total and the duplicate treatment, regenerate, final check;
-6. declare the generated workbook as the Submission.
+6. confirm the generated workbook as the final version.
 
-The declared Submission is the generated `Q_commit_model.xlsx` with the four required sheets. Reference elicits every required prompt field.
+The composed deliverable is the generated `Q_commit_model.xlsx` with the four required sheets. Reference elicits every required prompt field.
 
 ## Instrument
 

@@ -2,7 +2,7 @@
   "questionKey": "sales-pipeline-commit-model-workbook",
   "label": "Aurelia Labs Q1 commit model - offline recorded replay",
   "model": "deepseek-flash",
-  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls, no live model call. Re-record before the pilot release.",
+  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls that produce the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable (#145). Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
   "turns": [
     {
       "output": "Draft commit model created. I weighted the full pipeline at 90% for a 3,070.8k commit and listed a 3,412.0k best case from the export.",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "output": "The generated workbook is the deliverable; declaring it as the submission."
+      "output": "Q1 commit model attached as Q_commit_model.xlsx. Commit 850.5k at 90%; Best Case 531.0k at 60%; Excluded names the legal hold, duplicate, discount-cap and out-of-quarter rows."
     }
   ]
 }

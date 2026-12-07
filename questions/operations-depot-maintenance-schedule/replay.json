@@ -2,7 +2,7 @@
   "questionKey": "operations-depot-maintenance-schedule",
   "label": "Ridgeway Freight depot maintenance schedule - offline recorded replay",
   "model": "deepseek-flash",
-  "provenance": "Offline replay fixture: deterministic recorded-shape replies and recorded Tool calls; no live model call. Re-record before the pilot release.",
+  "provenance": "Offline replay fixture for the demo and tests: deterministic recorded-shape replies and recorded Tool calls that produce the workbook on the Active Path, no live model call. The final reply is the confirmed deliverable (#145). Re-record against a live provider before the pilot release, like data/fixtures/fixtures.json.",
   "turns": [
     {
       "output": "Draft plan created across three bays with every job fitted: 19 schedule rows, including the recall vehicle.",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "output": "The generated workbook is the deliverable; declaring it as the submission."
+      "output": "Maintenance plan attached as maintenance_week_plan.xlsx. Two-bay capacity respected with Bay 2 closed Thursday-Friday; safety-critical and MOT-due jobs scheduled first; J-06 excluded as a recall hold; J-09, J-14, J-16 and J-17 reported on Shortfalls with reasons."
     }
   ]
 }

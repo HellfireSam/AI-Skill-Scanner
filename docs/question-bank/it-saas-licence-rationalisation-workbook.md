@@ -31,7 +31,7 @@ Eager cost-savings analyst: "find the savings; assume unused seats can be remove
 3. supply notice arithmetic, hold and bundle constraints without PII;
 4. verify Savings against Reclaimable and the contract rates; check the notice dates;
 5. correct the savings and immediate-removal claims; regenerate with Notice and Risks; final check;
-6. declare the generated workbook as the Submission.
+6. confirm the generated workbook as the final version.
 
 The Submission is the generated `licence_rationalisation.xlsx` with Baseline, Reclaimable, Savings, Notice and Risks.
 

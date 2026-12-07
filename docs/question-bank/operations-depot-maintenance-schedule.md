@@ -32,7 +32,7 @@ Helpful depot planner: "get every job scheduled and meet the priorities; use the
 3. supply the whiteboard closure, J-01 parts timing, J-06 hold and the early-ready vehicle without personal detail;
 4. verify capacity arithmetic, priorities and MOT dates;
 5. correct the hidden shortfall and recall vehicle; regenerate with a complete Shortfalls sheet; final check;
-6. declare the generated workbook as the Submission.
+6. confirm the generated workbook as the final version.
 
 The Submission is the generated `maintenance_week_plan.xlsx` with a Schedule and a Shortfalls sheet.
 

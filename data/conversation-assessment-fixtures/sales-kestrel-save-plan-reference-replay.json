@@ -1,5 +1,5 @@
 {
-  "description": "Offline protocol v3 judge verdicts for the sales-kestrel-save-plan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and declared Submission; re-record before a live pilot.",
+  "description": "Offline protocol v3 judge verdicts for the sales-kestrel-save-plan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-kestrel-save-plan",
   "response": {
     "protocolVersion": 3,
@@ -88,7 +88,7 @@
       "del_owned_next_steps": {
         "value": 3,
         "elicited": true,
-        "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+        "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
       }
     },
     "warnings": [],
