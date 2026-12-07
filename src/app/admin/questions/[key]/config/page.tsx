@@ -33,7 +33,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
     listFunctions(organizationId),
     countAttempts(organizationId, workbench.question.id),
   ]);
-  const { question, readiness, validation, latestRun, previousValidation } = workbench;
+  const { question, readiness, validation, latestRun } = workbench;
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
@@ -119,7 +119,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               status={readiness.status}
               reason={readiness.reason}
               initialValidation={validation}
-              initialPrevious={previousValidation}
               initialRun={latestRun}
             />
           </div>

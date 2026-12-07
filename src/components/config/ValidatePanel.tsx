@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import {
   VALIDATION_IN_PROGRESS_REASON,
   isValidationInFlight,
-  type ValidationCaseResult,
   type ValidationRecord,
 } from "@/lib/types";
 import { triggerValidation } from "@/lib/validation-trigger";
 
-import { driftNote, referenceDrift, referenceScoreOfValidation, referenceScoresOf } from "@/lib/validation-report";
-import { SectionHeading, Stamp, StatusStamp } from "@/components/ui";
+import { referenceScoreOfValidation } from "@/lib/validation-report";
+import { SectionHeading, StatusStamp } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
+import { ReplayLogDialog } from "./ReplayLogDialog";
 
 interface Props {
   questionKey: string;
@@ -24,8 +24,6 @@ interface Props {
   reason: string;
   /** Latest settled certificate (Ready derives from this one). */
   initialValidation: ValidationRecord | null;
-  /** The previous settled certificate at the same fingerprint, for the drift note. */
-  initialPrevious: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
 }
@@ -37,15 +35,15 @@ function elapsedLabel(createdAt: string, nowMs: number): string {
 }
 
 /**
- * The Validation panel and its stored Result (ADR-0025, ticket #118).
+ * The Validation panel and its stored Result (ADR-0025, #118, #129).
  *
  * Validation is an execution gate: it passes when the replay completes and every
  * Rubric Field returns a judgement. The surface uses plain names — the panel is
  * **Validation**, the settled record is the **Result**, and the action is always
- * **Run validation**. The Result shows only the facts an Admin acts on (issued
- * date, classification Model, Reference Score and drift, and one expandable row
- * per Test Case) and expands each case into Input → Output → field judgements
- * from the replay input snapshotted into the stored result.
+ * **Run validation**. The rail keeps the result summary compact (issued date,
+ * Classification model, Reference score) and offers one **View replay log**
+ * button; the full-width dialog shows the stored replay, the dimension roll-up,
+ * the per-field judge evidence and the judge identity.
  */
 export function ValidatePanel({
   questionKey,
@@ -55,13 +53,13 @@ export function ValidatePanel({
   status,
   reason,
   initialValidation,
-  initialPrevious,
   initialRun,
 }: Props) {
   const router = useRouter();
   const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
-  const [previous, setPrevious] = useState<ValidationRecord | null>(initialPrevious);
   const [run, setRun] = useState<ValidationRecord | null>(initialRun);
+  const [replayOpen, setReplayOpen] = useState(false);
+  const replayTriggerRef = useRef<HTMLButtonElement>(null);
   const [servedReason, setServedReason] = useState(reason);
   const [servedStatus, setServedStatus] = useState(status);
   const [busy, setBusy] = useState(false);
@@ -71,7 +69,6 @@ export function ValidatePanel({
 
   // Server props are the source of truth after a refresh; keep local state in sync.
   useEffect(() => setValidation(initialValidation), [initialValidation]);
-  useEffect(() => setPrevious(initialPrevious), [initialPrevious]);
   useEffect(() => setRun(initialRun), [initialRun]);
   useEffect(() => {
     setServedReason(reason);
@@ -147,18 +144,6 @@ export function ValidatePanel({
   };
 
   const referenceScore = referenceScoreOfValidation(validation);
-  const caseScores = referenceScoresOf(validation);
-  const drift = validation ? referenceDrift(validation, previous) : null;
-
-  /** A field's judged value in the words its Scoring type uses (ticket #118). */
-  const fieldValueLabel = (field: ValidationCaseResult["fields"][number]): string => {
-    if (field.kind === "boolean") {
-      const numeric = typeof field.value === "boolean" ? (field.value ? 1 : 0) : Number(field.value ?? 0);
-      return numeric >= Math.max(1, field.target) ? "Yes" : "No";
-    }
-    if (field.kind === "count_at_most") return `${String(field.value ?? "—")} (max ${field.target})`;
-    return `${String(field.value ?? "—")} of ${field.target} required`;
-  };
 
   return (
     <section className="plate-focus scroll-mt-20" id="validation">
@@ -242,97 +227,42 @@ export function ValidatePanel({
               <span className="kv-key">Classification model</span>
               <span className="kv-val text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
-            {questionType !== "conversation" ? (
-              <div className="kv-row">
-                <span className="kv-key">Reference score</span>
-                <span className="kv-val">
-                  <span className="num font-medium">{formatScore(referenceScore)}</span>
-                  <span className="ml-2 text-[11.5px] text-muted">suggestive baseline, not a gate</span>
-                  {drift ? (
-                    <span className="mt-1 block text-[13px] text-pending">{driftNote(drift)}</span>
-                  ) : (
-                    <span className="mt-1 block text-[13px] text-faint">no earlier run at this configuration</span>
-                  )}
-                </span>
-              </div>
-            ) : null}
+            <div className="kv-row">
+              <span className="kv-key">Reference score</span>
+              <span className="kv-val num font-medium">{formatScore(referenceScore)}</span>
+            </div>
           </div>
-          <div className="space-y-2 px-4 pb-4 sm:px-5">
-            {validation.results.map((result, index) => (
-              <details key={result.testCaseId} className="border border-rule bg-paper" open={!result.passed}>
-                <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
-                  <span className="text-[12px] font-medium text-graphite">{result.label}</span>
-                  <span className="flex items-center gap-3">
-                    {questionType !== "conversation" ? (
-                      <span className="text-[11.5px] text-graphite">score {formatScore(caseScores[index] ?? null)}</span>
-                    ) : null}
-                    <Stamp tone={result.passed ? "ready" : "danger"}>{result.passed ? "Judged" : "No judgement"}</Stamp>
-                  </span>
-                </summary>
-                <div className="space-y-2.5 border-t border-rule px-3 py-2.5">
-                  {result.error ? <p className="text-[12px] text-signal">{result.error}</p> : null}
-                  {result.replayInput ? (
-                    <div className="space-y-2">
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Input</div>
-                        {result.replayInput.testCaseInput !== undefined ? (
-                          <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.testCaseInput}</pre>
-                        ) : null}
-                        {result.replayInput.referenceAnswer !== undefined ? (
-                          <>
-                            <div className="mt-1 text-[11px] text-faint">Reference answer</div>
-                            <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.referenceAnswer}</pre>
-                          </>
-                        ) : null}
-                        {(result.replayInput.turns ?? []).length > 0 ? (
-                          <ol className="mt-1 list-decimal space-y-1 pl-5 text-[12px] text-graphite">
-                            {(result.replayInput.turns ?? []).map((turn, turnIndex) => (
-                              <li key={`${result.testCaseId}-turn-${turnIndex}`}>{turn}</li>
-                            ))}
-                          </ol>
-                        ) : null}
-                        {result.replayInput.submission !== undefined ? (
-                          <>
-                            <div className="mt-1 text-[11px] text-faint">Declared submission</div>
-                            <pre className="mono-block max-h-[160px] scroll-thin whitespace-pre-wrap">{result.replayInput.submission}</pre>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-                  {result.agentOutput ? (
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Output</div>
-                      <pre className="mono-block max-h-[180px] scroll-thin whitespace-pre-wrap">{result.agentOutput}</pre>
-                    </div>
-                  ) : null}
-                  {result.model ? <p className="text-[13px] text-faint">model: {result.model}</p> : null}
-                  {[...result.fields, ...result.promptFields].length > 0 ? (
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-faint">Field judgements</div>
-                      {[...result.fields, ...result.promptFields].map((field) => (
-                        <div key={field.key} className="flex items-baseline justify-between gap-3 text-[12px]">
-                          <span className="text-muted">{field.label}</span>
-                          <span className="text-graphite">
-                            {fieldValueLabel(field)}
-                            <span className="text-faint"> · {formatScore(field.score)}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </details>
-            ))}
+          <div className="px-4 pb-4 sm:px-5">
+            <button
+              ref={replayTriggerRef}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setReplayOpen(true)}
+            >
+              View replay log
+            </button>
           </div>
         </div>
       ) : (
         <div className="plate-foot">
           <span className="margin-note">
-            {questionType === "multiple_choice" ? "No pipeline validation applies to answer-key scoring." : "No Result stored for this configuration yet."}
+            {questionType === "multiple_choice"
+              ? "No pipeline validation applies to answer-key scoring."
+              : "No Result stored for this configuration yet."}
           </span>
         </div>
       )}
+
+      {replayOpen && validation ? (
+        <ReplayLogDialog
+          validation={validation}
+          questionType={questionType}
+          onClose={() => {
+            setReplayOpen(false);
+            requestAnimationFrame(() => replayTriggerRef.current?.focus());
+          }}
+        />
+      ) : null}
     </section>
   );
 }

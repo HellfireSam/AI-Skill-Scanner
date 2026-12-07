@@ -476,6 +476,22 @@ async function main(): Promise<void> {
       "a full-marks Reference Answer records a Reference Score of 100",
     );
     assert(settled?.results.every((result) => result.fields.length > 0) === true, "per-case output field evidence is stored");
+    // #129: the stored result carries the dimension roll-up itself, so the replay
+    // dialog never recomputes it from the current configuration.
+    assert(
+      settled?.results.every((result) => (result.dimensionRollup?.length ?? 0) > 0) === true,
+      "every stored case carries the dimension roll-up (#129)",
+    );
+    assert(
+      settled?.results.every(
+        (result) => result.dimensionRollup?.some((dimension) => dimension.dimension === "token_efficiency") === true,
+      ) === true,
+      "the stored roll-up includes the Token Efficiency dimension",
+    );
+    assert(
+      settled?.results.every((result) => typeof result.weightedTotal === "number") === true,
+      "the stored roll-up records its weighted total",
+    );
     assert(settled?.results.every((result) => Boolean(result.model)) === true, "the provider model string is recorded per case");
     assert(settled?.harnessVersion === material.harness.version, "the run stores the Harness Profile version");
     assert(settled?.modelId === material.harness.model.id, "the run stores the model string");
@@ -580,6 +596,41 @@ async function main(): Promise<void> {
       replayTurns.every((result) => typeof result.agentOutput === "string") === true,
       true,
       "every replay Turn records its agent output",
+    );
+    // #129: the certificate stores the interleaved replay and the dimension roll-up.
+    const assessmentCase = conversationSettled?.results.find(
+      (result) => result.testCaseId === "reference-assessment",
+    );
+    const scriptTurnCount = conversationMaterial.goldenScript?.turns.length ?? 0;
+    equal(
+      assessmentCase?.replayTurns?.filter((entry) => entry.role === "examinee").length,
+      scriptTurnCount,
+      "the certificate stores every examinee Turn of the replay log",
+    );
+    equal(
+      assessmentCase?.replayTurns?.filter((entry) => entry.role === "agent").length,
+      scriptTurnCount,
+      "the certificate stores the Agent reply to every examinee Turn",
+    );
+    assert(
+      (assessmentCase?.replayTurns ?? []).every(
+        (entry, index) => entry.role === (index % 2 === 0 ? "examinee" : "agent"),
+      ),
+      "the stored replay log interleaves examinee and Agent entries",
+    );
+    equal(
+      assessmentCase?.dimensionRollup?.length,
+      3,
+      "the Conversation certificate stores the three-dimension roll-up",
+    );
+    assert(
+      typeof assessmentCase?.weightedTotal === "number",
+      "the Conversation certificate stores the weighted total",
+    );
+    assert(
+      (assessmentCase?.replayInput?.submission ?? "") ===
+        (conversationMaterial.goldenScript?.expectations.submission ?? ""),
+      "the stored replay names the declared Submission",
     );
     const conversationReady = checkReadiness(
       conversationQuestion,

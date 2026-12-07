@@ -10,8 +10,26 @@
  * a score movement is drift rather than a deliberate edit.
  */
 
-import type { QuestionCapabilities, QuestionType, ValidationCaseResult, ValidationRecord } from "./types";
-import { aggregateReferenceScore, referenceScoreOf } from "./scoring";
+import type {
+  DimensionScore,
+  DimensionWeights,
+  FieldResult,
+  QuestionCapabilities,
+  QuestionType,
+  TokenUsage,
+  ValidationCaseResult,
+  ValidationDimensionRollup,
+  ValidationRecord,
+} from "./types";
+import { CONVERSATION_DIMENSION_LABELS, DIMENSION_LABELS } from "./types";
+import {
+  aggregateFields,
+  aggregateReferenceScore,
+  applicableDimensions,
+  referenceScoreOf,
+  tokenEfficiencyScore,
+  weightedTotalFrom,
+} from "./scoring";
 
 /** One settled Validation's per-Test-Case Reference Scores, in result order. */
 export function referenceScoresOf(validation: ValidationRecord | null): Array<number | null> {
@@ -117,4 +135,65 @@ export function executionCertificateNotes(
 export function driftNote(drift: ReferenceDrift): string {
   const sign = drift.delta > 0 ? "+" : "";
   return `${sign}${drift.delta.toFixed(1)} vs ${drift.previousScore.toFixed(1)} at the same configuration`;
+}
+
+function roundOneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * The stored dimension roll-up for one replayed Validation case (#129).
+ *
+ * Computed at Validation time and stored on the case result, so the replay-log
+ * dialog explains what actually ran instead of re-deriving it from the current
+ * configuration. The output/prompt dimensions aggregate the stored field
+ * judgements; Token Efficiency is the replay's token spend against the one
+ * Session token limit, the same measurement a live Attempt uses.
+ */
+export function buildValidationDimensionRollup(args: {
+  type: QuestionType;
+  weights: DimensionWeights;
+  fields: FieldResult[];
+  promptFields: FieldResult[];
+  tokens: TokenUsage | null;
+  /** The one authored Session token limit, used as the Token Efficiency budget. */
+  tokenBudget: number;
+}): { dimensions: ValidationDimensionRollup[]; weightedTotal: number | null } {
+  const labels = args.type === "conversation" ? CONVERSATION_DIMENSION_LABELS : DIMENSION_LABELS;
+  const dimensions: ValidationDimensionRollup[] = [];
+  const scored: DimensionScore[] = [];
+  for (const dimension of applicableDimensions(args.type)) {
+    const label = labels[dimension];
+    const weight = args.weights[dimension] ?? 0;
+    let score: number | null = null;
+    let measurement = "";
+    let fullMarksRequires = "";
+    if (dimension === "output" || dimension === "prompt") {
+      const fields = dimension === "output" ? args.fields : args.promptFields;
+      const aggregate = aggregateFields(fields, dimension);
+      score = aggregate.score;
+      measurement = aggregate.basis;
+      fullMarksRequires =
+        fields.length === 0
+          ? "No fields configured for this dimension."
+          : `All ${fields.length} field${fields.length === 1 ? "" : "s"} at full marks.`;
+    } else {
+      const token = tokenEfficiencyScore(args.tokens, args.tokenBudget);
+      score = token.score;
+      measurement = token.basis;
+      fullMarksRequires = `Use at most ${args.tokenBudget.toLocaleString()} tokens across the replay.`;
+    }
+    dimensions.push({
+      dimension,
+      label,
+      measurement,
+      score,
+      weight,
+      earned: score === null ? null : roundOneDecimal((score * weight) / 100),
+      available: weight,
+      fullMarksRequires,
+    });
+    scored.push({ dimension, label, score, weight, applicable: true, basis: measurement });
+  }
+  return { dimensions, weightedTotal: weightedTotalFrom(scored) };
 }

@@ -29,6 +29,7 @@ import { defaultConversationAgentRunner } from "./engine/defaults";
 import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
 import { allFieldsJudged, fieldResultsFor, referenceScoreOf } from "./scoring";
+import { buildValidationDimensionRollup } from "./validation-report";
 import type { ConversationJudgeRequest, ConversationJudgeWorkerRun, JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
 import type {
@@ -127,6 +128,16 @@ export async function evaluateQuestionPipeline(
       // Execution gate: the replay completed and every Rubric Field is judged.
       // The score is recorded, not required to be full marks (ADR-0025).
       const referenceScore = referenceScoreOf(fields, promptFieldResults);
+      // #129: store the replay's dimension roll-up with the certificate so the
+      // replay-log dialog explains the score without recomputing history.
+      const rollup = buildValidationDimensionRollup({
+        type: question.type,
+        weights: question.dimensionWeights,
+        fields,
+        promptFields: promptFieldResults,
+        tokens: response.tokens ?? null,
+        tokenBudget: material.harness.limits.maxSessionTokens,
+      });
       const missing = [...missingJudgementLabels(fields), ...missingJudgementLabels(promptFieldResults)];
       const passed = missing.length === 0 && allFieldsJudged(fields) && allFieldsJudged(promptFieldResults);
       results.push({
@@ -139,6 +150,8 @@ export async function evaluateQuestionPipeline(
         agentOutput: response.agentOutput ?? null,
         fields,
         promptFields: promptFieldResults,
+        dimensionRollup: rollup.dimensions,
+        weightedTotal: rollup.weightedTotal,
         tokens: response.tokens ?? null,
         model: response.model ?? null,
         error:

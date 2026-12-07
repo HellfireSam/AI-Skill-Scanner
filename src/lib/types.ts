@@ -943,6 +943,30 @@ export interface ValidationReplayInput {
   submission?: string;
 }
 
+/** One stored entry of a Validation's replay log (#129). */
+export interface ValidationReplayTurn {
+  /** Who produced the entry: the examinee's Turn input or the Agent's reply. */
+  role: "examinee" | "agent";
+  /** The replay-local Turn number (1..N); absent for the declared Submission. */
+  turn?: number;
+  content: string;
+}
+
+/** One dimension's stored roll-up for a Validation replay (#129). */
+export interface ValidationDimensionRollup {
+  dimension: Dimension;
+  label: string;
+  /** How the dimension was measured, in words. */
+  measurement: string;
+  score: number | null;
+  /** The dimension's weight in the weighted total (0–100). */
+  weight: number;
+  earned: number | null;
+  available: number;
+  /** What would have scored full marks for this dimension. */
+  fullMarksRequires: string;
+}
+
 export interface ValidationCaseResult {
   testCaseId: string;
   label: string;
@@ -977,6 +1001,19 @@ export interface ValidationCaseResult {
    * (ticket #118). Absent on certificates issued before the field existed.
    */
   replayInput?: ValidationReplayInput;
+  /**
+   * The interleaved examinee/Agent replay stored with the certificate (#129), so
+   * the replay-log dialog renders what actually ran and never recomputes history.
+   * Absent on certificates issued before the field existed.
+   */
+  replayTurns?: ValidationReplayTurn[];
+  /**
+   * The dimension roll-up the replay produced, stored with the certificate
+   * (#129). Absent on certificates issued before the field existed.
+   */
+  dimensionRollup?: ValidationDimensionRollup[];
+  /** The weighted total from the stored dimension roll-up (#129). */
+  weightedTotal?: number | null;
 }
 
 /**

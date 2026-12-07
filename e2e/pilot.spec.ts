@@ -277,16 +277,31 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Certificate scope")).toHaveCount(0);
       await expect(settledPanel.getByText("Material", { exact: true })).toHaveCount(0);
       await expect(settledPanel.getByText("Configuration", { exact: true })).toHaveCount(0);
-      // A case expands into the Input → Output → judgement chain from the replay
-      // input snapshotted into the stored result. The Conversation replay validates
-      // structure against the frozen expectations, so the judgement is the case
-      // stamp; field judgements appear when the replayed result carries rubric
-      // fields (an Open-Ended reference answer).
-      const firstCase = settledPanel.locator("details").first();
-      await firstCase.locator("summary").click();
-      await expect(firstCase.getByText("Input", { exact: true })).toBeVisible();
-      await expect(firstCase.getByText("Output", { exact: true })).toBeVisible();
-      await expect(firstCase.getByText("Judged", { exact: true })).toBeVisible();
+      // #129: the rail keeps a compact summary — Reference score, no drift note and
+      // no inline case transcript — and offers one View replay log button.
+      await expect(settledPanel.getByText("Reference score", { exact: true })).toBeVisible();
+      await expect(settledPanel.getByText(/at the same configuration/)).toHaveCount(0);
+      await expect(settledPanel.locator("details")).toHaveCount(0);
+      const replayTrigger = settledPanel.getByRole("button", { name: "View replay log" });
+      await expect(replayTrigger).toBeVisible();
+      await replayTrigger.click();
+      const replayDialog = admin.getByRole("dialog", { name: "Replay log" });
+      await expect(replayDialog).toBeVisible();
+      // The stored replay interleaves each examinee Turn with the Agent reply and
+      // ends with the declared Submission.
+      await expect(replayDialog.getByText("Examinee · Turn 1")).toBeVisible();
+      await expect(replayDialog.getByText("Agent", { exact: true }).first()).toBeVisible();
+      await expect(replayDialog.getByText("Examinee · Declared Submission")).toBeVisible();
+      // The dimension roll-up and the per-field judge evidence are grouped, with
+      // the judge identity in the footer.
+      await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
+      await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
+      await expect(replayDialog.getByRole("heading", { name: "Deliverable field evidence" })).toBeVisible();
+      await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
+      // Escape closes and focus returns to the trigger.
+      await admin.keyboard.press("Escape");
+      await expect(admin.getByRole("dialog", { name: "Replay log" })).toHaveCount(0);
+      await expect(replayTrigger).toBeFocused();
     });
 
     await test.step("an admin creates and configures a Question with no developer directory", async () => {

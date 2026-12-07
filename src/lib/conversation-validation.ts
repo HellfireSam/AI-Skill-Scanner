@@ -30,12 +30,14 @@ import {
 } from "./judge";
 import { referenceScoreOf } from "./scoring";
 import { conversationJudgeIdentity } from "./question-configuration";
+import { buildValidationDimensionRollup } from "./validation-report";
 import type {
   ConversationJudgeIdentity,
   DeveloperMaterial,
   QuestionRecord,
   SettledValidationResult,
   ValidationCaseResult,
+  ValidationReplayTurn,
 } from "./types";
 
 export class ConversationValidationError extends Error {}
@@ -386,6 +388,23 @@ async function assessReferenceConversation(
           ) / 100,
   };
   const referenceScore = referenceScoreOf(fieldResults.output, fieldResults.prompt);
+  // #129: store the interleaved replay and the dimension roll-up with the
+  // certificate, so the replay-log dialog renders stored truth.
+  const replayTokens = replayResults.reduce((sum, result) => sum + (result.tokens?.total ?? 0), 0);
+  const rollup = buildValidationDimensionRollup({
+    type: question.type,
+    weights: question.dimensionWeights,
+    fields: fieldResults.output,
+    promptFields: fieldResults.prompt,
+    tokens: { input: 0, output: 0, total: replayTokens },
+    tokenBudget: material.harness.limits.maxSessionTokens,
+  });
+  const replayLog: ValidationReplayTurn[] = [];
+  for (const [index, turn] of (material.goldenScript?.turns ?? []).entries()) {
+    replayLog.push({ role: "examinee", turn: index + 1, content: turn.input });
+    const turnResult = replayResults.find((result) => result.testCaseId === `turn-${index + 1}`);
+    if (turnResult?.agentOutput) replayLog.push({ role: "agent", turn: index + 1, content: turnResult.agentOutput });
+  }
   const missingLabels = missing.map((field) => `"${field.label}"`);
   const unelicitedLabels = unelicited.map((field) => `"${field.label}" (${field.key})`);
   const reasons: string[] = [];
@@ -412,6 +431,9 @@ async function assessReferenceConversation(
         turns: material.goldenScript?.turns.map((turn) => turn.input) ?? [],
         submission,
       },
+      replayTurns: replayLog,
+      dimensionRollup: rollup.dimensions,
+      weightedTotal: rollup.weightedTotal,
       agentOutput: null,
       fields: fieldResults.output,
       promptFields: fieldResults.prompt,
