@@ -174,12 +174,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
     });
 
-    await test.step("an admin rolls back the configuration and it still requires revalidation", async () => {
+    await test.step("the Not ready state survives a reload and the provenance aside is gone", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-      // Rollback appends a new configuration version from the previous snapshot.
-      admin.once("dialog", (dialog) => void dialog.accept());
-      await admin.getByRole("button", { name: "Roll back" }).first().click();
-      await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
+      // #116: the Configuration provenance aside (key-value rows, Reference Score
+      // footer and its embedded History/rollback list) is no longer surfaced. Saves
+      // still version in the backend; the Admin sees only the operational state.
+      await expect(admin.getByText("Configuration provenance")).toHaveCount(0);
+      await expect(admin.getByText("Provenance", { exact: true })).toHaveCount(0);
+      await expect(admin.getByRole("button", { name: "Roll back" })).toHaveCount(0);
+      // Ready is derived from the saved configuration, so it stays Not ready
+      // across a fresh navigation rather than coming back from a cached panel.
       await admin.reload();
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
     });
@@ -242,13 +246,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Certificate scope")).toHaveCount(0);
       await expect(settledPanel.getByText("Material", { exact: true })).toHaveCount(0);
       await expect(settledPanel.getByText("Configuration", { exact: true })).toHaveCount(0);
-      // A case expands into the Input → Output → field judgement chain from the
-      // replay input snapshotted into the stored result.
+      // A case expands into the Input → Output → judgement chain from the replay
+      // input snapshotted into the stored result. The Conversation replay validates
+      // structure against the frozen expectations, so the judgement is the case
+      // stamp; field judgements appear when the replayed result carries rubric
+      // fields (an Open-Ended reference answer).
       const firstCase = settledPanel.locator("details").first();
       await firstCase.locator("summary").click();
       await expect(firstCase.getByText("Input", { exact: true })).toBeVisible();
       await expect(firstCase.getByText("Output", { exact: true })).toBeVisible();
-      await expect(firstCase.getByText("Field judgements", { exact: true })).toBeVisible();
+      await expect(firstCase.getByText("Judged", { exact: true })).toBeVisible();
     });
 
     await test.step("an admin creates and configures a Question with no developer directory", async () => {
@@ -279,7 +286,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const tabHeadings: Record<string, string[]> = {
         Question: ["Question design"],
         Scoring: ["Scoring weights", "Rubric fields"],
-        Agent: ["Agent configuration", "Budgets", "Limits"],
+        Agent: ["Agent configuration", "Session limits", "Limits"],
         Validation: ["Reference Conversation"],
       };
       for (const [tab, headings] of Object.entries(tabHeadings)) {
@@ -288,7 +295,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
           await expect(workbenchPanel.getByText(retired, { exact: true })).toHaveCount(0);
         }
         for (const heading of headings) {
-          await expect(workbenchPanel.getByRole("heading", { name: heading })).toHaveCount(1);
+          await expect(workbenchPanel.getByRole("heading", { name: heading, exact: true })).toHaveCount(1);
         }
       }
       await admin.getByRole("tab", { name: "Question" }).click();
