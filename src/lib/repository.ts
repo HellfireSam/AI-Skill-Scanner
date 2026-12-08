@@ -57,6 +57,7 @@ import {
 import type {
   AttemptAggregation,
   AttemptScoreFact,
+  PeerAttemptFact,
   ConversationGoldenExpectations,
   DimensionWeights,
   McOption,
@@ -87,7 +88,6 @@ import {
   normaliseAttemptAggregation,
   normaliseCapabilities,
 } from "./types";
-import type { PeerAttemptFact } from "./peer-comparison";
 
 /** A Drizzle transaction from the app database, so helpers can run inside one. */
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -1907,6 +1907,21 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     tokenScore: row.tokenScore,
     createdAt: row.createdAt,
   }));
+}
+
+/**
+ * The current Rubric Field keys for one Question, ordered as authored. The peer
+ * comparison seam passes these in so a configured field no peer stored a value
+ * for is still an explicit empty sample (#179).
+ */
+export async function listRubricFieldKeys(organizationId: number, questionId: number): Promise<string[]> {
+  const rows = await getDb()
+    .select({ key: rubricFields.key })
+    .from(rubricFields)
+    .innerJoin(questions, eq(questions.id, rubricFields.questionId))
+    .where(and(eq(questions.organizationId, organizationId), eq(rubricFields.questionId, questionId)))
+    .orderBy(asc(rubricFields.sortOrder), asc(rubricFields.id));
+  return rows.map((row) => row.key);
 }
 
 /**

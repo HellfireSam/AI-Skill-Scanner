@@ -264,10 +264,10 @@ jobs:
         run: npm run test:session-report
 
       # Peer comparison seam (#179): the pure single-track presentation helper and
-      # aggregate, and the Organization/Question-scoped loader reading stored scored
-      # Attempts against real Postgres with the pilot seed — offline.
-      - name: Peer comparison seam test
-        run: npm run test:peer-comparison
+      # aggregate (DB-free), then the Organization/Question-scoped loader reading
+      # stored scored Attempts against real Postgres with the pilot seed — offline.
+      - name: Peer comparison tests
+        run: npm run test:peer-comparison && npm run test:peer-comparison-seam
 
       # Refused Turn attempts (#112): the turn_refused payload/decoder seam and the
       # shipping Refused attempts plate rendered through react-dom/server — offline.

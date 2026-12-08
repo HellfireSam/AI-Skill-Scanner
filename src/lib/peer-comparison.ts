@@ -1,143 +1,21 @@
 /**
- * Peer comparison read seam for the Session report (#179).
+ * Peer comparison read model for the Session report (#179).
  *
  * "Peers" are the other employees' stored scored Attempts at the **same Question**
- * in the **same Organization**. The seam has one shape and no invented numbers:
- * every average is computed from what the engine already froze on those Attempts —
- * the stored Weighted Total and dimension scores for the overall and dimension
- * levels, and the stored per-field results for each Rubric Field key. Nothing here
- * stores or returns a benchmark table or an illustrative constant.
+ * in the **same Organization**. Every average is computed from what the engine
+ * already froze on those Attempts — the stored Weighted Total and dimension
+ * scores for the overall and dimension levels, and the stored per-field results
+ * for each Rubric Field key. Nothing here stores or returns a benchmark table or
+ * an illustrative constant.
  *
- * The module is split by audience:
- * - {@link buildPeerTrackPresentation} is the **pure** 0–100 single-track
- *   presentation helper the report renders from; it decides the fill, the dashed
- *   peer-average marker, the signed delta wording and the explicit thin-sample
- *   state, so the view never formats a comparison of its own.
- * - the aggregate types and {@link aggregatePeerComparison} turn the stored
- *   Attempt facts into the peer samples; the Organization- and Question-scoped
- *   loader lives with the other Session-report reads.
- *
- * The threshold is deliberately in one place: it is a presentation cutoff, not a
- * stored benchmark.
+ * The aggregate is pure so the arithmetic is testable without a database; the
+ * Organization- and Question-scoped loader lives with the other Session-report
+ * reads. The single-track presentation (fill, marker, signed delta line, the
+ * thin-sample state) is its own pure module, `peer-comparison-track.ts`, so the
+ * view never formats a comparison of its own.
  */
 
-import type { FieldDimension } from "./types";
-import type { AttemptStatus } from "./engine/types";
-
-/**
- * The smallest peer-Attempt count the report will present as an average. Below it
- * the track shows the explicit "Not enough peer attempts yet" state rather than an
- * average a thin sample cannot support.
- */
-export const PEER_COMPARISON_MIN_ATTEMPTS = 3;
-
-/** The thin-sample state's one wording (interface copy: no terminal full stop). */
-export const PEER_TRACK_BELOW_THRESHOLD_MESSAGE = "Not enough peer attempts yet";
-
-/** The 0–100 track's inputs: the viewed score, the peer mean and its sample size. */
-export interface PeerTrackInput {
-  /** The viewed Attempt's score on the 0–100 scale. */
-  you: number;
-  /** The peers' mean score on the 0–100 scale; null when no peer stored a value. */
-  peerAverage: number | null;
-  /** How many peer Attempts backed the average. */
-  peerCount: number;
-}
-
-/** A comparable sample: a fill, a dashed marker and a signed, worded delta. */
-export interface PeerTrackComparison {
-  state: "comparison";
-  /** Fill width as a percentage of the 0–100 track, one decimal. */
-  fillPercent: number;
-  /** Dashed peer-average marker position as a percentage of the track, one decimal. */
-  markerPercent: number;
-  /** The viewed score minus the peer average, one decimal. */
-  delta: number;
-  /** The signed delta line, e.g. `+5.7 points above peer average`. */
-  deltaLine: string;
-  /** The peer-Attempt count, e.g. `24 peer attempts`. */
-  peerCountLabel: string;
-}
-
-/** The explicit thin-sample state: no marker or delta is fabricated. */
-export interface PeerTrackBelowThreshold {
-  state: "below-threshold";
-  /** The viewed score's fill still renders. */
-  fillPercent: number;
-  /** The peer-Attempt count that was too thin, e.g. `2 peer attempts`. */
-  peerCountLabel: string;
-  /** `Not enough peer attempts yet`. */
-  message: string;
-}
-
-export type PeerTrackPresentation = PeerTrackComparison | PeerTrackBelowThreshold;
-
-function roundOne(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-/** A track position: one decimal, clamped to the 0–100 track. */
-function clampPercent(value: number): number {
-  return Math.min(100, Math.max(0, roundOne(value)));
-}
-
-/** `24 peer attempts` / `1 peer attempt`. */
-function peerAttemptCountLabel(count: number): string {
-  return `${count} peer attempt${count === 1 ? "" : "s"}`;
-}
-
-/** The signed delta line, in words; level reads without a fabricated zero sign. */
-function deltaLine(delta: number): string {
-  if (delta === 0) return "Level with peer average";
-  const direction = delta > 0 ? "above" : "below";
-  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)} points ${direction} peer average`;
-}
-
-/**
- * Turns the viewed score and its peer sample into the single-track presentation
- * data. The delta reads from the rendered (rounded, clamped) positions, so the
- * marker and the delta line never disagree.
- */
-export function buildPeerTrackPresentation(input: PeerTrackInput): PeerTrackPresentation {
-  const fillPercent = clampPercent(input.you);
-  const peerCountLabel = peerAttemptCountLabel(input.peerCount);
-  if (input.peerAverage === null || !Number.isFinite(input.peerAverage) || input.peerCount < PEER_COMPARISON_MIN_ATTEMPTS) {
-    return {
-      state: "below-threshold",
-      fillPercent,
-      peerCountLabel,
-      message: PEER_TRACK_BELOW_THRESHOLD_MESSAGE,
-    };
-  }
-  const markerPercent = clampPercent(input.peerAverage);
-  const delta = roundOne(fillPercent - markerPercent);
-  return {
-    state: "comparison",
-    fillPercent,
-    markerPercent,
-    delta,
-    deltaLine: deltaLine(delta),
-    peerCountLabel,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// The aggregate
-// ---------------------------------------------------------------------------
-
-/** One stored Attempt fact, as the Organization/Question-scoped loader reads it. */
-export interface PeerAttemptFact {
-  employeeId: number;
-  status: AttemptStatus;
-  /** The stored Weighted Total, or null when the Attempt stored no total. */
-  weightedTotal: number | null;
-  /** The stored `output` dimension score (the **Deliverable** on a Conversation). */
-  outputScore: number | null;
-  /** The stored `prompt` dimension score (the **Conversation** on a Conversation). */
-  promptScore: number | null;
-  /** The stored `EvaluationResult` JSON the per-field results live in. */
-  resultJson: string | null;
-}
+import type { FieldDimension, PeerAttemptFact } from "./types";
 
 /** One peer sample: the mean on the 0–100 scale and the Attempts behind it. */
 export interface PeerSample {
@@ -147,7 +25,14 @@ export interface PeerSample {
   count: number;
 }
 
-/** The peer comparison read model for one Question, excluding the viewed employee. */
+/**
+ * The peer comparison read model for one Question, excluding the viewed employee.
+ *
+ * These samples are raw data: a sample with a `count` below the presentation
+ * threshold still carries its average, so a caller that needs the visible state
+ * asks `buildPeerTrackPresentation` in `peer-comparison-track.ts` rather than
+ * reading an average directly.
+ */
 export interface PeerComparison {
   /** The stored Weighted Totals. */
   overall: PeerSample;
@@ -157,7 +42,13 @@ export interface PeerComparison {
    * the **Conversation** dimension.
    */
   dimensions: Record<FieldDimension, PeerSample>;
-  /** One sample per Rubric Field key any stored peer result carried. */
+  /**
+   * One sample per **current** Rubric Field key, in key order. A field no peer
+   * stored a value for is an explicit `{average: null, count: 0}` so the report
+   * can render its below-threshold state; a stored key the current instrument no
+   * longer has is ignored, because a historical Attempt renders that field from
+   * its own stored result.
+   */
   fields: Record<string, PeerSample>;
 }
 
@@ -167,6 +58,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function storedScore(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function roundOne(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
 function averageOf(values: number[]): PeerSample {
@@ -209,16 +104,22 @@ function storedFieldScores(resultJson: string | null): Map<string, number> | nul
  * results, skipping an Attempt that stored no value for that field — the count is
  * the number of Attempts the average was actually computed over.
  *
+ * `fieldKeys` is the current Question's Rubric Field keys, so a configured field
+ * with no peer data is an explicit empty sample. A stored key outside that list is
+ * ignored (see {@link PeerComparison.fields}).
+ *
  * Preview Runs never create Attempts, so they cannot enter this seam.
  */
 export function aggregatePeerComparison(
   facts: readonly PeerAttemptFact[],
   viewedEmployeeId: number,
+  fieldKeys: readonly string[],
 ): PeerComparison {
   const overallValues: number[] = [];
   const outputValues: number[] = [];
   const promptValues: number[] = [];
   const fieldValues = new Map<string, number[]>();
+  for (const key of fieldKeys) fieldValues.set(key, []);
   for (const fact of facts) {
     if (fact.status !== "scored" || fact.employeeId === viewedEmployeeId) continue;
     if (storedScore(fact.weightedTotal)) overallValues.push(fact.weightedTotal);
@@ -226,10 +127,9 @@ export function aggregatePeerComparison(
     if (storedScore(fact.promptScore)) promptValues.push(fact.promptScore);
     const fieldScores = storedFieldScores(fact.resultJson);
     if (fieldScores === null) continue;
-    for (const [key, score] of fieldScores) {
-      const values = fieldValues.get(key);
-      if (values) values.push(score);
-      else fieldValues.set(key, [score]);
+    for (const [key, values] of fieldValues) {
+      const score = fieldScores.get(key);
+      if (score !== undefined) values.push(score);
     }
   }
   const fields: Record<string, PeerSample> = {};

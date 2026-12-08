@@ -57,6 +57,7 @@ import {
   getQuestionByKey,
   listPeerAttemptFacts,
   listPriorConversationSubmissions,
+  listRubricFieldKeys,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
 import {
@@ -2761,17 +2762,23 @@ export async function getSessionReport(
  *
  * Reads every stored scored Attempt at the Question in this Organization, then
  * aggregates them excluding the viewed employee's own Attempts, so "peers" means
- * other employees. The seam is stored data only: it never fabricates a benchmark
- * or an average a thin sample cannot support (the presentation helper owns the
- * threshold). Preview Runs never create Attempts, so they cannot enter a sample.
+ * other employees. Every current Rubric Field key gets a sample (an explicit empty
+ * one when no peer stored a value), so the report can render the field's
+ * below-threshold state rather than inventing a fallback. The seam is stored data
+ * only: it never fabricates a benchmark or an average a thin sample cannot support
+ * (the presentation helper owns the threshold). Preview Runs never create Attempts,
+ * so they cannot enter a sample.
  */
 export async function getPeerComparison(
   organizationId: number,
   questionId: number,
   viewedEmployeeId: number,
 ): Promise<PeerComparison> {
-  const facts = await listPeerAttemptFacts(organizationId, questionId);
-  return aggregatePeerComparison(facts, viewedEmployeeId);
+  const [facts, fieldKeys] = await Promise.all([
+    listPeerAttemptFacts(organizationId, questionId),
+    listRubricFieldKeys(organizationId, questionId),
+  ]);
+  return aggregatePeerComparison(facts, viewedEmployeeId, fieldKeys);
 }
 
 /**
