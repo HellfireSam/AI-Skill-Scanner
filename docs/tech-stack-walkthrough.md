@@ -514,7 +514,7 @@ typography, the application shell (`.utility`, `.site-header`, `.nav`, `.popover
 and the flat primitives (`.band`, `.panel`, `.plate`, `table.data`, `.status`, `.btn`, `.field`,
 `.kv`, `.chart`), plus responsive rules. There is no component CSS framework: the design system
 is hand-built. `DESIGN.md` is the design record of the built world (spec #63): tokens, typography,
-geometry, chrome, state language, primitives, every Admin/Evidence/Examinee/Employee surface, the chat anatomy,
+geometry, chrome, state language, primitives, every Admin/Session report/Examinee/Employee surface, the chat anatomy,
 accessibility and copy rules.
 
 ### 5.11 Rendering mode: why every page says `force-dynamic`

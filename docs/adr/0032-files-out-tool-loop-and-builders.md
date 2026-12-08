@@ -1,6 +1,7 @@
 # ADR-0032: Files Out through the bounded Tool loop and deterministic document builders
 
 **Status:** accepted (Phase 4, ticket #33)
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0016 (no code execution or sandbox), ADR-0019 (hand-written fetch provider adapter), ADR-0021 (Artifact storage, scanning and signed downloads), ADR-0030 (Provider/Model catalog), ADR-0031 (file capability enforcement, reserved for #35).
 
 ## Context

@@ -12,7 +12,7 @@
  * - a downloadable Material can be forwarded by reference without re-uploading,
  *   and a non-downloadable or non-file Material is refused;
  * - the input Artifacts are linked to the Turn, frozen in its evidence, shown by
- *   the Session read model and printed by the Evidence Plate, and a projection
+ *   the Session read model and printed by the Session report, and a projection
  *   rebuild (G3) restores the same Artifact->Turn association from the Event log;
  * - the download route serves a Turn-input Artifact through the same signed link;
  * - the execution certificate carries the accepted Files In gap.
@@ -42,7 +42,7 @@ import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import {
   finishSession,
   getSession,
-  getSessionEvidence,
+  getSessionReport,
   getSessionEvents,
   getSessionProjectionSnapshot,
   rebuildSessionProjections,
@@ -518,10 +518,10 @@ async function testDocumentTurn(organizationId: number, adminCookie: string): Pr
   const after = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
   equal(after, before, "the projection rebuild restores the Turn-input evidence and Artifact->Turn link");
 
-  console.log("Evidence Plate read model");
+  console.log("Session report read model");
   await finishSession(organizationId, session.id, {});
-  const evidence = await getSessionEvidence(organizationId, session.id);
-  equal(evidence.conversation?.turns[0]?.inputs.length, 1, "the Evidence Plate prints the Turn's file inputs");
+  const evidence = await getSessionReport(organizationId, session.id);
+  equal(evidence.conversation?.turns[0]?.inputs.length, 1, "the Session report prints the Turn's file inputs");
   equal(evidence.conversation?.turns[0]?.inputs[0]?.filename, "sample.csv", "the evidence names the input file");
   equal(
     evidence.conversation?.turns[0]?.artifactIds.includes(artifact.id),
@@ -829,8 +829,8 @@ async function testInContextImageDelivery(organizationId: number, imageAssetId: 
   );
 
   await finishSession(organizationId, session.id, {});
-  const evidence = await getSessionEvidence(organizationId, session.id);
-  equal(evidence.deliveredImages.length, 1, "the Evidence Plate read model records the delivered image");
+  const evidence = await getSessionReport(organizationId, session.id);
+  equal(evidence.deliveredImages.length, 1, "the Session report read model records the delivered image");
   equal(evidence.deliveredImages[0]?.questionAssetId, imageAssetId, "the evidence names the pinned Asset");
   assert(
     (evidence.deliveredImages[0]?.downloadUrl ?? "").includes("/api/question-assets/"),
@@ -991,16 +991,16 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   equal(after, before, "the G3 rebuild restores the forwarded image evidence");
 
   await finishSession(organizationId, session.id, {});
-  const evidence = await getSessionEvidence(organizationId, session.id);
+  const evidence = await getSessionReport(organizationId, session.id);
   equal(
     evidence.conversation?.turns[0]?.inputs[0]?.questionAssetId,
     imageAssetId,
-    "the Evidence Plate prints the forwarded image's Asset provenance",
+    "the Session report prints the forwarded image's Asset provenance",
   );
   equal(
     evidence.conversation?.turns[0]?.inputs[0]?.materialItemId,
     itemId,
-    "the Evidence Plate prints the forwarded image's Material Item provenance",
+    "the Session report prints the forwarded image's Material Item provenance",
   );
 
   console.log("Forwarded image refusals (#45)");

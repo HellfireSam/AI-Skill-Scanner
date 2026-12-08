@@ -48,7 +48,7 @@ import {
 } from "../src/lib/calibration";
 import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
 import { getQuestionAtConfigurationVersion } from "../src/lib/repository";
-import { getSessionEvidence } from "../src/lib/engine";
+import { getSessionReport } from "../src/lib/engine";
 import { getDemoOrganization } from "../src/lib/tenancy";
 
 interface Args {
@@ -234,7 +234,7 @@ async function liveAgreement(args: Args): Promise<{ agreements: ReturnType<typeo
     // A stored Attempt's transcript is in its frozen evidence; the CLI live mode
     // re-judges the same pinned instrument. The `northwind` fixture drives the
     // offline path, so a live run rebuilds the Active Path from the projection.
-    const evidence = await getSessionEvidence(organization.id, attemptRow.sessionId);
+    const evidence = await getSessionReport(organization.id, attemptRow.sessionId);
     const livePayload = prepareConversationJudgePayload({
       question,
       turns: evidence.conversation?.turns.map((turn, index) => ({

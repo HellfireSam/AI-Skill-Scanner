@@ -17,7 +17,7 @@
  *   outage records `unavailable` and the call proceeds.
  *
  * Every verdict uses the existing `ScreeningVerdict` shape, so the Event log, the
- * Examinee View and the Evidence Plate render it through the paths they already
+ * Examinee View and the Session report render it through the paths they already
  * have. The wrapper also collects the classifier usage that must be attributed to
  * the screening activity and exposes the port's per-call evidence records.
  */

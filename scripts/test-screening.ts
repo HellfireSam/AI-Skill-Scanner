@@ -33,7 +33,7 @@ import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
-  getSessionEvidence,
+  getSessionReport,
   getSessionEvents,
   getSessionProjectionSnapshot,
   rebuildSessionProjections,
@@ -1153,8 +1153,8 @@ async function main(): Promise<void> {
   const first = await finishWithSubmission(salesEmployees[3]!.id, original, "advisory-1");
   assert(first.attemptId !== null, "the first Submission creates a Conversation Attempt");
   const copy = await finishWithSubmission(salesEmployees[4]!.id, original, "advisory-2");
-  const copyEvidence = await getSessionEvidence(organizationId, copy.sessionId);
-  const duplicateVerdict = copyEvidence.guardrailVerdicts.find((verdict) => verdict.rule === "duplicate_submission");
+  const copyReport = await getSessionReport(organizationId, copy.sessionId);
+  const duplicateVerdict = copyReport.guardrailVerdicts.find((verdict) => verdict.rule === "duplicate_submission");
   equal(duplicateVerdict?.outcome, "warn", "a duplicated Submission is an advisory warning, not a block");
   equal(duplicateVerdict?.layer, "advisory", "the duplicate verdict names the advisory layer");
   equal(duplicateVerdict?.categories?.[0], "duplicate_submission", "the duplicate verdict records its category");
@@ -1162,13 +1162,13 @@ async function main(): Promise<void> {
     (duplicateVerdict?.confidence ?? 0) >= 0.85,
     "the duplicate verdict records its similarity confidence",
   );
-  assert(copyEvidence.conversation !== null, "the attempted Attempt keeps its frozen Conversation evidence");
+  assert(copyReport.conversation !== null, "the attempted Attempt keeps its frozen Conversation evidence");
 
   const paddedSubmission = "We need to be thorough and consider every detail in the notes. ".repeat(30);
   const paddedAttempt = await finishWithSubmission(salesEmployees[5]!.id, paddedSubmission, "advisory-pad");
-  const paddedEvidence = await getSessionEvidence(organizationId, paddedAttempt.sessionId);
+  const paddedReport = await getSessionReport(organizationId, paddedAttempt.sessionId);
   assert(
-    paddedEvidence.guardrailVerdicts.some(
+    paddedReport.guardrailVerdicts.some(
       (verdict) => verdict.rule === "padding" && verdict.outcome === "warn",
     ),
     "a padded Submission is recorded as an advisory warning",
@@ -1337,8 +1337,8 @@ async function main(): Promise<void> {
     "a projection rebuild restores the frozen Conversation evidence byte-identically",
   );
   equal(
-    (await getSessionEvidence(organizationId, copy.sessionId)).guardrailVerdicts.length,
-    copyEvidence.guardrailVerdicts.length,
+    (await getSessionReport(organizationId, copy.sessionId)).guardrailVerdicts.length,
+    copyReport.guardrailVerdicts.length,
     "a projection rebuild keeps the advisory verdicts",
   );
 

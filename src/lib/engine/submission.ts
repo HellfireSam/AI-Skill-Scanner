@@ -12,7 +12,7 @@
  * Active Path, in Event order. Displaced-branch Turns and their Artifacts are
  * excluded, as are Turn-input and legacy Submission attachments. The composed
  * value keeps the existing stored shape (text + Artifact ids) so the frozen
- * evidence, the protocol v3 judge payload and the Evidence Plate keep their
+ * evidence, the protocol v3 judge payload and the Session report keep their
  * contracts.
  *
  * This module is client-safe: it imports only types, never the database.

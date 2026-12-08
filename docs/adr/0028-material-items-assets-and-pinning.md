@@ -1,6 +1,7 @@
 # ADR-0028: Disclosed Material Items, immutable Question Assets and pinned Sessions
 
 **Status:** accepted (Phase 4, ticket #34)
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0021 (uploads, scanning and signed downloads), ADR-0026 (database-owned configuration), ADR-0029 (document extraction), ADR-0030 (Provider/Model catalog), ADR-0031 (file capability enforcement, reserved for #35).
 
 ## Context

@@ -1,5 +1,5 @@
 /**
- * Refused Turn attempts (#112): the Event payload contract and the Evidence Plate's
+ * Refused Turn attempts (#112): the Event payload contract and the Session report's
  * inline rendering (#141).
  *
  * A guardrail refusal is retained as Session evidence — the examinee's input
@@ -10,7 +10,7 @@
  * verbatim with the one grouped violation notice and the not-counted flag, and an
  * inline warn/block verdict prints its outcome, human-readable rule/category copy,
  * reason, source and screening-unavailable marker. Allow verdicts are never
- * rendered; the ordering itself is pinned in the evidence suite.
+ * rendered; the ordering itself is pinned in the Session report suite.
  *
  * No database, browser or network.
  *
@@ -21,9 +21,9 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   InlineGuardrailNotice,
-  InterruptedAttemptsPlate,
+  InterruptedAttemptsSection,
   RefusedPromptInline,
-} from "../src/components/evidence/EvidencePlate";
+} from "../src/components/report/SessionReport";
 import {
   decodeRefusedAttemptEvent,
   refusedAttemptPayload,
@@ -153,7 +153,7 @@ function testPayloadContract(): void {
 }
 
 function testInlineRefusedRendering(): void {
-  console.log("The Evidence Plate renders a refused prompt inline");
+  console.log("The Session report renders a refused prompt inline");
   const attempts = refusedAttemptsFromEvents([
     event(7, "turn_refused", refusedAttemptPayload(SCREENING_REFUSAL)),
     event(9, "turn_refused", {
@@ -197,7 +197,7 @@ function testInlineRefusedRendering(): void {
 }
 
 function testInlineGuardrailRendering(): void {
-  console.log("The Evidence Plate renders warn and block verdicts inline (#141)");
+  console.log("The Session report renders warn and block verdicts inline (#141)");
   const warn: RecordedGuardrailVerdict = {
     seq: 14,
     rule: "session_token_cap",
@@ -241,8 +241,8 @@ function testInlineGuardrailRendering(): void {
   assert(capBlock.includes("The Turn reached the Tool-step limit"), "a cap alert keeps its reason");
 }
 
-function testInterruptedPlateRendering(): void {
-  console.log("The Evidence Plate renders interrupted attempts (#108)");
+function testInterruptedReportRendering(): void {
+  console.log("The Session report renders interrupted attempts (#108)");
   const attempts = [
     {
       seq: 8,
@@ -252,7 +252,7 @@ function testInterruptedPlateRendering(): void {
       elapsedMs: 2_400,
     },
   ];
-  const html = renderToStaticMarkup(createElement(InterruptedAttemptsPlate, { attempts }));
+  const html = renderToStaticMarkup(createElement(InterruptedAttemptsSection, { attempts }));
   const text = html
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<[^>]+>/g, " ")
@@ -271,7 +271,7 @@ function main(): void {
   testPayloadContract();
   testInlineRefusedRendering();
   testInlineGuardrailRendering();
-  testInterruptedPlateRendering();
+  testInterruptedReportRendering();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

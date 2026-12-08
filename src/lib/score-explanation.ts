@@ -8,7 +8,7 @@
  * the arithmetic exposed here (weight shares, points earned and available) is a
  * read-only re-presentation of the same weighted average the score already uses.
  *
- * Pure and client-safe: the Evidence Plate's Scoring section and the
+ * Pure and client-safe: the Session report's Scoring section and the
  * post-attempt result page both read the same explanation, so a field can never
  * be described one way on one surface and another way on the other.
  */
@@ -181,7 +181,7 @@ export function explainField(field: FieldResult): FieldExplanation {
 }
 
 /**
- * The options the Evidence Plate passes so its Scoring explanation states the
+ * The options the Session report passes so its Scoring explanation states the
  * **Goal token usage** (ADR-0044). The examinee's live result page omits it: the
  * examinee surface never reads or reveals the scoring target.
  */

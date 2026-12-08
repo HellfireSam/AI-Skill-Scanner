@@ -150,7 +150,7 @@ export interface InterruptedAttemptState {
  * final Agent reply on the Active Path plus the Agent-generated Artifacts whose
  * producing Turn is on that path. Composed by the engine at finish; the shape is
  * unchanged from the retired declared Submission so stored evidence, the judge
- * payload and the Evidence Plate do not move.
+ * payload and the Session report do not move.
  */
 export interface SubmissionSnapshot {
   text: string;

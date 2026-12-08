@@ -9,7 +9,7 @@
  * consumption and no score — and the Session stays active and resumable.
  *
  * This module is the one pure seam for that Event's payload: the engine writes it
- * and the Session read model, transcript and Evidence Plate decode it.
+ * and the Session read model, transcript and Session report decode it.
  */
 
 import type { InterruptedAttemptState, SessionEvent } from "./types";

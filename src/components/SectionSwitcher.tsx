@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The shared section switcher (generalised from the Evidence Plate, ticket #89 →
+ * The shared section switcher (generalised from the Session report, ticket #89 →
  * #139).
  *
  * A stored record or a long instrument is read one section at a time instead of
  * as one endless scroll: an ARIA tab set with a roving tab index, Left/Right/
  * Home/End keyboard operation, exactly one mounted section and a polite
- * announcement of the change. Hash syncing is opt-in — the Evidence Plate
+ * announcement of the change. Hash syncing is opt-in — the Session report
  * deep-links (`#scoring`) and follows browser back/forward, while the Scoring tab
  * and the Validation replay log switch without touching the URL.
  *
@@ -45,8 +45,8 @@ export function SectionSwitcher({
   panelClassName?: string;
   /** When true, a picked section deep-links to `#id` and browser history follows. */
   hashSync?: boolean;
-  /** An optional namespaced hash alias accepted on read (`#evidence-scoring`). */
-  hashAliasPrefix?: string;
+  /** Optional namespaced hash aliases accepted on read (`#report-scoring`, `#evidence-scoring`). */
+  hashAliasPrefix?: string | readonly string[];
   /** When true, a pointer pick scrolls the panel into view (a pick is a jump). */
   scrollOnSelect?: boolean;
 }) {

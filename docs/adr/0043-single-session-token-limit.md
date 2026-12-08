@@ -1,6 +1,7 @@
 # ADR-0043: One Session token limit — no Turn cap, no per-Turn token cap, visible token usage
 
 **Status:** accepted (7 December 2026). Supersedes [ADR-0038](0038-reasoning-budget-and-empty-reply-retry.md)'s two-budget design and retires the authored Turn cap and per-Turn output-token cap. Amends ADR-0013 (developer-owned Harness Profile), ADR-0020 (Conversation interaction rules) and ADR-0034 (usage/cost visibility).
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 
 ## Context
 

@@ -1,6 +1,7 @@
 # ADR-0037: Governed network egress for Tools — the open web behind recorded relevance and injection guardrails
 
 **Status:** accepted (post-Phase-5 operator batch, ticket #49; amends ADR-0016 and ADR-0035). Implemented in full: #50–#52 (port, contract, fixtures, `web-research`) and #54 (per-Question `EgressPolicy`, relevance warning, untrusted-content screening, `egress` evidence and cost). At the pilot the per-Question relevance policy is hidden from the Config View and forced off; the code is retained.
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0008 (Event log is authoritative), ADR-0016 (no code execution), ADR-0019 (hand-written fetch-based adapter), ADR-0029 (document extraction port), ADR-0030 (Provider/Model catalog), ADR-0033 (blocking fail-closed screening), ADR-0034 (Cost Snapshots), ADR-0035 (Skill packages and recorded Tool invocations).
 
 ## Context

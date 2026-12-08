@@ -107,7 +107,7 @@ _Avoid_: metric, criterion, KPI
 The shape of the value a Rubric Field's judge returns: Yes/No, Count at least or Count at most. It determines the score curve and whether a target applies; a Yes/No field has no target. (The legacy code name `kind` refers to this value.)
 _Avoid_: kind, field type
 
-### Sessions and evidence
+### Sessions and reports
 
 **Session Engine**:
 The server-side component that owns Session lifecycle: it starts, accepts Turns, expires and finishes Sessions, appends the Event log with its projections in one transaction, and queues judging. It is the only writer of Sessions/Turns/Attempts, never a route handler.
@@ -122,11 +122,11 @@ One examinee input together with everything the Agent Under Test produces in res
 _Avoid_: message, exchange, round
 
 **Refused Attempt**:
-A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the guardrail-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Evidence Plate prints it.
+A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the guardrail-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Session report prints it.
 _Avoid_: blocked message, error turn, rejected Turn, failed Turn
 
 **Interrupted Attempt**:
-A Turn the examinee stopped while the Agent Under Test was still replying: the input verbatim, the client request id and how long it ran, kept as one `turn_interrupted` Event. The model run is cancelled; the attempt is evidence but never a Turn — no Turn row or number, no Active Path membership, no Attempt consumption, no stored reply and no scoring — and the Session stays active and resumable. The transcript flags the message **Not counted toward the Attempt** and the Evidence Plate lists it.
+A Turn the examinee stopped while the Agent Under Test was still replying: the input verbatim, the client request id and how long it ran, kept as one `turn_interrupted` Event. The model run is cancelled; the attempt is evidence but never a Turn — no Turn row or number, no Active Path membership, no Attempt consumption, no stored reply and no scoring — and the Session stays active and resumable. The transcript flags the message **Not counted toward the Attempt** and the Session report lists it.
 _Avoid_: cancelled Turn, aborted Turn, stopped Turn
 
 **Active Path**:
@@ -153,9 +153,13 @@ _Avoid_: submission, record, run
 An admin's Session of a Question through the Examinee View. It is flagged as a preview and persisted, but never becomes an Attempt. _Preview Run_ is the preferred term; _Preview Session_ names the persisted Session row it creates (the Session-model term, not a second concept).
 _Avoid_: test run, admin attempt
 
-**Evidence Plate**:
+**Session report**:
 The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
-_Avoid_: results page, report card, transcript viewer
+_Avoid_: evidence plate (the retired name), results page, report card, transcript viewer
+
+**Session register**:
+The per-Question admin list of terminal Sessions: Employee Attempts and Preview Sessions in separate sections, each row linking to its Session report, with abandoned Sessions excluded because they carry no frozen record.
+_Avoid_: evidence register (the retired name), attempts list
 
 **Attempt Policy**:
 The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is excluded from the configuration hash and snapshotted on every Attempt (ADR-0017).
@@ -342,7 +346,7 @@ The per-Function catalog of Questions in the Admin View, showing each Question's
 _Avoid_: question bank, question list
 
 **Admin View**:
-The Function-grouped dashboard, Question Log, People, per-Question Config View and question evidence used by administrators. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
+The Function-grouped dashboard, Question Log, People, per-Question Config View and Session register used by administrators. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
 _Avoid_: back office
 
 **People**:
@@ -362,7 +366,7 @@ The read-only view of a deployment's operational settings — provider, approved
 _Avoid_: environment page, admin settings
 
 **Operator Console**:
-The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, evidence) stays available to the role. At the pilot the Settings menu and its three read-only pages (Usage & cost, Configuration Register, Platform Record) are additionally hidden behind a default-off settings flag; their code is retained.
+The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, Session report) stays available to the role. At the pilot the Settings menu and its three read-only pages (Usage & cost, Configuration Register, Platform Record) are additionally hidden behind a default-off settings flag; their code is retained.
 _Avoid_: admin panel, back office
 
 **Examinee View**:
@@ -374,9 +378,9 @@ The Examinee View of a Conversation in focus mode: a session header carrying the
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Evidence Plate the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, the **Goal token usage** the Session pinned (the Token Efficiency target), and the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, the **Goal token usage** the Session pinned (the Token Efficiency target), and the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:
-The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only evidence. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only Session reports. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.
 _Avoid_: candidate view

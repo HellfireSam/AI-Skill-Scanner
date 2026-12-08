@@ -3,7 +3,7 @@
  *
  * They are pure and client-safe: byte sizes and UTC timestamps are printed the
  * same way wherever a record is shown, so an attachment or a finished time does
- * not change format between the examinee surface and the Evidence Plate.
+ * not change format between the examinee surface and the Session report.
  */
 
 /** Human-readable byte size: `512 B`, `1.5 KB`, `2.0 MB`. */

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AppTopbar } from "@/components/AppTopbar";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { buildEmployeeWorkspace } from "@/lib/employee-workspace";
-import { listEvidenceSessions } from "@/lib/repository";
+import { listSessionReports } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { bandOf } from "@/lib/scoring";
 import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
@@ -16,9 +16,9 @@ export const metadata = { title: "Employee home" };
 export default async function EmployeePage() {
   const identity = await requireEmployeeIdentity();
   const workspace = await buildEmployeeWorkspace(identity);
-  const evidenceRows =
+  const reportRows =
     identity.employeeId !== null
-      ? await listEvidenceSessions(identity.organizationId, { employeeId: identity.employeeId })
+      ? await listSessionReports(identity.organizationId, { employeeId: identity.employeeId })
       : [];
 
   const readyCount = workspace.readyQuestions.length;
@@ -220,7 +220,7 @@ export default async function EmployeePage() {
                 title="Your Attempts"
                 subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score."
               />
-              <Stamp tone="neutral">{evidenceRows.length} recorded</Stamp>
+              <Stamp tone="neutral">{reportRows.length} recorded</Stamp>
             </div>
             <div className="table-wrap">
               <table className="data-table min-w-[720px]">
@@ -230,18 +230,18 @@ export default async function EmployeePage() {
                     <th className="hidden sm:table-cell">Type</th>
                     <th className="hidden sm:table-cell">Outcome</th>
                     <th>Finished</th>
-                    <th className="text-right">Evidence</th>
+                    <th className="text-right">Report</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {evidenceRows.length === 0 ? (
+                  {reportRows.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="text-[12.5px] text-muted">
                         No finished Attempts yet. Finish a Question and its record appears here.
                       </td>
                     </tr>
                   ) : (
-                    evidenceRows.map((row) => (
+                    reportRows.map((row) => (
                       <tr key={row.sessionId}>
                         <td>
                           <span className="font-medium text-ink">{row.questionTitle}</span>
@@ -277,8 +277,8 @@ export default async function EmployeePage() {
                         </td>
                         <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                         <td className="text-right">
-                          <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                            Evidence
+                          <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                            Report
                           </Link>
                         </td>
                       </tr>
@@ -289,7 +289,7 @@ export default async function EmployeePage() {
             </div>
             <div className="plate-foot">
               <p className="text-[12px] leading-relaxed text-muted">
-                Read-only. You see only your own evidence; Preview Sessions are admin-only and never Attempts.
+                Read-only. You see only your own reports; Preview Sessions are admin-only and never Attempts.
               </p>
             </div>
           </section>
@@ -322,7 +322,7 @@ export default async function EmployeePage() {
               </div>
               <div className="plate-foot">
                 <span className="text-[13px] text-faint">
-                  {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Evidence is frozen at finish"}
+                  {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Session reports are frozen at finish"}
                 </span>
               </div>
             </section>

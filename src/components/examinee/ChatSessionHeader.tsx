@@ -170,7 +170,7 @@ export function ChatSessionHeader({
               }
             >
               <div className="popover-label">This session</div>
-              {/* The same definition-list pattern the Evidence Plate uses for its
+              {/* The same definition-list pattern the Session report uses for its
                   Session details, so one session reads the same way everywhere. */}
               <dl className="kv popover-kv">
                 <div className="kv-row">

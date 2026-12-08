@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/icons";
 import type { AuthIdentity } from "@/lib/auth/identity";
 
 /**
- * The application chrome shared by the admin, employee and evidence surfaces:
+ * The application chrome shared by the admin, employee and report surfaces:
  * a 72px header with the wordmark, primary navigation and the account menu.
  * Role is stated only inside the account menu.
  */

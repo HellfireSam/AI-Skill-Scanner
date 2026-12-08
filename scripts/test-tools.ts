@@ -32,7 +32,7 @@ import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
-  getSessionEvidence,
+  getSessionReport,
   getSessionEvents,
   listSessionArtifacts,
   rebuildSessionProjections,
@@ -539,9 +539,9 @@ async function main(): Promise<void> {
 
     console.log("Evidence and rebuildability");
     await finishSession(organizationId, session.id);
-    const evidence = await getSessionEvidence(organizationId, session.id);
+    const evidence = await getSessionReport(organizationId, session.id);
     const evidenceTurn = evidence.conversation?.turns[0];
-    assert(evidenceTurn?.toolCalls.some((call) => call.name === "create_document") === true, "the Evidence Plate data records the Tool call");
+    assert(evidenceTurn?.toolCalls.some((call) => call.name === "create_document") === true, "the Session report data records the Tool call");
     assert(
       evidenceTurn?.artifactIds.includes(generated?.id ?? -1) === true,
       "the Turn evidence lists the generated Artifact as its output",

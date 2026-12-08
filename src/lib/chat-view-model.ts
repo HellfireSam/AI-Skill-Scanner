@@ -154,8 +154,8 @@ export interface ChatRenderContext {
   connectionNotice: string | null;
   /** A finish attempt that failed; rendered inline as well as beside the action. */
   finishError: string | null;
-  /** The evidence route for this Session, if it may be linked. */
-  evidenceHref: string | null;
+  /** The report route for this Session, if it may be linked. */
+  reportHref: string | null;
   /** The employee home, linked from the finished state; null for an admin Preview. */
   homeHref: string | null;
 }
@@ -359,7 +359,7 @@ function terminalItem(
 ): ChatSystemItem | null {
   if (state.status === "active" || state.sessionId === null) return null;
   const links: ChatSystemLink[] = [];
-  if (context.evidenceHref) links.push({ label: "View evidence", href: context.evidenceHref });
+  if (context.reportHref) links.push({ label: "View report", href: context.reportHref });
   if (context.homeHref) links.push({ label: "Back to Ready Questions", href: context.homeHref });
   if (state.status === "finished") {
     return {

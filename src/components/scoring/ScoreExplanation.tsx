@@ -20,7 +20,7 @@ import { BandStamp, SectionHeading } from "@/components/ui";
  * distance to the next Proficiency Band. `FieldEvidenceSection` explains every
  * judged field in its own units and shows the judge's evidence.
  *
- * The same pieces are used by the Evidence Plate's Scoring section and by the
+ * The same pieces are used by the Session report's Scoring section and by the
  * post-attempt result page, so one score is never described two ways.
  */
 
@@ -100,10 +100,10 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
  * The weighted total, its computation, each dimension's points, and the next band.
  *
  * `tokenGoal` is the Goal token usage the Attempt was scored against (ADR-0044),
- * passed by the Evidence Plate so its Scoring explanation states the target. The
+ * passed by the Session report so its Scoring explanation states the target. The
  * examinee's live result page omits it: the examinee surface never reveals the
  * goal. `omitJudgeFooter` lets a record that already carries its own provenance
- * (the Evidence Plate) drop the judge/calibration footer.
+ * (the Session report) drop the judge/calibration footer.
  */
 export function ScoreSummary({
   result,

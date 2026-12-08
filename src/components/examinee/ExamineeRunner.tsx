@@ -616,7 +616,7 @@ export function ExamineeRunner({
           {phase === "result" ? (
             <div className="plate-foot">
               <span className="text-[13px] text-faint">
-                {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — evidence is read-only"}
+                {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — the Session report is read-only"}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {preview ? (
@@ -625,8 +625,8 @@ export function ExamineeRunner({
                   </button>
                 ) : null}
                 {sessionId !== null ? (
-                  <Link href={`/evidence/${sessionId}`} className="btn btn-secondary btn-sm">
-                    View evidence
+                  <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
+                    View report
                   </Link>
                 ) : null}
                 {homeHref ? (

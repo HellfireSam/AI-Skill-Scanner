@@ -10,7 +10,7 @@
  * `guardrail_verdict` Events.
  *
  * This module is the one pure seam for that Event's payload: the engine writes it,
- * the Session read model and the Evidence Plate decode it, so the write and the two
+ * the Session read model and the Session report decode it, so the write and the two
  * reads can never drift.
  */
 
@@ -49,7 +49,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Decodes one `turn_refused` Event. A malformed payload is ignored rather than
  * failing the read: the Session record must stay readable even if a future writer
  * is incomplete. Each verdict is decoded with the frozen guardrail decoder, so the
- * Evidence Plate reads the same rule / outcome / categories / layer / reason /
+ * Session report reads the same rule / outcome / categories / layer / reason /
  * unavailable shape as the `guardrail_verdict` Events.
  */
 export function decodeRefusedAttemptEvent(

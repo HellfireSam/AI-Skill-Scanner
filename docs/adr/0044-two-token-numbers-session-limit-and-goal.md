@@ -1,6 +1,7 @@
 # ADR-0044: Two token numbers — Session token limit and Goal token usage
 
 **Status:** accepted (wave after 7 December 2026, ticket #142). Supersedes the "exactly one authored token number" clause of [ADR-0043](0043-single-session-token-limit.md) **by reference**; ADR-0043 is left intact as history. It keeps ADR-0043's enforcement decisions (no Turn cap, no per-Turn token block, an internal provider completion allowance) and separates the Token Efficiency scoring target from the hard cap.
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 
 ## Context
 

@@ -1,6 +1,7 @@
 # Reasoning budgets: retry a reasoning-only empty reply, and size the harness caps
 
 **Status:** **superseded by [ADR-0043](0043-single-session-token-limit.md)** (7 December 2026). This ADR's bounded reasoning-only retry behaviour is preserved, but the two authored budgets it documents (`Max output tokens` and `Tokens per Turn`) are retired in favour of one Session token limit and an internal provider completion allowance. Read this record for the failure mode and the retry rule, not for the authored shape. Fixes a Conversation Validation failure where a reasoning model returned no visible reply even after the operator raised the token cap.
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0019 (provider adapter owns transport retries), ADR-0034 (usage/cost snapshots), ADR-0036 (Conversation Validation replay).
 
 ## Context

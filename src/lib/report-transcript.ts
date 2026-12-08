@@ -1,5 +1,5 @@
 /**
- * Event-order placement for the Evidence Plate's Transcript (issue #141).
+ * Event-order placement for the Session report's Transcript (issue #141).
  *
  * A stored record reads in the order things happened: a guardrail warning, a
  * block or a refused prompt belongs beside the Turns around it, not in a
@@ -9,7 +9,7 @@
  * guardrail facts by it.
  *
  * It is pure — no database, DOM or network — so the placement is pinned in the
- * evidence suite. It never invents a row: an entry exists only for a recorded
+ * Session report suite. It never invents a row: an entry exists only for a recorded
  * Turn, a recorded warn/block verdict or a recorded refused attempt. Allow
  * verdicts are never returned, and neither are the verdicts a refusal already
  * groups onto its one notice.
@@ -43,7 +43,7 @@ export function turnEventSeqsFromEvents(events: readonly SessionEvent[]): Record
 }
 
 /** One row of the Transcript: a Turn, an inline guardrail notice, or a refusal. */
-export type EvidenceTranscriptEntry =
+export type ReportTranscriptEntry =
   | { kind: "turn"; key: string; seq: number; turn: ConversationTurnEvidence }
   | { kind: "notice"; key: string; seq: number; verdict: RecordedGuardrailVerdict }
   | { kind: "refused"; key: string; seq: number; attempt: RefusedAttemptState };
@@ -104,20 +104,20 @@ function turnPositions(
  * verbatim input and the verdicts that refused it; those verdict Events are not
  * surfaced again as separate notices.
  */
-export function evidenceTranscriptEntries(args: {
+export function reportTranscriptEntries(args: {
   turns: readonly ConversationTurnEvidence[];
   verdicts: readonly RecordedGuardrailVerdict[];
   refusedAttempts: readonly RefusedAttemptState[];
   /** The prompt Event sequence per Turn id, from {@link turnEventSeqsFromEvents}. */
   turnEventSeqs?: Readonly<Record<number, number>>;
-}): EvidenceTranscriptEntry[] {
+}): ReportTranscriptEntry[] {
   const { turns, verdicts, refusedAttempts, turnEventSeqs } = args;
   const groupedVerdictSeqs = new Set<number>();
   for (const attempt of refusedAttempts) {
     for (const seq of attempt.verdictSeqs) groupedVerdictSeqs.add(seq);
   }
 
-  const entries: EvidenceTranscriptEntry[] = [];
+  const entries: ReportTranscriptEntry[] = [];
   const positions = turnPositions(turns, turnEventSeqs);
   turns.forEach((turn, index) => {
     entries.push({ kind: "turn", key: `turn:${turn.turnId}`, seq: positions[index] ?? index, turn });

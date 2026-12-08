@@ -122,7 +122,7 @@ import {
 } from "./guardrails";
 import { resolveTokenGoals, sessionTokenUsage } from "../session-limits";
 import { tokenEfficiencyTarget, type TokenEfficiencyTarget } from "../scoring";
-import { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
+import { buildSessionReport, decodeConversationEvidence, type SessionReport } from "./session-report";
 import {
   decodeRefusedAttemptEvent,
   refusedAttemptPayload,
@@ -230,7 +230,7 @@ import {
 } from "./types";
 
 export * from "./types";
-export { buildSessionEvidence, decodeConversationEvidence, type SessionEvidence } from "./evidence";
+export { buildSessionReport, decodeConversationEvidence, type SessionReport } from "./session-report";
 export { rebuildSessionProjections, getSessionProjectionSnapshot } from "./projections";
 export { verifyEventChain } from "./event-store";
 export { getStrategy } from "./strategies";
@@ -1460,7 +1460,7 @@ export async function submitTurn(
         });
         // The refused attempt keeps the typed input and the screening verdict
         // detail (categories, confidence, layer and the unavailable marker), so
-        // the Examinee View and the Evidence Plate can rebuild it (#112).
+        // the Examinee View and the Session report can rebuild it (#112).
         await appendSessionEvents(tx, {
           organizationId,
           sessionId,
@@ -2678,25 +2678,25 @@ export async function getSession(
 }
 
 /**
- * Read-only Evidence Plate view model for a stored Attempt or Preview Session.
+ * Read-only Session report view model for a stored Attempt or Preview Session.
  *
  * A Conversation Attempt's frozen JSON is authoritative (ADR-0020); a Preview
  * Session has no Attempt row, so the same contract is derived from its Session
  * projection and Event log. Scored types carry the stored EvaluationResult. The
- * Event log supplies the guardrail verdicts in both cases. Evidence is frozen at
+ * Event log supplies the guardrail verdicts in both cases. The record is frozen at
  * finish, so an active Session is rejected rather than shown half-written.
  */
-export async function getSessionEvidence(
+export async function getSessionReport(
   organizationId: number,
   sessionId: number,
   options: EngineOptions = {},
-): Promise<SessionEvidence> {
+): Promise<SessionReport> {
   const session = await getSession(organizationId, sessionId, options);
-  // Evidence exists only for a stored Attempt or a terminal Preview Session.
+  // A report exists only for a stored Attempt or a terminal Preview Session.
   // Abandoned Sessions have no frozen record, so they are refused like an
   // active one instead of rendering an empty plate.
   if (session.status !== "finished" && session.status !== "expired") {
-    throw new SessionEngineError("INVALID_INPUT", "Evidence is only stored for a finished or expired Session.");
+    throw new SessionEngineError("INVALID_INPUT", "A Session report is only available for a finished or expired Session.");
   }
   const [events, question, employee, projection] = await Promise.all([
     getSessionEvents(organizationId, sessionId),
@@ -2734,13 +2734,13 @@ export async function getSessionEvidence(
           downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId),
         }))
       : [];
-  // The Goal token usage the Session pinned at start (ADR-0044). Evidence reads
+  // The Goal token usage the Session pinned at start (ADR-0044). The report reads
   // the frozen snapshot, never the current configuration; a snapshot written
   // before the two-number model falls back to the pinned Session token limit.
   // Unlike scoring, the read model tolerates a Session with no pinned limit.
   const pinnedTokenGoals = tokenGoalsFromRubricSnapshot(projection.session.rubricSnapshot);
   const tokenGoal = pinnedTokenGoals?.goalSessionTokens ?? session.tokenUsage.limit;
-  return buildSessionEvidence({
+  return buildSessionReport({
     session,
     events,
     functionName: question.functionName,

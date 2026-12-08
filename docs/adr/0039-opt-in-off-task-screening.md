@@ -1,6 +1,7 @@
 # ADR-0039: Opt-in off-task screening — refusing exploitative use of the Agent Under Test
 
 **Status:** accepted (post-Phase-5 enhancement, tickets #92/#94; amends ADR-0033). **Amended by [ADR-0042](0042-two-independent-guardrails.md)**: the off-task judgement is now the independent Task-Relevance Guardrail.
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0008 (Event log is authoritative), ADR-0030 (Provider/Model catalog), ADR-0033 (blocking fail-closed screening), ADR-0037 (governed egress and its advisory relevance judgement).
 
 ## Context

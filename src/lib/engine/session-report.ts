@@ -1,7 +1,7 @@
 /**
- * Evidence read model for stored Attempts and Preview Sessions (ticket #22).
+ * Session report read model for stored Attempts and Preview Sessions (ticket #22).
  *
- * The Evidence Plate is a read-only view over what the engine already froze:
+ * The Session report is a read-only view over what the engine already froze:
  * a Conversation Attempt keeps its `ConversationEvidence` JSON, a scored Attempt
  * keeps its `EvaluationResult`, and a Preview Session keeps the same projections
  * plus the Session result. This module holds the client-safe types and the pure
@@ -27,7 +27,7 @@ import { refusedAttemptsFromEvents } from "./refused-attempts";
 import { interruptedAttemptsFromEvents } from "./interrupted-attempts";
 import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
 
-export interface EvidenceEmployee {
+export interface ReportEmployee {
   id: number;
   name: string;
 }
@@ -49,13 +49,13 @@ export interface DeliveredMaterialImageEvidence {
 }
 
 /**
- * Everything the Evidence Plate prints for one stored Session:
+ * Everything the Session report prints for one stored Session:
  * - provenance shared by every Question Type;
  * - the frozen Conversation evidence or the scored EvaluationResult;
  * - the Session's Artifacts (Submission attachments in the pilot);
  * - the guardrail verdicts, which are also part of the Conversation contract.
  */
-export interface SessionEvidence {
+export interface SessionReport {
   sessionId: number;
   organizationId: number;
   questionKey: string;
@@ -68,7 +68,7 @@ export interface SessionEvidence {
   judgeStatus: SessionState["judgeStatus"];
   judgeError: string | null;
   preview: boolean;
-  employee: EvidenceEmployee | null;
+  employee: ReportEmployee | null;
   harnessVersion: number | null;
   configHash: string;
   materialHash: string | null;
@@ -199,11 +199,11 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
  * Assembles the plate's view model from the Session read model, its Event log and
  * the Attempt's frozen conversation evidence (or a derived Preview equivalent).
  */
-export function buildSessionEvidence(args: {
+export function buildSessionReport(args: {
   session: SessionState;
   events: SessionEvent[];
   functionName: string;
-  employee: EvidenceEmployee | null;
+  employee: ReportEmployee | null;
   /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
   conversation: ConversationEvidence | null;
   /** The pinned configuration version's Materials, resolved by the loader. */
@@ -217,7 +217,7 @@ export function buildSessionEvidence(args: {
    * back to the pinned Session token limit.
    */
   tokenGoal?: number | null;
-}): SessionEvidence {
+}): SessionReport {
   const { session, events, functionName, employee, conversation } = args;
   const preview = session.origin === "preview";
   return {

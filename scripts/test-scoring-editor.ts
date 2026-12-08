@@ -200,8 +200,9 @@ equal(nextSectionId(SECTIONS, "missing", "ArrowRight"), null, "a stale active se
 equal(nextSectionId([], "deliverable", "ArrowRight"), null, "an empty tab set moves nowhere");
 
 equal(sectionFromHash("#scoring"), "scoring", "a plain hash names its section");
-equal(sectionFromHash("#evidence-scoring", "evidence-"), "scoring", "a namespaced hash is unwrapped for the alias");
-equal(sectionFromHash("#scoring", "evidence-"), "scoring", "a plain hash still works beside an alias prefix");
+equal(sectionFromHash("#report-scoring", "report-"), "scoring", "a namespaced hash is unwrapped for the alias");
+equal(sectionFromHash("#evidence-scoring", ["report-", "evidence-"]), "scoring", "the retired namespaced hash still resolves");
+equal(sectionFromHash("#scoring", "report-"), "scoring", "a plain hash still works beside an alias prefix");
 equal(sectionFromHash("#"), null, "an empty hash names no section");
 equal(sectionFromHash(""), null, "a missing hash names no section");
 

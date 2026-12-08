@@ -5,7 +5,7 @@
  *
  * The fields are grouped by dimension — Deliverable and Conversation on a
  * Conversation Question (#126) — and read one group at a time through the shared
- * section switcher (#139), the same primitive the Evidence Plate and the replay
+ * section switcher (#139), the same primitive the Session report and the replay
  * log use. Each group is a table of one-line summary rows with the full per-field
  * editor opening under the row, keeping every production setting editable; only
  * the active group's table, empty state and "Add blank field" action render, and

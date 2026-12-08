@@ -148,9 +148,9 @@ It replaces the retired "Evidence Plate" world — mono annotation labels, numbe
 references, uppercase micro-caps, hairline box-everything and square data plates. That world read as a
 bespoke measuring instrument; it was unfamiliar, over-annotated and hard to scan in a screen-shared
 demo. Nothing from it survives as a visual instruction. The evidence it carried is preserved, in plainer
-clothes: provenance sits in one **Session details** disclosure per evidence surface, and the words carry
+clothes: provenance sits in one **Session details** disclosure per report surface, and the words carry
 the meaning the annotations used to. On the chat surface the Session details popover keeps only the
-operational facts — Model, Session token limit, tokens used, Started — while the Evidence Plate keeps its
+operational facts — Model, Session token limit, tokens used, Started — while the Session report keeps its
 audit provenance rows (configuration version, hashes, Harness Profile, provider model).
 
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
@@ -211,7 +211,7 @@ a quiet serif "Prompting Fluency" with the authored chevron mark.
   hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
   group-label-plus-rule band sits above another rule and no titleless rule opens a footer. The one-line
   head is reused by the Question, Scoring, Agent and Validation tabs, the New Question form, the
-  Question-evidence register and the Evaluation result view; a group head survives only where it genuinely
+  Question-Session register and the Evaluation result view; a group head survives only where it genuinely
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
@@ -274,7 +274,7 @@ identifiers (`{{material_1}}`), text-format hints, "design claim", and a directo
 `Archived` is normalised to the pending tone wherever it appears.
 The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
 workbench, and provenance goes into a **details disclosure**: Session details on the chat surface (its
-operational facts only) and on the Evidence Plate (its audit provenance), while the Config View no longer
+operational facts only) and on the Session report (its audit provenance), while the Config View no longer
 surfaces a provenance aside at all.
 
 The enum→copy mapping is centralised in `src/lib/vocabulary.ts` and is the only source of interface
@@ -315,7 +315,7 @@ Archived marker wherever it appears.
   serif title and a one-line metadata subline; the close action is a secondary button, never an icon-only X.
 - **Section switcher** (`src/components/SectionSwitcher.tsx`): the one sectioned-reading control — an ARIA
   tab set with a roving tab index, Left/Right/Home/End traversal, exactly one mounted section and a polite
-  announcement of the section change. Hash syncing is opt-in: the Evidence Plate deep-links to its sections
+  announcement of the section change. Hash syncing is opt-in: the Session report deep-links to its sections
   and follows browser back/forward, while the Scoring tab's rubric groups and the Validation replay log
   switch inside their surface without touching the URL.
 - **Quiet setting cards** (Guardrails): a full 1px border around a set of controls, a checkbox row for the
@@ -407,23 +407,23 @@ Archived marker wherever it appears.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
-- **Evidence register**: Employee Attempts separated from Preview Sessions, each opened by exactly one 2px
-  rule under its own title; abandoned work excluded, one status word per row, links to the shared Evidence
-  Plate. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
+- **Session register**: Employee Attempts separated from Preview Sessions, each opened by exactly one 2px
+  rule under its own title; abandoned work excluded, one status word per row, links to the shared Session
+  report. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
 
-## 8. Evidence Plate
+## 8. Session report
 
-`src/components/evidence/EvidencePlate.tsx` is the shared read-only record of a stored Attempt or Preview
-Session, mounted at the `/evidence/<session id>` route that the admin evidence register and an employee's
+`src/components/report/SessionReport.tsx` is the shared read-only record of a stored Attempt or Preview
+Session, mounted at the `/sessions/<session id>` route that the admin Session register and an employee's
 own Attempt history both link to. It never offers an action, never recalculates a score, and never
 fabricates one.
 
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
   Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label). A Preview
-  Session's disclosure reads **Preview, not an Attempt**. The plate does not restate its own read-only
+  Session's disclosure reads **Preview, not an Attempt**. The report does not restate its own read-only
   nature: the closing read-only sentence and the page footer are retired. The active-session screen keeps
-  its own "Evidence is frozen at finish" footer, which explains a different state.
-- The record is **sectioned, not one long scroll**: `EvidenceSections` renders
+  its own "Session report is frozen at finish" footer, which explains a different state.
+- The record is **sectioned, not one long scroll**: `ReportSections` renders
   **Overview · Scoring · Transcript · Deliverable · Interrupted attempts · Session details**, and only the
   sections that apply to the Question Type and stored data appear. **Interrupted attempts** prints each
   Turn the examinee stopped mid-reply with its input verbatim and how long it ran, marked not counted.
@@ -463,7 +463,7 @@ fabricates one.
   retired. **Session details** holds the frozen provenance
   (Question/Function/examinee/Session, Harness Profile version, config and material hashes, provider
   model, **Goal token usage**, Attempt id/status/policy, start/finish, and the Materials seen).
-- A Preview Session reuses the same plate, flagged once; when its pinned instrument has rubric fields it is
+- A Preview Session reuses the same report, flagged once; when its pinned instrument has rubric fields it is
   judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
   an Attempt.
 
@@ -478,7 +478,7 @@ Materials | Response split is resizable — a 24px drag handle with a 1px hairli
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
 restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. The result view
 shows the weighted total and band, the dimension scores as a labelled flat strip, the answer key or the
-same explanatory field sections the Evidence Plate's Scoring section uses (measurement, formatted score
+same explanatory field sections the Session report's Scoring section uses (measurement, formatted score
 and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
 
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
@@ -576,7 +576,7 @@ fabricated score.
 ## 12. Copy
 
 Plain, specific, sentence case. State words come from `src/lib/vocabulary.ts`; product nouns come from
-`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Evidence Plate, People, Chat
+`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, People, Chat
 surface). Avoid "employee tab", "candidate", raw database tokens, and any word that reads as a marketing
 claim. Empty states say what happened and what to do next. A warning names the problem and the recovery;
 education prose is page copy, not a warning.

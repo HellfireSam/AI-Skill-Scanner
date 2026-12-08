@@ -258,10 +258,10 @@ jobs:
       - name: Pilot dashboard analytics test
         run: npm run test:analytics
 
-      # Evidence Plate: frozen Attempt evidence, Preview derivation, the admin
+      # Session report: frozen Attempt evidence, Preview derivation, the admin
       # register split and read authorisation — offline.
-      - name: Evidence Plate and admin evidence test
-        run: npm run test:evidence
+      - name: Session report and Session register test
+        run: npm run test:session-report
 
       # Refused Turn attempts (#112): the turn_refused payload/decoder seam and the
       # shipping Refused attempts plate rendered through react-dom/server — offline.

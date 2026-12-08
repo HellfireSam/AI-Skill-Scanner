@@ -13,7 +13,7 @@
 
 /** The seeded Conversation Question the acceptance journey takes end to end. */
 export const CONVERSATION_KEY = "sales-northwind-client-brief";
-/** Its admin-authored title, used to find it in the Ready list and the evidence register. */
+/** Its admin-authored title, used to find it in the Ready list and the Session register. */
 export const CONVERSATION_TITLE = "Northwind renewal client brief";
 
 /** Admin Preview Run Turns (the preview never becomes an Attempt). */

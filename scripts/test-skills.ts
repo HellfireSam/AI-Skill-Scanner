@@ -34,7 +34,7 @@ import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
-  getSessionEvidence,
+  getSessionReport,
   getSessionEvents,
   getSessionProjectionSnapshot,
   rebuildSessionProjections,
@@ -825,7 +825,7 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   equal(after, before, "the G3 rebuild restores the Turn's Skill invocations from the Event log");
 
   await finishSession(organizationId, session.id, {});
-  const evidence = await getSessionEvidence(organizationId, session.id);
+  const evidence = await getSessionReport(organizationId, session.id);
   equal(evidence.conversation?.turns[0]?.skillInvocations.length, 1, "the frozen evidence carries the invocation");
 
   console.log("Sample package: offered, invoked, projected, rebuilt and frozen");
@@ -869,9 +869,9 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   const sampleAfter = JSON.stringify(await getSessionProjectionSnapshot(organizationId, sampleSession.id));
   equal(sampleAfter, sampleBefore, "the G3 rebuild restores the sample package's invocation");
   await finishSession(organizationId, sampleSession.id, {});
-  const sampleEvidence = await getSessionEvidence(organizationId, sampleSession.id);
+  const sampleReport = await getSessionReport(organizationId, sampleSession.id);
   equal(
-    sampleEvidence.conversation?.turns[0]?.skillInvocations[0]?.skill,
+    sampleReport.conversation?.turns[0]?.skillInvocations[0]?.skill,
     "table-analysis",
     "the frozen evidence carries the sample package invocation",
   );
@@ -950,9 +950,9 @@ async function testEngineInvocation(organizationId: number, stub: StubServer): P
   const networkAfter = JSON.stringify(await getSessionProjectionSnapshot(organizationId, networkRun.started.id));
   equal(networkAfter, networkBefore, "the G3 rebuild restores the networked invocations from the Event log");
   await finishSession(organizationId, networkRun.started.id, {});
-  const networkEvidence = await getSessionEvidence(organizationId, networkRun.started.id);
+  const networkReport = await getSessionReport(organizationId, networkRun.started.id);
   equal(
-    networkEvidence.conversation?.turns[0]?.skillInvocations.length,
+    networkReport.conversation?.turns[0]?.skillInvocations.length,
     2,
     "the frozen evidence carries the networked invocations",
   );

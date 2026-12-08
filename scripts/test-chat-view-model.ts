@@ -217,7 +217,7 @@ const CONTEXT: ChatRenderContext = {
   materials: MATERIALS,
   connectionNotice: null,
   finishError: null,
-  evidenceHref: "/evidence/77",
+  reportHref: "/sessions/77",
   homeHref: null,
   previewWarning: null,
 };
@@ -642,7 +642,7 @@ function main(): void {
   const terminal = finished.at(-1);
   assert(terminal?.kind === "system" && terminal.key === "system:finished", "finishing places one system message at the end of the transcript");
   assert(
-    terminal?.kind === "system" && (terminal.links ?? []).some((link) => link.href === "/evidence/77"),
+    terminal?.kind === "system" && (terminal.links ?? []).some((link) => link.href === "/sessions/77"),
     "the finished message links to the stored evidence",
   );
   assert(

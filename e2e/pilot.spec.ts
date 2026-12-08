@@ -28,8 +28,8 @@ import {
  *   → admin replays the Golden Script validation and Ready returns
  *   → employee takes the Conversation: streamed replies, branching by editing an
  *     earlier Turn, then confirms and submits the conversation (no typed Submission)
- *   → the Attempt is stored from the final Active-Path reply with its evidence
- *   → admin opens the stored Attempt's evidence.
+ *   → the Attempt is stored from the final Active-Path reply with its record
+ *   → admin opens the stored Attempt's Session report.
  *
  * No provider key, public network or token spend: the Standard harness replays the
  * committed `data/provider-fixtures/acceptance.json` bundle.
@@ -70,7 +70,7 @@ async function sendConversationTurn(
   await expect(page.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(repliesAfter);
 }
 
-test("pilot acceptance: admin preview and Ready replay, employee Conversation and evidence", async ({ browser }) => {
+test("pilot acceptance: admin preview and Ready replay, employee Conversation and Session report", async ({ browser }) => {
   // Two authenticated identities: the admin keeps working while the employee takes
   // the Conversation, exactly as two real users would.
   const baseURL = test.info().project.use.baseURL;
@@ -203,7 +203,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Session finished")).toBeVisible();
       await expect(admin.getByText("Conversation submitted")).toBeVisible();
       // The same Session's evidence proves it stayed a Preview with no Attempt.
-      await admin.goto(`/evidence/${previewSessionId}`);
+      await admin.goto(`/sessions/${previewSessionId}`);
       await expect(admin.getByText("Preview, not an Attempt")).toBeVisible();
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText("None — Preview Sessions never become Attempts")).toBeVisible();
@@ -390,7 +390,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await replayTrigger.click();
       const replayDialog = admin.getByRole("dialog", { name: "Replay log" });
       await expect(replayDialog).toBeVisible();
-      // The dialog is sectioned like the Evidence Plate — Overview, Transcript and
+      // The dialog is sectioned like the Session report — Overview, Transcript and
       // Scoring — and opens on Overview, which carries the dimension roll-up and
       // the judge identity.
       const overviewTab = replayDialog.getByRole("tab", { name: "Overview" });
@@ -791,9 +791,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await employee.goto("/employee");
       await expect(employee.getByRole("heading", { name: "Your Attempts" })).toBeVisible();
       await expect(employee.getByText("Not assessed").first()).toBeVisible();
-      await employee.getByRole("link", { name: "Evidence" }).first().click();
-      await expect(employee).toHaveURL(/\/evidence\/\d+$/);
-      employeeSessionId = employee.url().match(/\/evidence\/(\d+)/)?.[1] ?? null;
+      await employee.getByRole("link", { name: "Report" }).first().click();
+      await expect(employee).toHaveURL(/\/sessions\/\d+$/);
+      employeeSessionId = employee.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
       expect(employeeSessionId).toBeTruthy();
       // The record opens on Overview and offers one section at a time. An
       // unscored Conversation has no Scoring section, only its evidence.
@@ -810,16 +810,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("admin opens the stored Attempt's evidence", async () => {
-      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
-      // #117: the evidence register and the plate speak for themselves — the
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
+      // #117: the Session register and the plate speak for themselves — the
       // method subtitles are gone, while the audit provenance rows survive.
       await expect(admin.getByText(/Every stored Attempt is an immutable record/)).toHaveCount(0);
       const attemptRow = admin
         .getByRole("row", { name: new RegExp(`Session #${employeeSessionId}\\b`) })
         .first();
       await expect(attemptRow).toBeVisible();
-      await attemptRow.getByRole("link", { name: "Evidence" }).click();
-      await expect(admin).toHaveURL(new RegExp(`/evidence/${employeeSessionId}$`));
+      await attemptRow.getByRole("link", { name: "Report" }).click();
+      await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
       // #141: the plate stops reading like debug output — no Overview guardrail
       // count, no Session-tokens hint, no separate Checks/Refused attempts sections,
       // no closing read-only restatement and no footer that repeats it.
@@ -827,7 +827,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("every Turn, including displaced branches")).toHaveCount(0);
       await expect(admin.getByRole("tab", { name: "Checks" })).toHaveCount(0);
       await expect(admin.getByRole("tab", { name: "Refused attempts" })).toHaveCount(0);
-      await expect(admin.getByText("Read-only evidence")).toHaveCount(0);
+      await expect(admin.getByText("Read-only report")).toHaveCount(0);
       await expect(admin.getByText("Preview Sessions are never Attempts and never enter analytics")).toHaveCount(0);
       // The Transcript hides the Tool-call and Skill-invocation debug rows (the data
       // stays recorded) and never renders the routine Allowed verdicts. Turn
@@ -859,10 +859,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // advisory warning. The oldest row is a seeded Attempt; the warning reads inline
       // in the Transcript where the record put it, not in a separate Checks table, and
       // its human-readable rule copy replaces the raw rule token.
-      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
       const attemptRows = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
-      await attemptRows.last().getByRole("link", { name: "Evidence" }).click();
-      await expect(admin).toHaveURL(/\/evidence\/\d+$/);
+      await attemptRows.last().getByRole("link", { name: "Report" }).click();
+      await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       await expect(admin.getByRole("tab", { name: "Checks" })).toHaveCount(0);
       await expect(admin.getByRole("tab", { name: "Refused attempts" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Transcript" }).click();

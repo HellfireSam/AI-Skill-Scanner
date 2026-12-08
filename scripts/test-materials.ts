@@ -17,7 +17,7 @@
  * - the workbench save workflow: file items, missing-asset rejection, Ready
  *   invalidation with the material hashes in the reason, and rollback;
  * - Session configuration pinning: Turns after an edit still run the pinned
- *   Materials, and the Evidence Plate prints the version, hashes and items seen;
+ *   Materials, and the Session report prints the version, hashes and items seen;
  * - the problem-screen derivation and the deployment flag defaults.
  *
  * No provider key, network, Python, Docker or token spend is needed. The database
@@ -52,7 +52,7 @@ import { examineeMaterials } from "../src/lib/examinee-view";
 import {
   finishSession,
   getSession,
-  getSessionEvidence,
+  getSessionReport,
   startSession,
   submitTurn,
 } from "../src/lib/engine";
@@ -1230,7 +1230,7 @@ async function testPinning(organizationId: number, adminCookie: string): Promise
   );
 
   await finishSession(organizationId, session.id, {});
-  const evidence = await getSessionEvidence(organizationId, session.id);
+  const evidence = await getSessionReport(organizationId, session.id);
   equal(evidence.configurationVersion, pinnedVersion, "the evidence prints the pinned configuration version");
   equal(evidence.materialHash, before.material?.materialHash, "the evidence prints the pinned material hash");
   equal(

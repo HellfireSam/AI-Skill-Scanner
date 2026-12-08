@@ -1,6 +1,7 @@
 # ADR-0031: Files In and Images In — enforced capabilities, Turn-input Artifacts and the accepted certificate gap
 
 **Status:** accepted (Phase 4, ticket #35)
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 **Complements:** ADR-0016 (no code execution or sandbox), ADR-0021 (Artifact storage, scanning and signed downloads), ADR-0028 (Material Items, Question Assets and pinned Sessions), ADR-0029 (document extraction), ADR-0030 (Provider/Model catalog), ADR-0032 (Files Out through the bounded Tool loop).
 
 ## Context

@@ -1,5 +1,5 @@
 /**
- * Evidence Plate read model and admin evidence views (ticket #22).
+ * Session report read model and the Session register (ticket #22).
  *
  * Proves, against real Postgres with the offline seed and an injected Agent Under
  * Test (no provider key, network, Python or sleeping):
@@ -16,15 +16,15 @@
  *   evidence and the answer-key detail, so a score can be explained;
  * - Preview Sessions expose the same evidence shape, are flagged as previews and
  *   never have an Attempt or a fabricated score for a Conversation;
- * - the admin evidence register lists employee Attempts and Preview Sessions
+ * - the admin Session register lists employee Attempts and Preview Sessions
  *   separately, excludes abandoned work, and is Organization-scoped;
  * - the shared read-authorisation rule lets an employee read only their own
- *   examinee evidence and an admin read the Organization's (Preview included).
+ *   examinee records and an admin read the Organization's (Preview included).
  *
  * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
  * name must end in `_test`.
  *
- * Run with: npm run test:evidence
+ * Run with: npm run test:session-report
  */
 
 import { closeDb } from "../src/lib/db/client";
@@ -36,13 +36,13 @@ import {
   getSession,
   getSessionAccess,
   getSessionEvents,
-  getSessionEvidence,
+  getSessionReport,
   getSessionProjectionSnapshot,
   recordArtifact,
   startSession,
   submitTurn,
 } from "../src/lib/engine";
-import { evidenceTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/evidence-transcript";
+import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -52,7 +52,7 @@ import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
   getQuestionByKey,
   listEmployees,
-  listEvidenceSessions,
+  listSessionReports,
 } from "../src/lib/repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import type { QuestionRecord } from "../src/lib/types";
@@ -129,7 +129,7 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
 }
 
 async function main(): Promise<void> {
-  console.log("Evidence Plate read model test");
+  console.log("Session report read model test");
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
@@ -144,27 +144,27 @@ async function main(): Promise<void> {
   if (!conversationQuestion || !mcQuestion || !oeQuestion) throw new Error("The seeded Questions are missing.");
 
   console.log("Conversation Attempt evidence is frozen and complete");
-  const conferenceRows = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
+  const conferenceRows = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
   const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
   equal(
     conversationAttemptRows.length,
     12,
-    "the evidence register lists the 8 pre-instrument and 4 scored seeded Conversation Attempts",
+    "the Session register lists the 8 pre-instrument and 4 scored seeded Conversation Attempts",
   );
   equal(conferenceRows.filter((row) => row.origin === "preview").length, 0, "no Preview Session exists for the seeded Conversation yet");
   const conversationAttempt = conversationAttemptRows.find((row) => row.attemptStatus === "unscored");
   if (!conversationAttempt) throw new Error("The seeded pre-instrument Conversation Attempt is missing.");
   assert(conversationAttempt.attemptId !== null, "a Conversation evidence row carries its Attempt id");
-  const conversationEvidence = await getSessionEvidence(organizationId, conversationAttempt.sessionId);
-  assert(conversationEvidence.preview === false, "an employee Attempt is not flagged as a Preview");
-  equal(conversationEvidence.questionKey, conversationQuestion.key, "the evidence carries the Question key");
-  equal(conversationEvidence.questionType, "conversation", "the evidence carries the Question type");
-  equal(conversationEvidence.functionName, "Sales", "the evidence carries the Function name");
-  assert((conversationEvidence.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
-  equal(conversationEvidence.attempt?.status, "unscored", "the Conversation Attempt is unscored");
-  assert(conversationEvidence.result === null, "an unscored Conversation has no fabricated EvaluationResult");
-  assert(conversationEvidence.conversation !== null, "the frozen Conversation evidence is present");
-  const conversation = conversationEvidence.conversation;
+  const conversationReport = await getSessionReport(organizationId, conversationAttempt.sessionId);
+  assert(conversationReport.preview === false, "an employee Attempt is not flagged as a Preview");
+  equal(conversationReport.questionKey, conversationQuestion.key, "the evidence carries the Question key");
+  equal(conversationReport.questionType, "conversation", "the evidence carries the Question type");
+  equal(conversationReport.functionName, "Sales", "the evidence carries the Function name");
+  assert((conversationReport.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
+  equal(conversationReport.attempt?.status, "unscored", "the Conversation Attempt is unscored");
+  assert(conversationReport.result === null, "an unscored Conversation has no fabricated EvaluationResult");
+  assert(conversationReport.conversation !== null, "the frozen Conversation evidence is present");
+  const conversation = conversationReport.conversation;
   assert((conversation?.activePathTurnIds.length ?? 0) > 0, "the evidence records the active path");
   equal(conversation?.turns.length, conversation?.activePathTurnIds.length, "the evidence transcript is the active path");
   assert(
@@ -183,36 +183,36 @@ async function main(): Promise<void> {
     "every guardrail verdict carries its rule and human-readable reason",
   );
   assert((conversation?.tokens.total ?? 0) > 0, "the evidence records the session token total");
-  equal(conversationEvidence.harnessVersion, 1, "the evidence records the Harness Profile version");
-  equal(conversationEvidence.tokenLimit, conversationQuestion.material?.harness.limits.maxSessionTokens, "the evidence records the Session token limit the Session was pinned with");
+  equal(conversationReport.harnessVersion, 1, "the evidence records the Harness Profile version");
+  equal(conversationReport.tokenLimit, conversationQuestion.material?.harness.limits.maxSessionTokens, "the evidence records the Session token limit the Session was pinned with");
   equal(
-    conversationEvidence.tokenGoal,
-    conversationEvidence.tokenLimit,
+    conversationReport.tokenGoal,
+    conversationReport.tokenLimit,
     "a Question with no recorded goal pins the Session token limit as its Token Efficiency goal",
   );
-  equal(conversationEvidence.configHash.length, 64, "the evidence records the config hash");
-  equal(conversationEvidence.modelId, "deepseek-flash", "the evidence records the Session's provider model id");
+  equal(conversationReport.configHash.length, 64, "the evidence records the config hash");
+  equal(conversationReport.modelId, "deepseek-flash", "the evidence records the Session's provider model id");
   assert(
-    typeof conversationEvidence.startedAt === "string" && typeof conversationEvidence.endedAt === "string",
+    typeof conversationReport.startedAt === "string" && typeof conversationReport.endedAt === "string",
     "the evidence records Session start and finish timestamps",
   );
 
   console.log("Scored Conversation Attempt evidence explains the instrument");
   const scoredConversationRow = conversationAttemptRows.find((row) => row.attemptStatus === "scored");
   if (!scoredConversationRow) throw new Error("A seeded scored Conversation Attempt is missing.");
-  const scoredConversationEvidence = await getSessionEvidence(organizationId, scoredConversationRow.sessionId);
-  equal(scoredConversationEvidence.attempt?.status, "scored", "a seeded instrumented Conversation Attempt is scored");
+  const scoredConversationReport = await getSessionReport(organizationId, scoredConversationRow.sessionId);
+  equal(scoredConversationReport.attempt?.status, "scored", "a seeded instrumented Conversation Attempt is scored");
   assert(
-    typeof scoredConversationEvidence.attempt?.weightedTotal === "number" &&
-      typeof scoredConversationEvidence.attempt?.band === "string",
+    typeof scoredConversationReport.attempt?.weightedTotal === "number" &&
+      typeof scoredConversationReport.attempt?.band === "string",
     "the scored Conversation Attempt carries its Weighted Total and Proficiency Band",
   );
   assert(
-    scoredConversationEvidence.result?.type === "conversation",
+    scoredConversationReport.result?.type === "conversation",
     "the scored Conversation Attempt stores its EvaluationResult",
   );
-  const scoredPromptFields = scoredConversationEvidence.result?.promptFieldResults ?? [];
-  const scoredOutputFields = scoredConversationEvidence.result?.fieldResults ?? [];
+  const scoredPromptFields = scoredConversationReport.result?.promptFieldResults ?? [];
+  const scoredOutputFields = scoredConversationReport.result?.fieldResults ?? [];
   equal(scoredPromptFields.length, 8, "the stored prompt evidence covers the instrument's prompt fields");
   equal(scoredOutputFields.length, 5, "the stored output evidence covers the instrument's output fields");
   assert(
@@ -227,7 +227,7 @@ async function main(): Promise<void> {
   assert(anchoredPromptFields.length > 0, "the scored evidence anchors at least one prompt field to a Turn");
   assert(
     anchoredPromptFields.every((field) => {
-      const turn = scoredConversationEvidence.conversation?.turns.find(
+      const turn = scoredConversationReport.conversation?.turns.find(
         (entry) => entry.turnId === field.turnId,
       );
       const quote = field.quote ?? "";
@@ -236,27 +236,27 @@ async function main(): Promise<void> {
     "every anchored prompt quote is verbatim examinee text on its Turn",
   );
   equal(
-    scoredConversationEvidence.result?.judge?.protocolVersion,
+    scoredConversationReport.result?.judge?.protocolVersion,
     3,
     "the stored result records the protocol v3 judge identity",
   );
   assert(
-    typeof scoredConversationEvidence.result?.judge?.modelId === "string" &&
-      (scoredConversationEvidence.result?.judge?.modelId.length ?? 0) > 0,
+    typeof scoredConversationReport.result?.judge?.modelId === "string" &&
+      (scoredConversationReport.result?.judge?.modelId.length ?? 0) > 0,
     "the stored result records which judge Model scored the Attempt",
   );
   assert(
-    (scoredConversationEvidence.result?.dimensions.length ?? 0) === 3,
+    (scoredConversationReport.result?.dimensions.length ?? 0) === 3,
     "the scored Conversation reuses the three-dimension model",
   );
   assert(
-    (scoredConversationEvidence.result?.dimensions ?? []).every(
+    (scoredConversationReport.result?.dimensions ?? []).every(
       (dimension) => !["time_spent", "execution_time"].includes(dimension.dimension as string),
     ),
     "the stored Conversation result carries no retired time dimension",
   );
 
-  const seededTokenDimension = scoredConversationEvidence.result?.dimensions.find(
+  const seededTokenDimension = scoredConversationReport.result?.dimensions.find(
     (dimension) => dimension.dimension === "token_efficiency",
   );
   assert(
@@ -266,22 +266,22 @@ async function main(): Promise<void> {
   );
 
   console.log("Scored Attempt evidence explains the score");
-  const mcRows = await listEvidenceSessions(organizationId, { questionId: mcQuestion.id });
-  const mcEvidence = await getSessionEvidence(organizationId, mcRows[0].sessionId);
-  assert(mcEvidence.result !== null, "a scored Multiple Choice Attempt carries its EvaluationResult");
-  equal(mcEvidence.preview, false, "a scored employee Attempt is not a Preview");
-  equal(mcEvidence.attempt?.status, "scored", "the Attempt status is scored");
-  assert(typeof mcEvidence.attempt?.weightedTotal === "number", "the Attempt records its Weighted Total");
-  assert(typeof mcEvidence.attempt?.band === "string", "the Attempt derives its Proficiency Band");
-  assert((mcEvidence.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
-  assert(mcEvidence.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
-  assert(Array.isArray(mcEvidence.result?.warnings), "the result carries its scoring warnings array");
-  const oeRows = await listEvidenceSessions(organizationId, { questionId: oeQuestion.id });
-  const oeEvidence = await getSessionEvidence(organizationId, oeRows[0].sessionId);
-  assert((oeEvidence.result?.fieldResults.length ?? 0) > 0, "an Open-Ended result carries field evidence");
-  assert((oeEvidence.result?.promptFieldResults.length ?? 0) > 0, "an Open-Ended result carries prompt-field evidence");
-  assert((oeEvidence.result?.tokens?.total ?? 0) > 0, "an Open-Ended result carries Agent Under Test tokens");
-  assert((oeEvidence.result?.judgeDurationMs ?? null) !== null, "an Open-Ended result carries the judge duration");
+  const mcRows = await listSessionReports(organizationId, { questionId: mcQuestion.id });
+  const mcReport = await getSessionReport(organizationId, mcRows[0].sessionId);
+  assert(mcReport.result !== null, "a scored Multiple Choice Attempt carries its EvaluationResult");
+  equal(mcReport.preview, false, "a scored employee Attempt is not a Preview");
+  equal(mcReport.attempt?.status, "scored", "the Attempt status is scored");
+  assert(typeof mcReport.attempt?.weightedTotal === "number", "the Attempt records its Weighted Total");
+  assert(typeof mcReport.attempt?.band === "string", "the Attempt derives its Proficiency Band");
+  assert((mcReport.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
+  assert(mcReport.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
+  assert(Array.isArray(mcReport.result?.warnings), "the result carries its scoring warnings array");
+  const oeRows = await listSessionReports(organizationId, { questionId: oeQuestion.id });
+  const oeReport = await getSessionReport(organizationId, oeRows[0].sessionId);
+  assert((oeReport.result?.fieldResults.length ?? 0) > 0, "an Open-Ended result carries field evidence");
+  assert((oeReport.result?.promptFieldResults.length ?? 0) > 0, "an Open-Ended result carries prompt-field evidence");
+  assert((oeReport.result?.tokens?.total ?? 0) > 0, "an Open-Ended result carries Agent Under Test tokens");
+  assert((oeReport.result?.judgeDurationMs ?? null) !== null, "an Open-Ended result carries the judge duration");
 
   console.log("The composed deliverable reaches the evidence (#143)");
   const artifactClock = makeClock("2026-04-01T09:00:00.000Z");
@@ -312,20 +312,20 @@ async function main(): Promise<void> {
   );
   artifactClock.advance(1_000);
   await finishSession(organizationId, artifactSession.id, { clock: artifactClock.clock });
-  const artifactEvidence = await getSessionEvidence(organizationId, artifactSession.id);
-  equal(artifactEvidence.artifacts.map((entry) => entry.filename), ["renewal-brief.txt"], "the evidence lists the Session Artifacts");
+  const artifactReport = await getSessionReport(organizationId, artifactSession.id);
+  equal(artifactReport.artifacts.map((entry) => entry.filename), ["renewal-brief.txt"], "the evidence lists the Session Artifacts");
   equal(
-    artifactEvidence.conversation?.submission?.text,
+    artifactReport.conversation?.submission?.text,
     "Artifact reply 1.",
     "the evidence Submission is the final Agent reply on the Active Path",
   );
   equal(
-    artifactEvidence.conversation?.submission?.artifactIds,
+    artifactReport.conversation?.submission?.artifactIds,
     [],
     "an uploaded Artifact never joins the composed Submission",
   );
   equal(
-    artifactEvidence.conversation?.turns[0].artifactIds,
+    artifactReport.conversation?.turns[0].artifactIds,
     [],
     "the uploaded Artifact was not produced by a Turn, so no Turn records it",
   );
@@ -340,14 +340,14 @@ async function main(): Promise<void> {
   console.log("Files-Out Attempts attach the files the Agent generated on the Active Path");
   const workbookQuestion = await getQuestionByKey(organizationId, "sales-pipeline-commit-model-workbook");
   if (!workbookQuestion) throw new Error("The seeded workbook Conversation Question is missing.");
-  const workbookRows = await listEvidenceSessions(organizationId, { questionId: workbookQuestion.id });
+  const workbookRows = await listSessionReports(organizationId, { questionId: workbookQuestion.id });
   const workbookRow = workbookRows.find((row) => row.attemptId !== null);
   assert(workbookRow !== undefined, "a seeded Files-Out Conversation Attempt exists");
   if (!workbookRow) throw new Error("The seeded Files-Out Conversation Attempt is missing.");
-  const workbookEvidence = await getSessionEvidence(organizationId, workbookRow.sessionId);
-  const workbookAttachmentIds = workbookEvidence.conversation?.submission?.artifactIds ?? [];
+  const workbookReport = await getSessionReport(organizationId, workbookRow.sessionId);
+  const workbookAttachmentIds = workbookReport.conversation?.submission?.artifactIds ?? [];
   const activeTurnArtifactIds = new Set(
-    (workbookEvidence.conversation?.turns ?? []).flatMap((turn) => turn.artifactIds),
+    (workbookReport.conversation?.turns ?? []).flatMap((turn) => turn.artifactIds),
   );
   assert(workbookAttachmentIds.length > 0, "a Files-Out Attempt's Submission attaches the generated files");
   assert(
@@ -356,7 +356,7 @@ async function main(): Promise<void> {
   );
   assert(
     workbookAttachmentIds.every(
-      (artifactId) => workbookEvidence.artifacts.find((entry) => entry.id === artifactId)?.kind === "generated",
+      (artifactId) => workbookReport.artifacts.find((entry) => entry.id === artifactId)?.kind === "generated",
     ),
     "the attached files are Agent-generated Artifacts, not Turn inputs",
   );
@@ -400,23 +400,23 @@ async function main(): Promise<void> {
     "the session-token cap blocks the next Turn",
   );
   await finishSession(organizationId, capSession.id, { clock: capClock.clock });
-  const capEvidence = await getSessionEvidence(organizationId, capSession.id);
-  assert((capEvidence.conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records guardrail verdicts");
+  const capReport = await getSessionReport(organizationId, capSession.id);
+  assert((capReport.conversation?.guardrailVerdicts.length ?? 0) > 0, "the evidence records guardrail verdicts");
   assert(
-    capEvidence.conversation?.guardrailVerdicts.some((verdict) => verdict.outcome === "block") === true,
+    capReport.conversation?.guardrailVerdicts.some((verdict) => verdict.outcome === "block") === true,
     "a blocked guardrail verdict is visible in the evidence",
   );
-  // #112: a refused Turn input is retained evidence, printed on the Plate, and is
+  // #112: a refused Turn input is retained evidence, printed in the report, and is
   // never a Turn.
-  equal(capEvidence.refusedAttempts.length, 1, "the evidence read model returns the refused attempt");
-  equal(capEvidence.refusedAttempts[0]?.input, "One turn too many.", "the refused attempt keeps the input verbatim");
+  equal(capReport.refusedAttempts.length, 1, "the evidence read model returns the refused attempt");
+  equal(capReport.refusedAttempts[0]?.input, "One turn too many.", "the refused attempt keeps the input verbatim");
   equal(
-    capEvidence.refusedAttempts[0]?.verdicts[0]?.rule,
+    capReport.refusedAttempts[0]?.verdicts[0]?.rule,
     "session_token_cap",
     "the refused attempt carries the refusing verdict",
   );
   assert(
-    capEvidence.refusedAttempts[0]?.seq !== undefined && capEvidence.refusedAttempts[0].seq > 0,
+    capReport.refusedAttempts[0]?.seq !== undefined && capReport.refusedAttempts[0].seq > 0,
     "the refused attempt carries its Event position",
   );
   const capStateAfterRefusal = await getSession(organizationId, capSession.id, { clock: capClock.clock });
@@ -430,10 +430,10 @@ async function main(): Promise<void> {
   const capEvents = await getSessionEvents(organizationId, capSession.id);
   const capTurnEventSeqs = turnEventSeqsFromEvents(capEvents);
   equal(Object.keys(capTurnEventSeqs).length, 2, "each Turn's prompt Event sequence is derived from the Event log");
-  const capEntries = evidenceTranscriptEntries({
-    turns: capEvidence.conversation?.turns ?? [],
-    verdicts: capEvidence.guardrailVerdicts,
-    refusedAttempts: capEvidence.refusedAttempts,
+  const capEntries = reportTranscriptEntries({
+    turns: capReport.conversation?.turns ?? [],
+    verdicts: capReport.guardrailVerdicts,
+    refusedAttempts: capReport.refusedAttempts,
     turnEventSeqs: capTurnEventSeqs,
   });
   equal(
@@ -462,22 +462,22 @@ async function main(): Promise<void> {
   );
   equal(
     inlineRefusal?.kind === "refused" ? inlineRefusal.attempt.verdictSeqs.length : 0,
-    capEvidence.refusedAttempts[0]?.verdictSeqs.length ?? -1,
+    capReport.refusedAttempts[0]?.verdictSeqs.length ?? -1,
     "the refused prompt keeps the verdict Events it groups",
   );
 
   // Legacy/pre-change evidence: an Attempt whose frozen record predates the
   // instrument still renders every stored Turn once, and no fabricated notice.
   const legacyEvents = await getSessionEvents(organizationId, conversationAttempt.sessionId);
-  const legacyEntries = evidenceTranscriptEntries({
-    turns: conversationEvidence.conversation?.turns ?? [],
-    verdicts: conversationEvidence.guardrailVerdicts,
-    refusedAttempts: conversationEvidence.refusedAttempts,
+  const legacyEntries = reportTranscriptEntries({
+    turns: conversationReport.conversation?.turns ?? [],
+    verdicts: conversationReport.guardrailVerdicts,
+    refusedAttempts: conversationReport.refusedAttempts,
     turnEventSeqs: turnEventSeqsFromEvents(legacyEvents),
   });
   equal(
     legacyEntries.filter((entry) => entry.kind === "turn").length,
-    conversationEvidence.conversation?.turns.length ?? -1,
+    conversationReport.conversation?.turns.length ?? -1,
     "every frozen Turn of a pre-change Attempt renders exactly once",
   );
   equal(
@@ -486,13 +486,13 @@ async function main(): Promise<void> {
     "a pre-change Attempt with only allow verdicts renders no inline notice",
   );
   assert(
-    (conversationEvidence.guardrailVerdicts.filter((verdict) => verdict.outcome === "allow").length ?? 0) > 0,
+    (conversationReport.guardrailVerdicts.filter((verdict) => verdict.outcome === "allow").length ?? 0) > 0,
     "the pre-change Attempt really did record allow verdicts",
   );
 
   // A missing Event anchor keeps the Active Path order: no fabrication, no throw.
-  const twoTurns = (capEvidence.conversation?.turns ?? []).slice(0, 2);
-  const anchorless = evidenceTranscriptEntries({
+  const twoTurns = (capReport.conversation?.turns ?? []).slice(0, 2);
+  const anchorless = reportTranscriptEntries({
     turns: twoTurns,
     verdicts: [{ seq: 1, rule: "session_token_cap", outcome: "warn", reason: "Recorded warning." }],
     refusedAttempts: [],
@@ -502,7 +502,7 @@ async function main(): Promise<void> {
     ["turn", "turn", "notice"],
     "without Event anchors the Active Path order is kept and the notice still appears",
   );
-  const anchoredFirst = evidenceTranscriptEntries({
+  const anchoredFirst = reportTranscriptEntries({
     turns: twoTurns,
     verdicts: [{ seq: 9, rule: "session_token_cap", outcome: "warn", reason: "Recorded warning." }],
     refusedAttempts: [],
@@ -548,17 +548,17 @@ async function main(): Promise<void> {
   assert(finishedPreview.attempt === null, "the Preview Session never becomes an Attempt");
   equal(previewJobs.length, 1, "an instrumented Conversation Preview queues exactly one judge job");
   equal(previewJobs[0]?.metadata.sessionId, preview.id, "the Preview judge job is scoped to its Session");
-  const previewEvidence = await getSessionEvidence(organizationId, preview.id);
-  assert(previewEvidence.preview === true, "the evidence flags a Preview Session");
-  assert(previewEvidence.employee === null, "a Preview Session is not attributed to an employee");
-  assert(previewEvidence.attempt === null, "a Preview Session has no Attempt");
-  assert(previewEvidence.conversation !== null, "a Conversation Preview derives the same evidence shape from the Session");
+  const previewReport = await getSessionReport(organizationId, preview.id);
+  assert(previewReport.preview === true, "the evidence flags a Preview Session");
+  assert(previewReport.employee === null, "a Preview Session is not attributed to an employee");
+  assert(previewReport.attempt === null, "a Preview Session has no Attempt");
+  assert(previewReport.conversation !== null, "a Conversation Preview derives the same evidence shape from the Session");
   equal(
-    previewEvidence.conversation?.submission?.text,
+    previewReport.conversation?.submission?.text,
     "Preview reply 1.",
     "the Preview evidence records the composed final reply",
   );
-  assert(previewEvidence.result === null, "a Preview awaiting its judge fabricates no result");
+  assert(previewReport.result === null, "a Preview awaiting its judge fabricates no result");
   equal((await getSession(organizationId, preview.id)).judgeStatus, "pending", "the Preview Session records pending judging");
   const previewMc = await startSession(organizationId, { questionKey: mcQuestion.key, origin: "preview" }, { clock: previewClock.clock });
   previewClock.advance(1_000);
@@ -571,11 +571,11 @@ async function main(): Promise<void> {
   );
   previewClock.advance(1_000);
   await finishSession(organizationId, previewMc.id, { clock: previewClock.clock });
-  const previewMcEvidence = await getSessionEvidence(organizationId, previewMc.id);
-  assert(previewMcEvidence.preview === true && previewMcEvidence.result !== null, "a scored Preview shows its EvaluationResult");
-  equal(previewMcEvidence.result?.preview, true, "the Preview result is flagged as not an Attempt");
+  const previewMcReport = await getSessionReport(organizationId, previewMc.id);
+  assert(previewMcReport.preview === true && previewMcReport.result !== null, "a scored Preview shows its EvaluationResult");
+  equal(previewMcReport.result?.preview, true, "the Preview result is flagged as not an Attempt");
 
-  const mcPreviewRegister = await listEvidenceSessions(organizationId, { questionId: mcQuestion.id });
+  const mcPreviewRegister = await listSessionReports(organizationId, { questionId: mcQuestion.id });
   const mcPreviewRow = mcPreviewRegister.find((row) => row.origin === "preview");
   assert(mcPreviewRow !== undefined, "the register lists the scored Preview Session");
   assert(mcPreviewRow?.attemptId === null, "the scored Preview row has no Attempt id");
@@ -584,8 +584,8 @@ async function main(): Promise<void> {
     "a scored Preview row carries its preview result score without becoming an Attempt",
   );
 
-  console.log("Evidence register separates Attempts from Previews");
-  const register = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
+  console.log("Session register separates Attempts from Previews");
+  const register = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
   assert(register.some((row) => row.origin === "preview"), "the register includes the Preview Session");
   assert(register.some((row) => row.origin === "examinee"), "the register includes employee Attempts");
   assert(
@@ -607,20 +607,20 @@ async function main(): Promise<void> {
   assert(abandonedState.status === "abandoned", "a zero-Turn expired Session is abandoned");
   await expectEngineError(
     "INVALID_INPUT",
-    () => getSessionEvidence(organizationId, abandoned.id, { clock: abandonedClock.clock }),
-    "an abandoned Session has no Evidence Plate",
+    () => getSessionReport(organizationId, abandoned.id, { clock: abandonedClock.clock }),
+    "an abandoned Session has no Session report",
   );
-  const registerAfterAbandon = await listEvidenceSessions(organizationId, { questionId: conversationQuestion.id });
+  const registerAfterAbandon = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
   assert(
     registerAfterAbandon.every((row) => row.sessionId !== abandoned.id),
-    "abandoned Sessions are absent from the admin evidence register",
+    "abandoned Sessions are absent from the admin Session register",
   );
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
-  const financeRegister = await listEvidenceSessions(organizationId, { questionId: financeQuestion?.id ?? -1 });
+  const financeRegister = await listSessionReports(organizationId, { questionId: financeQuestion?.id ?? -1 });
   assert(financeRegister.length > 0, "the Finance Question has seeded evidence rows");
   assert(
     financeRegister.every((row) => row.questionKey === "finance-vendor-invoice-audit"),
-    "the evidence register is scoped to the requested Question",
+    "the Session register is scoped to the requested Question",
   );
 
   console.log("Read authorisation: own evidence for employees, Organization evidence for admins");
@@ -642,13 +642,13 @@ async function main(): Promise<void> {
   assert(frozenJson != null, "the stored Attempt exposes its frozen evidence JSON");
   const decoded = decodeConversationEvidence(frozenJson);
   assert(decoded?.variant === "conversation", "the frozen evidence decodes into the Conversation contract");
-  equal(decoded?.activePathTurnIds, conversationEvidence.conversation?.activePathTurnIds, "the decoded active path matches the read model");
+  equal(decoded?.activePathTurnIds, conversationReport.conversation?.activePathTurnIds, "the decoded active path matches the read model");
   equal(decodeConversationEvidence("{not json"), null, "corrupt evidence JSON degrades to null rather than throwing");
   equal(decodeConversationEvidence(JSON.stringify({ variant: "other" })), null, "evidence with the wrong variant is rejected");
   assert(decodeConversationEvidence(null) === null, "missing evidence is null");
 
   console.log("Employee evidence is scoped to the employee");
-  const ownRegister = await listEvidenceSessions(organizationId, { employeeId: conversationAttempt.employeeId ?? -1 });
+  const ownRegister = await listSessionReports(organizationId, { employeeId: conversationAttempt.employeeId ?? -1 });
   assert(ownRegister.length > 0, "an employee's evidence list returns their stored Attempts");
   assert(
     ownRegister.every((row) => row.employeeId === (conversationAttempt.employeeId ?? -1) && row.origin === "examinee"),
@@ -668,7 +668,7 @@ async function main(): Promise<void> {
   );
   await expectEngineError(
     "INVALID_INPUT",
-    () => getSessionEvidence(organizationId, active.id, { clock: activeClock.clock }),
+    () => getSessionReport(organizationId, active.id, { clock: activeClock.clock }),
     "evidence is only frozen once the Session is terminal",
   );
   await finishSession(organizationId, active.id, { clock: activeClock.clock }).catch(() => undefined);
@@ -692,7 +692,7 @@ async function main(): Promise<void> {
     fields: question.fields,
     options: question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
   });
-  const pinnedGoalBefore = (await getSessionEvidence(organizationId, scoredConversationRow.sessionId)).tokenGoal;
+  const pinnedGoalBefore = (await getSessionReport(organizationId, scoredConversationRow.sessionId)).tokenGoal;
   assert(pinnedGoalBefore !== null, "the scored Attempt pinned a Goal token usage at start");
   const liveConfiguration = structuredClone(liveQuestion.configuration);
   const liveLimit = liveConfiguration.harness.limits.maxSessionTokens;
@@ -710,7 +710,7 @@ async function main(): Promise<void> {
     "the live configuration now records a goal different from the cap",
   );
   // The already-frozen Session still reports the goal it pinned at start.
-  const refrozen = await getSessionEvidence(organizationId, scoredConversationRow.sessionId);
+  const refrozen = await getSessionReport(organizationId, scoredConversationRow.sessionId);
   equal(refrozen.tokenGoal, pinnedGoalBefore, "the frozen evidence re-read still reports its pinned goal");
   assert(
     refrozen.tokenGoal !== authoredGoal,

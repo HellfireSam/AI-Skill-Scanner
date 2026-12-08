@@ -39,7 +39,7 @@ import {
   getSession,
   getSessionEvents,
   getSessionEventsAfter,
-  getSessionEvidence,
+  getSessionReport,
   getSessionProjectionSnapshot,
   interruptSessionTurn,
   rebuildSessionProjections,
@@ -796,7 +796,7 @@ async function main(): Promise<void> {
   assert((await getSessionProjectionSnapshot(organizationId, preview.id)).attempt === null, "no Attempt row exists for the Preview");
   equal(previewFinished.submission?.text, "Preview reply.", "the Preview composes the same Submission from its final reply");
   equal(
-    (await getSessionEvidence(organizationId, preview.id)).conversation?.submission?.text,
+    (await getSessionReport(organizationId, preview.id)).conversation?.submission?.text,
     "Preview reply.",
     "the derived Preview evidence records the composed final reply",
   );
@@ -1109,7 +1109,7 @@ async function main(): Promise<void> {
   );
   equal(expiredState.submission?.text, "Expiry reply.", "the expired Session stores the composed Submission");
   equal(
-    (await getSessionEvidence(organizationId, expired.id, { clock: expiryClock.clock })).conversation?.submission?.text,
+    (await getSessionReport(organizationId, expired.id, { clock: expiryClock.clock })).conversation?.submission?.text,
     "Expiry reply.",
     "the expired Attempt's frozen evidence records the composed Submission",
   );

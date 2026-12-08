@@ -173,7 +173,7 @@ Time Spent and Execution Time are retired (ADR-0041) and have no construct row.
 
 The design goal is that the instrument can be **tuned without modifying a lot of the code**. That is achieved by making the whole rubric *configuration data* under the existing configuration-version machinery, and keeping only the scoring *mechanism* in code.
 
-**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the three dimensions, expose the Scoring tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Evidence Plate with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
+**The one-time code work (Phase 6, ADR-0036):** make the Conversation type applicable to the three dimensions, expose the Scoring tab for Conversation, add the two nullable authoring columns (`elicitation`, `source_ref`), add the conversation judging protocol version, extend Validation with the assessment step and the Session report with stored field evidence. After that slice set, the tuning actions in the first block below require **no code change**.
 
 ### 9.1 Tuning surface
 

@@ -5,23 +5,24 @@
  * mounted section and a polite change announcement. The three decisions it makes
  * that are worth pinning without a browser live here — which section a deep-link
  * hash asks for, which section a keyboard traversal key moves to, and the sentence
- * announced after the change. The Evidence Plate, the Scoring tab's rubric groups
+ * announced after the change. The Session report, the Scoring tab's rubric groups
  * and the Validation replay log all read from these.
  */
 
 /**
  * The section id a URL hash requests, or null when the hash names no section.
  *
- * A caller may accept a namespaced deep link beside the plain one: the Evidence
- * Plate supports `#evidence-scoring` as well as `#scoring`, and writes the plain
- * form. A hash without the alias prefix is returned as-is so plain links keep
- * working for every caller.
+ * A caller may accept namespaced deep links beside the plain one: the Session
+ * report supports `#report-scoring` and its retired `#evidence-scoring` alias as
+ * well as `#scoring`, and writes the plain form. A hash without an alias prefix
+ * is returned as-is so plain links keep working for every caller.
  */
-export function sectionFromHash(hash: string, aliasPrefix?: string): string | null {
+export function sectionFromHash(hash: string, aliasPrefix?: string | readonly string[]): string | null {
   const value = hash.replace(/^#/, "");
   if (!value) return null;
-  if (aliasPrefix !== undefined && value.startsWith(aliasPrefix)) {
-    return value.slice(aliasPrefix.length);
+  const prefixes = typeof aliasPrefix === "string" ? [aliasPrefix] : (aliasPrefix ?? []);
+  for (const prefix of prefixes) {
+    if (value.startsWith(prefix)) return value.slice(prefix.length);
   }
   return value;
 }

@@ -698,7 +698,7 @@ import {
 import { conversationJudgeUsageModelId } from "../src/lib/cost";
 import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
-import { getSessionEvidence } from "../src/lib/engine";
+import { getSessionReport } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { loadConversationAssessmentFixtures, loadConversationReplays, type ConversationReplayFixture } from "../src/lib/fixtures";
 import { seedDemoData } from "../src/lib/seed";
@@ -1348,17 +1348,17 @@ async function partB(): Promise<void> {
   );
 
   // 4b. The EvaluationResult read model carries the per-field evidence and judge
-  // identity the Evidence Plate prints.
-  const evidenceAfterJudge = await getSessionEvidence(organizationId, first.sessionId);
-  assert(evidenceAfterJudge.result?.type === "conversation", "the Evidence Plate read model exposes the scored result");
+  // identity the Session report prints.
+  const reportAfterJudge = await getSessionReport(organizationId, first.sessionId);
+  assert(reportAfterJudge.result?.type === "conversation", "the Session report read model exposes the scored result");
   assert(
-    (evidenceAfterJudge.result?.promptFieldResults ?? []).some(
+    (reportAfterJudge.result?.promptFieldResults ?? []).some(
       (field) => field.turnId !== undefined && (field.quote ?? "").length > 0,
     ),
     "the read model keeps each prompt field's Turn anchor and quote",
   );
   equal(
-    evidenceAfterJudge.result?.judge?.modelId,
+    reportAfterJudge.result?.judge?.modelId,
     conversationJudgeUsageModelId(),
     "the read model records the judge identity",
   );
@@ -1464,12 +1464,12 @@ async function partB(): Promise<void> {
   equal(scoredPreview.attempt, null, "judging a Preview never creates an Attempt");
   equal(scoredPreview.judgeStatus, "completed", "the judged Preview records its completed judging");
   assert(scoredPreview.result?.preview === true, "the Preview result is stored and flagged as not an Attempt");
-  const previewEvidence = await getSessionEvidence(organizationId, preview.id);
-  assert(previewEvidence.preview === true, "the Preview evidence stays flagged");
-  assert(previewEvidence.attempt === null, "the Preview evidence carries no Attempt");
+  const previewReport = await getSessionReport(organizationId, preview.id);
+  assert(previewReport.preview === true, "the Preview evidence stays flagged");
+  assert(previewReport.attempt === null, "the Preview evidence carries no Attempt");
   assert(
-    typeof previewEvidence.result?.weightedTotal === "number",
-    "the Evidence Plate exposes the preview's stored result",
+    typeof previewReport.result?.weightedTotal === "number",
+    "the Session report exposes the preview's stored result",
   );
   const previewSeq = scoredPreview.lastEventSeq;
   await applyJudgeOutcome(previewJob.metadata, judgeRunFor(previewJob.request as ConversationJudgeRequest), {
@@ -1631,9 +1631,9 @@ async function partB(): Promise<void> {
     "the stored basis reads X of Y goal tokens (Z% used)",
   );
   equal(tokenDimension?.score, 50, "the score is goal / actual x 100, not the cap's full marks");
-  const goalEvidence = await getSessionEvidence(organizationId, goalPreview.id);
-  equal(goalEvidence.tokenGoal, goal, "the Evidence Plate reads the pinned goal, not the Session limit");
-  equal(goalEvidence.tokenLimit, goalLimit, "the Overview Session tokens cell still measures against the Session token limit");
+  const goalReport = await getSessionReport(organizationId, goalPreview.id);
+  equal(goalReport.tokenGoal, goal, "the Session report reads the pinned goal, not the Session limit");
+  equal(goalReport.tokenLimit, goalLimit, "the Overview Session tokens cell still measures against the Session token limit");
   assert(
     tokenDimension?.score !== 100,
     "staying far inside the Session limit no longer guarantees full Token Efficiency",

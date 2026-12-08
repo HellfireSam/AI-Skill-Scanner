@@ -4,8 +4,8 @@
  * The Validation replay log (#129, #133, #139).
  *
  * A full-width modal that shows the stored Validation replay, read one section at
- * a time through the shared section switcher — the same primitive the Evidence
- * Plate and the Scoring tab use, configured dialog-local so switching a section
+ * a time through the shared section switcher — the same primitive the Session
+ * report and the Scoring tab use, configured dialog-local so switching a section
  * never writes the URL hash. A Conversation replay opens on **Overview** (the
  * validation status, issued date, model, dimension roll-up and judge identity),
  * then **Transcript** (the stored replay Turns: each examinee input and the Agent
@@ -231,7 +231,7 @@ export function ReplayLogDialog({
   const openEndedCases = validation.results.filter(
     (result) => result.testCaseId !== CONVERSATION_ASSESSMENT_CASE_ID,
   );
-  // Only the cases that actually stored field evidence need a Field evidence section.
+  // Only the cases that actually stored field evidence need a Field report section.
   const fieldEvidenceCases = openEndedCases.filter(
     (result) => result.fields.length > 0 || result.promptFields.length > 0,
   );

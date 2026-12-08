@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { getLatestValidation, getQuestionByKey, listEvidenceSessions } from "@/lib/repository";
+import { getLatestValidation, getQuestionByKey, listSessionReports } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { bandOf } from "@/lib/scoring";
@@ -11,16 +11,16 @@ import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Evidence register" };
+export const metadata: Metadata = { title: "Sessions" };
 
-export default async function EvidenceRegisterPage({ params }: { params: Promise<{ key: string }> }) {
+export default async function SessionRegisterPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const { organizationId } = await requireAdminIdentity();
   const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
 
   const [rows, validation] = await Promise.all([
-    listEvidenceSessions(organizationId, { questionId: question.id }),
+    listSessionReports(organizationId, { questionId: question.id }),
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);
@@ -35,11 +35,11 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
         <span>/</span>
         <Link href={`/admin/questions/${question.key}/config`}>{question.functionName}</Link>
         <span>/</span>
-        <span>Evidence</span>
+        <span>Sessions</span>
       </nav>
 
       <PageHeader
-        title={`${question.title} · evidence`}
+        title={`${question.title} · sessions`}
         meta={
           <>
             <TypeMark type={question.type} multiSelect={correctCount > 1} />
@@ -68,7 +68,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
           <div className="plate-head">
             <SectionHeading
               title="Employee Attempts"
-              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Evidence Plate for the active path, scoring evidence and provenance."
+              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Session report for the active path, scoring evidence and provenance."
             />
             <Stamp tone="neutral">{QUESTION_TYPE_LABELS[question.type]}</Stamp>
           </div>
@@ -80,7 +80,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                   <th className="hidden sm:table-cell">Outcome</th>
                   <th className="hidden w-[120px] lg:table-cell">Attempt</th>
                   <th>Finished</th>
-                  <th className="text-right">Evidence</th>
+                  <th className="text-right">Report</th>
                 </tr>
               </thead>
               <tbody>
@@ -120,8 +120,8 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       </td>
                       <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">
-                        <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                          Evidence
+                        <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                          Report
                         </Link>
                       </td>
                     </tr>
@@ -134,7 +134,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
             <p className="text-[12px] leading-relaxed text-muted">
               {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · An instrumented Conversation Attempt is scored
               behind the not-calibrated label; a Conversation with no instrument stays not assessed and is never banded.
-              Employees can open their own evidence read-only.
+              Employees can open their own report read-only.
             </p>
           </div>
         </div>
@@ -157,7 +157,7 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                   <th className="hidden sm:table-cell">Result</th>
                   <th className="hidden lg:table-cell">Status</th>
                   <th>Finished</th>
-                  <th className="text-right">Evidence</th>
+                  <th className="text-right">Report</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,8 +201,8 @@ export default async function EvidenceRegisterPage({ params }: { params: Promise
                       </td>
                       <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">
-                        <Link href={`/evidence/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                          Evidence
+                        <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                          Report
                         </Link>
                       </td>
                     </tr>

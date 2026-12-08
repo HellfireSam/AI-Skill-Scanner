@@ -187,7 +187,7 @@ The judge receives each Submission attachment as extracted text (`Artifact.extra
 - `npm run test:question-bank` — manifest/material contract for the item's files, Disclosures and replay expectations.
 - `npm run test:conversation` / `test:conversation-assessment` — the item's scored-Attempt and reference-replay fixtures are coherent (turn quotes, elicitation, one verdict per field).
 - `npm run test:persistence` — the seed creates the item, its certificate and its demo Attempts, and the Attempts keep a file Submission.
-- `npm run test:analytics` / `test:evidence` / `test:cost` — dashboard, Evidence Plate and cost paths see the new Attempts.
+- `npm run test:analytics` / `test:session-report` / `test:cost` — dashboard, Session report and cost paths see the new Attempts.
 - `npm run test:files` / `test:tools` — the file pipeline (upload, extraction, generated Artifact) still holds end to end.
 - `npm run typecheck`.
 

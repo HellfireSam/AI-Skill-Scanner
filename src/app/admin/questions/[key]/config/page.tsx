@@ -63,8 +63,8 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         }
         actions={
           <>
-            <Link href={`/admin/questions/${question.key}/evidence`} className="btn btn-secondary">
-              Evidence{attempts > 0 ? ` (${attempts})` : ""}
+            <Link href={`/admin/questions/${question.key}/sessions`} className="btn btn-secondary">
+              Reports{attempts > 0 ? ` (${attempts})` : ""}
             </Link>
             {readiness.status === "ready" ? (
               <Link href={`/admin/questions/${question.key}/examinee`} className="btn btn-primary">

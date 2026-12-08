@@ -529,7 +529,7 @@ export function ConversationRunner({
         previewWarning,
         connectionNotice,
         finishError,
-        evidenceHref: state.sessionId !== null ? `/evidence/${state.sessionId}` : null,
+        reportHref: state.sessionId !== null ? `/sessions/${state.sessionId}` : null,
         homeHref: homeHref ?? null,
       }),
     [connectionNotice, finishError, homeHref, materialItems, preview, previewWarning, state],

@@ -1,9 +1,9 @@
 /**
- * The Evidence Plate: one read-only record for a stored Attempt or Preview
+ * The Session report: one read-only record for a stored Attempt or Preview
  * Session (ticket #22, ADR-0020), arranged as clickable sections (ticket #89).
  *
- * The plate is shared by the admin Evidence View and an employee reviewing their
- * own Attempt through the same route. It never offers an action and never prints
+ * The report is linked from the admin Session register and from an employee's own
+ * Attempt history, which share this one read-only route. It never offers an action and never prints
  * a score for an unscored Conversation Attempt: it prints what the engine froze —
  * provenance, the active transcript with per-Turn tokens/latency/model and
  * Artifacts, and the confirmed final response — or, for a scored Question Type,
@@ -26,15 +26,15 @@ import {
   ResultWarnings,
 } from "@/components/EvaluationResultView";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
-import { EvidenceSections, type EvidenceSectionDefinition } from "@/components/evidence/EvidenceSections";
+import { ReportSections, type ReportSectionDefinition } from "@/components/report/ReportSections";
 import { MeasureCell, MeasureStrip, SectionHeading, Stamp } from "@/components/ui";
-import type { SessionEvidence } from "@/lib/engine/evidence";
+import type { SessionReport as SessionReportModel } from "@/lib/engine/session-report";
 import type {
   ConversationTurnEvidence,
   RecordedGuardrailVerdict,
   RefusedAttemptState,
 } from "@/lib/engine/types";
-import { evidenceTranscriptEntries } from "@/lib/evidence-transcript";
+import { reportTranscriptEntries } from "@/lib/report-transcript";
 import { formatBytes, formatScore, formatUtcTimestamp } from "@/lib/format";
 import {
   guardrailRuleLabel,
@@ -60,55 +60,55 @@ function shortHash(hash: string): string {
  * read is deliberately a different task from reading the result: the Session
  * details stay one click away and never push the record down the page.
  */
-function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
-  const attempt = evidence.attempt;
-  const scoredTotal = evidence.result ? displayWeightedTotal(evidence.result) : (attempt?.weightedTotal ?? null);
+function ProvenanceSection({ report }: { report: SessionReportModel }) {
+  const attempt = report.attempt;
+  const scoredTotal = report.result ? displayWeightedTotal(report.result) : (attempt?.weightedTotal ?? null);
   return (
     <section className="plate" aria-label="Session details">
       <div className="plate-head">
         <SectionHeading title="Session details" />
-        <span className="text-[13px] text-muted">Session #{evidence.sessionId}</span>
+        <span className="text-[13px] text-muted">Session #{report.sessionId}</span>
       </div>
       <div className="plate-body">
         <dl className="kv">
           <div className="kv-row">
             <dt className="kv-key">Question</dt>
             <dd className="kv-val">
-              {evidence.questionTitle}
-              <span className="mt-1 block text-[13px] text-faint">{evidence.questionKey}</span>
+              {report.questionTitle}
+              <span className="mt-1 block text-[13px] text-faint">{report.questionKey}</span>
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Function / type</dt>
             <dd className="kv-val">
-              {evidence.functionName} · {QUESTION_TYPE_LABELS[evidence.questionType]}
+              {report.functionName} · {QUESTION_TYPE_LABELS[report.questionType]}
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Examinee</dt>
             <dd className="kv-val">
-              {evidence.employee ? evidence.employee.name : "Not attributed — Preview Session"}
+              {report.employee ? report.employee.name : "Not attributed — Preview Session"}
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Session</dt>
-            <dd className="kv-val text-[12px]">#{evidence.sessionId}</dd>
+            <dd className="kv-val text-[12px]">#{report.sessionId}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Started</dt>
-            <dd className="kv-val num">{formatUtcTimestamp(evidence.startedAt, { seconds: true })}</dd>
+            <dd className="kv-val num">{formatUtcTimestamp(report.startedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Finished</dt>
-            <dd className="kv-val num">{formatUtcTimestamp(evidence.endedAt, { seconds: true })}</dd>
+            <dd className="kv-val num">{formatUtcTimestamp(report.endedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Configuration</dt>
             <dd className="kv-val text-[12px]">
-              {evidence.configurationVersion === null ? "— (unversioned)" : `v${evidence.configurationVersion}`}
-              {evidence.harnessHash ? (
-                <span className="ml-2 text-[13px] text-faint" title={evidence.harnessHash}>
-                  harness {shortHash(evidence.harnessHash)}
+              {report.configurationVersion === null ? "— (unversioned)" : `v${report.configurationVersion}`}
+              {report.harnessHash ? (
+                <span className="ml-2 text-[13px] text-faint" title={report.harnessHash}>
+                  harness {shortHash(report.harnessHash)}
                 </span>
               ) : null}
             </dd>
@@ -116,25 +116,25 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Harness Profile</dt>
             <dd className="kv-val text-[12px]">
-              {evidence.harnessVersion === null ? "— (no model harness)" : `v${evidence.harnessVersion}`}
+              {report.harnessVersion === null ? "— (no model harness)" : `v${report.harnessVersion}`}
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Live Test Case</dt>
-            <dd className="kv-val text-[12px]">{evidence.liveTestCaseId ?? "—"}</dd>
+            <dd className="kv-val text-[12px]">{report.liveTestCaseId ?? "—"}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Effective prompt</dt>
             <dd className="kv-val">
-              {evidence.effectivePrompt ? (
+              {report.effectivePrompt ? (
                 <details>
                   <summary className="cursor-pointer text-[11.5px] text-muted">
-                    {evidence.effectivePrompt.length > 72
-                      ? `${evidence.effectivePrompt.slice(0, 72)}…`
-                      : evidence.effectivePrompt}
+                    {report.effectivePrompt.length > 72
+                      ? `${report.effectivePrompt.slice(0, 72)}…`
+                      : report.effectivePrompt}
                   </summary>
                   <pre className="mono-block mt-1.5 max-h-[160px] scroll-thin whitespace-pre-wrap">
-                    {evidence.effectivePrompt}
+                    {report.effectivePrompt}
                   </pre>
                 </details>
               ) : (
@@ -145,30 +145,30 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           <div className="kv-row">
             <dt className="kv-key">Config hash</dt>
             <dd className="kv-val">
-              <span className="text-[13px]" title={evidence.configHash}>
-                {shortHash(evidence.configHash)}
+              <span className="text-[13px]" title={report.configHash}>
+                {shortHash(report.configHash)}
               </span>
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Material hash</dt>
             <dd className="kv-val">
-              <span className="text-[13px]" title={evidence.materialHash ?? undefined}>
-                {evidence.materialHash ? shortHash(evidence.materialHash) : "—"}
+              <span className="text-[13px]" title={report.materialHash ?? undefined}>
+                {report.materialHash ? shortHash(report.materialHash) : "—"}
               </span>
             </dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Materials seen</dt>
             <dd className="kv-val">
-              {evidence.materials.length === 0 ? (
+              {report.materials.length === 0 ? (
                 "— (no Material Items)"
               ) : (
                 <ul className="space-y-1">
-                  {evidence.materials.map((item) => {
+                  {report.materials.map((item) => {
                     const asset =
                       item.assetId !== undefined
-                        ? evidence.materialAssets.find((candidate) => candidate.id === item.assetId)
+                        ? report.materialAssets.find((candidate) => candidate.id === item.assetId)
                         : undefined;
                     return (
                       <li key={item.id} className="text-[11.5px] leading-snug text-graphite">
@@ -192,12 +192,12 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
               )}
             </dd>
           </div>
-          {evidence.deliveredImages.length > 0 ? (
+          {report.deliveredImages.length > 0 ? (
             <div className="kv-row">
               <dt className="kv-key">Image Materials delivered</dt>
               <dd className="kv-val">
                 <ul className="space-y-1.5">
-                  {evidence.deliveredImages.map((image) => (
+                  {report.deliveredImages.map((image) => (
                     <li
                       key={`${image.materialItemId}:${image.questionAssetId}`}
                       className="flex flex-wrap items-center gap-2"
@@ -236,13 +236,13 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
           ) : null}
           <div className="kv-row">
             <dt className="kv-key">Provider model</dt>
-            <dd className="kv-val text-[12px]">{evidence.modelId ?? "— (no model call)"}</dd>
+            <dd className="kv-val text-[12px]">{report.modelId ?? "— (no model call)"}</dd>
           </div>
-          {evidence.tokenGoal !== null ? (
+          {report.tokenGoal !== null ? (
             <div className="kv-row">
               <dt className="kv-key">Goal token usage</dt>
               <dd className="kv-val">
-                <span className="num text-[12px]">{evidence.tokenGoal.toLocaleString()}</span>
+                <span className="num text-[12px]">{report.tokenGoal.toLocaleString()}</span>
                 <span className="ml-2 text-[12.5px] text-faint">
                   Token Efficiency target, pinned at Session start
                 </span>
@@ -257,7 +257,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
                   #{attempt.id} · {ATTEMPT_STATUS_COPY[attempt.status].label}
                   {scoredTotal !== null ? ` · ${formatScore(scoredTotal)} / 100` : ""}
                 </span>
-              ) : evidence.preview ? (
+              ) : report.preview ? (
                 "None — Preview Sessions never become Attempts"
               ) : (
                 "—"
@@ -279,7 +279,7 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
       </div>
       <div className="plate-foot">
         <p className="max-w-[64ch] text-[12px] leading-relaxed text-muted">
-          {evidence.preview
+          {report.preview
             ? "This Preview Session is stored as evidence and is deliberately absent from Attempts and analytics."
             : "This record is the evidence behind the Attempt: the frozen transcript or scoring result, its limits and the model that produced it."}
         </p>
@@ -290,17 +290,17 @@ function ProvenancePlate({ evidence }: { evidence: SessionEvidence }) {
 
 /** Artifact rows, with an app-signed download link when the page minted one. */
 function ArtifactRows({
-  evidence,
+  report,
   artifactIds,
   artifactUrls,
   emptyLabel,
 }: {
-  evidence: SessionEvidence;
+  report: SessionReportModel;
   artifactIds: number[];
   artifactUrls: Record<number, string>;
   emptyLabel: string;
 }) {
-  const artifacts = evidence.artifacts.filter((artifact) => artifactIds.includes(artifact.id));
+  const artifacts = report.artifacts.filter((artifact) => artifactIds.includes(artifact.id));
   if (artifacts.length === 0) {
     return <p className="text-[12px] text-muted">{emptyLabel}</p>;
   }
@@ -395,7 +395,7 @@ export function RefusedPromptInline({ attempt }: { attempt: RefusedAttemptState 
  * was replying. The written input is retained verbatim; no reply was stored and
  * the attempt is not counted toward the Attempt.
  */
-export function InterruptedAttemptsPlate({ attempts }: { attempts: SessionEvidence["interruptedAttempts"] }) {
+export function InterruptedAttemptsSection({ attempts }: { attempts: SessionReportModel["interruptedAttempts"] }) {
   return (
     <section className="plate" aria-label="Interrupted attempts">
       <div className="plate-head">
@@ -434,20 +434,20 @@ export function InterruptedAttemptsPlate({ attempts }: { attempts: SessionEviden
  * and the session's measured facts. The field-by-field judgement is the Scoring
  * section; this is the answer at a glance.
  */
-function ScoredOverview({ evidence }: { evidence: SessionEvidence }) {
-  const result = evidence.result as EvaluationResult;
+function ScoredOverview({ report }: { report: SessionReportModel }) {
+  const result = report.result as EvaluationResult;
   return (
     <div className="space-y-6">
       <MeasurementCertificate result={result} />
       <DimensionScores dimensions={result.dimensions} />
-      <ConversationFactsStrip evidence={evidence} />
+      <ConversationFactsStrip report={report} />
     </div>
   );
 }
 
 /** The Session counts a Conversation reader checks first. */
-function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
-  const conversation = evidence.conversation;
+function ConversationFactsStrip({ report }: { report: SessionReportModel }) {
+  const conversation = report.conversation;
   return (
     <MeasureStrip>
       <MeasureCell
@@ -463,19 +463,19 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
       <MeasureCell
         label="Session tokens"
         value={
-          evidence.tokenLimit === null
+          report.tokenLimit === null
             ? (conversation?.tokens.total ?? 0).toLocaleString()
-            : `${(conversation?.tokens.total ?? 0).toLocaleString()} of ${evidence.tokenLimit.toLocaleString()}`
+            : `${(conversation?.tokens.total ?? 0).toLocaleString()} of ${report.tokenLimit.toLocaleString()}`
         }
       />
       <MeasureCell
         label="Refused attempts"
-        value={evidence.refusedAttempts.length}
+        value={report.refusedAttempts.length}
         hint="retained as evidence, never Turns"
       />
       <MeasureCell
         label="Interrupted attempts"
-        value={evidence.interruptedAttempts.length}
+        value={report.interruptedAttempts.length}
         hint="stopped by the examinee, never Turns"
       />
     </MeasureStrip>
@@ -483,8 +483,8 @@ function ConversationFactsStrip({ evidence }: { evidence: SessionEvidence }) {
 }
 
 /** What the record says when no Assessment exists: never a fabricated score. */
-function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
-  if (evidence.judgeStatus === "pending") {
+function UnassessedNote({ report }: { report: SessionReportModel }) {
+  if (report.judgeStatus === "pending") {
     return (
       <div className="note">
         <span className="note-title">{ATTEMPT_STATUS_COPY.scoring.label}</span>
@@ -492,11 +492,11 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
       </div>
     );
   }
-  if (evidence.judgeStatus === "failed") {
+  if (report.judgeStatus === "failed") {
     return (
       <div className="note note-danger">
         <span className="note-title">{ATTEMPT_STATUS_COPY.failed.label}</span>
-        The judge did not produce a result{evidence.judgeError ? `: ${evidence.judgeError}` : "."} No score is
+        The judge did not produce a result{report.judgeError ? `: ${report.judgeError}` : "."} No score is
         invented; the transcript, the confirmed final response and the guardrails remain the stored evidence.
       </div>
     );
@@ -504,7 +504,7 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
   return (
     <div className="note">
       <span className="note-title">{ATTEMPT_STATUS_COPY.unscored.label}</span>
-      {evidence.questionType === "conversation"
+      {report.questionType === "conversation"
         ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, the confirmed final response and the guardrail verdicts remain its evidence."
         : "This Session has no stored EvaluationResult. The Event log retains the Session record."}
     </div>
@@ -513,13 +513,13 @@ function UnassessedNote({ evidence }: { evidence: SessionEvidence }) {
 
 /** One recorded Turn: the examinee's input, the Agent's reply and the measures. */
 function TurnRecord({
-  evidence,
+  report,
   turn,
   turnNumber,
   artifactUrls,
   assetUrls,
 }: {
-  evidence: SessionEvidence;
+  report: SessionReportModel;
   turn: ConversationTurnEvidence;
   turnNumber: number;
   artifactUrls: Record<number, string>;
@@ -590,7 +590,7 @@ function TurnRecord({
           <div className="mt-2 border-t border-rule pt-2">
             <span className="text-[13px] text-faint">Turn Artifacts</span>
             <ArtifactRows
-              evidence={evidence}
+              report={report}
               artifactIds={turn.artifactIds}
               artifactUrls={artifactUrls}
               emptyLabel="No Artifact metadata available."
@@ -608,18 +608,18 @@ function TurnRecord({
  * never Turns (#141). Tool calls and Skill invocations stay recorded but are not
  * rendered here: the application is temporarily hiding that debug detail.
  */
-function ActivePathPlate({
-  evidence,
+function ActivePathSection({
+  report,
   artifactUrls,
   assetUrls,
   turnEventSeqs,
 }: {
-  evidence: SessionEvidence;
+  report: SessionReportModel;
   artifactUrls: Record<number, string>;
   assetUrls: Record<number, string>;
   turnEventSeqs?: Record<number, number>;
 }) {
-  const conversation = evidence.conversation;
+  const conversation = report.conversation;
   if (!conversation) {
     return (
       <div className="note note-warn">
@@ -628,15 +628,15 @@ function ActivePathPlate({
       </div>
     );
   }
-  const entries = evidenceTranscriptEntries({
+  const entries = reportTranscriptEntries({
     turns: conversation.turns,
-    verdicts: evidence.guardrailVerdicts,
-    refusedAttempts: evidence.refusedAttempts,
+    verdicts: report.guardrailVerdicts,
+    refusedAttempts: report.refusedAttempts,
     ...(turnEventSeqs ? { turnEventSeqs } : {}),
   });
   const turnNumbers = new Map(conversation.turns.map((turn, index) => [turn.turnId, index + 1]));
   return (
-    <section className="plate-focus" aria-label="Conversation transcript evidence">
+    <section className="plate-focus" aria-label="Conversation transcript">
       <div className="plate-head">
         <SectionHeading
           title="Active path"
@@ -645,7 +645,7 @@ function ActivePathPlate({
         <Stamp tone="neutral">{conversation.activePathTurnIds.length} Turn records</Stamp>
       </div>
       <div>
-        {conversation.turns.length === 0 && evidence.refusedAttempts.length === 0 ? (
+        {conversation.turns.length === 0 && report.refusedAttempts.length === 0 ? (
           <p className="px-4 py-4 text-[12.5px] text-muted">No Turns were recorded on the active path.</p>
         ) : null}
         {entries.map((entry) => {
@@ -653,7 +653,7 @@ function ActivePathPlate({
             return (
               <TurnRecord
                 key={entry.key}
-                evidence={evidence}
+                report={report}
                 turn={entry.turn}
                 turnNumber={turnNumbers.get(entry.turn.turnId) ?? 1}
                 artifactUrls={artifactUrls}
@@ -689,17 +689,17 @@ function ActivePathPlate({
  * Path, with the files the Agent generated on that path. A historical Attempt
  * keeps whatever Submission it stored; nothing is backfilled or recomputed.
  */
-function SubmissionPlate({
-  evidence,
+function SubmissionSection({
+  report,
   artifactUrls,
 }: {
-  evidence: SessionEvidence;
+  report: SessionReportModel;
   artifactUrls: Record<number, string>;
 }) {
-  const submission = evidence.conversation?.submission ?? null;
+  const submission = report.conversation?.submission ?? null;
   const attachmentIds = submission?.artifactIds ?? [];
   return (
-    <section aria-label="Submission evidence">
+    <section aria-label="Submission">
       <div className="plate">
         <div className="plate-head">
           <SectionHeading title="Confirmed final response" />
@@ -714,20 +714,20 @@ function SubmissionPlate({
             <span className="text-[13px] text-muted">Generated files</span>
             <div className="mt-2">
               <ArtifactRows
-                evidence={evidence}
+                report={report}
                 artifactIds={attachmentIds}
                 artifactUrls={artifactUrls}
                 emptyLabel="No files were generated on the Active Path."
               />
             </div>
           </div>
-          {evidence.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
+          {report.artifacts.some((artifact) => !attachmentIds.includes(artifact.id)) ? (
             <div className="mt-3 border-t border-rule pt-3">
               <span className="text-[13px] text-muted">Other Session Artifacts</span>
               <div className="mt-2">
                 <ArtifactRows
-                  evidence={evidence}
-                  artifactIds={evidence.artifacts
+                  report={report}
+                  artifactIds={report.artifacts
                     .map((artifact) => artifact.id)
                     .filter((id) => !attachmentIds.includes(id))}
                   artifactUrls={artifactUrls}
@@ -766,13 +766,13 @@ function NonConversationScoring({ result, tokenGoal }: { result: EvaluationResul
   );
 }
 
-export function EvidencePlate({
-  evidence,
+export function SessionReport({
+  report,
   artifactUrls,
   assetUrls = {},
   turnEventSeqs,
 }: {
-  evidence: SessionEvidence;
+  report: SessionReportModel;
   /** App-signed short-lived download URL per Artifact id, minted by the page. */
   artifactUrls: Record<number, string>;
   /** App-signed short-lived download URL per forwarded Question Asset id. */
@@ -783,16 +783,16 @@ export function EvidencePlate({
    */
   turnEventSeqs?: Record<number, number>;
 }) {
-  const conversation = evidence.questionType === "conversation";
-  const result = evidence.result;
-  const sections: EvidenceSectionDefinition[] = [];
+  const conversation = report.questionType === "conversation";
+  const result = report.result;
+  const sections: ReportSectionDefinition[] = [];
 
   sections.push({
     id: "overview",
     label: "Overview",
     content: result ? (
       conversation ? (
-        <ScoredOverview evidence={evidence} />
+        <ScoredOverview report={report} />
       ) : (
         <div className="space-y-6">
           <MeasurementCertificate result={result} />
@@ -801,8 +801,8 @@ export function EvidencePlate({
       )
     ) : (
       <div className="space-y-6">
-        <UnassessedNote evidence={evidence} />
-        {conversation ? <ConversationFactsStrip evidence={evidence} /> : null}
+        <UnassessedNote report={report} />
+        {conversation ? <ConversationFactsStrip report={report} /> : null}
       </div>
     ),
   });
@@ -814,7 +814,7 @@ export function EvidencePlate({
         label: "Scoring",
         content: (
           <div className="space-y-6">
-            <ScoreSummary result={result} tokenGoal={evidence.tokenGoal} omitJudgeFooter />
+            <ScoreSummary result={result} tokenGoal={report.tokenGoal} omitJudgeFooter />
             <FieldEvidenceForDimension
               result={result}
               dimension="output"
@@ -836,8 +836,8 @@ export function EvidencePlate({
       id: "transcript",
       label: "Transcript",
       content: (
-        <ActivePathPlate
-          evidence={evidence}
+        <ActivePathSection
+          report={report}
           artifactUrls={artifactUrls}
           assetUrls={assetUrls}
           turnEventSeqs={turnEventSeqs}
@@ -847,29 +847,29 @@ export function EvidencePlate({
     sections.push({
       id: "deliverable",
       label: "Deliverable",
-      content: <SubmissionPlate evidence={evidence} artifactUrls={artifactUrls} />,
+      content: <SubmissionSection report={report} artifactUrls={artifactUrls} />,
     });
   } else if (result) {
     sections.push({
       id: "scoring",
       label: "Scoring",
-      content: <NonConversationScoring result={result} tokenGoal={evidence.tokenGoal} />,
+      content: <NonConversationScoring result={result} tokenGoal={report.tokenGoal} />,
     });
   }
 
-  if (evidence.interruptedAttempts.length > 0) {
+  if (report.interruptedAttempts.length > 0) {
     sections.push({
       id: "interrupted",
       label: "Interrupted attempts",
-      content: <InterruptedAttemptsPlate attempts={evidence.interruptedAttempts} />,
+      content: <InterruptedAttemptsSection attempts={report.interruptedAttempts} />,
     });
   }
 
   sections.push({
     id: "session",
     label: "Session details",
-    content: <ProvenancePlate evidence={evidence} />,
+    content: <ProvenanceSection report={report} />,
   });
 
-  return <EvidenceSections sections={sections} />;
+  return <ReportSections sections={sections} />;
 }

@@ -148,7 +148,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
       <footer className="footer">
         <div className="footer-inner">
           <span>Examinee View · same surface an admin previews</span>
-          <span>Evidence is frozen at finish; nothing here rewrites a stored score</span>
+          <span>Session reports are frozen at finish; nothing here rewrites a stored score</span>
         </div>
       </footer>
     </div>

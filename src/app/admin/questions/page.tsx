@@ -195,8 +195,8 @@ export default async function QuestionLogPage({
                       <Link href={`/admin/questions/${summary.key}/config`} className="row-action">
                         Config
                       </Link>
-                      <Link href={`/admin/questions/${summary.key}/evidence`} className="row-action">
-                        Evidence
+                      <Link href={`/admin/questions/${summary.key}/sessions`} className="row-action">
+                        Report
                       </Link>
                       {ready ? (
                         <Link href={`/admin/questions/${summary.key}/examinee`} className="row-action">

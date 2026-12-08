@@ -4,8 +4,8 @@
  *
  * Pure and framework-free: the engine supplies the verdicts, the pinned
  * instrument and the computed measurements; this module turns them into the same
- * `EvaluationResult` every other Question Type stores, so analytics, the Evidence
- * Plate and the Employee View read one shape. It never calls a model.
+ * `EvaluationResult` every other Question Type stores, so analytics, the Session
+ * report and the Employee View read one shape. It never calls a model.
  *
  * A field the task did not occasion is **not elicited**: it carries no score and
  * is excluded from its dimension aggregate (never scored zero). The three

@@ -97,7 +97,7 @@ The eight core `prompt` fields are **kept verbatim** from the default catalogue 
 
 ## Instrument provenance label
 
-Each seed catalogue carries an `instrumentVersion` label (`conversation-default@0.1`, or a Question's own label such as `finance-meridian-renewal-negotiation@0.1`). It is **seed provenance recorded with the material**, not a runtime column: the Question's configuration version is the provenance of record, and the Evidence Plate prints that version, the config hash and the harness version. Do not present the catalogue label to examinees as a score or calibration status.
+Each seed catalogue carries an `instrumentVersion` label (`conversation-default@0.1`, or a Question's own label such as `finance-meridian-renewal-negotiation@0.1`). It is **seed provenance recorded with the material**, not a runtime column: the Question's configuration version is the provenance of record, and the Session report prints that version, the config hash and the harness version. Do not present the catalogue label to examinees as a score or calibration status.
 
 ## Cross-item invariants (apply to all four)
 
@@ -107,4 +107,4 @@ Each seed catalogue carries an `instrumentVersion` label (`conversation-default@
 - Targets are the seed values for the case as written; if a case number changes, the target and the description must change together (the description enumerates the facts the count is applied to).
 - **No two fields consume the same evidence.** Each field has a locus: `del_required_facts` counts stated facts and figures; `del_requested_sections` counts structural elements (verified position, correction log, levers, recommendation, next steps); `del_fact_vs_inference` counts the explicit separation statement; `del_owned_next_steps` counts owned/dates actions. A sentence can inform two fields but the same evidence must not be double-counted to inflate a dimension; the calibration study should report any pair the raters find jointly satisfied more than 80% of the time, because that is a sign the two fields are one field.
 - **The judge model is not the Agent Under Test's model**, the field order is neutral, and every positive verdict carries an excerpt. This is deployment configuration, not item configuration (ADR-0036), but it is part of what makes these field tables scoreable.
-- Instrument status stays **draft** until the two-rater study passes per-field Cohen's κ ≥ 0.6; the Evidence Plate shows "Not calibrated — evidence attached" beside every score and band.
+- Instrument status stays **draft** until the two-rater study passes per-field Cohen's κ ≥ 0.6; the Session report shows "Not calibrated — evidence attached" beside every score and band.

@@ -78,7 +78,7 @@ import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
-  getSessionEvidence,
+  getSessionReport,
   getSessionEvents,
   startSession,
   submitTurn,
@@ -1834,10 +1834,10 @@ async function databaseTests(): Promise<void> {
       equal(transcript.notices[0]?.rule, "egress_relevance", "the warning remains a source notice after replay");
 
       await finishSession(organizationId, relevanceSession.id, {});
-      const evidence = await getSessionEvidence(organizationId, relevanceSession.id);
+      const evidence = await getSessionReport(organizationId, relevanceSession.id);
       const relevanceEvidence = evidence?.guardrailVerdicts.find((verdict) => verdict.rule === "egress_relevance");
-      assert(relevanceEvidence !== undefined, "the relevance warning appears in the Evidence Plate data");
-      equal(relevanceEvidence?.source?.label, "Search results", "the Evidence Plate shows the verdict's source");
+      assert(relevanceEvidence !== undefined, "the relevance warning appears in the Session report data");
+      equal(relevanceEvidence?.source?.label, "Search results", "the Session report shows the verdict's source");
 
       const relevanceUsage = (await listUsageRecords(organizationId)).filter(
         (row) => row.sessionId === relevanceSession.id && row.activity === "egress",

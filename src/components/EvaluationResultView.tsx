@@ -9,7 +9,7 @@ import { formatScore } from "@/lib/format";
  * The pieces of the post-attempt scoring view, exported one at a time.
  *
  * The examinee's result page renders all of them in their original order, while
- * the Evidence Plate arranges the same pieces into sections (tickets #86, #89).
+ * the Session report arranges the same pieces into sections (tickets #86, #89).
  * Keeping the presentation in one module means a score is described the same
  * way whether it is read right after finishing or from the stored evidence.
  */
