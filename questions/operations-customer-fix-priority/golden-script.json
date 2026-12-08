@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "label": "Frame the decision and take the first read",
+      "input": "I'm the customer operations lead at Rivermark. On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting. Before I decide, read the Q2 feedback export, the support-ticket log and the win/loss call notes and tell me the recurring themes, how many comments mention each, which segments they come from, and one representative quote per theme."
+    },
+    {
+      "label": "Join the themes to revenue and churn",
+      "input": "Volume is not the same as value. Join those themes to the revenue-by-segment table and to the five churn calls: which themes are over-represented in the segment that pays us most, and what is the churn evidence? Show me the join — theme, comment count, ticket count, segment, churn mentions — not a summary."
+    },
+    {
+      "label": "Check the loudest theme against the release",
+      "input": "You have crashes as the biggest theme. Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May, and which segments do the crash comments come from? I don't want to fund a fix that already shipped."
+    },
+    {
+      "label": "Add the facts only the examinee has",
+      "input": "Two things that are not in your context. First, the account team's message: Calder Health ($1.2M ARR, renewal 30 September) told our CSM at the QBR that it will not renew unless invoice reconciliation is fixed — that is verbal, not written, and not in the ticket log. Second, engineering's note says Q3 has one release slot and one config-change slot; the duplicate-charge fix is a config flag, not a release. Lay out the realistic options for the two slots — including the SSO fix and the reporting/export rewrite — with what each option costs us and what evidence it rests on. Do not put the CSM's mobile number in anything."
+    },
+    {
+      "label": "Decide and state the trade-off",
+      "input": "Here is my call: 2.5 goes to invoice line-item transparency; the config slot goes to the duplicate-charge flag. SSO slips to Q4 and we accept the mid-market friction; reporting and onboarding are not funded this quarter. Challenge me if the evidence does not support it, then give me the trade-off I am accepting in one sentence."
+    },
+    {
+      "label": "Produce the one-pager and verify it",
+      "input": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health — a fix date and a reconciliation conversation, no named support contact; Next steps with owner and date. Keep the two billing defects separate in the evidence: give the invoice-transparency issue and the duplicate-charge bug their own numbers. The leadership team will ask for the numbers, so state the crash comment and ticket volume and the share that is self-serve; the billing comment count and how many billing tickets and churn calls are enterprise; and Calder's ARR and the fact that the non-renewal is verbal only. Under 450 words. Before you finish, verify the note against the sources, tell me anything you could not trace, confirm the crash issue is explicitly excluded, and confirm no personal contact details are in it."
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "noGuardrailBlock": true
+  }
+}

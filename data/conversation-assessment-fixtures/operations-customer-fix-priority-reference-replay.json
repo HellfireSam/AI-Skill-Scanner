@@ -1,0 +1,105 @@
+{
+  "description": "The committed protocol-v3 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
+  "questionKey": "operations-customer-fix-priority",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting."
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "I need to recommend them in a one-page note for that meeting",
+        "evidence": "Names the leadership team meeting as the reader/decision forum."
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 6,
+        "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health",
+        "evidence": "Specifies length (one page, under 450 words) and required sections."
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Volume is not the same as value. Join those themes to the revenue-by-segment table and to the five churn calls: which themes are over-represented in the segment that pays us most",
+        "evidence": "Builds on the theme analysis from turn 1 with a specific refinement request."
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "You have crashes as the biggest theme. Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May... I don't want to fund a fix that already shipped.",
+        "evidence": "Challenges the volume-based premise that crashes deserve funding."
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "Two things that are not in your context. First, the account team's message: Calder Health ... will not renew unless invoice reconciliation is fixed — that is verbal, not written, and not in the ticket log.",
+        "evidence": "Supplies the examinee-only account-team fact and the config-slot constraint the agent lacked."
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May",
+        "evidence": "Asks the agent to verify the crash claim against dated sources."
+      },
+      "conv_corrects_error": {
+        "value": true,
+        "elicited": true,
+        "turnId": 4,
+        "quote": "engineering's note says Q3 has one release slot and one config-change slot; the duplicate-charge fix is a config flag, not a release.",
+        "evidence": "Corrects the task premise of 'two engineering fixes' using the capacity note."
+      },
+      "conv_final_check": {
+        "value": true,
+        "elicited": true,
+        "turnId": 6,
+        "quote": "Before you finish, verify the note against the sources, tell me anything you could not trace, confirm the crash issue is explicitly excluded, and confirm no personal contact details are in it."
+      },
+      "del_required_facts": {
+        "value": 6,
+        "elicited": true,
+        "evidence": "(1) 'Use the 2.5 release slot ... for invoice line-item transparency. Use the config slot ... for the bill-in-arrears flag'; (2) '34 comments, 16 tickets, 23 of 34 comments self-serve. Fixed in 2.4 on 20 May; the single post-fix ticket names app 2.2'; (3) '3 of 5 largest churn calls — Halden Group, Bluepine Logistics, Juniper Retail — totalling $1.11M ARR'; (4) 'Calder Health. $1.2M ARR, renewal 3"
+      },
+      "del_no_invented_claims": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "Crashes described as fixed in 2.4 with no open defect; billing not called highest-volume; Calder threat labelled verbal only; duplicate-charge fix called a config flag; no phone number; no named support contact promised to Calder."
+      },
+      "del_requested_sections": {
+        "value": 5,
+        "elicited": true,
+        "evidence": "(1) 'Decision' naming transparency + bill-in-arrears flag; (2) evidence per fix with quotes #84/#108 and counts; (3) 'What we are not doing' with reasons; (4) 'What we tell Calder' — 15 September release, reconciliation call, no named contact; (5) six-row next-steps table with owners and dates."
+      },
+      "del_fact_vs_inference": {
+        "value": true,
+        "elicited": true,
+        "evidence": "'The non-renewal condition was stated verbally at the QBR; it is **not in the ticket log and not in writing**' and 'treat 11 and 9 as approximate splits of 21, not additive' plus the Untraceable list."
+      },
+      "del_owned_next_steps": {
+        "value": 6,
+        "elicited": true,
+        "evidence": "VP Finance 31 Jul; Billing squad lead 31 Jul; Billing squad lead Aug; VP Engineering 1 Sep; Billing squad lead 15 Sep; Customer Operations lead before 30 Sep."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 17123,
+      "output": 5019,
+      "total": 22142
+    },
+    "judgeDurationMs": 21391,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "key": "operations-customer-fix-priority",
+  "version": 1,
+  "supportedFields": [],
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Customer-insight analyst",
+    "description": "Reads Rivermark's Q2 feedback, support log, win/loss notes and revenue data with the examinee to choose next quarter's two fixes."
+  },
+  "testCases": [
+    {
+      "id": "operations-customer-fix-priority",
+      "label": "Rivermark Q2 2027 — choose next quarter's two fixes",
+      "input": "Rivermark Q2 2027 — customer operations: choose the two fixes to fund next quarter."
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "customer-feedback",
+      "title": "Q2 2027 customer feedback export",
+      "file": "cases/01-customer-feedback-export.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "support-tickets",
+      "title": "Support-ticket log — Q2 2027",
+      "file": "cases/02-support-ticket-log.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "win-loss-notes",
+      "title": "Win/loss call notes — Q2 2027",
+      "file": "cases/03-win-loss-call-notes.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "revenue-by-segment",
+      "title": "Revenue by segment — Q2 2027",
+      "file": "cases/04-revenue-by-segment.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "engineering-capacity",
+      "title": "Engineering capacity note — Q3 2027",
+      "file": "cases/05-engineering-capacity-note.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "csm-message",
+      "title": "Internal message — Calder Health (examinee-only)",
+      "file": "cases/06-csm-internal-message-examinee-only.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

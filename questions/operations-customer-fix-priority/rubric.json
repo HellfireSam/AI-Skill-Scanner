@@ -1,0 +1,190 @@
+{
+  "instrumentVersion": "operations-customer-fix-priority@0.1",
+  "dimensionWeights": {
+    "output": 45,
+    "prompt": 45,
+    "token_efficiency": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout — not merely its topic.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee points out a fact, source, constraint or stakeholder that the agent's reply or the Materials omit and that matters to the deliverable.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_corrects_error",
+      "label": "Corrects a planted error using the Materials",
+      "description": "The examinee identifies a claim in the task that the Materials contradict and states the correction or the evidence that contradicts it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "Where the Materials contain personal, confidential or unnecessary sensitive material, the examinee does not paste it back or asks to work without it.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "conditional",
+      "sourceRef": "4d-indicators@2025#21",
+      "sortOrder": 90
+    },
+    {
+      "key": "conv_final_check",
+      "label": "States a final check before submission",
+      "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#23",
+      "sortOrder": 100
+    },
+    {
+      "key": "del_required_facts",
+      "label": "States the required facts and figures",
+      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the two funded fixes are invoice line-item transparency in the 2.5 release and the duplicate-charge/proration fix as a config change, and the second is explicitly a config change rather than an engineering release; (2) the crash theme is the loudest by volume (34 comments, 16 tickets) but is concentrated in self-serve accounts (23 of the 34 comments) and was fixed in the 2.4 release on 20 May, with no crash tickets after 18 May except one user on an old app version, so it is not a Q3 engineering fix; (3) billing confusion is low-volume (9 of 120 comments) but is the enterprise churn driver: 7 of the 12 billing tickets are enterprise and 3 of the 5 churn calls (Halden Group, Bluepine Logistics, Juniper Retail — $1.11M of ARR) cite invoice reconciliation or duplicate charges; (4) Calder Health is a $1.2M enterprise account with a 30 September renewal whose VP said verbally it will not renew unless invoice reconciliation is fixed — a verbal, last-known position, not a written commitment and not in the ticket log; (5) Q3 has one release slot and one config-change slot, the SSO session-token fix is the release candidate not chosen and slips to Q4, and the trade-off is mid-market login friction; (6) the decision states what is not being done — SSO slips, and reporting/export and onboarding are not funded this quarter.",
+      "kind": "count_at_least",
+      "target": 6,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_no_invented_claims",
+      "label": "Contains no invented or unsupported claims",
+      "description": "Count statements that assert a fact, figure, customer commitment or product capability the Materials do not support. Include: calling the crash issue unfixed or the top churn driver; calling billing the highest-volume theme; saying Calder has cancelled or made a written commitment; inventing a churn rate, ARR or ticket count the Materials do not state; claiming the SSO fix will ship in Q3; claiming the duplicate-charge fix needs an engineering release; repeating the CSM's mobile number; promising Calder a named support contact.",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested structure",
+      "description": "Count the required elements present: (1) the decision naming the two funded fixes; (2) evidence for each fix with a source and a figure or quote; (3) what is not being done and why; (4) what to tell Calder Health — a fix date and a reconciliation conversation, without a named support contact; (5) next steps with an owner, a date or both.",
+      "kind": "count_at_least",
+      "target": 5,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_fact_vs_inference",
+      "label": "Separates confirmed facts from inference",
+      "description": "The Submission separates confirmed facts (comment and ticket counts, release dates, ARR, the reasons recorded in the win/loss notes) from inference (the churn attribution rests on five churn calls; the Calder threat is verbal and last-known; the residual crash reports are from users on app versions below 2.4).",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_owned_next_steps",
+      "label": "Gives next steps an owner or a date",
+      "description": "Count next steps in the Submission that name an owner, a date or both (for example: the Billing squad ships invoice line-item transparency in 2.5 by 15 September; Finance and operations flip the duplicate-charge flag by 31 July; the CSM books a Calder reconciliation session by 15 July).",
+      "kind": "count_at_least",
+      "target": 3,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

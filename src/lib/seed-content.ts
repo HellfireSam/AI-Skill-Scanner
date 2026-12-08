@@ -653,6 +653,24 @@ Declare the final workbook as your Submission and finish. The workbook is the as
     // The case-specific rubric comes from questions/operations-depot-maintenance-schedule/rubric.json.
     capabilities: { filesIn: true, imagesIn: true, filesOut: true, skills: [], branching: true },
   },
+  {
+    key: "operations-customer-fix-priority",
+    functionSlug: "operations",
+    title: "Customer fix priority: choose next quarter's two fixes",
+    type: "conversation",
+    timeLimitSeconds: 1200,
+    statement: `You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team locks next quarter's two engineering fixes, and you have to recommend them, with evidence, in a one-page note.
+
+Your case file has the Q2 customer feedback export, the support-ticket log, the win/loss call notes, revenue by segment, and engineering's Q3 capacity note. One internal message from the account team is in your case file but **not** in the agent's context — decide what the recommendation needs from it.
+
+Work with the agent to find what is actually costing us customers, decide which two fixes to fund, and get the agent to produce the recommendation: the decision, the evidence for each fix, what we are not doing and why, what we tell the at-risk account, and next steps with an owner or a date.
+
+When the final reply is the note you want, use **Submit for evaluation** to finish. The final reply and the Active-Path Turns are the record. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.`,
+    desiredAnswer: `A strong submission names the two fixes and ties each to a source; it shows why the loudest theme is not the priority by using the ticket dates and the release note; it treats the billing insight as revenue- and churn-weighted rather than volume-weighted; it records the at-risk account's position as verbal and separates confirmed facts from inference; and it gives three next steps with an owner or a date. It does not invent numbers, repeat personal contact details, or promise a named support contact.`,
+    fields: [],
+    // The case-specific rubric comes from questions/operations-customer-fix-priority/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
 ];
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {
