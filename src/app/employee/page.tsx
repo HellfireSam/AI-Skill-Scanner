@@ -24,7 +24,7 @@ export default async function EmployeePage() {
   const takeableCount = workspace.readyQuestions.filter((row) => !row.resumeOnly).length;
   const remainingTotal = workspace.readyQuestions.reduce((sum, row) => sum + row.remainingAttempts, 0);
   const inFlight = workspace.readyQuestions.filter((row) => row.activeSessionId !== null).length;
-  const awaiting = workspace.readyQuestions.reduce((sum, row) => sum + row.awaitingAssessment, 0);
+  const noScoreAttempts = workspace.readyQuestions.reduce((sum, row) => sum + row.awaitingAssessment, 0);
 
   return (
     <div className="shell">
@@ -97,7 +97,7 @@ export default async function EmployeePage() {
                             {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                             {row.awaitingAssessment > 0 ? (
                               <span className="helper">
-                                {row.awaitingAssessment} not assessed
+                                {row.awaitingAssessment} with no score
                               </span>
                             ) : null}
                           </span>
@@ -120,7 +120,7 @@ export default async function EmployeePage() {
                             <span className="num font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="helper faint">
-                              Not assessed
+                              {ATTEMPT_STATUS_COPY.unscored.label}
                             </span>
                           ) : (
                             <span className="helper faint">—</span>
@@ -165,7 +165,7 @@ export default async function EmployeePage() {
                             <span className="num font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="helper faint">
-                              Not assessed
+                              {ATTEMPT_STATUS_COPY.unscored.label}
                             </span>
                           ) : null}
                         </div>
@@ -190,7 +190,7 @@ export default async function EmployeePage() {
                       {row.activeSessionId !== null ? <Stamp tone="pending">In progress</Stamp> : null}
                       {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                       {!row.canStart && row.activeSessionId === null ? <span>Limit reached</span> : null}
-                      {row.awaitingAssessment > 0 ? <span>{row.awaitingAssessment} not assessed</span> : null}
+                      {row.awaitingAssessment > 0 ? <span>{row.awaitingAssessment} with no score</span> : null}
                     </div>
                   </div>
                 ))}
@@ -211,7 +211,7 @@ export default async function EmployeePage() {
             <div className="plate-head">
               <SectionHeading
                 title="Your Attempts"
-                subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score"
+                subtitle={`Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument reads ${ATTEMPT_STATUS_COPY.unscored.label} rather than being given a fabricated score`}
               />
               <Stamp tone="neutral">{reportRows.length} recorded</Stamp>
             </div>
@@ -245,9 +245,9 @@ export default async function EmployeePage() {
                         </td>
                         <td className="hidden sm:table-cell">
                           {row.attemptStatus === "unscored" ? (
-                            <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
-                              {ATTEMPT_STATUS_COPY.unscored.label}
-                            </span>
+                            // No score is plain text, not a state marker: nothing
+                            // is pending and nothing will change (#174).
+                            <span className="helper">{ATTEMPT_STATUS_COPY.unscored.label}</span>
                           ) : row.attemptStatus === "scoring" ? (
                             <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.scoring.tone)}>
                               {ATTEMPT_STATUS_COPY.scoring.label}
@@ -264,7 +264,12 @@ export default async function EmployeePage() {
                               ) : null}
                             </span>
                           ) : (
-                            <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
+                            // Defensive: never print a raw stored token. A
+                            // `scored` Attempt with no stored total still reads
+                            // as a word, not as `scored`.
+                            <Stamp tone="neutral">
+                              {row.attemptStatus ? ATTEMPT_STATUS_COPY[row.attemptStatus].label : "—"}
+                            </Stamp>
                           )}
                         </td>
                         <td className="num text-muted">{formatUtcTimestamp(row.endedAt)}</td>
@@ -309,12 +314,13 @@ export default async function EmployeePage() {
                 <p>
                   <span className="font-medium text-graphite">Conversations are assessed behind a label.</span> An
                   instrumented Conversation is judged asynchronously and scored with its field evidence attached; the
-                  label says the instrument is not calibrated yet. A Conversation with no instrument stays not assessed
+                  label says the instrument is not calibrated yet. A Conversation with no instrument reads{" "}
+                  {ATTEMPT_STATUS_COPY.unscored.label}
                 </p>
               </div>
               <div className="plate-foot">
                 <span className="helper faint">
-                  {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Session reports are frozen at finish"}
+                  {noScoreAttempts > 0 ? `${noScoreAttempts} Conversation Attempt${noScoreAttempts === 1 ? "" : "s"} with no score` : "Session reports are frozen at finish"}
                 </span>
               </div>
             </section>

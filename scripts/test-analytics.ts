@@ -287,11 +287,11 @@ async function main(): Promise<void> {
     SEEDED_CONVERSATION_SCORED,
     "the Conversation Question reports its four instrumented scored Attempts",
   );
-  equal(conversationUsage?.awaitingAttempts, SEEDED_AWAITING_ATTEMPTS, "the Conversation Question keeps its pre-instrument Attempts not assessed");
+  equal(conversationUsage?.awaitingAttempts, SEEDED_AWAITING_ATTEMPTS, "the Conversation Question keeps its pre-instrument Attempts with no score");
   equal(
     conversationUsage?.attempts,
     SEEDED_CONVERSATION_TOTAL,
-    "the Conversation Question's Attempt count covers scored and not-assessed Attempts",
+    "the Conversation Question's Attempt count covers scored and no-score Attempts",
   );
   assert((conversationUsage?.tokens ?? 0) > 0, "the Conversation Question reports recorded Agent Under Test token usage");
   assert(
@@ -406,7 +406,7 @@ async function main(): Promise<void> {
   );
   assert(
     dashboard.questionUsage.reduce((sum, row) => sum + row.awaitingAttempts, 0) === SEEDED_AWAITING_ATTEMPTS,
-    "the Question record's awaiting counts sum to the awaiting-assessment Attempts",
+    "the Question record's awaiting counts sum to the Attempts with no score",
   );
 }
 

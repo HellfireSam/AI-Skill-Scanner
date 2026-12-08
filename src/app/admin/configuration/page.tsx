@@ -4,7 +4,7 @@ import { buildConfigurationRegister } from "@/lib/configuration-register";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, isSettingsPagesEnabled } from "@/lib/operator-console";
 import { EmptyState, FilterLink, PageHeader, SectionHeading, StatusStamp, TypeMark, SummaryBand, SummaryCell } from "@/components/ui";
-import { statusMarkerClass, VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
+import { ATTEMPT_STATUS_COPY, statusMarkerClass, VALIDATION_STATUS_COPY, type StateCopy } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -178,7 +178,7 @@ export default async function ConfigurationRegisterPage({
                                 </>
                               ) : (
                                 <span className="helper">
-                                  Not instrumented — Attempts stay not assessed
+                                  Not instrumented — Attempts show {ATTEMPT_STATUS_COPY.unscored.label}
                                 </span>
                               )
                             ) : (
