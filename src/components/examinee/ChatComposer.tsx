@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { ChevronRightIcon, CloseIcon, FileIcon, PaperclipIcon } from "@/components/icons";
-import { COMPOSER_ACCESSIBLE_NAME, composerPlaceholder } from "@/lib/chat-view-model";
+import { COMPOSER_ACCESSIBLE_NAME, composerHint, composerPlaceholder } from "@/lib/chat-view-model";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 
 export interface PendingTurnInputView {
@@ -148,15 +148,7 @@ export function ChatComposer({
                 </button>
               </>
             ) : null}
-            <span className="composer-hint">
-              {uploading
-                ? "Uploading…"
-                : streaming
-                  ? stopping
-                    ? "Stopping the reply…"
-                    : "Sending is paused while the agent replies — Stop to interrupt"
-                  : "Enter sends · Shift + Enter for a new line"}
-            </span>
+            <span className="composer-hint">{composerHint({ uploading, streaming, stopping })}</span>
             <div className="composer-send">
               {streaming ? (
                 <button

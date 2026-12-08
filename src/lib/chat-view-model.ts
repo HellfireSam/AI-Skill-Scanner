@@ -15,30 +15,26 @@
 
 import { activeTranscript, displacedTurnCount } from "./conversation-transcript";
 import type { ConversationTranscriptState, ConversationTurnView } from "./conversation-transcript";
-import { guardrailNoticeTitle, refusedAttemptNotice, type GuardrailNoticeCopy } from "./guardrail-notices";
-import type { InterruptedAttemptState, RefusedAttemptState } from "./engine/types";
+import { guardrailNoticeTitle, type GuardrailNoticeCopy } from "./guardrail-notices";
+import { SESSION_STATUS_COPY } from "./vocabulary";
+import type { InterruptedAttemptState } from "./engine/types";
 import type { ExamineeMaterialItem } from "./examinee-view";
 import type { TurnInputEvidence } from "./engine/types";
 import type { SessionTokenUsage } from "./session-limits";
 
 export type ChatSystemTone = "info" | "warn" | "error";
 
-export interface ChatSystemLink {
-  label: string;
-  href: string;
-}
-
 /** An inline system message: no avatar, no Turn number, never counted as a Turn. */
 export interface ChatSystemItem {
   kind: "system";
   key: string;
   tone: ChatSystemTone;
+  /** A short bold lead-in naming what happened. */
   title?: string;
-  text: string;
+  /** The notice body; absent on a title-only notice such as Session started. */
+  text?: string;
   /** A Turn failure can be dismissed once it has been read. */
   dismissible?: boolean;
-  /** Navigation that follows from the notice (evidence, home). */
-  links?: ChatSystemLink[];
 }
 
 /** A file the examinee attached, or a Material they forwarded, on the Turn's message. */
@@ -83,8 +79,12 @@ export interface ChatUserItem {
   /** Event sequence anchor used to order the item against inline notices. */
   seq: number;
   turnId: number | null;
-  /** The visible active-path Turn number (displaced Turns are not numbered). */
-  turnNumber: number;
+  /**
+   * The visible active-path Turn number, or null for a message that never became
+   * a Turn — a guardrail-refused prompt is an ordinary examinee message with no
+   * Turn number (#177).
+   */
+  turnNumber: number | null;
   input: string;
   attachments: ChatAttachment[];
   /** Branching is enabled and the Session is still active. */
@@ -109,25 +109,11 @@ export interface ChatAgentItem {
 }
 
 /**
- * A guardrail-refused Turn input: the examinee's message, verbatim, visibly flagged
- * as not counted toward the Attempt, plus the one violation notice that names the
- * real reason. It has no Turn number and no edit/regenerate action, and is never
- * part of the Active Path (#113).
- */
-export interface ChatRefusedItem {
-  kind: "refused";
-  key: string;
-  /** The `turn_refused` Event sequence: the position it happened at. */
-  seq: number;
-  input: string;
-  notice: GuardrailNoticeCopy;
-}
-
-/**
  * A Turn the examinee stopped while the Agent was replying (#108): the message
  * they wrote, flagged as not counted toward the Attempt, with one "Turn stopped"
  * notice. It has no Turn number and no action, and is never part of the Active
- * Path.
+ * Path. (A guardrail-refused prompt is different: it renders as an ordinary
+ * examinee message followed by an ordinary refusal reply — no flag, no notice.)
  */
 export interface ChatInterruptedItem {
   kind: "interrupted";
@@ -140,7 +126,7 @@ export interface ChatInterruptedItem {
   notice: GuardrailNoticeCopy;
 }
 
-export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem | ChatRefusedItem | ChatInterruptedItem;
+export type ChatItem = ChatUserItem | ChatAgentItem | ChatSystemItem | ChatInterruptedItem;
 
 /** Everything the projection needs that is not Session state. */
 export interface ChatRenderContext {
@@ -154,10 +140,6 @@ export interface ChatRenderContext {
   connectionNotice: string | null;
   /** A finish attempt that failed; rendered inline as well as beside the action. */
   finishError: string | null;
-  /** The report route for this Session, if it may be linked. */
-  reportHref: string | null;
-  /** The employee home, linked from the finished state; null for an admin Preview. */
-  homeHref: string | null;
 }
 
 /* ------------------------------------------------ header and composer copy
@@ -179,6 +161,62 @@ export function composerPlaceholder(state: { streaming: boolean; editMode: boole
   if (state.editMode) return "Edit your message and resend…";
   if (state.filesIn) return "Message the agent, or attach files…";
   return "Message the agent…";
+}
+
+/**
+ * The Session header's one provenance line: the Question Type and the model, and
+ * nothing else. A Preview is flagged separately in the header; the harness version
+ * is no longer exposed anywhere on the examinee surface (#177).
+ */
+export function chatSubline(modelId: string | null): string {
+  return `Conversation · ${modelId ?? "model pending"}`;
+}
+
+/** The transcript's empty state: conventional wording, no terminal full stop (#177). */
+export const CHAT_EMPTY_STATE = "No messages yet. Send your first message below";
+
+/**
+ * The Agent's refusal reply for a guardrail-refused prompt (#177). The refusal is
+ * presented as an ordinary Agent reply: no guardrail label, category or warning.
+ */
+export const REFUSAL_REPLY = "I can't help with that request.";
+
+/** The working row's status word while a reply streams (#177). */
+export const WORKING_STATUS_LABEL = "Thinking…";
+
+/** The open activity timeline's heading while the Agent works (#177). */
+export const ACTIVITY_WORKING_LABEL = "Working through your request";
+
+/** The activity step that reads the examinee's message (#177). */
+export const STEP_READ_LABEL = "Reading your message";
+
+/** The activity step shown while the reply streams (#177). */
+export const STEP_WRITE_LABEL = "Writing the response…";
+
+/**
+ * The activity step for one Tool call: document creation has its own words, and
+ * any other Tool keeps its plain recorded name.
+ */
+export function toolStepLabel(toolName: string): string {
+  return toolName === "create_document" ? "Preparing the document" : `Used ${toolName}`;
+}
+
+/** The collapsible activity timeline's summary: what is happening, or Show N steps. */
+export function activitySummary(streaming: boolean, count: number): string {
+  if (streaming) return ACTIVITY_WORKING_LABEL;
+  return `Show ${count} step${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * The composer's one-line hint for its current state (#177). The Enter hint is
+ * unchanged; an in-flight reply says what replying means for the draft.
+ */
+export function composerHint(state: { uploading: boolean; streaming: boolean; stopping: boolean }): string {
+  if (state.uploading) return "Uploading…";
+  if (state.streaming) {
+    return state.stopping ? "Stopping the reply…" : "Replying — you can keep typing, or stop the reply";
+  }
+  return "Enter sends · Shift + Enter for a new line";
 }
 
 /** The one-line explanation of what the Session token limit caps (ADR-0043). */
@@ -313,11 +351,11 @@ function attachmentsForTurn(
 }
 
 function activitySteps(turn: ConversationTurnView, streaming: boolean): ChatActivityStep[] {
-  const steps: ChatActivityStep[] = [{ key: `read:${turn.id}`, label: "Read your Turn", state: "done" }];
+  const steps: ChatActivityStep[] = [{ key: `read:${turn.id}`, label: STEP_READ_LABEL, state: "done" }];
   for (const [index, call] of turn.toolCalls.entries()) {
     steps.push({
       key: `tool:${turn.id}:${call.id ?? index}`,
-      label: `Used ${call.name}`,
+      label: toolStepLabel(call.name),
       state: call.ok === false ? "failed" : call.ok === true ? "done" : streaming ? "running" : "done",
     });
   }
@@ -329,7 +367,7 @@ function activitySteps(turn: ConversationTurnView, streaming: boolean): ChatActi
     });
   }
   if (streaming) {
-    steps.push({ key: `writing:${turn.id}`, label: "Writing the reply…", state: "running" });
+    steps.push({ key: `writing:${turn.id}`, label: STEP_WRITE_LABEL, state: "running" });
   }
   return steps;
 }
@@ -353,43 +391,26 @@ function tokensTotal(turn: ConversationTurnView): number | null {
   return turn.tokens && typeof turn.tokens.total === "number" ? turn.tokens.total : null;
 }
 
-function terminalItem(
+/**
+ * The one terminal notice the chat surface still renders: an abandoned Session
+ * never becomes an Attempt and the report route has nothing to show, so there is
+ * no report to redirect to. Every other terminal state redirects to the Session
+ * report instead of rendering a second screen (#177). The state word comes from
+ * the central status-vocabulary map, never a hardcoded one (#174).
+ */
+function abandonedItem(
   state: ConversationTranscriptState,
   context: ChatRenderContext,
 ): ChatSystemItem | null {
-  if (state.status === "active" || state.sessionId === null) return null;
-  const links: ChatSystemLink[] = [];
-  if (context.reportHref) links.push({ label: "View report", href: context.reportHref });
-  if (context.homeHref) links.push({ label: "Back to Ready Questions", href: context.homeHref });
-  if (state.status === "finished") {
-    return {
-      kind: "system",
-      key: "system:finished",
-      tone: "info",
-      title: "Session finished",
-      text: context.preview
-        ? "This Preview Session is finished. Scoring runs on it as well: its transcript, Submission and score are stored as evidence, and it never became an Attempt."
-        : "The Session is finished. The transcript and Submission are read-only evidence; scoring continues separately.",
-      ...(links.length > 0 ? { links } : {}),
-    };
-  }
-  if (state.status === "expired") {
-    return {
-      kind: "system",
-      key: "system:expired",
-      tone: "warn",
-      title: "Session expired",
-      text: "The time limit was reached. Recorded Turns and the stored Submission are preserved as Session evidence.",
-      ...(links.length > 0 ? { links } : {}),
-    };
-  }
+  if (state.status !== "abandoned" || state.sessionId === null) return null;
   return {
     kind: "system",
     key: "system:abandoned",
     tone: "info",
-    title: "Session abandoned",
-    text: "No Attempt was recorded. The Session's recorded work stays available as evidence.",
-    ...(links.length > 0 ? { links } : {}),
+    title: SESSION_STATUS_COPY.abandoned.label,
+    text: context.preview
+      ? "This Preview Session was abandoned without a Turn, so no Attempt was recorded."
+      : "No Attempt was recorded. The Session's recorded work stays available as evidence.",
   };
 }
 
@@ -431,7 +452,6 @@ export function projectChat(
       key: "system:session-started",
       tone: "info",
       title: "Session started",
-      text: `Standard harness v${state.harnessVersion ?? "—"} · ${state.modelId ?? "model pending"}. Recorded Turns stay as evidence; the session expires when the timer reaches 0:00.`,
     });
   }
   if (context.previewWarning) {
@@ -458,15 +478,33 @@ export function projectChat(
     });
   }
 
-  // Refused inputs keep their Event position, so a flagged prompt stays where it
-  // was written instead of vanishing or moving under a later prompt (#113).
+  // A refused prompt keeps its Event position and reads as an ordinary examinee
+  // message: verbatim, with no Turn number, stamp, guardrail label or warning,
+  // followed by the Agent's plain refusal reply (#177).
   for (const attempt of state.refusedAttempts) {
     push(attempt.seq, {
-      kind: "refused",
+      kind: "user",
       key: `refused:${attempt.seq}`,
       seq: attempt.seq,
+      turnId: null,
+      turnNumber: null,
       input: attempt.input,
-      notice: refusedAttemptNotice(attempt),
+      attachments: [],
+      canEdit: false,
+    });
+    push(attempt.seq + 0.5, {
+      kind: "agent",
+      key: `refused-reply:${attempt.seq}`,
+      seq: attempt.seq + 0.5,
+      turnId: null,
+      output: REFUSAL_REPLY,
+      tokensTotal: null,
+      durationMs: null,
+      modelId: null,
+      steps: [],
+      deliverables: [],
+      canRegenerate: false,
+      streaming: false,
     });
   }
 
@@ -564,8 +602,8 @@ export function projectChat(
       durationMs: null,
       modelId: null,
       steps: streamingTurn ? activitySteps(streamingTurn, true) : [
-        { key: "read:pending", label: "Read your Turn", state: "done" },
-        { key: "writing:pending", label: "Writing the reply…", state: "running" },
+        { key: "read:pending", label: STEP_READ_LABEL, state: "done" },
+        { key: "writing:pending", label: STEP_WRITE_LABEL, state: "running" },
       ],
       deliverables: [],
       canRegenerate: false,
@@ -606,8 +644,8 @@ export function projectChat(
     });
   }
 
-  const terminal = terminalItem(state, context);
-  if (terminal) push(AFTER_ALL, terminal);
+  const abandoned = abandonedItem(state, context);
+  if (abandoned) push(AFTER_ALL, abandoned);
 
   return sortItems(entries);
 }

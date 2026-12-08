@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { ChatMarkdown } from "./ChatMarkdown";
 import {
   AgentIcon,
@@ -19,6 +18,7 @@ import {
   TerminalIcon,
 } from "@/components/icons";
 import { formatBytes } from "@/lib/format";
+import { activitySummary, CHAT_EMPTY_STATE, WORKING_STATUS_LABEL } from "@/lib/chat-view-model";
 import type {
   ChatActivityStep,
   ChatAgentItem,
@@ -26,7 +26,6 @@ import type {
   ChatDeliverable,
   ChatInterruptedItem,
   ChatItem,
-  ChatRefusedItem,
   ChatSystemItem,
   ChatUserItem,
 } from "@/lib/chat-view-model";
@@ -59,12 +58,12 @@ function ActivityTimeline({ item }: { item: ChatAgentItem }) {
         {item.streaming ? (
           <>
             <TerminalIcon aria-hidden="true" />
-            Live steps
+            {activitySummary(true, count)}
           </>
         ) : (
           <>
             <CheckIcon aria-hidden="true" />
-            {`Worked through ${count} step${count === 1 ? "" : "s"}`}
+            {activitySummary(false, count)}
           </>
         )}
         <ChevronDownIcon className="icon chev" aria-hidden="true" />
@@ -148,9 +147,7 @@ function UserMessage({
             ))}
           </div>
         ) : null}
-        <div className="meta">
-          You · Turn {item.turnNumber}
-        </div>
+        <div className="meta">{item.turnNumber === null ? "You" : `You · Turn ${item.turnNumber}`}</div>
         {item.canEdit && item.turnId !== null ? (
           <div className="user-actions">
             <button
@@ -170,12 +167,12 @@ function UserMessage({
 }
 
 /**
- * A Turn that never became a Turn — refused by a guardrail (#113) or stopped by
- * the examinee while replying (#108). The written message stays verbatim, flagged
- * as not counted toward the Attempt, with one notice naming what happened. No Turn
- * number and no edit/regenerate action.
+ * A Turn the examinee stopped while the Agent was replying (#108). The written
+ * message stays verbatim, flagged as not counted toward the Attempt, with one
+ * notice. No Turn number and no edit/regenerate action. (A guardrail-refused
+ * prompt is no longer flagged: it reads as an ordinary message plus reply, #177.)
  */
-function FlaggedMessage({ item }: { item: ChatRefusedItem | ChatInterruptedItem }) {
+function InterruptedMessage({ item }: { item: ChatInterruptedItem }) {
   const tone = item.notice.tone === "error" ? " system-error" : item.notice.tone === "warn" ? " system-warn" : "";
   return (
     <article className="msg msg-user msg-flagged">
@@ -186,9 +183,7 @@ function FlaggedMessage({ item }: { item: ChatRefusedItem | ChatInterruptedItem 
           <span className="status status-pending" title="Not counted toward the Attempt">
             Not counted toward the Attempt
           </span>
-          {item.kind === "interrupted" ? (
-            <span className="faint"> · stopped after {formatDuration(item.elapsedMs) ?? "0ms"}</span>
-          ) : null}
+          <span className="faint"> · stopped after {formatDuration(item.elapsedMs) ?? "0ms"}</span>
         </div>
         <div className={`system${tone}`} role={item.notice.tone === "error" ? "alert" : "status"}>
           <AlertIcon aria-hidden="true" />
@@ -240,7 +235,7 @@ function AgentMessage({
                 <span />
                 <span />
               </span>
-              Working
+              {WORKING_STATUS_LABEL}
             </span>
           ) : item.tokensTotal !== null || item.durationMs !== null ? (
             <span className="meta">{metaLine(item)}</span>
@@ -291,16 +286,9 @@ function SystemMessage({ item, onDismiss }: { item: ChatSystemItem; onDismiss: (
     >
       {item.tone === "info" ? <InfoIcon aria-hidden="true" /> : <AlertIcon aria-hidden="true" />}
       <div>
-        {item.title ? <strong>{item.title}.</strong> : null} {item.text}
-        {item.links && item.links.length > 0 ? (
-          <div className="system-actions">
-            {item.links.map((link) => (
-              <Link key={link.href} className="btn btn-secondary btn-sm" href={link.href}>
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        ) : null}
+        {item.title ? <strong>{item.title}</strong> : null}
+        {item.title && item.text ? ". " : null}
+        {item.text}
       </div>
       {item.dismissible ? (
         <button type="button" className="icon-btn system-dismiss" onClick={onDismiss} aria-label="Dismiss this message">
@@ -359,17 +347,15 @@ export function ChatTranscript({
           if (item.kind === "system") {
             return <SystemMessage key={item.key} item={item} onDismiss={onDismissError} />;
           }
-          if (item.kind === "refused" || item.kind === "interrupted") {
-            return <FlaggedMessage key={item.key} item={item} />;
+          if (item.kind === "interrupted") {
+            return <InterruptedMessage key={item.key} item={item} />;
           }
           if (item.kind === "user") {
             return <UserMessage key={item.key} item={item} onEdit={onEdit} />;
           }
           return <AgentMessage key={item.key} item={item} onRegenerate={onRegenerate} />;
         })}
-        {empty ? (
-          <p className="transcript-empty">Send the first Turn.</p>
-        ) : null}
+        {empty ? <p className="transcript-empty">{CHAT_EMPTY_STATE}</p> : null}
       </div>
     </div>
   );

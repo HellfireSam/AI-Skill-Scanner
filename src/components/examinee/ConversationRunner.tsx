@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChatComposer } from "./ChatComposer";
 import { ChatRail } from "./ChatRail";
 import { ChatSessionHeader } from "./ChatSessionHeader";
@@ -51,8 +52,6 @@ interface Props {
    * transcript is re-read and the Event stream resumes from its watermark.
    */
   resumeSessionId?: number | null;
-  /** The employee's home, linked from the finished state (Preview omits it). */
-  homeHref?: string;
   /** Admin Preview only: why a not-ready Conversation may still be previewed. */
   previewWarning?: string | null;
   /** Where the header's back link points; the focus shell has no app navigation. */
@@ -80,12 +79,12 @@ export function ConversationRunner({
   materialItems,
   preview = false,
   resumeSessionId = null,
-  homeHref,
   previewWarning = null,
   backHref = "/employee",
   backLabel = "Employee home",
   exitHref,
 }: Props) {
+  const router = useRouter();
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
   const [composer, setComposer] = useState("");
   const [editTurnId, setEditTurnId] = useState<number | null>(null);
@@ -343,13 +342,19 @@ export function ConversationRunner({
     void loadSession(state.sessionId).catch(() => undefined);
   }, [loadSession, remainingSeconds, state.sessionId, state.status]);
 
-  // A finished/expired Session must not leave a reconnecting stream behind.
+  // A finished/expired Session must not leave a reconnecting stream behind, and
+  // its chat address redirects straight to the Session report instead of showing
+  // an intermediate submitted screen (#177). An abandoned Session has no report
+  // (the report route treats it as missing), so it keeps its inline notice.
   useEffect(() => {
     if (state.status === "active") return;
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     streamRef.current?.close();
     setConnectionNotice(null);
-  }, [state.status]);
+    if (state.sessionId !== null && (state.status === "finished" || state.status === "expired")) {
+      router.replace(`/sessions/${state.sessionId}`);
+    }
+  }, [router, state.sessionId, state.status]);
 
   // Close the mobile brief sheet with Escape, like any other disclosure.
   useEffect(() => {
@@ -529,12 +534,10 @@ export function ConversationRunner({
         previewWarning,
         connectionNotice,
         finishError,
-        reportHref: state.sessionId !== null ? `/sessions/${state.sessionId}` : null,
-        homeHref: homeHref ?? null,
       }),
-    [connectionNotice, finishError, homeHref, materialItems, preview, previewWarning, state],
+    [connectionNotice, finishError, materialItems, preview, previewWarning, state],
   );
-  // The Submit conversation card confirms exactly the Submission the engine will
+  // The Submit conversation action confirms exactly the Submission the engine will
   // compose at finish: the final Active-Path reply plus generated Artifacts.
   const activePath = useMemo(
     () =>
@@ -544,14 +547,13 @@ export function ConversationRunner({
         .map((turn) => ({ id: turn.id, agentOutput: turn.agentOutput })),
     [state.activePathTurnIds, state.turns],
   );
-  const empty = !chatHasTurns(items) && !streaming && !starting && startError === null;
+  const empty = state.status === "active" && !chatHasTurns(items) && !streaming && !starting && startError === null;
   const showTranscript = !starting && startError === null;
 
   return (
     <div className="focus-root">
       <ChatSessionHeader
         title={question.title}
-        harnessVersion={state.harnessVersion}
         modelId={state.modelId}
         startedAt={state.startedAt}
         tokenUsage={tokenUsage}
@@ -563,6 +565,18 @@ export function ConversationRunner({
         exitHref={exitHref ?? backHref}
         onOpenRail={() => setRailOpen(true)}
         railOpen={railOpen}
+        submitAction={
+          state.sessionId !== null && state.status === "active" ? (
+            <SubmitConversationCard
+              key={state.sessionId}
+              sessionId={state.sessionId}
+              activePath={activePath}
+              artifacts={state.artifacts}
+              onFinished={(session) => dispatch({ type: "session_loaded", session })}
+              onFinishError={setFinishError}
+            />
+          ) : undefined
+        }
       />
 
       <div className="chat-shell" {...railSplit.containerProps}>
@@ -575,21 +589,6 @@ export function ConversationRunner({
           onToggleForward={toggleForwarded}
           open={railOpen}
           onClose={() => setRailOpen(false)}
-          submission={
-            state.sessionId !== null ? (
-              <SubmitConversationCard
-                key={state.sessionId}
-                sessionId={state.sessionId}
-                status={state.status}
-                submission={state.submission}
-                activePath={activePath}
-                artifacts={state.artifacts}
-                preview={preview}
-                onFinished={(session) => dispatch({ type: "session_loaded", session })}
-                onFinishError={setFinishError}
-              />
-            ) : null
-          }
         />
 
         <SplitterHandle split={railSplit} className="chat-rail-handle" />

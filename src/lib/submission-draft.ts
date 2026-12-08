@@ -9,8 +9,8 @@
  * This module is client-safe: it imports nothing.
  */
 
-/** Shown when Submit for evaluation is pressed before any Turn has been recorded. */
-export const SUBMISSION_TURNS_MESSAGE = "Send at least one Turn before finishing.";
+/** Why Submit conversation is unavailable before any Turn has been recorded. */
+export const SUBMISSION_TURNS_MESSAGE = "Send at least one Turn before submitting";
 
 /**
  * The reason Submit must stay blocked, or null when it is allowed. The retired

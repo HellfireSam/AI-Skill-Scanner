@@ -1,11 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, ArrowLeftIcon } from "@/components/icons";
 import { Menu } from "@/components/Menu";
 import { formatUtcTimestamp } from "@/lib/format";
-import { sessionTokenMeasure } from "@/lib/chat-view-model";
+import { chatSubline, sessionTokenMeasure } from "@/lib/chat-view-model";
 import { statusMarkerClass } from "@/lib/vocabulary";
 import type { SessionTokenUsage } from "@/lib/session-limits";
 import type { SessionStatus } from "@/lib/engine/types";
@@ -14,11 +14,6 @@ function formatClock(seconds: number): string {
   const safe = Math.max(0, Math.ceil(seconds));
   const minutes = Math.floor(safe / 60);
   return `${minutes}:${(safe % 60).toString().padStart(2, "0")}`;
-}
-
-/** `Conversation · Standard harness v1 · deepseek-flash`, the one provenance line. */
-function subline(harnessVersion: number | null, modelId: string | null): string {
-  return `Conversation · Standard harness v${harnessVersion ?? "—"} · ${modelId ?? "model pending"}`;
 }
 
 /**
@@ -99,7 +94,6 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
  */
 export function ChatSessionHeader({
   title,
-  harnessVersion,
   modelId,
   startedAt,
   tokenUsage,
@@ -111,9 +105,9 @@ export function ChatSessionHeader({
   exitHref,
   railOpen,
   onOpenRail,
+  submitAction,
 }: {
   title: string;
-  harnessVersion: number | null;
   modelId: string | null;
   startedAt: string | null;
   tokenUsage: SessionTokenUsage;
@@ -125,6 +119,8 @@ export function ChatSessionHeader({
   exitHref: string;
   railOpen: boolean;
   onOpenRail: () => void;
+  /** The Submit conversation action + its confirmation dialog, beside Session details. */
+  submitAction?: ReactNode;
 }) {
   const urgent = remainingSeconds <= 60 && status === "active";
   return (
@@ -136,7 +132,7 @@ export function ChatSessionHeader({
         </Link>
         <div className="session-title">
           <h1 className="name">{title}</h1>
-          <div className="sub">{subline(harnessVersion, modelId)}</div>
+          <div className="sub">{chatSubline(modelId)}</div>
         </div>
         <div className="session-meta">
           {preview ? (
@@ -148,13 +144,14 @@ export function ChatSessionHeader({
           </div>
           <SessionTokenRing usage={tokenUsage} />
           <div className="session-actions">
+            {submitAction}
             <button
               type="button"
               className="btn btn-secondary btn-sm session-brief-toggle"
               onClick={onOpenRail}
               aria-expanded={railOpen}
               aria-controls="case-file-rail"
-              aria-label="Open the Question brief, Materials and conversation"
+              aria-label="Open the Problem statement, Materials and conversation"
             >
               Brief
             </button>

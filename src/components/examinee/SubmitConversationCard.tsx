@@ -1,73 +1,53 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
-import { DownloadIcon, FileIcon } from "@/components/icons";
+import { FileIcon } from "@/components/icons";
 import { requestJson, type ClientHttpError } from "@/lib/client-http";
 import { composeConversationSubmission, type ComposableTurn } from "@/lib/engine/submission";
-import type { SessionArtifactState, SessionState, SessionStatus } from "@/lib/engine/types";
+import type { SessionArtifactState, SessionState } from "@/lib/engine/types";
 import { formatBytes } from "@/lib/format";
-import { finishBlocker, SUBMISSION_TURNS_MESSAGE } from "@/lib/submission-draft";
-import { PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
+import { finishBlocker } from "@/lib/submission-draft";
 
 interface Props {
   sessionId: number;
-  status: SessionStatus;
-  /** The Submission composed at finish; null while the Session is active. */
-  submission: { text: string; artifactIds: number[] } | null;
   /** The Active Path, root to leaf, from the Session read model. */
   activePath: ComposableTurn[];
   /** Every Artifact stored with the Session, from the Session read model. */
   artifacts: SessionArtifactState[];
-  preview?: boolean;
-  /** Carries the final Session (Attempt outcome) back to the transcript reducer. */
+  /** Carries the finished Session back to the runner, which redirects to the report. */
   onFinished: (session: SessionState) => void;
   /** A failed finish is an inline system message as well as a dialog error. */
   onFinishError?: (message: string | null) => void;
 }
 
-/** The rail's word + marker for a submitted (or abandoned) Conversation. */
-function submittedStateView(args: { status: SessionStatus; preview: boolean }): {
-  label: string;
-  className: string;
-} {
-  if (args.preview && args.status === "finished") {
-    return { label: PREVIEW_NOT_ATTEMPT_LABEL, className: statusMarkerClass("pending") };
-  }
-  const terminal = SESSION_STATUS_COPY[args.status] ?? SESSION_STATUS_COPY.abandoned;
-  return { label: terminal.label, className: statusMarkerClass(terminal.tone) };
-}
-
 /**
- * The Conversation confirm-and-submit card in the case-file rail (#143).
+ * The Conversation's top-bar **Submit conversation** action (#177).
  *
- * The examinee declares no Submission. While the Session is active the card is a
- * heading, one line of explanation and the **Submit for evaluation** action,
- * which opens the shared Dialog: a read-only excerpt of the final Agent reply,
- * the generated files that will be attached, and the statement that the last
- * reply and every Active-Path Turn will be assessed and the conversation becomes
- * read-only. Cancelling returns focus to the trigger; confirming finishes through
- * the same route the rest of the product uses.
+ * The action sits beside Session details and Exit and opens the unchanged shared
+ * Dialog: a read-only excerpt of the final Agent reply, the generated files that
+ * will be attached, and the statement that the last reply and every Active-Path
+ * Turn will be assessed and the conversation becomes read-only. It stays
+ * unavailable until a Turn exists, with the reason stated to assistive technology
+ * and on hover. Confirming finishes through the same route the rest of the product
+ * uses; the runner then navigates straight to the Session report, so there is no
+ * intermediate submitted screen.
  *
  * The preview shown in the dialog is built with the one shared composition the
  * engine uses at finish, so the examinee confirms exactly what will be stored.
- * A terminal Session renders the read-only record instead of the action.
  */
 export function SubmitConversationCard({
   sessionId,
-  status,
-  submission,
   activePath,
   artifacts,
-  preview = false,
   onFinished,
   onFinishError,
 }: Props) {
-  const active = status === "active";
   const [open, setOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const reasonId = useId();
 
   const blocker = finishBlocker(activePath.length > 0);
   // The dialog and the finish path call the same composition (#143).
@@ -123,77 +103,27 @@ export function SubmitConversationCard({
     }
   };
 
-  if (!active) {
-    const stateView = submittedStateView({ status, preview });
-    const finalReply = submission?.text ?? "";
-    const attachmentIds = submission?.artifactIds ?? [];
-    const attached = attachmentIds
-      .map((artifactId) => artifacts.find((artifact) => artifact.id === artifactId))
-      .filter((artifact): artifact is SessionArtifactState => artifact !== undefined);
-    return (
-      <section className="submission" aria-label="Conversation submitted">
-        <div className="submission-head">
-          <h2>Conversation submitted</h2>
-          <span className={stateView.className}>{stateView.label}</span>
-        </div>
-        <p className="lede">
-          {status === "abandoned"
-            ? "This Session was abandoned without a Turn, so no conversation was submitted."
-            : "This conversation is read-only. The final reply and the Active-Path Turns are its record."}
-        </p>
-        {finalReply.length > 0 ? (
-          <p className="submission-stored whitespace-pre-wrap">{finalReply}</p>
-        ) : null}
-        {attached.length > 0 ? (
-          <div className="submission-files">
-            {attached.map((artifact) => (
-              <div key={artifact.id} className="submission-file">
-                <FileIcon aria-hidden="true" />
-                <div className="submission-file-body">
-                  <span className="submission-file-name">{artifact.filename}</span>
-                  <span className="faint">
-                    {artifact.mimeType} · {formatBytes(artifact.sizeBytes)}
-                  </span>
-                </div>
-                {artifact.downloadUrl ? (
-                  <a
-                    className="icon-btn"
-                    href={artifact.downloadUrl}
-                    aria-label={`Download ${artifact.filename}`}
-                    title="Download"
-                  >
-                    <DownloadIcon aria-hidden="true" />
-                  </a>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
-    );
-  }
-
   return (
-    <section className="submission" aria-label="Submit conversation">
-      <div className="submission-head">
-        <h2>Submit conversation</h2>
-      </div>
-      <p className="lede">Prompt the agent until the reply is what you wanted, then submit the conversation.</p>
-      {blocker !== null ? <p className="submission-blocker">{SUBMISSION_TURNS_MESSAGE}</p> : null}
-      {open ? null : (
-        <div className="submission-actions">
-          <button
-            ref={triggerRef}
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={begin}
-            disabled={blocker !== null}
-            aria-haspopup="dialog"
-          >
-            Submit conversation
-          </button>
-        </div>
-      )}
+    <>
+      {/* Until a Turn exists the action is unavailable, and the reason is stated
+          visibly beside it (not only on hover) so the fresh Session is never left
+          with an inert primary button and no explanation (#177). */}
+      {blocker !== null ? (
+        <span id={reasonId} className="session-submit-reason">
+          {blocker}
+        </span>
+      ) : null}
+      <button
+        ref={triggerRef}
+        type="button"
+        className="btn btn-primary"
+        onClick={begin}
+        disabled={blocker !== null}
+        aria-haspopup="dialog"
+        aria-describedby={blocker !== null ? reasonId : undefined}
+      >
+        Submit conversation
+      </button>
 
       {open ? (
         <Dialog labelledBy="submit-conversation-title" onClose={cancel}>
@@ -258,6 +188,6 @@ export function SubmitConversationCard({
           </div>
         </Dialog>
       ) : null}
-    </section>
+    </>
   );
 }
