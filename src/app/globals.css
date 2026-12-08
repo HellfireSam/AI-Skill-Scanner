@@ -2022,6 +2022,46 @@
     }
   }
 
+  /* registers and the question log (#184) -------------------------------- */
+  /* Both Session register tables share one fixed 28 / 24 / 26 / 22 column grid
+     with centred headers and cells from the desktop breakpoint up; below it the
+     shared `.table-stack` pattern turns each row into labelled lines. */
+  @media (min-width: 1024px) {
+    table.data.register-table {
+      table-layout: fixed;
+    }
+    table.data.register-table col:nth-child(1) {
+      width: 28%;
+    }
+    table.data.register-table col:nth-child(2) {
+      width: 24%;
+    }
+    table.data.register-table col:nth-child(3) {
+      width: 26%;
+    }
+    table.data.register-table col:nth-child(4) {
+      width: 22%;
+    }
+    table.data.register-table th,
+    table.data.register-table td {
+      text-align: center;
+    }
+  }
+  /* The first register table sits directly under the page's orange rule, so its
+     plate draws no black opening rule; the Preview plate keeps its own (#184). */
+  .plate.register-flush {
+    border-top: 0;
+  }
+  /* The Question log's actions are three main right-aligned headers over three
+     right-aligned cells, not an "Actions" group. */
+  .question-log-table th.action-head {
+    width: 92px;
+  }
+  .question-log-table td.action-cell {
+    text-align: right;
+    white-space: nowrap;
+  }
+
   /* people / access ------------------------------------------------ */
   .access-band .band-inner {
     display: block;

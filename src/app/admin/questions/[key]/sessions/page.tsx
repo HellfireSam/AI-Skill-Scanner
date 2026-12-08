@@ -5,13 +5,26 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
-import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
-import { QUESTION_TYPE_LABELS } from "@/lib/types";
-import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
+import { PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
+import { previewRunOrdinals, registerOutcome, type RegisterOutcome } from "@/lib/question-log";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sessions" };
 
+/** One Outcome cell (#184): the score alone, or the plain, unmarked status word. */
+function OutcomeValue({ outcome }: { outcome: RegisterOutcome }) {
+  if (outcome.kind === "score") {
+    return <span className="num font-bold text-ink">{formatScore(outcome.score)}</span>;
+  }
+  return <span className="text-muted">{outcome.label}</span>;
+}
+
+/**
+ * The Session register (#184): Employee Attempts and Preview Sessions as two flat
+ * tables on one fixed column grid. The Preview table labels runs by their stable
+ * finish-order number. No status legend links or routes: the words speak for
+ * themselves.
+ */
 export default async function SessionRegisterPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const { organizationId } = await requireAdminIdentity();
@@ -23,9 +36,12 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);
-  const attempts = rows.filter((row) => row.origin === "examinee");
-  const previews = rows.filter((row) => row.origin === "preview");
   const correctCount = question.options.filter((option) => option.isCorrect).length;
+  // Number the Preview Runs over the Question's full terminal-Session list, then
+  // split the tables: numbering a subset would renumber it.
+  const registerRows = previewRunOrdinals(rows);
+  const attempts = registerRows.filter((row) => row.origin === "examinee");
+  const previewRuns = registerRows.filter((row) => row.origin === "preview");
 
   return (
     <div>
@@ -38,14 +54,14 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
       </nav>
 
       <PageHeader
-        title={`${question.title} · sessions`}
+        title={question.title}
         meta={
           <>
             <TypeMark type={question.type} multiSelect={correctCount > 1} />
             <StatusStamp status={readiness.status} reason={readiness.reason} />
             <Stamp tone="neutral">
-              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · {previews.length} Preview
-              {previews.length === 1 ? "" : "s"}
+              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · {previewRuns.length} Preview
+              {previewRuns.length === 1 ? "" : "s"}
             </Stamp>
             {question.archived ? <Stamp tone="pending">Archived</Stamp> : null}
           </>
@@ -62,61 +78,57 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
         }
       />
 
-      <section aria-label="Employee Attempts">
-        <div className="plate-focus">
+      {/* The page's orange rule is the only line above the first table (#184). */}
+      <section aria-label="Employee Attempts" className="mt-4">
+        <div className="plate register-flush">
           <div className="plate-head">
-            <SectionHeading
-              title="Employee Attempts"
-              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Session report for the active path and its scoring evidence."
-            />
-            <Stamp tone="neutral">{QUESTION_TYPE_LABELS[question.type]}</Stamp>
+            <h2 className="section-title">Employee Attempts</h2>
           </div>
           <div className="table-wrap">
-            <table className="data-table min-w-[760px]">
+            <table className="data register-table table-stack">
+              <colgroup>
+                <col />
+                <col />
+                <col />
+                <col />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Employee</th>
-                  <th className="hidden sm:table-cell">Outcome</th>
+                  <th>Outcome</th>
                   <th>Finished</th>
-                  <th className="text-right">Report</th>
+                  <th>Report</th>
                 </tr>
               </thead>
               <tbody>
                 {attempts.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-[12.5px] text-muted">
-                      No employee Attempts yet. An Attempt appears here when an employee finishes a Session.
+                    <td colSpan={4} className="text-muted" data-label="">
+                      No employee Attempts yet. An Attempt appears here when an employee finishes a Session
                     </td>
                   </tr>
                 ) : (
-                  attempts.map((row) => (
-                    <tr key={row.sessionId}>
-                      <td>
-                        <span className="font-medium text-ink">{row.employeeName ?? "Unknown employee"}</span>
-                      </td>
-                      <td className="hidden sm:table-cell">
-                        {row.attemptStatus === "unscored" ? (
-                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
-                            {ATTEMPT_STATUS_COPY.unscored.label}
-                          </span>
-                        ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
-                          <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                        ) : row.attemptStatus ? (
-                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY[row.attemptStatus].tone)}>
-                            {ATTEMPT_STATUS_COPY[row.attemptStatus].label}
-                          </span>
-                        ) : (
-                          <span className="text-[13px] text-faint">—</span>
-                        )}
-                      </td>
-                      <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
-                      <td className="text-right">
-                        <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                          Report
-                        </Link>
-                      </td>
-                    </tr>
-                  ))
+                  attempts.map((row) => {
+                    const outcome = registerOutcome(row);
+                    return (
+                      <tr key={row.sessionId}>
+                        <td data-label="Employee">
+                          <span className="row-title">{row.employeeName ?? "Unknown employee"}</span>
+                        </td>
+                        <td data-label="Outcome">
+                          <OutcomeValue outcome={outcome} />
+                        </td>
+                        <td data-label="Finished">
+                          <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
+                        </td>
+                        <td data-label="">
+                          <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                            Report
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -124,80 +136,61 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
         </div>
       </section>
 
-      <section aria-label="Preview Sessions" className="mt-12">
+      <section aria-label="Preview Sessions" className="mt-10">
         <div className="plate">
           <div className="plate-head">
-            <SectionHeading
-              title="Preview Sessions"
-              subtitle="Admin runs, never Attempts. An admin Preview Run is a real Session with its real harness and evidence; it is flagged here and never appears in Attempt counts or analytics."
-            />
-            <Stamp tone="pending">{PREVIEW_NOT_ATTEMPT_LABEL}</Stamp>
+            <h2 className="section-title">Preview Sessions</h2>
           </div>
           <div className="table-wrap">
-            <table className="data-table min-w-[760px]">
+            <table className="data register-table table-stack">
+              <colgroup>
+                <col />
+                <col />
+                <col />
+                <col />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>Origin</th>
-                  <th className="hidden sm:table-cell">Result</th>
-                  <th className="hidden lg:table-cell">Status</th>
+                  <th>Preview run</th>
+                  <th>Outcome</th>
                   <th>Finished</th>
-                  <th className="text-right">Report</th>
+                  <th>Report</th>
                 </tr>
               </thead>
               <tbody>
-                {previews.length === 0 ? (
+                {previewRuns.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-[12.5px] text-muted">
-                      No Preview Sessions stored. Open the Examinee View as an admin to create one; it is stored as
-                      evidence and never becomes an Attempt.
+                    <td colSpan={4} className="text-muted" data-label="">
+                      No Preview Sessions stored. Open the Examinee View as an admin to create one
                     </td>
                   </tr>
                 ) : (
-                  previews.map((row) => (
-                    <tr key={row.sessionId}>
-                      <td>
-                        <span className="font-medium text-ink">Preview</span>
-                      </td>
-                      <td className="hidden sm:table-cell">
-                        {row.resultScore !== null ? (
-                          <span className="inline-flex flex-wrap items-center gap-2">
-                            <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                            <span className="text-[13px] text-faint">preview score · not an Attempt</span>
+                  previewRuns.map((row) => {
+                    const outcome = registerOutcome(row);
+                    return (
+                      <tr key={row.sessionId}>
+                        <td data-label="Preview run">
+                          <span className="row-title">
+                            {row.previewOrdinal !== null ? `Preview ${row.previewOrdinal}` : "Preview"}
                           </span>
-                        ) : row.judgeStatus === "pending" ? (
-                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.scoring.tone)}>
-                            {ATTEMPT_STATUS_COPY.scoring.label}
-                          </span>
-                        ) : row.judgeStatus === "failed" ? (
-                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.failed.tone)}>
-                            {ATTEMPT_STATUS_COPY.failed.label}
-                          </span>
-                        ) : (
-                          <span className={statusMarkerClass(ATTEMPT_STATUS_COPY.unscored.tone)}>
-                            {ATTEMPT_STATUS_COPY.unscored.label}
-                          </span>
-                        )}
-                      </td>
-                      <td className="hidden lg:table-cell">
-                        <Stamp tone={SESSION_STATUS_COPY[row.status].tone}>{SESSION_STATUS_COPY[row.status].label}</Stamp>
-                      </td>
-                      <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
-                      <td className="text-right">
-                        <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                          Report
-                        </Link>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td data-label="Outcome">
+                          <OutcomeValue outcome={outcome} />
+                        </td>
+                        <td data-label="Finished">
+                          <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
+                        </td>
+                        <td data-label="">
+                          <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
+                            Report
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
-          </div>
-          <div className="plate-foot">
-            <p className="text-[12px] leading-relaxed text-muted">
-              {previews.length} Preview Session{previews.length === 1 ? "" : "s"} · visible to admins only; employees
-              cannot read a Preview Session and none reaches analytics.
-            </p>
           </div>
         </div>
       </section>

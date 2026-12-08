@@ -7,8 +7,9 @@ import {
 } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark } from "@/components/ui";
+import { EmptyState, FilterLink, PageHeader, StatusStamp } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
+import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { formatScore } from "@/lib/format";
 import {
   describeQuestionLogFilters,
@@ -16,12 +17,19 @@ import {
   parseQuestionLogFilters,
   questionLogFiltersWith,
   questionLogHref,
+  QUESTION_LOG_SEARCH_PLACEHOLDER,
   QUESTION_LOG_TYPE_FACETS,
   questionTypeFilterLabel,
 } from "@/lib/question-log";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The Question log (#184): one flat table with Question, Question type, Function,
+ * Status, Attempts, Avg score and three main action headers. The filters sit
+ * directly under the page rule — no summary band and no section heading — and the
+ * Question key stays out of the row while the search keeps matching it.
+ */
 export default async function QuestionLogPage({
   searchParams,
 }: {
@@ -55,13 +63,6 @@ export default async function QuestionLogPage({
       checkReadiness(question, latestValidations.get(question.id) ?? null),
     ]),
   );
-
-  const activeQuestions = questions.filter((question) => !question.archived);
-  const readyCount = activeQuestions.filter(
-    (question) => readinessByKey.get(question.key)?.status === "ready",
-  ).length;
-  const archivedCount = questions.filter((question) => question.archived).length;
-  const attemptCount = summaries.reduce((sum, summary) => sum + summary.attempts, 0);
   const activeFilters = describeQuestionLogFilters(filters, functionName);
 
   return (
@@ -75,28 +76,10 @@ export default async function QuestionLogPage({
         }
       />
 
-      <SummaryBand label="Question log summary" innerClassName="mt-10">
-        <SummaryCell label="Active questions">{activeQuestions.length}</SummaryCell>
-        <SummaryCell label="Ready, validation passed">
-          {readyCount}
-          <small>of {activeQuestions.length}</small>
-        </SummaryCell>
-        <SummaryCell label="Archived">{archivedCount}</SummaryCell>
-        <SummaryCell label="Questions shown">{summaries.length}</SummaryCell>
-      </SummaryBand>
-
-      <section className="section scroll-mt-24" id="register" aria-labelledby="register-title">
-        <div className="section-head">
-          <div>
-            <h2 id="register-title" className="section-title">
-              Questions by function
-            </h2>
-          </div>
-        </div>
-
-        <nav aria-label="Question log filters" className="pb-5">
+      <section className="scroll-mt-24 pt-7" id="register" aria-label="Question log">
+        <nav aria-label="Question log filters">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <span className="text-[13px] text-muted">Function</span>
+            <span className="helper">Function</span>
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <FilterLink
                 href={questionLogHref(questionLogFiltersWith(filters, { functionSlug: null }))}
@@ -116,7 +99,7 @@ export default async function QuestionLogPage({
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <span className="text-[13px] text-muted">Question Type</span>
+            <span className="helper">Question type</span>
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <FilterLink
                 href={questionLogHref(questionLogFiltersWith(filters, { type: null }))}
@@ -146,11 +129,11 @@ export default async function QuestionLogPage({
               </label>
               <input
                 id="question-log-keyword"
-                className="input mt-1 w-[260px] text-[13px]"
+                className="input mt-1 w-[260px]"
                 type="search"
                 name="q"
                 defaultValue={filters.keyword}
-                placeholder="Search title or question key"
+                placeholder={QUESTION_LOG_SEARCH_PLACEHOLDER}
                 maxLength={200}
               />
             </div>
@@ -164,33 +147,38 @@ export default async function QuestionLogPage({
             ) : null}
           </form>
           {filtered ? (
-            <p className="mt-3 text-[13px] text-muted">
+            <p className="mt-3 helper">
               Showing {summaries.length} question{summaries.length === 1 ? "" : "s"} filtered by{" "}
-              {activeFilters.join(" · ")}.
+              {activeFilters.join(" · ")}
             </p>
           ) : null}
         </nav>
 
         {summaries.length > 0 ? (
-          <div className="table-wrap">
-            <table className="data">
+          <div className="table-wrap mt-6">
+            <table className="data question-log-table">
               <thead>
                 <tr>
                   <th>Question</th>
+                  <th className="hidden w-[160px] lg:table-cell">Question type</th>
                   <th className="hidden lg:table-cell">Function</th>
-                  <th className="hidden w-[300px] lg:table-cell xl:w-[340px]">Readiness</th>
+                  <th className="hidden w-[260px] lg:table-cell">Status</th>
                   <th className="right hidden lg:table-cell">Attempts</th>
-                  <th className="right hidden lg:table-cell">Avg total</th>
-                  <th className="right hidden w-[220px] lg:table-cell">Actions</th>
+                  <th className="right hidden lg:table-cell">Avg score</th>
+                  <th className="action-head right hidden lg:table-cell">Config</th>
+                  <th className="action-head right hidden lg:table-cell">Report</th>
+                  <th className="action-head right hidden lg:table-cell">Preview</th>
                 </tr>
               </thead>
               <tbody>
                 {summaries.map((summary) => {
                   const readiness = readinessByKey.get(summary.key);
                   const ready = readiness?.status === "ready";
-                  const stateDetail = ready ? null : readiness?.reason;
+                  // Readiness reasons are authored in `lib/readiness.ts`; interface
+                  // copy drops the terminal full stop (#173), as the comp does.
+                  const stateDetail = ready ? null : readiness?.reason?.replace(/\.$/, "");
                   const rowActions = (
-                    <div className="flex flex-wrap items-baseline justify-start gap-x-4 gap-y-1 whitespace-nowrap lg:flex-nowrap lg:justify-end">
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 whitespace-nowrap">
                       <Link href={`/admin/questions/${summary.key}/config`} className="row-action">
                         Config
                       </Link>
@@ -213,44 +201,63 @@ export default async function QuestionLogPage({
                       <td>
                         <Link
                           href={`/admin/questions/${summary.key}/config`}
-                          className="font-bold text-ink transition-colors hover:text-measure"
+                          className="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]"
                         >
                           {summary.title}
                         </Link>
-                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <TypeMark type={summary.type} multiSelect={summary.correctCount > 1} />
-                          <span className="text-faint">·</span>
-                          <span className="max-w-[200px] truncate text-[13px] text-faint sm:max-w-[300px]">{summary.key}</span>
-                          {summary.archived ? (
-                            <span className={statusMarkerClass(ARCHIVED_STATE.tone)}>{ARCHIVED_STATE.label}</span>
-                          ) : null}
-                        </div>
+                        {summary.archived ? (
+                          <span className={`ml-2 ${statusMarkerClass(ARCHIVED_STATE.tone)}`}>
+                            {ARCHIVED_STATE.label}
+                          </span>
+                        ) : null}
                         <div className="mt-2 lg:hidden">
-                          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                            <span className="text-[13px] text-muted">{summary.functionName}</span>
+                          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper">
+                            <span>{QUESTION_TYPE_LABELS[summary.type]}</span>
+                            <span>{summary.functionName}</span>
                             <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                           </div>
                           {stateDetail ? (
-                            <p className="mt-1 max-w-[52ch] text-[13px] leading-snug text-muted">{stateDetail}</p>
+                            <p className="mt-1 max-w-[52ch] helper">{stateDetail}</p>
                           ) : null}
-                          <p className="mt-1 text-[13px] text-muted">
-                            {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)}
+                          <p className="mt-1 helper">
+                            {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)} avg score
                           </p>
                           <div className="mt-2">{rowActions}</div>
                         </div>
                       </td>
-                      <td className="hidden text-muted lg:table-cell">{summary.functionName}</td>
+                      <td className="hidden lg:table-cell">{QUESTION_TYPE_LABELS[summary.type]}</td>
+                      <td className="hidden lg:table-cell">{summary.functionName}</td>
                       <td className="hidden lg:table-cell">
                         <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                         {stateDetail ? (
-                          <p className="mt-1.5 max-w-[44ch] text-[13px] leading-snug text-muted">{stateDetail}</p>
+                          <p className="mt-1.5 max-w-[44ch] helper">{stateDetail}</p>
                         ) : null}
                       </td>
                       <td className="right num hidden lg:table-cell">{summary.attempts}</td>
                       <td className="right hidden lg:table-cell">
                         <span className="num font-bold text-ink">{formatScore(summary.avgTotal ?? null)}</span>
                       </td>
-                      <td className="right hidden lg:table-cell">{rowActions}</td>
+                      <td className="action-cell hidden lg:table-cell">
+                        <Link href={`/admin/questions/${summary.key}/config`} className="row-action">
+                          Config
+                        </Link>
+                      </td>
+                      <td className="action-cell hidden lg:table-cell">
+                        <Link href={`/admin/questions/${summary.key}/sessions`} className="row-action">
+                          Report
+                        </Link>
+                      </td>
+                      <td className="action-cell hidden lg:table-cell">
+                        {ready ? (
+                          <Link href={`/admin/questions/${summary.key}/examinee`} className="row-action">
+                            Preview
+                          </Link>
+                        ) : (
+                          <span className="row-action text-faint" title={readiness?.reason}>
+                            Preview
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -258,10 +265,10 @@ export default async function QuestionLogPage({
             </table>
           </div>
         ) : filtered ? (
-          <div>
+          <div className="mt-6">
             <EmptyState
               title="No questions match these filters"
-              body={`No Question in the current scope matches ${activeFilters.join(" · ")}. Clear the filters or loosen one facet to see the rest of the bank.`}
+              body={`No Question in the current scope matches ${activeFilters.join(" · ")}. Clear the filters or loosen one facet to see the rest of the bank`}
             />
             <div className="mt-4">
               <Link href="/admin/questions" className="btn btn-secondary">
@@ -270,21 +277,13 @@ export default async function QuestionLogPage({
             </div>
           </div>
         ) : (
-          <EmptyState
-            title="No questions in this function yet"
-            body="A question starts as Not Ready. Create one, then configure its harness, Test Cases and Reference Answer in the workbench."
-          />
-        )}
-
-        {summaries.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-muted">
-            <span>
-              {attemptCount} recorded attempts across the {summaries.length} question
-              {summaries.length === 1 ? "" : "s"} shown
-            </span>
-            <span>Preview runs are never recorded</span>
+          <div className="mt-6">
+            <EmptyState
+              title="No questions in this function yet"
+              body="A question starts as Not Ready. Create one, then configure its harness, Test Cases and Reference Answer in the workbench"
+            />
           </div>
-        ) : null}
+        )}
       </section>
     </div>
   );

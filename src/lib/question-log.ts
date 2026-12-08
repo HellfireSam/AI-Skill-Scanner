@@ -1,13 +1,18 @@
 /**
- * The Question log's filter contract (#105).
+ * The admin list surfaces' pure contract (#105, #184).
  *
- * The log composes three facets — Function scope, Question Type and a free-text
- * keyword over the Question title and key — and the URL query string is the source
- * of truth: every facet link and the search form rewrite it, a copied URL restores
- * the same view, and Back returns to the previous filter state. This module is the
- * one pure seam for parsing, composing and describing those filters; the page
- * resolves the data through `listQuestionSummaries(organizationId, filters)` so the
- * same semantics serve the page and any future list.
+ * The Question log composes three facets — Function scope, Question Type and a
+ * free-text keyword over the Question title and key — and the URL query string is
+ * the source of truth: every facet link and the search form rewrite it, a copied
+ * URL restores the same view, and Back returns to the previous filter state. This
+ * module is the one pure seam for parsing, composing and describing those filters;
+ * the page resolves the data through `listQuestionSummaries(organizationId, filters)`
+ * so the same semantics serve the page and any future list.
+ *
+ * The same list surfaces need two display rules that must not drift: the Session
+ * register's Outcome cell (a score alone, or a plain status word) and its stable
+ * Preview Run numbers. Both live here as pure functions so the page stays markup
+ * and the rules are testable without a database.
  *
  * Invalid parameter values never throw: an unknown Function slug, an unknown Type
  * token and an empty keyword each degrade to "no constraint" for that facet, so a
@@ -15,6 +20,8 @@
  */
 
 import { QUESTION_TYPE_LABELS, type QuestionType } from "./types";
+import type { AttemptStatus, JudgeStatus, SessionOrigin } from "./engine/types";
+import { ATTEMPT_STATUS_COPY } from "./vocabulary";
 
 export interface QuestionLogFilters {
   /** The resolved Function slug, or null for every Function. */
@@ -125,4 +132,75 @@ export function questionTypeFilterLabel(type: QuestionType): string {
 export function questionLogKeywordPattern(keyword: string): string {
   const escaped = keyword.trim().replace(/[\\%_]/g, (character) => `\\${character}`);
   return `%${escaped}%`;
+}
+
+/**
+ * The search box's placeholder (#184). The Question key leaves the row, so the copy
+ * names the title; the data layer still matches the key internally — a deliberate
+ * choice recorded by `scripts/test-question-log.ts`.
+ */
+export const QUESTION_LOG_SEARCH_PLACEHOLDER = "Search question title";
+
+/**
+ * The Session register's Outcome cell (#184): a scored row shows the score alone,
+ * and an unscored row states a plain, unmarked status word. A Preview Session has
+ * no Attempt, so its status comes from the Session's judging state instead.
+ */
+export type RegisterOutcome = { kind: "score"; score: number } | { kind: "status"; label: string };
+
+export interface RegisterOutcomeRow {
+  /** The Attempt's Weighted Total, or a scored Preview's result total. */
+  resultScore: number | null;
+  /** The Attempt's status; null on a Preview Session, which never has an Attempt. */
+  attemptStatus: AttemptStatus | null;
+  /** The Session's judging state; the only status a Preview Session carries. */
+  judgeStatus: JudgeStatus | null;
+}
+
+/**
+ * A row shows its number only when that number is the row's outcome: a scored
+ * Attempt, or a settled Preview judging. A still-awaiting or failed row states its
+ * status word even if a stale total somehow sits beside it, so the register never
+ * presents a score the outcome has not earned.
+ */
+function isScoredRow(row: RegisterOutcomeRow): boolean {
+  if (row.attemptStatus !== null) return row.attemptStatus === "scored";
+  return row.judgeStatus !== "pending" && row.judgeStatus !== "failed";
+}
+
+export function registerOutcome(row: RegisterOutcomeRow): RegisterOutcome {
+  if (row.resultScore !== null && isScoredRow(row)) {
+    return { kind: "score", score: row.resultScore };
+  }
+  if (row.attemptStatus !== null) {
+    return { kind: "status", label: ATTEMPT_STATUS_COPY[row.attemptStatus].label };
+  }
+  if (row.judgeStatus === "pending") {
+    return { kind: "status", label: ATTEMPT_STATUS_COPY.scoring.label };
+  }
+  if (row.judgeStatus === "failed") {
+    return { kind: "status", label: ATTEMPT_STATUS_COPY.failed.label };
+  }
+  return { kind: "status", label: ATTEMPT_STATUS_COPY.unscored.label };
+}
+
+/** A register row with a Preview Run's finish-order number (null on an Attempt). */
+export type WithPreviewOrdinal<T> = T & { previewOrdinal: number | null };
+
+/**
+ * Numbers the register's Preview Runs by their position in finish order, newest
+ * first: Preview 1 is the newest finished Preview Session. The number is stable for
+ * a given input list, so the register passes the Question's full terminal-Session
+ * list (the repository lists it newest first) and filters afterwards; passing a
+ * subset would renumber it from that subset, which is why the caller owns the full
+ * list.
+ */
+export function previewRunOrdinals<T extends { origin: SessionOrigin }>(
+  rows: readonly T[],
+): Array<WithPreviewOrdinal<T>> {
+  let previews = 0;
+  return rows.map((row) => ({
+    ...row,
+    previewOrdinal: row.origin === "preview" ? ++previews : null,
+  }));
 }
