@@ -146,7 +146,7 @@ export function ValidatePanel({
   const referenceScore = referenceScoreOfValidation(validation);
 
   return (
-    <section className="plate-focus scroll-mt-20" id="validation">
+    <section className="plate-focus plate-focus-flush scroll-mt-20" id="validation">
       <div className="plate-head">
         <SectionHeading title="Validation" />
         <StatusStamp status={servedStatus} reason={servedReason} />

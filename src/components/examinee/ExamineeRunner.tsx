@@ -397,7 +397,7 @@ export function ExamineeRunner({
             {question.desiredAnswer ? (
               <details className="border border-rule bg-paper">
                 <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
-                  Worked example (desired answer)
+                  Expected output
                 </summary>
                 <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
                   {question.desiredAnswer}

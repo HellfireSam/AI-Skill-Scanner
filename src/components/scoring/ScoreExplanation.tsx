@@ -187,7 +187,7 @@ export function ScoreSummary({
       {judge && !omitJudgeFooter ? (
         <div className="plate-foot">
           <p className="text-[12px] leading-relaxed text-faint">
-            Judged by {judge.modelId} · protocol v{judge.protocolVersion} · {judge.passes} pass
+            Judged by {judge.modelId} · {judge.passes} pass
             {judge.passes === 1 ? "" : "es"}
             {typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : ""}. The score is the stored
             result under the pinned instrument; calibration is pending, so read it as measurement with evidence,

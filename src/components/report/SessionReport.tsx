@@ -5,7 +5,8 @@
  * The report is linked from the admin Session register and from an employee's own
  * Attempt history, which share this one read-only route. It never offers an action and never prints
  * a score for an unscored Conversation Attempt: it prints what the engine froze —
- * provenance, the active transcript with per-Turn tokens/latency/model and
+ * the Session's operational facts, the active transcript with per-Turn
+ * tokens/latency/model and
  * Artifacts, and the confirmed final response — or, for a scored Question Type,
  * the stored EvaluationResult with dimension and field evidence. Guardrail
  * warnings, blocks and refused prompts are read inline in the Transcript where
@@ -56,18 +57,18 @@ function shortHash(hash: string): string {
 }
 
 /**
- * Provenance and frozen configuration. It is its own section because an audit
- * read is deliberately a different task from reading the result: the Session
- * details stay one click away and never push the record down the page.
+ * The Session's operational facts: who took it, what it asked, when it ran, the
+ * model that answered and the Attempt behind it. It is its own section because an
+ * audit read is deliberately a different task from reading the result: the
+ * Session details stay one click away and never push the record down the page.
  */
-function ProvenanceSection({ report }: { report: SessionReportModel }) {
+function SessionDetailsSection({ report }: { report: SessionReportModel }) {
   const attempt = report.attempt;
   const scoredTotal = report.result ? displayWeightedTotal(report.result) : (attempt?.weightedTotal ?? null);
   return (
     <section className="plate" aria-label="Session details">
       <div className="plate-head">
         <SectionHeading title="Session details" />
-        <span className="text-[13px] text-muted">Session #{report.sessionId}</span>
       </div>
       <div className="plate-body">
         <dl className="kv">
@@ -91,106 +92,12 @@ function ProvenanceSection({ report }: { report: SessionReportModel }) {
             </dd>
           </div>
           <div className="kv-row">
-            <dt className="kv-key">Session</dt>
-            <dd className="kv-val text-[12px]">#{report.sessionId}</dd>
-          </div>
-          <div className="kv-row">
             <dt className="kv-key">Started</dt>
             <dd className="kv-val num">{formatUtcTimestamp(report.startedAt, { seconds: true })}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Finished</dt>
             <dd className="kv-val num">{formatUtcTimestamp(report.endedAt, { seconds: true })}</dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Configuration</dt>
-            <dd className="kv-val text-[12px]">
-              {report.configurationVersion === null ? "— (unversioned)" : `v${report.configurationVersion}`}
-              {report.harnessHash ? (
-                <span className="ml-2 text-[13px] text-faint" title={report.harnessHash}>
-                  harness {shortHash(report.harnessHash)}
-                </span>
-              ) : null}
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Harness Profile</dt>
-            <dd className="kv-val text-[12px]">
-              {report.harnessVersion === null ? "— (no model harness)" : `v${report.harnessVersion}`}
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Live Test Case</dt>
-            <dd className="kv-val text-[12px]">{report.liveTestCaseId ?? "—"}</dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Effective prompt</dt>
-            <dd className="kv-val">
-              {report.effectivePrompt ? (
-                <details>
-                  <summary className="cursor-pointer text-[11.5px] text-muted">
-                    {report.effectivePrompt.length > 72
-                      ? `${report.effectivePrompt.slice(0, 72)}…`
-                      : report.effectivePrompt}
-                  </summary>
-                  <pre className="mono-block mt-1.5 max-h-[160px] scroll-thin whitespace-pre-wrap">
-                    {report.effectivePrompt}
-                  </pre>
-                </details>
-              ) : (
-                "— (the examinee's prompt is the system role)"
-              )}
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Config hash</dt>
-            <dd className="kv-val">
-              <span className="text-[13px]" title={report.configHash}>
-                {shortHash(report.configHash)}
-              </span>
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Material hash</dt>
-            <dd className="kv-val">
-              <span className="text-[13px]" title={report.materialHash ?? undefined}>
-                {report.materialHash ? shortHash(report.materialHash) : "—"}
-              </span>
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt className="kv-key">Materials seen</dt>
-            <dd className="kv-val">
-              {report.materials.length === 0 ? (
-                "— (no Material Items)"
-              ) : (
-                <ul className="space-y-1">
-                  {report.materials.map((item) => {
-                    const asset =
-                      item.assetId !== undefined
-                        ? report.materialAssets.find((candidate) => candidate.id === item.assetId)
-                        : undefined;
-                    return (
-                      <li key={item.id} className="text-[11.5px] leading-snug text-graphite">
-                        <span className="text-[13px] text-ink">{item.title}</span>{" "}
-                        <span className="text-faint">
-                          ({item.kind === "text" ? "text" : `file${asset ? `: ${asset.filename}` : ""}`})
-                        </span>{" "}
-                        <span className="text-[10.5px] text-faint">
-                          {[
-                            item.disclosure.shownToExaminee ? "shown" : null,
-                            item.disclosure.downloadable ? "downloadable" : null,
-                            item.disclosure.inAgentContext ? "in agent context" : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </dd>
           </div>
           {report.deliveredImages.length > 0 ? (
             <div className="kv-row">
@@ -254,7 +161,7 @@ function ProvenanceSection({ report }: { report: SessionReportModel }) {
             <dd className="kv-val">
               {attempt ? (
                 <span className="text-[12px]">
-                  #{attempt.id} · {ATTEMPT_STATUS_COPY[attempt.status].label}
+                  {ATTEMPT_STATUS_COPY[attempt.status].label}
                   {scoredTotal !== null ? ` · ${formatScore(scoredTotal)} / 100` : ""}
                 </span>
               ) : report.preview ? (
@@ -868,7 +775,7 @@ export function SessionReport({
   sections.push({
     id: "session",
     label: "Session details",
-    content: <ProvenanceSection report={report} />,
+    content: <SessionDetailsSection report={report} />,
   });
 
   return <ReportSections sections={sections} />;

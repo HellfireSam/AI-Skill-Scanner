@@ -66,7 +66,7 @@ export function ChatRail({
         {desiredAnswer ? (
           <details className="rail-disclosure">
             <summary className="disclosure">
-              Desired answer — worked example
+              Expected output
               <ChevronDownIcon aria-hidden="true" />
             </summary>
             <div className="disclosure-body whitespace-pre-wrap">{desiredAnswer}</div>

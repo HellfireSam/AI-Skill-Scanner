@@ -122,6 +122,35 @@ export function templateVariableSnippet(name: string): string {
   return `{{${name}}}`;
 }
 
+/** What a chip's preview says when its identifier would insert no text (#159). */
+export const TEMPLATE_VARIABLE_NOTHING_TO_INSERT =
+  "Nothing would be inserted: this identifier resolves to blank text.";
+
+export interface TemplateVariablePreview {
+  /** The exact text the identifier inserts now, or the nothing-to-insert sentence. */
+  content: string;
+  /** Whether `content` is the nothing-to-insert sentence rather than inserted text. */
+  empty: boolean;
+}
+
+/**
+ * What one identifier chip's hover/focus preview shows (#159). The values are the
+ * workbench's `conversationTemplateValues`, so this is exactly the content the
+ * runtime would substitute — or the nothing-to-insert sentence when the value is
+ * missing or blank, so the pop-up never renders an empty panel. Pure, so the
+ * decision is testable without a browser.
+ */
+export function templateVariablePreview(
+  values: Readonly<Record<string, string>>,
+  name: string,
+): TemplateVariablePreview {
+  const value = values[name];
+  if (value === undefined || value.trim() === "") {
+    return { content: TEMPLATE_VARIABLE_NOTHING_TO_INSERT, empty: true };
+  }
+  return { content: value, empty: false };
+}
+
 export interface TemplateInsertion {
   /** The template with the snippet inserted or appended. */
   text: string;

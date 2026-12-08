@@ -1096,6 +1096,12 @@
     background: var(--white);
     padding-top: 18px;
   }
+  /* The Validation panel opens the workbench's right-hand column, so its black
+     rule would draw over a column with no panel above it (#158). This modifier
+     is applied only there; every other plate keeps its opening rule. */
+  .plate-focus.plate-focus-flush {
+    border-top: 0;
+  }
   .plate-head,
   .plate-focus > .plate-head {
     display: flex;

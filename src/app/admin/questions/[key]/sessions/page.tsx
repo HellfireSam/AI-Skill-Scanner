@@ -67,7 +67,7 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
           <div className="plate-head">
             <SectionHeading
               title="Employee Attempts"
-              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Session report for the active path, scoring evidence and provenance."
+              subtitle="Stored, scored, scoring or not assessed. One row per finished examinee Session; open the Session report for the active path and its scoring evidence."
             />
             <Stamp tone="neutral">{QUESTION_TYPE_LABELS[question.type]}</Stamp>
           </div>
@@ -77,7 +77,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                 <tr>
                   <th>Employee</th>
                   <th className="hidden sm:table-cell">Outcome</th>
-                  <th className="hidden w-[120px] lg:table-cell">Attempt</th>
                   <th>Finished</th>
                   <th className="text-right">Report</th>
                 </tr>
@@ -85,7 +84,7 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
               <tbody>
                 {attempts.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-[12.5px] text-muted">
+                    <td colSpan={4} className="text-[12.5px] text-muted">
                       No employee Attempts yet. An Attempt appears here when an employee finishes a Session.
                     </td>
                   </tr>
@@ -94,7 +93,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                     <tr key={row.sessionId}>
                       <td>
                         <span className="font-medium text-ink">{row.employeeName ?? "Unknown employee"}</span>
-                        <span className="mt-1 block text-[13px] text-faint">Session #{row.sessionId}</span>
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.attemptStatus === "unscored" ? (
@@ -113,9 +111,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                           <span className="text-[13px] text-faint">—</span>
                         )}
                       </td>
-                      <td className="hidden text-[13px] text-muted lg:table-cell">
-                        {row.attemptId !== null ? `#${row.attemptId}` : "—"}
-                      </td>
                       <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                       <td className="text-right">
                         <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
@@ -127,13 +122,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                 )}
               </tbody>
             </table>
-          </div>
-          <div className="plate-foot">
-            <p className="text-[12px] leading-relaxed text-muted">
-              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · An instrumented Conversation Attempt is scored
-              behind the not-calibrated label; a Conversation with no instrument stays not assessed and never carries a
-              score. Employees can open their own report read-only.
-            </p>
           </div>
         </div>
       </section>
@@ -171,7 +159,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                     <tr key={row.sessionId}>
                       <td>
                         <span className="font-medium text-ink">Preview</span>
-                        <span className="mt-1 block text-[13px] text-faint">Session #{row.sessionId}</span>
                       </td>
                       <td className="hidden sm:table-cell">
                         {row.resultScore !== null ? (

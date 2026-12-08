@@ -96,7 +96,7 @@ The admin-authored ordered sequence of examinee Turn inputs for a Conversation Q
 _Avoid_: golden conversation, test script
 
 **Expected Output**:
-The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed. The legacy code name `desiredAnswer` refers to this value; the examinee's brief rail still presents it as "Desired answer — worked example".
+The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed. The legacy code name `desiredAnswer` refers to this value; the examinee's brief rail presents it as **Expected output**.
 _Avoid_: desired answer
 
 **Rubric Field**:
@@ -154,7 +154,7 @@ An admin's Session of a Question through the Examinee View. It is flagged as a p
 _Avoid_: test run, admin attempt
 
 **Session report**:
-The read-only record of a stored Attempt or Preview Session: its provenance (Harness Profile version, config and material hashes, provider model), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
+The read-only record of a stored Attempt or Preview Session: its operational facts (who took it, the model that answered, the Attempt status/score, the **Goal token usage** the Session pinned and start/finish), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: evidence plate (the retired name), results page, report card, transcript viewer
 
 **Session register**:
@@ -378,7 +378,7 @@ The Examinee View of a Conversation in focus mode: a session header carrying the
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report the frozen configuration version, hashes, provider model, attempt identity/policy and start/finish, the **Goal token usage** the Session pinned (the Token Efficiency target), and the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report the provider model, the **Goal token usage** the Session pinned (the Token Efficiency target), the Attempt status/score and policy, and start/finish, with the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:

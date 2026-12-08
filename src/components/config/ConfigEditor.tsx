@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   defaultPromptFields,
@@ -43,6 +43,7 @@ import {
   deriveTemplateVariables,
   insertTemplateVariable,
   renderConversationSystemPrompt,
+  templateVariablePreview,
   templateVariableSnippet,
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
@@ -180,10 +181,14 @@ export function ConfigEditor({
   const [activeTab, setActiveTab] = useState<WorkbenchTab>(initialTab);
   const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
   const [temperature, setTemperature] = useState(String(configuration?.harness.model.temperature ?? 0));
-  const [topP, setTopP] = useState(
-    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP),
-  );
-  const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
+  // These two stored sampling values are engine behaviour this tab no longer
+  // authors (#158): both are read from the stored configuration and written back
+  // unchanged on Save, so a Question that already stores them round-trips. (topP
+  // is only part of the stored Conversation model shape, so it is written back
+  // for Conversation Questions only.)
+  const topP =
+    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP);
+  const reasoningEffort = configuration?.harness.model.reasoningEffort ?? "";
   const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
   const systemPromptRef = useRef<HTMLTextAreaElement>(null);
   // The last known caret/selection. Chip buttons keep the textarea focused (their
@@ -211,7 +216,6 @@ export function ConfigEditor({
     setGoalTouched(false);
     setMessage(null);
   };
-  const [showAdvanced, setShowAdvanced] = useState(false);
   // Archive / delete is a destructive flow, so it opens in the shared modal
   // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is
   // kept so focus can return to it when the dialog closes.
@@ -236,6 +240,35 @@ export function ConfigEditor({
   const systemPromptError = conversationTemplateError(systemPromptContract);
   const previewTemplateValues = conversationTemplateValues(statement, materialItems, materialAssets);
   const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, previewTemplateValues);
+  // The one chip whose hover/focus preview is open (#159), the side it opens on
+  // so a chip near the right edge never pushes the page sideways, and the id its
+  // chip points at while the preview is up. Escape closes it from anywhere.
+  const [previewChip, setPreviewChip] = useState<string | null>(null);
+  const [previewAlign, setPreviewAlign] = useState<"left" | "right">("left");
+  const chipPreviewId = useId();
+  const chipWrappers = useRef<Record<string, HTMLSpanElement | null>>({});
+  const openChipPreview = (name: string) => {
+    const wrapper = chipWrappers.current[name];
+    if (wrapper !== null && wrapper !== undefined) {
+      setPreviewAlign(wrapper.getBoundingClientRect().left > window.innerWidth / 2 ? "right" : "left");
+    }
+    setPreviewChip(name);
+  };
+  useEffect(() => {
+    if (previewChip === null) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const wrapper = chipWrappers.current[previewChip];
+      // A keyboard reader may have moved focus into the scrollable preview;
+      // return it to the chip that opened it before unmounting the panel.
+      if (wrapper?.contains(document.activeElement)) {
+        wrapper.querySelector("button")?.focus();
+      }
+      setPreviewChip(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [previewChip]);
   const rememberSystemPromptSelection = () => {
     const textarea = systemPromptRef.current;
     if (!textarea) return;
@@ -399,6 +432,8 @@ export function ConfigEditor({
       id: modelId,
       temperature: Number(temperature) || 0,
     };
+    // Stored sampling values the Agent tab no longer authors (#158): written back
+    // exactly as stored, so they round-trip unchanged instead of being dropped.
     if (type === "conversation" && topP.trim() !== "") model.topP = Number(topP);
     if (reasoningEffort.trim() !== "") model.reasoningEffort = reasoningEffort.trim();
     return {
@@ -1137,52 +1172,6 @@ export function ConfigEditor({
                 />
               </div>
 
-              <div className="sm:col-span-2 border-t border-rule pt-4">
-                <button
-                  type="button"
-                  className="disclosure flex w-full cursor-pointer items-center justify-between text-left"
-                  onClick={() => setShowAdvanced((current) => !current)}
-                  aria-expanded={showAdvanced}
-                >
-                  <span className="text-[12.5px] font-medium text-graphite">Advanced sampling</span>
-                  <span className="text-[13px] text-faint">
-                    {showAdvanced ? "hide" : "top-p and reasoning effort"}
-                  </span>
-                </button>
-                {showAdvanced ? (
-                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="label" htmlFor="agent-top-p">
-                        Top-p
-                      </label>
-                      <input
-                        id="agent-top-p"
-                        type="number"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        className="input"
-                        placeholder="provider default"
-                        value={topP}
-                        onChange={(event) => setTopP(event.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label className="label" htmlFor="agent-reasoning">
-                        Reasoning effort
-                      </label>
-                      <input
-                        id="agent-reasoning"
-                        className="input text-[12px]"
-                        placeholder="low"
-                        value={reasoningEffort}
-                        onChange={(event) => setReasoningEffort(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
               {type === "conversation" ? (
                 <div className="sm:col-span-2 border-t border-rule pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1195,20 +1184,89 @@ export function ConfigEditor({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="text-[13px] text-faint">insert</span>
-                    {templateChips.map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="btn btn-secondary btn-sm text-[13px]"
-                        // Keep focus (and therefore the caret) in the textarea when
-                        // the chip is clicked (#109).
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => insertTemplateVariableAtCaret(name)}
-                        title={`Insert ${templateVariableSnippet(name)} at the cursor`}
-                      >
-                        {templateVariableSnippet(name)}
-                      </button>
-                    ))}
+                    {templateChips.map((name) => {
+                      const preview = templateVariablePreview(previewTemplateValues, name);
+                      const open = previewChip === name;
+                      const wrapperContainsFocus = (child: EventTarget | null): boolean => {
+                        const wrapper = chipWrappers.current[name];
+                        return wrapper !== null && wrapper !== undefined && child instanceof Node && wrapper.contains(child);
+                      };
+                      return (
+                        <span
+                          key={name}
+                          ref={(element) => {
+                            chipWrappers.current[name] = element;
+                          }}
+                          className="relative inline-flex"
+                          // Hover/focus opens the preview; the pop-up is a child of
+                          // this wrapper, so crossing into it keeps the preview open
+                          // and a long value can be scrolled (#159).
+                          onMouseEnter={() => openChipPreview(name)}
+                          onMouseLeave={() => {
+                            if (wrapperContainsFocus(document.activeElement)) return;
+                            setPreviewChip(null);
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm text-[13px]"
+                            // Keep focus (and therefore the caret) in the textarea when
+                            // the chip is clicked (#109).
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => insertTemplateVariableAtCaret(name)}
+                            onFocus={() => openChipPreview(name)}
+                            onBlur={(event) => {
+                              if (wrapperContainsFocus(event.relatedTarget)) return;
+                              setPreviewChip(null);
+                            }}
+                            aria-describedby={open ? chipPreviewId : undefined}
+                          >
+                            {templateVariableSnippet(name)}
+                          </button>
+                          {open ? (
+                            <div
+                              className={`absolute top-full z-30 w-[min(520px,calc(100vw-3rem))] pt-1.5 ${
+                                previewAlign === "right" ? "right-0" : "left-0"
+                              }`}
+                            >
+                              <div
+                                id={chipPreviewId}
+                                role="group"
+                                aria-label={`Preview of ${templateVariableSnippet(name)}`}
+                                onBlur={(event) => {
+                                  if (wrapperContainsFocus(event.relatedTarget)) return;
+                                  setPreviewChip(null);
+                                }}
+                                className="border border-rule bg-paper p-2 text-left"
+                              >
+                                <p className="text-[11px] font-medium text-graphite">
+                                  {templateVariableSnippet(name)}
+                                </p>
+                                {preview.empty ? (
+                                  <p
+                                    tabIndex={0}
+                                    aria-label={`Content inserted by ${templateVariableSnippet(name)}`}
+                                    className="mt-1 text-[11.5px] leading-relaxed text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                  >
+                                    {preview.content}
+                                  </p>
+                                ) : (
+                                  <div
+                                    tabIndex={0}
+                                    aria-label={`Content inserted by ${templateVariableSnippet(name)}`}
+                                    className="scroll-thin mt-1 max-h-64 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                  >
+                                    <pre className="mono-block whitespace-pre-wrap break-words text-[11.5px]">
+                                      {preview.content}
+                                    </pre>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : null}
+                        </span>
+                      );
+                    })}
                   </div>
                   {materialIdentifiers.length === 0 ? (
                     <p className="hint mt-1.5">

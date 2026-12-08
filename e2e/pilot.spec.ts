@@ -137,6 +137,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("This is the real assessment experience")).toHaveCount(0);
       await expect(admin.getByText("The Standard harness is fixed for this Question")).toHaveCount(0);
       await expect(admin.getByText(/Conversation · Standard harness v/)).toBeVisible();
+      // #162: the brief rail names the authored reference answer Expected output,
+      // matching the Config View and New Question form.
+      await expect(admin.getByText("Expected output", { exact: true })).toHaveCount(1);
+      await expect(admin.getByText(/Desired answer/)).toHaveCount(0);
       // #140: the composer speaks the examinee's language. The seeded Conversation
       // has no Turn-file capability, so the file-less placeholder renders, and the
       // composer's accessible name is the plain word Message.
@@ -265,6 +269,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         ),
         saveButton.click(),
       ]);
+      // #158: sampling values are engine-stored, not authored here, so an ordinary
+      // Save must carry the stored values through unchanged (the seeded Question
+      // stores reasoning effort "low").
+      const workbenchResponse = await admin.request.get(
+        `/api/admin/questions/${CONVERSATION_KEY}/configuration`,
+      );
+      expect(workbenchResponse.ok()).toBe(true);
+      const workbench = (await workbenchResponse.json()) as {
+        question?: { configuration?: { harness?: { model?: { reasoningEffort?: string } } } };
+      };
+      expect(workbench.question?.configuration?.harness?.model?.reasoningEffort).toBe("low");
       // Read the persisted value back on a fresh navigation (cache-busted so a
       // dev-server RSC snapshot cannot mask the stored result).
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config?probe=${Date.now()}`);
@@ -358,6 +373,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(
         admin.locator("#validation").getByRole("button", { name: "Run validation" }),
       ).toBeVisible();
+      // #158: the Validation rail opens the right-hand column, so it carries no
+      // rule above it (the modifier is applied to this panel only).
+      await expect(admin.locator("#validation")).toHaveCSS("border-top-width", "0px");
       await admin.getByRole("button", { name: "Save & validate" }).first().click();
       // The stale certificate is still on screen with "Validation passed", so wait
       // for the derivation to flip back to Ready for the *new* config hash. That
@@ -400,6 +418,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
       await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
       await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
+      // #162: the reader does not need the judge protocol version.
+      await expect(replayDialog.getByText(/protocol v/)).toHaveCount(0);
       // The stored replay interleaves each examinee Turn with the Agent reply; the
       // final Agent reply is the judged deliverable (#145), so there is no declared
       // submission entry. Read in the Transcript section only.
@@ -480,6 +500,33 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // disclosure, no separate Session limits section and no stale "Tool steps
       // (reserved)" row.
       await admin.getByRole("tab", { name: "Agent" }).click();
+      // #158: sampling values are engine-stored, not authored here any more.
+      await expect(admin.getByText("Advanced sampling")).toHaveCount(0);
+      await expect(admin.locator("#agent-top-p")).toHaveCount(0);
+      await expect(admin.locator("#agent-reasoning")).toHaveCount(0);
+      // #159: an identifier chip previews, on hover and on keyboard focus, the
+      // exact content it would insert — and clicking still inserts it.
+      const systemPrompt = admin.locator("#agent-system-prompt");
+      const contextChip = admin.getByRole("button", { name: "{{questionContext}}", exact: true });
+      await contextChip.hover();
+      const chipPreview = admin.getByRole("group", { name: "Preview of {{questionContext}}" });
+      await expect(chipPreview).toBeVisible();
+      // It previews the actual inserted content, not just the identifier name.
+      await expect(chipPreview).toContainText("Use the account notes the agent receives");
+      const previewBody = chipPreview.getByLabel("Content inserted by {{questionContext}}");
+      await expect(previewBody).toHaveCSS("overflow-y", "auto");
+      await admin.keyboard.press("Escape");
+      await expect(chipPreview).toBeHidden();
+      // A keyboard reader can move focus into the scrollable body and back out.
+      await contextChip.focus();
+      await expect(chipPreview).toBeVisible();
+      await previewBody.focus();
+      await expect(previewBody).toBeFocused();
+      await admin.keyboard.press("Escape");
+      await expect(chipPreview).toBeHidden();
+      await expect(contextChip).toBeFocused();
+      await contextChip.click();
+      await expect(systemPrompt).toHaveValue(/\{\{questionContext\}\}$/);
       const limitsSection = admin.locator("#limits");
       await expect(limitsSection.getByRole("heading", { name: "Limits", exact: true })).toBeVisible();
       await expect(admin.locator("#session-limits")).toHaveCount(0);
@@ -812,10 +859,15 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await test.step("admin opens the stored Attempt's Session report", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
       // #117: the Session register and the report speak for themselves — the
-      // method subtitles are gone, while the audit provenance rows survive.
+      // method subtitles are gone, while the operational facts survive.
       await expect(admin.getByText(/Every stored Attempt is an immutable record/)).toHaveCount(0);
+      // #160: the register prints no internal ids and no explainer footer; the
+      // just-finished Attempt is the newest employee row.
+      await expect(admin.getByRole("columnheader", { name: "Attempt", exact: true })).toHaveCount(0);
+      await expect(admin.getByText(/Session #\d+/)).toHaveCount(0);
+      await expect(admin.getByText(/An instrumented Conversation Attempt is scored/)).toHaveCount(0);
       const attemptRow = admin
-        .getByRole("row", { name: new RegExp(`Session #${employeeSessionId}\\b`) })
+        .getByRole("row", { name: new RegExp(EMPLOYEE_NAME) })
         .first();
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Report" }).click();
@@ -839,15 +891,23 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // The Deliverable subtitle is retired; the section title carries the meaning.
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText("The Submission stored at finish")).toHaveCount(0);
-      // Provenance and frozen configuration live in the Session details section;
-      // the page header owns Session state and the Preview disclosure.
+      // #161: Session details holds only the operational facts — the page header
+      // owns Session state and the Preview disclosure.
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
-      // #117: the panel's provenance-policy subtitle is gone; the audit rows stay.
-      await expect(
-        admin.getByText("The frozen configuration, harness and model identity behind the evidence."),
-      ).toHaveCount(0);
-      await expect(admin.getByText("Harness Profile", { exact: true })).toBeVisible();
+      await expect(admin.getByText("Provider model", { exact: true })).toBeVisible();
+      for (const removed of [
+        "Configuration",
+        "Harness Profile",
+        "Live Test Case",
+        "Effective prompt",
+        "Config hash",
+        "Material hash",
+        "Materials seen",
+      ]) {
+        await expect(admin.getByText(removed, { exact: true })).toHaveCount(0);
+      }
+      await expect(admin.getByText(/Session #\d+/)).toHaveCount(0);
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText("Confirmed final response")).toBeVisible();
       await expect(admin.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();

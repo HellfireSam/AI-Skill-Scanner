@@ -1,8 +1,8 @@
 /**
  * Unit tests for the Scoring-tab authoring logic: the Dimension weight
- * allocation ruler and the documented instrument library, plus the pure
- * navigation behind the shared section switcher (#139) that the rubric groups
- * are read with.
+ * allocation ruler and the documented instrument library, the Agent-tab
+ * identifier chip preview (#159), plus the pure navigation behind the shared
+ * section switcher (#139) that the rubric groups are read with.
  *
  * Run with: npm run test:scoring-editor
  */
@@ -23,6 +23,10 @@ import {
   sectionAnnouncement,
   sectionFromHash,
 } from "../src/lib/section-switcher";
+import {
+  TEMPLATE_VARIABLE_NOTHING_TO_INSERT,
+  templateVariablePreview,
+} from "../src/lib/conversation-template";
 import {
   limitsFormState,
   limitsResetFormState,
@@ -360,6 +364,34 @@ assert(
   "resetting a stored goal drops it from the save payload rather than rewriting it",
 );
 equal(tokenGoalViolationOf(resetPayload), null, "the reset pair is valid");
+
+// ---------------------------------------------------------------------------
+console.log("identifier chip previews (#159)");
+const chipValues = {
+  questionContext: "Explain how you would triage the incident.",
+  materials: "Material 1\n\nQuarterly report.",
+  material_1: "Material 1\n\nQuarterly report.",
+};
+equal(
+  templateVariablePreview(chipValues, "questionContext").content,
+  "Explain how you would triage the incident.",
+  "a known identifier returns exactly the content it would insert",
+);
+equal(
+  templateVariablePreview(chipValues, "material_1"),
+  { content: chipValues.material_1, empty: false },
+  "a Material identifier previews its own block, not the joined Material text",
+);
+equal(
+  templateVariablePreview({ ...chipValues, materials: "  \n " }, "materials"),
+  { content: TEMPLATE_VARIABLE_NOTHING_TO_INSERT, empty: true },
+  "a blank value says nothing would be inserted instead of rendering an empty panel",
+);
+equal(
+  templateVariablePreview(chipValues, "material_2"),
+  { content: TEMPLATE_VARIABLE_NOTHING_TO_INSERT, empty: true },
+  "a missing identifier also says nothing would be inserted",
+);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

@@ -151,7 +151,7 @@ demo. Nothing from it survives as a visual instruction. The evidence it carried 
 clothes: provenance sits in one **Session details** disclosure per report surface, and the words carry
 the meaning the annotations used to. On the chat surface the Session details popover keeps only the
 operational facts — Model, Session token limit, tokens used, Started — while the Session report keeps its
-audit provenance rows (configuration version, hashes, Harness Profile, provider model).
+audit facts (provider model, Goal token usage, Attempt status/policy, start/finish).
 
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
 scale, geometry and component patterns, captured from served CSS and computed styles). Only the general
@@ -274,7 +274,7 @@ identifiers (`{{material_1}}`), text-format hints, "design claim", and a directo
 `Archived` is normalised to the pending tone wherever it appears.
 The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
 workbench, and provenance goes into a **details disclosure**: Session details on the chat surface (its
-operational facts only) and on the Session report (its audit provenance), while the Config View no longer
+operational facts only) and on the Session report (its operational facts too), while the Config View no longer
 surfaces a provenance aside at all.
 
 The enum→copy mapping is centralised in `src/lib/vocabulary.ts` and is the only source of interface
@@ -359,7 +359,8 @@ Archived marker wherever it appears.
   People; `/admin/employees` permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: four task tabs — **Question, Scoring, Agent, Validation** — under one
   save bar, with the Validation rail fixed in the aside. Every section opens with exactly one **one-line
-  section head**: a single 2px rule, the title, then the controls — identical on every tab; the former
+  section head**: a single 2px rule, the title, then the controls — identical on every tab (the
+  Validation rail is the one flush exception: it opens the aside with no rule above it); the former
   group headings and duplicated "Budgets"/"Limits" blocks are retired. The **Question** tab carries
   Question design with the **Expected output** worked example (display content, never scored), Materials,
   Capabilities, Guardrails and Attempt policy; section heads carry no status stamps, so the Branching
@@ -387,7 +388,10 @@ Archived marker wherever it appears.
   line of helper copy that keeps a cap and a target apart ("Caps the whole Session, hidden reasoning
   included" / "Token Efficiency is scored against this target; it never blocks the Session"), then Output
   characters, Turn input characters, Submission characters, Max file bytes and Files per Submission; the
-  Tool-step cap stays an Engine limit, not authored here. A goal larger than the Session token limit is
+  Tool-step cap stays an Engine limit, not authored here. Advanced sampling is retired from the
+  console: Top-p and Reasoning effort stay stored engine values, no longer authored here. The System
+  prompt's identifier chips insert at the caret and, on hover or keyboard focus, open a scrollable
+  preview of exactly the content the identifier would insert. A goal larger than the Session token limit is
   refused with both numbers beside the save actions and nothing is saved; **Reset to defaults** restores the
   section's authorable numbers and leaves the Question with no explicit goal, so the goal resolves to the
   limit. The Session token limit keeps every enforcement decision, while Token Efficiency is scored against
@@ -409,7 +413,7 @@ Archived marker wherever it appears.
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
 - **Session register**: Employee Attempts separated from Preview Sessions, each opened by exactly one 2px
   rule under its own title; abandoned work excluded, one status word per row, links to the shared Session
-  report. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
+  report. No internal Session or Attempt number is printed. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
 
 ## 8. Session report
 
@@ -460,9 +464,11 @@ fabricates one.
   no separate guardrail-verdict table. **Deliverable** holds the confirmed final response — the last
   Agent reply on the Active Path — with signed download links for the files the Agent generated on it (a
   historical Attempt shows the Submission it stored, never recomposed); its explanatory subtitle is
-  retired. **Session details** holds the frozen provenance
-  (Question/Function/examinee/Session, Harness Profile version, config and material hashes, provider
-  model, **Goal token usage**, Attempt id/status/policy, start/finish, and the Materials seen).
+  retired. **Session details** holds the operational facts
+  (Question/Function/examinee, Started/Finished, provider model, **Goal token usage**, Attempt
+  status/score and Attempt policy, and delivered Image Materials when any). It prints no internal
+  Session or Attempt number, and no configuration version, hashes, Harness Profile, effective prompt or
+  Materials list.
 - A Preview Session reuses the same report, flagged once; when its pinned instrument has rubric fields it is
   judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
   an Attempt.

@@ -47,7 +47,7 @@ function judgeFooter(result: ValidationCaseResult | null): string | null {
   if (!judge) return null;
   const passes = `${judge.passes} pass${judge.passes === 1 ? "" : "es"}`;
   const agreement = typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : "";
-  return `Judged by ${judge.modelId} · protocol v${judge.protocolVersion} · ${passes}${agreement}`;
+  return `Judged by ${judge.modelId} · ${passes}${agreement}`;
 }
 
 function DimensionTable({ rollup, total }: { rollup: ValidationDimensionRollup[]; total: number | null }) {
