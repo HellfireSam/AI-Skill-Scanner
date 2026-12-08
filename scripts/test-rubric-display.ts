@@ -1,18 +1,48 @@
 /**
- * Unit tests for the Rubric Field display words (#121): the Scoring type
- * wording and the source-reference plain-text mapping.
+ * Unit tests for the Rubric Field display words (#121), the Session report's
+ * redesigned field evidence (#180) and its single-track peer comparison.
+ *
+ * The presentation helpers are pure, and the shipping report components are
+ * rendered through `react-dom/server` so the historical-degradation contract is
+ * proven without a database, browser or network: a stored field without the
+ * protocol-v4 commentary shows only the evidence it stored, while a live field
+ * renders Instructions → Scoring Criteria → counted evidence → Feedback.
  *
  * Run with: npm run test:rubric-display
  */
 
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   SCORING_TYPE_LABELS,
   SCORING_TYPES,
+  fieldScoringRule,
   normaliseFieldTarget,
   normaliseSourceRef,
+  relatedCourses,
   scoringTypeSummary,
   sourceRefText,
 } from "../src/lib/rubric-display";
+import { peerTrackFor } from "../src/lib/peer-comparison";
+import {
+  ReportFieldBreakdown,
+  REPORT_BREAKDOWN_SUBTITLE,
+  reportBreakdownTitle,
+  reportDimensionName,
+} from "../src/components/report/ReportFieldEvidence";
+import { PeerComparisonTrack } from "../src/components/report/PeerComparisonTrack";
+import type { FieldResult } from "../src/lib/types";
+
+/**
+ * The scripts' tsconfig keeps Next's `jsx: preserve`; the shipping `.tsx`
+ * components therefore compile with the classic runtime and read `React` from
+ * the global scope when rendered here. The app itself uses the automatic
+ * runtime, so this shim lives only in the offline test. The dedicated render
+ * tsconfig (`scripts/tsconfig.test-render.json`) and its `test:*` scripts are
+ * outside this ticket's allowed writes, and this suite must keep running under
+ * `npm run test:rubric-display`, so the shim is the smallest honest seam.
+ */
+(globalThis as unknown as { React: typeof React }).React = React;
 
 let passed = 0;
 let failed = 0;
@@ -133,6 +163,285 @@ equal(
   "This case's brief + legacy-catalogue#2",
   "an unknown half of a combination stays raw while the known half reads in words",
 );
+
+// ---------------------------------------------------------------------------
+console.log("The report's scoring-rule words (#180)");
+equal(fieldScoringRule("boolean", 1), "Yes / No", "a Yes/No field reads without a target");
+equal(fieldScoringRule("count_at_least", 3), "Count at least · target 3", "Count at least reads with its authored target");
+equal(fieldScoringRule("count_at_most", 0), "Count at most · target 0", "Count at most keeps a zero target");
+equal(fieldScoringRule("count_at_least", 1), "Count at least · target 1", "a one-item target reads in words");
+
+// ---------------------------------------------------------------------------
+console.log("The Related course placeholder mapping (#180)");
+equal(relatedCourses(null), [], "an absent source reference maps to no course");
+equal(relatedCourses(""), [], "a blank source reference maps to no course");
+equal(
+  relatedCourses("Anthropic's 4D Framework · Delegation #9"),
+  ["AI Fluency: Framework and foundations · Delegation"],
+  "a 4D reference maps to its competency's foundation course",
+);
+equal(
+  relatedCourses("This case's brief"),
+  ["Working from the case brief"],
+  "the case-brief reference maps to its own placeholder course",
+);
+equal(
+  relatedCourses("Self-designed"),
+  ["Designing your own prompting approach"],
+  "the self-designed reference maps to its own placeholder course",
+);
+equal(
+  relatedCourses("This case's brief + Anthropic's 4D Framework · Discernment #16"),
+  ["Working from the case brief", "AI Fluency: Framework and foundations · Discernment"],
+  "a joined reference maps each part in order",
+);
+equal(
+  relatedCourses("Anthropic's 4D Framework · Discernment #19 + Anthropic's 4D Framework · Discernment #20"),
+  ["AI Fluency: Framework and foundations · Discernment"],
+  "two indicators in one competency share one course line rather than repeating it",
+);
+equal(
+  relatedCourses("legacy-catalogue#2"),
+  ["Prompting practice"],
+  "an unmappable reference falls back to the one generic placeholder, never a raw tag",
+);
+equal(
+  relatedCourses("This case's brief + legacy-catalogue#2"),
+  ["Working from the case brief"],
+  "a known half of a joined reference keeps its course and the unknown half adds no invented one",
+);
+
+// ---------------------------------------------------------------------------
+console.log("The report's breakdown titles");
+equal(reportBreakdownTitle("conversation", "output"), "Breakdown of Deliverable score", "a conversation's output dimension is the Deliverable");
+equal(reportBreakdownTitle("conversation", "prompt"), "Breakdown of Conversation score", "a conversation's prompt dimension is the Conversation");
+equal(reportBreakdownTitle("open_ended", "output"), "Breakdown of Deliverable score", "an open-ended output dimension is the Deliverable");
+equal(reportBreakdownTitle("open_ended", "prompt"), "Breakdown of Prompt score", "an open-ended prompt dimension keeps the Prompt name");
+equal(reportDimensionName("conversation", "output"), "Deliverable", "the conversation output dimension reads as Deliverable");
+equal(reportDimensionName("conversation", "prompt"), "Conversation", "the conversation prompt dimension reads as Conversation");
+equal(reportDimensionName("open_ended", "prompt"), "Prompt", "the open-ended prompt dimension reads as Prompt");
+equal(REPORT_BREAKDOWN_SUBTITLE, "Each rubric field scores the final output submitted by the employee", "both breakdowns share the approved subtitle");
+
+// ---------------------------------------------------------------------------
+/** A stored Rubric Field result; the commentary is optional, as it is on the record. */
+function fieldResult(overrides: Partial<FieldResult> = {}): FieldResult {
+  return {
+    key: "risk_count",
+    label: "Counts every material risk in the brief",
+    description: "Count each material risk the brief names.\n\nUse the brief's own numbering.",
+    dimension: "output",
+    kind: "count_at_least",
+    target: 3,
+    weight: 60,
+    value: 2,
+    evidence: "Two risks were counted: R-1 and R-2.",
+    score: 66.7,
+    elicited: true,
+    ...overrides,
+  };
+}
+
+/** The rendered text of a shipping component, with React's SSR comments removed. */
+function renderedText(element: React.ReactElement): string {
+  return renderToStaticMarkup(element)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function renderedHtml(element: React.ReactElement): string {
+  return renderToStaticMarkup(element);
+}
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function breakdown(fields: FieldResult[], options: { peerTrack?: ReturnType<typeof peerTrackFor>; dimensionScore?: number | null; fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; sourceRef: string | null }>; fieldSourceRefs?: Record<string, string> } = {}) {
+  return createElement(ReportFieldBreakdown, {
+    title: "Breakdown of Deliverable score",
+    dimensionName: "Deliverable",
+    subtitle: REPORT_BREAKDOWN_SUBTITLE,
+    fields,
+    dimensionScore: options.dimensionScore ?? 66.7,
+    peerTrack: options.peerTrack ?? null,
+    fieldAids:
+      options.fieldAids ??
+      Object.fromEntries(
+        Object.entries(options.fieldSourceRefs ?? {}).map(([key, sourceRef]) => [
+          key,
+          { peerTrack: null, sourceRef },
+        ]),
+      ),
+  });
+}
+
+console.log("A collapsed field row keeps the title, overview, rule and percentage only (#180)");
+const collapsed = renderedText(
+  breakdown([fieldResult({ overview: "Two of the three material risks were counted" })]),
+);
+assert(collapsed.includes("Counts every material risk in the brief"), "the row keeps the field title");
+assert(collapsed.includes("Two of the three material risks were counted"), "the row keeps the judge's one-line overview");
+assert(collapsed.includes("Count at least · target 3"), "the scoring rule sits in the row");
+assert(collapsed.includes("66.7%"), "the field percentage is shown");
+for (const removed of ["Full marks", "Partial", "Missed", "Not elicited", "Not scored", "weight", "2 of 3 required"]) {
+  assert(!collapsed.includes(removed), `the row renders no retried state, measurement or weight line: "${removed}"`);
+}
+
+console.log("A stored historical field shows only the content it stored (#180)");
+const historical = fieldResult();
+const historicalHtml = renderedHtml(breakdown([historical], { fieldSourceRefs: { [historical.key]: "This case's brief" } }));
+const historicalText = renderedText(breakdown([historical], { fieldSourceRefs: { [historical.key]: "This case's brief" } }));
+assert(historicalText.includes("Instructions given to the assessor"), "the stored field description opens the nested disclosure");
+assert(historicalText.includes("Count each material risk the brief names."), "the stored description renders as markdown text");
+assert(historicalText.includes("Two risks were counted: R-1 and R-2."), "the stored flat evidence is shown");
+assert(historicalText.includes("Related course: Working from the case brief (coming soon)"), "the placeholder course maps from the stored source reference");
+assert(!historicalText.includes("Scoring Criteria"), "no criteria heading is invented for a historical field");
+assert(!historicalText.includes("Tips:"), "no tip is invented for a historical field");
+assert(!historicalText.includes("No action needed"), "no full-marks line is invented for a historical field");
+assert(
+  !historicalText.includes("peer attempt"),
+  "no peer comparison is drawn when the seam carries no sample, even for a stored field",
+);
+const historicalWithPeers = renderedText(
+  breakdown([historical], {
+    fieldAids: {
+      [historical.key]: { peerTrack: peerTrackFor(66.7, { average: 61, count: 24 }), sourceRef: "This case's brief" },
+    },
+  }),
+);
+assert(
+  historicalWithPeers.includes("Peer average 61%"),
+  "a historical field is compared only from a real seam sample, never an invented average",
+);
+assert(
+  historicalWithPeers.includes("Peer comparison") && historicalWithPeers.includes("24 peer attempts"),
+  "the real peer track renders beside the stored-only evidence",
+);
+assert(!historicalHtml.includes("report-field-overview"), "the collapsed row has no invented overview line");
+
+console.log("A live field renders Instructions → Scoring Criteria → evidence → Feedback (#180)");
+const live = fieldResult({
+  overview: "Two of the three material risks were counted",
+  criteria: "The brief names three material risks; the reply names two of them.",
+  evidenceItems: [
+    {
+      item: "R-1 — supplier concentration",
+      description: "Named first with its mitigation.",
+      quote: "R-1 supplier concentration is the largest exposure.",
+    },
+  ],
+  tip: "Name the third material risk as well.",
+});
+const liveText = renderedText(
+  breakdown([live], { fieldSourceRefs: { [live.key]: "This case's brief" } }),
+);
+const instructionsAt = liveText.indexOf("Instructions given to the assessor");
+const criteriaAt = liveText.indexOf("Scoring Criteria");
+const evidenceAt = liveText.indexOf("What the assessor counted");
+const feedbackAt = liveText.indexOf("Feedback");
+assert(
+  instructionsAt >= 0 && criteriaAt > instructionsAt && evidenceAt > criteriaAt && feedbackAt > evidenceAt,
+  "the expanded order is Instructions → Scoring Criteria → counted evidence → Feedback",
+);
+assert(liveText.includes("Count at least · target 3"), "the collapsed summary still carries the scoring rule");
+assert(liveText.includes("The brief names three material risks; the reply names two of them."), "the answer-specific criteria renders");
+assert(liveText.includes("# Item Description"), "the counted evidence is a # / Item / Description table");
+assert(liveText.includes("R-1 — supplier concentration"), "each counted item names its row");
+assert(liveText.includes("R-1 supplier concentration is the largest exposure."), "the item's verbatim quote renders");
+assert(liveText.includes("Two risks were counted: R-1 and R-2."), "the stored evidence note stays as the table's hint");
+assert(liveText.includes("Tips:"), "Feedback carries the tip");
+assert(liveText.includes("Name the third material risk as well."), "the tip text renders");
+assert(liveText.includes("Related course:"), "Feedback ends with one Related course line");
+
+console.log("The full-marks feedback line and a Yes/No field (#180)");
+const fullMarksText = renderedText(
+  breakdown([
+    fieldResult({
+      score: 100,
+      value: 3,
+      overview: "All three material risks were counted",
+      criteria: "The brief names three material risks and the reply names all three.",
+      evidenceItems: [{ item: "R-1", description: "Named.", quote: "R-1 supplier concentration." }],
+      noAction: true,
+    }),
+  ]),
+);
+assert(fullMarksText.includes("No action needed: you met this field in full."), "a fully met field reads the no-action line");
+assert(!fullMarksText.includes("Tips:"), "a fully met field does not also print a tip");
+
+const yesNoText = renderedText(
+  breakdown([
+    fieldResult({
+      key: "two_bay",
+      label: "Fits the real two-bay capacity",
+      kind: "boolean",
+      target: 1,
+      value: false,
+      score: 0,
+      evidence: "Three bays were used and Bay 2 was double-booked.",
+      quote: "Bay 2: J-04 08:00–12:00, J-08 09:00–15:00.",
+      overview: "The plan did not fit the real two-bay capacity",
+      criteria: "The plan uses a third bay, which the brief forbids.",
+      tip: "Calculate the real two-bay capacity before drafting.",
+      evidenceItems: [{ item: "Third bay", description: "A Bay 3 row appears.", quote: "new Bay 3 used for J-09." }],
+    }),
+  ]),
+);
+assert(yesNoText.includes("What the assessor found"), "a Yes/No field names what the assessor found");
+assert(yesNoText.includes("Three bays were used and Bay 2 was double-booked."), "a Yes/No field shows one description");
+assert(yesNoText.includes("Bay 2: J-04 08:00–12:00, J-08 09:00–15:00."), "the stored quote renders with the description");
+assert(!yesNoText.includes("What the assessor counted"), "a Yes/No field never claims a counted table");
+
+console.log("The single-track peer comparison renders at every level (#180)");
+/** A view the tests know exists; the formatter's null cases are asserted separately. */
+function requiredTrack(view: ReturnType<typeof peerTrackFor>): NonNullable<ReturnType<typeof peerTrackFor>> {
+  if (view === null) throw new Error("expected a peer track");
+  return view;
+}
+const comparisonTrack = requiredTrack(peerTrackFor(66.7, { average: 61, count: 24 }));
+const comparisonText = renderedText(
+  createElement(PeerComparisonTrack, { label: "Peer comparison", view: comparisonTrack }),
+);
+assert(comparisonText.includes("Peer comparison"), "the track names itself");
+assert(comparisonText.includes("24 peer attempts"), "the track prints the peer count");
+assert(comparisonText.includes("Peer average 61%"), "the dashed marker is labelled with the peer average");
+assert(comparisonText.includes("You 66.7%"), "the track prints the viewed score");
+assert(comparisonText.includes("+5.7 points above peer average"), "the signed delta line renders");
+
+const thinTrack = requiredTrack(peerTrackFor(28.6, { average: 52.4, count: 2 }));
+const thinText = renderedText(createElement(PeerComparisonTrack, { label: "Peer comparison", view: thinTrack }));
+assert(thinText.includes("Not enough peer attempts yet"), "a thin sample prints the explicit below-threshold state");
+assert(thinText.includes("2 peer attempts"), "the thin sample still prints its count");
+assert(!thinText.includes("Peer average"), "a thin sample never prints an average");
+
+const overallText = renderedText(
+  createElement(PeerComparisonTrack, { label: "Overall peer comparison", view: comparisonTrack, variant: "overall" }),
+);
+assert(overallText.includes("Overall peer comparison"), "the same single track serves the Score hero");
+
+console.log("The breakdown head carries its title, shared subtitle, percentage and field count (#180)");
+const sectionText = renderedText(
+  breakdown([historical], {
+    peerTrack: comparisonTrack,
+    dimensionScore: 31.3,
+    fieldAids: { [historical.key]: { peerTrack: comparisonTrack, sourceRef: "This case's brief" } },
+  }),
+);
+assert(sectionText.includes("Breakdown of Deliverable score"), "the breakdown uses the approved title");
+assert(sectionText.includes(REPORT_BREAKDOWN_SUBTITLE), "the breakdown prints the shared subtitle");
+assert(sectionText.includes("31.3%"), "the breakdown head prints the dimension percentage");
+assert(sectionText.includes("1 field"), "the breakdown head prints the field count");
+assert(sectionText.includes("Peer comparison — Deliverable"), "the breakdown head carries the dimension peer track");
+assert(sectionText.includes("You 66.7%"), "the field row carries its own peer track when the seam has a sample");
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

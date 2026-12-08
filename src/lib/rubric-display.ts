@@ -38,6 +38,18 @@ export function scoringTypeSummary(kind: FieldKind, target: number): string {
   return kind === "count_at_least" ? `Count ≥ ${normalised}` : `Count ≤ ${normalised}`;
 }
 
+/**
+ * The Session report's collapsed-row scoring rule (#180): the stored kind in
+ * words followed by the authored target, e.g. "Count at least · target 3".
+ * The report prints the rule the assessor followed, so it spells the kind out
+ * and keeps the target beside it; a Yes/No field has no target. This is the
+ * report's wording, distinct from the workbench's compact "Count ≥ 3".
+ */
+export function fieldScoringRule(kind: FieldKind, target: number): string {
+  if (kind === "boolean") return SCORING_TYPE_LABELS.boolean;
+  return `${SCORING_TYPE_LABELS[kind]} · target ${normaliseFieldTarget(kind, target)}`;
+}
+
 // ---------------------------------------------------------------------------
 // Source references in plain words (#166)
 // ---------------------------------------------------------------------------
@@ -148,4 +160,61 @@ export function sourceRefText(sourceRef: string | null | undefined): string {
 export function normaliseSourceRef(sourceRef: string | null | undefined): string | null {
   const words = sourceRefText(sourceRef);
   return words === "" ? null : words;
+}
+
+// ---------------------------------------------------------------------------
+// Related course placeholder (#180)
+// ---------------------------------------------------------------------------
+
+/**
+ * The Session report's **Related course** line is a documented placeholder
+ * (#180).
+ *
+ * There is no course catalogue yet, so the report maps the field's stored
+ * plain-word source reference to a stable stand-in title and marks the line
+ * "(coming soon)". The mapping is deterministic, adds no per-field prose, and
+ * lives only in this module: when a real catalogue exists, replace this function
+ * with the catalogue lookup and the report line needs no other change. The 4D
+ * titles name the reference framework's own foundation course by competency; the
+ * case-brief and self-designed titles are placeholders because the framework has
+ * no course for those references.
+ */
+/** The marker the report appends to each placeholder course until a catalogue exists. */
+export const RELATED_COURSE_COMING_SOON = "(coming soon)";
+
+const FOUR_D_COURSE_TITLE = "AI Fluency: Framework and foundations";
+const CASE_BRIEF_COURSE_TITLE = "Working from the case brief";
+const SELF_DESIGNED_COURSE_TITLE = "Designing your own prompting approach";
+/** The fallback for a reference the placeholder map does not recognise. */
+const GENERAL_COURSE_TITLE = "Prompting practice";
+
+/** One part of a joined source reference mapped to its placeholder course title. */
+function relatedCourseTitle(part: string): string | null {
+  const plain = FOUR_D_PLAIN_REFERENCE.exec(part);
+  if (plain) {
+    const group = plain[1][0].toUpperCase() + plain[1].slice(1).toLowerCase();
+    return `${FOUR_D_COURSE_TITLE} · ${group}`;
+  }
+  if (part === CASE_SPECIFIC_WORDS) return CASE_BRIEF_COURSE_TITLE;
+  if (part === SELF_DESIGNED_WORDS) return SELF_DESIGNED_COURSE_TITLE;
+  return null;
+}
+
+/**
+ * The one Related course line's titles for a field (#180): the source reference
+ * is already stored in plain words (#166); each known part maps to a placeholder
+ * course in order, repeated titles collapse to one, and an unrecognised reference
+ * falls back to the single generic placeholder rather than showing a raw tag.
+ * A blank reference maps to nothing — the line is omitted, never invented.
+ */
+export function relatedCourses(sourceRef: string | null | undefined): string[] {
+  const words = sourceRefText(sourceRef);
+  if (words === "") return [];
+  const titles: string[] = [];
+  for (const part of words.split(" + ")) {
+    const title = relatedCourseTitle(part);
+    if (title !== null && !titles.includes(title)) titles.push(title);
+  }
+  if (titles.length === 0) titles.push(GENERAL_COURSE_TITLE);
+  return titles;
 }

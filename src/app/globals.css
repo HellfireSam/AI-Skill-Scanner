@@ -3748,3 +3748,337 @@
     margin-top: 10px;
   }
 }
+
+/* --------------------------------- session report field evidence (#180) */
+@layer components {
+  /* The Score hero and its overall peer comparison sit on one row: the hero is
+     the measured result, the single track is the comparison beside it. */
+  .report-score-grid {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+    gap: 44px;
+    align-items: center;
+  }
+  @media (max-width: 800px) {
+    .report-score-grid {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+  }
+
+  /* A breakdown's head carries the dimension percentage and its field count. */
+  .report-breakdown-aside {
+    flex: none;
+    text-align: right;
+  }
+  .report-breakdown-score {
+    font-size: var(--text-sub-title);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+  .report-breakdown-count {
+    margin-top: 2px;
+    font-size: var(--text-helper);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* Collapsed field rows: title, one-line overview, scoring rule immediately
+     left of the percentage. The row is a native disclosure, closed by default;
+     the report ships no expand-all control. */
+  .report-fields {
+    border-top: 1px solid var(--line);
+  }
+  .report-field {
+    border-bottom: 1px solid var(--line);
+  }
+  .report-field-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 15px 0;
+    cursor: pointer;
+  }
+  .report-field-chevron {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
+    color: var(--faint);
+    transition: transform 0.2s var(--ease);
+  }
+  .report-field[open] > .report-field-summary .report-field-chevron {
+    transform: rotate(90deg);
+  }
+  .report-field-main {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  /* The title uses the shared `.row-title` role class; only its block layout is
+     the row's own. */
+  .report-field-name {
+    display: block;
+  }
+  .report-field-summary:hover .report-field-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .report-field-overview {
+    display: block;
+    margin-top: 3px;
+    font-size: var(--text-table-row);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .report-field-score {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 14px;
+    text-align: right;
+  }
+  .report-field-rule {
+    font-size: var(--text-field-label);
+    line-height: 1.5;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .report-field-rule b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .report-field-percent {
+    font-size: var(--text-section-title);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    .report-field-summary {
+      flex-wrap: wrap;
+    }
+    .report-field-score {
+      width: 100%;
+      justify-content: space-between;
+      padding-left: 32px;
+    }
+  }
+
+  /* The expanded body follows the approved order, on the recessed band. */
+  .report-field-body {
+    padding: 18px 16px 22px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+  }
+  .report-field-body > * + * {
+    margin-top: 16px;
+  }
+  .report-field-instructions {
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+  .report-field-instructions > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .report-field-instructions > summary:hover {
+    background: var(--grey-50);
+  }
+  .report-field-instructions-chevron {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    transition: transform 0.2s var(--ease);
+  }
+  .report-field-instructions[open] > summary .report-field-instructions-chevron {
+    transform: rotate(90deg);
+  }
+  .report-field-instructions-body {
+    padding: 12px;
+    border-top: 1px solid var(--line);
+  }
+  /* The assessor instructions render as sanitised markdown at full report width,
+     unlike the chat body's prose measure. */
+  .report-field-md {
+    font-size: var(--text-table-row);
+    line-height: 1.7;
+    color: var(--text);
+  }
+  .report-field-criteria-label {
+    margin-bottom: 6px;
+    font-family: var(--sans);
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .report-field-criteria {
+    font-size: var(--text-table-row);
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+  .report-field-description {
+    font-size: var(--text-table-row);
+    line-height: 1.7;
+    color: var(--text);
+  }
+  .report-field-table td:nth-child(2) {
+    width: 30%;
+    font-weight: 700;
+  }
+  .report-field-table td {
+    vertical-align: top;
+  }
+  .report-field-table .report-field-table-number {
+    width: 34px;
+    color: var(--muted);
+  }
+  .report-field-quote {
+    display: block;
+    margin-top: 4px;
+    padding-left: 10px;
+    border-left: 2px solid var(--line-strong);
+    color: var(--muted);
+    font-style: normal;
+  }
+  .report-field-item-note {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--text-helper);
+    color: var(--muted);
+  }
+  .report-field-hint {
+    margin-top: 8px;
+    font-size: var(--text-helper);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* Feedback: tips or the full-marks line, the field peer track and one
+     Related course line. */
+  .report-field-feedback {
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+  .report-field-feedback-title {
+    font-family: var(--sans);
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .report-field-tips {
+    margin-top: 5px;
+    font-size: var(--text-table-row);
+    line-height: 1.6;
+    color: var(--text);
+  }
+  .report-course-line {
+    margin-top: 6px;
+    font-size: var(--text-helper);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .report-course-title {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* The single 0–100 peer track (#179 seam, #180 presentation): a solid fill for
+     the viewed score, a dashed marker for the peer average, the peer count and
+     the signed delta line. The marker keeps the approved comp's red (R8-7) even
+     though DESIGN.md otherwise rations red to error and destruction: the comp is
+     this ticket's binding visual, and the marker's label carries the words. */
+  .report-peer-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .report-peer-label {
+    font-family: var(--sans);
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .report-peer-count {
+    font-size: var(--text-micro);
+    color: var(--faint);
+  }
+  .report-peer-track {
+    position: relative;
+    height: 12px;
+    margin: 14px 0 28px;
+    border: 1px solid var(--line);
+    background: var(--grey-100);
+  }
+  .report-peer-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--ink);
+  }
+  .report-peer-marker {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 0;
+    border-left: 2px dashed var(--error);
+  }
+  .report-peer-marker-label {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    background: var(--white);
+    font-size: var(--text-micro);
+    line-height: 1.4;
+    color: var(--error-text);
+    white-space: nowrap;
+  }
+  .report-peer-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 18px;
+    font-size: var(--text-helper);
+    color: var(--muted);
+  }
+  .report-peer-readout b {
+    color: var(--ink);
+  }
+  .report-peer-delta {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .report-peer-message {
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .report-peer-overall {
+    margin: 0;
+  }
+  .report-peer-section {
+    margin-bottom: 18px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+  .report-peer-field {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+}

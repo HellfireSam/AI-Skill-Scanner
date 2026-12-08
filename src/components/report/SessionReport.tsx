@@ -28,12 +28,20 @@ import {
   AnswerKey,
   ResultWarnings,
 } from "@/components/EvaluationResultView";
-import { FieldEvidenceForDimension } from "@/components/scoring/ScoreExplanation";
 import { ReportScoreSection } from "@/components/report/ReportScoreSection";
+import {
+  ReportFieldBreakdown,
+  REPORT_BREAKDOWN_SUBTITLE,
+  reportBreakdownTitle,
+  reportDimensionName,
+  type ReportFieldAids,
+} from "@/components/report/ReportFieldEvidence";
 import { ReportSections, type ReportSectionDefinition } from "@/components/report/ReportSections";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import type { SessionReport as SessionReportModel } from "@/lib/engine/session-report";
+import type { PeerComparison, PeerTrackView } from "@/lib/peer-comparison";
+import { peerTrackFor } from "@/lib/peer-comparison";
 import type {
   ConversationTurnEvidence,
   RecordedGuardrailVerdict,
@@ -48,7 +56,13 @@ import {
   GUARDRAIL_OUTCOME_COPY,
 } from "@/lib/vocabulary";
 import { displayWeightedTotal, formatDuration } from "@/lib/scoring";
-import { ATTEMPT_AGGREGATION_LABELS, QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
+import {
+  ATTEMPT_AGGREGATION_LABELS,
+  QUESTION_TYPE_LABELS,
+  type EvaluationResult,
+  type FieldDimension,
+  type QuestionType,
+} from "@/lib/types";
 
 /**
  * The Session's operational facts: who took it, what it asked, when it ran, the
@@ -498,23 +512,108 @@ function SubmissionSection({
   );
 }
 
+/** The stored dimension score, or null when the result carries none. */
+function dimensionScore(result: EvaluationResult, dimension: FieldDimension): number | null {
+  return result.dimensions.find((entry) => entry.dimension === dimension)?.score ?? null;
+}
+
+/** The viewed scores and their peer tracks, one level each, for the Scoring section. */
+interface ReportPeerTracks {
+  overall: PeerTrackView | null;
+  /** One track per judged dimension, keyed by the stored dimension id. */
+  dimensions: Record<FieldDimension, PeerTrackView | null>;
+}
+
+/**
+ * The report's peer tracks for one stored result (#180): overall, each judged
+ * dimension and each stored field. `peerTrackFor` returns null where the viewed
+ * measure stored no score or the seam carries no sample, so a comparison is only
+ * ever printed for two real values.
+ */
+function reportPeerTracks(result: EvaluationResult, peers: PeerComparison | null): {
+  peers: ReportPeerTracks;
+  fieldAids: Record<string, ReportFieldAids>;
+} {
+  const fieldAids: Record<string, ReportFieldAids> = {};
+  for (const field of [...result.fieldResults, ...result.promptFieldResults]) {
+    fieldAids[field.key] = {
+      peerTrack: peerTrackFor(field.score, peers?.fields[field.key]),
+      sourceRef: null,
+    };
+  }
+  return {
+    peers: {
+      overall: peerTrackFor(displayWeightedTotal(result), peers?.overall),
+      dimensions: {
+        output: peerTrackFor(dimensionScore(result, "output"), peers?.dimensions.output),
+        prompt: peerTrackFor(dimensionScore(result, "prompt"), peers?.dimensions.prompt),
+      },
+    },
+    fieldAids,
+  };
+}
+
+/**
+ * One dimension's judged fields in the approved collapsed-row presentation: the
+ * Deliverable breakdown then the Conversation/Prompt one, so both Question Types
+ * share the same pair instead of repeating the two blocks.
+ */
+function ScoredFieldBreakdowns({
+  result,
+  questionType,
+  peerTracks,
+  fieldAids,
+}: {
+  result: EvaluationResult;
+  questionType: QuestionType;
+  peerTracks: ReportPeerTracks;
+  fieldAids: Record<string, ReportFieldAids>;
+}) {
+  return (
+    <>
+      <ReportFieldBreakdown
+        title={reportBreakdownTitle(questionType, "output")}
+        dimensionName={reportDimensionName(questionType, "output")}
+        subtitle={REPORT_BREAKDOWN_SUBTITLE}
+        fields={result.fieldResults}
+        dimensionScore={dimensionScore(result, "output")}
+        peerTrack={peerTracks.dimensions.output}
+        fieldAids={fieldAids}
+      />
+      <ReportFieldBreakdown
+        title={reportBreakdownTitle(questionType, "prompt")}
+        dimensionName={reportDimensionName(questionType, "prompt")}
+        subtitle={REPORT_BREAKDOWN_SUBTITLE}
+        fields={result.promptFieldResults}
+        dimensionScore={dimensionScore(result, "prompt")}
+        peerTrack={peerTracks.dimensions.prompt}
+        fieldAids={fieldAids}
+      />
+    </>
+  );
+}
+
 /** The scored open-ended or Multiple Choice result, split into readable plates. */
-function NonConversationScoring({ result, tokenGoal }: { result: EvaluationResult; tokenGoal: number | null }) {
+function NonConversationScoring({
+  result,
+  tokenGoal,
+  peerTracks,
+  fieldAids,
+}: {
+  result: EvaluationResult;
+  tokenGoal: number | null;
+  peerTracks: ReportPeerTracks;
+  fieldAids: Record<string, ReportFieldAids>;
+}) {
   return (
     <div className="space-y-6">
-      <ReportScoreSection result={result} tokenGoal={tokenGoal} />
+      <ReportScoreSection result={result} tokenGoal={tokenGoal} peerTrack={peerTracks.overall} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
-      <FieldEvidenceForDimension
+      <ScoredFieldBreakdowns
         result={result}
-        dimension="output"
-        title="Output scoring rubric"
-        lead="Each field's measured value against its target, with the judge's recorded evidence."
-      />
-      <FieldEvidenceForDimension
-        result={result}
-        dimension="prompt"
-        title="Prompt scoring rubric"
-        lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
+        questionType={result.type}
+        peerTracks={peerTracks}
+        fieldAids={fieldAids}
       />
       {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />
@@ -527,6 +626,8 @@ export function SessionReport({
   artifactUrls,
   assetUrls = {},
   turnEventSeqs,
+  peerComparison = null,
+  fieldSourceRefs = {},
 }: {
   report: SessionReportModel;
   /** App-signed short-lived download URL per Artifact id, minted by the page. */
@@ -538,33 +639,47 @@ export function SessionReport({
    * the page. It places inline guardrail facts at the position they were recorded.
    */
   turnEventSeqs?: Record<number, number>;
+  /**
+   * The #179 peer seam for this Question, with the viewed employee excluded. The
+   * page loads it; the report only presents it, and never prints a comparison when
+   * it is null or a measure stored no score.
+   */
+  peerComparison?: PeerComparison | null;
+  /**
+   * Each stored Rubric Field's plain-word source reference from the pinned
+   * configuration, keyed by field key. It only feeds the Related course
+   * placeholder (#180); a field outside the pinned instrument is simply omitted.
+   */
+  fieldSourceRefs?: Record<string, string | null | undefined>;
 }) {
   const conversation = report.questionType === "conversation";
   const result = report.result;
+  const derived = result ? reportPeerTracks(result, peerComparison) : null;
+  const peerTracks = derived?.peers ?? null;
+  // The page supplies each stored field's pinned source reference separately, so a
+  // historical Attempt maps its Related course line from its own instrument.
+  const fieldAids: Record<string, ReportFieldAids> = {};
+  for (const [key, aids] of Object.entries(derived?.fieldAids ?? {})) {
+    fieldAids[key] = { ...aids, sourceRef: fieldSourceRefs[key] ?? null };
+  }
   const sections: ReportSectionDefinition[] = [];
 
   // The default is the first rendered section: Scoring on a scored record, and a
   // record with no score opens on its first available section (transcript for a
   // Conversation). Overview is retired (#178).
   if (conversation) {
-    if (result) {
+    if (result && peerTracks) {
       sections.push({
         id: "scoring",
         label: "Scoring",
         content: (
           <div className="space-y-6">
-            <ReportScoreSection result={result} tokenGoal={report.tokenGoal} />
-            <FieldEvidenceForDimension
+            <ReportScoreSection result={result} tokenGoal={report.tokenGoal} peerTrack={peerTracks.overall} />
+            <ScoredFieldBreakdowns
               result={result}
-              dimension="output"
-              title="Deliverable fields"
-              lead="Scored from the confirmed final response. Each field measures one requirement of the deliverable."
-            />
-            <FieldEvidenceForDimension
-              result={result}
-              dimension="prompt"
-              title="Conversation fields"
-              lead="Scored from the examinee's Turn inputs on the active path. Each field measures one prompting behaviour."
+              questionType="conversation"
+              peerTracks={peerTracks}
+              fieldAids={fieldAids}
             />
             <ResultWarnings warnings={result.warnings} title="Judge warnings" />
           </div>
@@ -588,11 +703,18 @@ export function SessionReport({
       label: "Deliverable",
       content: <SubmissionSection report={report} artifactUrls={artifactUrls} />,
     });
-  } else if (result) {
+  } else if (result && peerTracks) {
     sections.push({
       id: "scoring",
       label: "Scoring",
-      content: <NonConversationScoring result={result} tokenGoal={report.tokenGoal} />,
+      content: (
+        <NonConversationScoring
+          result={result}
+          tokenGoal={report.tokenGoal}
+          peerTracks={peerTracks}
+          fieldAids={fieldAids}
+        />
+      ),
     });
   }
 

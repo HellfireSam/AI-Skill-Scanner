@@ -6,13 +6,21 @@ import { SessionReport } from "@/components/report/SessionReport";
 import { PageHeader, Stamp, TypeMark } from "@/components/ui";
 import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
-import { getSessionAccess, getSessionReport, getSessionEvents } from "@/lib/engine";
+import { getSessionAccess, getSessionReport, getSessionEvents, getPeerComparison } from "@/lib/engine";
+import { getQuestionAtConfigurationVersion, getQuestionByKey } from "@/lib/repository";
 import { turnEventSeqsFromEvents } from "@/lib/report-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
 import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Session report" };
+
+/**
+ * `getPeerComparison` excludes the viewed employee's own Attempts by id. A
+ * Preview Session has no employee to exclude, and no stored employee id is
+ * negative, so this sentinel means "exclude nobody".
+ */
+const NO_VIEWED_EMPLOYEE = -1;
 
 /** Mints app-signed short-lived download URLs; a page still renders if signing is unconfigured. */
 function artifactUrlsFor(
@@ -100,6 +108,32 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   // The frozen evidence keeps each Turn's ordinal but not its prompt Event
   // sequence; the Event log anchors guardrail notices to the moment they happened.
   const turnEventSeqs = turnEventSeqsFromEvents(events);
+  // The Related course placeholder and the peer seam both need the Question the
+  // Attempt was pinned to: its stable id and its plain-word field source
+  // references come from the Session's own configuration version, never a later
+  // edit. A missing version row falls back to the current record for the id, but
+  // then no course reference is mapped — the report never borrows a revision the
+  // Attempt was not scored against.
+  let question =
+    report.configurationVersion !== null
+      ? await getQuestionAtConfigurationVersion(
+          identity.organizationId,
+          report.questionKey,
+          report.configurationVersion,
+        )
+      : null;
+  const pinnedInstrumentResolved = question !== null;
+  question ??= await getQuestionByKey(identity.organizationId, report.questionKey);
+  // "Peers" are the other employees' scored Attempts at this Question. Unscored
+  // records carry no Scoring section and load no peers.
+  const peerComparison =
+    report.result !== null && question !== null
+      ? await getPeerComparison(identity.organizationId, question.id, report.employee?.id ?? NO_VIEWED_EMPLOYEE)
+      : null;
+  const fieldSourceRefs: Record<string, string | null> = {};
+  const instrumentFields =
+    report.configurationVersion === null || pinnedInstrumentResolved ? (question?.fields ?? []) : [];
+  for (const field of instrumentFields) fieldSourceRefs[field.key] = field.sourceRef ?? null;
   const artifactUrls = artifactUrlsFor(identity.organizationId, report.artifacts);
   const assetUrls = assetUrlsFor(identity.organizationId, report.materialAssets);
   const backHref = admin ? `/admin/questions/${report.questionKey}/sessions` : homeHref;
@@ -156,6 +190,8 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           artifactUrls={artifactUrls}
           assetUrls={assetUrls}
           turnEventSeqs={turnEventSeqs}
+          peerComparison={peerComparison}
+          fieldSourceRefs={fieldSourceRefs}
         />
       </main>
     </div>

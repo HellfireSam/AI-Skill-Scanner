@@ -1,15 +1,21 @@
+import { PeerComparisonTrack } from "@/components/report/PeerComparisonTrack";
 import { SectionHeading } from "@/components/ui";
+import type { PeerTrackView } from "@/lib/peer-comparison";
 import { explainReportScore } from "@/lib/score-explanation";
 import type { EvaluationResult } from "@/lib/types";
 
 /**
- * The Session report's Score section (ticket #178).
+ * The Session report's Score section (ticket #178, peer track added by #180).
  *
  * The report's scoring tab opens on the measured result, not an explanation of
  * the scoring model: the hero is the stored score out of 100 and one
  * three-column table prints each dimension's weight and weighted contribution,
  * closed by a totals row. No subtitle, computation or full-marks sentence is
  * printed here — the field-by-field evidence follows below it.
+ *
+ * The overall peer comparison sits beside the hero on the same single 0–100
+ * track the breakdown heads and field rows use (#180); it is absent when the
+ * viewed Attempt stored no score, so no comparison is fabricated.
  *
  * This presentation is the report's own half of the score-summary split: the
  * examinee's result view keeps the fuller `ScoreSummary`, so neither surface
@@ -18,10 +24,13 @@ import type { EvaluationResult } from "@/lib/types";
 export function ReportScoreSection({
   result,
   tokenGoal,
+  peerTrack = null,
 }: {
   result: EvaluationResult;
   /** The Goal token usage the Attempt was scored against, when known (ADR-0044). */
   tokenGoal: number | null;
+  /** The overall single-track peer comparison, when the viewed score and seam allow one. */
+  peerTrack?: PeerTrackView | null;
 }) {
   const explanation = explainReportScore(result, { tokenGoal });
   return (
@@ -30,9 +39,14 @@ export function ReportScoreSection({
         <SectionHeading title="Score" />
       </div>
       <div className="plate-body">
-        <div className="report-score-hero">
-          <span className="report-score-total num">{explanation.totalLabel}</span>
-          <span className="report-score-out">/ 100</span>
+        <div className={peerTrack ? "report-score-grid" : undefined}>
+          <div className="report-score-hero">
+            <span className="report-score-total num">{explanation.totalLabel}</span>
+            <span className="report-score-out">/ 100</span>
+          </div>
+          {peerTrack ? (
+            <PeerComparisonTrack label="Overall peer comparison" view={peerTrack} variant="overall" />
+          ) : null}
         </div>
         <div className="table-wrap report-score-table-wrap">
           <table className="data report-score-table">
