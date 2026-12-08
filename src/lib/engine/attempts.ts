@@ -231,7 +231,7 @@ export function attemptInsertValues(args: {
 }
 
 /**
- * The Attempt row for a finished Conversation: no score, no band, and the frozen
+ * The Attempt row for a finished Conversation: no score, and the frozen
  * evidence contract stored as JSON for the deferred assessment framework.
  */
 export function unscoredAttemptInsertValues(args: {

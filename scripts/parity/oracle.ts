@@ -406,7 +406,7 @@ export function buildOracle(): ParityOracle {
   return {
     version: 1,
     description:
-      "G2 parity oracle: legacy Dimension Scores, Weighted Totals, Proficiency Bands, field values and order, warnings, validation outcomes, explicit missing-judgement/report-warning cases and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
+      "G2 parity oracle: legacy Dimension Scores, Weighted Totals, field values and order, warnings, validation outcomes, explicit missing-judgement/report-warning cases and Repeat Count aggregation over the committed fixture bundle. Generated from the legacy scoring path; never edit by hand.",
     sources: {
       fixtures: "data/fixtures/fixtures.json",
       repeatCountCases: CASES_RELATIVE_PATH,

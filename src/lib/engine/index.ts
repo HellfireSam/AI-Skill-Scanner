@@ -2316,7 +2316,7 @@ async function finalizeSession(
     const status: SessionStatus = terminal;
 
     if (outcome.kind === "unscored") {
-      // Conversation: no score, no band, but the frozen evidence contract is
+      // Conversation: no score, but the frozen evidence contract is
       // stored on the Attempt for the deferred assessment framework. The Submission
       // is composed from the Active Path at finish (#143): the final Agent reply
       // plus every Agent-generated Artifact produced on that path. Nothing is

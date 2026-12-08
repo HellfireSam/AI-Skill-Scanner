@@ -104,7 +104,6 @@ interface OracleAttempt {
   warnings: string[];
   dimensions: unknown;
   weightedTotal: number | null;
-  band: string | null;
   fieldResults: unknown;
   promptFieldResults: unknown;
 }

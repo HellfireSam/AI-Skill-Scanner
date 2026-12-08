@@ -36,8 +36,7 @@ import {
   listQuestions,
   type ActiveEmployeeSessionRow,
 } from "./repository";
-import { bandOf } from "./scoring";
-import type { AttemptAggregation, ProficiencyBand, QuestionRecord, QuestionType, Readiness } from "./types";
+import type { AttemptAggregation, QuestionRecord, QuestionType, Readiness } from "./types";
 
 /** One Ready Question as the employee sees it, with the policy arithmetic resolved. */
 export interface EmployeeReadyQuestion {
@@ -61,7 +60,6 @@ export interface EmployeeReadyQuestion {
   activeSessionStartedAt: string | null;
   /** Derived Final Score under the Question's Attempt Policy (null for Conversations). */
   finalScore: number | null;
-  finalScoreBand: ProficiencyBand | null;
   aggregation: AttemptAggregation;
   /** Finished Attempts with no score by design (Conversation, awaiting assessment). */
   awaitingAssessment: number;
@@ -177,7 +175,6 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
         activeSessionId: activeSession?.sessionId ?? null,
         activeSessionStartedAt: activeSession?.startedAt ?? null,
         finalScore: finalScore.finalScore,
-        finalScoreBand: bandOf(finalScore.finalScore),
         aggregation: question.attemptAggregation,
         // "Awaiting assessment" is the Conversation state (CONTEXT.md): unscored
         // Attempts only — a `scoring` Open-Ended Attempt is awaiting its Judge, not

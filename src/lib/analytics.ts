@@ -7,14 +7,12 @@ import {
   listQuestions,
 } from "./repository";
 import { resolveFinalScore } from "./attempt-policy";
-import { bandOf } from "./scoring";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
   type AttemptAggregation,
   type Dimension,
   type FunctionSummary,
-  type ProficiencyBand,
   type QuestionType,
 } from "./types";
 
@@ -58,8 +56,8 @@ export interface FinalScoreRow {
 /**
  * Per-Question usage and attempt counts for the admin dashboard. `attempts`
  * includes awaiting-assessment Conversation Attempts; the scored and awaiting
- * splits drive the band-independent presentation. `tokens` is recorded Agent
- * Under Test usage and excludes Preview Sessions.
+ * splits drive the presentation. `tokens` is recorded Agent Under Test usage and
+ * excludes Preview Sessions.
  */
 export interface QuestionUsageRow {
   questionId: number;
@@ -78,7 +76,6 @@ export interface QuestionUsageRow {
   /** Finished Attempts with no score by design (no-rubric Conversation, i.e. not assessed). */
   awaitingAttempts: number;
   avgFinalScore: number | null;
-  finalScoreBands: Record<ProficiencyBand, number>;
   finalScoreCount: number;
   tokens: number;
 }
@@ -90,7 +87,7 @@ export interface DashboardData {
   dimensionAverages: DimensionAverageRow[];
   /** Derived per employee per Question; Conversation-only groups have no score. */
   finalScores: FinalScoreRow[];
-  /** Attempt counts, derived Final Scores, bands and token usage per Question. */
+  /** Attempt counts, derived Final Scores and token usage per Question. */
   questionUsage: QuestionUsageRow[];
   filteredFunction: string | null;
 }
@@ -102,8 +99,6 @@ const BINS = [
   { label: "60–79", min: 60, max: 80 },
   { label: "80–100", min: 80, max: 100.0001 },
 ];
-
-const BAND_KEYS: ProficiencyBand[] = ["Developing", "Proficient", "Advanced"];
 
 const DIMENSION_COLUMN: Record<Dimension, string> = {
   output: "outputScore",
@@ -167,12 +162,6 @@ export async function buildDashboard(
     const fnFacts = facts.filter((fact) => fact.functionSlug === fn.slug);
     const assessed = new Set(fnFacts.map((fact) => fact.employeeId)).size;
     const avg = average(fnFacts.map((fact) => fact.weightedTotal));
-    const bands: Record<ProficiencyBand, number> = { Developing: 0, Proficient: 0, Advanced: 0 };
-    for (const fact of fnFacts) {
-      if (fact.weightedTotal >= 80) bands.Advanced += 1;
-      else if (fact.weightedTotal >= 60) bands.Proficient += 1;
-      else bands.Developing += 1;
-    }
     const fnFinalScores = finalScores
       .filter((row) => row.functionSlug === fn.slug && row.finalScore !== null)
       .map((row) => row.finalScore as number);
@@ -183,7 +172,6 @@ export async function buildDashboard(
       employees: employees.filter((employee) => employee.functionSlug === fn.slug).length,
       assessed,
       avgTotal: avg,
-      bands,
       awaitingAttempts: awaitingByFunction.get(fn.slug) ?? 0,
       avgFinalScore: average(fnFinalScores),
     };
@@ -225,11 +213,6 @@ export async function buildDashboard(
     const scoredFinals = questionFinalScores
       .map((row) => row.finalScore)
       .filter((value): value is number => value !== null);
-    const finalScoreBands: Record<ProficiencyBand, number> = { Developing: 0, Proficient: 0, Advanced: 0 };
-    for (const score of scoredFinals) {
-      const band = bandOf(score);
-      if (band) finalScoreBands[band] += 1;
-    }
     return {
       questionId: question.id,
       questionKey: question.key,
@@ -248,7 +231,6 @@ export async function buildDashboard(
       failedAttempts: questionAttempts.filter((fact) => fact.status === "failed").length,
       awaitingAttempts: questionAttempts.filter(isAwaitingAssessment).length,
       avgFinalScore: average(scoredFinals),
-      finalScoreBands,
       finalScoreCount: scoredFinals.length,
       tokens: tokensByQuestion.get(question.id) ?? 0,
     };
@@ -273,12 +255,6 @@ export async function buildDashboard(
   };
 }
 
-export function bandColor(band: ProficiencyBand): string {
-  if (band === "Advanced") return "var(--ready)";
-  if (band === "Proficient") return "var(--measure)";
-  return "var(--pending)";
-}
-
 export const FUNCTION_COLORS = [
   "var(--series-1)",
   "var(--series-2)",
@@ -287,5 +263,3 @@ export const FUNCTION_COLORS = [
   "var(--muted)",
   "var(--graphite)",
 ];
-
-export { BAND_KEYS };

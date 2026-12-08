@@ -7,7 +7,6 @@ import {
   type EvaluationResult,
   type FieldJudgement,
   type FieldResult,
-  type ProficiencyBand,
   type QuestionType,
   type RubricField,
   type TokenUsage,
@@ -202,36 +201,6 @@ export function displayWeightedTotal(result: EvaluationResult): number | null {
   const dimensions = currentDimensions(result.dimensions);
   if (dimensions.length === result.dimensions.length) return result.weightedTotal;
   return weightedTotalFrom(dimensions);
-}
-
-/** The band threshold the product's scale starts each band at. */
-export const BAND_THRESHOLDS: Record<ProficiencyBand, number> = {
-  Developing: 0,
-  Proficient: 60,
-  Advanced: 80,
-};
-
-export function bandOf(total: number | null): ProficiencyBand | null {
-  if (total === null) return null;
-  if (total >= BAND_THRESHOLDS.Advanced) return "Advanced";
-  if (total >= BAND_THRESHOLDS.Proficient) return "Proficient";
-  return "Developing";
-}
-
-/**
- * The band above the stored total, with the points still needed to reach it, or
- * null when the result is already in the highest band. Sharing the thresholds
- * with `bandOf` keeps the explanation from drifting away from the stored band.
- */
-export function nextBandFrom(total: number | null): { band: ProficiencyBand; pointsNeeded: number } | null {
-  if (total === null) return null;
-  if (total < BAND_THRESHOLDS.Proficient) {
-    return { band: "Proficient", pointsNeeded: round(BAND_THRESHOLDS.Proficient - total) };
-  }
-  if (total < BAND_THRESHOLDS.Advanced) {
-    return { band: "Advanced", pointsNeeded: round(BAND_THRESHOLDS.Advanced - total) };
-  }
-  return null;
 }
 
 /**

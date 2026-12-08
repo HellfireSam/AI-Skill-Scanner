@@ -278,7 +278,6 @@ async function main(): Promise<void> {
   equal(afterAttemptRow.remainingAttempts, 0, "no attempts remain under the default policy");
   assert(!afterAttemptRow.canStart, "the workspace refuses another start at the attempt limit");
   assert(afterAttemptRow.finalScore !== null, "the workspace derives the Final Score from the stored Attempt");
-  assert(afterAttemptRow.finalScoreBand !== null, "the Final Score carries a Proficiency Band");
   equal(
     afterAttemptRow.attemptsUsed,
     await countAttemptsForEmployee(organizationId, itEmployee.employeeId ?? -1, mcQuestion.id),

@@ -914,8 +914,6 @@ export interface DimensionScore {
   basis: string;
 }
 
-export type ProficiencyBand = "Developing" | "Proficient" | "Advanced";
-
 export interface McResultDetail {
   options: McOption[];
   selectedOptionIds: number[];
@@ -1133,7 +1131,6 @@ export interface FunctionSummary {
   employees: number;
   assessed: number;
   avgTotal: number | null;
-  bands: Record<ProficiencyBand, number>;
   /** Finished Conversation Attempts awaiting the deferred assessment framework. */
   awaitingAttempts: number;
   /** Average derived Final Score across scored employee/Question rows, if any. */

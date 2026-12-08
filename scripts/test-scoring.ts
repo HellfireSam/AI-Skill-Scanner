@@ -6,7 +6,6 @@
 import {
   aggregateFields,
   applicableDimensions,
-  bandOf,
   conversationInstrumentError,
   currentDimensions,
   displayWeightedTotal,
@@ -172,12 +171,6 @@ assert(
   weightedTotalFrom([dimensionEntry("output", 100, null, "x")]) === null,
   "no applicable scored dimension yields null total",
 );
-
-console.log("bandOf");
-assert(bandOf(59.9) === "Developing", "below 60 is Developing");
-assert(bandOf(60) === "Proficient", "60 is Proficient");
-assert(bandOf(79.9) === "Proficient", "below 80 is Proficient");
-assert(bandOf(80) === "Advanced", "80 is Advanced");
 
 function fieldResult(overrides: Partial<FieldResult>): FieldResult {
   return {

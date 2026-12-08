@@ -3,8 +3,8 @@
  *
  * This is the legacy scoring math moved rather than rewritten: three Dimensions
  * (ADR-0041 — Output Scoring, Prompt Scoring and Token Efficiency), applicable
- * weights, field scores, weight renormalisation over surviving dimensions, the
- * Weighted Total and Proficiency Bands. The frozen oracle keeps an independent
+ * weights, field scores, weight renormalisation over surviving dimensions and the
+ * Weighted Total. The frozen oracle keeps an independent
  * reference under `scripts/parity/legacy-scoring.ts`.
  *
  * The same module aggregates N judged Repeat Count runs into the recorded

@@ -126,7 +126,7 @@ export interface ScoreConversationAttemptArgs {
 /**
  * Builds the stored `EvaluationResult` for a scored Conversation Attempt: the two
  * judged dimensions (Deliverable from the Submission, Conversation from the
- * Active Path) plus Token Efficiency, the Weighted Total and the Band (ADR-0041).
+ * Active Path) plus Token Efficiency and the Weighted Total (ADR-0041).
  */
 export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): EvaluationResult {
   const { question, session, turns, verdicts, now } = args;

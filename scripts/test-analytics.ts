@@ -4,11 +4,10 @@
  * Proves, against real Postgres with the offline seed:
  *
  * - the dashboard groups by Function with attempt counts and the derived
- *   per-employee Final Scores / Proficiency Bands for scored Questions;
- * - the four instrumented Conversation Attempts are scored and land across the
- *   three bands, while the eight pre-instrument Conversation Attempts are counted
- *   as awaiting assessment and never enter score distributions, bands or
- *   dimension averages (no backfill);
+ *   per-employee Final Scores for scored Questions;
+ * - the four instrumented Conversation Attempts are scored while the eight
+ *   pre-instrument Conversation Attempts are counted as awaiting assessment and
+ *   never enter score distributions or dimension averages (no backfill);
  * - Preview Sessions are excluded from every analytic, including per-Question
  *   token usage;
  * - admins see usage (recorded Agent Under Test tokens) and attempt counts per
@@ -41,12 +40,6 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
 const SEEDED_SCORED_ATTEMPTS = 102;
 const SEEDED_AWAITING_ATTEMPTS = 8;
 const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
-/**
- * The four scored Conversation Attempts under the three-dimension model
- * (ADR-0041): retiring Time Spent and Execution Time lowers one fixture from
- * Proficient to Developing without changing any field judgement.
- */
-const SEEDED_CONVERSATION_BANDS = { Developing: 2, Proficient: 0, Advanced: 2 };
 const SEEDED_CONVERSATION_SCORED = 4;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
 /** Sales scores 20 Open-Ended Attempts, the four scored Conversations, the Kestrel and pipeline demo Attempts. */
@@ -93,17 +86,6 @@ function fakeRunner(reply: (turnIndex: number) => string): ConversationAgentRunn
     agentDurationMs: 120,
     model: "deepseek-flash",
   });
-}
-
-function bandsOf(rows: { finalScore: number | null }[]): Record<string, number> {
-  const bands: Record<string, number> = { Developing: 0, Proficient: 0, Advanced: 0 };
-  for (const row of rows) {
-    if (row.finalScore === null) continue;
-    if (row.finalScore >= 80) bands.Advanced += 1;
-    else if (row.finalScore >= 60) bands.Proficient += 1;
-    else bands.Developing += 1;
-  }
-  return bands;
 }
 
 async function main(): Promise<void> {
@@ -159,18 +141,13 @@ async function main(): Promise<void> {
     "only the Conversation Function carries awaiting-assessment counts",
   );
   const histogramTotal = dashboard.histogram.reduce((sum, bin) => sum + bin.total, 0);
-  equal(histogramTotal, SEEDED_SCORED_ATTEMPTS, "the band histogram contains only the scored Attempts");
-  equal(
-    dashboard.functions.reduce((sum, fn) => sum + fn.bands.Developing + fn.bands.Proficient + fn.bands.Advanced, 0),
-    SEEDED_SCORED_ATTEMPTS,
-    "function band counts contain only the scored Attempts",
-  );
+  equal(histogramTotal, SEEDED_SCORED_ATTEMPTS, "the score histogram contains only the scored Attempts");
   for (const row of dashboard.dimensionAverages) {
     const counted = Object.values(row.byFunction).filter((value) => value !== null).length;
     assert(counted > 0, `dimension ${row.dimension} has an average over scored Attempts`);
   }
 
-  console.log("\nFinal Scores and bands");
+  console.log("\nFinal Scores");
   const conversationFinalScores = dashboard.finalScores.filter(
     (row) => row.questionKey === conversationQuestion.key,
   );
@@ -183,7 +160,7 @@ async function main(): Promise<void> {
   equal(
     scoredConversationFinals.length,
     SEEDED_CONVERSATION_SCORED,
-    "the four instrumented Conversation Attempts carry a Final Score and band",
+    "the four instrumented Conversation Attempts carry a Final Score",
   );
   assert(
     scoredConversationFinals.every(
@@ -194,7 +171,7 @@ async function main(): Promise<void> {
   equal(
     conversationFinalScores.filter((row) => row.finalScore === null && row.scoredAttemptCount === 0).length,
     SEEDED_AWAITING_ATTEMPTS,
-    "the pre-instrument Conversation Attempts stay unscored — no fabricated score or band",
+    "the pre-instrument Conversation Attempts stay unscored — no fabricated score",
   );
   const scoredFinalScores = dashboard.finalScores.filter((row) => row.finalScore !== null);
   equal(
@@ -243,11 +220,6 @@ async function main(): Promise<void> {
     conversationUsage?.avgFinalScore !== null && (conversationUsage?.avgFinalScore ?? -1) >= 0,
     "the scored Conversation Attempts produce an average Final Score",
   );
-  equal(
-    conversationUsage?.finalScoreBands,
-    SEEDED_CONVERSATION_BANDS,
-    "the four scored Conversation Attempts land across all three bands",
-  );
   const financeUsage = dashboard.questionUsage.find((row) => row.questionKey === "finance-vendor-invoice-audit");
   assert((financeUsage?.tokens ?? 0) > 0, "the Repeat Count Open-Ended Question reports recorded token usage");
   const mcUsage = dashboard.questionUsage.find((row) => row.questionKey === "it-json-incident-extraction");
@@ -257,10 +229,6 @@ async function main(): Promise<void> {
   const operationsUsage = dashboard.questionUsage.find((row) => row.questionKey === "operations-supplier-escalation-summary");
   assert(operationsUsage !== undefined, "a Question with no Attempts still appears in the record");
   equal(operationsUsage?.attempts, 0, "the not-ready Question reports zero Attempts");
-  const scoredUsage = dashboard.questionUsage.filter((row) => row.scoredAttempts > 0);
-  for (const row of scoredUsage) {
-    equal(bandsOf(dashboard.finalScores.filter((final) => final.questionKey === row.questionKey)), row.finalScoreBands, `the band mix for ${row.questionKey} matches its Final Scores`);
-  }
 
   console.log("\nFunction filter");
   const financeDashboard = await buildDashboard(organizationId, "finance");
@@ -296,7 +264,7 @@ async function main(): Promise<void> {
   equal(afterPreview.kpis.attempts, beforePreview.kpis.attempts, "a Preview Session adds no scored Attempt");
   equal(afterPreview.kpis.awaitingAssessment, beforePreview.kpis.awaitingAssessment, "a Preview Session adds no awaiting-assessment Attempt");
   equal(afterPreview.finalScores.length, beforePreview.finalScores.length, "a Preview Session adds no Final Score row");
-  equal(afterPreview.histogram, beforePreview.histogram, "a Preview Session never enters the band histogram");
+  equal(afterPreview.histogram, beforePreview.histogram, "a Preview Session never enters the score histogram");
   equal(afterPreview.questionUsage, beforePreview.questionUsage, "a Preview Session never enters per-Question usage or token counts");
 
   console.log("\nUsage counts abandoned examinee work but never previews");
