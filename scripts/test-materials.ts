@@ -915,12 +915,16 @@ async function testTemplateRequestCapture(): Promise<void> {
 }
 
 /**
- * Regression: the seeded Conversation's prompt uses only `{{materials}}`, so its
- * committed provider fixtures must keep replaying byte-identically (#41).
+ * Regression: the retained Conversation's prompt uses only `{{materials}}`, so the
+ * committed provider fixtures the offline acceptance stack replays must stay
+ * byte-identical to the seeded Question's rendered prompt (#41). The G5 journey
+ * was retargeted to the pilot Conversation (#170), so its recorded exchanges are
+ * the fixture this regression checks; the seeded Question still renders the same
+ * live case and system prompt the bundle was recorded against.
  */
 async function testSeededFixtureRegression(organizationId: number): Promise<void> {
   console.log("Seeded Conversation fixture regression (#41)");
-  const question = await reload(organizationId, "sales-northwind-client-brief");
+  const question = await reload(organizationId, "operations-fix-prioritisation-evidence");
   const material = question.material;
   if (!material?.harness.systemPrompt) throw new Error("the seeded Conversation has no system prompt");
   equal(
