@@ -1337,58 +1337,207 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Rubric Field table: summary row + expandable detailed editor ------ */
-  .rubric-table th {
-    padding-top: 0;
-    padding-bottom: 10px;
-    font-size: 12px;
+  /* Scoring section heads (#182) ------------------------------------- */
+  .plate-head-stacked {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .plate-head-stacked > .plate-head-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .plate-head-stacked .section-sub {
+    margin: 0;
+  }
+  .plate-head-stacked .plate-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  /* Dimension definition boxes (#182) -------------------------------- */
+  .dimension-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  .dimension-card {
+    background: var(--white);
+    padding: 13px 15px;
+  }
+  .dimension-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .dimension-card h3 {
+    margin: 0;
+  }
+  .dimension-card p {
+    margin: 5px 0 0;
+    font-size: var(--text-helper);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .dimension-weight {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    font-size: var(--text-helper);
+    color: var(--muted);
+  }
+  .dimension-weight input {
+    width: 62px;
+    height: 32px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--white);
+    padding: 4px 6px;
+    text-align: right;
+    font-family: var(--sans);
+    font-size: var(--text-table-row);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .dimension-weight input:focus {
+    outline: none;
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  /* Rubric Field table: one flat table per group (#182) -------------- */
+  .rubric-table {
+    table-layout: fixed;
+    min-width: 680px;
+  }
+  .rubric-table th:last-child,
+  .rubric-table td:last-child {
+    text-align: right;
   }
   .rubric-table td {
-    padding-top: 12px;
-    padding-bottom: 12px;
     vertical-align: top;
   }
   .rubric-table tr.is-open > td {
     background: var(--grey-50);
     border-bottom-color: var(--line);
   }
-  .rubric-field-toggle {
+  .rubric-field-title {
+    display: block;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .rubric-field-criteria {
+    display: block;
+    margin-top: 3px;
+    font-size: var(--text-helper);
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .rubric-actions {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
-    width: 100%;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .pen-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .pen-btn:hover {
+    border-color: var(--ink);
+    background: var(--orange-tint);
+  }
+  .pen-btn:focus-visible,
+  .remove-icon:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .remove-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border: 0;
     background: transparent;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
-    color: var(--ink);
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1.4;
-  }
-  .rubric-field-toggle:hover {
-    color: var(--orange-deep);
-  }
-  .rubric-field-toggle:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-  .rubric-field-toggle .rubric-field-chevron {
-    flex: none;
-    width: 12px;
-    font-size: 10px;
     color: var(--faint);
+    cursor: pointer;
   }
-  .rubric-table .rubric-meta {
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--text);
+  .remove-icon:hover {
+    color: var(--error);
+    background: var(--grey-50);
   }
-  .rubric-table {
-    table-layout: fixed;
-    min-width: 720px;
+  .rubric-editor-row > td {
+    background: var(--grey-50);
+  }
+  .rubric-table .rubric-editor-cell {
+    padding: 0 0 18px;
+    background: transparent;
+  }
+  .rubric-editor-card {
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--ink);
+    background: var(--white);
+    padding: 18px 20px;
+  }
+  .rubric-editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .rubric-editor-head h3 {
+    margin: 0;
+  }
+  .rubric-editor-fields {
+    display: grid;
+    gap: 14px;
+  }
+  .rubric-editor-row3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .rubric-editor-row3.is-two {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr);
+  }
+  .rubric-editor-row3 .hint {
+    margin-top: 4px;
+    max-width: 54ch;
+  }
+  .rubric-editor-card .textarea {
+    font-size: var(--text-table-row);
+  }
+  .rubric-empty {
+    border: 1px dashed var(--line-strong);
+    background: var(--grey-50);
+    padding: 22px;
+    margin: 0;
+    font-size: var(--text-helper);
+    line-height: 1.6;
+    color: var(--muted);
   }
   @media (max-width: 1023px) {
     .rubric-table {
@@ -1399,41 +1548,17 @@
       padding: 14px 0 16px;
     }
   }
-  .rubric-table .rubric-source {
-    font-family: var(--sans);
-    font-size: 12.5px;
-    line-height: 1.4;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-  }
-  .rubric-table .rubric-remove {
-    border: 0;
-    background: none;
-    padding: 0;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    color: var(--faint);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-  }
-  .rubric-table .rubric-remove:hover {
-    color: var(--error);
-  }
-  .rubric-editor-row > td {
-    background: var(--grey-50);
-    padding: 18px 16px 20px;
-  }
-  .rubric-empty {
-    border: 1px dashed var(--line-strong);
-    background: var(--grey-50);
-    padding: 22px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--muted);
+  @media (max-width: 900px) {
+    .rubric-editor-row3,
+    .rubric-editor-row3.is-two {
+      grid-template-columns: 1fr;
+    }
+    .rubric-editor-card {
+      padding: 14px;
+    }
   }
 
-  /* default scoring library dialog (Scoring tab) --------------------- */
+  /* Default rubric fields library (#182) ----------------------------- */
   .library-dialog {
     display: flex;
     flex-direction: column;
@@ -1461,91 +1586,36 @@
   .library-sub {
     margin: 3px 0 0;
     max-width: 74ch;
-    font-size: 11.5px;
+    font-size: var(--text-helper);
     line-height: 1.55;
     color: var(--muted);
   }
-  .library-sub code {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    border: 1px solid var(--line);
-    background: var(--grey-50);
-    padding: 0 3px;
-  }
-  .library-tools {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  .library-tools .input {
-    height: 36px;
-    font-size: 13px;
-  }
-  .library-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .library-tabs button {
-    border: 1px solid var(--line);
-    background: var(--white);
-    padding: 4px 8px;
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.4;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .library-tabs button:hover {
-    color: var(--ink);
-    border-color: var(--line-strong);
-  }
-  .library-tabs button[aria-pressed="true"] {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--white);
-  }
-  .library-tabs .segmented-count {
-    margin-left: 4px;
-    font-size: 10.5px;
-    opacity: 0.72;
-    font-variant-numeric: tabular-nums;
+  .library-body {
+    flex: 1;
+    overflow: auto;
+    padding: 4px 20px 16px;
   }
   .library-group-heading {
     display: flex;
     align-items: baseline;
     gap: 10px;
-    padding: 14px 0 4px;
+    padding: 16px 0 6px;
     border-bottom: 1px solid var(--line);
   }
   .library-group-heading strong {
-    font-size: 12px;
+    font-size: var(--text-row-title);
     color: var(--ink);
   }
   .library-group-heading span {
-    font-size: 11px;
+    font-size: var(--text-helper);
     color: var(--faint);
   }
   .library-row {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 9px 0;
+    gap: 14px;
+    padding: 12px 0;
     border-bottom: 1px solid var(--line);
-    cursor: pointer;
-  }
-  .library-row:hover {
-    background: var(--grey-50);
-  }
-  .library-row.is-included {
-    cursor: default;
-    opacity: 0.62;
-  }
-  .library-row .checkbox {
-    margin-top: 2px;
   }
   .library-row-main {
     flex: 1;
@@ -1553,100 +1623,69 @@
   }
   .library-row-label {
     display: block;
-    font-size: 13px;
+    font-size: var(--text-row-title);
     font-weight: 700;
     line-height: 1.35;
     color: var(--ink);
   }
   .library-row-description {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: var(--text-helper);
     line-height: 1.5;
     color: var(--muted);
+  }
+  .library-row-source {
+    display: block;
+    margin-top: 3px;
+    font-size: var(--text-micro);
+    line-height: 1.4;
+    color: var(--faint);
   }
   .library-row-meta {
     flex: none;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-width: 240px;
   }
-  .library-included {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--success-text);
-    white-space: nowrap;
-  }
-  .library-check-included {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    margin-top: 2px;
-    background: var(--success);
-    color: var(--white);
-  }
-  .weight-chip-label {
+  .library-add {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--line);
-    background: var(--grey-50);
-    padding: 1px 6px;
-    font-size: 10.5px;
-    line-height: 1.4;
-    color: var(--muted);
-    white-space: nowrap;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+    color: var(--ink);
+    cursor: pointer;
   }
-  .library-body {
-    flex: 1;
-    overflow: auto;
-    padding: 4px 20px 16px;
+  .library-add:hover {
+    border-color: var(--ink);
+    background: var(--orange-tint);
   }
-  .library-empty {
-    padding: 24px 0;
-    font-size: 12px;
-    color: var(--muted);
+  .library-add:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
   }
   .library-foot {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
-    flex-wrap: wrap;
     padding: 12px 20px;
     border-top: 1px solid var(--line);
     background: var(--grey-50);
   }
-  .library-foot .margin-note {
-    margin: 0;
-  }
 
-  /* Dimension weight allocation ruler -------------------------------- */
-  .weight-ruler-scroll {
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-bottom: 2px;
-  }
+  /* Dimension weight allocation ruler (#182) -------------------------- */
   .weight-ruler {
     position: relative;
     padding: 4px 7px 0;
   }
-  @media (max-width: 680px) {
-    .weight-ruler {
-      min-width: 520px;
-    }
-  }
   .weight-ruler-bar {
     display: flex;
-    height: 18px;
+    height: 26px;
     border: 1px solid var(--ink);
     background: var(--grey-100);
   }
@@ -1658,7 +1697,7 @@
     height: 100%;
     overflow: hidden;
     font-family: var(--sans);
-    font-size: 10.5px;
+    font-size: var(--text-helper);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     transition: width 120ms var(--ease);
@@ -1668,7 +1707,7 @@
     position: absolute;
     top: -4px;
     width: 14px;
-    height: 26px;
+    height: 30px;
     padding: 0;
     border: 2px solid var(--ink);
     background: var(--white);
@@ -1694,7 +1733,7 @@
   }
   .weight-ticks {
     position: relative;
-    height: 16px;
+    height: 20px;
     margin-top: 2px;
   }
   .weight-tick {
@@ -1712,42 +1751,57 @@
     position: absolute;
     top: 8px;
     transform: translateX(-50%);
-    font-size: 10px;
+    font-size: var(--text-micro);
     line-height: 1;
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }
-  .weight-chips {
+
+  /* Token Efficiency group (#182) ------------------------------------ */
+  .token-tab-note {
+    padding: 18px 0 4px;
+    max-width: 82ch;
+  }
+  .token-tab-note p {
+    margin: 0;
+  }
+  .token-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 16px;
+  }
+  .readonly-value {
     display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .weight-chip {
-    display: inline-flex;
     align-items: center;
-    gap: 7px;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
     border: 1px solid var(--line);
-    background: var(--white);
-    padding: 5px 9px;
-    font-size: 12px;
-    color: var(--text);
-  }
-  .weight-chip-name {
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .weight-chip-pct {
-    font-weight: 700;
+    background: var(--grey-50);
+    padding: 10px 13px;
+    font-size: var(--text-body);
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
-  .weight-swatch {
-    flex: none;
-    width: 11px;
-    height: 11px;
-    border: 1px solid var(--line-strong);
+  .readonly-value span {
+    font-size: var(--text-micro);
+    color: var(--faint);
+  }
+  @media (max-width: 900px) {
+    .token-fields {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .plate-head-stacked {
+      flex-wrap: wrap;
+    }
+    .plate-head-stacked .plate-actions {
+      width: 100%;
+      margin-left: 0;
+    }
   }
   @media (max-width: 900px) {
     .plate-head-inline {

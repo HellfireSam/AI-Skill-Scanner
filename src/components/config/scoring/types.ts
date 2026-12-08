@@ -13,8 +13,8 @@ export interface EditableField {
   /**
    * The field's provenance in plain words (#166), e.g. "Anthropic's 4D Framework ·
    * Delegation #9", "This case's brief" or "Self-designed"; blank when the
-   * author has none to record. A legacy stored machine tag is resolved to words
-   * when the editor loads it, so saving migrates it.
+   * author has none to record. It is display/legacy data now: the editor does not
+   * author it (#182).
    */
   sourceRef: string;
 }
@@ -30,12 +30,21 @@ export interface WeightsSectionProps {
   type: QuestionType;
   applicable: Dimension[];
   weights: DimensionWeights;
-  weightSum: number;
   setWeights: Dispatch<SetStateAction<DimensionWeights>>;
   onResetWeights: () => void;
 }
 
-export interface RubricSectionProps {
+/** The two authored token numbers the Token Efficiency group reads (#182). */
+export interface TokenEfficiencyProps {
+  /** The resolved Goal token usage, in tokens. */
+  goalTokens: number;
+  /** The read-only Session token limit, in tokens. */
+  sessionTokenLimit: number;
+  /** Author one goal edit; the resolved number comes back through `goalTokens`. */
+  onGoalChange: (value: string) => void;
+}
+
+export interface RubricSectionProps extends TokenEfficiencyProps {
   type: QuestionType;
   fields: EditableField[];
   updateField: (index: number, patch: Partial<EditableField>) => void;
@@ -43,9 +52,7 @@ export interface RubricSectionProps {
   addField: (dimension: FieldDimension) => void;
   /** The documented default instrument fields for this Question Type. */
   libraryFields: EditableField[];
-  /** Provenance label for the library (catalogue version or built-in element set). */
-  librarySourceLabel: string;
-  /** Appends the selected documented fields, preserving their authored defaults. */
+  /** Appends the selected documented fields as independent custom copies. */
   onAddLibraryFields: (fields: EditableField[]) => void;
 }
 

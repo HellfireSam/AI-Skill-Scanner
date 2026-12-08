@@ -173,6 +173,38 @@ assert(
   "Open-Ended fields never carry the retired Applies-to value (#164)",
 );
 
+console.log("default-library copies save as independent fields (#182)");
+const audience = (sourceRef?: string) => ({
+  label: "Defines the audience for the deliverable",
+  description: "The examinee names who will read or use the deliverable.",
+  kind: "boolean" as const,
+  target: 1,
+  weight: 1,
+  dimension: "prompt" as const,
+  ...(sourceRef ? { sourceRef } : {}),
+});
+const libraryCopies = parseQuestionBody(
+  { type: "open_ended", fields: [audience("Anthropic's 4D Framework · Description #1"), audience()] },
+  openRecord,
+);
+assert(libraryCopies.ok, "two copies of the same default field are accepted");
+if (libraryCopies.ok) {
+  assert(libraryCopies.value.fields.length === 2, "both default-library copies are kept");
+  assert(
+    libraryCopies.value.fields[0].key !== libraryCopies.value.fields[1].key,
+    "each + mints its own field key, so re-adding a default never collides",
+  );
+  assert(
+    libraryCopies.value.fields[0].label === libraryCopies.value.fields[1].label,
+    "the independent copies keep the default's title",
+  );
+  assert(
+    libraryCopies.value.fields[0].sourceRef === "Anthropic's 4D Framework · Description #1" &&
+      libraryCopies.value.fields[1].sourceRef === null,
+    "an added default's plain-word provenance travels with its copy",
+  );
+}
+
 console.log("capability saves always allow branching (#181)");
 const branchingOff = parseQuestionBody(
   {

@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * The Scoring tab module (#181 placeholder wiring).
+ * The Scoring tab module (#181 split, #182 refresh).
  *
- * Structural only in #181: the workbench split renders the existing ScoringTab
- * from one per-tab module, and carries the per-Question state into it. The
- * Scoring refresh (#182) owns this module and its scoring/ children.
+ * Carries the per-Question draft state into the refreshed Scoring surfaces: the
+ * dimension ruler, the rubric groups (Deliverable / Conversation / Token
+ * Efficiency) and the answer key for Multiple Choice. The Token Efficiency group
+ * reads the two authored token numbers through the same draft seam the Agent tab
+ * uses, so the goal authored here is the number the save path records.
  */
 
 import { useMemo } from "react";
 import { applicableDimensions } from "@/lib/scoring";
-import { weightTotal } from "@/lib/scoring-editor";
+import { type QuestionType } from "@/lib/types";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
 import { sourceRefText } from "@/lib/rubric-display";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
@@ -25,49 +27,49 @@ interface Props {
   conversationInstrumentVersion: string;
 }
 
-export function ScoringTabPanel({
-  draft,
-  defaultConversationLibraryFields,
-  conversationInstrumentVersion,
-}: Props) {
+/**
+ * The library a Question Type offers. Conversation Questions use the constant
+ * documented 21-field catalogue; Open-Ended Prompts use the built-in prompt
+ * elements; Multiple Choice has no rubric.
+ */
+function instrumentLibraryFor(
+  type: QuestionType,
+  defaultConversationLibraryFields: EditableField[],
+): EditableField[] {
+  if (type === "conversation") {
+    // The library is the constant documented catalogue (#165); its provenance is
+    // recommended for storage in plain words (#166).
+    return defaultConversationLibraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) }));
+  }
+  if (type === "open_ended") {
+    return defaultPromptFields().map((field) => ({ ...field, sourceRef: "" }));
+  }
+  return [];
+}
+
+export function ScoringTabPanel({ draft, defaultConversationLibraryFields }: Props) {
   const type = draft.question.type;
   const applicable = applicableDimensions(type);
-  const weightSum = useMemo(() => weightTotal(draft.weights, applicable), [applicable, draft.weights]);
-  // The default library is the documented instrument for this Question Type:
-  // the constant Conversation catalogue (#165) or the built-in Open-Ended prompt
-  // elements. Multiple Choice has no rubric.
-  const instrumentLibraryFields = useMemo<EditableField[]>(() => {
-    if (type === "conversation") {
-      // The library is the constant documented catalogue (#165); its provenance
-      // is recommended for storage in plain words (#166).
-      return defaultConversationLibraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) }));
-    }
-    if (type === "open_ended") {
-      return defaultPromptFields().map((field) => ({
-        ...field,
-        sourceRef: "",
-      }));
-    }
-    return [];
-  }, [type, defaultConversationLibraryFields]);
-  const instrumentLibraryLabel =
-    type === "conversation" ? conversationInstrumentVersion : "Built-in default prompt elements";
-
+  const instrumentLibraryFields = useMemo<EditableField[]>(
+    () => instrumentLibraryFor(type, defaultConversationLibraryFields),
+    [type, defaultConversationLibraryFields],
+  );
   return (
     <ScoringTab
       type={type}
       applicable={applicable}
       weights={draft.weights}
-      weightSum={weightSum}
       setWeights={draft.setWeights}
       onResetWeights={() => draft.setWeights(defaultWeights(type))}
       fields={draft.fields}
       libraryFields={instrumentLibraryFields}
-      librarySourceLabel={instrumentLibraryLabel}
       onAddLibraryFields={draft.addLibraryFields}
       updateField={draft.updateField}
       removeField={draft.removeField}
       addField={draft.addField}
+      goalTokens={draft.resolvedGoalTokens}
+      sessionTokenLimit={draft.limits.maxSessionTokens}
+      onGoalChange={draft.onGoalEdited}
       options={draft.options}
       correctCount={draft.options.filter((option) => option.isCorrect).length}
       updateOption={draft.updateOption}

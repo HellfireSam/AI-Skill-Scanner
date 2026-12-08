@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The Config View Scoring tab: Dimension weights plus, depending on the
- * Question Type, Rubric Fields or the answer key. It owns no state; the editor
- * passes the same state and handlers as before the prefactor.
+ * The Config View Scoring tab: the Scoring dimensions plate plus, depending on the
+ * Question Type, the Rubric Fields (with the Token Efficiency group) or the answer
+ * key. It owns no state; the editor passes the same state and handlers as before
+ * the prefactor.
  */
 
 import { AnswerOptionsSection } from "./AnswerOptionsSection";
@@ -16,7 +17,6 @@ export function ScoringTab(props: ScoringTabProps) {
     type,
     applicable,
     weights,
-    weightSum,
     setWeights,
     onResetWeights,
     fields,
@@ -24,8 +24,10 @@ export function ScoringTab(props: ScoringTabProps) {
     removeField,
     addField,
     libraryFields,
-    librarySourceLabel,
     onAddLibraryFields,
+    goalTokens,
+    sessionTokenLimit,
+    onGoalChange,
   } = props;
   return (
     <>
@@ -34,7 +36,6 @@ export function ScoringTab(props: ScoringTabProps) {
           type={type}
           applicable={applicable}
           weights={weights}
-          weightSum={weightSum}
           setWeights={setWeights}
           onResetWeights={onResetWeights}
         />
@@ -48,8 +49,10 @@ export function ScoringTab(props: ScoringTabProps) {
           removeField={removeField}
           addField={addField}
           libraryFields={libraryFields}
-          librarySourceLabel={librarySourceLabel}
           onAddLibraryFields={onAddLibraryFields}
+          goalTokens={goalTokens}
+          sessionTokenLimit={sessionTokenLimit}
+          onGoalChange={onGoalChange}
         />
       ) : (
         <AnswerOptionsSection
