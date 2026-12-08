@@ -145,11 +145,11 @@ function seedConversationInstrument(questionKey: string): ConversationInstrument
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
-/** How many Sales employees took a Conversation before the instrument existed. */
+/** How many Business employees took a Conversation before the instrument existed. */
 const DEMO_PRE_INSTRUMENT_CONVERSATION_ATTEMPTS = 8;
 
 /**
- * Where the scored, instrumented Conversation Attempts start in the Sales
+ * Where the scored, instrumented Conversation Attempts start in the Business
  * employee list. The last eight accounts took the pre-instrument Attempts; the
  * four before them take the scored ones, which leaves the first eight as fresh
  * accounts for live demo runs and the test suites.
@@ -673,8 +673,8 @@ async function seedScoredConversationAttempts(args: {
 }): Promise<number> {
   const { organizationId, question, material, replay, employees, fixtures, now } = args;
   const runner = createRecordedConversationRunner(material, replay);
-  // Small Functions (Operations has eight employees) need the offset clamped so a
-  // Question still receives its demo Attempts instead of silently receiving none.
+  // A Function with fewer employees than demo Attempts needs the offset clamped so
+  // a Question still receives its demo Attempts instead of silently receiving none.
   const offset = Math.min(
     DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET,
     Math.max(0, employees.length - fixtures.attempts.length),

@@ -82,7 +82,7 @@ async function main(): Promise<void> {
   const pilot = await seedDemoData({ profile: "pilot" });
   assert(pilot.profile === "pilot", "the summary reports the profile it seeded");
   assert(pilot.organization.slug === DEMO_ORGANIZATION_SLUG, "the pilot seed creates the demo Organization");
-  assert(pilot.functions === 4, "the pilot seed creates the 4 Functions");
+  assert(pilot.functions === 2, "the pilot seed creates the 2 Functions (Business and IT)");
   assert(pilot.employees === 66, "the pilot seed creates all 66 Employees");
   assert(pilot.questions === 3, "the pilot seed creates exactly three Questions");
   const pilotSeeds = seedQuestionsForProfile("pilot");
@@ -124,19 +124,19 @@ async function main(): Promise<void> {
     "the pilot seed stores two Validation certificates (the Open-Ended and Conversation Questions)",
   );
   // One demo Attempt per employee in the Question's Function: 20 IT Multiple
-  // Choice + 18 Finance Open-Ended = 38 scored, plus the pilot Conversation's
+  // Choice + 46 Business Open-Ended = 66 scored, plus the pilot Conversation's
   // five scored demo Attempts replayed through the engine from the committed
-  // scored-Attempt fixture (#169) = 43.
+  // scored-Attempt fixture (#169) = 71.
   assert(
-    pilot.attempts === 43,
-    "the pilot seed replays 43 offline Evaluate Attempts (20 + 18 + 5 scored)",
+    pilot.attempts === 71,
+    "the pilot seed replays 71 offline Evaluate Attempts (20 + 46 + 5 scored)",
   );
   const pilotAttempts = await getDb()
     .select()
     .from(attempts)
     .where(eq(attempts.organizationId, pilot.organization.id));
   assert(
-    pilotAttempts.length === 43 && pilotAttempts.every((row) => row.status === "scored"),
+    pilotAttempts.length === 71 && pilotAttempts.every((row) => row.status === "scored"),
     "every pilot demo Attempt is scored and none is awaiting assessment",
   );
   const pilotQuestionsByKey = new Map(pilotQuestions.map((question) => [question.key, question.id]));
@@ -145,8 +145,8 @@ async function main(): Promise<void> {
     "the Multiple Choice pilot Question carries its 20 demo Attempts",
   );
   assert(
-    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 18,
-    "the Open-Ended pilot Question carries its 18 demo Attempts",
+    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 46,
+    "the Open-Ended pilot Question carries its 46 demo Attempts",
   );
   // #169: the default (pilot) seed carries scored demo Conversation Attempts, so
   // the demo's Session report, transcript and judging-evidence surfaces still
@@ -212,7 +212,7 @@ async function main(): Promise<void> {
     "the pilot Conversation Attempt is an engine-produced finished Session with a valid hash chain",
   );
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  assert(pilotDashboard.kpis.attempts === 43, "the pilot dashboard analyses the 43 scored Attempts");
+  assert(pilotDashboard.kpis.attempts === 71, "the pilot dashboard analyses the 71 scored Attempts");
   assert(pilotDashboard.kpis.awaitingAssessment === 0, "the pilot dashboard has no awaiting-assessment Attempts");
   assert(
     pilotDashboard.questionUsage.length === 3,
@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   const summary = await seedDemoData({ profile: "full" });
   assert(summary.profile === "full", "the full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
-  assert(summary.functions === 4, "the seed creates 4 Functions");
+  assert(summary.functions === 2, "the seed creates 2 Functions (Business and IT)");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
 
@@ -251,9 +251,12 @@ async function main(): Promise<void> {
   );
   // 58 Phase 3 Attempts + 4 instrumented Northwind + 40 question-bank/file-work
   // demo Attempts + 5 pilot-Conversation Attempts (#169) = 107 scored, plus the 8
-  // pre-instrument Conversation Attempts.
-  const expectedAttempts = 115;
-  const expectedScoredAttempts = 107;
+  // pre-instrument Conversation Attempts. #175 folded Sales/Finance/Operations
+  // into Business, so the two Business Open-Ended Questions seed one Attempt per
+  // Business employee (46) instead of per retired Function: 107 + 26 + 28 = 161
+  // scored, plus the 8 pre-instrument Conversation Attempts = 169.
+  const expectedAttempts = 169;
+  const expectedScoredAttempts = 161;
   assert(
     summary.attempts === expectedAttempts,
     `the seed replays ${expectedAttempts} offline Attempts (${expectedScoredAttempts} scored + 8 awaiting assessment)`,
@@ -451,11 +454,14 @@ async function main(): Promise<void> {
       dashboard.questionUsage.length === SEED_QUESTIONS.length,
       "the dashboard's Question record covers every seeded Question",
     );
-  assert(dashboard.functions.length === 4, "the dashboard groups by the 4 Functions");
+  assert(dashboard.functions.length === 2, "the dashboard groups by the 2 Functions");
   assert(dashboard.filteredFunction === null, "no Function filter is applied by default");
-  const finance = await buildDashboard(summary.organization.id, "finance");
-  assert(finance.kpis.attempts === 23, "the Finance filter narrows the dashboard to 23 scored Attempts");
-  assert(finance.kpis.awaitingAssessment === 0, "the Finance filter has no awaiting-assessment Attempts");
+  const business = await buildDashboard(summary.organization.id, "business");
+  assert(business.kpis.attempts === 131, "the Business filter narrows the dashboard to 131 scored Attempts");
+  assert(business.kpis.awaitingAssessment === 8, "the Business filter keeps the awaiting-assessment Attempts");
+  const itDashboard = await buildDashboard(summary.organization.id, "it");
+  assert(itDashboard.kpis.attempts === 30, "the IT filter narrows the dashboard to 30 scored Attempts");
+  assert(itDashboard.kpis.awaitingAssessment === 0, "the IT filter has no awaiting-assessment Attempts");
   const summaries = await listQuestionSummaries(summary.organization.id);
   const it = summaries.find((entry) => entry.key === "it-json-incident-extraction");
   assert(it?.attempts === 20 && it.correctCount === 1, "the Question log summary counts Attempts and the answer key");
@@ -467,7 +473,7 @@ async function main(): Promise<void> {
     "readiness for the seeded Question resolves from the stored Validation",
   );
   assert(
-    (await countAttempts(summary.organization.id, readyQuestion?.id ?? -1)) === 20,
+    (await countAttempts(summary.organization.id, readyQuestion?.id ?? -1)) === 46,
     "attempt counts are read per scoped Question",
   );
 
@@ -478,7 +484,7 @@ async function main(): Promise<void> {
     .returning();
   const [otherFunction] = await getDb()
     .insert(functions)
-    .values({ organizationId: otherOrganization.id, slug: "sales", name: "Sales", sortOrder: 1 })
+    .values({ organizationId: otherOrganization.id, slug: "other-function", name: "Other Function", sortOrder: 1 })
     .returning({ id: functions.id });
   const otherQuestion = await createQuestion(otherOrganization.id, {
     key: "other-org-question",

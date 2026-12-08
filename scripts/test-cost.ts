@@ -133,8 +133,8 @@ function fact(overrides: Partial<UsageRecordFact>): UsageRecordFact {
     questionId: 1,
     questionKey: "q",
     questionTitle: "Question",
-    functionSlug: "sales",
-    functionName: "Sales",
+    functionSlug: "business",
+    functionName: "Business",
     employeeId: 1,
     employeeName: "Employee One",
     turnId: 1,
@@ -166,9 +166,11 @@ async function main(): Promise<void> {
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
   if (!adminIdentity) throw new Error("The seeded demo admin could not authenticate.");
   const adminCookie = (await createSessionCookie(adminIdentity)).header;
-  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
-  const financeEmployees = (await listEmployees(organizationId)).filter(
-    (employee) => employee.functionSlug === "finance",
+  // #175: the folded Sales, Finance and Operations Questions all belong to the
+  // Business Function, so one employee pool serves the Conversation and the
+  // Open-Ended Question.
+  const businessEmployees = (await listEmployees(organizationId)).filter(
+    (employee) => employee.functionSlug === "business",
   );
   const conversation = await getQuestionByKey(organizationId, CONVERSATION_KEY);
   const openEnded = await getQuestionByKey(organizationId, OPEN_ENDED_KEY);
@@ -219,8 +221,8 @@ async function main(): Promise<void> {
       questionId: 2,
       questionKey: "other",
       questionTitle: "Other Question",
-      functionSlug: "finance",
-      functionName: "Finance",
+      functionSlug: "it",
+      functionName: "IT",
       employeeId: 2,
       employeeName: "Employee Two",
       createdAt: "2026-04-02T09:00:00.000Z",
@@ -276,7 +278,7 @@ async function main(): Promise<void> {
   equal(harnessRun.providerCost, { amount: 0.00042, currency: "USD" }, "the harness carries the provider-reported cost");
 
   console.log("Engine write path: conversation usage and totals");
-  const employee = salesEmployees[0]!;
+  const employee = businessEmployees[0]!;
   const runner = conversationRunner();
   const started = await startSession(
     organizationId,
@@ -317,7 +319,7 @@ async function main(): Promise<void> {
   assert(costReport.byDay.length >= 1, "the report includes a day row");
 
   console.log("Provider-reported cost in the engine");
-  const reportedEmployee = salesEmployees[1]!;
+  const reportedEmployee = businessEmployees[1]!;
   const reportedRunner = conversationRunner({ input: 10, output: 5, total: 15 }, { amount: 0.5, currency: "USD" });
   const reportedSession = await startSession(
     organizationId,
@@ -359,7 +361,7 @@ async function main(): Promise<void> {
   );
 
   console.log("Screening usage attribution");
-  const screeningEmployee = salesEmployees[2]!;
+  const screeningEmployee = businessEmployees[2]!;
   const current = await getQuestionByKey(organizationId, CONVERSATION_KEY);
   if (!current?.configuration) throw new Error("The Conversation configuration is missing.");
   const configuration = structuredClone(current.configuration);
@@ -408,19 +410,19 @@ async function main(): Promise<void> {
 
   console.log("Judge usage lands on the Attempt");
   const judgeQuestion = openEnded;
-  // The seed gives every finance employee an Attempt on this Question; raise the
+  // The seed gives every Business employee an Attempt on this Question; raise the
   // test-only policy so the judge path can take one more (the policy snapshot on
   // the new Attempt keeps this test-local).
   await updateQuestion(organizationId, OPEN_ENDED_KEY, { maxAttempts: 2 });
-  const financeEmployee = (
+  const freeEmployee = (
     await Promise.all(
-      financeEmployees.map(async (employee) => ({
+      businessEmployees.map(async (employee) => ({
         employee,
         attempts: await countAttemptsForEmployee(organizationId, employee.id, openEnded.id),
       })),
     )
   ).find((entry) => entry.attempts < 2)?.employee;
-  if (!financeEmployee) throw new Error("No finance employee has a free Attempt on the seeded Open-Ended Question.");
+  if (!freeEmployee) throw new Error("No Business employee has a free Attempt on the seeded Open-Ended Question.");
   const agentRunner: AgentRunner = async () => ({
     agentOutput: "Final finance result",
     tokens: { input: 80, output: 40, total: 120 },
@@ -434,7 +436,7 @@ async function main(): Promise<void> {
   };
   const openSession = await startSession(
     organizationId,
-    { questionKey: OPEN_ENDED_KEY, origin: "examinee", employeeId: financeEmployee.id },
+    { questionKey: OPEN_ENDED_KEY, origin: "examinee", employeeId: freeEmployee.id },
     { agentRunner },
   );
   const openTurn = await submitTurn(

@@ -33,24 +33,28 @@ import { resetTestDatabase } from "./test-helpers";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 /**
- * The committed demo seed: 58 scored Phase 3 Attempts, the four instrumented
- * Northwind Conversation Attempts scored through the protocol v4 path (#62), the
- * pilot Conversation's five scored Attempts (#169), and the 20 question-bank demo
- * Attempts (4 Questions × 5). The eight pre-instrument Conversation Attempts
- * stay unscored (no backfill).
+ * The committed demo seed: the pre-instrument and instrumented Conversation
+ * Attempts scored through the protocol v4 path (#62), the pilot Conversation's
+ * five scored Attempts (#169), the 20 question-bank demo Attempts (4 Questions ×
+ * 5), and the eight pre-instrument Conversation Attempts that stay unscored (no
+ * backfill).
+ *
+ * #175 folded Sales, Finance and Operations into one Business Function, so each
+ * Business Open-Ended Question now seeds one Attempt per Business employee (46)
+ * instead of one per retired-Function employee. The full bank is 161 scored
+ * Attempts — 131 Business (the 46-employee risk register and invoice audit, the
+ * capped forecast audit and the 34 scored Conversation Attempts) plus 30 IT —
+ * and 8 awaiting-assessment Attempts, 169 in total.
  */
-const SEEDED_SCORED_ATTEMPTS = 107;
+const SEEDED_SCORED_ATTEMPTS = 161;
 const SEEDED_AWAITING_ATTEMPTS = 8;
 const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
 const SEEDED_CONVERSATION_SCORED = 4;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
-/** Sales scores 20 Open-Ended Attempts, the four scored Conversations, the Kestrel and pipeline demo Attempts. */
-const SEEDED_SALES_SCORED_ATTEMPTS = 20 + SEEDED_CONVERSATION_SCORED + 5 + 5;
-/**
- * Operations has the Harbor, forecast-audit and depot-schedule demo Attempts
- * (5 each) plus the pilot Conversation's five scored Attempts (#169).
- */
-const SEEDED_OPERATIONS_SCORED_ATTEMPTS = 20;
+/** Business scores every folded Function's Attempts: 131 of the 161 scored Attempts. */
+const SEEDED_BUSINESS_SCORED_ATTEMPTS = 131;
+/** IT keeps the Multiple Choice Question and its two file-work Conversations. */
+const SEEDED_IT_SCORED_ATTEMPTS = 30;
 
 let passed = 0;
 let failed = 0;
@@ -101,32 +105,32 @@ async function main(): Promise<void> {
 
   console.log("The default pilot profile (#168)");
   // One Question per Type, so the dashboard/Question record must show exactly
-  // three Questions: the 20 IT Multiple Choice and 18 Finance Open-Ended demo
-  // Attempts plus the pilot Conversation'''s five scored demo Attempts (#169).
+  // three Questions: the 20 IT Multiple Choice and 46 Business Open-Ended demo
+  // Attempts plus the pilot Conversation's five scored demo Attempts (#169).
   const pilot = await seedDemoData({ profile: "pilot" });
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
-  equal(pilot.attempts, 43, "the pilot seed produces 43 scored Attempts offline (20 + 18 + 5)");
+  equal(pilot.attempts, 71, "the pilot seed produces 71 scored Attempts offline (20 + 46 + 5)");
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  equal(pilotDashboard.kpis.attempts, 43, "the pilot dashboard analyses the 43 scored Attempts");
+  equal(pilotDashboard.kpis.attempts, 71, "the pilot dashboard analyses the 71 scored Attempts");
   equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
-  equal(pilotDashboard.functions.length, 4, "the pilot dashboard still groups the four seeded Functions");
+  equal(pilotDashboard.functions.length, 2, "the pilot dashboard groups the two seeded Functions");
   const pilotFunctionAttempts = Object.fromEntries(
     pilotDashboard.functions.map((fn) => [fn.slug, fn.attempts]),
   );
   equal(
     pilotFunctionAttempts,
-    { sales: 0, finance: 18, it: 20, operations: 5 },
-    "the pilot Attempts group into the IT Multiple Choice, Finance Open-Ended and Operations Conversation Functions",
+    { business: 51, it: 20 },
+    "the pilot Attempts group into the IT Multiple Choice and Business Open-Ended and Conversation Functions",
   );
   equal(
     pilotDashboard.histogram.reduce((sum, bin) => sum + bin.total, 0),
-    43,
-    "the pilot score histogram contains only the 43 scored Attempts",
+    71,
+    "the pilot score histogram contains only the 71 scored Attempts",
   );
   equal(
     pilotDashboard.questionUsage.map((row) => `${row.questionKey}:${row.attempts}`).sort(),
     [
-      "finance-vendor-invoice-audit:18",
+      "finance-vendor-invoice-audit:46",
       "it-json-incident-extraction:20",
       "operations-fix-prioritisation-evidence:5",
     ],
@@ -134,16 +138,16 @@ async function main(): Promise<void> {
   );
   equal(
     pilotDashboard.finalScores.filter((row) => row.finalScore !== null).length,
-    43,
+    71,
     "the pilot dashboard derives one scored Final Score per scored Attempt",
   );
   equal(
-    pilotDashboard.dimensionAverages.find((row) => row.dimension === "output")?.byFunction.finance !== null,
+    pilotDashboard.dimensionAverages.find((row) => row.dimension === "output")?.byFunction.business !== null,
     true,
     "the pilot Open-Ended Attempts carry an Output dimension average",
   );
   equal(
-    pilotDashboard.dimensionAverages.find((row) => row.dimension === "prompt")?.byFunction.finance !== null,
+    pilotDashboard.dimensionAverages.find((row) => row.dimension === "prompt")?.byFunction.business !== null,
     true,
     "the pilot Open-Ended Attempts carry a Prompt dimension average",
   );
@@ -192,31 +196,25 @@ async function main(): Promise<void> {
     SEEDED_AWAITING_ATTEMPTS,
     `the dashboard counts the ${SEEDED_AWAITING_ATTEMPTS} pre-instrument Conversation Attempts awaiting assessment`,
   );
-  equal(dashboard.functions.length, 4, "the dashboard groups the seeded programme by Function");
-  const sales = dashboard.functions.find((fn) => fn.slug === "sales");
-  const finance = dashboard.functions.find((fn) => fn.slug === "finance");
+  equal(dashboard.functions.length, 2, "the dashboard groups the seeded programme into Business and IT");
+  const business = dashboard.functions.find((fn) => fn.slug === "business");
+  const it = dashboard.functions.find((fn) => fn.slug === "it");
   equal(
-    sales?.attempts,
-    SEEDED_SALES_SCORED_ATTEMPTS,
-    "Sales scores its 20 Open-Ended and 4 instrumented Conversation Attempts",
+    business?.attempts,
+    SEEDED_BUSINESS_SCORED_ATTEMPTS,
+    "Business scores the folded Sales, Finance and Operations Attempts",
   );
   equal(
-    sales?.awaitingAttempts,
+    business?.awaitingAttempts,
     SEEDED_AWAITING_ATTEMPTS,
-    "Sales shows the 8 pre-instrument Conversation Attempts awaiting assessment",
+    "Business shows the 8 pre-instrument Conversation Attempts awaiting assessment",
   );
-  equal(finance?.attempts, 23, "Finance scores its 18 Open-Ended and 5 gross-margin demo Attempts");
-  equal(finance?.awaitingAttempts, 0, "Finance has no awaiting-assessment Attempts");
-  const operations = dashboard.functions.find((fn) => fn.slug === "operations");
-  equal(
-    operations?.attempts,
-    SEEDED_OPERATIONS_SCORED_ATTEMPTS,
-    "Operations scores its Harbor, depot-schedule and pilot-Conversation demo Attempts",
-  );
+  equal(it?.attempts, SEEDED_IT_SCORED_ATTEMPTS, "IT scores its Multiple Choice and file-work Conversation Attempts");
+  equal(it?.awaitingAttempts, 0, "IT has no awaiting-assessment Attempts");
   equal(
     dashboard.functions.filter((fn) => fn.awaitingAttempts > 0).map((fn) => fn.slug),
-    ["sales"],
-    "only the Conversation Function carries awaiting-assessment counts",
+    ["business"],
+    "only Business carries awaiting-assessment counts",
   );
   const histogramTotal = dashboard.histogram.reduce((sum, bin) => sum + bin.total, 0);
   equal(histogramTotal, SEEDED_SCORED_ATTEMPTS, "the score histogram contains only the scored Attempts");
@@ -265,13 +263,13 @@ async function main(): Promise<void> {
     dashboard.functions.every((fn) => fn.avgFinalScore === null || (fn.avgFinalScore >= 0 && fn.avgFinalScore <= 100)),
     "the Function Final Score averages are either absent or within 0–100",
   );
-  const salesScoredFinals = dashboard.finalScores.filter(
-    (row) => row.functionSlug === "sales" && row.finalScore !== null,
+  const businessScoredFinals = dashboard.finalScores.filter(
+    (row) => row.functionSlug === "business" && row.finalScore !== null,
   );
   equal(
-    salesScoredFinals.length,
-    SEEDED_SALES_SCORED_ATTEMPTS,
-    "Sales derives 24 scored Final Scores from its Open-Ended and instrumented Conversation Attempts",
+    businessScoredFinals.length,
+    SEEDED_BUSINESS_SCORED_ATTEMPTS,
+    "Business derives its scored Final Scores from the folded Open-Ended and Conversation Attempts",
   );
 
   console.log("\nPer-Question usage");
@@ -309,15 +307,26 @@ async function main(): Promise<void> {
   equal(operationsUsage?.attempts, 0, "the not-ready Question reports zero Attempts");
 
   console.log("\nFunction filter");
-  const financeDashboard = await buildDashboard(organizationId, "finance");
-  equal(financeDashboard.kpis.attempts, 23, "the Finance filter narrows scored Attempts");
-  equal(financeDashboard.kpis.awaitingAssessment, 0, "the Finance filter has no awaiting-assessment Attempts");
+  const businessDashboard = await buildDashboard(organizationId, "business");
+  equal(businessDashboard.kpis.attempts, SEEDED_BUSINESS_SCORED_ATTEMPTS, "the Business filter narrows scored Attempts");
   equal(
-    financeDashboard.questionUsage.length,
-    SEED_QUESTIONS.filter((question) => question.functionSlug === "finance").length,
-    "the Finance filter narrows the Question record",
+    businessDashboard.kpis.awaitingAssessment,
+    SEEDED_AWAITING_ATTEMPTS,
+    "the Business filter keeps the awaiting-assessment Attempts",
   );
-  equal(financeDashboard.questionUsage[0]?.functionSlug, "finance", "the filtered Question row stays in Finance");
+  equal(
+    businessDashboard.questionUsage.length,
+    SEED_QUESTIONS.filter((question) => question.functionSlug === "business").length,
+    "the Business filter narrows the Question record",
+  );
+  equal(businessDashboard.questionUsage[0]?.functionSlug, "business", "the filtered Question row stays in Business");
+  const itDashboard = await buildDashboard(organizationId, "it");
+  equal(itDashboard.kpis.attempts, SEEDED_IT_SCORED_ATTEMPTS, "the IT filter narrows scored Attempts");
+  equal(
+    itDashboard.questionUsage.length,
+    SEED_QUESTIONS.filter((question) => question.functionSlug === "it").length,
+    "the IT filter narrows the Question record",
+  );
 
   console.log("\nPreview Sessions are excluded from every analytic");
   const beforePreview = await buildDashboard(organizationId, null);
@@ -346,7 +355,9 @@ async function main(): Promise<void> {
   equal(afterPreview.questionUsage, beforePreview.questionUsage, "a Preview Session never enters per-Question usage or token counts");
 
   console.log("\nUsage counts abandoned examinee work but never previews");
-  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const businessEmployees = (await listEmployees(organizationId)).filter(
+    (employee) => employee.functionSlug === "business",
+  );
   const beforeAbandon = await buildDashboard(organizationId, null);
   const abandonClock = makeClock("2026-03-02T09:00:00.000Z");
   // An abandoned Session has zero Turns (#143); a Turn refused after it spent its
@@ -359,7 +370,7 @@ async function main(): Promise<void> {
   });
   const abandoned = await startSession(
     organizationId,
-    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: salesEmployees[0].id },
+    { questionKey: conversationQuestion.key, origin: "examinee", employeeId: businessEmployees[0].id },
     { clock: abandonClock.clock, conversationAgentRunner: abandonRunner },
   );
   abandonClock.advance(1_000);

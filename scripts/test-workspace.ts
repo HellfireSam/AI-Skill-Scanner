@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     return row.id;
   };
   const itFunctionId = functionId("it");
-  const salesFunctionId = functionId("sales");
+  const businessFunctionId = functionId("business");
   const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!mcQuestion || !conversationQuestion) throw new Error("The seeded Questions are missing.");
@@ -337,7 +337,7 @@ async function main(): Promise<void> {
   const conversationEmployee = await createExaminee(
     organizationId,
     admin.userId,
-    salesFunctionId,
+    businessFunctionId,
     "Conversation Employee",
     "conversation.workspace@northstar-demo.com",
   );
@@ -435,7 +435,7 @@ async function main(): Promise<void> {
   const revalidatingEmployee = await createExaminee(
     organizationId,
     admin.userId,
-    salesFunctionId,
+    businessFunctionId,
     "Revalidating Employee",
     "revalidating.workspace@northstar-demo.com",
   );

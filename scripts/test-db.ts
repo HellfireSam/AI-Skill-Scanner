@@ -6,7 +6,10 @@
  * - the schema stores the domain rows with Postgres types (doubles round-trip,
  *   timestamps parse, checks and cascades enforce);
  * - the typed boot configuration is what the app and health endpoint use;
- * - the health route reports the database as up.
+ * - the health route reports the database as up;
+ * - the #175 Functions data migration merges Sales/Finance/Operations into
+ *   Business, leaves IT in place, repoints every Question and Employee and is
+ *   repeatable-safe.
  *
  * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
  * name must end in `_test` (TEST_DATABASE_URL, or DATABASE_URL with `_test`
@@ -15,10 +18,12 @@
  * Run with: npm run test:db
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { GET } from "../src/app/api/health/route";
 import { checkDatabase, closeDb, getDb, getPool } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
+import { MIGRATIONS_FOLDER, runMigrations } from "../src/lib/db/migrate";
 import * as schema from "../src/lib/db/schema";
 import { resetTestDatabase } from "./test-helpers";
 
@@ -79,7 +84,7 @@ async function main(): Promise<void> {
     .returning();
   const [fn] = await db
     .insert(schema.functions)
-    .values({ organizationId: organization.id, slug: "sales", name: "Sales", sortOrder: 1 })
+    .values({ organizationId: organization.id, slug: "test-function", name: "Test Function", sortOrder: 1 })
     .returning();
   const [employee] = await db
     .insert(schema.employees)
@@ -226,6 +231,131 @@ async function main(): Promise<void> {
   const body = (await response.json()) as { status: string; database: string };
   assert(response.status === 200, "GET /api/health returns 200 with Postgres up");
   assert(body.status === "ok" && body.database === "up", "health body reports status ok and database up");
+
+  console.log("Functions collapse to Business and IT (#175)");
+  // The data migration is journaled and normally runs once, so a fresh database
+  // would only ever prove it is a no-op. Run the committed SQL against a
+  // pre-migration-shaped Organization to prove the merge itself: Business is
+  // created, every Question and Employee is repointed, the retired Functions are
+  // deleted and IT moves to order 2. Running it a second time must change nothing.
+  const collapseMigrationPath = path.join(MIGRATIONS_FOLDER, "0024_collapse_functions.sql");
+  if (!fs.existsSync(collapseMigrationPath)) {
+    throw new Error(`Missing the Functions data migration at ${collapseMigrationPath}`);
+  }
+  const collapseStatements = fs
+    .readFileSync(collapseMigrationPath, "utf8")
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement !== "");
+  const applyCollapseMigration = async (): Promise<void> => {
+    for (const statement of collapseStatements) await db.execute(sql.raw(statement));
+  };
+  const [legacyOrganization] = await db
+    .insert(schema.organizations)
+    .values({ slug: "collapse-org", name: "Collapse Org", createdAt: iso })
+    .returning();
+  const legacyFunctionRows = await db
+    .insert(schema.functions)
+    .values([
+      { organizationId: legacyOrganization.id, slug: "sales", name: "Sales", sortOrder: 1 },
+      { organizationId: legacyOrganization.id, slug: "finance", name: "Finance", sortOrder: 2 },
+      { organizationId: legacyOrganization.id, slug: "it", name: "IT", sortOrder: 3 },
+      { organizationId: legacyOrganization.id, slug: "operations", name: "Operations", sortOrder: 4 },
+    ])
+    .returning();
+  const legacyFunctionIds = new Map(legacyFunctionRows.map((row) => [row.slug, row.id]));
+  const legacyFunctionId = (slug: string): number => {
+    const id = legacyFunctionIds.get(slug);
+    if (id === undefined) throw new Error(`The legacy ${slug} Function was not inserted.`);
+    return id;
+  };
+  const legacyQuestions = [
+    { key: "legacy-sales-question", functionSlug: "sales" },
+    { key: "legacy-finance-question", functionSlug: "finance" },
+    { key: "legacy-it-question", functionSlug: "it" },
+    { key: "legacy-operations-question", functionSlug: "operations" },
+  ];
+  await db.insert(schema.questions).values(
+    legacyQuestions.map(({ key, functionSlug }) => ({
+      organizationId: legacyOrganization.id,
+      key,
+      functionId: legacyFunctionId(functionSlug),
+      title: `Legacy ${functionSlug} question`,
+      type: "open_ended" as const,
+      dimensionWeights: JSON.stringify({ output: 50, prompt: 35, token_efficiency: 15 }),
+      configHash: "legacy",
+      createdAt: iso,
+      updatedAt: iso,
+    })),
+  );
+  await db.insert(schema.employees).values(
+    legacyQuestions.map(({ functionSlug }) => ({
+      organizationId: legacyOrganization.id,
+      name: `Legacy ${functionSlug} Employee`,
+      email: `legacy.${functionSlug}@example.test`,
+      functionId: legacyFunctionId(functionSlug),
+      seniority: "Mid",
+    })),
+  );
+  await applyCollapseMigration();
+  const collapsedFunctions = await db
+    .select()
+    .from(schema.functions)
+    .where(eq(schema.functions.organizationId, legacyOrganization.id))
+    .orderBy(schema.functions.sortOrder);
+  assert(
+    collapsedFunctions.map((row) => `${row.slug}:${row.name}:${row.sortOrder}`).join(",") ===
+      "business:Business:1,it:IT:2",
+    "the migration leaves Business (order 1) and IT (order 2) and deletes Sales, Finance and Operations",
+  );
+  const collapsedBusinessId = collapsedFunctions[0]?.id;
+  const collapsedItId = collapsedFunctions[1]?.id;
+  const collapsedQuestions = await db
+    .select()
+    .from(schema.questions)
+    .where(eq(schema.questions.organizationId, legacyOrganization.id));
+  assert(
+    collapsedQuestions.length === legacyQuestions.length &&
+      collapsedQuestions.every((row) =>
+        row.key === "legacy-it-question"
+          ? row.functionId === collapsedItId
+          : row.functionId === collapsedBusinessId,
+      ),
+    "the migration repoints every non-IT Question to Business (and leaves the IT Question on IT)",
+  );
+  const collapsedEmployees = await db
+    .select()
+    .from(schema.employees)
+    .where(eq(schema.employees.organizationId, legacyOrganization.id));
+  assert(
+    collapsedEmployees.length === 4 &&
+      collapsedEmployees.every((row) =>
+        row.email === "legacy.it@example.test"
+          ? row.functionId === collapsedItId
+          : row.functionId === collapsedBusinessId,
+      ),
+    "the migration repoints every Employee, so no Employee is orphaned",
+  );
+  const otherOrganizationFunctions = await db
+    .select()
+    .from(schema.functions)
+    .where(eq(schema.functions.organizationId, organization.id));
+  assert(
+    otherOrganizationFunctions.length === 1 &&
+      otherOrganizationFunctions[0]?.slug === "test-function" &&
+      otherOrganizationFunctions[0]?.name === "Test Function",
+    "the migration only touches Organizations that carry a retired Function",
+  );
+  await applyCollapseMigration();
+  const collapsedAgain = await db
+    .select()
+    .from(schema.functions)
+    .where(eq(schema.functions.organizationId, legacyOrganization.id))
+    .orderBy(schema.functions.sortOrder);
+  assert(
+    collapsedAgain.map((row) => row.slug).join(",") === "business,it",
+    "the Functions migration is repeatable-safe: a second run changes nothing",
+  );
 
   console.log(
     `\n${passed} passed, ${failed} failed${failed > 0 ? " — persistence foundation is NOT verified" : ""}`,
