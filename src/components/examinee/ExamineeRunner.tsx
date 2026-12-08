@@ -199,7 +199,7 @@ export function ExamineeRunner({
         }
         setError(
           session.status === "abandoned"
-            ? "That Session expired before a Turn was recorded, so it used no attempt. You can start again"
+            ? "That Session reached its time limit before a Turn was recorded, so it used no attempt. You can start again"
             : "That Session has already closed; its record is in your Attempts",
         );
         setPhase("closed");

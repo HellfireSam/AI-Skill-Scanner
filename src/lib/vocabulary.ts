@@ -8,7 +8,11 @@
  * another has been cleaned up.
  *
  * The marker policy (spec #63): a word plus a 9px square marker for state that
- * changes and drives a decision; everything else is plain text.
+ * changes and drives a decision; everything else is plain text. The neutral tone
+ * is console-neutral, never an error. `Stamp` renders a neutral tone as plain
+ * text; `statusMarkerClass` renders it as the idle marker, which is used only
+ * where the word is still state (an abandoned Session) — never for a no-score
+ * Attempt.
  */
 
 import type {
@@ -31,15 +35,20 @@ export interface StateCopy {
 export const SESSION_STATUS_COPY: Record<SessionStatus, StateCopy> = {
   active: { label: "In progress", tone: "pending" },
   finished: { label: "Finished", tone: "ready" },
-  expired: { label: "Expired", tone: "pending" },
+  // A Session that reached its time limit is finished. The stored `expired`
+  // token stays frozen for historical records and analytics, but people read
+  // Finished, with the same ready marker as an explicit finish (#174).
+  expired: { label: "Finished", tone: "ready" },
   abandoned: { label: "Abandoned", tone: "neutral" },
 };
 
 export const ATTEMPT_STATUS_COPY: Record<AttemptStatus, StateCopy> = {
-  // A Conversation Attempt with no instrument has no score to show: it is not
-  // "unscored" in interface copy, it is Not assessed. A scoring Attempt is
-  // awaiting the asynchronous judge.
-  unscored: { label: "Not assessed", tone: "neutral" },
+  // A Conversation Attempt with no instrument has no score and never will: it
+  // reads No score as plain text, with no marker — never a fabricated score and
+  // never an assessment that is still expected. The stored `unscored` token is
+  // frozen for historical records. A scoring Attempt awaits the asynchronous
+  // judge and does carry the pending marker (#174).
+  unscored: { label: "No score", tone: "neutral" },
   scoring: { label: "Awaiting assessment", tone: "pending" },
   scored: { label: "Scored", tone: "ready" },
   failed: { label: "Assessment failed", tone: "danger" },
