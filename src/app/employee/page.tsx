@@ -117,9 +117,7 @@ export default async function EmployeePage() {
                         </td>
                         <td className="hidden whitespace-nowrap sm:table-cell">
                           {row.finalScore !== null ? (
-                            <span className="inline-flex flex-wrap items-center gap-2">
-                              <span className="num font-medium">{formatScore(row.finalScore)}</span>
-                            </span>
+                            <span className="num font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="text-[13px] text-faint">
                               Not assessed
@@ -164,9 +162,7 @@ export default async function EmployeePage() {
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <TypeMark type={row.type} />
                           {row.finalScore !== null ? (
-                            <span className="inline-flex flex-wrap items-center gap-2">
-                              <span className="num text-[12px] font-medium">{formatScore(row.finalScore)}</span>
-                            </span>
+                            <span className="num text-[12px] font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="text-[13px] text-faint">
                               Not assessed

@@ -100,9 +100,7 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                             {ATTEMPT_STATUS_COPY.unscored.label}
                           </span>
                         ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
-                          <span className="inline-flex flex-wrap items-center gap-2">
-                            <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                          </span>
+                          <span className="num font-medium">{formatScore(row.resultScore)}</span>
                         ) : row.attemptStatus ? (
                           <span className={statusMarkerClass(ATTEMPT_STATUS_COPY[row.attemptStatus].tone)}>
                             {ATTEMPT_STATUS_COPY[row.attemptStatus].label}

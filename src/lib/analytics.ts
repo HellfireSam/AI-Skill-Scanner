@@ -76,7 +76,6 @@ export interface QuestionUsageRow {
   /** Finished Attempts with no score by design (no-rubric Conversation, i.e. not assessed). */
   awaitingAttempts: number;
   avgFinalScore: number | null;
-  finalScoreCount: number;
   tokens: number;
 }
 
@@ -231,7 +230,6 @@ export async function buildDashboard(
       failedAttempts: questionAttempts.filter((fact) => fact.status === "failed").length,
       awaitingAttempts: questionAttempts.filter(isAwaitingAssessment).length,
       avgFinalScore: average(scoredFinals),
-      finalScoreCount: scoredFinals.length,
       tokens: tokensByQuestion.get(question.id) ?? 0,
     };
   });

@@ -982,7 +982,7 @@ Auth.js cookie, no provider key, network, Python or sleeping):
 - the HTTP journey: start an examinee Session, get `409 SESSION_ACTIVE` with the
   resumable `sessionId` on a second start, read that Session back (resume), submit the
   Turn and finish into a scored Attempt; the workspace then counts the Attempt, shows
-  zero remaining, derives the Final Score and band, and refuses a further start with
+  zero remaining, derives the Final Score, and refuses a further start with
   `409 ATTEMPT_LIMIT_REACHED` and a human-readable reason;
 - **resume after the Turn**: a reload that lands after the single Turn was recorded but
   before Finish reads back an active Session holding one Turn and no Attempt; the

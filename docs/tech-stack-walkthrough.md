@@ -1580,7 +1580,7 @@ the provider adapter. The finish transaction creates a `scoring` Attempt and enq
 `judge.run` (diagram in §8.5). The response has no result, so the UI polls `GET /api/sessions/
 {id}` every 2 s until `judgeStatus` becomes `completed` or `failed`
 (`src/components/examinee/ExamineeRunner.tsx:199-240`). When the worker finishes,
-`applyJudgeOutcome` computes the three dimension scores, Weighted Total and band, stores the
+`applyJudgeOutcome` computes the three dimension scores and the Weighted Total, stores the
 `EvaluationResult` JSON, and appends `judging_completed`.
 
 ### 14.4 Conversation with branching and SSE
@@ -1905,7 +1905,7 @@ the engine appends events, the worker judges, and the queue lives in Postgres.**
 | Config hash | `src/lib/repository.ts` | 411-467 |
 | Applicable dimensions | `src/lib/scoring.ts` | 24-29 |
 | Field score rules | `src/lib/scoring.ts` | 32-52 |
-| Weighted total + band | `src/lib/scoring.ts` | 166-181 |
+| Weighted total | `src/lib/scoring.ts` | `displayWeightedTotal` |
 | Attempt policy / Final Score | `src/lib/attempt-policy.ts` | 26-88 |
 | Repeat Count aggregation | `src/lib/repeat-count.ts` | 44-46, 141-… |
 | Readiness gates | `src/lib/readiness.ts` | 22-95, 97-… |

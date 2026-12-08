@@ -85,8 +85,8 @@ export default async function DashboardPage() {
             Weighted total by Function
           </h2>
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 pt-7 pb-3.5">
-            <p className="text-[13px] text-muted">Average weighted total out of 100 · sorted highest first</p>
-            <p className="text-[13px] text-muted">n = {data.kpis.attempts} scored attempts</p>
+            <p className="text-[13px] text-muted">Average Weighted Total out of 100 · sorted highest first</p>
+            <p className="text-[13px] text-muted">n = {data.kpis.attempts} scored Attempts</p>
           </div>
 
           <div className="table-wrap">
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
                   <th scope="col" className="right">
                     Average
                   </th>
-                  <th scope="col" className="right hidden md:table-cell">
+                  <th scope="col" className="right">
                     Attempts
                   </th>
                   <th scope="col" className="right hidden sm:table-cell">
@@ -142,12 +142,12 @@ export default async function DashboardPage() {
                           </span>
                         </span>
                       </td>
-                      <td className="num right hidden md:table-cell">{fn.attempts}</td>
+                      <td className="num right">{fn.attempts}</td>
                       <td className="num right hidden sm:table-cell">
                         {fn.assessed} of {fn.employees}
                       </td>
                       <td className="num right hidden sm:table-cell">
-                        {readinessCounts ? `${readinessCounts.ready} of ${readinessCounts.total}` : "—"}
+                        {readinessCounts ? `${readinessCounts.ready} of ${readinessCounts.total}` : "0 of 0"}
                       </td>
                     </tr>
                   );
@@ -157,7 +157,7 @@ export default async function DashboardPage() {
                 <tr>
                   <td>All functions</td>
                   <td className="num right">{formatScore(data.kpis.avgTotal)}</td>
-                  <td className="num right hidden md:table-cell">{data.kpis.attempts}</td>
+                  <td className="num right">{data.kpis.attempts}</td>
                   <td className="num right hidden sm:table-cell">
                     {data.kpis.assessed} of {data.kpis.employees}
                   </td>
@@ -190,13 +190,13 @@ export default async function DashboardPage() {
               </li>
               <li>
                 {questionsWithNoAttempts.length === 0 ? (
-                  "Every Question has at least one attempt."
+                  "Every Question has at least one Attempt."
                 ) : (
                   <>
                     <b className="font-bold text-ink">
                       {questionsWithNoAttempts.length} {questionWord(questionsWithNoAttempts.length)}
                     </b>{" "}
-                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no attempts yet.
+                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no Attempts yet.
                   </>
                 )}
               </li>

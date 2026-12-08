@@ -192,7 +192,7 @@ The design goal is that the instrument can be **tuned without modifying a lot of
 | Add a new locale's field wording | Scoring tab | **No** — field data; judge prompt template is currently English | wording can be data, but multilingual judging needs a later look |
 | Add a **new field kind** (e.g. a machine-checkable expression) | code | **Yes** — code + schema/UI + protocol | one-time structural change; versioned |
 | Add a **new scoring dimension** | code | **Yes** — code, schema and weights | one-time structural change; versioned |
-| Change the band boundaries or the scoring curves | code + product decision | **Yes** — code constant | product decision, not a rubric tune |
+| Change the scoring curves | code + product decision | **Yes** — code constant | product decision, not a rubric tune |
 | Change the judge model or judging protocol | deployment configuration + code | **Yes** — protocol version | re-baselines validation; recorded in the certificate |
 | Add a new evidence type (file-bearing Turns, tool output as evidence) | code | **Yes** — engine/protocol | new evidence class; versioned |
 

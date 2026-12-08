@@ -6,7 +6,7 @@
 
 | Area | Status |
 |---|---|
-| Design (this document, CONTEXT.md, ADRs 0008–0045, implementation plan) | **Settled** |
+| Design (this document, CONTEXT.md, ADRs 0008–0046, implementation plan) | **Settled** |
 | Ready and Validation (queued, derived Ready with harness/model invalidation) | **Built** — ticket #14; no request path runs Python or the provider |
 | Postgres runtime foundation (Drizzle schema + migrations, typed boot config, health endpoint, CI) | **Built** — Phase 1 baseline |
 | Persistence port, demo seed and Organization-scoped repository | **Built** — SQLite removed; every request's Organization comes from the authenticated session |
@@ -109,7 +109,7 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 5. **Finish**: explicit finish (Submission required for Conversation: text or at least one file) or automatic on the time limit (`expired`).
    - Finished examinee Session with at least one real Turn → **Attempt**. Expired with zero Turns → `abandoned`, no Attempt.
    - Finished preview Session → persisted, flagged, judged when its instrument has rubric fields, never an Attempt.
-6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot when the pinned instrument has no rubric fields; with rubric fields it creates a `scoring` Attempt, enqueues the protocol v3 judge in the same transaction, and stores the field evidence, Weighted Total and Band when the result lands (ADR-0036).
+6. **Scoring**: `multiple_choice` is scored deterministically and synchronously at finish. `open_ended` creates the Attempt in a `scoring` state and enqueues the judge job; the result appears when the score lands. `conversation` creates an unscored Attempt with its frozen evidence snapshot when the pinned instrument has no rubric fields; with rubric fields it creates a `scoring` Attempt, enqueues the protocol v3 judge in the same transaction, and stores the field evidence and Weighted Total when the result lands (ADR-0036).
 7. **Abandoned**: a Session left active past its window becomes `abandoned`; no Attempt; does not consume an attempt under the Attempt Policy.
 
 ## 5. Event log

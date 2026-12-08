@@ -344,8 +344,8 @@ Archived marker wherever it appears.
 `/admin/platform`, and the per-Question config and Session register routes.
 
 - **Dashboard**: the **Ledger** — serif page title and actions, an orange rule, then one Function table
-  carrying the Average Weighted Total with a proportional bar, Attempts, Employees assessed and Questions
-  ready, closed by an all-functions totals row. Three plain lines below it state the Question that is not
+  with the columns Function, Average (the Weighted Total with a proportional bar), Attempts, Assessed
+  and Questions ready, closed by an all-functions totals row. Three plain lines below it state the Question that is not
   ready to take, the Questions with no Attempts and the Attempts awaiting assessment, with one action to the
   Question log. No summary band, no chart, no record tables, no dimension profile, no Function scope filter
   and no KPI cards; the column count reduces on narrow screens.
