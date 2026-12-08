@@ -34,7 +34,7 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 /**
  * The committed demo seed: 58 scored Phase 3 Attempts, the four instrumented
- * Northwind Conversation Attempts scored through the protocol v3 path (#62), the
+ * Northwind Conversation Attempts scored through the protocol v4 path (#62), the
  * pilot Conversation's five scored Attempts (#169), and the 20 question-bank demo
  * Attempts (4 Questions × 5). The eight pre-instrument Conversation Attempts
  * stay unscored (no backfill).

@@ -281,7 +281,7 @@ export function unscoredAttemptInsertValues(args: {
 /**
  * The Attempt row for a finished Conversation whose pinned instrument has rubric
  * fields (ADR-0036, #58): it exists in `scoring` with the frozen evidence and the
- * rubric snapshot, and no result is fabricated before the queued v3 judge lands.
+ * rubric snapshot, and no result is fabricated before the queued v4 judge lands.
  * A Conversation with no rubric fields keeps `unscoredAttemptInsertValues`.
  */
 export function scoringConversationAttemptInsertValues(args: {

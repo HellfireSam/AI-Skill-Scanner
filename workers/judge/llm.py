@@ -1,4 +1,4 @@
-"""Shared LLM client for the judge-only worker (protocol version 2).
+"""Shared LLM client for the judge-only worker (protocol versions 2 and 4).
 
 The worker is standard-library-only Python 3. All configuration arrives in the
 request's ``llm`` object, so this module reads no environment variables. Response

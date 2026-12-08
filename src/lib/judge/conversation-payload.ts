@@ -1,7 +1,7 @@
 /**
  * Conversation judge payload assembly (ADR-0036, #57/#58).
  *
- * Builds the protocol v3 payload from the **pinned** configuration and the
+ * Builds the protocol v4 payload from the **pinned** configuration and the
  * frozen Session evidence: the Active Path with Turn ids, the **confirmed final
  * response** (the composed Submission) and its attachments' extracted text, the
  * branch counts and the computed evidence inputs. It is deliberately pure and takes
@@ -14,14 +14,14 @@
  * `activePathTurnIds`; this module only selects and renders.
  */
 
-import { conversationFieldSpecs } from "./protocol-v3";
+import { conversationFieldSpecs } from "./protocol-v4";
 import type {
   ConversationJudgeAttachment,
   ConversationJudgeEvidence,
   ConversationJudgeMaterial,
   ConversationJudgeRequest,
   ConversationJudgeTurn,
-} from "./protocol-v3";
+} from "./protocol-v4";
 import type { QuestionAssetRecord, QuestionRecord, TokenUsage } from "../types";
 import { JUDGE_EXECUTION_TIMING_MS } from "../types";
 
@@ -129,7 +129,7 @@ function submissionAttachments(
 }
 
 /**
- * Assembles the v3 payload (without the protocol version, judge connection or
+ * Assembles the v4 payload (without the protocol version, judge connection or
  * pass count — the builder adds those). Returns null when the pinned
  * configuration has no Conversation rubric fields: such a Question keeps the
  * pilot's unscored evidence behaviour and must never enqueue a judge job.

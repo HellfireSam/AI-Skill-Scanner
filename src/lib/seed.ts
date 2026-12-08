@@ -12,7 +12,7 @@
  * judge seams as the queued Validation worker. The Conversation Question is seeded
  * twice on the time axis: eight historical pre-instrument Attempts stay unscored
  * (no backfill), then the instrument is authored as the next configuration version
- * and four later Attempts are scored through the protocol v3 path from committed
+ * and four later Attempts are scored through the protocol v4 path from committed
  * judge fixtures. No provider key, network, Python or token spend is needed.
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
@@ -118,6 +118,7 @@ import {
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
+import { copyFieldCommentary } from "./types";
 import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 /**
  * The demo's original Conversation Question: its historical Attempts predate the
@@ -584,7 +585,7 @@ async function seedConversationAttempts(args: {
 }
 
 /**
- * Builds the protocol v3 judge run for one committed scored-Attempt fixture.
+ * Builds the protocol v4 judge run for one committed scored-Attempt fixture.
  *
  * The fixture stores 1-based Active-Path positions and verbatim quotes; this
  * maps them onto the real Turn ids and fails loudly if a quote is not really in
@@ -607,6 +608,9 @@ function conversationJudgeRunFor(
     const verdict: ConversationFieldVerdict = { value: recorded.value, elicited: recorded.elicited };
     if (recorded.elicitReason !== undefined) verdict.elicitReason = recorded.elicitReason;
     if (recorded.evidence !== undefined) verdict.evidence = recorded.evidence;
+    // Protocol v4 per-field commentary (#176): a recorded fixture may carry it, in
+    // which case the seeded Attempt stores it exactly as a live worker reply would.
+    copyFieldCommentary(recorded, verdict);
     if (recorded.turn !== undefined) {
       const turn = request.activePath[recorded.turn - 1];
       if (!turn) {
@@ -653,7 +657,7 @@ function conversationJudgeRunFor(
 /**
  * Seeds the demo's **scored** Conversation Attempts: after the instrument is
  * authored and validated, real Sessions run through the engine and finish, then
- * the committed protocol v3 verdicts are applied through the same scoring path
+ * the committed protocol v4 verdicts are applied through the same scoring path
  * the worker uses. The pre-instrument Attempts stay untouched and unscored (no
  * backfill). Fully offline: recorded agent replies and judge verdicts, no provider
  * key, network, Python or token spend.
@@ -700,7 +704,7 @@ async function seedScoredConversationAttempts(args: {
     if (!job) throw new Error(`Finishing the scored Conversation Attempt for ${employee.email} did not dispatch a judge job.`);
     const request = job.request as ConversationJudgeRequest;
     if (request.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
-      throw new Error(`The scored Conversation Attempt for ${employee.email} did not dispatch a protocol v3 job.`);
+      throw new Error(`The scored Conversation Attempt for ${employee.email} did not dispatch a protocol v4 job.`);
     }
     const judgeOptions = { clock: finishedClock.clock };
     await beginJudging(job.metadata, judgeOptions);
@@ -943,7 +947,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
 
   // Now that the instrument is authored and the v2 certificate is settled, seed
   // the demo's scored Conversation Attempts: real Sessions scored through the
-  // protocol v3 path from committed judge fixtures. The earlier pre-instrument
+  // protocol v4 path from committed judge fixtures. The earlier pre-instrument
   // Attempts above stay unscored — no backfill (ADR-0036).
   for (const seed of seeds) {
     if (seed.type !== "conversation") continue;

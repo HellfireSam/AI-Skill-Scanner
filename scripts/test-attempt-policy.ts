@@ -411,7 +411,7 @@ async function main(): Promise<void> {
     finishedConversation.attempt?.status === "scoring",
     "the instrumented Conversation Attempt is created in scoring",
   );
-  assert(finishedConversation.judgeStatus === "pending", "the Conversation awaits the queued v3 judge");
+  assert(finishedConversation.judgeStatus === "pending", "the Conversation awaits the queued v4 judge");
   const conversationSnapshot = await getSessionProjectionSnapshot(organizationId, conversationSession.id);
   equal(conversationSnapshot.attempt?.maxAttempts, conversationQuestion.maxAttempts, "the Conversation Attempt snapshots the policy");
   const conversationFacts = await listAttemptScoreFacts(organizationId, conversationEmployee.id, conversationQuestion.id);

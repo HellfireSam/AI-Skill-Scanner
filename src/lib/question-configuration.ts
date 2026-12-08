@@ -26,7 +26,7 @@ import {
 } from "./material-items";
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import { conversationJudgeUsageModelId } from "./cost";
-import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v4";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,

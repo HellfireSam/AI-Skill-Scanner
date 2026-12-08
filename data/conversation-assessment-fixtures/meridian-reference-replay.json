@@ -1,8 +1,8 @@
 {
-  "description": "The committed protocol v3 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the composed final reply; re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "The committed protocol v4 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the composed final reply; re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "finance-meridian-renewal-negotiation",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {

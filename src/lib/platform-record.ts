@@ -12,7 +12,7 @@
  */
 
 import { JUDGE_PROTOCOL_VERSION } from "./judge/protocol";
-import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v3";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v4";
 import { getObjectStorageConfig } from "./storage";
 import { configuredJudgeModelIdFrom, judgeModelIdFrom, loadEnv } from "./env";
 import { approvedAgentModels, defaultAgentModel, isOperatorConsoleEnabled } from "./operator-console";
@@ -208,7 +208,7 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
       judgeModel: (env.LLM_MODEL ?? "deepseek-flash").trim(),
       judgeReasoningEffort: (env.LLM_REASONING_EFFORT ?? "low").trim(),
       judgeProtocolVersion: JUDGE_PROTOCOL_VERSION,
-      // Conversation (v3) resolves its own judge Model; unset falls back to the
+      // Conversation (v4) resolves its own judge Model; unset falls back to the
       // harness Model. Only the id is reported, never a credential.
       conversationJudgeModel: judgeModelIdFrom(env),
       conversationJudgeModelConfigured: configuredJudgeModelIdFrom(env) !== null,

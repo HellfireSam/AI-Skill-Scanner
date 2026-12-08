@@ -882,7 +882,59 @@ export interface AttemptRunResult {
   warnings?: string[];
 }
 
-export interface FieldResult {
+/**
+ * One counted or found item behind a rubric-field judgement (ADR-0036, #176).
+ *
+ * The redesigned Session report reads evidence as structured rows instead of one
+ * flat string, so a counted field can list each item it counted (or each
+ * violation / finding) with the verbatim words that support it. It is stored
+ * verbatim on the result and is never recomputed at read time.
+ */
+export interface FieldEvidenceItem {
+  /** Short label for the item, e.g. "J-01 — brake inspection". */
+  item: string;
+  /** What was found and why it counts (or why it does not count). */
+  description: string;
+  /** Verbatim quote from the judged text that supports the item. */
+  quote?: string;
+  /** An optional caveat, e.g. why a found item does not reach the target. */
+  note?: string;
+}
+
+/**
+ * The judge's per-field commentary the redesigned Session report renders (#176).
+ * It is optional everywhere because a historical Attempt stored only the flat
+ * evidence string; a new live reply carries all of it.
+ */
+export interface FieldCommentary {
+  /** A one-line summary of how the field was judged, for the collapsed report row. */
+  overview?: string;
+  /** The judge's explanation of the scoring criteria applied to this answer. */
+  criteria?: string;
+  /** The counted or found items as structured rows, replacing the flat evidence note. */
+  evidenceItems?: FieldEvidenceItem[];
+  /** What the examinee should do differently next time, when the field is not met in full. */
+  tip?: string;
+  /** Explicit "no action needed" signal, set only when the field is met in full. */
+  noAction?: boolean;
+}
+
+/**
+ * Copies the commentary a judge returned into a stored item (a verdict or a field
+ * result). Absent values stay absent — nothing is invented — and an empty item
+ * list is treated as absent so an older shape never gains an empty array.
+ */
+export function copyFieldCommentary(source: FieldCommentary, target: FieldCommentary): void {
+  if (source.overview !== undefined) target.overview = source.overview;
+  if (source.criteria !== undefined) target.criteria = source.criteria;
+  if (source.evidenceItems !== undefined && source.evidenceItems.length > 0) {
+    target.evidenceItems = source.evidenceItems;
+  }
+  if (source.tip !== undefined) target.tip = source.tip;
+  if (source.noAction === true) target.noAction = true;
+}
+
+export interface FieldResult extends FieldCommentary {
   key: string;
   label: string;
   description: string;
@@ -907,6 +959,9 @@ export interface FieldResult {
   quote?: string;
   /** Share of judge passes that agreed on the value (when more than one ran). */
   agreement?: number;
+  // The v4 per-field commentary (#176) is the inherited `FieldCommentary`:
+  // `overview`, `criteria`, `evidenceItems`, `tip` and `noAction`. They are
+  // optional, so a result stored before protocol v4 reads back unchanged.
 }
 
 export interface DimensionScore {
@@ -1053,7 +1108,7 @@ export const CONVERSATION_DIMENSION_NOTE =
 
 /** The Conversation judge identity recorded with a certificate (ADR-0036). */
 export interface ConversationJudgeIdentity {
-  /** The Provider/Model catalog Model id the v3 judge ran. */
+  /** The Provider/Model catalog Model id the v4 judge ran. */
   modelId: string;
   protocolVersion: number;
   passes: number;

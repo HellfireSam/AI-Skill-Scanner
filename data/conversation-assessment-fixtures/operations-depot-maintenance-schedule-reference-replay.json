@@ -1,8 +1,8 @@
 {
-  "description": "Committed protocol v3 verdicts for the operations-depot-maintenance-schedule Reference Conversation replay (recorded-shape, offline). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Committed protocol v4 verdicts for the operations-depot-maintenance-schedule Reference Conversation replay (recorded-shape, offline). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "operations-depot-maintenance-schedule",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {

@@ -77,7 +77,7 @@ export function judgeUsageModelId(): string {
 }
 
 /**
- * The catalog Model id the **v3** (Conversation) judge runs: the dedicated
+ * The catalog Model id the **v4** (Conversation) judge runs: the dedicated
  * `JUDGE_MODEL` when configured, else the harness Model (ADR-0036, #57). Judge
  * usage and cost are attributed to it, so the report separates generation from
  * assessment.

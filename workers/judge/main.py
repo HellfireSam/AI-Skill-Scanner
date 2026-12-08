@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Judge worker entrypoint (protocol version 2, judge-only).
+"""Judge worker entrypoint (protocol versions 2 and 4, judge-only).
 
 Reads one JSON request from stdin and writes one JSON response to stdout. The
 Session Engine has already executed the Agent Under Test and recorded its
@@ -81,15 +81,16 @@ def main() -> int:
         fail("The request must be a JSON object.")
         return 0
     protocol_version = request.get("protocolVersion")
-    if protocol_version not in (2, 3):
-        fail(f"Unsupported protocol version: {protocol_version!r}; this worker speaks versions 2 and 3.")
+    if protocol_version not in (2, 4):
+        fail(f"Unsupported protocol version: {protocol_version!r}; this worker speaks versions 2 and 4.")
         return 0
     try:
-        if protocol_version == 3:
-            # Conversation assessment (ADR-0036): the shared generic engine judges
-            # the pinned Active Path and Submission. A per-Question judge.py
-            # overrides only the v2 Open-Ended pipeline in this phase; v3 stays
-            # one shared vendor-neutral judge so calibration is meaningful.
+        if protocol_version == 4:
+            # Conversation assessment (ADR-0036, #176): the shared generic engine
+            # judges the pinned Active Path and Submission and returns the
+            # per-field commentary the Session report renders. A per-Question
+            # judge.py overrides only the v2 Open-Ended pipeline in this phase; v4
+            # stays one shared vendor-neutral judge so calibration is meaningful.
             from judge_engine import judge_conversation_request
 
             response = judge_conversation_request(request)

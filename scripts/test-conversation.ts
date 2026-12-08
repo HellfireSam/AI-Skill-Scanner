@@ -399,7 +399,7 @@ async function main(): Promise<void> {
     });
   };
   // The seeded Question is instrumented (ADR-0036): finishing scores the
-  // Attempt and enqueues protocol v3 in the same transaction. The test captures
+  // Attempt and enqueues protocol v4 in the same transaction. The test captures
   // the queued job instead of starting the producer queue.
   const capturedJobs: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];
   const captureDispatcher: JudgeDispatcher = {
@@ -685,14 +685,14 @@ async function main(): Promise<void> {
   assert(finished.status === "finished", "the Conversation finishes with at least one Turn and no typed Submission");
   assert(finished.attempt !== null, "a finished examinee Conversation creates an Attempt");
   assert(finished.attempt?.status === "scoring", "the instrumented Conversation Attempt is created in scoring");
-  assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
-  assert(capturedJobs.length === 1, "finishing enqueues exactly one v3 judge job");
+  assert(finished.judgeStatus === "pending", "the Session awaits the queued v4 judge");
+  assert(capturedJobs.length === 1, "finishing enqueues exactly one v4 judge job");
   const judgeRequest = capturedJobs[0].request as ConversationJudgeRequest;
-  equal(judgeRequest.activePath.length, 1, "the v3 payload judges the Active Path only");
+  equal(judgeRequest.activePath.length, 1, "the v4 payload judges the Active Path only");
   equal(
     judgeRequest.submission.text,
     finalReply,
-    "the v3 payload carries the final Agent reply on the Active Path as the deliverable",
+    "the v4 payload carries the final Agent reply on the Active Path as the deliverable",
   );
   equal(
     judgeRequest.submission.attachments.length,

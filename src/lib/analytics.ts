@@ -69,7 +69,7 @@ export interface QuestionUsageRow {
   archived: boolean;
   attempts: number;
   scoredAttempts: number;
-  /** Instrumented Conversation Attempts still waiting for the queued v3 judge. */
+  /** Instrumented Conversation Attempts still waiting for the queued v4 judge. */
   scoringAttempts: number;
   /** Attempts whose judging terminally failed; never a fabricated score. */
   failedAttempts: number;

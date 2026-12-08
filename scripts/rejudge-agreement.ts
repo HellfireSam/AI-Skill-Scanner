@@ -1,7 +1,7 @@
 /**
  * Re-judge / agreement tooling for the Conversation instrument (ADR-0036, #62).
  *
- * Runs the protocol v3 judge over stored Conversation Attempts (or the committed
+ * Runs the protocol v4 judge over stored Conversation Attempts (or the committed
  * replay fixture), with a repeat pass, and reports per-field judge self-agreement.
  * It also emits the two-rater worksheet for the human κ study.
  *
@@ -15,7 +15,7 @@
  *   npm run calibration:agreement -- [--live] [--passes 2] [--out data/calibration]
  *   npm run calibration:agreement -- --kappa data/calibration/rater-worksheet.csv
  *
- * - default: offline replay of the committed protocol v3 fixture (no key/network).
+ * - default: offline replay of the committed protocol v4 fixture (no key/network).
  * - `--live`: re-judge stored scored Conversation Attempts using the real
  *   judge-only Python worker; needs DATABASE_URL, the demo Organization and a
  *   provider key or fixture replay.

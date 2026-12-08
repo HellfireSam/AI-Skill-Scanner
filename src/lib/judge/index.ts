@@ -9,8 +9,9 @@
  * Two judge-only protocols live here:
  * - version 2 (Open-Ended) stays on the harness Model so G2 parity and every
  *   stored Open-Ended validation are untouched;
- * - version 3 (Conversation, ADR-0036) resolves a **separate** judge Model
- *   (`JUDGE_MODEL`, catalog-validated) so the agent does not grade itself.
+ * - version 4 (Conversation, ADR-0036/#176) resolves a **separate** judge Model
+ *   (`JUDGE_MODEL`, catalog-validated) so the agent does not grade itself, and
+ *   carries the per-field commentary the Session report renders.
  */
 
 import { getJudgeModelId, getLlmConfig } from "../env";
@@ -27,7 +28,7 @@ import {
   CONVERSATION_JUDGE_PROTOCOL_VERSION,
   type ConversationJudgeRequest,
   type ConversationJudgeResponse,
-} from "./protocol-v3";
+} from "./protocol-v4";
 import type { RunJudgeWorkerOptions } from "./worker";
 
 export type {
@@ -45,7 +46,8 @@ export type {
   ConversationJudgeRequest,
   ConversationJudgeResponse,
   ConversationJudgeTurn,
-} from "./protocol-v3";
+  ConversationJudgeValidationOptions,
+} from "./protocol-v4";
 export { JudgeWorkerError, judgeWorkerScript, resolvePython, runConversationJudgeWorker, runJudgeWorker } from "./worker";
 export type { ConversationJudgeWorkerRun, JudgeWorkerRun, RunJudgeWorkerOptions } from "./worker";
 export { prepareConversationJudgePayload } from "./conversation-payload";
@@ -58,7 +60,7 @@ export {
   everyConversationFieldJudged,
   unelicitedFields,
   validateConversationJudgeResponse,
-} from "./protocol-v3";
+} from "./protocol-v4";
 
 export interface BuildJudgeRequestArgs {
   questionKey: string;
@@ -80,7 +82,7 @@ export interface BuildJudgeRequestArgs {
 
 /**
  * The provider connection a judging pass runs through. v2 keeps the harness
- * Model; v3 resolves the dedicated judge Model (falling back to the harness one
+ * Model; v4 resolves the dedicated judge Model (falling back to the harness one
  * only when `JUDGE_MODEL` is unset). Both go through the Provider catalog.
  */
 function llmConfig(
@@ -192,7 +194,7 @@ export function buildJudgeRequest(args: BuildJudgeRequestArgs): JudgeWorkerReque
 
 /**
  * What the engine/validation assembles from the pinned evidence: everything the
- * v3 worker judges. The builder only adds the protocol version and the judge
+ * v4 worker judges. The builder only adds the protocol version and the judge
  * Model's connection, so the same prepared payload can be recorded as a fixture.
  */
 export interface BuildConversationJudgeRequestArgs {
@@ -233,4 +235,4 @@ export function buildConversationJudgeRequest(
   };
 }
 
-export type { ConversationJudgeProtocolVersion } from "./protocol-v3";
+export type { ConversationJudgeProtocolVersion } from "./protocol-v4";

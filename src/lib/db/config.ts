@@ -80,9 +80,9 @@ const serverConfigSchema = z.object({
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
   JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
   /**
-   * The dedicated judge Model for Conversation protocol v3 (ADR-0036, #57). When
+   * The dedicated judge Model for Conversation protocol v4 (ADR-0036, #57). When
    * set it must be declared in the Provider/Model catalog; unset keeps the
-   * harness Model for judging (v2 and v3 alike).
+   * harness Model for judging (v2 and v4 alike).
    */
   JUDGE_MODEL: z.string().trim().optional(),
   ...rateLimitEnvShape,

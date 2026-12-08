@@ -2375,7 +2375,7 @@ async function finalizeSession(
         })),
       );
       // A pinned instrument with rubric fields scores the Attempt (ADR-0036,
-      // #58): it is created in `scoring` and the protocol v3 job is enqueued in
+      // #58): it is created in `scoring` and the protocol v4 job is enqueued in
       // this same transaction, so a crash cannot leave an Attempt with no
       // consumer or a job with no Attempt. A Question with no rubric fields keeps
       // the pilot's unscored evidence Attempt exactly.
@@ -2935,7 +2935,7 @@ export async function recordArtifact(
 
   const bytes = Uint8Array.from(input.bytes);
   // A Submission attachment is extracted once here, exactly like a Turn input, so
-  // the protocol v3 judge can read a submitted workbook's content (ADR-0036). An
+  // the protocol v4 judge can read a submitted workbook's content (ADR-0036). An
   // image attachment stays unextracted; its bytes are still recorded evidence.
   let extractedText: string | null = null;
   let extractionJson: string | null = null;
@@ -3066,7 +3066,7 @@ function judgeTarget(metadata: JudgeJobMetadata): JudgeTarget | null {
  * Preview Session when there is no Attempt. Idempotent: a duplicate or replayed
  * job for an already-judged Session is a no-op.
  *
- * Protocol v3 (Conversation) applies through the Conversation scoring path; v2
+ * Protocol v4 (Conversation) applies through the Conversation scoring path; v2
  * (Open-Ended) through the existing Repeat Count aggregation, byte-identically.
  */
 export async function applyJudgeOutcome(
@@ -3234,9 +3234,9 @@ export async function applyJudgeOutcome(
 }
 
 /**
- * Applies a protocol v3 (Conversation) judge result: per-field verdicts are
+ * Applies a protocol v4 (Conversation) judge result: per-field verdicts are
  * scored through the existing arithmetic, the Attempt moves `scoring` → `scored`
- * with its frozen field evidence, the judge usage is attributed to the v3 judge
+ * with its frozen field evidence, the judge usage is attributed to the v4 judge
  * Model, and idempotency reuses the Session's `judge_status = 'pending'` gate so
  * a retried or replayed job never double-scores. No result is fabricated.
  */

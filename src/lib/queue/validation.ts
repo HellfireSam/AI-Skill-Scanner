@@ -121,7 +121,7 @@ export type ValidationRunner = (data: ValidationJobData) => Promise<ValidationOu
  * The Conversation judge seam Validation should use in fixture mode (#170).
  *
  * Fixture mode replays the Agent Under Test from committed provider exchanges, but
- * the protocol-v3 Conversation judge is a model call too: the offline acceptance
+ * the protocol-v4 Conversation judge is a model call too: the offline acceptance
  * image has no Python and no provider key, so an instrumented Conversation's
  * Validation could never settle and Ready could never be restored. In fixture mode
  * replay the Question's committed Reference Conversation verdicts instead, exactly

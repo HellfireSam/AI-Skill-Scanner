@@ -56,7 +56,7 @@ export function getLlmConfig(): LlmConfig {
 }
 
 /**
- * The Model that judges Conversation Attempts under protocol v3 (ADR-0036, #57).
+ * The Model that judges Conversation Attempts under protocol v4 (ADR-0036, #57).
  * A dedicated `JUDGE_MODEL` keeps the agent from grading itself; when unset the
  * harness Model is the honest fallback (the same configuration the pilot already
  * ran). Boot validation refuses an id the Provider/Model catalog does not declare.

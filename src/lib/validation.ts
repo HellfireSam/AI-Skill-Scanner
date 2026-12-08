@@ -47,7 +47,7 @@ export interface ValidationRunOptions {
   judgeRunner?: (request: JudgeWorkerRequest) => Promise<JudgeWorkerRun>;
   /** Conversation only: the Agent Under Test seam used to replay the Reference Conversation. */
   conversationRunner?: ConversationAgentRunner;
-  /** Conversation only: the protocol v3 judge seam (production spawns the Python worker). */
+  /** Conversation only: the protocol v4 judge seam (production spawns the Python worker). */
   conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
   /** Object storage for in-context image Materials; defaults to the process adapter. */
   objectStorage?: ObjectStorage;

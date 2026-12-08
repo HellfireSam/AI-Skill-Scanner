@@ -1,6 +1,6 @@
 # Customer fix priority: choose next quarter's two fixes
 
-**Status:** implemented and seeded. The question pack lives in `questions/operations-customer-fix-priority/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is committed in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts in `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 configured fields)** and the Question is **Ready**. `npm run seed:full` rebuilds it offline (it is outside the default pilot bank).
+**Status:** implemented and seeded. The question pack lives in `questions/operations-customer-fix-priority/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is committed in `data/fixtures/conversation-replays.json`, and the protocol-v4 verdicts in `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 configured fields)** and the Question is **Ready**. `npm run seed:full` rebuilds it offline (it is outside the default pilot bank).
 
 **One line.** The examinee must recommend the two fixes Rivermark funds next quarter from 120 pieces of raw feedback, a support-ticket log, five churn calls, a revenue table and a capacity note — and the loudest complaint is not the one costing the most.
 
@@ -258,10 +258,10 @@ The question is in the demo database, Ready, with a full-marks Reference Score. 
 
 1. **Seed entry** in `src/lib/seed-content.ts` — Function `operations`, type `conversation`, title "Customer fix priority: choose next quarter's two fixes", `timeLimitSeconds: 1200`, the statement from section 2, the quality-description `desiredAnswer`, `fields: []` and `capabilities.branching: true`. `conversationInstrumentDefaults` resolves the pack's `rubric.json` into the configuration at creation.
 2. **`npm run seed:full`** migrates the pack into configuration version 1: the six Material Items, the Harness Profile and the six-Turn Reference Conversation, with the Calder message kept out of the Agent context.
-3. **Live Reference Conversation replay** through the configured provider and the protocol-v3 judge: `passed: true`, Reference Score **100**, weighted total **100**, every configured field **100** (the nine Conversation fields from the Turns; `del_required_facts` 6/6, `del_requested_sections` 5/5, `del_owned_next_steps` 6/3, and `del_no_invented_claims` 0/0). Certificate stored; Question Ready.
+3. **Live Reference Conversation replay** through the configured provider and the protocol-v4 judge: `passed: true`, Reference Score **100**, weighted total **100**, every configured field **100** (the nine Conversation fields from the Turns; `del_required_facts` 6/6, `del_requested_sections` 5/5, `del_owned_next_steps` 6/3, and `del_no_invented_claims` 0/0). Certificate stored; Question Ready.
 4. **Recorded fixtures** so the offline seed reproduces the certificate with no network, key or token spend:
    - `data/fixtures/conversation-replays.json` — the six recorded Agent replies for `operations-customer-fix-priority`.
-   - `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json` — the recorded protocol-v3 verdicts.
+   - `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json` — the recorded protocol-v4 verdicts.
    Re-seeding from these fixtures was verified: the question rebuilds **Ready** with the full-marks certificate.
 5. **Checks run:** `typecheck`, `lint`, `test:question-bank` (44/44), `test:conversation-assessment` (203/203), `test:validation` (99/99) and `test:persistence` (60/60) all pass.
 

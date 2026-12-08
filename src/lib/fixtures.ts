@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getFixturesDir } from "./env";
-import type { AttemptRunResult, ValidationCaseResult } from "./types";
-import type { ConversationJudgeResponse } from "./judge/protocol-v3";
+import type { AttemptRunResult, FieldCommentary, ValidationCaseResult } from "./types";
+import type { ConversationJudgeResponse } from "./judge/protocol-v4";
 
 export interface AttemptFixture {
   questionKey: string;
@@ -95,7 +95,7 @@ export function saveFixtures(bundle: FixtureBundle): void {
 
 /**
  * A committed Conversation-assessment fixture (ADR-0036): either a recorded
- * payload plus its protocol v3 verdicts (protocol tests) or the Reference
+ * payload plus its protocol v4 verdicts (protocol tests) or the Reference
  * Conversation replay verdicts the offline demo's certificate replays (seed).
  * The runtime never reads these files to score a live Attempt.
  */
@@ -137,13 +137,13 @@ export function loadConversationAssessmentFixtures(): ConversationAssessmentFixt
 }
 
 /**
- * One recorded protocol v3 verdict for a demo Conversation Attempt. A positive
+ * One recorded protocol v4 verdict for a demo Conversation Attempt. A positive
  * prompt verdict carries `turn` (a 1-based Active-Path position) and a verbatim
  * `quote`; the seed maps them onto the real Turn ids and proves the quote is
  * really in that Turn before scoring, so a stale fixture fails loudly instead of
  * inventing evidence.
  */
-export interface ScoredConversationAttemptVerdict {
+export interface ScoredConversationAttemptVerdict extends FieldCommentary {
   value: number | boolean;
   elicited: boolean;
   elicitReason?: string;
@@ -152,10 +152,14 @@ export interface ScoredConversationAttemptVerdict {
   quote?: string;
   /** Supporting evidence note; required for an elicited Deliverable verdict. */
   evidence?: string;
+  // The v4 per-field commentary (#176) is the inherited `FieldCommentary`.
+  // Recorded-shape fixtures may omit it (an older recording stays valid and the
+  // report degrades gracefully); when present the seed stores it exactly as a
+  // live worker reply would.
 }
 
 /**
- * One committed scored-Attempt fixture: the scripted Session plus its v3 verdict.
+ * One committed scored-Attempt fixture: the scripted Session plus its v4 verdict.
  *
  * There is no authored submission (#145): the seed drives the real finish path, so
  * the Attempt's Submission is composed from the recorded replay's Active Path — the
@@ -170,7 +174,7 @@ export interface ScoredConversationAttemptFixture {
   judgeDurationMs: number;
 }
 
-/** The committed v3 judge fixtures for one Question's scored demo Attempts. */
+/** The committed v4 judge fixtures for one Question's scored demo Attempts. */
 export interface ScoredConversationAttemptBundle {
   description: string;
   questionKey: string;
@@ -179,7 +183,7 @@ export interface ScoredConversationAttemptBundle {
 
 /**
  * Loads the committed demo Attempt judge fixtures. These are seed/test material
- * only: production scoring always dispatches the queued protocol v3 worker, never
+ * only: production scoring always dispatches the queued protocol v4 worker, never
  * a committed file (ADR-0036).
  */
 export function loadScoredConversationAttempts(): ScoredConversationAttemptBundle[] {

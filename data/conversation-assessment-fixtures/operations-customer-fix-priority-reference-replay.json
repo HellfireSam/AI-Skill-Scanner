@@ -1,8 +1,8 @@
 {
-  "description": "The committed protocol-v3 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
+  "description": "The committed protocol-v4 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
   "questionKey": "operations-customer-fix-priority",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {

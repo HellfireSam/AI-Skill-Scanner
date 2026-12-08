@@ -31,7 +31,10 @@ export function applicableDimensions(type: QuestionType): Dimension[] {
 }
 
 /** Score a single rubric field value from 0 to 100. */
-export function fieldScore(field: RubricField, rawValue: number | boolean | null | undefined): number {
+export function fieldScore(
+  field: Pick<RubricField, "kind" | "target">,
+  rawValue: number | boolean | null | undefined,
+): number {
   if (rawValue === null || rawValue === undefined) return 0;
   switch (field.kind) {
     case "boolean":
@@ -51,6 +54,19 @@ export function fieldScore(field: RubricField, rawValue: number | boolean | null
     default:
       return 0;
   }
+}
+
+/**
+ * True when a value earns the field's full marks under the deterministic curve
+ * (#176). The judge protocol uses it to check the explicit no-action signal: a
+ * field met in full carries `noAction`, a field short of its target carries a
+ * tip. One rule, shared by the score and the judgement contract.
+ */
+export function fieldMeetsTarget(
+  field: Pick<RubricField, "kind" | "target">,
+  rawValue: number | boolean | null | undefined,
+): boolean {
+  return fieldScore(field, rawValue) === 100;
 }
 
 export function fieldResultsFor(
