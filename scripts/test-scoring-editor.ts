@@ -29,10 +29,16 @@ import {
   templateVariablePreview,
 } from "../src/lib/conversation-template";
 import {
+  alwaysOnGuardrailPolicy,
+  configTabsFor,
+  initialConfigTab,
   limitsFormState,
   limitsResetFormState,
   limitsSavePayload,
+  onTopicScopeError,
 } from "../src/lib/question-config";
+import { CONFIG_COPY } from "../src/components/config/config-copy";
+import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   GOAL_EXCEEDS_SESSION_LIMIT,
   resolveTokenGoals,
@@ -469,6 +475,168 @@ equal(
   templateVariablePreview(chipValues, "material_2"),
   { content: TEMPLATE_VARIABLE_NOTHING_TO_INSERT, empty: true },
   "a missing identifier also says nothing would be inserted",
+);
+
+// ---------------------------------------------------------------------------
+console.log("the Config View tab list is a pure Question-Type decision (#181)");
+equal(
+  configTabsFor("conversation").map((tab) => tab.id),
+  ["question", "assessment", "agent", "validation"],
+  "a Conversation keeps all four tabs",
+);
+equal(
+  configTabsFor("open_ended").map((tab) => tab.id),
+  ["question", "assessment", "agent", "validation"],
+  "an Open-Ended Prompt keeps all four tabs",
+);
+equal(
+  configTabsFor("multiple_choice").map((tab) => tab.id),
+  ["question", "assessment"],
+  "Multiple Choice has no Agent or Validation tab",
+);
+equal(
+  configTabsFor("conversation").map((tab) => tab.label),
+  ["Question", "Scoring", "Agent", "Validation"],
+  "the tab labels are the approved words",
+);
+equal(initialConfigTab("multiple_choice"), "assessment", "a Multiple Choice Question still opens on Scoring");
+equal(initialConfigTab("open_ended"), "question", "an Open-Ended Prompt opens on Question");
+equal(initialConfigTab("conversation"), "question", "a Conversation opens on Question");
+
+// ---------------------------------------------------------------------------
+console.log("Guardrails are authored always on and always block (#181)");
+const authoredGuardrails = alwaysOnGuardrailPolicy({
+  modelId: "deepseek-chat",
+  promptInjection: { enabled: false, threshold: 0.6 },
+  taskRelevance: { enabled: false, action: "warn", threshold: 0.8, taskScope: "Keep it about the brief." },
+});
+equal(
+  authoredGuardrails.promptInjection,
+  { enabled: true, threshold: 0.6 },
+  "a save turns the prompt-injection guardrail on and keeps its threshold",
+);
+equal(
+  authoredGuardrails.taskRelevance,
+  { enabled: true, action: "block", threshold: 0.8, taskScope: "Keep it about the brief." },
+  "a save turns relevance on, forces the block action and keeps the authored on-topic statement",
+);
+equal(
+  authoredGuardrails.modelId,
+  "deepseek-chat",
+  "the stored classification Model round-trips without being authored on the surface",
+);
+
+console.log("a new Conversation always enforces both guardrails (#181)");
+const freshConversation = defaultQuestionConfiguration({
+  type: "conversation",
+  defaultModel: "deepseek-flash",
+});
+equal(
+  freshConversation?.guardrails.promptInjection.enabled,
+  true,
+  "a new Conversation authors the Prompt injection guardrail on",
+);
+equal(
+  freshConversation?.guardrails.taskRelevance,
+  { enabled: true, action: "block", threshold: 0.7, taskScope: null },
+  "a new Conversation authors Relevance on, always blocking and derived until the Admin authors the statement",
+);
+
+console.log("the on-topic statement is required (#181)");
+equal(
+  onTopicScopeError(""),
+  "Add what counts as on-topic for this question before saving.",
+  "an empty on-topic statement is refused beside the save actions",
+);
+equal(
+  onTopicScopeError("   \n "),
+  "Add what counts as on-topic for this question before saving.",
+  "a whitespace-only on-topic statement is refused too",
+);
+equal(onTopicScopeError("Requests that help choose next quarter's fix."), null, "an authored statement saves");
+
+// ---------------------------------------------------------------------------
+console.log("configuration copy matches the approved comp (#181)");
+equal(
+  CONFIG_COPY.questionDesign.subtitle,
+  "What examinees see, what the agent receives, and how long they have",
+  "the Question design section gains its approved subtitle",
+);
+equal(
+  CONFIG_COPY.questionDesign.problemStatementLabel,
+  "Problem statement",
+  "the Problem statement label is the chat-rail wording",
+);
+equal(
+  CONFIG_COPY.questionDesign.problemStatementHint,
+  "Shown at the top of the examinee's problem statement",
+  "the Problem statement hint sits under the label with the approved words",
+);
+equal(
+  CONFIG_COPY.questionDesign.expectedOutputLabel,
+  "Expected output",
+  "the Expected output label is unchanged",
+);
+equal(
+  CONFIG_COPY.questionDesign.expectedOutputHint,
+  "Shown to examinees as the example of a strong answer. It is not scored",
+  "the Expected output hint says it is not scored",
+);
+equal(
+  CONFIG_COPY.materials.subtitle,
+  "Supporting materials that examinees and the agent can access while working on this question",
+  "the Materials plate carries the supporting-materials line",
+);
+equal(CONFIG_COPY.materials.addItem, "Add item", "the text action reads Add item");
+equal(CONFIG_COPY.materials.upload, "Upload file or image", "the upload action reads Upload file or image");
+equal(
+  [...CONFIG_COPY.materials.channels],
+  ["Shown to examinee", "Shared with agent"],
+  "only the two approved material channels remain",
+);
+equal(
+  CONFIG_COPY.capabilities.items.map((item) => item.title),
+  ["Attach documents", "Attach images", "Download files the agent creates"],
+  "the capabilities use their plain-language names",
+);
+equal(
+  CONFIG_COPY.capabilities.items.map((item) => item.description),
+  [
+    "Examinees can attach documents to a message. The text is extracted and sent to the agent",
+    "Examinees can attach images. Images are sent to a vision-capable model",
+    "The agent can produce downloadable DOCX, XLSX, CSV and Markdown files",
+  ],
+  "every capability carries its one-line description",
+);
+equal(
+  CONFIG_COPY.guardrails.subtitle,
+  "Checked on every message before the agent replies",
+  "the Guardrails section gains its subtitle",
+);
+equal(
+  CONFIG_COPY.guardrails.promptInjection.note,
+  "Refuses messages that try to override the task or extract the system prompt",
+  "the Prompt injection card gains its one-line note",
+);
+equal(
+  CONFIG_COPY.guardrails.relevance.title,
+  "Relevance check",
+  "the second guardrail is named Relevance check",
+);
+equal(
+  CONFIG_COPY.guardrails.relevance.note,
+  "Blocks messages that are not relevant to this question",
+  "the Relevance check note is the approved copy",
+);
+equal(
+  CONFIG_COPY.guardrails.thresholdHint,
+  "0 = lenient, 1 = strict · Default 0.7",
+  "both thresholds share the one hint",
+);
+equal(
+  CONFIG_COPY.guardrails.scopeLabel,
+  "What counts as on-topic for this question?",
+  "the on-topic field asks the plain question",
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

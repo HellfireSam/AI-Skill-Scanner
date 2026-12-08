@@ -13,15 +13,14 @@ import {
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
-  type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
 import { weightTotal } from "@/lib/scoring-editor";
-import { SCORING_TYPES, normaliseFieldTarget } from "@/lib/rubric-display";
+import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
+import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
-import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 
 interface Props {
   functions: { id: number; slug: string; name: string }[];
@@ -68,7 +67,6 @@ export function NewQuestionForm({
   const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
   const [fields, setFields] = useState<DraftField[]>(defaultPromptFields.map((field) => ({ ...field })));
   const [options, setOptions] = useState(draftOptions());
-  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...DEFAULT_CAPABILITIES });
   const [maxAttempts, setMaxAttempts] = useState(String(DEFAULT_ATTEMPT_POLICY.maxAttempts));
   const [unlimitedAttempts, setUnlimitedAttempts] = useState(false);
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
@@ -95,13 +93,11 @@ export function NewQuestionForm({
       setWeights({ ...defaultConversationWeights });
       setFields([]);
       setTimeMinutes("15");
-      setCapabilities({ ...DEFAULT_CAPABILITIES, branching: true });
       return;
     }
     setWeights(next === "open_ended" ? { ...defaultOpenWeights } : { ...defaultMcWeights });
     setFields(next === "open_ended" ? defaultPromptFields.map((field) => ({ ...field })) : []);
     setTimeMinutes(next === "open_ended" ? "10" : "3");
-    setCapabilities({ ...DEFAULT_CAPABILITIES });
   };
 
   const submit = async () => {
@@ -127,7 +123,9 @@ export function NewQuestionForm({
                 }))
               : [],
           options: type === "multiple_choice" ? options : undefined,
-          capabilities,
+          // Branching is always available (#181), so a new Question starts from the
+          // canonical Capabilities: the file toggles stay off and branching on.
+          capabilities: { ...DEFAULT_CAPABILITIES },
           maxAttempts: clampMaxAttempts(Number(maxAttempts)),
           unlimitedAttempts,
           attemptAggregation,
@@ -276,78 +274,22 @@ export function NewQuestionForm({
               </button>
             </div>
             <div className="space-y-2 p-4 sm:p-5">
+              {/* The one shared Rubric Field editor (#181) the workbench's
+                  Scoring tab also uses. */}
               {fields.map((field, index) => (
-                <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
-                    <label className="label">Label</label>
-                    <input
-                      className="input"
-                      value={field.label}
-                      onChange={(event) =>
-                        setFields((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, label: event.target.value } : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <label className="label">Judge instruction</label>
-                    <AutoGrowTextarea
-                      className="textarea min-h-[44px] resize-none"
-                      value={field.description}
-                      onValueChange={(value) =>
-                        setFields((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, description: value } : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="label">Dimension</label>
-                    <select
-                      className="select"
-                      value={field.dimension}
-                      onChange={(event) =>
-                        setFields((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, dimension: event.target.value as FieldDimension }
-                              : item,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="output">Output</option>
-                      <option value="prompt">Prompt</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="label">Scoring type</label>
-                    <select
-                      className="select"
-                      value={field.kind}
-                      onChange={(event) => {
-                        const kind = event.target.value as FieldKind;
-                        setFields((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, kind, target: normaliseFieldTarget(kind, item.target) }
-                              : item,
-                          ),
-                        );
-                      }}
-                    >
-                      {SCORING_TYPES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div key={index} className="border border-rule bg-paper p-3">
+                  <RubricFieldEditor
+                    field={field}
+                    type="open_ended"
+                    ariaPrefix={`Rubric field ${index + 1}`}
+                    onChange={(patch) =>
+                      setFields((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, ...patch } : item,
+                        ),
+                      )
+                    }
+                  />
                 </div>
               ))}
             </div>
@@ -410,30 +352,6 @@ export function NewQuestionForm({
                   </div>
                 </div>
               ))}
-            </div>
-          </section>
-        ) : null}
-
-        {type === "conversation" ? (
-          <section className="plate">
-            <div className="plate-head">
-              <SectionHeading title="Capabilities" />
-            </div>
-            <div className="plate-body space-y-2">
-              <label className="flex items-start gap-3 border border-rule bg-paper p-3">
-                <input
-                  type="checkbox"
-                  className="checkbox mt-0.5"
-                  checked={capabilities.branching}
-                  onChange={(event) => setCapabilities((current) => ({ ...current, branching: event.target.checked }))}
-                />
-                <span>
-                  <span className="block text-[12.5px] font-medium text-graphite">Branching</span>
-                  <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
-                    Edit an earlier Turn or regenerate a reply; the active path moves to the new branch.
-                  </span>
-                </span>
-              </label>
             </div>
           </section>
         ) : null}

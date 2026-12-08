@@ -27,6 +27,7 @@ import {
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
 import { conversationJudgeUsageModelId } from "./cost";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "./judge/protocol-v4";
+import { alwaysOnGuardrailPolicy } from "./question-config";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,
@@ -113,6 +114,25 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   };
 }
 
+/**
+ * A new Conversation Question's Guardrails (#181): both are always enforced and
+ * the relevance guardrail always blocks. The on-topic statement stays absent
+ * (`null`) so it resolves to the derived Task Scope until the Admin authors one in
+ * the workbench. Open-Ended Prompt documents carry no guardrails.
+ */
+function defaultGuardrails(type: QuestionType): GuardrailPolicy {
+  if (type !== "conversation") {
+    return {
+      modelId: DEFAULT_GUARDRAIL_POLICY.modelId,
+      promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+      taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+    };
+  }
+  // One helper authors the always-on shape, so a new Question and a workbench save
+  // cannot disagree about what "always enforced" stores.
+  return alwaysOnGuardrailPolicy(DEFAULT_GUARDRAIL_POLICY);
+}
+
 /** A new Question's starting configuration; never Ready until it is filled in. */
 export function defaultQuestionConfiguration(context: ConfigurationContext): QuestionConfigurationDocument | null {
   if (context.type === "multiple_choice") return null;
@@ -126,13 +146,10 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
           ? "The account-brief writing agent the examinee works with."
           : "The agent that executes the examinee's prompt.",
     },
-    // Screening is opt-in per Question (ADR-0033): it spends classifier tokens on
-    // every Turn, so an operator enables it explicitly on the Questions it guards.
-    guardrails: {
-      ...DEFAULT_GUARDRAIL_POLICY,
-      promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
-      taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
-    },
+    // Guardrails are always enforced (#181): a new Conversation authors both on,
+    // while an Open-Ended Prompt (which has no enforcement point) carries the
+    // neutral default.
+    guardrails: defaultGuardrails(context.type),
     // Egress relevance is advisory and opt-in (#54).
     egress: { ...DEFAULT_EGRESS_POLICY },
     materials: [],
@@ -327,12 +344,20 @@ function booleanValue(value: unknown, label: string, fallback: boolean): boolean
   return value;
 }
 
+/**
+ * Validates a Material Item's Disclosure. Download is always allowed and is no
+ * longer an authored per-item choice (#181): a saved configuration normalises the
+ * channel on, so the download and forward-into-a-Turn paths keep working for every
+ * item. The stored flag survives on a historical snapshot, where the engine's
+ * enforcement gate still reads it, so an old pinned Session keeps the channels it
+ * snapshotted.
+ */
 function normaliseDisclosure(raw: unknown, label: string): MaterialDisclosure {
   if (raw === undefined || raw === null) return { ...DEFAULT_MATERIAL_DISCLOSURE };
-  if (!isPlainObject(raw)) throw new Error(`${label} must be an object with the three Disclosure flags.`);
+  if (!isPlainObject(raw)) throw new Error(`${label} must be an object with its Disclosure flags.`);
   return {
     shownToExaminee: booleanValue(raw.shownToExaminee, `${label} shown-to-examinee`, DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee),
-    downloadable: booleanValue(raw.downloadable, `${label} downloadable`, DEFAULT_MATERIAL_DISCLOSURE.downloadable),
+    downloadable: true,
     inAgentContext: booleanValue(raw.inAgentContext, `${label} in-agent-context`, DEFAULT_MATERIAL_DISCLOSURE.inAgentContext),
   };
 }

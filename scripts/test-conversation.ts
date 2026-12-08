@@ -33,7 +33,8 @@ import { closeQueueClient } from "../src/lib/queue/client";
 import type { JudgeDispatcher } from "../src/lib/engine/ports";
 import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
 import { runMigrations } from "../src/lib/db/migrate";
-import { functions } from "../src/lib/db/schema";
+import { functions, sessions } from "../src/lib/db/schema";
+import { eq } from "drizzle-orm";
 import {
   finishSession,
   getSession,
@@ -536,48 +537,75 @@ async function main(): Promise<void> {
   equal(rebuiltAgain.turns.map((turn) => turn.id), rebuilt.turns.map((turn) => turn.id), "G3: the Turn tree rebuilds");
   equal(rebuiltAgain.session.submission, rebuilt.session.submission, "G3: the Submission projection rebuilds");
 
-  console.log("Branching capability gate");
+  // #181: editing and retrying earlier messages is always available, so the
+  // Config View has no Branching toggle and a Conversation save normalises the
+  // Capability on. A historical Session keeps the Capabilities it snapshotted at
+  // start, which is why the engine's enforcement gate is still in place.
+  console.log("Branching is always available");
   const patched = await updateQuestion(organizationId, question.key, {
     capabilities: { ...question.capabilities, branching: false },
   });
-  assert(patched.capabilities.branching === false, "the branching capability is admin-editable configuration");
-  const invalidated = checkReadiness(
-    await getQuestionByKey(organizationId, question.key) as NonNullable<Awaited<ReturnType<typeof getQuestionByKey>>>,
+  assert(patched.capabilities.branching === true, "a Conversation save normalises branching on (#181)");
+  const stillReady = checkReadiness(
+    (await getQuestionByKey(organizationId, question.key)) as NonNullable<
+      Awaited<ReturnType<typeof getQuestionByKey>>
+    >,
     await getLatestValidation(organizationId, question.id),
   );
-  assert(invalidated.status === "not_ready", "a capability/config change drops the Conversation out of Ready");
   assert(
-    /configuration (version )?changed|configured material changed/i.test(invalidated.reason),
-    `the Not Ready reason names the configuration change before an employee could take it (got: ${invalidated.reason})`,
+    stillReady.status === "ready",
+    `a requested branchless save changes no instrument input, so the certificate stands (got: ${stillReady.reason})`,
   );
-  await refreshConversationValidation();
-  // A Session snapshots its capabilities at start (like its rubric), so the gate
-  // is proven on a Session started while branching is off.
-  const noBranchEmployee = salesEmployees[7];
-  const noBranch = await startSession(
+
+  // The engine keeps its historical enforcement gate: a Session that snapped up
+  // branching off before #181 (a stored pre-change snapshot) still refuses an
+  // edit. The gate is unreachable from the Config View now, but old Sessions must
+  // keep the Capabilities they started under.
+  const historicalEmployee = salesEmployees[7];
+  const historical = await startSession(
     organizationId,
-    { questionKey: question.key, origin: "examinee", employeeId: noBranchEmployee.id },
+    { questionKey: question.key, origin: "examinee", employeeId: historicalEmployee.id },
     { clock: clock.clock, conversationAgentRunner: runner },
   );
   await submitTurn(
     organizationId,
-    noBranch.id,
-    { examineeInput: "A first turn", clientRequestId: "no-branch-1" },
+    historical.id,
+    { examineeInput: "A first turn", clientRequestId: "historical-branching-1" },
     { clock: clock.clock, conversationAgentRunner: runner },
   );
+  const [historicalRow] = await getDb()
+    .select({ rubricSnapshot: sessions.rubricSnapshot })
+    .from(sessions)
+    .where(eq(sessions.id, historical.id));
+  if (!historicalRow?.rubricSnapshot) throw new Error("The started Session has no rubric snapshot to pin.");
+  const pinnedSnapshot = JSON.parse(historicalRow.rubricSnapshot) as {
+    capabilities?: Record<string, unknown>;
+  };
+  await getDb()
+    .update(sessions)
+    .set({
+      rubricSnapshot: JSON.stringify({
+        ...pinnedSnapshot,
+        capabilities: { ...pinnedSnapshot.capabilities, branching: false },
+      }),
+    })
+    .where(eq(sessions.id, historical.id));
+  const historicalSession = await getSession(organizationId, historical.id);
   await expectEngineError(
     "BRANCHING_DISABLED",
     () =>
       submitTurn(
         organizationId,
-        noBranch.id,
-        { editTurnId: noBranch.activeTurnId ?? 0, examineeInput: "Try another path", clientRequestId: "edit-denied" },
+        historical.id,
+        {
+          editTurnId: historicalSession.activeTurnId ?? 0,
+          examineeInput: "Try another path",
+          clientRequestId: "historical-branching-edit",
+        },
         { clock: clock.clock, conversationAgentRunner: runner },
       ),
-    "editing is rejected when branching is off",
+    "editing is still rejected under a historical branchless snapshot",
   );
-  await updateQuestion(organizationId, question.key, { capabilities: { ...question.capabilities, branching: true } });
-  await refreshConversationValidation();
 
   console.log("Concurrent Turn submission");
   // The scored demo Attempts reserve the seeded Sales accounts from index 8 on,

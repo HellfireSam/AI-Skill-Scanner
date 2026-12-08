@@ -3,9 +3,10 @@
  *
  * The G7 file-pipeline gate for this batch, proving offline against real Postgres:
  *
- * - the configuration contract: ordered Material Items with three Disclosure
- *   channels, per-type normalisation, validation and hash participation (order,
- *   text, disclosure and file content hashes);
+ * - the configuration contract: ordered Material Items with their Disclosure
+ *   channels (download is always on and no longer authored since #181),
+ *   per-type normalisation, validation and hash participation (order, text,
+ *   disclosure and file content hashes);
  * - the seeded Conversation migrates to one text item whose rendered
  *   `{{materials}}` is byte-identical to the pre-migration string;
  * - the admin Material upload route: authentication, CSRF, Admin role, the
@@ -246,6 +247,13 @@ function testMaterialContract(): void {
   equal(items[0]?.disclosure, DEFAULT_MATERIAL_DISCLOSURE, "an omitted Disclosure gets the visible/in-context default");
   equal(items[1]?.disclosure.downloadable, true, "a file item can be downloadable without being in the Agent context");
   equal(normaliseMaterialItems(items, "conversation").length, 2, "normalising an already-normal list is a no-op");
+  // #181: download is always allowed and is no longer an authored choice, so a
+  // saved document that still stores `false` normalises the channel on.
+  const alwaysDownloadable = normaliseMaterialItems(
+    [{ id: "legacy", kind: "text", title: "Notes", text: "Body", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } }],
+    "conversation",
+  );
+  equal(alwaysDownloadable[0]?.disclosure.downloadable, true, "a saved Material Item always allows download (#181)");
   equal(normaliseMaterialItems(undefined, "open_ended"), [], "an Open-Ended document without Materials resolves to an empty list");
   equal(normaliseMaterialItems(undefined, "conversation"), [], "a missing Materials value resolves to an empty list");
 
@@ -453,8 +461,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   assert(
     item?.disclosure.shownToExaminee === true &&
       item?.disclosure.inAgentContext === true &&
-      item?.disclosure.downloadable === false,
-    "the migrated item is visible and in the Agent context but not downloadable",
+      item?.disclosure.downloadable === true,
+    "the migrated item is visible, in the Agent context and always downloadable (#181)",
   );
   const validation = await getLatestValidation(organizationId, question.id);
   equal(
@@ -737,13 +745,19 @@ async function testSaveWorkflowAndReadiness(
       kind: "file",
       title: "Brief",
       assetId,
-      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+      // A pre-#181 document may still say `downloadable: false`; the save path
+      // normalises the channel on because download is always allowed now.
+      disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
     },
   ];
   const first = await putConfiguration(adminCookie, key, shell, { ...baseConfiguration, materials: textAndFile });
   assert(first.status === 200 && first.payload.ok === true, "the workbench saves text and file Material Items");
   const saved = await reload(organizationId, key);
   equal(saved.materials.map((item) => item.kind), ["text", "file"], "the saved Material Items are stored in order");
+  assert(
+    saved.materials.every((item) => item.disclosure.downloadable === true),
+    "the saved configuration always allows download (#181)",
+  );
   assert(
     saved.materialAssets.some((asset) => asset.id === assetId),
     "the resolved Question carries the immutable Asset the file item references",

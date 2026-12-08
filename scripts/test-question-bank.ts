@@ -328,6 +328,13 @@ async function main(): Promise<void> {
       mapped[1].disclosure.inAgentContext === false,
     "the pure mapping preserves ids, bodies, order and Disclosure",
   );
+  // #181: download is always allowed and is no longer a stored per-item choice,
+  // so a manifest that still declares it produces the new saved shape.
+  assert(
+    mapped.every((item) => item.disclosure.downloadable === true) &&
+      migrated.materials.every((item) => item.disclosure.downloadable === true),
+    "the seed migration normalises every Material Item's download channel on (#181)",
+  );
 
   const badDisclosure = loadDeveloperMaterial("conv-bad-disclosure");
   assert(

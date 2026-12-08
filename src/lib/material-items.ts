@@ -12,11 +12,15 @@ import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, DeveloperMa
 
 /**
  * The default Disclosure for a Material Item: visible and in the Agent context,
- * not downloadable. Operators change each channel independently.
+ * and always downloadable (#181).
+ *
+ * Download is no longer an authored per-item choice: every new and saved
+ * configuration allows the original file to be downloaded. The stored flag is
+ * kept so a historical pinned Session still enforces the channels it snapshotted.
  */
 export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
   shownToExaminee: true,
-  downloadable: false,
+  downloadable: true,
   inAgentContext: true,
 };
 
@@ -24,6 +28,11 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
  * Migration of the seed manifest's authored Conversation Material Items
  * (ADR-0028): one text Material Item per declared entry, in authored order, with
  * its Disclosure. Used by the seed migration only; the runtime reads the database.
+ *
+ * A committed manifest predates #181 and may still declare `downloadable: false`.
+ * The migration normalises every item's download channel on, so a re-seed produces
+ * the new saved shape (and a new material hash) even though the manifest is
+ * untouched.
  */
 export function materialItemsFromDeveloperItems(
   items: DeveloperMaterialItem[],
@@ -42,7 +51,7 @@ export function materialItemsFromDeveloperItems(
         kind: "file",
         title: item.title,
         assetId,
-        disclosure: { ...item.disclosure },
+        disclosure: { ...item.disclosure, downloadable: true },
       };
     }
     return {
@@ -50,7 +59,7 @@ export function materialItemsFromDeveloperItems(
       kind: "text",
       title: item.title,
       text: item.text,
-      disclosure: { ...item.disclosure },
+      disclosure: { ...item.disclosure, downloadable: true },
     };
   });
 }

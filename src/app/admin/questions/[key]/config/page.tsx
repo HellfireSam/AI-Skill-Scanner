@@ -4,10 +4,7 @@ import { countAttempts, listFunctions } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
-import {
-  conversationInstrumentCatalogue,
-  conversationInstrumentDefaults,
-} from "@/lib/conversation-instrument";
+import { conversationInstrumentCatalogue } from "@/lib/conversation-instrument";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, TypeMark } from "@/components/ui";
@@ -22,6 +19,9 @@ export const dynamic = "force-dynamic";
  * the execution certificate fixed in the aside. The page is an operator surface:
  * the deployment flag is checked before the Admin role, so a customer-
  * Organization Admin can never inherit the instrument console.
+ *
+ * The workbench client shell owns the active tab and renders the Validation rail
+ * as its aside child, so the rail and the workbench share the tab state (#181).
  */
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   if (!isOperatorConsoleEnabled()) notFound();
@@ -37,7 +37,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
-  const conversationDefaults = conversationInstrumentDefaults();
   // The Scoring default library offers the constant documented catalogue's full
   // field set (the template fields plus the opt-in ones), not only the
   // type-change seed and never a per-Question seed revision (#165). Only
@@ -76,53 +75,35 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         }
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <div className="order-2 min-w-0 xl:order-1 xl:col-span-8">
-          <ConfigEditor
-            key={workbenchRevision}
-            workbench={workbench}
-            functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
-            approvedModels={approvedAgentModels()}
-            attempts={attempts}
-            defaultConversationFields={conversationDefaults.fields.map((field) => ({
-              label: field.label,
-              description: field.description,
-              kind: field.kind,
-              target: field.target,
-              weight: field.weight,
-              dimension: field.dimension,
-              sourceRef: field.sourceRef ?? "",
-            }))}
-            defaultConversationWeights={conversationDefaults.dimensionWeights}
-            defaultConversationLibraryFields={conversationCatalogue?.fields.map((field) => ({
-              key: field.key,
-              label: field.label,
-              description: field.description,
-              kind: field.kind,
-              target: field.target,
-              weight: field.weight,
-              dimension: field.dimension,
-              sourceRef: field.sourceRef ?? "",
-            })) ?? []}
-            conversationInstrumentVersion={conversationCatalogue?.instrumentVersion ?? ""}
-          />
-        </div>
-
-        <aside className="order-1 min-w-0 lg:mb-2 xl:order-2 xl:col-span-4">
-          <div className="space-y-6">
-            <ValidatePanel
-              questionKey={question.key}
-              questionType={question.type}
-              structuralOk={structuralOk}
-              structuralReason={structuralReason}
-              status={readiness.status}
-              reason={readiness.reason}
-              initialValidation={validation}
-              initialRun={latestRun}
-            />
-          </div>
-        </aside>
-      </div>
+      <ConfigEditor
+        key={workbenchRevision}
+        workbench={workbench}
+        functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
+        approvedModels={approvedAgentModels()}
+        attempts={attempts}
+        defaultConversationLibraryFields={conversationCatalogue?.fields.map((field) => ({
+          key: field.key,
+          label: field.label,
+          description: field.description,
+          kind: field.kind,
+          target: field.target,
+          weight: field.weight,
+          dimension: field.dimension,
+          sourceRef: field.sourceRef ?? "",
+        })) ?? []}
+        conversationInstrumentVersion={conversationCatalogue?.instrumentVersion ?? ""}
+      >
+        <ValidatePanel
+          questionKey={question.key}
+          questionType={question.type}
+          structuralOk={structuralOk}
+          structuralReason={structuralReason}
+          status={readiness.status}
+          reason={readiness.reason}
+          initialValidation={validation}
+          initialRun={latestRun}
+        />
+      </ConfigEditor>
     </div>
   );
 }

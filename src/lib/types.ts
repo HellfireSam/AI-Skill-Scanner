@@ -290,10 +290,12 @@ export interface PeerAttemptFact {
  * separately from its Question Type (architecture doc §2). Type answers "what
  * kind of interaction is this"; Capabilities answer "what is enabled".
  *
- * A disabled Capability is enforced, not merely hidden: today `branching` is the
- * only one with an interaction enforcement point, and the catalog rejects a
- * Capability the selected Model cannot support (ADR-0030). The file Capabilities'
- * upload/request/tool-loop enforcement lands with Phase 4 (#33–#35).
+ * Branching is always on (#181): editing or retrying an earlier Turn is a
+ * Conversation surface the operator no longer chooses, so a saved Question
+ * normalises it on. A historical Session keeps the Capabilities it snapshotted
+ * at start, and the engine still enforces that snapshot. The catalog rejects a
+ * Capability the selected Model cannot support (ADR-0030); the file
+ * Capabilities' upload/request/tool-loop enforcement is the Phase 4 gate.
  */
 export interface QuestionCapabilities {
   /** Files sent into the conversation as model input; documents are extracted to text (Phase 4). */
@@ -304,7 +306,7 @@ export interface QuestionCapabilities {
   filesOut: boolean;
   /** Operator-whitelisted, developer-defined Skill packages the agent may invoke (Phase 5). */
   skills: string[];
-  /** Edit and regenerate earlier Turns. The only capability with an interaction enforcement point today. */
+  /** Edit and regenerate earlier Turns. Always available; stored for historical Sessions. */
   branching: boolean;
 }
 
@@ -313,10 +315,14 @@ export const DEFAULT_CAPABILITIES: QuestionCapabilities = {
   imagesIn: false,
   filesOut: false,
   skills: [],
-  branching: false,
+  branching: true,
 };
 
-/** Coerces stored/partial capability JSON into the canonical shape. */
+/**
+ * Coerces stored/partial capability JSON into the canonical shape. Branching is
+ * normalised on for every save (#181): the Config View has no toggle, and an
+ * older stored `false` must not make a freshly saved Conversation branchless.
+ */
 export function normaliseCapabilities(raw: unknown): QuestionCapabilities {
   const value = (raw && typeof raw === "object" ? raw : {}) as Partial<QuestionCapabilities>;
   return {
@@ -324,7 +330,7 @@ export function normaliseCapabilities(raw: unknown): QuestionCapabilities {
     imagesIn: value.imagesIn === true,
     filesOut: value.filesOut === true,
     skills: Array.isArray(value.skills) ? value.skills.filter((skill) => typeof skill === "string") : [],
-    branching: value.branching === true,
+    branching: true,
   };
 }
 
@@ -701,7 +707,12 @@ export interface AgentIdentity {
 export interface MaterialDisclosure {
   /** Render as text on the examinee's problem screen. */
   shownToExaminee: boolean;
-  /** Expose the original file through a signed download link. */
+  /**
+   * Expose the original file through a signed download link. Download is always
+   * allowed and no longer an authored choice (#181): a saved configuration
+   * normalises this on. The field stays stored so a historical pinned Session
+   * keeps the channels it snapshotted and the engine's gate still enforces them.
+   */
   downloadable: boolean;
   /** Contribute to the rendered `{{materials}}` variable the Agent receives. */
   inAgentContext: boolean;

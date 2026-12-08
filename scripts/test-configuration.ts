@@ -407,6 +407,34 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
   const readyAfterDisplay = checkReadiness(displaySaved, await getLatestValidation(organizationId, displaySaved.id));
   assert(readyAfterDisplay.status === "not_ready", "the stale certificate still blocks Ready (the instrument change stands)");
 
+  console.log("the saved shape normalises the always-on authoring rules (#181)");
+  const conversationShape = await reload(organizationId, "sales-northwind-client-brief");
+  const authoringConfiguration = configurationOf(conversationShape);
+  const storedMaterial = authoringConfiguration.materials[0];
+  if (!storedMaterial) throw new Error("The seeded Conversation has no Material Item to normalise.");
+  authoringConfiguration.materials = [
+    { ...storedMaterial, disclosure: { ...storedMaterial.disclosure, downloadable: false } },
+  ];
+  const normalised = await saveQuestionConfiguration(organizationId, conversationShape.key, actor, {
+    shell: {
+      ...shellOf(conversationShape),
+      capabilities: { ...conversationShape.capabilities, branching: false },
+    },
+    configuration: authoringConfiguration,
+  });
+  assert(
+    normalised.capabilities.branching === true,
+    "a Conversation save normalises branching on: editing and retrying earlier messages is always available (#181)",
+  );
+  assert(
+    normalised.configuration?.materials[0]?.disclosure.downloadable === true,
+    "a saved Material Item always allows download: download is no longer a stored per-item choice (#181)",
+  );
+  assert(
+    normalised.configurationVersion === conversationShape.configurationVersion,
+    "normalising the two channels back to their stored values appends no configuration version",
+  );
+
   console.log("invalid configuration is rejected");
   const current = await reload(organizationId, question.key);
   const badModel = configurationOf(current);

@@ -173,6 +173,26 @@ assert(
   "Open-Ended fields never carry the retired Applies-to value (#164)",
 );
 
+console.log("capability saves always allow branching (#181)");
+const branchingOff = parseQuestionBody(
+  {
+    type: "conversation",
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: false },
+  },
+  conversationRecord,
+);
+assert(
+  branchingOff.ok && branchingOff.value.capabilities.branching === true,
+  "a Conversation save cannot switch branching off: editing and retrying earlier messages is always available",
+);
+const defaultedCapabilities = parseQuestionBody(
+  { title: "Defaults", functionId: 3, type: "open_ended", statement: "A sufficiently long problem statement." },
+);
+assert(
+  defaultedCapabilities.ok && defaultedCapabilities.value.capabilities.branching === true,
+  "the default Capabilities keep branching available",
+);
+
 console.log("multiple choice authoring");
 const multi = parseQuestionBody({
   title: "Multi select",
