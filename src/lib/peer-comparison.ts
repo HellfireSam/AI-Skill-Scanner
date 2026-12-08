@@ -12,10 +12,14 @@
  * Organization- and Question-scoped loader lives with the other Session-report
  * reads. The single-track presentation (fill, marker, signed delta line, the
  * thin-sample state) is its own pure module, `peer-comparison-track.ts`, so the
- * view never formats a comparison of its own.
+ * view never formats a comparison of its own. The report surfaces (#180) consume
+ * one composition over both, `peerTrackFor`, which omits a track where the viewed
+ * measure stored no score.
  */
 
 import type { FieldDimension, PeerAttemptFact } from "./types";
+import { formatScore } from "./format";
+import { buildPeerTrackPresentation, type PeerTrackPresentation } from "./peer-comparison-track";
 
 /** One peer sample: the mean on the 0–100 scale and the Attempts behind it. */
 export interface PeerSample {
@@ -143,5 +147,40 @@ export function aggregatePeerComparison(
       prompt: averageOf(promptValues),
     },
     fields,
+  };
+}
+
+/**
+ * One measure's report-ready comparison (#180): the viewed score and its single
+ * 0–100 track. A comparison needs a "you" value, so a measure the viewed Attempt
+ * never scored (a not-elicited or not-scored field, a dimension with no score, an
+ * unscored record) has no view at all — the report omits the track rather than
+ * inventing a score to compare. A measure the peer seam does not carry (a stored
+ * field key outside the current instrument) is likewise omitted.
+ */
+export interface PeerTrackView {
+  /** The viewed score on the 0–100 scale. */
+  you: number;
+  /** The viewed score as an interface label, e.g. `66.7%`. */
+  youLabel: string;
+  /** The fill, dashed marker, signed delta line and thin-sample state. */
+  track: PeerTrackPresentation;
+}
+
+/**
+ * Composes the viewed score with its peer sample into the report's one track, so
+ * the view never formats a comparison of its own and never fabricates one. The
+ * arithmetic and the below-threshold cutoff stay in `buildPeerTrackPresentation`.
+ */
+export function peerTrackFor(
+  you: number | null | undefined,
+  sample: PeerSample | null | undefined,
+): PeerTrackView | null {
+  if (typeof you !== "number" || !Number.isFinite(you)) return null;
+  if (!sample) return null;
+  return {
+    you,
+    youLabel: `${formatScore(you)}%`,
+    track: buildPeerTrackPresentation({ you, peerAverage: sample.average, peerCount: sample.count }),
   };
 }

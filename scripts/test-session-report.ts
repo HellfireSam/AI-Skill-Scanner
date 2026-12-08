@@ -33,6 +33,7 @@ import { runMigrations } from "../src/lib/db/migrate";
 import {
   decodeConversationEvidence,
   finishSession,
+  getPeerComparison,
   getSession,
   getSessionAccess,
   getSessionEvents,
@@ -44,6 +45,8 @@ import {
 } from "../src/lib/engine";
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
+import { peerTrackFor } from "../src/lib/peer-comparison";
+import { relatedCourses } from "../src/lib/rubric-display";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -51,6 +54,7 @@ import { SessionEngineError } from "../src/lib/engine/types";
 import { canReadSession } from "../src/lib/engine/http";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
+  getQuestionAtConfigurationVersion,
   getQuestionByKey,
   listEmployees,
   listTerminalSessions,
@@ -307,6 +311,86 @@ async function main(): Promise<void> {
     ATTEMPT_AGGREGATION_LABELS[scoredConversationReport.attempt?.attemptAggregation ?? "highest"] !==
       scoredConversationReport.attempt?.attemptAggregation,
     "the Attempt policy row reads in words, not the raw enum",
+  );
+
+  // #180: the redesigned field evidence reads the pinned instrument for its
+  // Related course placeholder and the #179 peer seam for every track, while a
+  // stored result without the v4 commentary keeps only the evidence it stored.
+  console.log("The field evidence reads the pinned instrument and the peer seam (#180)");
+  assert(
+    scoredConversationReport.configurationVersion !== null,
+    "a scored Conversation Session pins the configuration version its report reads",
+  );
+  const pinnedInstrument = await getQuestionAtConfigurationVersion(
+    organizationId,
+    scoredConversationReport.questionKey,
+    scoredConversationReport.configurationVersion ?? 1,
+  );
+  assert(pinnedInstrument !== null, "the Session's pinned configuration version resolves for the report");
+  const pinnedFields = pinnedInstrument?.fields ?? [];
+  const storedConversationKeys = [...scoredOutputFields, ...scoredPromptFields].map((field) => field.key);
+  assert(
+    storedConversationKeys.every((key) => pinnedFields.some((field) => field.key === key)),
+    "every stored field key resolves to the pinned instrument, so its source reference is known",
+  );
+  assert(
+    pinnedFields.some((field) => typeof field.sourceRef === "string" && field.sourceRef.trim() !== ""),
+    "the pinned instrument carries plain-word source references for the Related course placeholder",
+  );
+  assert(
+    storedConversationKeys
+      .map((key) => pinnedFields.find((field) => field.key === key)?.sourceRef ?? null)
+      .filter((sourceRef) => sourceRef !== null)
+      .every((sourceRef) => relatedCourses(sourceRef).length > 0),
+    "every pinned source reference maps to at least one placeholder course",
+  );
+  // A stored result recorded before the v4 commentary still has its flat evidence,
+  // which is exactly what the degraded row falls back to; nothing is invented.
+  assert(
+    storedConversationKeys.length > 0 &&
+      scoredPromptFields.every((field) => (field.evidence ?? "").length > 0) &&
+      scoredOutputFields.every((field) => (field.evidence ?? "").length > 0),
+    "every degraded field keeps the stored evidence the collapsed/expanded row falls back to",
+  );
+
+  const scoredConversationEmployeeId = scoredConversationRow.employeeId ?? -1;
+  const conversationPeer = await getPeerComparison(
+    organizationId,
+    conversationQuestion.id,
+    scoredConversationEmployeeId,
+  );
+  const expectedPeerRows = conversationAttemptRows.filter(
+    (row) => row.attemptStatus === "scored" && row.employeeId !== scoredConversationEmployeeId,
+  );
+  assert(
+    conversationPeer.overall.count > 0 && conversationPeer.overall.count <= expectedPeerRows.length,
+    "the peer seam counts scored Attempts by other employees in the overall sample",
+  );
+  assert(conversationPeer.overall.average !== null, "the peer seam returns a real overall average");
+  assert(
+    Object.keys(conversationPeer.fields).length > 0,
+    "the peer seam carries explicit Rubric Field samples the report can key",
+  );
+  const firstScoredField = [...scoredOutputFields, ...scoredPromptFields].find(
+    (field) => typeof field.score === "number",
+  );
+  assert(firstScoredField !== undefined, "the degraded Attempt stored a scored field to compare");
+  assert(
+    firstScoredField !== undefined && conversationPeer.fields[firstScoredField.key] !== undefined,
+    "the stored scored field has an explicit peer sample",
+  );
+  const scoredFieldTrack = peerTrackFor(
+    firstScoredField?.score ?? null,
+    conversationPeer.fields[firstScoredField?.key ?? ""],
+  );
+  assert(
+    scoredFieldTrack !== null && scoredFieldTrack.you === firstScoredField?.score,
+    "a stored field score with a peer sample builds the report's single track from the stored score",
+  );
+  assert(
+    (await getPeerComparison(organizationId, conversationQuestion.id, -1)).overall.count >
+      conversationPeer.overall.count,
+    "a Preview Session excludes nobody, so its real peer sample is larger than an employee's",
   );
 
   console.log("The pilot Conversation's scored demo Attempts (#169)");

@@ -11,6 +11,7 @@
 
 import {
   aggregatePeerComparison,
+  peerTrackFor,
   type PeerComparison,
 } from "../src/lib/peer-comparison";
 import {
@@ -368,6 +369,98 @@ equal(
   }).state,
   "below-threshold",
   "one peer Attempt is the explicit thin-sample state, never a comparison",
+);
+
+// ---------------------------------------------------------------------------
+console.log("The report's per-measure peer track (#180)");
+equal(
+  peerTrackFor(66.7, { average: 61, count: 24 }),
+  {
+    you: 66.7,
+    youLabel: "66.7%",
+    track: {
+      state: "comparison",
+      fillPercent: 66.7,
+      markerPercent: 61,
+      delta: 5.7,
+      deltaLine: "+5.7 points above peer average",
+      peerCountLabel: "24 peer attempts",
+    },
+  },
+  "a stored score and a supported peer sample become one report-ready track",
+);
+equal(
+  peerTrackFor(28.6, { average: 52.4, count: 2 }),
+  {
+    you: 28.6,
+    youLabel: "28.6%",
+    track: {
+      state: "below-threshold",
+      fillPercent: 28.6,
+      peerCountLabel: "2 peer attempts",
+      message: "Not enough peer attempts yet",
+    },
+  },
+  "a thin peer sample keeps the viewed score but presents the explicit below-threshold state",
+);
+equal(
+  peerTrackFor(0, { average: null, count: 0 }),
+  {
+    you: 0,
+    youLabel: "0%",
+    track: {
+      state: "below-threshold",
+      fillPercent: 0,
+      peerCountLabel: "0 peer attempts",
+      message: "Not enough peer attempts yet",
+    },
+  },
+  "a zero score with no peers still draws the viewed fill and no invented average",
+);
+equal(
+  peerTrackFor(100, { average: 100, count: 3 }),
+  {
+    you: 100,
+    youLabel: "100%",
+    track: {
+      state: "comparison",
+      fillPercent: 100,
+      markerPercent: 100,
+      delta: 0,
+      deltaLine: "Level with peer average",
+      peerCountLabel: "3 peer attempts",
+    },
+  },
+  "a full-marks score at the sample threshold is a real comparison",
+);
+equal(
+  peerTrackFor(null, { average: 61, count: 24 }),
+  null,
+  "a field or dimension with no stored score has no 'you' value, so no track is fabricated",
+);
+equal(
+  peerTrackFor(undefined, { average: 61, count: 24 }),
+  null,
+  "an absent viewed score is likewise omitted rather than compared against peers",
+);
+equal(
+  peerTrackFor(50, undefined),
+  null,
+  "a measure the peer seam does not carry has no track",
+);
+equal(
+  peerTrackFor(50, { average: null, count: 0 }),
+  {
+    you: 50,
+    youLabel: "50%",
+    track: {
+      state: "below-threshold",
+      fillPercent: 50,
+      peerCountLabel: "0 peer attempts",
+      message: "Not enough peer attempts yet",
+    },
+  },
+  "an explicit empty sample is the below-threshold state, not an omission",
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);
