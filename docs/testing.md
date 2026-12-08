@@ -1138,9 +1138,9 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
 - the admin **Save & validate** replay of the Reference conversation through the queued
   `validation.run` job settling `passed` and restoring **Ready**;
 - a **seeded scored demo Attempt** (#169) opening its scored **Session report** — **Scoring** as
-  the default section with no Overview, the Score hero and the three-column weighted table, and
-  per-field evidence with Turn anchors; the blocked message is labelled and the Session details
-  rows are Function / Question type / Score (no Question key, no image row);
+  the default section with no Overview, the Score hero, the three-column weighted table with its
+  totals row and the per-field breakdowns; the blocked message is labelled and the Session
+  details rows are Function / Question type / Score (no Question key, no image row);
 - the **employee takes the Conversation**: the header reads **Conversation · <model>** with no
   harness version, **Session started** is title-only, the working state reads Thinking… with
   **Show N steps**, a refused prompt reads as an ordinary message plus the reply

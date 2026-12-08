@@ -1,8 +1,5 @@
 # PROTOTYPE — Admin cleanup target UI
 
-> For the 2026 UI-refresh review set (48-item list), see [`ui-refresh/README.md`](ui-refresh/README.md).
-> The files below are the earlier Admin-surface cleanup prototype and are kept for history.
-
 **Throwaway. Demonstrative only. Not imported by the app, not production code.**
 
 Answers the question: *after the admin-surface cleanup (spec #114), what should the Admin UI look like?*
