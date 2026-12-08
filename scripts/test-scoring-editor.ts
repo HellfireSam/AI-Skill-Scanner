@@ -286,9 +286,25 @@ const equalToDefaultPayload = limitsSavePayload(
 );
 assert(
   !("goalSessionTokens" in equalToDefaultPayload),
-  "typing the already-resolved default as the goal is not an edit away from it, so it stays absent",
+  "an untouched field showing the resolved default is not an authored goal, so it stays absent",
 );
 equal(equalToDefaultPayload, legacyStored, "that save is still byte-identical, so it appends no version");
+
+const touchedDefaultPayload = limitsSavePayload(
+  { ...legacyForm, goalSessionTokens: 64_000 },
+  legacyStored,
+  true,
+);
+equal(
+  touchedDefaultPayload.goalSessionTokens,
+  64_000,
+  "an explicit edit that happens to equal the resolved default is still an authored instrument input",
+);
+equal(
+  limitsSavePayload({ ...legacyForm, goalSessionTokens: 64_000 }, legacyStored).goalSessionTokens,
+  undefined,
+  "the same value without touching the field stays the untouched default, so a save appends no version",
+);
 
 console.log("a goal above the Session token limit is refused with the shared predicate");
 const overGoalPayload = limitsSavePayload({ ...legacyForm, goalSessionTokens: 80_000 }, legacyStored);

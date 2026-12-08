@@ -1,6 +1,7 @@
 # ADR-0040: File-work Conversation Questions and judging from submitted workbooks
 
 **Status:** accepted (7 December 2026; question-bank wave 4 — tickets #95–#104).
+**Amended by:** [ADR-0045](0045-conversation-confirm-and-submit.md) — the examined deliverable is the confirmed final response composed from the Active Path (final Agent reply plus the Agent-generated Artifacts on it), not a declared Submission attachment; generated Artifacts are extracted and judged exactly as this ADR describes for attached workbooks (#145).
 **Complements:** ADR-0028 (Material Items and Question Assets), ADR-0029 (document extraction), ADR-0031 (Files In), ADR-0032 (Files Out and document builders), ADR-0036 (Conversation assessment instrument).
 
 ## Context

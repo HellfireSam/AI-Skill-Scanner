@@ -5,12 +5,14 @@ import type { ConversationGoldenExpectations } from "@/lib/types";
  * before #145 stored a `submission` expectation alongside the current fields; it is
  * read defensively so the dialog renders the stored truth rather than recomputing
  * history. A current certificate records no authored submission — the judged
- * deliverable is the replay's own final Agent reply.
+ * deliverable is the replay's own **confirmed final response**.
  */
 function deliverableExpectation(expectations: ConversationGoldenExpectations): string {
   const legacy = expectations as ConversationGoldenExpectations & { submission?: string | null };
-  if (!("submission" in legacy)) return "replayed final reply";
-  return legacy.submission === null ? "declared submission (absent)" : "declared submission (legacy certificate)";
+  if (!("submission" in legacy)) return "the confirmed final response";
+  return legacy.submission === null || legacy.submission === ""
+    ? "legacy declared Submission (absent)"
+    : "legacy declared Submission";
 }
 
 export function ReplayExpectations({ expectations }: { expectations: ConversationGoldenExpectations }) {

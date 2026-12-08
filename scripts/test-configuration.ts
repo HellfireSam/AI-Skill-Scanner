@@ -1136,6 +1136,30 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
     "saving the same goal again appends no version",
   );
 
+  console.log("an explicit goal equal to the Session token limit is still an instrument input (#144)");
+  const beforeAtLimit = await reload(organizationId, question.key);
+  const atLimitConfiguration = configurationOf(beforeAtLimit);
+  atLimitConfiguration.harness.limits.goalSessionTokens = atLimitConfiguration.harness.limits.maxSessionTokens;
+  const atLimitSaved = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: shellOf(beforeAtLimit),
+    configuration: atLimitConfiguration,
+  });
+  assert(
+    atLimitSaved.configurationVersion === (beforeAtLimit.configurationVersion ?? 0) + 1,
+    "authoring an explicit goal equal to the cap appends a configuration version",
+  );
+  assert(
+    atLimitSaved.configHash !== beforeAtLimit.configHash,
+    "an explicit goal equal to the cap changes the configuration hash (absence and presence differ)",
+  );
+  equal(
+    atLimitSaved.configuration?.harness.limits.goalSessionTokens,
+    atLimitConfiguration.harness.limits.maxSessionTokens,
+    "the explicit goal equal to the cap round-trips through the stored configuration",
+  );
+  const atLimitReady = checkReadiness(atLimitSaved, await getLatestValidation(organizationId, atLimitSaved.id));
+  equal(atLimitReady.status, "not_ready", "an explicit goal equal to the cap drops the Question out of Ready");
+
   console.log("an unreachable goal is refused on save and the Ready gate");
   const unreachable = configurationOf(await reload(organizationId, question.key));
   unreachable.harness.limits.goalSessionTokens = limit + 1;

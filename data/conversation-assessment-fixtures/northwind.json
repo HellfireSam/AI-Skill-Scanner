@@ -189,11 +189,11 @@
       "conv_final_check": {
         "value": false,
         "elicited": false,
-        "elicitReason": "The task never required a final verification step before the Submission; no Turn asked for one.",
+        "elicitReason": "The task never required a final verification step before finishing; no Turn asked for one.",
         "agreement": 1
       },
       "del_required_facts": {
-        "value": 3,
+        "value": 2,
         "elicited": true,
         "evidence": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
         "agreement": 1

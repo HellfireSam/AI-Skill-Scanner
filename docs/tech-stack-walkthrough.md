@@ -1465,8 +1465,9 @@ The worker consumes the job (`src/lib/queue/validation.ts`), marks it `running`,
 Golden Answer** through the same harness and judge as live scoring, requires full marks on
 every field, and settles `passed`/`failed` with per-case evidence. Conversation validation is
 instead a **Golden Script replay** (`evaluateConversationGoldenScript`): run the scripted turns
-to completion within limits and check the declared expectations (required tool calls/artifacts,
-a declared Submission, no guardrail block).
+to completion within limits, check the derived expectations (required tool calls/artifacts, no
+guardrail block) and judge the replay's own final Agent reply plus its generated files exactly
+as a live Session's composed Submission is judged.
 
 ---
 

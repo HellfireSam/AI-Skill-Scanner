@@ -2,11 +2,11 @@
  * Conversation judge payload assembly (ADR-0036, #57/#58).
  *
  * Builds the protocol v3 payload from the **pinned** configuration and the
- * frozen Session evidence: the Active Path with Turn ids, the declared Submission
- * and its attachments' extracted text, the branch counts and the computed
- * evidence inputs. It is deliberately pure and takes structural data so the
- * engine, the validation replay and the committed fixtures all assemble the same
- * shape.
+ * frozen Session evidence: the Active Path with Turn ids, the **confirmed final
+ * response** (the composed Submission) and its attachments' extracted text, the
+ * branch counts and the computed evidence inputs. It is deliberately pure and takes
+ * structural data so the engine, the validation replay and the committed fixtures
+ * all assemble the same shape.
  *
  * What must never enter the payload: a displaced branch Turn as judged text, the
  * Reference Conversation, another examinee's data, or a live (unpinned) read of

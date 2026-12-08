@@ -24,10 +24,13 @@ export function limitsFormState(stored: HarnessLimits | null | undefined): Harne
 
 /**
  * Builds the Harness limits the Config View's save path sends (#144). The Goal
- * token usage is included only when the stored document already records one or
- * the form value differs from the resolved default (the current Session token
- * limit). A Question with no recorded goal therefore saved unchanged stays
- * goal-less: identical bytes, no hash change, no configuration version.
+ * token usage is included when the admin touched the field, when the stored
+ * document already records one, or when the form value differs from the resolved
+ * default (the current Session token limit). A Question with no recorded goal
+ * therefore saved without touching the field stays goal-less: identical bytes, no
+ * hash change, no configuration version. An explicit edit that happens to equal
+ * the cap is still an authored instrument input and is saved, so it versions and
+ * drops Ready like any other edit.
  *
  * The goal/limit refusal is not re-derived here: the save path runs the shared
  * `tokenGoalViolationOf` over the returned object, the same predicate the API and
@@ -36,14 +39,14 @@ export function limitsFormState(stored: HarnessLimits | null | undefined): Harne
 export function limitsSavePayload(
   form: HarnessLimits,
   stored: HarnessLimits | null | undefined,
+  goalTouched = false,
 ): HarnessLimits {
   const goalRecorded = resolveTokenGoals(stored).goalRecorded;
   const { goalSessionTokens, ...withoutGoal } = form;
+  if (goalSessionTokens === undefined) return withoutGoal;
   const goalAuthored =
-    goalSessionTokens !== undefined && (goalRecorded || goalSessionTokens !== form.maxSessionTokens);
-  return goalAuthored && goalSessionTokens !== undefined
-    ? { ...withoutGoal, goalSessionTokens }
-    : withoutGoal;
+    goalTouched || goalRecorded || goalSessionTokens !== form.maxSessionTokens;
+  return goalAuthored ? { ...withoutGoal, goalSessionTokens } : withoutGoal;
 }
 
 /**
@@ -54,15 +57,11 @@ export function limitsSavePayload(
  * stored values — a visible Reset must not silently rewrite a hidden number.
  */
 export function limitsResetFormState(current: HarnessLimits): HarnessLimits {
-  const { goalSessionTokens: _goal, ...withoutGoal } = current;
+  const { maxSteps, maxFilesPerTurn } = current;
   return {
-    ...withoutGoal,
-    maxSessionTokens: HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
-    maxOutputChars: HARNESS_LIMIT_DEFAULTS.maxOutputChars,
-    maxTurnInputChars: HARNESS_LIMIT_DEFAULTS.maxTurnInputChars,
-    maxSubmissionChars: HARNESS_LIMIT_DEFAULTS.maxSubmissionChars,
-    maxFileBytes: HARNESS_LIMIT_DEFAULTS.maxFileBytes,
-    maxFilesPerSubmission: HARNESS_LIMIT_DEFAULTS.maxFilesPerSubmission,
+    ...HARNESS_LIMIT_DEFAULTS,
+    maxSteps,
+    maxFilesPerTurn,
   };
 }
 

@@ -49,7 +49,7 @@ export interface ConversationJudgeTurn {
   agentOutput: string;
 }
 
-/** One declared Submission attachment, with the extracted text the judge may read. */
+/** One confirmed-final-response attachment, with the extracted text the judge may read. */
 export interface ConversationJudgeAttachment {
   artifactId: number;
   filename: string;

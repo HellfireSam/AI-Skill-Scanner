@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor` and `test:split-pane` pass unchanged. | Built; runs in CI |
+| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library and the two-token-number Limits form helpers (#144). | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
@@ -24,7 +24,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 ```bash
 npm run test:scoring         # deterministic scoring-engine and score-explanation tests
 npm run test:questions       # question-input tests
-npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic
+npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic, and the two-token-number Limits form helpers (#144)
 npm run test:split-pane      # resizable pane clamp/pointer/keyboard/persistence logic
 ```
 
@@ -1059,6 +1059,10 @@ The journey covers:
   View an employee uses;
 - an **admin configuration edit** in the four-tab workbench (time limit) that changes the
   config hash and drops the Question out of **Ready** with the reason shown;
+- the **two token numbers authored side by side** on the Agent tab (#144): both fields and
+  their cap/target helper copy, the goal > Session-limit refusal beside the save actions
+  with nothing sent, the values restored on reopen, and **Reset to defaults** returning the
+  authorable numbers to their defaults with the goal then resolving to the limit;
 - an **admin rollback** to the previous configuration version, which still requires
   revalidation, followed by a **Save & validate** replay restoring Ready;
 - an **admin creates a Conversation Question with no `questions/<key>/` directory**

@@ -146,7 +146,7 @@ Single strangler release per phase, no parallel production run:
 
 ## Deferred decisions
 
-Tree-wide versus active-path assessment (resolved: Active Path plus declared Submission, ADR-0036); separating the judge model from the agent model for Open-Ended v2 (Conversation protocol v3 is separated in Phase 6); Test/cohort assignment entity; per-customer deployments, SSO and data residency; sandbox build-or-buy; gateway adoption; extraction provider choices; retention window.
+Tree-wide versus active-path assessment (resolved: the Active Path and its composed Submission, ADR-0036/ADR-0045); separating the judge model from the agent model for Open-Ended v2 (Conversation protocol v3 is separated in Phase 6); Test/cohort assignment entity; per-customer deployments, SSO and data residency; sandbox build-or-buy; gateway adoption; extraction provider choices; retention window.
 
 ## Status table
 

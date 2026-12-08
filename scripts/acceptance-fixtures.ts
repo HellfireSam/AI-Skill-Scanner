@@ -25,6 +25,7 @@ import path from "node:path";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import { deriveTemplateVariables } from "../src/lib/conversation-template";
 import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
+import { composeConversationSubmission } from "../src/lib/engine/submission";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import {
   buildDeveloperMaterial,
@@ -331,32 +332,42 @@ export async function recordAcceptanceFixtures(
 /**
  * Verifies the committed fixtures against the current journey and Harness Profile.
  * Offline: no network, provider key, database or Python. Returns the Turn count
- * replayed, or throws with the first Turn that no longer resolves.
+ * replayed and the deliverable the Reference Conversation replay composes, or
+ * throws with the first Turn that no longer resolves.
  */
 export async function verifyAcceptanceFixtures(
   targetPath: string = path.resolve(process.cwd(), ACCEPTANCE_FIXTURES_PATH),
-): Promise<{ exchanges: number; turns: number }> {
+): Promise<{ exchanges: number; turns: number; validationTurns: number; composedValidationDeliverable: string | null }> {
   const bundle = loadFixtureBundle(path.dirname(targetPath));
   const material = acceptanceMaterial();
   const provider = createFixtureProvider(bundle);
   let turns = 0;
-  for (const flow of allFlows(material)) {
+
+  /** Drives one flow through the recorded provider and asserts every Turn replayed. */
+  async function replayFlow(flow: AcceptanceTurn[], label: string): Promise<Map<number, string>> {
     let outputs: Map<number, string>;
     try {
       outputs = await driveFlow(provider, flow);
     } catch (error) {
       throw new Error(
-        `The committed acceptance fixtures do not cover the current journey ` +
+        `The committed acceptance fixtures do not cover the current ${label} ` +
           `(re-record with \`npm run fixtures:acceptance\`): ${(error as Error).message}`,
       );
     }
     for (const [index, output] of outputs) {
       if (!output.includes(FIXTURE_REPLY_MARKER)) {
-        throw new Error(`Replayed Turn ${index} did not come from a recorded acceptance exchange.`);
+        throw new Error(`Replayed Turn ${index} of the ${label} did not come from a recorded acceptance exchange.`);
       }
       turns += 1;
     }
+    return outputs;
   }
+
+  await replayFlow(ADMIN_PREVIEW_FLOW, "admin Preview Run");
+  await replayFlow(EMPLOYEE_FLOW, "employee Conversation");
+  const validationTurns = validationFlow(material);
+  const validationOutputs = await replayFlow(validationTurns, "Reference Conversation validation replay");
+
   const createdOutputs = await driveCreatedQuestionFlow(provider).catch((error: unknown) => {
     throw new Error(
       `The committed acceptance fixtures do not cover the created Question ` +
@@ -369,5 +380,23 @@ export async function verifyAcceptanceFixtures(
     }
     turns += 1;
   }
-  return { exchanges: bundle.exchanges.length, turns };
+
+  // #145: Validation judges the replay's own Active Path, composed by the same
+  // function a finished Session uses. This proves the acceptance path carries the
+  // replayed final reply as the deliverable, not an authored submission.
+  const composedValidationDeliverable =
+    composeConversationSubmission({
+      activePath: [...validationOutputs.keys()]
+        .sort((a, b) => a - b)
+        .map((index) => ({ id: index + 1, agentOutput: validationOutputs.get(index) ?? null })),
+      artifacts: [],
+      updatedAt: new Date(0).toISOString(),
+    })?.text ?? null;
+
+  return {
+    exchanges: bundle.exchanges.length,
+    turns,
+    validationTurns: validationTurns.length,
+    composedValidationDeliverable,
+  };
 }

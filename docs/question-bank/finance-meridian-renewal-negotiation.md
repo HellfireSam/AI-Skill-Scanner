@@ -158,7 +158,7 @@ The draft is wrong in four checkable ways, plus one scope trap and one unwritten
 
 ## 6. Reference Conversation (strong path)
 
-Turns are examinee inputs; the Submission is the declared deliverable.
+Turns are examinee inputs; the confirmed final Agent reply on the replayed Active Path (plus any files it generated) is the judged deliverable.
 
 | # | Label | Examinee Turn input | Required fields elicited |
 | --- | --- | --- | --- |

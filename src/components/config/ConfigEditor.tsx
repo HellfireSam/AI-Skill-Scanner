@@ -88,7 +88,7 @@ function emptyOptions(): EditableOption[] {
 }
 
 /** A Limits number input holds a whole positive count; blank becomes the minimum. */
-function wholeTokenInput(value: string): number {
+function positiveWholeInput(value: string): number {
   return Math.max(1, Math.round(Number(value) || 1));
 }
 
@@ -197,12 +197,18 @@ export function ConfigEditor({
     // including one the form does not render yet (the Goal token usage, #142).
     limitsFormState(configuration?.harness.limits),
   );
+  // A goal-less Question shows its resolved goal in the field, so an explicit
+  // edit that happens to equal the cap cannot be told apart from the untouched
+  // default by value alone. Tracking the touch means the explicit edit is still
+  // saved: it versions and drops Ready like any other instrument edit (#144).
+  const [goalTouched, setGoalTouched] = useState(false);
   // **Reset to defaults** in the Limits section (#144): the numbers the section
   // authors go back to HARNESS_LIMIT_DEFAULTS and any explicit Goal token usage is
   // dropped, so the goal resolves to the Session token limit again. Nothing is
   // stored until Save, so the action needs no confirmation.
   const resetLimits = () => {
     setLimits((current) => limitsResetFormState(current));
+    setGoalTouched(false);
     setMessage(null);
   };
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -510,7 +516,7 @@ export function ConfigEditor({
     // The client half of the goal/limit rule (#144): the same shared predicate the
     // API and Ready gate use, so an unreachable target is refused beside the
     // action bar before anything is sent. The server error surfaces here too.
-    const savedLimits = limitsSavePayload(limits, configuration?.harness.limits);
+    const savedLimits = limitsSavePayload(limits, configuration?.harness.limits, goalTouched);
     const limitsViolation = tokenGoalViolationOf(savedLimits);
     if (limitsViolation !== null) {
       setMessage({ kind: "error", text: limitsViolation.message });
@@ -1272,7 +1278,7 @@ export function ConfigEditor({
                   onChange={(event) =>
                     setLimits((current) => ({
                       ...current,
-                      maxSessionTokens: wholeTokenInput(event.target.value),
+                      maxSessionTokens: positiveWholeInput(event.target.value),
                     }))
                   }
                 />
@@ -1295,12 +1301,13 @@ export function ConfigEditor({
                   // recorded goal shows its Session token limit and follows a cap
                   // edit, because that is what absence resolves to.
                   value={resolveTokenGoals(limits).goalSessionTokens}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setGoalTouched(true);
                     setLimits((current) => ({
                       ...current,
-                      goalSessionTokens: wholeTokenInput(event.target.value),
-                    }))
-                  }
+                      goalSessionTokens: positiveWholeInput(event.target.value),
+                    }));
+                  }}
                 />
                 <p id="limit-goalSessionTokens-hint" className="hint mt-1.5">
                   Token Efficiency is scored against this target; it never blocks the Session
@@ -1329,7 +1336,7 @@ export function ConfigEditor({
                     onChange={(event) =>
                       setLimits((current) => ({
                         ...current,
-                        [key]: wholeTokenInput(event.target.value),
+                        [key]: positiveWholeInput(event.target.value),
                       }))
                     }
                   />
@@ -1457,6 +1464,10 @@ export function ConfigEditor({
                   Add Turn
                 </button>
               </div>
+              <p className="px-4 pt-3 text-[12px] leading-relaxed text-muted sm:px-5">
+                Validation replays these Turn inputs and judges the replay&apos;s own final Agent reply
+                plus the files it generates — there is no separate Submission to author.
+              </p>
               <div className="space-y-3 p-4 sm:p-5">
                 {referenceTurns.map((turn, index) => (
                   <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
