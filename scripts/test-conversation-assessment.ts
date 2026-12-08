@@ -1,9 +1,9 @@
 /**
- * Conversation assessment protocol v3 gate (ADR-0036, tickets #57/#59/#60).
+ * Conversation assessment protocol v4 gate (ADR-0036, tickets #57/#59/#60).
  *
  * Offline and free: a committed fixture carries one recorded Attempt's pinned
  * payload and its judge verdicts, and the suite drives the **real judge-only
- * Python worker** over protocol v3 against a local OpenAI-compatible stub. No
+ * Python worker** over protocol v4 against a local OpenAI-compatible stub. No
  * provider key, public network or token spend is involved.
  *
  * Proves:
@@ -19,7 +19,7 @@
  * - the judge prompt delimits transcript/Submission/Material text as untrusted
  *   data and an embedded injection attempt cannot change the requested schema;
  * - the separate judge Model (`JUDGE_MODEL`) resolves through the catalog, is
- *   boot-validated, is masked in the Platform record, drives v3 only, and leaves
+ *   boot-validated, is masked in the Platform record, drives v4 only, and leaves
  *   the v2 Open-Ended path byte-identical.
  *
  * Run with: npm run test:conversation-assessment
@@ -41,7 +41,8 @@ import {
   type ConversationJudgeRequest,
   type ConversationJudgeResponse,
 } from "../src/lib/judge";
-import { scoreConversationAttempt } from "../src/lib/engine/conversation-scoring";
+import { scoreConversationAttempt, type ConversationVerdict } from "../src/lib/engine/conversation-scoring";
+import { fieldMeetsTarget } from "../src/lib/scoring";
 import { closeDb } from "../src/lib/db/client";
 import { prepareConversationJudgePayload } from "../src/lib/judge/conversation-payload";
 import { buildPlatformRecord } from "../src/lib/platform-record";
@@ -382,7 +383,7 @@ async function testPayloadBuilder(): Promise<void> {
 }
 
 async function testWorkerAndInjection(): Promise<void> {
-  console.log("protocol v3 against the real judge-only Python worker (loopback stub)");
+  console.log("protocol v4 against the real judge-only Python worker (loopback stub)");
   const fixture = loadFixture();
   const stub = await startStubServer();
   try {
@@ -408,7 +409,7 @@ async function testWorkerAndInjection(): Promise<void> {
       },
     });
     const run = await runConversationJudgeWorker(request);
-    equal(run.response.protocolVersion, 3, "the worker replies with protocol version 3");
+    equal(run.response.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the worker replies with protocol version 4");
     equal(run.response.passes, 2, "the worker honours the repeat-pass count");
     equal(run.warnings.length, 0, "a complete reply produces no warnings");
     const verdicts = validateConversationJudgeResponse(request, run.response).verdicts;
@@ -444,6 +445,37 @@ async function testWorkerAndInjection(): Promise<void> {
     equal(run.response.judgeTokens?.total, 36, "judge tokens are summed across the two passes");
     equal(run.response.judgeModel, "stub-judge-model", "the judge model identity is returned");
 
+    // #176: the per-field commentary survives the real worker and the strict
+    // live-reply contract.
+    const liveVerdicts = validateConversationJudgeResponse(request, run.response, {
+      requireCommentary: true,
+    }).verdicts;
+    assert(
+      (liveVerdicts.conv_goal_before_work.overview ?? "").length > 0,
+      "a live verdict carries its one-line overview",
+    );
+    assert(
+      (liveVerdicts.conv_goal_before_work.criteria ?? "").length > 0,
+      "a live elicited verdict carries its scoring-criteria explanation",
+    );
+    equal(
+      liveVerdicts.conv_goal_before_work.evidenceItems?.[0]?.item,
+      "Opening request",
+      "a live verdict carries its structured evidence items",
+    );
+    equal(liveVerdicts.conv_goal_before_work.noAction, true, "a field met in full carries the explicit no-action signal");
+    assert(
+      (liveVerdicts.del_required_facts.tip ?? "").length > 0,
+      "a field short of its target carries a tip",
+    );
+    equal(liveVerdicts.del_required_facts.noAction, undefined, "a field short of its target never claims no action is needed");
+    assert(
+      liveVerdicts.conv_final_check.overview !== undefined &&
+        liveVerdicts.conv_final_check.noAction === undefined &&
+        liveVerdicts.conv_final_check.tip === undefined,
+      "a not-elicited field explains itself but carries no performance signal",
+    );
+
     // The real worker made the two passes against the local stub.
     assert(stub.requests.length === 2, "the worker made one call per pass");
     const first = stub.requests[0];
@@ -469,6 +501,47 @@ async function testWorkerAndInjection(): Promise<void> {
       user.includes("<attachment") && user.includes("q3_margin_bridge.xlsx") && user.includes("Price\t-0.8"),
       "the judge prompt carries the submitted workbook's extracted cells as untrusted attachment data",
     );
+    // #176: the worker prompt asks for the report's per-field material.
+    assert(user.includes('"overview"') && user.includes('"criteria"'), "the judge prompt asks for the overview and criteria");
+    assert(user.includes('"evidenceItems"') && user.includes('"tip"') && user.includes('"noAction"'), "the judge prompt asks for structured items and the performance signal");
+
+    // #176: the client returns the contract's normalised verdicts, so the engine
+    // stores bounded commentary rather than the model's raw (possibly verbose) text.
+    const longField = {
+      ...fixture.response.fields!.conv_goal_before_work,
+      overview: "o".repeat(1000),
+      criteria: "c".repeat(5000),
+      evidenceItems: Array.from({ length: 20 }, (_, index) => ({
+        item: `item ${index}`,
+        description: "description",
+      })),
+    };
+    stub.setContent(
+      JSON.stringify({
+        fields: { ...fixture.response.fields, conv_goal_before_work: longField },
+      }),
+    );
+    const clamped = await runConversationJudgeWorker(
+      requestFor(fixture, {
+        passes: 1,
+        llm: { ...requestFor(fixture).llm, baseUrl: stub.baseUrl, apiKey: "stub-key" },
+      }),
+    );
+    equal(
+      clamped.response.fields?.conv_goal_before_work.overview?.length,
+      240,
+      "the stored overview is clamped to the contract bound",
+    );
+    equal(
+      clamped.response.fields?.conv_goal_before_work.criteria?.length,
+      1200,
+      "the stored criteria explanation is clamped to the contract bound",
+    );
+    equal(
+      clamped.response.fields?.conv_goal_before_work.evidenceItems?.length,
+      12,
+      "the stored structured items are bounded",
+    );
   } finally {
     await stub.close();
   }
@@ -484,7 +557,7 @@ async function testMalformedReplies(): Promise<void> {
     });
     // Missing field: a warning, and the completeness check fails.
     const missing = {
-      protocolVersion: 3,
+      protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
       ok: true,
       fields: { ...fixture.response.fields },
     } as ConversationJudgeResponse;
@@ -500,7 +573,7 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 3,
+          protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
           ok: true,
           fields: {
             ...fixture.response.fields,
@@ -512,7 +585,7 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 3,
+          protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
           ok: true,
           fields: {
             ...fixture.response.fields,
@@ -524,7 +597,7 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 3,
+          protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
           ok: true,
           fields: {
             ...fixture.response.fields,
@@ -536,7 +609,7 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 3,
+          protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
           ok: true,
           fields: {
             ...fixture.response.fields,
@@ -548,14 +621,14 @@ async function testMalformedReplies(): Promise<void> {
     await rejects(
       () =>
         validateConversationJudgeResponse(baseRequest, {
-          protocolVersion: 2 as unknown as 3,
+          protocolVersion: 2 as unknown as typeof CONVERSATION_JUDGE_PROTOCOL_VERSION,
           ok: true,
           fields: {},
         }),
       "a reply with the wrong protocol version is rejected",
     );
     const unknown = validateConversationJudgeResponse(baseRequest, {
-      protocolVersion: 3,
+      protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
       ok: true,
       fields: { ...fixture.response.fields, invented_field: { value: true, elicited: true } },
     });
@@ -581,6 +654,155 @@ async function testMalformedReplies(): Promise<void> {
   } finally {
     await stub.close();
   }
+}
+
+async function testFieldCommentaryContract(): Promise<void> {
+  console.log("protocol v4 per-field commentary (#176)");
+  const fixture = loadFixture();
+  const request = requestFor(fixture);
+
+  // A recorded-shape reply that predates v4 still validates in recorded mode: a
+  // historical Attempt keeps the evidence it stored and the report invents
+  // nothing. The same reply fails the stricter live-worker contract.
+  const legacyFields: NonNullable<ConversationJudgeResponse["fields"]> = {};
+  for (const [key, verdict] of Object.entries(fixture.response.fields ?? {})) {
+    legacyFields[key] = {
+      value: verdict.value,
+      elicited: verdict.elicited,
+      ...(verdict.elicitReason !== undefined ? { elicitReason: verdict.elicitReason } : {}),
+      ...(verdict.turnId !== undefined ? { turnId: verdict.turnId } : {}),
+      ...(verdict.quote !== undefined ? { quote: verdict.quote } : {}),
+      ...(verdict.evidence !== undefined ? { evidence: verdict.evidence } : {}),
+    };
+  }
+  const recorded = validateConversationJudgeResponse(request, {
+    protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+    ok: true,
+    fields: legacyFields,
+  });
+  equal(recorded.verdicts.conv_goal_before_work.overview, undefined, "a recorded-shape verdict simply has no overview");
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(
+        request,
+        { protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION, ok: true, fields: legacyFields },
+        { requireCommentary: true },
+      ),
+    "the live-reply contract rejects a verdict with no commentary",
+  );
+
+  // The committed fixture carries the full commentary; it validates strictly.
+  const strict = validateConversationJudgeResponse(
+    request,
+    fixture.response,
+    { requireCommentary: true },
+  ).verdicts;
+  equal(strict.conv_goal_before_work.noAction, true, "a field met in full carries its explicit no-action signal");
+  equal(strict.conv_goal_before_work.evidenceItems?.[0]?.item, "Opening request", "an elicited field keeps its structured items");
+  assert(
+    (strict.conv_goal_before_work.evidenceItems?.[0]?.quote ?? "").includes("renewal brief"),
+    "a structured item keeps its verbatim quote",
+  );
+  assert((strict.conv_goal_before_work.criteria ?? "").length > 0, "an elicited field keeps its criteria explanation");
+  assert((strict.del_required_facts.tip ?? "").length > 0, "a field short of its target keeps its tip");
+  equal(strict.del_required_facts.noAction, undefined, "a field short of its target carries no no-action signal");
+  assert(strict.conv_final_check.overview !== undefined, "a not-elicited field still explains the judgement");
+
+  // Malformed commentary never becomes a number; missing commentary fails the
+  // live contract exactly like a missing value.
+  const withoutOverview = structuredClone(fixture.response);
+  delete withoutOverview.fields!.conv_goal_before_work.overview;
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(request, withoutOverview, { requireCommentary: true }),
+    "a live verdict without an overview is rejected",
+  );
+  const withoutCriteria = structuredClone(fixture.response);
+  delete withoutCriteria.fields!.conv_goal_before_work.criteria;
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(request, withoutCriteria, { requireCommentary: true }),
+    "a live verdict without a criteria explanation is rejected",
+  );
+  const withoutItems = structuredClone(fixture.response);
+  delete withoutItems.fields!.conv_goal_before_work.evidenceItems;
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(request, withoutItems, { requireCommentary: true }),
+    "a live verdict without structured evidence items is rejected",
+  );
+  const fullWithoutSignal = structuredClone(fixture.response);
+  delete fullWithoutSignal.fields!.conv_goal_before_work.noAction;
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(request, fullWithoutSignal, { requireCommentary: true }),
+    "a full-mark field without the no-action signal is rejected",
+  );
+  const partialClaimsNoAction = structuredClone(fixture.response);
+  delete partialClaimsNoAction.fields!.del_required_facts.tip;
+  partialClaimsNoAction.fields!.del_required_facts.noAction = true;
+  await rejects(
+    () =>
+      validateConversationJudgeResponse(request, partialClaimsNoAction, { requireCommentary: true }),
+    "a field short of its target cannot claim no action is needed",
+  );
+  const malformedItems = structuredClone(fixture.response);
+  malformedItems.fields!.conv_goal_before_work.evidenceItems = "not rows" as never;
+  await rejects(
+    () => validateConversationJudgeResponse(request, malformedItems),
+    "non-array evidence items are rejected even in recorded mode",
+  );
+  const malformedItemRow = structuredClone(fixture.response);
+  malformedItemRow.fields!.conv_goal_before_work.evidenceItems = [{ item: "only a label" }] as never;
+  await rejects(
+    () => validateConversationJudgeResponse(request, malformedItemRow),
+    "an evidence item without an item label and description is rejected",
+  );
+
+  // The scoring engine stores the commentary verbatim and never moves the score.
+  const question = fixtureQuestion();
+  const scoreWith = (verdicts: Record<string, ConversationVerdict>) =>
+    scoreConversationAttempt({
+      question,
+      session: {
+        startedAt: new Date(1_700_000_000_000).toISOString(),
+        modelId: "deepseek-flash",
+        origin: "examinee",
+      },
+      turns: [{ id: 1, tokensTotal: 500, agentDurationMs: 2_000 }],
+      verdicts,
+      timeSpentMs: 300_000,
+      tokenBudget: 10_000,
+      now: new Date(1_700_000_400_000).toISOString(),
+    });
+  const withCommentary = scoreWith(strict);
+  const legacyVerdicts: Record<string, ConversationVerdict> = {};
+  for (const [key, verdict] of Object.entries(legacyFields)) legacyVerdicts[key] = verdict;
+  const withoutCommentary = scoreWith(legacyVerdicts);
+  equal(
+    withCommentary.weightedTotal,
+    withoutCommentary.weightedTotal,
+    "the commentary never changes the Weighted Total",
+  );
+  equal(
+    withCommentary.dimensions.map((dimension) => dimension.score),
+    withoutCommentary.dimensions.map((dimension) => dimension.score),
+    "the commentary never changes a dimension score",
+  );
+  const storedGoal = withCommentary.promptFieldResults.find((field) => field.key === "conv_goal_before_work");
+  equal(storedGoal?.overview, strict.conv_goal_before_work.overview, "the stored field result keeps the overview");
+  equal(storedGoal?.criteria, strict.conv_goal_before_work.criteria, "the stored field result keeps the criteria explanation");
+  equal(storedGoal?.evidenceItems?.[0]?.item, "Opening request", "the stored field result keeps its structured items");
+  equal(storedGoal?.noAction, true, "the stored field result keeps the no-action signal");
+  const storedTip = withCommentary.fieldResults.find((field) => field.key === "del_required_facts");
+  assert((storedTip?.tip ?? "").length > 0, "the stored field result keeps its tip");
+  assert(
+    withoutCommentary.fieldResults.every((field) => field.overview === undefined && field.tip === undefined) &&
+      withoutCommentary.promptFieldResults.every(
+        (field) => field.overview === undefined && field.criteria === undefined && field.evidenceItems === undefined,
+      ),
+    "a stored result without the commentary is byte-compatible with the old shape",
+  );
 }
 
 async function testIndependentPasses(): Promise<void> {
@@ -616,8 +838,8 @@ function testJudgeModelSeparation(): void {
   const previous = process.env.JUDGE_MODEL;
   try {
     process.env.JUDGE_MODEL = "deepseek-chat";
-    const v3 = requestFor(fixture);
-    equal(v3.llm.modelId, "deepseek-chat", "v3 resolves the dedicated judge Model through the catalog");
+    const v4 = requestFor(fixture);
+    equal(v4.llm.modelId, "deepseek-chat", "v4 resolves the dedicated judge Model through the catalog");
     const v2 = buildJudgeRequest({
       questionKey: "sales-northwind-risk-register",
       prompt: "A prompt",
@@ -663,10 +885,11 @@ function testSanitisedQueuePayload(): void {
 }
 
 async function main(): Promise<void> {
-  console.log("Conversation assessment protocol v3 and scoring (ADR-0036)\n");
+  console.log("Conversation assessment protocol v4 and scoring (ADR-0036)\n");
   await testPayloadBuilder();
   await testWorkerAndInjection();
   await testMalformedReplies();
+  await testFieldCommentaryContract();
   await testIndependentPasses();
   testJudgeModelSeparation();
   testSanitisedQueuePayload();
@@ -753,20 +976,40 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
   const anchor = request.activePath[0]?.turnId ?? 1;
   const fields: NonNullable<ConversationJudgeResponse["fields"]> = {};
   for (const field of request.configuration.fields) {
+    const value = field.kind === "boolean" ? true : Math.max(1, Math.round(field.target));
+    const full = fieldMeetsTarget(field, value);
+    // #176: every verdict carries the per-field commentary the Session report
+    // renders. The performance signal follows the deterministic score curve.
+    const commentary = {
+      overview: `The judge found evidence for ${field.label.toLowerCase()}`,
+      criteria: `The ${field.dimension === "output" ? "Submission" : "active path"} satisfies this field's rule: ${field.description}`,
+      evidenceItems: [
+        {
+          item: `${field.label} — judged item`,
+          description: `The judged text shows the behaviour ${field.label.toLowerCase()} asks for.`,
+          ...(field.dimension === "output"
+            ? { quote: request.submission.text.slice(0, 80) }
+            : { quote: request.activePath[0]?.examineeInput.slice(0, 80) ?? "examinee words" }),
+        },
+      ],
+      ...(full ? { noAction: true as const } : { tip: `Strengthen ${field.label.toLowerCase()} next time.` }),
+    };
     if (field.dimension === "output") {
       fields[field.key] = {
-        value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
+        value,
         elicited: true,
         evidence: `Counted: ${request.submission.text.slice(0, 80)}`,
         agreement: 1,
+        ...commentary,
       };
     } else {
       fields[field.key] = {
-        value: field.kind === "boolean" ? true : Math.max(1, Math.round(field.target)),
+        value,
         elicited: true,
         turnId: anchor,
         quote: request.activePath[0]?.examineeInput.slice(0, 80) ?? "examinee words",
         agreement: 1,
+        ...commentary,
       };
     }
   }
@@ -776,7 +1019,7 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
 function judgeRunFor(request: ConversationJudgeRequest): Parameters<typeof applyJudgeOutcome>[1] {
   return {
     response: {
-      protocolVersion: 3,
+      protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
       ok: true,
       fields: perfectConversationVerdicts(request),
       warnings: [],
@@ -1037,7 +1280,7 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
   assert(assessment !== undefined, "the certificate stores a Reference Conversation assessment case");
   equal(assessment?.passed, true, "the assessment case passes");
   equal(assessment?.judge?.modelId, conversationJudgeIdentity().modelId, "the judge identity is recorded with the certificate");
-  equal(assessment?.judge?.protocolVersion, 3, "the judge protocol version is recorded");
+  equal(assessment?.judge?.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the judge protocol version is recorded");
   equal(assessment?.referenceScore, 100, "the Reference Score is recorded");
   equal(
     assessment?.agentOutput,
@@ -1138,7 +1381,7 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
 /**
  * #145: Validation must judge the replayed Conversation exactly as a live Attempt
  * is judged — the replayed final Agent reply plus the generated Artifacts on the
- * Active Path, extracted and carried as protocol v3 attachments. There is no
+ * Active Path, extracted and carried as protocol v4 attachments. There is no
  * authored submission anywhere in the replay.
  */
 async function testValidationJudgesComposedReplay(organizationId: number): Promise<void> {
@@ -1185,12 +1428,12 @@ async function testValidationJudgesComposedReplay(organizationId: number): Promi
   );
   // The deliverable is the replayed Conversation's Active Path, so no displaced
   // branch or Reference Conversation text enters the judged payload, and the
-  // protocol-v3 Submission shape is unchanged (text plus attachments only).
+  // protocol-v4 Submission shape is unchanged (text plus attachments only).
   assert(
     !JSON.stringify(request).includes("referenceConversation"),
     "the judged payload carries only the replay's own evidence",
   );
-  equal(Object.keys(request.submission).sort(), ["attachments", "text"], "the protocol v3 Submission shape is unchanged");
+  equal(Object.keys(request.submission).sort(), ["attachments", "text"], "the protocol v4 Submission shape is unchanged");
 }
 
 function testCalibrationArithmetic(): void {
@@ -1266,6 +1509,24 @@ async function partB(): Promise<void> {
   await testCertificate(organizationId, question);
   await testValidationJudgesComposedReplay(organizationId);
 
+  // #176: the seeded pilot certificate replays recorded v4 commentary, so the
+  // stored Reference Conversation judgement carries the same per-field material
+  // a live certificate would.
+  const pilotQuestion = await getQuestionByKey(organizationId, "operations-fix-prioritisation-evidence");
+  const pilotValidation = pilotQuestion ? await getLatestValidation(organizationId, pilotQuestion.id) : null;
+  const pilotAssessment = pilotValidation?.results.find((result) => result.testCaseId === "reference-assessment");
+  assert(
+    pilotAssessment !== undefined &&
+      pilotAssessment.promptFields.every(
+        (field) =>
+          (field.overview ?? "").length > 0 &&
+          (field.criteria ?? "").length > 0 &&
+          (field.evidenceItems?.length ?? 0) > 0 &&
+          field.noAction === true,
+      ),
+    "the seeded pilot certificate stores the per-field v4 commentary",
+  );
+
   const clock = scriptedClock(Date.now());
   const captured: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];
   const dispatcher: JudgeDispatcher = {
@@ -1274,7 +1535,7 @@ async function partB(): Promise<void> {
     },
   };
 
-  // 1. Finish creates a `scoring` Attempt and enqueues v3 in the transaction.
+  // 1. Finish creates a `scoring` Attempt and enqueues v4 in the transaction.
   const first = await finishConversationSession({
     organizationId,
     questionKey: question.key,
@@ -1284,11 +1545,11 @@ async function partB(): Promise<void> {
   });
   const finished = await getSession(organizationId, first.sessionId, { clock: clock.clock });
   assert(finished.attempt?.status === "scoring", "finishing an instrumented Conversation creates a scoring Attempt");
-  assert(finished.judgeStatus === "pending", "the Session awaits the queued v3 judge");
+  assert(finished.judgeStatus === "pending", "the Session awaits the queued v4 judge");
   assert(finished.result === null, "no score is fabricated before the judge lands");
-  assert(captured.length === 1, "exactly one v3 judge job is dispatched");
+  assert(captured.length === 1, "exactly one v4 judge job is dispatched");
   const request = captured[0].request as ConversationJudgeRequest;
-  equal(request.protocolVersion, 3, "the dispatched job speaks protocol v3");
+  equal(request.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the dispatched job speaks protocol v4");
   equal(request.activePath.length, 2, "the payload carries the Active Path");
   equal(request.configuration.fields.length, 13, "the payload carries every configured field");
   assert(request.activePath.every((turn) => turn.examineeInput.includes("renewal brief")), "the payload carries examinee inputs");
@@ -1301,11 +1562,11 @@ async function partB(): Promise<void> {
     "the job is keyed by the Session and Attempt",
   );
 
-  // 2. The v3 verdicts score the Attempt through the existing math.
+  // 2. The v4 verdicts score the Attempt through the existing math.
   await beginJudging(captured[0].metadata, { clock: clock.clock });
   clock.advance(20_000);
   const judged = await applyJudgeOutcome(captured[0].metadata, judgeRunFor(request), { clock: clock.clock });
-  assert(judged?.attempt?.status === "scored", "applying the v3 judge scores the Attempt");
+  assert(judged?.attempt?.status === "scored", "applying the v4 judge scores the Attempt");
   assert(judged?.judgeStatus === "completed", "the Session completes judging");
   const judgedResult = judged?.result ?? null;
   assert(judgedResult?.type === "conversation", "the stored result is a Conversation result");
@@ -1331,17 +1592,38 @@ async function partB(): Promise<void> {
     }),
     "every Deliverable field stores a verbatim Submission quote as its evidence",
   );
+  // #176: the per-field commentary the worker returned is stored on the Attempt.
+  assert(
+    storedPrompt.every((field) => (field.overview ?? "").length > 0 && (field.criteria ?? "").length > 0),
+    "every stored prompt field keeps the judge's overview and criteria explanation",
+  );
+  assert(
+    storedPrompt.every((field) => (field.evidenceItems?.length ?? 0) > 0),
+    "every stored prompt field keeps its structured evidence items",
+  );
+  assert(
+    storedPrompt.every((field) => field.noAction === true || (field.tip ?? "").length > 0),
+    "every stored prompt field carries a performance signal",
+  );
+  assert(
+    (judgedResult?.fieldResults ?? []).every((field) => (field.overview ?? "").length > 0),
+    "every stored Deliverable field keeps the judge's overview",
+  );
+  assert(
+    (judgedResult?.fieldResults ?? []).some((field) => (field.evidenceItems?.length ?? 0) > 0),
+    "a stored Deliverable field keeps its structured evidence items",
+  );
   const eventsAfterJudge = await getSessionEvents(organizationId, first.sessionId);
   assert(eventsAfterJudge.some((event) => event.kind === "judging_started"), "judging_started is recorded");
   assert(eventsAfterJudge.some((event) => event.kind === "judging_completed"), "judging_completed is recorded");
 
-  // 3. Judge usage is attributed to the v3 judge Model.
+  // 3. Judge usage is attributed to the v4 judge Model.
   const judgeUsage = await getDb()
     .select()
     .from(usageRecords)
     .where(and(eq(usageRecords.organizationId, organizationId), eq(usageRecords.sessionId, first.sessionId), eq(usageRecords.activity, "judge")));
   equal(judgeUsage.length, 1, "one judge usage row is recorded on completion");
-  equal(judgeUsage[0]?.modelId, conversationJudgeUsageModelId(), "judge usage is attributed to the v3 judge Model");
+  equal(judgeUsage[0]?.modelId, conversationJudgeUsageModelId(), "judge usage is attributed to the v4 judge Model");
   equal(judgeUsage[0]?.tokensTotal, 520, "judge token usage is stored");
 
   // 4. A duplicate/replayed application never double-scores.
@@ -1368,6 +1650,12 @@ async function partB(): Promise<void> {
     reportAfterJudge.result?.judge?.modelId,
     conversationJudgeUsageModelId(),
     "the read model records the judge identity",
+  );
+  assert(
+    (reportAfterJudge.result?.promptFieldResults ?? []).every(
+      (field) => (field.overview ?? "").length > 0 && (field.evidenceItems?.length ?? 0) > 0,
+    ),
+    "the read model serves the per-field commentary the report renders (#176)",
   );
 
   // 4c. A scored Conversation joins the dashboard analytics while a no-instrument
@@ -1432,7 +1720,7 @@ async function partB(): Promise<void> {
   equal(sweptState.result, null, "the swept Attempt has no fabricated score");
 
   // 8. A Preview Session is judged but never becomes an Attempt (ticket #87): it
-  // enqueues the same v3 job, stores a preview-flagged result and leaves attempts
+  // enqueues the same v4 job, stores a preview-flagged result and leaves attempts
   // and analytics untouched.
   const previewOptions = {
     clock: clock.clock,

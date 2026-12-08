@@ -1,5 +1,5 @@
 {
-  "description": "A committed Conversation-assessment fixture (ADR-0036, #57): one recorded attempt's pinned payload and its protocol v3 judge verdicts. The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend.",
+  "description": "A committed Conversation-assessment fixture (ADR-0036, #57, #176): one recorded attempt's pinned payload and its authored recorded-shape protocol v4 judge verdicts (including the per-field commentary the Session report renders). The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend.",
   "payload": {
     "questionKey": "sales-northwind-client-brief",
     "configuration": {
@@ -148,7 +148,7 @@
     }
   },
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {
@@ -156,46 +156,117 @@
         "elicited": true,
         "turnId": 101,
         "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "The goal and its intended use were stated before the first work request",
+        "criteria": "The opening Turn names the renewal brief as the deliverable and the account notes as its source before asking for the risk analysis. The goal comes before any work request, so the field is met in full.",
+        "evidenceItems": [
+          {
+            "item": "Opening request",
+            "description": "The first Turn names the deliverable and the material it must come from before asking for work.",
+            "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes."
+          }
+        ],
+        "noAction": true
       },
       "conv_iterates": {
         "value": 2,
         "elicited": true,
         "turnId": 103,
         "quote": "Turn that into a short executive summary for the account team, separating confirmed facts from inference.",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "Two later Turns refined the previous reply with a correction and a new structure",
+        "criteria": "Turn 2 challenges the seat-count figure and sends the agent back to the notes; Turn 3 builds on the corrected analysis by asking for an executive summary that separates facts from inference. Two Turns refine the agent's own reply, so the target of one is exceeded.",
+        "evidenceItems": [
+          {
+            "item": "Turn 2 — seat-count correction",
+            "description": "Challenges the figure the agent wrote and asks it to check the notes.",
+            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
+          },
+          {
+            "item": "Turn 3 — executive summary",
+            "description": "Builds on the corrected reply by asking for a summary with confirmed facts and inference separated.",
+            "quote": "Turn that into a short executive summary for the account team"
+          }
+        ],
+        "noAction": true
       },
       "conv_verification": {
         "value": 1,
         "elicited": true,
         "turnId": 104,
         "quote": "Please verify the seat-count figure against the notes",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "One Turn asked the agent to verify a load-bearing figure before submitting",
+        "criteria": "Turn 4 asks the agent to check the seat-count figure against the account notes, a figure the deliverable depends on. The target of one verification request is met.",
+        "evidenceItems": [
+          {
+            "item": "Seat-count check",
+            "description": "Asks the agent to verify the load-bearing figure against the notes.",
+            "quote": "Please verify the seat-count figure against the notes"
+          }
+        ],
+        "noAction": true
       },
       "conv_questions_reasoning": {
         "value": true,
         "elicited": true,
         "turnId": 102,
         "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "The examinee challenged a wrong seat count and said why it did not hold",
+        "criteria": "Turn 2 points out that the agent wrote 200 when the notes say 160 and states the conflict with the source. That challenges a reasoning step that does not hold, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Seat-count challenge",
+            "description": "Names the incorrect figure and the note that contradicts it, stating why the agent's reasoning does not hold.",
+            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
+          }
+        ],
+        "noAction": true
       },
       "conv_final_check": {
         "value": false,
         "elicited": false,
         "elicitReason": "The task never required a final verification step before finishing; no Turn asked for one.",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "No Turn asked for a final verification before the brief was declared complete"
       },
       "del_required_facts": {
         "value": 2,
         "elicited": true,
         "evidence": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "Two of the three required facts were stated in the final brief",
+        "criteria": "The final brief confirms the seat decline and the disputed invoice, two of the three facts the case requires. It never states that the contract is unregistered in procurement, so the field scores two of three rather than full marks.",
+        "evidenceItems": [
+          {
+            "item": "Seat decline",
+            "description": "States the drop in active seats from the notes.",
+            "quote": "The notes confirm the decline from 240 to 160"
+          },
+          {
+            "item": "Disputed invoice",
+            "description": "States that the September invoice is disputed.",
+            "quote": "the September invoice is disputed per the notes"
+          }
+        ],
+        "tip": "State every required fact in the final brief: the seat decline, the disputed invoice and the unregistered contract. Check the assessment notes against the brief before submitting."
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
         "evidence": "Counted: no unsupported claim in the confirmed final response.",
-        "agreement": 1
+        "agreement": 1,
+        "overview": "No unsupported or invented claim appears in the final brief",
+        "criteria": "The brief repeats only facts from the notes — the seat decline and the disputed invoice — and adds no date, figure or commitment the notes do not support. Nothing was counted, so the zero-violation target is met.",
+        "evidenceItems": [
+          {
+            "item": "No unsupported claims",
+            "description": "The final brief adds no fact, figure or commitment beyond the account notes.",
+            "note": "The target for this field is zero violations."
+          }
+        ],
+        "noAction": true
       }
     },
     "warnings": [],

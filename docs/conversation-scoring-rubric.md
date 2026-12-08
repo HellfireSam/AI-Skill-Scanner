@@ -247,7 +247,7 @@ Rules that keep tuning safe:
 | Document | Role |
 | --- | --- |
 | this file | the canonical instrument: dimensions and verbatim fields |
-| [ADR-0036](adr/0036-conversation-assessment-instrument.md) | the decision: configuration-driven instrument, protocol v3, certificate, phasing |
+| [ADR-0036](adr/0036-conversation-assessment-instrument.md) | the decision: configuration-driven instrument, protocol v4, certificate, phasing |
 | [CONTEXT.md](../CONTEXT.md) | the vocabulary this instrument uses (Rubric Field, Assessment, Not elicited, Judge agreement) |
 | [docs/pipeline-contract.md](pipeline-contract.md) | the developer-material contract and the built conversation protocol |
 | [docs/implementation-plan.md](implementation-plan.md) | Phase 6 slices, gates and status |

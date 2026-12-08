@@ -34,7 +34,8 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { startSession } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
-import type { ConversationJudgeRequest, JudgeWorkerRequest, JudgeWorkerRun } from "../src/lib/judge";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
+import type { ConversationJudgeWorkerRun, ConversationJudgeRequest, JudgeWorkerRequest, JudgeWorkerRun } from "../src/lib/judge";
 import { createLogger } from "../src/lib/logging";
 import type { Provider, ProviderEvent } from "../src/lib/provider";
 import { closeQueueClient } from "../src/lib/queue/client";
@@ -331,7 +332,7 @@ async function testFixtureModeConversationJudgeReplay(): Promise<void> {
       "fixture mode injects the recorded judge for the pilot Conversation",
     );
     const run = await injected!({} as ConversationJudgeRequest);
-    equal(run.response.protocolVersion, 3, "the recorded judge response is a protocol v3 verdict set");
+    equal(run.response.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the recorded judge response is a protocol v4 verdict set");
     equal(run.response.ok, true, "the recorded judge response is a successful verdict");
     assert(
       Object.keys(run.response.fields ?? {}).length > 0,
@@ -345,8 +346,8 @@ async function testFixtureModeConversationJudgeReplay(): Promise<void> {
       fixtureModeConversationJudgeRunner(PILOT_CONVERSATION_KEY, "open_ended", {}) === undefined,
       "a non-Conversation Question keeps the Open-Ended judge path",
     );
-    const injectedSeam = async () => ({
-      response: { protocolVersion: 3 as const, ok: false as const, error: "injected" },
+    const injectedSeam = async (): Promise<ConversationJudgeWorkerRun> => ({
+      response: { protocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION, ok: false as const, error: "injected" },
       warnings: [],
       wallMs: 1,
       stderr: "",

@@ -43,6 +43,7 @@ import {
   submitTurn,
 } from "../src/lib/engine";
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -236,13 +237,26 @@ async function main(): Promise<void> {
   );
   equal(
     scoredConversationReport.result?.judge?.protocolVersion,
-    3,
-    "the stored result records the protocol v3 judge identity",
+    CONVERSATION_JUDGE_PROTOCOL_VERSION,
+    "the stored result records the protocol v4 judge identity",
   );
   assert(
     typeof scoredConversationReport.result?.judge?.modelId === "string" &&
       (scoredConversationReport.result?.judge?.modelId.length ?? 0) > 0,
     "the stored result records which judge Model scored the Attempt",
+  );
+  // #176: a stored result recorded before protocol v4 keeps the evidence it
+  // stored; the read model invents no overview, criteria, items or tips.
+  assert(
+    scoredPromptFields.every(
+      (field) =>
+        field.overview === undefined &&
+        field.criteria === undefined &&
+        field.evidenceItems === undefined &&
+        field.tip === undefined &&
+        field.noAction === undefined,
+    ),
+    "a stored result without the v4 commentary reads back without inventing it",
   );
   assert(
     (scoredConversationReport.result?.dimensions.length ?? 0) === 3,
@@ -314,7 +328,26 @@ async function main(): Promise<void> {
       }),
       "every pilot Conversation prompt verdict anchors to a verbatim Active-Path Turn quote",
     );
-    equal(report.result?.judge?.protocolVersion, 3, "the pilot Conversation verdicts replayed through protocol v3");
+    equal(report.result?.judge?.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the pilot Conversation verdicts replayed through protocol v4");
+    // #176: the pilot demo Attempts replay recorded protocol v4 commentary, so
+    // the redesigned report has stored field material to render.
+    assert(
+      promptFields.every(
+        (field) =>
+          (field.overview ?? "").length > 0 &&
+          (field.criteria ?? "").length > 0 &&
+          (field.evidenceItems?.length ?? 0) > 0,
+      ),
+      "every pilot Conversation prompt field stores its v4 overview, criteria and items",
+    );
+    assert(
+      outputFields.every(
+        (field) =>
+          (field.overview ?? "").length > 0 &&
+          ((field.noAction === true) || (field.tip ?? "").length > 0),
+      ),
+      "every pilot Conversation deliverable field stores its overview and performance signal",
+    );
     equal(report.conversation?.turns.length, 5, "the pilot Conversation Session has its five recorded Turns");
     assert(
       (report.conversation?.submission?.text.length ?? 0) > 0,

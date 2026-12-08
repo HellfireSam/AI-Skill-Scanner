@@ -1,6 +1,6 @@
 /**
  * Judge worker client: spawn the real Python 3 worker and speak protocol v2 or
- * v3 (Conversation).
+ * v4 (Conversation).
  *
  * The worker is the only Python on the judging path and it is invoked by the
  * queue, never by a request. This client owns the subprocess timeout (the job's
@@ -22,7 +22,7 @@ import {
   validateConversationJudgeResponse,
   type ConversationJudgeRequest,
   type ConversationJudgeResponse,
-} from "./protocol-v3";
+} from "./protocol-v4";
 
 export class JudgeWorkerError extends Error {
   readonly code: "python_missing" | "timeout" | "no_output" | "invalid_response" | "reported" | "spawn";
@@ -159,8 +159,9 @@ export async function runJudgeWorker(
 }
 
 /**
- * Sends one protocol v3 (Conversation) request to the same judge-only Python
- * worker and validates one verdict per configured instrument field.
+ * Sends one protocol v4 (Conversation) request to the same judge-only Python
+ * worker and validates one verdict per configured instrument field, including
+ * the per-field commentary the redesigned Session report renders (#176).
  */
 export async function runConversationJudgeWorker(
   request: ConversationJudgeRequest,
@@ -170,11 +171,19 @@ export async function runConversationJudgeWorker(
   const response = raw.response as unknown as ConversationJudgeResponse;
   let result: ReturnType<typeof validateConversationJudgeResponse>;
   try {
-    result = validateConversationJudgeResponse(request, response);
+    result = validateConversationJudgeResponse(request, response, { requireCommentary: true });
   } catch (error) {
     throw new JudgeWorkerError("invalid_response", (error as Error).message, raw.stderr.slice(-600));
   }
-  return { response, warnings: result.warnings, wallMs: raw.wallMs, stderr: raw.stderr };
+  // Return the contract's **normalised** verdicts, not the raw model text: the
+  // engine stores this response as the Attempt's frozen evidence, so clamped
+  // quotes/commentary and rounded values must be what reaches the database.
+  return {
+    response: { ...response, fields: result.verdicts },
+    warnings: result.warnings,
+    wallMs: raw.wallMs,
+    stderr: raw.stderr,
+  };
 }
 
 function spawnAndCollect(

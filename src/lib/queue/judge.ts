@@ -24,8 +24,8 @@ import type { Executor } from "../engine/db";
 import { createLogger, type Logger } from "../logging";
 import { hydrateJudgeRequest, sanitizeJudgeRequest } from "../judge";
 import type { JudgeWorkerRequest } from "../judge/protocol";
-import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../judge/protocol-v3";
-import type { ConversationJudgeRequest } from "../judge/protocol-v3";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../judge/protocol-v4";
+import type { ConversationJudgeRequest } from "../judge/protocol-v4";
 import {
   runConversationJudgeWorker,
   runJudgeWorker,
@@ -52,7 +52,7 @@ export interface JudgeJobMetadata {
   source?: string;
 }
 
-/** A recorded judge request: Open-Ended (protocol v2) or Conversation (v3). */
+/** A recorded judge request: Open-Ended (protocol v2) or Conversation (v4). */
 export type JudgeJobRequest = JudgeWorkerRequest | ConversationJudgeRequest;
 
 export interface JudgeJobData {
@@ -60,7 +60,7 @@ export interface JudgeJobData {
   metadata: JudgeJobMetadata;
 }
 
-/** A judge-client run: v2 per-run judgements or v3 per-field verdicts. */
+/** A judge-client run: v2 per-run judgements or v4 per-field verdicts. */
 export type JudgeJobRun = JudgeWorkerRun | ConversationJudgeWorkerRun;
 
 /** Stable idempotency key: one judging job per Session/Turn (per run if split). */

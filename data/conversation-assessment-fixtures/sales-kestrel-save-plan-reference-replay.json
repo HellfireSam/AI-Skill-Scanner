@@ -1,8 +1,8 @@
 {
-  "description": "Offline protocol v3 judge verdicts for the sales-kestrel-save-plan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Offline protocol v4 judge verdicts for the sales-kestrel-save-plan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-kestrel-save-plan",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {

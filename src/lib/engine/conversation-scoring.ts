@@ -23,9 +23,11 @@ import {
 } from "../scoring";
 import type { TokenEfficiencyTarget } from "../scoring";
 import {
+  copyFieldCommentary,
   CONVERSATION_DIMENSION_LABELS,
   type ConversationJudgeIdentity,
   type EvaluationResult,
+  type FieldCommentary,
   type FieldJudgement,
   type FieldResult,
   type QuestionRecord,
@@ -33,7 +35,7 @@ import {
 } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
 
-export interface ConversationVerdict extends Omit<FieldJudgement, "evidence"> {
+export interface ConversationVerdict extends Omit<FieldJudgement, "evidence">, FieldCommentary {
   /** Free-text evidence when the judge supplied it (quote/reason preferred). */
   evidence?: string;
   elicited: boolean;
@@ -86,6 +88,9 @@ export function conversationFieldResult(
   if (verdict.turnId !== undefined) result.turnId = verdict.turnId;
   if (verdict.quote !== undefined) result.quote = verdict.quote;
   if (verdict.agreement !== undefined) result.agreement = verdict.agreement;
+  // v4 per-field commentary (#176) is stored verbatim so the Session report can
+  // render it; a historical verdict simply has none, and nothing is invented.
+  copyFieldCommentary(verdict, result);
   return result;
 }
 

@@ -170,7 +170,7 @@ export function createRecordedValidationSeams(
 }
 
 /**
- * The recorded protocol-v3 judge for a Question's Reference Conversation
+ * The recorded protocol-v4 judge for a Question's Reference Conversation
  * certificate (ADR-0036, #60): the committed verdicts replay instead of a model
  * call, so the offline demo seed stays free and offline — and, in fixture mode,
  * Validation can restore the Ready certificate without Python or a provider key

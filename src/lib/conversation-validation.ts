@@ -56,7 +56,7 @@ export class ConversationValidationError extends Error {}
 /**
  * One Artifact the replay generated on its Active Path: the composition's structural
  * shape (id, kind, producing Turn) plus the document identity and extracted text the
- * protocol-v3 judge payload needs. One shape, used by the composition and the payload.
+ * protocol-v4 judge payload needs. One shape, used by the composition and the payload.
  */
 interface ReplayArtifact extends ComposableArtifact {
   filename: string;
@@ -74,7 +74,7 @@ export interface ConversationReplayOptions {
    */
   materialImages?: ProviderContentPart[];
   /**
-   * The protocol v3 judge seam (ADR-0036, #60). Production spawns the judge-only
+   * The protocol v4 judge seam (ADR-0036, #60). Production spawns the judge-only
    * Python worker; the seed and tests inject a recorded seam so no provider key,
    * network or token spend is needed.
    */
@@ -266,7 +266,7 @@ export async function evaluateConversationGoldenScript(
 
   // The execution certificate covers the instrument (ADR-0036, #60; #164): after
   // the replay completes, judge the replayed Active Path and its composed
-  // deliverable with the same v3 path a live Attempt uses. Ready requires a
+  // deliverable with the same v4 path a live Attempt uses. Ready requires a
   // judgement for every field and **every configured field** to be elicited by
   // the reference; the Reference Score is recorded and drift-tracked, never gated
   // on.

@@ -1,6 +1,6 @@
 # Prioritisation of engineering fixes supported by evidence
 
-**Status:** implemented and seeded. The question pack is in `questions/operations-fix-prioritisation-evidence/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts are in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 fields)** and the Question is **Ready**; the pilot seed also carries **five scored demo Attempts** produced through the engine from the committed scored-Attempt verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-scored-attempts.json` (#169). Both content guardrails are opted in at 0.7 confidence.
+**Status:** implemented and seeded. The question pack is in `questions/operations-fix-prioritisation-evidence/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is in `data/fixtures/conversation-replays.json`, and the protocol-v4 verdicts are in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 fields)** and the Question is **Ready**; the pilot seed also carries **five scored demo Attempts** produced through the engine from the committed scored-Attempt verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-scored-attempts.json` (#169). Both content guardrails are opted in at 0.7 confidence.
 
 **One line.** The examinee must recommend one of five candidate fixes from 80 raw comments, a revenue-and-churn summary and one private account message — and the loudest theme is not the one costing the most.
 
@@ -142,7 +142,7 @@ A strong submission is a one-page recommendation — under about 450 words — t
 ## Validation record
 
 - Live replay: `passed: true`, **Reference Score 100**, weighted total **100**, all 14 fields 100.
-- Recorded fixture pair (replay + protocol-v3 verdicts) makes `npm run seed` rebuild the Question **Ready** with the same full-marks certificate, with no provider key, network or token spend.
+- Recorded fixture pair (replay + protocol-v4 verdicts) makes `npm run seed` rebuild the Question **Ready** with the same full-marks certificate, with no provider key, network or token spend.
 - The replay was re-recorded after two tightenings: the final Turn first forbids unsourced customer facts (the model had invented "eight years past onboarding"), then explicitly allows an owner and date as a **proposal** so the next-step field can be scored.
 - Demo Attempts: none by design (the seed logs the same notice as Meridian); the Validation replay is the evidence.
 

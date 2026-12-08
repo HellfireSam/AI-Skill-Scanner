@@ -43,6 +43,7 @@ import { checkReadiness } from "../src/lib/readiness";
 import { getSessionEvents, getSessionReport, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
 import { defaultWeights } from "../src/lib/question-config";
 import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
@@ -330,7 +331,7 @@ async function main(): Promise<void> {
   const scoredConversationAttempts = attemptRows.filter((row) => row.questionId === conversationQuestion.id && row.status === "scored");
   assert(
     scoredConversationAttempts.length === 4,
-    "the seed creates 4 scored Conversation Attempts through the protocol v3 path",
+    "the seed creates 4 scored Conversation Attempts through the protocol v4 path",
   );
   assert(
     scoredConversationAttempts.every((row) => {
@@ -341,14 +342,14 @@ async function main(): Promise<void> {
       } | null;
       return (
         result?.type === "conversation" &&
-        result.judge?.protocolVersion === 3 &&
+        result.judge?.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION &&
         (result.promptFieldResults ?? []).some((field) => field.turnId !== undefined)
       );
     }),
-    "every scored Conversation Attempt stores a v3 result with Turn-anchored field evidence",
+    "every scored Conversation Attempt stores a v4 result with Turn-anchored field evidence",
   );
   // #169: the pilot Conversation's demo Attempts are real finished Sessions too,
-  // replayed through the same protocol v3 path from its committed scored-Attempt
+  // replayed through the same protocol v4 path from its committed scored-Attempt
   // fixture — never projection rows written directly.
   const pilotConversationQuestion = await getQuestionByKey(
     summary.organization.id,
@@ -372,7 +373,7 @@ async function main(): Promise<void> {
       } | null;
       return (
         result?.type === "conversation" &&
-        result.judge?.protocolVersion === 3 &&
+        result.judge?.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION &&
         (result.promptFieldResults ?? []).length === 9 &&
         (result.fieldResults ?? []).length === 5 &&
         (result.promptFieldResults ?? []).every(

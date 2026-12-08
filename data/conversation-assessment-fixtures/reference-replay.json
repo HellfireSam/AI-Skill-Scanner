@@ -1,8 +1,8 @@
 {
-  "description": "The committed protocol v3 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "The committed protocol v4 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
   "questionKey": "sales-northwind-client-brief",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {

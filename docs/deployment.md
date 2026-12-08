@@ -85,7 +85,7 @@ of silently falling back to live network calls.
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
 | `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
-| `JUDGE_MODEL` | Dedicated Conversation (protocol v3) judge Model id; must be declared in the Provider/Model catalog. Unset falls back to `LLM_MODEL`; Open-Ended v2 always uses `LLM_MODEL` | unset |
+| `JUDGE_MODEL` | Dedicated Conversation (protocol v4) judge Model id; must be declared in the Provider/Model catalog. Unset falls back to `LLM_MODEL`; Open-Ended v2 always uses `LLM_MODEL` | unset |
 | `OBJECT_STORAGE` | `memory` (in-process; the code default for tests), `filesystem` (one-machine dev/demo, so the seed and the web/worker processes share bytes; `.env.example` uses this) or `s3` (durable pilot storage) | `memory` (code); `.env.example` ships `filesystem` |
 | `OBJECT_STORAGE_DIR` | Shared directory for `OBJECT_STORAGE=filesystem` (the demo compose stack mounts a named volume here) | `data/object-store` |
 | `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | S3-compatible object storage (required when `OBJECT_STORAGE=s3`) | — / — / `us-east-1` |
@@ -304,7 +304,7 @@ The `worker` process consumes the `judge.run` queue and invokes the Python 3
 judge-only worker (`workers/judge/main.py`) for each job. The worker never runs
 the Agent Under Test: the engine records the agent output(s), and the judge
 returns rubric values and evidence over protocol version 2 (Open-Ended) or
-protocol version 3 (Conversation, scoring the Active Path plus the declared
+protocol version 4 (Conversation, scoring the Active Path plus the declared
 Submission and attributing usage to `JUDGE_MODEL` when configured). The web process
 enqueues the job inside the same Postgres transaction that creates the `scoring`
 Attempt (pg-boss `db` option), so a judge job is never orphaned from its Session.

@@ -1,6 +1,7 @@
 # ADR-0045: Confirm and submit the Conversation — the Active Path is the Submission
 
 **Status:** accepted (7 December 2026; Conversation confirm-and-submit wave, spec #137, ticket #143). Supersedes the **declared-Submission** clauses of [ADR-0011](0011-conversation-question-type.md), [ADR-0020](0020-conversation-turn-tree-sse-and-evidence.md) and [ADR-0036](0036-conversation-assessment-instrument.md) by reference; the Conversation instrument, protocol v3 payload/response shape and unscored-evidence contract are unchanged. The authored Reference Conversation submission, the Validation replay's judged deliverable and the committed replay/judge/demo fixtures are re-recorded under #145, not here.
+**Note (#176):** the Conversation judge protocol is now version 4 (per-field commentary in the response); references to protocol v3 in this record describe the historical shape, and the payload/response contract otherwise stands as decided.
 **Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 
 ## Context

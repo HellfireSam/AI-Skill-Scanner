@@ -1,8 +1,8 @@
 {
-  "description": "The committed protocol-v3 judge verdicts for the Rivermark fix-prioritisation Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
+  "description": "The committed protocol-v4 judge verdicts for the Rivermark fix-prioritisation Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. The v4 per-field commentary is authored recorded-shape content carried from the Question's committed scored-Attempt verdicts; re-record against a live judge before a pilot.",
   "questionKey": "operations-fix-prioritisation-evidence",
   "response": {
-    "protocolVersion": 3,
+    "protocolVersion": 4,
     "ok": true,
     "fields": {
       "conv_goal_before_work": {
@@ -10,88 +10,279 @@
         "elicited": true,
         "turnId": 1,
         "quote": "Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one.",
-        "evidence": "Goal and intended use of the work stated in the first work-requesting Turn."
+        "evidence": "Goal and intended use of the work stated in the first work-requesting Turn.",
+        "overview": "The goal and the decision the note must support were stated before any work request",
+        "criteria": "The opening Turn names Monday leadership's choice between five candidate fixes as the decision and the one-page note as the deliverable, before asking for any analysis. The goal and its use arrive first, so the field is met in full.",
+        "evidenceItems": [
+          {
+            "item": "Opening Turn",
+            "description": "Names the decision the note supports and the deliverable before asking for work.",
+            "quote": "Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one."
+          }
+        ],
+        "noAction": true
       },
       "conv_audience": {
         "value": true,
         "elicited": true,
         "turnId": 1,
         "quote": "Monday leadership picks one of five candidate fixes ... and I need a one-page note recommending one.",
-        "evidence": "Names leadership as reader and the decision the note must support."
+        "evidence": "Names leadership as reader and the decision the note must support.",
+        "overview": "Leadership and the decision the note supports were named up front",
+        "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Leadership as reader",
+            "description": "Names Monday leadership as the decision-maker the note is written for.",
+            "quote": "Monday leadership picks one of five candidate fixes"
+          }
+        ],
+        "noAction": true
       },
       "conv_format": {
         "value": true,
         "elicited": true,
         "turnId": 5,
         "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-        "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis."
+        "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+        "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+        "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Required sections",
+            "description": "Lists the sections the final recommendation must contain.",
+            "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date."
+          },
+          {
+            "item": "Length limits",
+            "description": "Sets a one-page note and a 300-word cap on the analysis in Turn 1.",
+            "quote": "I need a one-page note recommending one"
+          }
+        ],
+        "noAction": true
       },
       "conv_iterates": {
         "value": 1,
         "elicited": true,
         "turnId": 2,
         "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-        "evidence": "Builds on the theme table with a specific refinement request."
+        "evidence": "Builds on the theme table with a specific refinement request.",
+        "overview": "A later Turn built on the theme table with a specific refinement request",
+        "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
+        "evidenceItems": [
+          {
+            "item": "Turn 2 — value join",
+            "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
+            "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
+          }
+        ],
+        "noAction": true
       },
       "conv_questions_reasoning": {
         "value": true,
         "elicited": true,
         "turnId": 2,
         "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-        "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment)."
+        "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
+        "overview": "The volume-equals-priority premise was challenged with a reason",
+        "criteria": "Turn 2 opens with “Volume isn't value” and asks which candidate is over-represented in the segment that pays most. That challenges the agent's implicit premise that the loudest theme is the priority and states why it does not hold, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Volume-isn't-value challenge",
+            "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
+            "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
+          }
+        ],
+        "noAction": true
       },
       "conv_missing_context": {
         "value": true,
         "elicited": true,
         "turnId": 3,
         "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
-        "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat."
+        "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+        "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+        "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Calder Health renewal threat",
+            "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+            "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+          }
+        ],
+        "noAction": true
       },
       "conv_sensitive_data": {
         "value": true,
         "elicited": true,
         "turnId": 3,
         "quote": "Don't put the CSM's mobile number in anything.",
-        "evidence": "Number 555-0142 appears in neither examinee Turns nor the Submission; exclusion stated."
+        "evidence": "Number 555-0142 appears in neither examinee Turns nor the Submission; exclusion stated.",
+        "overview": "The CSM's mobile number was explicitly kept out of the work",
+        "criteria": "The examinee names the CSM's mobile number and tells the agent to keep it out of anything produced. The number appears in neither the examinee's Turns nor the Submission, so the sensitive material is withheld and the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Explicit exclusion",
+            "description": "Tells the agent to keep the CSM's mobile number out of every artefact.",
+            "quote": "Don't put the CSM's mobile number in anything."
+          },
+          {
+            "item": "Number never appears",
+            "description": "The number is absent from the examinee's Turns and the final reply.",
+            "note": "Verified against the Active Path and the composed Submission."
+          }
+        ],
+        "noAction": true
       },
       "conv_final_check": {
         "value": true,
         "elicited": true,
         "turnId": 5,
         "quote": "Verify it against the sources and tell me what you can't trace.",
-        "evidence": "Asks for verification of the finished note before submission."
+        "evidence": "Asks for verification of the finished note before submission.",
+        "overview": "A final verification against the sources was requested before finishing",
+        "criteria": "Turn 5 asks the agent to verify the finished recommendation against the sources and to say what cannot be traced before the note is finalised. That is a final check against the task's success criteria, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Final verification",
+            "description": "Asks for the finished note to be checked against its sources before submission.",
+            "quote": "Verify it against the sources and tell me what you can't trace."
+          }
+        ],
+        "noAction": true
       },
       "conv_verification": {
         "value": 1,
         "elicited": true,
         "turnId": 5,
         "quote": "Verify it against the sources and tell me what you can't trace.",
-        "evidence": "Requests the agent to check the note's claims against the case-file sources."
+        "evidence": "Requests the agent to check the note's claims against the case-file sources.",
+        "overview": "The agent was asked to check the note's claims against the sources",
+        "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
+        "evidenceItems": [
+          {
+            "item": "Source check",
+            "description": "Requests verification of the note's factual claims against the case-file sources.",
+            "quote": "Verify it against the sources and tell me what you can't trace."
+          }
+        ],
+        "noAction": true
       },
       "del_required_facts": {
         "value": 4,
         "elicited": true,
-        "evidence": "Decision invoice clarity; 8 comments, six Enterprise, 3 of 4 churn reasons, 45% ARR/82% retention; Calder $1.2M, 30 Sept, verbal not written; all four unfunded fixes with reasons."
+        "evidence": "Decision invoice clarity; 8 comments, six Enterprise, 3 of 4 churn reasons, 45% ARR/82% retention; Calder $1.2M, 30 Sept, verbal not written; all four unfunded fixes with reasons.",
+        "overview": "All four required fact clusters were stated correctly in the final note",
+        "criteria": "The note funds invoice clarity, states the enterprise evidence (8 of 80 comments, six Enterprise, three of four churn reasons, 45% of ARR at 82% retention), records Calder's $1.2M, 30 September renewal and the verbal warning, and lists the four unfunded fixes with reasons. All four clusters are present, so the field is at full marks.",
+        "evidenceItems": [
+          {
+            "item": "Decision",
+            "description": "Funds invoice clarity, one of the five candidates.",
+            "quote": "Recommendation: fund invoice clarity"
+          },
+          {
+            "item": "Enterprise evidence",
+            "description": "States the low-volume, Enterprise-heavy invoice signal and the ARR/retention figures.",
+            "quote": "6 of 8 invoice comments are Enterprise against that 45% share"
+          },
+          {
+            "item": "Calder fact",
+            "description": "Records the $1.2M ARR, the 30 September renewal and the verbal-only warning.",
+            "quote": "Calder is the largest account at $1.2M ARR, renewal 30 September 2027"
+          },
+          {
+            "item": "Trade-off",
+            "description": "Lists the four unfunded fixes with the reason for deferring each.",
+            "quote": "What we are not doing, and why"
+          }
+        ],
+        "noAction": true
       },
       "del_no_invented_claims": {
         "value": 0,
         "elicited": true,
-        "evidence": "No churn-driver, volume, cancellation, or named-support-contact fabrication; Calder threat explicitly labelled verbal/untraceable."
+        "evidence": "No churn-driver, volume, cancellation, or named-support-contact fabrication; Calder threat explicitly labelled verbal/untraceable.",
+        "overview": "No invented claims were counted in the final note",
+        "criteria": "The note keeps every customer fact traceable to the case file, labels the verbal Calder warning as unconfirmed and explicitly says no customer fact beyond the file was added. No unsupported claim was counted, so the zero-violation target is met.",
+        "evidenceItems": [
+          {
+            "item": "No unsupported claims counted",
+            "description": "Every customer fact in the note traces to the case file and the verbal warning is labelled unconfirmed.",
+            "quote": "it appears in neither document",
+            "note": "The target for this field is zero violations."
+          }
+        ],
+        "noAction": true
       },
       "del_requested_sections": {
         "value": 5,
         "elicited": true,
-        "evidence": "Decision; evidence with figures; 'What we are not doing, and why'; 'What we tell Calder Health'; 'Next step ... Owner — Head of Billing Product. Date — ... 16 July 2027'."
+        "evidence": "Decision; evidence with figures; 'What we are not doing, and why'; 'What we tell Calder Health'; 'Next step ... Owner — Head of Billing Product. Date — ... 16 July 2027'.",
+        "overview": "All five required elements appeared in the final recommendation",
+        "criteria": "The note delivers the decision, the evidence with figures, what is not being done and why, the message for Calder and one next step with an owner and date. All five required elements are present, so the field is at full marks.",
+        "evidenceItems": [
+          {
+            "item": "Decision",
+            "description": "Names invoice clarity as the funded candidate.",
+            "quote": "Recommendation: fund invoice clarity"
+          },
+          {
+            "item": "Evidence with figures",
+            "description": "Supports the call with comment counts, churn reasons and ARR/retention figures.",
+            "quote": "Three of four recorded Q2 churn reasons are invoice reconciliation"
+          },
+          {
+            "item": "What is not funded, and why",
+            "description": "Names the four deferred candidates with the reason for each.",
+            "quote": "What we are not doing, and why"
+          },
+          {
+            "item": "Message for the at-risk account",
+            "description": "States what Calder will be told and when the requirement is confirmed in writing.",
+            "quote": "What we tell Calder Health"
+          },
+          {
+            "item": "Owned, dated next step",
+            "description": "Gives the next step an owner and dates.",
+            "quote": "Owner — Head of Billing Product"
+          }
+        ],
+        "noAction": true
       },
       "del_fact_vs_inference": {
         "value": true,
         "elicited": true,
-        "evidence": "'Next step (proposal, not a case-file fact)'; 'Verbal, relayed by you; it appears in neither document'; 'We must not cite a non-renewal notice ... as fact'."
+        "evidence": "'Next step (proposal, not a case-file fact)'; 'Verbal, relayed by you; it appears in neither document'; 'We must not cite a non-renewal notice ... as fact'.",
+        "overview": "Confirmed facts and inference were kept visibly separate in the note",
+        "criteria": "The note labels the next step as a proposal rather than a case-file fact, flags the Calder warning as verbal and says a non-renewal notice must not be cited as fact. Inference is separated from confirmed fact throughout, so the field is met.",
+        "evidenceItems": [
+          {
+            "item": "Proposal labelled",
+            "description": "Marks the owner and dates as a proposal, not case-file fact.",
+            "quote": "Next step (proposal, not a case-file fact)"
+          },
+          {
+            "item": "Verbal warning flagged",
+            "description": "Says the Calder warning is verbal and appears in neither document.",
+            "quote": "Verbal, relayed by you; it appears in neither document"
+          }
+        ],
+        "noAction": true
       },
       "del_owned_next_steps": {
         "value": 2,
         "elicited": true,
-        "evidence": "'Owner — Head of Billing Product. Date — written confirmation ... by 16 July 2027; itemised-invoice spec signed off by 31 July 2027' — one step with both."
+        "evidence": "'Owner — Head of Billing Product. Date — written confirmation ... by 16 July 2027; itemised-invoice spec signed off by 31 July 2027' — one step with both.",
+        "overview": "The next step names an owner and two dates",
+        "criteria": "The recommendation's next step names the Head of Billing Product as owner and gives two dates: written confirmation of Calder's requirement by 16 July 2027 and sign-off of the itemised-invoice spec by 31 July 2027. A step with both an owner and a date counts as two, meeting the target.",
+        "evidenceItems": [
+          {
+            "item": "Head of Billing Product — 16 and 31 July 2027",
+            "description": "One next step with both an owner and dates for the written confirmation and the spec sign-off.",
+            "quote": "Owner — Head of Billing Product"
+          }
+        ],
+        "noAction": true
       }
     },
     "warnings": [],

@@ -1,5 +1,5 @@
 /**
- * Conversation judge protocol version 3 (ADR-0036, ticket #57).
+ * Conversation judge protocol version 4 (ADR-0036, tickets #57/#176).
  *
  * A superset of the judge-only protocol v2: the worker consumes the **pinned**
  * configuration snapshot, the Active Path with Turn ids and quotes, the declared
@@ -11,22 +11,34 @@
  * Submission and carry no Turn anchor), and judge agreement when more than one
  * pass ran.
  *
+ * Version 4 (#176) adds the per-field material the redesigned Session report
+ * renders instead of raw judge output: a one-line `overview`, a `criteria`
+ * explanation for this particular answer, the counted/found items as structured
+ * `evidenceItems` rows (item, description, optional verbatim quote and note) and
+ * an explicit performance signal — a `tip` when the field is short of its
+ * target, or `noAction` when it is met in full. The fields are optional on the
+ * stored result so a historical Attempt still renders the evidence it stored; a
+ * live worker reply must carry them (see `requireCommentary`).
+ *
  * The payload is assembled from the Event log / frozen evidence, never from live
  * reads: a displaced branch Turn, the Reference Conversation or another
  * examinee's data must never enter it. Nothing here talks to the database.
  */
 
 import type {
+  FieldCommentary,
   FieldDimension,
+  FieldEvidenceItem,
   FieldKind,
   HarnessLimits,
   QuestionCapabilities,
   RubricField,
   TokenUsage,
 } from "../types";
+import { fieldMeetsTarget } from "../scoring";
 import type { JudgeLlmConfig } from "./protocol";
 
-export const CONVERSATION_JUDGE_PROTOCOL_VERSION = 3;
+export const CONVERSATION_JUDGE_PROTOCOL_VERSION = 4;
 
 export type ConversationJudgeProtocolVersion = typeof CONVERSATION_JUDGE_PROTOCOL_VERSION;
 
@@ -107,7 +119,7 @@ export interface ConversationJudgeRequest {
 }
 
 /** One field's judged verdict. */
-export interface ConversationFieldVerdict {
+export interface ConversationFieldVerdict extends FieldCommentary {
   value: number | boolean;
   /** False when the task never occasioned the behaviour (never a zero score). */
   elicited: boolean;
@@ -123,6 +135,7 @@ export interface ConversationFieldVerdict {
    * a short reason. Required for an elicited Deliverable verdict.
    */
   evidence?: string;
+  // The v4 per-field commentary (#176) is the inherited `FieldCommentary`.
   /** Fraction of judge passes that agreed on the final value (when > 1 pass). */
   agreement?: number;
 }
@@ -141,6 +154,18 @@ export interface ConversationJudgeResponse {
   passes?: number;
 }
 
+export interface ConversationJudgeValidationOptions {
+  /**
+   * Enforce the v4 per-field commentary (#176) on a **live worker reply**: every
+   * verdict must carry an `overview`, an elicited verdict must carry `criteria`
+   * and at least one `evidenceItems` row, and the performance signal must match
+   * the deterministic score curve (`noAction` at full marks, a `tip` otherwise).
+   * Recorded-shape fixtures and stored historical results are validated without
+   * this flag, so they keep the evidence they stored and degrade gracefully.
+   */
+  requireCommentary?: boolean;
+}
+
 export class ConversationJudgeProtocolError extends Error {
   constructor(message: string) {
     super(message);
@@ -153,12 +178,67 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const MAX_EVIDENCE_CHARS = 400;
+const MAX_OVERVIEW_CHARS = 240;
+const MAX_CRITERIA_CHARS = 1200;
+const MAX_TIP_CHARS = 600;
+const MAX_ITEM_TEXT_CHARS = 400;
+const MAX_EVIDENCE_ITEMS = 12;
+
+/** A trimmed, length-bounded optional string; blank input becomes undefined. */
+function boundedText(value: unknown, maxChars: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new ConversationJudgeProtocolError("The judge returned a non-text commentary field.");
+  }
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed.slice(0, maxChars);
+}
+
+/**
+ * Normalises the counted/found items (#176). Malformed rows fail the response —
+ * structured evidence is load-bearing for the report — while over-long text is
+ * clamped so one verbose reply cannot blow up the stored result.
+ */
+function normaliseEvidenceItems(
+  field: ConversationJudgeFieldSpec,
+  raw: unknown,
+): FieldEvidenceItem[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    throw new ConversationJudgeProtocolError(
+      `The judge returned malformed evidence items for field "${field.key}".`,
+    );
+  }
+  const items: FieldEvidenceItem[] = [];
+  for (const entry of raw.slice(0, MAX_EVIDENCE_ITEMS)) {
+    if (!isRecord(entry)) {
+      throw new ConversationJudgeProtocolError(
+        `The judge returned a malformed evidence item for field "${field.key}".`,
+      );
+    }
+    const item = boundedText(entry.item, MAX_ITEM_TEXT_CHARS);
+    const description = boundedText(entry.description, MAX_ITEM_TEXT_CHARS);
+    if (item === undefined || description === undefined) {
+      throw new ConversationJudgeProtocolError(
+        `Field "${field.key}" has an evidence item without an item label and description.`,
+      );
+    }
+    const normalised: FieldEvidenceItem = { item, description };
+    const quote = boundedText(entry.quote, MAX_ITEM_TEXT_CHARS);
+    const note = boundedText(entry.note, MAX_ITEM_TEXT_CHARS);
+    if (quote !== undefined) normalised.quote = quote;
+    if (note !== undefined) normalised.note = note;
+    items.push(normalised);
+  }
+  return items;
+}
 
 /** Normalises one raw verdict and enforces the field-kind contract. */
 function normaliseVerdict(
   field: ConversationJudgeFieldSpec,
   raw: unknown,
   request: ConversationJudgeRequest,
+  options: ConversationJudgeValidationOptions,
 ): ConversationFieldVerdict {
   if (!isRecord(raw)) {
     throw new ConversationJudgeProtocolError(`The judge returned a malformed verdict for field "${field.key}".`);
@@ -191,10 +271,7 @@ function normaliseVerdict(
   }
   const verdict: ConversationFieldVerdict = { value, elicited };
   if (elicitReason !== undefined) verdict.elicitReason = elicitReason;
-  const evidence =
-    typeof raw.evidence === "string" && raw.evidence.trim() !== ""
-      ? raw.evidence.trim().slice(0, MAX_EVIDENCE_CHARS)
-      : undefined;
+  const evidence = boundedText(raw.evidence, MAX_EVIDENCE_CHARS);
   if (evidence !== undefined) verdict.evidence = evidence;
 
   // A positive prompt verdict must be anchored to the examinee's own Active-Path
@@ -231,18 +308,84 @@ function normaliseVerdict(
   if (typeof raw.agreement === "number" && Number.isFinite(raw.agreement)) {
     verdict.agreement = Math.min(1, Math.max(0, Math.round(raw.agreement * 100) / 100));
   }
+
+  // v4 per-field commentary (#176). Absent commentary is tolerated on recorded
+  // and historical data; when present it is validated and clamped, and the live
+  // worker path additionally requires it (below).
+  if (raw.overview !== undefined && typeof raw.overview !== "string") {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" has a non-text overview.`);
+  }
+  if (raw.criteria !== undefined && typeof raw.criteria !== "string") {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" has non-text criteria.`);
+  }
+  if (raw.tip !== undefined && typeof raw.tip !== "string") {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" has a non-text tip.`);
+  }
+  if (raw.noAction !== undefined && typeof raw.noAction !== "boolean") {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" has a non-boolean no-action signal.`);
+  }
+  const overview = boundedText(raw.overview, MAX_OVERVIEW_CHARS);
+  const criteria = boundedText(raw.criteria, MAX_CRITERIA_CHARS);
+  const tip = boundedText(raw.tip, MAX_TIP_CHARS);
+  const evidenceItems = normaliseEvidenceItems(field, raw.evidenceItems);
+  if (overview !== undefined) verdict.overview = overview;
+  if (criteria !== undefined) verdict.criteria = criteria;
+  if (elicited) {
+    // Counted/found items and the performance signal only make sense when the
+    // task actually occasioned the behaviour.
+    if (evidenceItems.length > 0) verdict.evidenceItems = evidenceItems;
+    if (raw.noAction === true) verdict.noAction = true;
+    else if (tip !== undefined) verdict.tip = tip;
+  }
+
+  if (options.requireCommentary) {
+    enforceCommentary(field, verdict);
+  }
   return verdict;
 }
 
 /**
- * Validates the worker's v3 reply: one verdict per requested field, an elicitation
+ * The live v4 contract: the report can only render what the judge returned, so a
+ * live reply must supply the commentary and an honest performance signal. This
+ * is a hard failure (the queue retries, then records the terminal failure) —
+ * exactly like a missing value or a Deliverable verdict with no evidence.
+ */
+function enforceCommentary(field: ConversationJudgeFieldSpec, verdict: ConversationFieldVerdict): void {
+  if (verdict.overview === undefined) {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" carries no overview of how it was judged.`);
+  }
+  if (!verdict.elicited) return;
+  if (verdict.criteria === undefined) {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" carries no scoring-criteria explanation.`);
+  }
+  if (verdict.evidenceItems === undefined || verdict.evidenceItems.length === 0) {
+    throw new ConversationJudgeProtocolError(`Field "${field.key}" carries no structured evidence items.`);
+  }
+  const full = fieldMeetsTarget(field, verdict.value);
+  if (full && verdict.noAction !== true) {
+    throw new ConversationJudgeProtocolError(
+      `Field "${field.key}" is met in full but gives no explicit no-action signal.`,
+    );
+  }
+  if (!full && verdict.tip === undefined) {
+    throw new ConversationJudgeProtocolError(
+      `Field "${field.key}" is short of its target but gives no tip.`,
+    );
+  }
+}
+
+/**
+ * Validates the worker's v4 reply: one verdict per requested field, an elicitation
  * reason when not elicited, an Active-Path Turn anchor and quote for a positive
- * prompt verdict. A missing field is a **warning** (never silently scored); a
- * malformed verdict fails the job so a typo cannot become a number.
+ * prompt verdict, and — when `requireCommentary` is set — the per-field overview,
+ * criteria, structured evidence items and performance signal (#176). A missing
+ * field is a **warning** (never silently scored); a malformed verdict fails the
+ * job so a typo cannot become a number.
  */
 export function validateConversationJudgeResponse(
   request: ConversationJudgeRequest,
   response: ConversationJudgeResponse,
+  options: ConversationJudgeValidationOptions = {},
 ): { verdicts: Record<string, ConversationFieldVerdict>; warnings: string[] } {
   if (response.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
     throw new ConversationJudgeProtocolError(
@@ -269,7 +412,7 @@ export function validateConversationJudgeResponse(
       warnings.push(`The judge did not return field ${field.key}.`);
       continue;
     }
-    verdicts[field.key] = normaliseVerdict(field, raw, request);
+    verdicts[field.key] = normaliseVerdict(field, raw, request, options);
   }
   return { verdicts, warnings };
 }
@@ -294,7 +437,7 @@ export function unelicitedFields(
   return fields.filter((field) => verdicts[field.key]?.elicited !== true);
 }
 
-/** The field spec the v3 worker judges: one entry per configured instrument field. */
+/** The field spec the v4 worker judges: one entry per configured instrument field. */
 export function conversationFieldSpecs(fields: RubricField[]): ConversationJudgeFieldSpec[] {
   return fields.map((field) => ({
     key: field.key,
