@@ -160,7 +160,7 @@ async function main(): Promise<void> {
   const itQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   const itEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "it");
-  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
   if (!itQuestion || !conversationQuestion) throw new Error("The seeded Questions are missing.");
   if (itEmployees.length < 3 || salesEmployees.length < 1) throw new Error("The seeded Employees are missing.");
   // A fresh Multiple Choice probe keeps this suite independent of the seeded demo

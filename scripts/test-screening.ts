@@ -284,7 +284,7 @@ async function main(): Promise<void> {
   if (!adminIdentity) throw new Error("The seeded demo admin could not authenticate.");
   const adminCookie = (await createSessionCookie(adminIdentity)).header;
   const salesEmployees = (await listEmployees(organizationId)).filter(
-    (employee) => employee.functionSlug === "sales",
+    (employee) => employee.functionSlug === "business",
   );
   const seeded = await reload(organizationId);
 

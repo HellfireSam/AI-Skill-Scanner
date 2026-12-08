@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   const oeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
   if (!conversationQuestion || !mcQuestion || !oeQuestion) throw new Error("The pilot Questions are missing.");
   const employees = await listEmployees(organizationId);
-  const operationsEmployees = employees.filter((employee) => employee.functionSlug === "operations");
+  const operationsEmployees = employees.filter((employee) => employee.functionSlug === "business");
 
   const seededRows = await getDb()
     .select({ employeeId: attempts.employeeId, weightedTotal: attempts.weightedTotal })
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   const [gapEmployee] = operationsEmployees.filter(
     (employee) => !seededRows.some((row) => row.employeeId === employee.id),
   );
-  if (!gapEmployee) throw new Error("A free operations employee is required for the gap fixture.");
+  if (!gapEmployee) throw new Error("A free Business employee is required for the gap fixture.");
   const outputFields = conversationQuestion.fields
     .filter((field) => field.dimension === "output")
     .map((field) => ({ key: field.key, score: 0 }));
@@ -224,9 +224,22 @@ async function main(): Promise<void> {
     { output: { average: mcExpectedAverage, count: 19 }, prompt: { average: null, count: 0 } },
     "a dimension the stored Attempts never carried reports no average instead of a zero",
   );
+  // #175 folded the demo Functions, so the Open-Ended Question's demo Attempts now
+  // cover the whole Business pool; derive the peer count from the stored rows rather
+  // than pinning the pre-collapse 18.
+  const oeScoredRows = await getDb()
+    .select({ employeeId: attempts.employeeId })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.questionId, oeQuestion.id),
+        eq(attempts.status, "scored"),
+      ),
+    );
   equal(
     (await getPeerComparison(organizationId, oeQuestion.id, viewedEmployeeId)).overall.count,
-    18,
+    oeScoredRows.filter((row) => row.employeeId !== viewedEmployeeId).length,
     "another Question at the same Organization has its own peer sample",
   );
 

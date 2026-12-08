@@ -1505,7 +1505,7 @@ async function partB(): Promise<void> {
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing.");
   assert(question.fields.length === 13, "the seeded Question resolves the 13 enabled instrument fields");
-  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
   await testCertificate(organizationId, question);
   await testValidationJudgesComposedReplay(organizationId);
 
@@ -1660,7 +1660,7 @@ async function partB(): Promise<void> {
 
   // 4c. A scored Conversation joins the dashboard analytics while a no-instrument
   // Attempt stays not assessed (ADR-0036, #61).
-  const dashboard = await buildDashboard(organizationId, "sales");
+  const dashboard = await buildDashboard(organizationId, "business");
   const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === question.key);
   equal(
     conversationUsage?.scoredAttempts,
@@ -1675,7 +1675,7 @@ async function partB(): Promise<void> {
     5,
     "the dashboard derives a scored Final Score row for each scored Conversation Attempt",
   );
-  // The sales Function: 20 scored Open-Ended Attempts + the four seeded scored
+  // The Business Function: the folded Open-Ended Attempts + the four seeded scored
   // Conversations + this scored Conversation.
   assert(
     dashboard.kpis.attempts >= 25,

@@ -99,7 +99,7 @@ async function main(): Promise<void> {
   const organizationId = summary.organization.id;
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing; run npm run seed.");
-  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
   if (employees.length === 0) throw new Error("The seeded demo has no sales employees.");
   if (options.assessments > employees.length) {
     throw new Error(

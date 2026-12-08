@@ -256,7 +256,7 @@ async function main(): Promise<void> {
   if (!question) throw new Error("The seeded Conversation Question is missing.");
   const material = loadDeveloperMaterial(question.key).material;
   if (!material) throw new Error("The seeded Conversation Question has no material.");
-  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
   const salesFunctionId = salesEmployees[0]?.functionId ?? 0;
 
   console.log("Upload validation");

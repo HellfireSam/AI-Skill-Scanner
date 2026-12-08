@@ -315,7 +315,7 @@ async function main(): Promise<void> {
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing.");
   const salesEmployees = (await listEmployees(organizationId)).filter(
-    (employee) => employee.functionSlug === "sales",
+    (employee) => employee.functionSlug === "business",
   );
   const salesFunctionId = salesEmployees[0]?.functionId ?? 0;
 

@@ -138,7 +138,7 @@ async function main(): Promise<void> {
   const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const employees = await listEmployees(organizationId);
-  const salesEmployees = employees.filter((employee) => employee.functionSlug === "sales");
+  const salesEmployees = employees.filter((employee) => employee.functionSlug === "business");
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");
   const oeQuestion = await getQuestionByKey(organizationId, "sales-northwind-risk-register");
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
   assert(conversationReport.preview === false, "an employee Attempt is not flagged as a Preview");
   equal(conversationReport.questionKey, conversationQuestion.key, "the evidence carries the Question key");
   equal(conversationReport.questionType, "conversation", "the evidence carries the Question type");
-  equal(conversationReport.functionName, "Sales", "the evidence carries the Function name");
+  equal(conversationReport.functionName, "Business", "the evidence carries the Function name");
   assert((conversationReport.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
   equal(conversationReport.attempt?.status, "unscored", "the Conversation Attempt is unscored");
   assert(conversationReport.result === null, "an unscored Conversation has no fabricated EvaluationResult");

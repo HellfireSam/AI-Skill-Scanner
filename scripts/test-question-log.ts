@@ -227,10 +227,10 @@ async function testDataLayer(organizationId: number): Promise<void> {
   );
 
   console.log("Filtered summary counts agree with the rows");
-  const filteredRows = await listQuestionSummaries(organizationId, { functionSlug: "finance", type: null, keyword: "" });
+  const filteredRows = await listQuestionSummaries(organizationId, { functionSlug: "business", type: null, keyword: "" });
   equal(
     filteredRows.reduce((sum, row) => sum + row.attempts, 0),
-    all.filter((row) => row.functionSlug === "finance").reduce((sum, row) => sum + row.attempts, 0),
+    all.filter((row) => row.functionSlug === "business").reduce((sum, row) => sum + row.attempts, 0),
     "the attempts footnote is summed over the filtered rows, not the whole bank",
   );
 
@@ -275,18 +275,23 @@ async function testPilotBank(organizationId: number): Promise<void> {
     });
     equal(rows.length, 1, `the ${seed.type} Type facet returns the one pilot ${seed.type} Question`);
   }
-  for (const functionSlug of ["finance", "it", "operations"]) {
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: "business", type: null, keyword: "" })).length,
+    2,
+    "the Business Function facet returns its two pilot Questions",
+  );
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: "it", type: null, keyword: "" })).length,
+    1,
+    "the IT Function facet returns its one pilot Question",
+  );
+  for (const functionSlug of ["sales", "finance", "operations"]) {
     equal(
       (await listQuestionSummaries(organizationId, { functionSlug, type: null, keyword: "" })).length,
-      1,
-      `the ${functionSlug} Function facet returns its one pilot Question`,
+      0,
+      `the retired ${functionSlug} Function facet returns nothing`,
     );
   }
-  equal(
-    (await listQuestionSummaries(organizationId, { functionSlug: "sales", type: null, keyword: "" })).length,
-    0,
-    "a Function with no pilot Question returns nothing",
-  );
   equal(
     (await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "meridian" })).length,
     0,
@@ -302,10 +307,13 @@ async function testPilotBank(organizationId: number): Promise<void> {
     ).some((row) => row.key === "it-json-incident-extraction"),
     "the pilot Question Log keyword search still resolves a pilot Question title",
   );
+  // #175 folded the demo Functions, so the pilot Open-Ended Question's demo
+  // Attempts now cover the whole Business pool: 20 IT Multiple Choice + 46
+  // Business Open-Ended + 5 Business Conversation = 71.
   equal(
     all.reduce((sum, row) => sum + row.attempts, 0),
-    43,
-    "the pilot per-Question attempt footnote sums to the 43 pilot demo Attempts (20 + 18 + 5, #169)",
+    71,
+    "the pilot per-Question attempt footnote sums to the 71 pilot demo Attempts (20 + 46 + 5)",
   );
 }
 

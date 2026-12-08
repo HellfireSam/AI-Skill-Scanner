@@ -499,7 +499,7 @@ async function main(): Promise<void> {
     () => startSession(organizationId, { questionKey: notReady.key, origin: "preview" }),
     "starting a not-ready Question is rejected with the reason",
   );
-  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "sales");
+  const salesEmployees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
   await expectEngineError(
     "FORBIDDEN",
     () =>
@@ -813,8 +813,8 @@ async function main(): Promise<void> {
   if (!salesQuestion) throw new Error("The seeded Open-Ended Question is missing.");
   const salesMaterials = loadDeveloperMaterial(salesQuestion.key);
   if (!salesMaterials.material) throw new Error("The seeded Open-Ended material is missing.");
-  const oeSalesEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "sales");
-  assert(oeSalesEmployees.length >= 6, "the seeded demo has enough Sales Employees for the Open-Ended scenarios");
+  const oeSalesEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "business");
+  assert(oeSalesEmployees.length >= 6, "the seeded demo has enough Business Employees for the Open-Ended scenarios");
   const oeClock = makeClock("2026-02-01T09:00:00.000Z");
   const oePrompt = "You are a customer-success risk analyst. Read the CRM notes as the first user message and produce the exact risk-register format.";
   const agentRuns: number[] = [];
@@ -972,7 +972,7 @@ async function main(): Promise<void> {
   console.log("Repeat Count executes in the engine (N = 2)");
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
   if (!financeQuestion) throw new Error("The seeded finance Question is missing.");
-  const financeEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "finance");
+  const financeEmployees = (await listEmployees(organizationId)).filter((entry) => entry.functionSlug === "business");
   const repeatRuns: number[] = [];
   const repeatRunner: AgentRunner = async ({ run }) => {
     repeatRuns.push(run);
