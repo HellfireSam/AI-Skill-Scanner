@@ -73,12 +73,12 @@ interface Props {
   approvedModels: string[];
   /** Recorded Attempt count, so the archive / delete dialog can warn. */
   attempts: number;
-  /** The enabled default Conversation instrument (ADR-0036, #59), used on a type change. */
+  /** The constant documented Conversation instrument (#165), used on a type change. */
   defaultConversationFields: EditableField[];
   defaultConversationWeights: DimensionWeights;
-  /** Every field of the pinned Conversation catalogue, for the Scoring default library. */
+  /** Every field of the constant Conversation catalogue, for the Scoring default library. */
   defaultConversationLibraryFields: EditableField[];
-  /** The resolved catalogue's provenance label, shown in the default library. */
+  /** The constant catalogue's provenance label, shown in the default library. */
   conversationInstrumentVersion: string;
 }
 
@@ -296,8 +296,8 @@ export function ConfigEditor({
   const applicable = applicableDimensions(type);
   const weightSum = useMemo(() => weightTotal(weights, applicable), [applicable, weights]);
   // The default library is the documented instrument for this Question Type:
-  // the pinned Conversation catalogue (per-Question where it exists) or the
-  // built-in Open-Ended prompt elements. Multiple Choice has no rubric.
+  // the constant Conversation catalogue (#165) or the built-in Open-Ended prompt
+  // elements. Multiple Choice has no rubric.
   const instrumentLibraryFields = useMemo<EditableField[]>(() => {
     if (type === "conversation") return defaultConversationLibraryFields;
     if (type === "open_ended") {
@@ -354,8 +354,8 @@ export function ConfigEditor({
       setOptions(emptyOptions());
     }
     if (next === "conversation") {
-      // A new Conversation instrument starts from the catalogue's enabled default
-      // (ADR-0036, #59): the 13 required fields, editable in the Scoring tab.
+      // A new Conversation instrument starts from the constant documented
+      // template (#165): the 13 template fields, editable in the Scoring tab.
       setFields(defaultConversationFields.map((field) => ({ ...field })));
       setWeights({ ...defaultConversationWeights });
     }

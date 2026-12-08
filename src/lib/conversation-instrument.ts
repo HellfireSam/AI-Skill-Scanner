@@ -1,19 +1,21 @@
 /**
- * The default Conversation assessment instrument (ADR-0036, #59).
+ * The default Conversation assessment instrument (ADR-0036, #59; #165).
  *
- * The catalogue itself is data (`data/instruments/conversation-default.json`):
- * wording, targets, weights, ordering, provenance and template membership are
- * tunable without a code change. This module only resolves the catalogue's
- * **template declaration** — the `template: true` fields a new Question starts
- * from (#164) — and its dimension weights for a new Question, the config
- * workbench and the seed. The runtime scores from the pinned database
- * configuration; it never reads the catalogue file.
+ * The default instrument is **one constant documented template**, independent of
+ * the Question: `data/instruments/conversation-default.json` declares its
+ * `template: true` fields, and every new Question, type switch and Browse-defaults
+ * library resolves that same catalogue whatever the Question key (#165).
+ *
+ * A per-Question `questions/<key>/rubric.json` is a **seed-authored revision**
+ * only: the seed applies it when it creates that Question
+ * (`conversationInstrumentFromCatalogue`) and it is never a default or a library
+ * source for authoring. The runtime scores from the pinned database
+ * configuration; it never reads a catalogue file.
  */
 
 import {
   defaultEnabledInstrumentFields,
   loadDefaultConversationRubricCatalogue,
-  loadQuestionRubricCatalogue,
   type ConversationRubricCatalogue,
   type ConversationRubricCatalogueField,
 } from "./developer-material";
@@ -46,19 +48,14 @@ function dimensionWeightsOf(catalogue: ConversationRubricCatalogue): DimensionWe
   return weights;
 }
 
-/** The catalogue a Question resolves to: its own seed file, else the default. */
-function resolveCatalogue(questionKey?: string): ConversationRubricCatalogue {
-  return questionKey ? loadQuestionRubricCatalogue(questionKey) : loadDefaultConversationRubricCatalogue();
-}
-
 /**
- * The enabled instrument for a new Conversation Question: the Question's own
- * seed catalogue (`questions/<key>/rubric.json`) when it has one, otherwise the
- * committed default catalogue. The enabled set is the catalogue's explicit
- * `template` declaration, never a stored Applies-to value (#164).
+ * The enabled instrument a catalogue declares: its explicit `template` fields and
+ * dimension weights. The seed calls this with a Question's authored revision, so
+ * that data is applied only when the Question is seeded (#165).
  */
-export function conversationInstrumentDefaults(questionKey?: string): ConversationInstrumentDefaults {
-  const catalogue = resolveCatalogue(questionKey);
+export function conversationInstrumentFromCatalogue(
+  catalogue: ConversationRubricCatalogue,
+): ConversationInstrumentDefaults {
   return {
     instrumentVersion: catalogue.instrumentVersion,
     dimensionWeights: dimensionWeightsOf(catalogue),
@@ -79,12 +76,23 @@ export function conversationInstrumentDefaults(questionKey?: string): Conversati
 }
 
 /**
- * Every field in the resolved catalogue, including the opt-in ones. The Scoring
- * tab's default library offers these; the runtime never reads the file, it scores
- * from the pinned database configuration.
+ * The constant documented default instrument for every new Conversation Question,
+ * every switch to Conversation and every Browse-defaults library (#165). It never
+ * depends on the Question key: a Question whose key collides with a seeded
+ * authored revision still starts from this template.
  */
-export function conversationInstrumentCatalogue(questionKey?: string): ConversationInstrumentCatalogue {
-  const catalogue = resolveCatalogue(questionKey);
+export function conversationInstrumentDefaults(): ConversationInstrumentDefaults {
+  return conversationInstrumentFromCatalogue(loadDefaultConversationRubricCatalogue());
+}
+
+/**
+ * Every field in the constant documented default catalogue, including the opt-in
+ * ones. The Scoring tab's default library offers these for every Conversation
+ * Question; the runtime never reads the file, it scores from the pinned database
+ * configuration.
+ */
+export function conversationInstrumentCatalogue(): ConversationInstrumentCatalogue {
+  const catalogue = loadDefaultConversationRubricCatalogue();
   return {
     instrumentVersion: catalogue.instrumentVersion,
     fields: [...catalogue.fields].sort((a, b) => a.sortOrder - b.sortOrder),

@@ -959,13 +959,6 @@ export interface QuestionWriteOptions {
    * instrument is authored as the next version after those Attempts exist.
    */
   skipConversationInstrument?: boolean;
-  /**
-   * Seed-only: resolve a new Conversation Question's instrument from its own
-   * `questions/<key>/rubric.json`. Other callers (the Admin API) get the default
-   * catalogue, so a key collision can never hand a case-specific instrument to an
-   * unrelated Question.
-   */
-  useQuestionRubricCatalogue?: boolean;
 }
 
 /**
@@ -1053,13 +1046,15 @@ export async function createQuestion(
   if (configuration && materialAssetIds(configuration).length > 0) {
     throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
   }
-  // A new Conversation Question starts from the enabled default instrument
-  // (ADR-0036, #59): the 13 required fields, editable in the Scoring tab. The
-  // catalogue is data; an explicit field list (the seed, a rollback) wins.
+  // A new Conversation Question starts from the constant documented template
+  // (#165): the 13 `template` fields, editable in the Scoring tab. The default
+  // never resolves a per-Question seed revision, so a key collision cannot hand a
+  // case-specific instrument to a new Question; an explicit field list (the seed,
+  // a rollback) wins.
   let fields = input.fields;
   let dimensionWeights = input.dimensionWeights;
   if (input.type === "conversation" && fields.length === 0 && options.skipConversationInstrument !== true) {
-    const defaults = conversationInstrumentDefaults(options.useQuestionRubricCatalogue ? key : undefined);
+    const defaults = conversationInstrumentDefaults();
     fields = defaults.fields;
     const suppliedTotal = Object.values(dimensionWeights).reduce((sum, value) => sum + (Number(value) || 0), 0);
     if (suppliedTotal === 0) dimensionWeights = defaults.dimensionWeights;

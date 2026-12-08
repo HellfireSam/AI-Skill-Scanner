@@ -518,15 +518,19 @@ export function loadCustomJudge(questionKey: string): { path: string; hash: stri
 }
 
 /**
- * The default instrument catalogue for Conversation Questions (ADR-0036, #59;
- * #164): `data/instruments/conversation-default.json`, optionally overridden per
- * Question by `questions/<key>/rubric.json`.
+ * The Conversation instrument catalogue (ADR-0036, #59; #164; #165).
  *
- * The seed migrates the catalogue's template fields into `rubric_fields` and the
- * configuration document; the runtime never reads the file to score, so editing
- * it cannot silently change a live Question. The catalogue is data: wording,
- * targets, weights, ordering, provenance and **template membership** are tunable
- * per Question.
+ * The **default** is one constant documented template,
+ * `data/instruments/conversation-default.json`, independent of any Question. A
+ * `questions/<key>/rubric.json` is a **seed-authored revision** only: the seed
+ * applies it when it creates that Question (or, for the demo's original
+ * Conversation Question, when it authors the post-instrument version), and it is
+ * never a default or a library source for authoring (#165).
+ *
+ * The seed migrates a catalogue's template fields into `rubric_fields` and the
+ * configuration document; the runtime never reads a catalogue file to score, so
+ * editing one cannot silently change a live Question. The catalogue is data:
+ * wording, targets, weights, ordering, provenance and **template membership**.
  */
 export interface ConversationRubricCatalogue {
   instrumentVersion: string;
@@ -535,8 +539,9 @@ export interface ConversationRubricCatalogue {
   /**
    * True when the catalogue declares its template explicitly (`template` on at
    * least one field). False for a legacy authored seed revision that still carries
-   * only the retired `elicitation` key; that key is tolerated as the transitional
-   * template fallback until #165 reclassifies those files.
+   * only the retired `elicitation` key; that key is tolerated for the seed revision
+   * that has not yet been rewritten. The committed default catalogue declares its
+   * template explicitly.
    */
   templateDeclared: boolean;
 }
@@ -608,9 +613,11 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
       }
       template = row.template;
     } else {
-      // Transitional legacy tolerance (#164): the retired `elicitation` key is
-      // never validated or stored, but it still selects the template for a seed
-      // file that has not yet been reclassified by #165.
+      // Legacy tolerance for an authored seed revision only (#164, #165): the
+      // retired `elicitation` key is never validated or stored, but it still
+      // selects the template when the seed applies the revision. The committed
+      // default catalogue declares `template` explicitly, so a default can never
+      // silently fall back to this shape.
       template = row.elicitation !== "conditional";
     }
     if (typeof row.target !== "number" || !Number.isFinite(row.target) || row.target < 0) {
@@ -648,22 +655,25 @@ export function loadDefaultConversationRubricCatalogue(): ConversationRubricCata
 }
 
 /**
- * A Question's own instrument catalogue: `questions/<key>/rubric.json` when the
- * seed author wrote one (ADR-0036's documented per-Question override), otherwise
- * the committed default catalogue. The runtime never reads this file; the seed
- * migration copies the enabled fields into the database configuration.
+ * A Question's **seed-authored** instrument revision: `questions/<key>/rubric.json`
+ * when the seed author committed one, otherwise `null` (the constant documented
+ * default applies). Only the seed calls this; it is never a default resolution for
+ * authoring, so a Question key can never pick up another Question's instrument
+ * (#165). The runtime never reads the file; the seed copies the resolved template
+ * into the database configuration.
  */
-export function loadQuestionRubricCatalogue(questionKey: string): ConversationRubricCatalogue {
+export function loadQuestionRubricCatalogue(questionKey: string): ConversationRubricCatalogue | null {
   const file = path.join(getQuestionsDir(), questionKey, "rubric.json");
-  if (!fs.existsSync(file)) return loadDefaultConversationRubricCatalogue();
+  if (!fs.existsSync(file)) return null;
   return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
 }
 
 /**
  * The catalogue's enabled default: the fields that declare `template: true` — the
  * one documented set a new Conversation Question starts from and the Scoring tab's
- * Browse defaults offers (#164). A legacy catalogue without the declaration uses
- * the retired `elicitation` value as a transitional fallback until #165.
+ * Browse defaults offers (#164, #165). The committed default catalogue always
+ * declares the template; the retired `elicitation` fallback exists only for a
+ * seed-authored revision that predates it.
  */
 export function defaultEnabledInstrumentFields(
   catalogue: ConversationRubricCatalogue,

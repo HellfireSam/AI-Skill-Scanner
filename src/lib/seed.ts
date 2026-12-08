@@ -50,7 +50,11 @@ import {
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
 import { getObjectStorage } from "./storage";
-import { conversationInstrumentDefaults } from "./conversation-instrument";
+import {
+  conversationInstrumentDefaults,
+  conversationInstrumentFromCatalogue,
+  type ConversationInstrumentDefaults,
+} from "./conversation-instrument";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import {
@@ -63,7 +67,7 @@ import {
   type ScoredConversationAttemptFixture,
 } from "./fixtures";
 import type { AttemptFixture, ValidationFixture } from "./fixtures";
-import { loadDeveloperMaterial } from "./developer-material";
+import { loadDeveloperMaterial, loadQuestionRubricCatalogue } from "./developer-material";
 import { checkReadiness } from "./readiness";
 import { validateQuestionPipeline } from "./validation";
 import { evaluateConversationGoldenScript } from "./conversation-validation";
@@ -106,6 +110,20 @@ import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
  * Every other seeded Conversation Question is instrumented at creation.
  */
 const LEGACY_CONVERSATION_KEY = "sales-northwind-client-brief";
+
+/**
+ * The instrument a seeded Conversation Question starts from (#165): its own
+ * committed seed-authored revision (`questions/<key>/rubric.json`) when one exists,
+ * otherwise the constant documented default template. Only the seed resolves a
+ * per-Question catalogue; the Admin authoring paths always use the constant
+ * template, so a Question key collision can never supply an instrument.
+ */
+function seedConversationInstrument(questionKey: string): ConversationInstrumentDefaults {
+  const authored = loadQuestionRubricCatalogue(questionKey);
+  return authored
+    ? conversationInstrumentFromCatalogue(authored)
+    : conversationInstrumentDefaults();
+}
 
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -706,13 +724,15 @@ export async function seedDemoData(): Promise<SeedSummary> {
     const functionId = functionIds.get(seed.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${seed.functionSlug}`);
     const seedFields = seed.fields.map((field, index) => ({ ...field, sortOrder: index }));
-    // New Conversation Questions start with their own seed instrument
-    // (questions/<key>/rubric.json, falling back to the default catalogue). The
-    // demo's original Conversation Question keeps the historical two-phase dance
-    // below: pre-instrument Attempts first, then the instrument as version 2.
+    // A seeded Conversation Question starts from its **authored revision**
+    // (`questions/<key>/rubric.json`) when one is committed, otherwise from the
+    // constant documented template (#165). This explicit seed-time resolution is
+    // the only place a per-Question catalogue is applied; it is never a default.
+    // The demo's original Conversation Question keeps the historical two-phase
+    // dance below: pre-instrument Attempts first, then the instrument as version 2.
     const conversationInstrument =
       seed.type === "conversation" && seedFields.length === 0 && seed.key !== LEGACY_CONVERSATION_KEY
-        ? conversationInstrumentDefaults(seed.key)
+        ? seedConversationInstrument(seed.key)
         : null;
     const fields = conversationInstrument ? conversationInstrument.fields : seedFields;
     const { material } = loadDeveloperMaterial(seed.key);
@@ -766,10 +786,9 @@ export async function seedDemoData(): Promise<SeedSummary> {
         actor: SEED_CONFIGURATION_ACTOR,
         // The demo's historical Conversation Attempts were taken before the
         // instrument existed, so that one Question starts with the pre-instrument
-        // configuration version (ADR-0036, no backfill). New Conversation
-        // Questions are instrumented at creation from their own rubric file.
+        // configuration version (ADR-0036, no backfill). Every other Conversation
+        // Question is created with its explicitly resolved fields above.
         skipConversationInstrument: seed.type === "conversation" && seed.key === LEGACY_CONVERSATION_KEY,
-        useQuestionRubricCatalogue: seed.type === "conversation" && seed.key !== LEGACY_CONVERSATION_KEY,
       },
     );
     let effectiveRecord = record;
@@ -887,7 +906,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
     if (seed.type !== "conversation" || seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
-    const defaults = conversationInstrumentDefaults(seed.key);
+    const defaults = seedConversationInstrument(seed.key);
     const instrumented = await updateQuestion(
       organization.id,
       seed.key,

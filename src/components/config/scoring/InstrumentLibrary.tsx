@@ -3,14 +3,13 @@
 /**
  * The documented default instrument library for Rubric Fields.
  *
- * Conversation Questions offer the pinned catalogue (the Question's own
- * catalogue when it has one, otherwise the committed default), grouped by the
- * 4D indicator behind each field's source reference. Open-Ended Prompts offer
- * the built-in default prompt elements. A row is a field name and its
- * instruction: a field already added shows a checked, disabled checkbox (the
- * control is the single statement of inclusion), a field that can be added
- * shows a normal checkbox. The immutable field key prevents adding a field
- * twice.
+ * Conversation Questions offer the constant documented catalogue (#165), grouped
+ * by the 4D indicator behind each field's source reference; a per-Question seed
+ * revision is never a library source. Open-Ended Prompts offer the built-in
+ * default prompt elements. A row is a field name and its instruction: a field
+ * already added shows a checked, disabled checkbox (the control is the single
+ * statement of inclusion), a field that can be added shows a normal checkbox. The
+ * immutable field key prevents adding a field twice.
  */
 
 import { useMemo, useRef, useState } from "react";
@@ -76,9 +75,9 @@ export function InstrumentLibrary({
           <p className="library-sub">
             {type === "conversation" ? (
               <>
-                The fields of the pinned Conversation instrument <code>{instrumentVersion}</code>, grouped by the 4D
-                indicator each source reference cites. Conditional fields are opt-in; adding one makes the Reference
-                Conversation elicit it at validation.
+                The fields of the constant documented Conversation template <code>{instrumentVersion}</code>, grouped by
+                the 4D indicator each source reference cites. Fields outside the template are opt-in; adding one makes
+                the Reference Conversation elicit it at validation.
               </>
             ) : (
               <>

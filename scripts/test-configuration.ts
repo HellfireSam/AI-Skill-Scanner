@@ -50,6 +50,7 @@ import {
 import {
   defaultEnabledInstrumentFields,
   loadDefaultConversationRubricCatalogue,
+  loadQuestionRubricCatalogue,
 } from "../src/lib/developer-material";
 import { validateWeights } from "../src/lib/scoring";
 import { resolveTokenGoals } from "../src/lib/session-limits";
@@ -61,13 +62,18 @@ import {
   ConfigurationSaveError,
   type ConfigurationShellInput,
 } from "../src/lib/configuration-service";
-import { conversationInstrumentCatalogue } from "../src/lib/conversation-instrument";
+import {
+  conversationInstrumentCatalogue,
+  conversationInstrumentDefaults,
+  conversationInstrumentFromCatalogue,
+} from "../src/lib/conversation-instrument";
 import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
 import { checkReadiness } from "../src/lib/readiness";
 import {
   createQuestion,
   getLatestValidation,
   getQuestionByKey,
+  insertFunction,
   listEmployees,
   listFunctions,
   listQuestionConfigurations,
@@ -75,7 +81,7 @@ import {
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { getDb } from "../src/lib/db/client";
-import { attempts, questionConfigurations } from "../src/lib/db/schema";
+import { attempts, organizations, questionConfigurations } from "../src/lib/db/schema";
 import type {
   QuestionConfigurationDocument,
   QuestionConfigurationSnapshot,
@@ -246,6 +252,47 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     JSON.stringify(conversation.dimensionWeights),
     JSON.stringify({ output: 45, prompt: 45, token_efficiency: 10 }),
     "the seeded Conversation Question carries the 45/45/10 default weights",
+  );
+  // #165: a seeded Conversation Question keeps the instrument its own seed
+  // revision authored and stays Ready; the constant template is the default only
+  // for a Question without an authored revision.
+  const pilot = await reload(organizationId, "operations-fix-prioritisation-evidence");
+  const pilotAuthored = loadQuestionRubricCatalogue(pilot.key);
+  if (!pilotAuthored) throw new Error("The pilot Conversation's authored revision is required for the seed.");
+  const pilotTemplateKeys = conversationInstrumentFromCatalogue(pilotAuthored).fields.map((field) => field.key);
+  equal(
+    pilot.fields.map((field) => field.key),
+    pilotTemplateKeys,
+    "the seeded pilot Conversation keeps its authored instrument, not the constant default",
+  );
+  equal(pilot.fields.length, 14, "the pilot's authored revision carries 14 template fields");
+  const pilotReady = checkReadiness(pilot, await getLatestValidation(organizationId, pilot.id));
+  assert(pilotReady.status === "ready", `the seeded pilot Conversation stays Ready (got: ${pilotReady.reason})`);
+  // The workbench read model (the Admin API GET) still shows that Question's own
+  // stored instrument, not the constant default (#165).
+  const pilotWorkbench = await buildConfigurationWorkbench(organizationId, pilot.key);
+  equal(
+    pilotWorkbench?.question.fields.map((field) => field.key),
+    pilotTemplateKeys,
+    "the seeded pilot Conversation's Scoring tab read model shows its own stored instrument",
+  );
+
+  const bankConversation = await reload(organizationId, "finance-meridian-renewal-negotiation");
+  const bankAuthored = loadQuestionRubricCatalogue(bankConversation.key);
+  if (!bankAuthored) throw new Error("The Meridian Conversation's authored revision is required for the seed.");
+  equal(
+    bankConversation.fields.map((field) => field.key),
+    conversationInstrumentFromCatalogue(bankAuthored).fields.map((field) => field.key),
+    "a seeded full-bank Conversation keeps its authored instrument",
+  );
+  equal(bankConversation.fields.length, 15, "the Meridian authored revision carries 15 template fields");
+  const bankReady = checkReadiness(
+    bankConversation,
+    await getLatestValidation(organizationId, bankConversation.id),
+  );
+  assert(
+    bankReady.status === "ready",
+    `the seeded full-bank Conversation stays Ready (got: ${bankReady.reason})`,
   );
   const workbench = await buildConfigurationWorkbench(organizationId, question.key);
   assert(
@@ -633,11 +680,15 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     },
     { actor },
   );
-  const catalogue = conversationInstrumentCatalogue(libraryQuestion.key);
+  const catalogue = conversationInstrumentCatalogue();
+  assert(
+    catalogue.instrumentVersion === "conversation-default@0.1" && catalogue.fields.length === 21,
+    "the Browse-defaults library is the one constant documented catalogue for every Conversation Question (#165)",
+  );
   const libraryField = catalogue.fields.find(
     (field) => field.template === false && field.dimension === "prompt",
   );
-  assert(libraryField !== undefined, "the pinned catalogue offers an opt-in field for the default library");
+  assert(libraryField !== undefined, "the constant catalogue offers an opt-in field for the default library");
   const baseShell = shellOf(libraryQuestion);
   const editedDetailedFields = baseShell.fields.map((field, index) =>
     index === 0
@@ -759,9 +810,10 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
 }
 
 /**
- * The Conversation instrument authoring contract (ADR-0036, #59; #164): the
- * data-only default catalogue, its explicit template declaration, the template
- * fields' persistence into the configuration version/hash/snapshot, and rollback.
+ * The Conversation instrument authoring contract (ADR-0036, #59; #164; #165): the
+ * constant data-only default catalogue, its explicit template declaration, the
+ * template fields' persistence into the configuration version/hash/snapshot, and
+ * rollback.
  */
 async function testConversationInstrument(organizationId: number, admin: AuthIdentity): Promise<void> {
   console.log("conversation instrument authoring (ADR-0036, #59)");
@@ -786,6 +838,12 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   assert(
     enabled.every((field) => field.elicitation === undefined),
     "a catalogue field carries no retired Applies-to declaration",
+  );
+  // #165: the default is the one constant template for every Question key.
+  equal(
+    conversationInstrumentDefaults().fields.map((field) => field.key),
+    enabled.map((field) => field.key),
+    "the default instrument is the constant catalogue's template, whatever the Question key",
   );
   const check = validateWeights("conversation", {
     output: 45,
@@ -1002,6 +1060,65 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   equal(rolled.configurationVersion, 3, "rollback appends a new version");
   equal(rolled.fields[0].elicitation, undefined, "rollback restores the instrument without the retired declaration");
   equal(rolled.fields[0].label, created.fields[0].label, "rollback restores the field's wording");
+}
+
+/**
+ * The Conversation default is one constant template (#165): no authoring path may
+ * resolve a per-Question `questions/<key>/rubric.json` as a default. A fresh
+ * Organization lets the test create a Question whose key collides with a seeded
+ * authored revision, through the same `createQuestion` write path the Admin API
+ * uses (POST /api/questions), and prove it receives the constant template.
+ */
+async function testConstantConversationDefault(): Promise<void> {
+  console.log("constant Conversation default for a colliding Question key (#165)");
+  const authoredKey = "finance-meridian-renewal-negotiation";
+  const authored = loadQuestionRubricCatalogue(authoredKey);
+  if (!authored) throw new Error(`The ${authoredKey} seed revision is required for the collision test.`);
+  const authoredInstrument = conversationInstrumentFromCatalogue(authored);
+  equal(authoredInstrument.fields.length, 15, "the colliding key has a committed 15-field seed-authored revision");
+  const constant = conversationInstrumentDefaults();
+  equal(constant.fields.length, 13, "the constant default template has 13 fields");
+
+  const slug = "constant-default-collision";
+  const [organization] = await getDb()
+    .insert(organizations)
+    .values({ slug, name: "Constant default collision", createdAt: new Date().toISOString() })
+    .returning({ id: organizations.id });
+  const functionId = await insertFunction(organization.id, "operations", "Operations", 1);
+  const collided = await createQuestion(
+    organization.id,
+    {
+      key: authoredKey,
+      functionId,
+      title: "A new Question whose key collides with a seeded revision",
+      type: "conversation",
+      statement: "The constant default template must apply whatever the Question key.",
+      desiredAnswer: "",
+      timeLimitSeconds: 600,
+      nRuns: 1,
+      dimensionWeights: defaultWeights("conversation"),
+      fields: [],
+      capabilities: { ...DEFAULT_CAPABILITIES, branching: true },
+      configuration: defaultQuestionConfiguration({ type: "conversation" }) ?? undefined,
+    },
+    { actor: { userId: null, name: "Admin API" } },
+  );
+  equal(collided.key, authoredKey, "the new Question's key is the one with a committed seed revision on disk");
+  equal(collided.fields.length, 13, "a colliding Question key still receives the constant 13-field template");
+  equal(
+    collided.fields.map((field) => field.key),
+    constant.fields.map((field) => field.key),
+    "the colliding Question's instrument is field-for-field the constant template",
+  );
+  assert(
+    !collided.fields.some((field) => field.key === "conv_sensitive_data"),
+    "the authored revision's extra field is not applied as a default",
+  );
+  equal(
+    collided.dimensionWeights,
+    { output: 45, prompt: 45, token_efficiency: 10 },
+    "the colliding Question keeps the constant template's dimension weights",
+  );
 }
 
 /**
@@ -1295,6 +1412,7 @@ async function main(): Promise<void> {
   await testTokenGoals(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);
   await testConversationInstrument(organizationId, admin);
+  await testConstantConversationDefault();
   await testReferenceConversationAuthoring(organizationId, admin);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

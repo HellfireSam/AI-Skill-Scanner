@@ -6,9 +6,11 @@
  * - a Conversation seed manifest can declare ordered Material Items with their
  *   own Disclosure, and the migration turns them into the database configuration
  *   with the examinee-only item kept out of the Agent Under Test's context;
- * - a Conversation Question can ship its own instrument catalogue
- *   (`questions/<key>/rubric.json`) and the seed resolves it, falling back to the
- *   committed default catalogue when it has none.
+ * - the Conversation default instrument is the **one constant documented template**
+ *   (`data/instruments/conversation-default.json`) for every Question key, while a
+ *   `questions/<key>/rubric.json` is a **seed-authored revision only**: the seed
+ *   applies it when creating that Question and it is never a default or a library
+ *   source (#165).
  *
  * Run with: npm run test:question-bank
  */
@@ -425,38 +427,63 @@ async function main(): Promise<void> {
     "the retired submission is not migrated into the Reference Conversation document",
   );
 
-  console.log("\nPer-Question Conversation instrument (#69)");
+  console.log("\nConstant Conversation default and seed-authored revision (#165)");
   const { loadQuestionRubricCatalogue, loadDefaultConversationRubricCatalogue } = await import(
     "../src/lib/developer-material"
   );
-  const { conversationInstrumentDefaults } = await import("../src/lib/conversation-instrument");
-  const perQuestion = loadQuestionRubricCatalogue("conv-multi");
-  assert(perQuestion.instrumentVersion === "question-bank-test@0.1", "the Question's own rubric.json is selected");
-  const defaults = conversationInstrumentDefaults("conv-multi");
-  assert(
-    defaults.fields.length === 1 && defaults.fields[0].key === "bank_test_field",
-    "the enabled instrument is the Question's template field, not the default catalogue",
+  const {
+    conversationInstrumentDefaults,
+    conversationInstrumentCatalogue,
+    conversationInstrumentFromCatalogue,
+  } = await import("../src/lib/conversation-instrument");
+  const constant = conversationInstrumentDefaults();
+  const defaultCatalogue = loadDefaultConversationRubricCatalogue();
+  equalBinary(
+    constant.instrumentVersion,
+    defaultCatalogue.instrumentVersion,
+    "the default instrument is the constant committed catalogue, whatever Question key is in play",
   );
-  assert(defaults.dimensionWeights.output === 45, "the Question's dimension weights are used");
+  equalBinary(
+    constant.fields.length,
+    defaultCatalogue.fields.filter((field) => field.template).length,
+    "the default instrument is the constant catalogue's 13 template fields",
+  );
+  equalBinary(
+    conversationInstrumentCatalogue().fields.length,
+    defaultCatalogue.fields.length,
+    "the Browse-defaults library is the constant catalogue's full field set",
+  );
+  // A seed revision for another key exists at the same time; the constant default
+  // and library must not read it.
+  const authored = loadQuestionRubricCatalogue("conv-multi");
+  assert(
+    authored !== null && authored.instrumentVersion === "question-bank-test@0.1",
+    "a Question's seed-authored revision is readable only for the seed path",
+  );
+  assert(
+    !constant.fields.some((field) => field.key === "bank_test_field") &&
+      !conversationInstrumentCatalogue().fields.some((field) => field.key === "bank_test_field"),
+    "a per-Question seed revision is never resolved as a default or a library source (#165)",
+  );
+  const seededRevision = conversationInstrumentFromCatalogue(authored!);
+  assert(
+    seededRevision.fields.length === 1 && seededRevision.fields[0].key === "bank_test_field",
+    "the seed applies the authored revision's template field when creating that Question",
+  );
+  assert(seededRevision.dimensionWeights.output === 45, "the seed applies the authored revision's dimension weights");
   const legacyCatalogue = loadQuestionRubricCatalogue("conv-legacy-rubric");
   assert(
-    !legacyCatalogue.templateDeclared,
-    "a legacy seed catalogue declares no template and is tolerated (#164)",
+    legacyCatalogue !== null && !legacyCatalogue.templateDeclared,
+    "a legacy seed revision declares no template and is tolerated (#164)",
   );
-  const legacyDefaults = conversationInstrumentDefaults("conv-legacy-rubric");
+  const legacySeeded = conversationInstrumentFromCatalogue(legacyCatalogue!);
   assert(
-    legacyDefaults.fields.length === 1 && legacyDefaults.fields[0].key === "bank_legacy_field",
-    "a legacy catalogue still resolves its required field as the template (transitional bridge)",
-  );
-  const fallback = loadQuestionRubricCatalogue("conv-legacy");
-  assert(
-    fallback.instrumentVersion === loadDefaultConversationRubricCatalogue().instrumentVersion,
-    "a Question with no rubric.json falls back to the committed default catalogue",
+    legacySeeded.fields.length === 1 && legacySeeded.fields[0].key === "bank_legacy_field",
+    "a legacy seed revision still resolves its required field as the template for the seed",
   );
   assert(
-    conversationInstrumentDefaults("conv-legacy").fields.length ===
-      loadDefaultConversationRubricCatalogue().fields.filter((field) => field.template).length,
-    "the default instrument still resolves the catalogue's 13 template fields",
+    loadQuestionRubricCatalogue("conv-legacy") === null,
+    "a Question with no committed revision has no authored catalogue; the constant default applies",
   );
 
   console.log("\nGoal token usage in the seed harness (ADR-0044)");

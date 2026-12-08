@@ -38,12 +38,13 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
   const conversationDefaults = conversationInstrumentDefaults();
-  // The Scoring default library offers the resolved catalogue's full field set
-  // (the template fields plus the opt-in ones), not only the type-change seed.
-  // Only Conversation Questions use it; a non-Conversation Question must not
-  // depend on a developer-material catalogue being readable.
+  // The Scoring default library offers the constant documented catalogue's full
+  // field set (the template fields plus the opt-in ones), not only the
+  // type-change seed and never a per-Question seed revision (#165). Only
+  // Conversation Questions use it; a non-Conversation Question must not depend on
+  // a developer-material catalogue being readable.
   const conversationCatalogue =
-    question.type === "conversation" ? conversationInstrumentCatalogue(question.key) : null;
+    question.type === "conversation" ? conversationInstrumentCatalogue() : null;
 
   return (
     <div>

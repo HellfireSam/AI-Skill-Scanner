@@ -90,9 +90,8 @@ export function NewQuestionForm({
   const changeType = (next: QuestionType) => {
     setType(next);
     if (next === "conversation") {
-      // The instrument's 13 required default fields are attached server-side from
-      // the data-only catalogue (ADR-0036, #59); the form authors them in the
-      // Config View after creation.
+      // The constant documented template's 13 fields are attached server-side
+      // (#165); the form authors them in the Config View after creation.
       setWeights({ ...defaultConversationWeights });
       setFields([]);
       setTimeMinutes("15");
