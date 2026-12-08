@@ -304,8 +304,8 @@ async function testPilotBank(organizationId: number): Promise<void> {
   );
   equal(
     all.reduce((sum, row) => sum + row.attempts, 0),
-    38,
-    "the pilot per-Question attempt footnote sums to the 38 pilot demo Attempts",
+    43,
+    "the pilot per-Question attempt footnote sums to the 43 pilot demo Attempts (20 + 18 + 5, #169)",
   );
 }
 

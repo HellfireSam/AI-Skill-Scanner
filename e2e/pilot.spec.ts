@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   acceptanceEmployeeEmail,
   ADMIN_EMAIL,
@@ -7,18 +7,20 @@ import {
   ADMIN_PREVIEW_TURNS,
   CONVERSATION_KEY,
   CONVERSATION_TITLE,
-  CREATED_QUESTION,
   EMPLOYEE_FUNCTION,
   EMPLOYEE_NAME,
   EMPLOYEE_PASSWORD,
   EMPLOYEE_TURNS,
-  FIXTURE_REPLY_MARKER,
+  recordedReplySnippet,
 } from "./acceptance-inputs";
 
 /**
- * G5 — the pilot acceptance run (issue #26).
+ * G5 — the pilot acceptance run (#170).
  *
- * One journey over the real compose stack in fixture mode:
+ * One journey over the real compose stack in fixture mode, retargeted to the
+ * **pilot cut** (#168): the stack seeds the three-Question pilot bank and the
+ * journey drives the retained Conversation Question
+ * (`operations-fix-prioritisation-evidence`) end to end:
  *
  *   admin login → admin Preview Run of the Conversation, confirmed and submitted
  *     through the same Submit conversation dialog, never becoming an Attempt
@@ -26,13 +28,22 @@ import {
  *   → employee account created by invite, signs in
  *   → the not-Ready Conversation is absent from the Ready list and unavailable by direct link
  *   → admin replays the Golden Script validation and Ready returns
+ *   → a seeded scored demo Attempt (#169) opens its scored Session report
  *   → employee takes the Conversation: streamed replies, branching by editing an
  *     earlier Turn, then confirms and submits the conversation (no typed Submission)
  *   → the Attempt is stored from the final Active-Path reply with its record
  *   → admin opens the stored Attempt's Session report.
  *
+ * The employee's own Attempt is evidence-only in this stack: fixture mode replays
+ * the Agent Under Test through committed provider exchanges and the offline image
+ * has no judge (no Python, no provider key), so the Attempt settles as
+ * Assessment failed rather than inventing a score. The seeded scored Attempts
+ * supply the scored Conversation surfaces.
+ *
  * No provider key, public network or token spend: the Standard harness replays the
- * committed `data/provider-fixtures/acceptance.json` bundle.
+ * committed `data/provider-fixtures/acceptance.json` bundle, which is derived from
+ * the Question's recorded Reference Conversation replay, and fixture-mode
+ * Validation replays the committed protocol-v3 verdicts instead of calling a judge.
  */
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
@@ -46,18 +57,32 @@ async function signIn(page: Page, email: string, password: string): Promise<void
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+/**
+ * Every Agent reply renders one `.msg-head .who` ("Agent") plate; examinee Turns
+ * carry only their "You · Turn N" meta line, so this locator counts replies on the
+ * active path.
+ */
+function agentReplies(page: Page): Locator {
+  return page.locator("article.msg:has(.msg-head .who)");
+}
+
+/**
+ * Sends one Conversation Turn and waits until the recorded Agent reply has landed
+ * and the stream has settled. `replyIndex` is the Turn's index in the recorded
+ * Reference Conversation replay (the fixtures replay those replies in order), so a
+ * stale recording fails here rather than silently rendering the wrong text.
+ */
 async function sendConversationTurn(
   page: Page,
   input: string,
-  repliesAfter: number,
-  options: { expectStreamingState?: boolean } = {},
+  expected: { replyIndex: number; repliesOnScreen: number; expectStreamingState?: boolean },
 ): Promise<void> {
   // #140: the composer's accessible name is the plain word Message.
   const composer = page.getByLabel("Message", { exact: true });
   await expect(composer).toBeEnabled();
   await composer.fill(input);
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  if (options.expectStreamingState) {
+  if (expected.expectStreamingState) {
     // The surface shows the in-progress state while the Turn is being generated;
     // the reply itself arrives over the SSE Event tail (ADR-0020).
     await expect(page.getByText("Working", { exact: true })).toBeVisible();
@@ -67,7 +92,11 @@ async function sendConversationTurn(
       "You can keep typing — sending resumes when this reply finishes…",
     );
   }
-  await expect(page.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(repliesAfter);
+  await expect(agentReplies(page)).toHaveCount(expected.repliesOnScreen, { timeout: 60_000 });
+  await expect(agentReplies(page).last()).toContainText(recordedReplySnippet(expected.replyIndex), {
+    timeout: 60_000,
+  });
+  await expect(page.getByText("Working", { exact: true })).toHaveCount(0, { timeout: 60_000 });
 }
 
 test("pilot acceptance: admin preview and Ready replay, employee Conversation and Session report", async ({ browser }) => {
@@ -103,7 +132,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD);
       await expect(admin).toHaveURL(/\/admin\/dashboard/);
 
-      // The page is called what the navigation calls it; the method subtitle is gone.
+      // The page is called what the navigation calls it (#117): the Dashboard is a
+      // Ledger of Function totals, not a dimensions explainer.
       await expect(admin.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
       await expect(admin.getByText("Programme measurement")).toHaveCount(0);
       // The signed-in chrome is navigation and identity only: the synthetic-data
@@ -115,17 +145,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "People" })).toBeVisible();
+      await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
       // #122: three dimensions only — the retired time dimensions never render.
       await expect(admin.getByText("Time Spent", { exact: true })).toHaveCount(0);
       await expect(admin.getByText("Execution Time", { exact: true })).toHaveCount(0);
-      await expect(
-        admin.getByText("Token Efficiency", { exact: true }).filter({ visible: true }).first(),
-      ).toBeVisible();
-      await expect(admin.getByRole("navigation", { name: "Function scope" })).toBeVisible();
-      await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
-      // #120: the pilot hides the operator Settings pages; no Settings trigger
-      // and the three routes return not-found (the per-Question workbench stays).
+      // #120: the pilot hides the operator Settings pages; no Settings trigger.
       await expect(admin.getByRole("button", { name: "Settings" })).toHaveCount(0);
+      // #168/#170: the pilot bank is exactly three Questions, one per Type, and
+      // every one is Ready — the dashboard totals prove the seeded profile.
+      await expect(admin.getByText("Every active Question is ready to take.")).toBeVisible();
+      await expect(admin.getByRole("row", { name: /All functions/ }).getByText("3 of 3")).toBeVisible();
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
       // One Preview disclosure, in the session header — never repeated per plate.
@@ -180,11 +209,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(chatSessionDetails.getByText("Provenance")).toHaveCount(0);
       await admin.keyboard.press("Escape");
       // The Preview Run starts a real Session and runs the real Standard harness.
-      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[0], 1);
-      // Agent output renders through the sanitising markdown pipeline.
-      await expect(admin.getByRole("heading", { name: FIXTURE_REPLY_MARKER })).toBeVisible();
-      await expect(admin.getByRole("cell", { name: "Register the contract" })).toBeVisible();
-      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[1], 2);
+      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[0], { replyIndex: 0, repliesOnScreen: 1 });
+      // Agent output renders through the sanitising markdown pipeline: the recorded
+      // first reply is a GFM table of the feedback themes.
+      await expect(admin.getByRole("table").first()).toBeVisible();
+      await expect(admin.getByRole("cell", { name: "Stability / crashes" })).toBeVisible();
+      await sendConversationTurn(admin, ADMIN_PREVIEW_TURNS[1], { replyIndex: 1, repliesOnScreen: 2 });
 
       // #143: the Preview Run uses the same confirm-and-submit flow as the
       // employee. The confirmation names what will be assessed; confirming closes
@@ -192,7 +222,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("button", { name: "Submit conversation" }).click();
       const previewDialog = admin.getByRole("dialog", { name: "Submit conversation" });
       await expect(previewDialog).toBeVisible();
-      await expect(previewDialog.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(previewDialog.getByText(recordedReplySnippet(1)).first()).toBeVisible();
       await expect(previewDialog.getByText("No files were generated on the active path.")).toBeVisible();
       await expect(
         previewDialog.getByText(/The last reply and every Turn on the active path will be assessed/),
@@ -381,6 +411,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // for the derivation to flip back to Ready for the *new* config hash. That
       // only happens after the trigger POST resolves and the worker settles; waiting
       // on the old text would reload the page and abort the in-flight trigger.
+      // Fixture mode replays the committed Reference Conversation verdicts for the
+      // judge (the offline image has no Python judge and no provider key, #170).
       const validationSection = admin.locator("#validation");
       await expect(validationSection.getByText("Ready", { exact: true }).first()).toBeVisible({
         timeout: 120_000,
@@ -448,321 +480,32 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(replayTrigger).toBeFocused();
     });
 
-    await test.step("an admin creates and configures a Question with no developer directory", async () => {
-      // The log ends at the log: the "Reading the log" education panel and the
-      // ready-row machinery checklist are gone, while its controls remain.
-      await admin.goto("/admin/questions");
-      await expect(admin.getByRole("heading", { name: "Question log", level: 1 })).toBeVisible();
-      await expect(admin.getByRole("navigation", { name: "Question log filters" })).toBeVisible();
-      await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "Reading the log" })).toHaveCount(0);
-      await expect(admin.getByText(/Validation stored/)).toHaveCount(0);
-      await admin.goto("/admin/questions/new");
-      // #138: the New Question form shares the renamed worked-example label.
-      await expect(admin.getByLabel("Expected output")).toBeVisible();
-      await expect(admin.getByText(/Desired answer — worked example/)).toHaveCount(0);
-      await admin.locator("#new-title").fill(CREATED_QUESTION.title);
-      await admin.locator("#new-function").selectOption({ label: "Sales" });
-      await admin.locator("#new-type").selectOption("conversation");
-      // #138: the New Question form's Capabilities and Attempt policy carry no
-      // section-head status stamps either.
-      await expect(admin.getByText(/^branching (on|off)$/)).toHaveCount(0);
-      await expect(admin.getByText(/max · /)).toHaveCount(0);
-      await admin.locator("#new-statement").fill(CREATED_QUESTION.statement);
-      await admin.getByRole("button", { name: "Create question" }).click();
-      await expect(admin).toHaveURL(new RegExp(`/admin/questions/${CREATED_QUESTION.key}/config$`));
-      // The Question has no questions/<key>/ directory: its whole instrument is
-      // configured here — Materials, the harness system prompt and the Reference
-      // Conversation — then executed as a validation replay.
-      // Every section opens with exactly one one-line head (spec #63 wave 2c,
-      // #107): the retired group-label-plus-rule band no longer duplicates the
-      // panel's own title or adds a second rule, and the Scoring tab uses the same
-      // head. Each assertion therefore finds the real section title exactly once.
-      const workbenchPanel = admin.locator('[role="tabpanel"]');
-      const retiredGroupHeads = ["Authoring", "Harness", "Validation content"];
-      const tabHeadings: Record<string, string[]> = {
-        Question: ["Question design"],
-        Scoring: ["Scoring weights", "Rubric fields"],
-        Agent: ["Agent configuration", "Limits"],
-        Validation: ["Reference Conversation"],
-      };
-      for (const [tab, headings] of Object.entries(tabHeadings)) {
-        await admin.getByRole("tab", { name: tab }).click();
-        for (const retired of retiredGroupHeads) {
-          await expect(workbenchPanel.getByText(retired, { exact: true })).toHaveCount(0);
-        }
-        for (const heading of headings) {
-          await expect(workbenchPanel.getByRole("heading", { name: heading, exact: true })).toHaveCount(1);
-        }
-      }
-      // #138: the Agent tab has one always-visible Limits section — Session token
-      // limit first, then the character and file caps — with no hide/edit
-      // disclosure, no separate Session limits section and no stale "Tool steps
-      // (reserved)" row.
-      await admin.getByRole("tab", { name: "Agent" }).click();
-      // #158: sampling values are engine-stored, not authored here any more.
-      await expect(admin.getByText("Advanced sampling")).toHaveCount(0);
-      await expect(admin.locator("#agent-top-p")).toHaveCount(0);
-      await expect(admin.locator("#agent-reasoning")).toHaveCount(0);
-      // #159: an identifier chip previews, on hover and on keyboard focus, the
-      // exact content it would insert — and clicking still inserts it.
-      const systemPrompt = admin.locator("#agent-system-prompt");
-      const contextChip = admin.getByRole("button", { name: "{{questionContext}}", exact: true });
-      await contextChip.hover();
-      const chipPreview = admin.getByRole("group", { name: "Preview of {{questionContext}}" });
-      await expect(chipPreview).toBeVisible();
-      // It previews the actual inserted content, not just the identifier name.
-      await expect(chipPreview).toContainText("Use the account notes the agent receives");
-      const previewBody = chipPreview.getByLabel("Content inserted by {{questionContext}}");
-      await expect(previewBody).toHaveCSS("overflow-y", "auto");
-      await admin.keyboard.press("Escape");
-      await expect(chipPreview).toBeHidden();
-      // A keyboard reader can move focus into the scrollable body and back out.
-      await contextChip.focus();
-      await expect(chipPreview).toBeVisible();
-      await previewBody.focus();
-      await expect(previewBody).toBeFocused();
-      await admin.keyboard.press("Escape");
-      await expect(chipPreview).toBeHidden();
-      await expect(contextChip).toBeFocused();
-      await contextChip.click();
-      await expect(systemPrompt).toHaveValue(/\{\{questionContext\}\}$/);
-      const limitsSection = admin.locator("#limits");
-      await expect(limitsSection.getByRole("heading", { name: "Limits", exact: true })).toBeVisible();
-      await expect(admin.locator("#session-limits")).toHaveCount(0);
-      await expect(admin.getByText("Tool steps (reserved)")).toHaveCount(0);
-      await expect(admin.getByRole("button", { name: /Hide limits|output chars · edit/ })).toHaveCount(0);
-      // #144: both authored token numbers lead the section, side by side — the
-      // Session token limit (the hard cap) then the Goal token usage (the scoring
-      // target) — each with the one line that keeps a cap and a target apart.
-      const sessionTokenLimit = limitsSection.getByLabel("Session token limit", { exact: true });
-      const goalTokenUsage = limitsSection.getByLabel("Goal token usage", { exact: true });
-      await expect(sessionTokenLimit).toBeVisible();
-      await expect(goalTokenUsage).toBeVisible();
-      await expect(
-        limitsSection.getByText("Caps the whole Session, hidden reasoning included", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        limitsSection.getByText("Token Efficiency is scored against this target; it never blocks the Session", {
-          exact: true,
-        }),
-      ).toBeVisible();
-      expect(
-        await limitsSection
-          .getByRole("spinbutton")
-          .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).id)),
-      ).toEqual([
-        "limit-maxSessionTokens",
-        "limit-goalSessionTokens",
-        "limit-maxOutputChars",
-        "limit-maxTurnInputChars",
-        "limit-maxSubmissionChars",
-        "limit-maxFileBytes",
-        "limit-maxFilesPerSubmission",
-      ]);
-      // A Question with no recorded goal shows the resolved goal — its Session
-      // token limit — rather than a blank field.
-      await expect(sessionTokenLimit).toHaveValue("100000");
-      await expect(goalTokenUsage).toHaveValue("100000");
-
-      // #144: a goal above the Session token limit is refused beside the save
-      // actions, with both numbers, and nothing is sent. Reopening proves the
-      // refused save stored nothing and both values restore.
-      await goalTokenUsage.fill("150000");
-      await admin.getByRole("button", { name: "Save", exact: true }).click();
-      const goalRefusal = admin.getByRole("alert").filter({ hasText: /must not exceed/ });
-      await expect(goalRefusal).toBeVisible();
-      // The reason names both numbers; the group separators follow the browser
-      // locale, so pin the copy rather than one locale's formatting.
-      await expect(goalRefusal).toContainText(
-        /Goal token usage \(150[,.\s]?000\) must not exceed the Session token limit \(100[,.\s]?000\)\./,
-      );
-      await admin.reload();
-      await admin.getByRole("tab", { name: "Agent" }).click();
-      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
-      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("100000");
-
-      // Both numbers restore from the saved configuration when the workbench is
-      // reopened, and Reset to defaults returns the authorable numbers to the
-      // defaults and leaves the Question with no explicit goal at the limit.
-      await limitsSection.getByLabel("Goal token usage", { exact: true }).fill("90000");
-      await admin.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(admin.getByRole("status").filter({ hasText: /Saved/ })).toBeVisible();
-      await admin.reload();
-      await admin.getByRole("tab", { name: "Agent" }).click();
-      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
-      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("90000");
-      await limitsSection.getByRole("button", { name: "Reset to defaults" }).click();
-      await expect(limitsSection.getByLabel("Session token limit", { exact: true })).toHaveValue("100000");
-      await expect(limitsSection.getByLabel("Goal token usage", { exact: true })).toHaveValue("100000");
-      await admin.getByRole("tab", { name: "Question" }).click();
-
-      await admin.getByRole("button", { name: "Add text item" }).click();
-      await admin.getByLabel("Material item 1 text").fill(CREATED_QUESTION.materials);
-      // #127: Disclosure channels read in plain language, and the authored text
-      // opens as the examinee's reading plate from a View text toggle.
-      const materialsSection = admin.locator("#materials");
-      // #138: the Materials heading is simply Materials; its item count stays.
-      await expect(materialsSection.getByText("Materials", { exact: true })).toBeVisible();
-      await expect(materialsSection.getByText(/ordered, disclosed items/)).toHaveCount(0);
-      await expect(materialsSection.getByText(/^\d+ items?$/)).toBeVisible();
-      await expect(materialsSection.getByText("Shown on problem screen", { exact: true })).toBeVisible();
-      await expect(materialsSection.getByText("Downloadable", { exact: true })).toBeVisible();
-      await expect(materialsSection.getByText("Sent to the Agent", { exact: true })).toBeVisible();
-      await expect(materialsSection.getByText("Shown on screen", { exact: true })).toHaveCount(0);
-      await expect(materialsSection.getByText("In Agent context", { exact: true })).toHaveCount(0);
-      await expect(materialsSection.getByRole("button", { name: "View text", exact: true })).toBeVisible();
-      await materialsSection.getByRole("button", { name: "View text", exact: true }).click();
-      await expect(materialsSection.getByRole("button", { name: "Hide text", exact: true })).toBeVisible();
-      await expect(
-        materialsSection.locator('[data-material-preview="text"]', { hasText: CREATED_QUESTION.materials }).first(),
-      ).toBeVisible();
-      await admin.getByRole("tab", { name: "Agent" }).click();
-      await admin.locator("#agent-system-prompt").fill(CREATED_QUESTION.systemPrompt);
-      // The acceptance stack has no judge credential, so this created Question is
-      // the documented no-instrument Conversation: the default catalogue is
-      // removed and the certificate is structural-validation-only (a Question with
-      // no rubric fields keeps the unscored path). The seeded instrumented
-      // Conversation exercises the judge-backed certificate in the offline G11
-      // suite instead.
-      await admin.getByRole("tab", { name: "Scoring" }).click();
-      // The Scoring tab opens with one-line heads and a draggable Dimension weight
-      // ruler; its Rubric Field table expands to the full detailed editor, and the
-      // documented default library adds a field with its authored defaults.
-      await expect(admin.getByRole("heading", { name: "Scoring weights" })).toBeVisible();
-      const weightChips = admin.locator(".weight-chip-pct");
-      // Three scoring dimensions: Output, Prompt and Token Efficiency (#122).
-      await expect(weightChips).toHaveCount(3);
-      const beforeWeights = await weightChips.allTextContents();
-      const boundary = admin.getByRole("slider", {
-        name: /Adjust the boundary between Deliverable and Conversation/,
-      });
-      await boundary.focus();
-      await admin.keyboard.press("ArrowRight");
-      await expect(weightChips.first()).not.toHaveText(beforeWeights[0]);
-      const weightTotal = await weightChips.evaluateAll((chips) =>
-        chips.reduce((sum, chip) => sum + Number.parseFloat(chip.textContent ?? "0"), 0),
-      );
-      expect(weightTotal).toBe(100);
-
-      // #139: the rubric groups are read one at a time through the shared section
-      // switcher — Deliverable and Conversation with their field counts, the first
-      // group default. The weights ruler above is unaffected by a switch.
-      const deliverableGroup = admin.getByRole("tab", { name: /^Deliverable \d+$/ });
-      const conversationGroup = admin.getByRole("tab", { name: /^Conversation \d+$/ });
-      await expect(deliverableGroup).toHaveAttribute("aria-selected", "true");
-      await expect(conversationGroup).toHaveAttribute("aria-selected", "false");
-      // Only the active group's fields, empty state and "Add blank field" action render.
-      await expect(admin.getByText("States the required facts and figures")).toBeVisible();
-      await expect(admin.getByText("Clarifies the goal before asking for work")).toHaveCount(0);
-      await expect(admin.getByRole("button", { name: "Add blank deliverable field" })).toBeVisible();
-      await expect(admin.getByRole("button", { name: "Add blank conversation field" })).toHaveCount(0);
-      const weightsAtSwitch = await weightChips.allTextContents();
-      await conversationGroup.click();
-      await expect(conversationGroup).toHaveAttribute("aria-selected", "true");
+    await test.step("a seeded scored demo Attempt renders the scored Session report", async () => {
+      // #169 seeds five scored demo Attempts for the pilot Conversation through the
+      // normal engine path from committed protocol-v3 verdicts. The register is
+      // newest-first and the live employee Attempt does not exist yet, so the last
+      // Employee row whose Outcome is a score is deterministically a seeded one:
+      // the offline fixture stack never scores the live Attempt (no judge).
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
+      const employeeAttempts = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
+      const seededScoredRow = employeeAttempts.filter({ hasText: "100" }).last();
+      await expect(seededScoredRow).toBeVisible();
+      await seededScoredRow.getByRole("link", { name: "Report" }).click();
+      await expect(admin).toHaveURL(/\/sessions\/\d+$/);
+      // The scored Conversation surfaces: the certificate's Weighted Total, the
+      // three-dimension roll-up and the per-field evidence are stored truth.
+      await expect(admin.getByRole("heading", { name: "Measurement certificate" })).toBeVisible();
+      await expect(admin.getByText("Weighted total")).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
+      await expect(admin.getByText("Token Efficiency", { exact: true })).toBeVisible();
+      const scoringTab = admin.getByRole("tab", { name: "Scoring" });
+      await expect(scoringTab).toBeVisible();
+      await scoringTab.click();
+      await expect(admin.getByRole("heading", { name: "Deliverable fields" })).toBeVisible();
       await expect(admin.getByText("Clarifies the goal before asking for work")).toBeVisible();
-      await expect(admin.getByText("States the required facts and figures")).toHaveCount(0);
-      await expect(admin.getByRole("button", { name: "Add blank conversation field" })).toBeVisible();
-      await expect(admin.getByRole("button", { name: "Add blank deliverable field" })).toHaveCount(0);
-      // The bounded weight ruler is untouched by the section switch.
-      await expect(weightChips).toHaveText(weightsAtSwitch);
-      await deliverableGroup.click();
-      await expect(deliverableGroup).toHaveAttribute("aria-selected", "true");
-
-      await admin.locator(".rubric-field-toggle").first().click();
-      const detailedLabel = admin.locator('.rubric-editor-row input[aria-label$="label"]');
-      await expect(detailedLabel).toBeVisible();
-      await detailedLabel.fill("Clarifies the goal before asking for work");
-      // #139: an unsaved field edit survives switching groups and coming back.
-      await conversationGroup.click();
-      await expect(detailedLabel).toHaveCount(0);
-      await deliverableGroup.click();
-      await expect(admin.locator('.rubric-editor-row input[aria-label$="label"]')).toHaveValue(
-        "Clarifies the goal before asking for work",
-      );
-      // #164: the retired Applies-to declaration is gone from both the summary
-      // columns and the expanded editor; every configured field is required.
-      await expect(admin.getByRole("columnheader", { name: "Applies to" })).toHaveCount(0);
-      await expect(admin.getByLabel(/applies to$/i)).toHaveCount(0);
-      await expect(admin.getByText("Every task", { exact: true })).toHaveCount(0);
-      await expect(admin.getByText("When the task calls for it", { exact: true })).toHaveCount(0);
-      await admin.locator(".rubric-field-toggle").first().click();
-
-      await admin.getByRole("button", { name: /Browse defaults/ }).click();
-      const libraryDialog = admin.getByRole("dialog", { name: "Default scoring options" });
-      await expect(libraryDialog).toBeVisible();
-      // #138: each row is a field name and its instruction — the dimension and
-      // source-reference chips and the "In scoring" label are gone, and the footer
-      // counts what is selected and what is not added.
-      await expect(libraryDialog.getByText("In scoring", { exact: true })).toHaveCount(0);
-      await expect(libraryDialog.getByText(/not in scoring/)).toHaveCount(0);
-      await expect(libraryDialog.getByText(/not added/)).toBeVisible();
-      // An already-added field shows a checked, disabled checkbox; a field that can
-      // be added keeps the normal, enabled checkbox.
-      const includedBox = libraryDialog.getByRole("checkbox", { checked: true, disabled: true }).first();
-      await expect(includedBox).toBeChecked();
-      await admin.getByLabel("Filter default scoring options").fill("example");
-      const addableBox = libraryDialog.getByRole("checkbox", { disabled: false }).first();
-      await expect(addableBox).not.toBeChecked();
-      await addableBox.click();
-      await admin.getByRole("button", { name: /^Add 1 field/ }).click();
-      await expect(admin.getByRole("dialog", { name: "Default scoring options" })).toHaveCount(0);
-
-      // #139: each rubric section is read — and emptied — on its own; the tabs
-      // carry their field counts, and the flat-table view toggle stays gone.
-      await expect(admin.getByRole("group", { name: "Rubric field view" })).toHaveCount(0);
-      for (const group of [deliverableGroup, conversationGroup]) {
-        await group.click();
-        const removeField = admin.getByRole("button", { name: "Remove" });
-        while ((await removeField.count()) > 0) await removeField.first().click();
-        await expect(admin.getByRole("button", { name: "Remove" })).toHaveCount(0);
-      }
-      // The counts update live as the groups empty.
-      await expect(admin.getByRole("tab", { name: "Deliverable 0" })).toBeVisible();
-      await expect(admin.getByRole("tab", { name: "Conversation 0" })).toBeVisible();
-      await admin.getByRole("tab", { name: "Validation" }).click();
-      // #130: the Reference Conversation is fully expanded — no collapse control and
-      // no turn-count stamp — and Turns can be added, reordered and removed while
-      // the typed text and labels travel with the Turn.
-      const referenceConversation = admin.locator("#reference-conversation");
-      await expect(referenceConversation.getByText(/^\d+ Turns?$/)).toHaveCount(0);
-      await admin.getByRole("button", { name: "Add Turn" }).click();
-      await admin.locator("#turn-input-0").fill(CREATED_QUESTION.referenceTurnInput);
-      await admin.locator("#turn-label-0").fill("Opening");
-      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 up" })).toBeDisabled();
-      await admin.getByRole("button", { name: "Add Turn" }).click();
-      await admin.locator("#turn-input-1").fill("A draft Turn to reorder.");
-      await admin.locator("#turn-label-1").fill("Draft");
-      await expect(referenceConversation.getByRole("button", { name: "Move Turn 2 down" })).toBeDisabled();
-      await referenceConversation.getByRole("button", { name: "Move Turn 2 up" }).click();
-      await expect(admin.locator("#turn-input-0")).toHaveValue("A draft Turn to reorder.");
-      await expect(admin.locator("#turn-label-0")).toHaveValue("Draft");
-      await expect(admin.locator("#turn-input-1")).toHaveValue(CREATED_QUESTION.referenceTurnInput);
-      // Move it back to the end and remove it, so the saved replay matches the
-      // committed acceptance fixtures.
-      await referenceConversation.getByRole("button", { name: "Move Turn 1 down" }).click();
-      await expect(admin.locator("#turn-input-0")).toHaveValue(CREATED_QUESTION.referenceTurnInput);
-      await expect(admin.locator("#turn-input-1")).toHaveValue("A draft Turn to reorder.");
-      await referenceConversation.getByRole("button", { name: "Remove" }).nth(1).click();
-      await expect(admin.locator("#turn-input-1")).toHaveCount(0);
-      // A single Turn is both first and last, so both move actions are disabled.
-      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 up" })).toBeDisabled();
-      await expect(referenceConversation.getByRole("button", { name: "Move Turn 1 down" })).toBeDisabled();
-      // #145: no declared Submission field on the Validation surface.
-      await expect(admin.locator("#reference-submission")).toHaveCount(0);
-      await admin.getByRole("button", { name: "Save & validate" }).first().click();
-      const createdValidation = admin.locator("#validation");
-      await expect(createdValidation.getByText("Ready", { exact: true }).first()).toBeVisible({
-        timeout: 120_000,
-      });
-    });
-
-    await test.step("the employee takes the admin-created Question", async () => {
-      await employee.goto("/employee");
-      const createdRow = employee.getByRole("row", { name: CREATED_QUESTION.title }).first();
-      await expect(createdRow).toBeVisible();
-      await createdRow.getByRole("link", { name: "Start" }).click();
-      await expect(employee).toHaveURL(new RegExp(`/employee/questions/${CREATED_QUESTION.key}$`));
+      // A scored Attempt must not read as unscored or failed.
+      await expect(admin.getByText("Assessment failed")).toHaveCount(0);
+      await expect(admin.getByText(/This Conversation has no Assessment/)).toHaveCount(0);
     });
 
     await test.step("employee starts the Conversation and branches with streamed replies", async () => {
@@ -775,8 +518,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
       holdNextTurn = true;
-      await sendConversationTurn(employee, EMPLOYEE_TURNS.first, 1, { expectStreamingState: true });
-      await sendConversationTurn(employee, EMPLOYEE_TURNS.second, 2);
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.first, {
+        replyIndex: 0,
+        repliesOnScreen: 1,
+        expectStreamingState: true,
+      });
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.second, { replyIndex: 1, repliesOnScreen: 2 });
 
       // Edit the first Turn: a retained sibling is created and the active path
       // moves to the new branch. The edit affordance is an icon button on the
@@ -790,11 +537,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await employee.getByRole("button", { name: "Resend", exact: true }).click();
       await expect(employee.getByText("Active path.", { exact: true })).toBeVisible();
       await expect(employee.getByText(/displaced Turn/)).toBeVisible();
-      await expect(employee.getByText(FIXTURE_REPLY_MARKER)).toHaveCount(1);
       await expect(employee.getByText(EMPLOYEE_TURNS.editedFirst).first()).toBeVisible();
+      // The edited root replays the recorded reply for that Turn; the displaced
+      // branch is not rendered, so exactly one reply is on screen.
+      await expect(agentReplies(employee)).toHaveCount(1, { timeout: 60_000 });
+      await expect(agentReplies(employee).last()).toContainText(recordedReplySnippet(2), {
+        timeout: 60_000,
+      });
 
       // Continue from the edited path; only the active path is assessed.
-      await sendConversationTurn(employee, EMPLOYEE_TURNS.third, 2);
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.third, { replyIndex: 3, repliesOnScreen: 2 });
+      await sendConversationTurn(employee, EMPLOYEE_TURNS.fourth, { replyIndex: 4, repliesOnScreen: 3 });
     });
 
     await test.step("employee confirms and submits the conversation", async () => {
@@ -807,7 +560,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(submitDialog).toBeVisible();
       // The dialog shows the final Active-Path reply, the generated files that
       // will be attached (none for this Question) and what will be assessed.
-      await expect(submitDialog.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(submitDialog.getByText(recordedReplySnippet(4)).first()).toBeVisible();
       await expect(submitDialog.getByText("No files were generated on the active path.")).toBeVisible();
       await expect(
         submitDialog.getByText(/The last reply and every Turn on the active path will be assessed/),
@@ -824,35 +577,53 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // stored record, and the composer closes.
       await expect(employee.getByText("Session finished")).toBeVisible();
       await expect(employee.getByText("Finished", { exact: true })).toBeVisible();
-      await expect(employee.getByText("This Session is closed.")).toBeVisible();
       const submittedCard = employee.getByRole("region", { name: "Conversation submitted" });
       await expect(submittedCard).toBeVisible();
       await expect(submittedCard.getByText(/the final reply and the Active-Path Turns/i)).toBeVisible();
+      await expect(submittedCard.getByText(recordedReplySnippet(4)).first()).toBeVisible();
       await expect(submitDialog).toHaveCount(0);
       // The planned 55-second SSE rotation is never reported as a dropped
       // connection: no reconnect banner may appear during the journey.
       await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
     });
 
-    await test.step("the Attempt is stored unscored and shown as Not assessed", async () => {
-      await employee.goto("/employee");
+    await test.step("the Attempt is stored and its Session report carries the evidence", async () => {
+      // The offline fixture stack has no judge — the image has no Python and no
+      // provider key — so the live instrumented Attempt settles deterministically as
+      // Assessment failed. That is the honest offline state: the Attempt is
+      // evidence-only, and seeded scored Attempts (#169) supply the scored demo
+      // surfaces. Wait for the settled state (the Attempt is created `scoring`).
+      // Scope to the attempts table: the Ready Questions table still lists the
+      // Question (at its attempt limit), so an unscoped row lookup would match it.
+      const attemptsSection = employee.locator("#history");
+      const attemptRow = attemptsSection.getByRole("row").filter({ hasText: CONVERSATION_TITLE }).first();
+      await expect
+        .poll(
+          async () => {
+            await employee.goto("/employee");
+            return attemptRow.getByText("Assessment failed").count();
+          },
+          { timeout: 150_000, intervals: [2_000, 5_000] },
+        )
+        .toBeGreaterThan(0);
       await expect(employee.getByRole("heading", { name: "Your Attempts" })).toBeVisible();
-      await expect(employee.getByText("Not assessed").first()).toBeVisible();
-      await employee.getByRole("link", { name: "Report" }).first().click();
+      await attemptRow.getByRole("link", { name: "Report" }).click();
       await expect(employee).toHaveURL(/\/sessions\/\d+$/);
       employeeSessionId = employee.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
       expect(employeeSessionId).toBeTruthy();
-      // The record opens on Overview and offers one section at a time. An
-      // unscored Conversation has no Scoring section, only its evidence.
+      // The record opens on Overview and offers one section at a time. A failed
+      // assessment has no Scoring section, only its evidence.
+      await expect(employee.getByText("Assessment failed").first()).toBeVisible();
       await expect(employee.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
       await expect(employee.getByRole("tab", { name: "Scoring" })).toHaveCount(0);
+      await expect(employee.getByText("Weighted total")).toHaveCount(0);
       await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
       await employee.getByRole("tab", { name: "Deliverable" }).click();
       await expect(employee).toHaveURL(/#deliverable$/);
       // #143: the Deliverable section shows the confirmed final response and the
       // files the Agent generated on the Active Path; there is no typed Submission.
       await expect(employee.getByText("Confirmed final response")).toBeVisible();
-      await expect(employee.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(employee.getByText(recordedReplySnippet(4)).first()).toBeVisible();
       await expect(employee.getByText("No files were generated on the Active Path.")).toBeVisible();
     });
 
@@ -866,9 +637,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("columnheader", { name: "Attempt", exact: true })).toHaveCount(0);
       await expect(admin.getByText(/Session #\d+/)).toHaveCount(0);
       await expect(admin.getByText(/An instrumented Conversation Attempt is scored/)).toHaveCount(0);
-      const attemptRow = admin
-        .getByRole("row", { name: new RegExp(EMPLOYEE_NAME) })
-        .first();
+      const attemptRow = admin.getByRole("row", { name: new RegExp(EMPLOYEE_NAME) }).first();
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Report" }).click();
       await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
@@ -892,7 +661,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText("The Submission stored at finish")).toHaveCount(0);
       // #161: Session details holds only the operational facts — the page header
-      // owns Session state and the Preview disclosure.
+      // owns Session state.
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
       await expect(admin.getByText("Provider model", { exact: true })).toBeVisible();
@@ -910,56 +679,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText(/Session #\d+/)).toHaveCount(0);
       await admin.getByRole("tab", { name: "Deliverable" }).click();
       await expect(admin.getByText("Confirmed final response")).toBeVisible();
-      await expect(admin.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
+      await expect(admin.getByText(recordedReplySnippet(4)).first()).toBeVisible();
       await expect(admin.getByText("No files were generated on the Active Path.")).toBeVisible();
-    });
-
-    await test.step("the retired Evidence addresses redirect and keep their deep links", async () => {
-      // #148/#149: the old addresses permanently redirect to the Session report and
-      // the Session register, and a namespaced section hash written before the rename
-      // still opens the section it named.
-      await admin.goto(`/evidence/${employeeSessionId}`);
-      await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
-      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
-      await expect(admin).toHaveURL(new RegExp(`/admin/questions/${CONVERSATION_KEY}/sessions$`));
+      // #148/#149: a section hash written before the rename still opens the section
+      // it named (the retired /evidence pages themselves were removed).
       await admin.goto(`/sessions/${employeeSessionId}#evidence-transcript`);
       await expect(admin.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
-    });
-
-    await test.step("a seeded Attempt reads its guardrail warning inline in the Transcript", async () => {
-      // #141: the seeded pre-instrument Attempts carry a recorded duplicate-Submission
-      // advisory warning. The oldest row is a seeded Attempt; the warning reads inline
-      // in the Transcript where the record put it, not in a separate Checks table, and
-      // its human-readable rule copy replaces the raw rule token.
-      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
-      const attemptRows = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
-      await attemptRows.last().getByRole("link", { name: "Report" }).click();
-      await expect(admin).toHaveURL(/\/sessions\/\d+$/);
-      await expect(admin.getByRole("tab", { name: "Checks" })).toHaveCount(0);
-      await expect(admin.getByRole("tab", { name: "Refused attempts" })).toHaveCount(0);
-      await admin.getByRole("tab", { name: "Transcript" }).click();
-      await expect(admin.getByText("Warned", { exact: true }).first()).toBeVisible();
-      await expect(admin.getByText("Duplicate submission", { exact: true }).first()).toBeVisible();
-      await expect(admin.getByText("Allowed", { exact: true })).toHaveCount(0);
-    });
-
-    await test.step("an admin reads file and image Material text from the workbench", async () => {
-      // The depot Question is seeded with document files and a whiteboard photo.
-      await admin.goto("/admin/questions/operations-depot-maintenance-schedule/config");
-      const materials = admin.locator("#materials");
-      // A file Material previews its stored extracted text on demand.
-      const previewText = materials.getByRole("button", { name: "Preview text", exact: true }).first();
-      await expect(previewText).toBeVisible();
-      await previewText.click();
-      await expect(materials.getByRole("button", { name: "Hide preview", exact: true }).first()).toBeVisible();
-      await expect(materials.locator('[data-material-preview="extracted"]').first()).toBeVisible();
-      // An image Material says it has no text rather than showing an empty preview.
-      await expect(materials.getByText("This image has no text to preview.")).toBeVisible();
-      // A seeded text Material reads as the examinee's plate too.
-      const viewText = materials.getByRole("button", { name: "View text", exact: true }).first();
-      await expect(viewText).toBeVisible();
-      await viewText.click();
-      await expect(materials.getByRole("button", { name: "Hide text", exact: true }).first()).toBeVisible();
     });
   } finally {
     await employeeContext.close();

@@ -34,13 +34,14 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { startSession } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
-import type { JudgeWorkerRequest, JudgeWorkerRun } from "../src/lib/judge";
+import type { ConversationJudgeRequest, JudgeWorkerRequest, JudgeWorkerRun } from "../src/lib/judge";
 import { createLogger } from "../src/lib/logging";
 import type { Provider, ProviderEvent } from "../src/lib/provider";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { createQueueClient } from "../src/lib/queue";
 import {
   VALIDATION_JOB,
+  fixtureModeConversationJudgeRunner,
   sendValidationJob,
   registerValidationHandler,
   ensureValidationQueue,
@@ -301,9 +302,70 @@ function testTokenGoalRollup(): void {
   );
 }
 
+/** The retained pilot Conversation, which ships a committed Reference Conversation verdict fixture. */
+const PILOT_CONVERSATION_KEY = "operations-fix-prioritisation-evidence";
+
+/**
+ * Fixture mode replays the committed Reference Conversation verdicts for the
+ * Validation judge (#170). The offline acceptance stack has no Python judge and no
+ * provider key, so an instrumented Conversation's certificate could never be
+ * restored otherwise. A Question without a committed fixture must not invent one.
+ */
+async function testFixtureModeConversationJudgeReplay(): Promise<void> {
+  console.log("Fixture mode replays the committed Conversation judge verdicts (#170)");
+  const previousMode = process.env.PFE_PROVIDER_MODE;
+  const setMode = (mode: string | undefined): void => {
+    if (mode === undefined) delete process.env.PFE_PROVIDER_MODE;
+    else process.env.PFE_PROVIDER_MODE = mode;
+  };
+  try {
+    setMode(undefined);
+    assert(
+      fixtureModeConversationJudgeRunner(PILOT_CONVERSATION_KEY, "conversation", {}) === undefined,
+      "live mode keeps the default (Python) Conversation judge",
+    );
+    setMode("fixture");
+    const injected = fixtureModeConversationJudgeRunner(PILOT_CONVERSATION_KEY, "conversation", {});
+    assert(
+      injected !== undefined,
+      "fixture mode injects the recorded judge for the pilot Conversation",
+    );
+    const run = await injected!({} as ConversationJudgeRequest);
+    equal(run.response.protocolVersion, 3, "the recorded judge response is a protocol v3 verdict set");
+    equal(run.response.ok, true, "the recorded judge response is a successful verdict");
+    assert(
+      Object.keys(run.response.fields ?? {}).length > 0,
+      "the recorded judge response carries per-field verdicts",
+    );
+    assert(
+      fixtureModeConversationJudgeRunner("no-such-question", "conversation", {}) === undefined,
+      "a Conversation with no committed verdict fixture is never invented",
+    );
+    assert(
+      fixtureModeConversationJudgeRunner(PILOT_CONVERSATION_KEY, "open_ended", {}) === undefined,
+      "a non-Conversation Question keeps the Open-Ended judge path",
+    );
+    const injectedSeam = async () => ({
+      response: { protocolVersion: 3 as const, ok: false as const, error: "injected" },
+      warnings: [],
+      wallMs: 1,
+      stderr: "",
+    });
+    assert(
+      fixtureModeConversationJudgeRunner(PILOT_CONVERSATION_KEY, "conversation", {
+        conversationJudgeRunner: injectedSeam,
+      }) === injectedSeam,
+      "an injected judge seam always wins over the recorded fixture replay",
+    );
+  } finally {
+    setMode(previousMode);
+  }
+}
+
 async function main(): Promise<void> {
   console.log("Queued Validation test");
   testTokenGoalRollup();
+  await testFixtureModeConversationJudgeReplay();
   const { databaseName } = await resetTestDatabase();
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);

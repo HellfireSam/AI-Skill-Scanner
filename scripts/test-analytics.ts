@@ -5,9 +5,10 @@
  *
  * - the dashboard groups by Function with attempt counts and the derived
  *   per-employee Final Scores for scored Questions;
- * - the four instrumented Conversation Attempts are scored while the eight
- *   pre-instrument Conversation Attempts are counted as awaiting assessment and
- *   never enter score distributions or dimension averages (no backfill);
+ * - the instrumented Conversation Attempts (the four Northwind ones and the
+ *   pilot Conversation's five, #169) are scored while the eight pre-instrument
+ *   Conversation Attempts are counted as awaiting assessment and never enter
+ *   score distributions or dimension averages (no backfill);
  * - Preview Sessions are excluded from every analytic, including per-Question
  *   token usage;
  * - admins see usage (recorded Agent Under Test tokens) and attempt counts per
@@ -33,19 +34,23 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 /**
  * The committed demo seed: 58 scored Phase 3 Attempts, the four instrumented
- * Conversation Attempts scored through the protocol v3 path (#62), and the 20
- * question-bank demo Attempts (4 Questions × 5). The eight pre-instrument
- * Conversation Attempts stay unscored (no backfill).
+ * Northwind Conversation Attempts scored through the protocol v3 path (#62), the
+ * pilot Conversation's five scored Attempts (#169), and the 20 question-bank demo
+ * Attempts (4 Questions × 5). The eight pre-instrument Conversation Attempts
+ * stay unscored (no backfill).
  */
-const SEEDED_SCORED_ATTEMPTS = 102;
+const SEEDED_SCORED_ATTEMPTS = 107;
 const SEEDED_AWAITING_ATTEMPTS = 8;
 const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
 const SEEDED_CONVERSATION_SCORED = 4;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
 /** Sales scores 20 Open-Ended Attempts, the four scored Conversations, the Kestrel and pipeline demo Attempts. */
 const SEEDED_SALES_SCORED_ATTEMPTS = 20 + SEEDED_CONVERSATION_SCORED + 5 + 5;
-/** Operations has the Harbor, forecast-audit and depot-schedule demo Attempts (5 each). */
-const SEEDED_OPERATIONS_SCORED_ATTEMPTS = 15;
+/**
+ * Operations has the Harbor, forecast-audit and depot-schedule demo Attempts
+ * (5 each) plus the pilot Conversation's five scored Attempts (#169).
+ */
+const SEEDED_OPERATIONS_SCORED_ATTEMPTS = 20;
 
 let passed = 0;
 let failed = 0;
@@ -97,13 +102,12 @@ async function main(): Promise<void> {
   console.log("The default pilot profile (#168)");
   // One Question per Type, so the dashboard/Question record must show exactly
   // three Questions: the 20 IT Multiple Choice and 18 Finance Open-Ended demo
-  // Attempts, with no awaiting-assessment rows until #169 seeds the pilot
-  // Conversation Attempts.
+  // Attempts plus the pilot Conversation'''s five scored demo Attempts (#169).
   const pilot = await seedDemoData({ profile: "pilot" });
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
-  equal(pilot.attempts, 38, "the pilot seed produces 38 scored Attempts offline (20 + 18)");
+  equal(pilot.attempts, 43, "the pilot seed produces 43 scored Attempts offline (20 + 18 + 5)");
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  equal(pilotDashboard.kpis.attempts, 38, "the pilot dashboard analyses the 38 scored Attempts");
+  equal(pilotDashboard.kpis.attempts, 43, "the pilot dashboard analyses the 43 scored Attempts");
   equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
   equal(pilotDashboard.functions.length, 4, "the pilot dashboard still groups the four seeded Functions");
   const pilotFunctionAttempts = Object.fromEntries(
@@ -111,26 +115,26 @@ async function main(): Promise<void> {
   );
   equal(
     pilotFunctionAttempts,
-    { sales: 0, finance: 18, it: 20, operations: 0 },
-    "the pilot Attempts group into the IT Multiple Choice and the Finance Open-Ended Functions",
+    { sales: 0, finance: 18, it: 20, operations: 5 },
+    "the pilot Attempts group into the IT Multiple Choice, Finance Open-Ended and Operations Conversation Functions",
   );
   equal(
     pilotDashboard.histogram.reduce((sum, bin) => sum + bin.total, 0),
-    38,
-    "the pilot score histogram contains only the 38 scored Attempts",
+    43,
+    "the pilot score histogram contains only the 43 scored Attempts",
   );
   equal(
     pilotDashboard.questionUsage.map((row) => `${row.questionKey}:${row.attempts}`).sort(),
     [
       "finance-vendor-invoice-audit:18",
       "it-json-incident-extraction:20",
-      "operations-fix-prioritisation-evidence:0",
+      "operations-fix-prioritisation-evidence:5",
     ],
     "the pilot per-Question usage covers exactly the three pilot Questions",
   );
   equal(
     pilotDashboard.finalScores.filter((row) => row.finalScore !== null).length,
-    38,
+    43,
     "the pilot dashboard derives one scored Final Score per scored Attempt",
   );
   equal(
@@ -148,10 +152,22 @@ async function main(): Promise<void> {
     "operations-fix-prioritisation-evidence",
   );
   if (!pilotConversationQuestion) throw new Error("The pilot Conversation Question is missing from the seed.");
+  // #169: the pilot Conversation carries five scored demo Attempts, so the demo's
+  // scored Conversation surfaces have real data. They are engine-produced Sessions
+  // replayed from the committed scored-Attempt fixture, not projection rows.
+  const pilotConversationFinals = pilotDashboard.finalScores.filter(
+    (row) => row.questionKey === pilotConversationQuestion.key,
+  );
+  equal(pilotConversationFinals.length, 5, "the pilot Conversation carries its five scored demo Attempts");
   equal(
-    pilotDashboard.finalScores.filter((row) => row.questionKey === pilotConversationQuestion.key).length,
-    0,
-    "the pilot Conversation Question has no invented Attempts before #169",
+    pilotConversationFinals.filter((row) => row.finalScore !== null).length,
+    5,
+    "every pilot Conversation demo Attempt carries a scored Final Score",
+  );
+  equal(
+    pilotDashboard.questionUsage.find((row) => row.questionKey === pilotConversationQuestion.key)?.scoredAttempts,
+    5,
+    "the pilot Conversation Question reports its five scored Attempts",
   );
 
   console.log("The full-bank profile (#168)");
@@ -195,7 +211,7 @@ async function main(): Promise<void> {
   equal(
     operations?.attempts,
     SEEDED_OPERATIONS_SCORED_ATTEMPTS,
-    "Operations scores its Harbor and forecast-audit demo Attempts",
+    "Operations scores its Harbor, depot-schedule and pilot-Conversation demo Attempts",
   );
   equal(
     dashboard.functions.filter((fn) => fn.awaitingAttempts > 0).map((fn) => fn.slug),

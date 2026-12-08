@@ -40,7 +40,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { checkReadiness } from "../src/lib/readiness";
-import { getSessionEvents, verifyEventChain } from "../src/lib/engine";
+import { getSessionEvents, getSessionReport, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { defaultWeights } from "../src/lib/question-config";
@@ -123,15 +123,19 @@ async function main(): Promise<void> {
     "the pilot seed stores two Validation certificates (the Open-Ended and Conversation Questions)",
   );
   // One demo Attempt per employee in the Question's Function: 20 IT Multiple
-  // Choice + 18 Finance Open-Ended = 38 scored; the pilot Conversation gets its
-  // scored demo Attempts from #169 (no invented Attempts before then).
-  assert(pilot.attempts === 38, "the pilot seed replays 38 offline Evaluate Attempts (20 + 18 scored)");
+  // Choice + 18 Finance Open-Ended = 38 scored, plus the pilot Conversation's
+  // five scored demo Attempts replayed through the engine from the committed
+  // scored-Attempt fixture (#169) = 43.
+  assert(
+    pilot.attempts === 43,
+    "the pilot seed replays 43 offline Evaluate Attempts (20 + 18 + 5 scored)",
+  );
   const pilotAttempts = await getDb()
     .select()
     .from(attempts)
     .where(eq(attempts.organizationId, pilot.organization.id));
   assert(
-    pilotAttempts.length === 38 && pilotAttempts.every((row) => row.status === "scored"),
+    pilotAttempts.length === 43 && pilotAttempts.every((row) => row.status === "scored"),
     "every pilot demo Attempt is scored and none is awaiting assessment",
   );
   const pilotQuestionsByKey = new Map(pilotQuestions.map((question) => [question.key, question.id]));
@@ -143,12 +147,81 @@ async function main(): Promise<void> {
     pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 18,
     "the Open-Ended pilot Question carries its 18 demo Attempts",
   );
+  // #169: the default (pilot) seed carries scored demo Conversation Attempts, so
+  // the demo's Session report, transcript and judging-evidence surfaces still
+  // have a scored Conversation to show.
+  const pilotConversationId = pilotQuestionsByKey.get("operations-fix-prioritisation-evidence");
+  const pilotConversationAttempts = pilotAttempts.filter((row) => row.questionId === pilotConversationId);
+  assert(
+    pilotConversationAttempts.length === 5,
+    "the pilot Conversation Question carries its five scored demo Attempts",
+  );
+  assert(
+    pilotConversationAttempts.every(
+      (row) =>
+        row.status === "scored" &&
+        row.sessionId !== null &&
+        row.weightedTotal !== null &&
+        row.resultJson !== null &&
+        row.scoredAt !== null,
+    ),
+    "every pilot Conversation demo Attempt is a finished, scored Session with a Weighted Total",
+  );
+  // The default seed's Session report carries the instrument's per-field evidence,
+  // not just a score: the demo's scored Conversation surfaces render from it.
+  const pilotConversationRow = pilotConversationAttempts[0];
+  if (!pilotConversationRow?.sessionId) throw new Error("The pilot Conversation Attempt has no Session.");
+  const pilotConversationReport = await getSessionReport(pilot.organization.id, pilotConversationRow.sessionId);
+  const pilotPromptFields = pilotConversationReport.result?.promptFieldResults ?? [];
+  const pilotOutputFields = pilotConversationReport.result?.fieldResults ?? [];
+  assert(
+    pilotConversationReport.attempt?.status === "scored" &&
+      typeof pilotConversationReport.attempt?.weightedTotal === "number",
+    "the pilot Conversation Session report opens a scored Attempt with a Weighted Total",
+  );
+  assert(
+    pilotPromptFields.length === 9 && pilotOutputFields.length === 5,
+    "the pilot Conversation Session report carries all 14 per-field verdicts",
+  );
+  assert(
+    pilotPromptFields.every((field) => {
+      const quote = field.quote ?? "";
+      const turn = pilotConversationReport.conversation?.turns.find((entry) => entry.turnId === field.turnId);
+      return field.turnId !== undefined && quote.length > 0 && (turn?.examineeInput ?? "").includes(quote);
+    }) &&
+      pilotPromptFields.every((field) => (field.evidence ?? "").length > 0) &&
+      pilotOutputFields.every((field) => (field.evidence ?? "").length > 0),
+    "every pilot Conversation field carries real evidence (prompt fields verbatim on their Turn)",
+  );
+  // The Attempt is a real finished Session the engine wrote: its hash-chained
+  // Event log covers start, the five Turns and the finish, so the score is read
+  // from engine evidence rather than from a projection row written directly.
+  const pilotConversationEvents = await getSessionEvents(
+    pilot.organization.id,
+    pilotConversationRow.sessionId,
+  );
+  assert(
+    pilotConversationEvents.filter((event) => event.kind === "user_prompt").length === 5,
+    "the pilot Conversation Session's Event log records its five Turns",
+  );
+  assert(
+    pilotConversationEvents.some((event) => event.kind === "session_started") &&
+      pilotConversationEvents.some((event) => event.kind === "session_finished") &&
+      verifyEventChain(pilotConversationEvents).ok,
+    "the pilot Conversation Attempt is an engine-produced finished Session with a valid hash chain",
+  );
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  assert(pilotDashboard.kpis.attempts === 38, "the pilot dashboard analyses the 38 scored Attempts");
+  assert(pilotDashboard.kpis.attempts === 43, "the pilot dashboard analyses the 43 scored Attempts");
   assert(pilotDashboard.kpis.awaitingAssessment === 0, "the pilot dashboard has no awaiting-assessment Attempts");
   assert(
     pilotDashboard.questionUsage.length === 3,
     "the pilot dashboard's Question record covers exactly the three pilot Questions",
+  );
+  assert(
+    pilotDashboard.finalScores.filter(
+      (row) => row.questionKey === "operations-fix-prioritisation-evidence" && row.finalScore !== null,
+    ).length === 5,
+    "the pilot dashboard derives a scored Final Score for each pilot Conversation Attempt",
   );
 
   console.log("offline demo seed: the full-bank profile (#168)");
@@ -176,9 +249,10 @@ async function main(): Promise<void> {
     "the Attempt read model carries no retired dimension scores",
   );
   // 58 Phase 3 Attempts + 4 instrumented Northwind + 40 question-bank/file-work
-  // demo Attempts = 102 scored, plus the 8 pre-instrument Conversation Attempts.
-  const expectedAttempts = 110;
-  const expectedScoredAttempts = 102;
+  // demo Attempts + 5 pilot-Conversation Attempts (#169) = 107 scored, plus the 8
+  // pre-instrument Conversation Attempts.
+  const expectedAttempts = 115;
+  const expectedScoredAttempts = 107;
   assert(
     summary.attempts === expectedAttempts,
     `the seed replays ${expectedAttempts} offline Attempts (${expectedScoredAttempts} scored + 8 awaiting assessment)`,
@@ -272,6 +346,41 @@ async function main(): Promise<void> {
       );
     }),
     "every scored Conversation Attempt stores a v3 result with Turn-anchored field evidence",
+  );
+  // #169: the pilot Conversation's demo Attempts are real finished Sessions too,
+  // replayed through the same protocol v3 path from its committed scored-Attempt
+  // fixture — never projection rows written directly.
+  const pilotConversationQuestion = await getQuestionByKey(
+    summary.organization.id,
+    "operations-fix-prioritisation-evidence",
+  );
+  if (!pilotConversationQuestion) throw new Error("The seeded pilot Conversation Question is missing.");
+  const pilotScoredConversations = attemptRows.filter(
+    (row) => row.questionId === pilotConversationQuestion.id && row.status === "scored",
+  );
+  assert(
+    pilotScoredConversations.length === 5,
+    "the full-bank seed seeds the pilot Conversation's five scored Attempts through the engine path",
+  );
+  assert(
+    pilotScoredConversations.every((row) => {
+      const result = JSON.parse(row.resultJson ?? "null") as {
+        type?: string;
+        judge?: { protocolVersion?: number };
+        promptFieldResults?: { turnId?: number; quote?: string }[];
+        fieldResults?: { evidence?: string }[];
+      } | null;
+      return (
+        result?.type === "conversation" &&
+        result.judge?.protocolVersion === 3 &&
+        (result.promptFieldResults ?? []).length === 9 &&
+        (result.fieldResults ?? []).length === 5 &&
+        (result.promptFieldResults ?? []).every(
+          (field) => field.turnId !== undefined && (field.quote ?? "").length > 0,
+        )
+      );
+    }),
+    "each pilot Conversation Attempt stores its 9 prompt and 5 deliverable field verdicts with evidence",
   );
   assert(
     unscoredAttempts.every(

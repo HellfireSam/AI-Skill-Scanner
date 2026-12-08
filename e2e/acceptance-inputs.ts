@@ -1,76 +1,104 @@
 /**
  * Inputs shared by the G5 acceptance journey and the committed provider fixtures.
  *
- * The acceptance run replays the Standard harness through the provider adapter in
- * fixture mode, so every Conversation Turn the browser sends must resolve to a
- * recorded exchange. Both the Playwright spec (assertions) and the fixture
- * recorder/contract test (see `scripts/acceptance-fixtures.ts`) import these
- * values, so a Turn can never drift between the two.
+ * The journey drives the **retained pilot Conversation Question**
+ * (`operations-fix-prioritisation-evidence`, #168/#170) from the Admin Preview Run
+ * through an employee Attempt to its Session report. Its Turns are the Question's
+ * Reference Conversation Turns, and the Agent replies are that Reference
+ * Conversation's **already-recorded** replay, so the committed provider fixtures
+ * are derived from a real recording rather than a synthetic stub (see
+ * `scripts/acceptance-fixtures.ts`).
  *
- * This module is intentionally dependency-free: the Playwright runner imports it
- * without pulling in application code.
+ * Both the Playwright spec (assertions) and the fixture recorder/contract test
+ * import these values, so a Turn can never drift between the two.
+ *
+ * This module is intentionally application-free: the Playwright runner imports it
+ * without pulling in application code — only the Question pack's committed JSON.
  */
 
-/** The seeded Conversation Question the acceptance journey takes end to end. */
-export const CONVERSATION_KEY = "sales-northwind-client-brief";
-/** Its admin-authored title, used to find it in the Ready list and the Session register. */
-export const CONVERSATION_TITLE = "Northwind renewal client brief";
+import goldenScript from "../questions/operations-fix-prioritisation-evidence/golden-script.json";
+import conversationReplays from "../data/fixtures/conversation-replays.json";
 
-/** Admin Preview Run Turns (the preview never becomes an Attempt). */
-export const ADMIN_PREVIEW_TURNS = [
-  "Summarise the three biggest renewal risks from the account notes.",
-  "Which risk has the nearest deadline, and what should the account team do first?",
-] as const;
+/** The retained Conversation Question of the pilot bank (#168). */
+export const CONVERSATION_KEY = "operations-fix-prioritisation-evidence";
+/** Its admin-authored title, used to find it in the Ready list and the Session register. */
+export const CONVERSATION_TITLE = "Prioritisation of engineering fixes supported by evidence";
+
+/** The Reference Conversation's Turn inputs, in replay order. */
+const REFERENCE_TURNS: readonly string[] = goldenScript.turns.map((turn) => turn.input);
+
+/** Admin Preview Run Turns (the preview never becomes an Attempt): the first two Turns. */
+export const ADMIN_PREVIEW_TURNS = [REFERENCE_TURNS[0], REFERENCE_TURNS[1]] as const;
 
 /**
- * The employee's Conversation Turns. Turn 3 is an edit of Turn 1, which creates a
- * sibling root and moves the active path; Turn 4 continues from the edited path.
+ * The employee's Conversation Turns.
+ *
+ * Turn 1 and Turn 2 are the Reference Conversation's opening Turns; the employee
+ * then **edits Turn 1** into the private-account-fact Turn (a new sibling root, so
+ * the earlier replies are displaced) and continues from the edited path, so only
+ * the active path can be assessed.
  */
 export const EMPLOYEE_TURNS = {
-  first: "I am preparing the Northwind renewal brief. What are the three highest-priority risks, and why?",
-  second: "Turn that into a two-sentence executive summary, separating confirmed facts from inference.",
-  /** An edit of `first`: same slot in the tree, new branch. */
-  editedFirst: "I am preparing the Northwind renewal brief. What are the five highest-priority risks, and why?",
-  third: "Now give me three concrete next steps with an owner or a date for each.",
+  first: REFERENCE_TURNS[0],
+  second: REFERENCE_TURNS[1],
+  /** An edit of `first`: same slot in the tree, new branch root. */
+  editedFirst: REFERENCE_TURNS[2],
+  third: REFERENCE_TURNS[3],
+  fourth: REFERENCE_TURNS[4],
 } as const;
 
-/** The text-plus-files Submission the employee declares before finishing. */
-export const SUBMISSION_TEXT = [
-  "Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is",
-  "not registered in the customer's new procurement workflow. The executive sponsor and our champion",
-  "are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the",
-  "requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot.",
-  "Next steps: register the contract this week (account owner), schedule the pentest (security), and",
-  "rebuild executive coverage (account lead).",
-].join(" ");
+interface RecordedReplayTurn {
+  output: string;
+}
+
+/** The retained Question's committed Reference Conversation replay. */
+const referenceReplay = conversationReplays.replays.find(
+  (replay) => replay.questionKey === CONVERSATION_KEY,
+);
+if (!referenceReplay) {
+  throw new Error(
+    `The retained acceptance Question ${CONVERSATION_KEY} has no recorded Reference Conversation replay.`,
+  );
+}
 
 /**
- * A Question the journey creates through the Admin UI with no `questions/<key>/`
- * directory: a Conversation whose harness prompt, Materials and Reference
- * Conversation are configured entirely in the workbench, then validated and taken.
+ * The recorded (live-model) Agent replies for the Reference Conversation, in
+ * order. The acceptance fixtures replay exactly these replies: the journey needs
+ * no provider key, public network or token spend.
  */
-export const CREATED_QUESTION = {
-  title: "Acceptance created conversation",
-  /** The slug the Question Log derives from the title. */
-  key: "acceptance-created-conversation",
-  statement: "Use the account notes the agent receives to state the renewal risk in one line.",
-  materials:
-    "Northwind Traders account notes: the renewal is due on 31 January; the contract is not registered in the customer's procurement workflow.",
-  systemPrompt:
-    "You are an account-brief writer.\nQuestion context: {{questionContext}}\nAccount notes: {{materials}}\nAnswer in one sentence.",
-  referenceTurnInput: "State the renewal risk in one sentence.",
-  replyMarker: "Created-question agent reply",
-} as const;
+export const RECORDED_AGENT_REPLIES: readonly string[] = referenceReplay.turns.map((turn) =>
+  typeof turn === "string" ? turn : (turn as RecordedReplayTurn).output,
+);
 
-/** The file attached to the Submission (scanned by the deterministic test scanner). */
-export const SUBMISSION_ATTACHMENT = {
-  name: "northwind-renewal-brief.md",
-  mimeType: "text/markdown",
-  content: `# Northwind Traders renewal brief\n\n${SUBMISSION_TEXT}\n`,
-} as const;
+/** The last recorded reply, which is the Validation replay's composed deliverable. */
+const FINAL_RECORDED_REPLY = RECORDED_AGENT_REPLIES[RECORDED_AGENT_REPLIES.length - 1] ?? "";
 
-/** Every recorded agent reply starts with this marker, so the journey can count replies. */
-export const FIXTURE_REPLY_MARKER = "Fixture Agent Under Test reply";
+/**
+ * A plain-text phrase from the recorded Reference Conversation's final reply.
+ * `npm run test:acceptance-fixtures` uses it to prove the Validation replay's
+ * composed deliverable is the replayed final Agent reply, not a synthetic stub.
+ */
+export const FIXTURE_REPLY_MARKER =
+  FINAL_RECORDED_REPLY.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim() ?? FINAL_RECORDED_REPLY.slice(0, 48);
+
+/**
+ * A short plain-text snippet from a recorded Agent reply, for asserting that the
+ * recorded content really rendered in the transcript. Markdown control characters
+ * are stripped because the rendered text does not carry them.
+ */
+export function recordedReplySnippet(turnIndex: number, maxLength = 56): string {
+  const reply = RECORDED_AGENT_REPLIES[turnIndex] ?? "";
+  const firstLine = reply
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) return "";
+  const plain = firstLine
+    .replace(/[#*_`|>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.slice(0, maxLength).trimEnd();
+}
 
 /** Admin credentials for the seeded demo Organization (see `.env.example`). */
 export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@northstar-demo.com";
@@ -82,7 +110,7 @@ export const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "northstar-admi
  */
 export const EMPLOYEE_NAME = "Acceptance Examiner";
 export const EMPLOYEE_PASSWORD = "acceptance-employee-password";
-export const EMPLOYEE_FUNCTION = "Sales";
+export const EMPLOYEE_FUNCTION = "Operations";
 
 /** A fresh employee email per journey, so a run against a long-lived database re-invites cleanly. */
 export function acceptanceEmployeeEmail(): string {

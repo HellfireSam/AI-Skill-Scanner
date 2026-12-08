@@ -66,7 +66,6 @@ import {
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import {
-  loadConversationAssessmentFixtures,
   loadConversationReplays,
   loadFixtures,
   loadScoredConversationAttempts,
@@ -89,7 +88,13 @@ import {
   type ConversationJudgeWorkerRun,
 } from "./judge";
 import { conversationJudgeUsageModelId } from "./cost";
-import { createRecordedValidationSeams, recordedAgentRunner, recordedJudgeRun } from "./fixture-replay";
+import {
+  createRecordedValidationSeams,
+  recordedAgentRunner,
+  recordedConversationJudgeRun,
+  recordedJudgeRun,
+} from "./fixture-replay";
+import { createFixtureScreeningClassifier } from "./screening";
 import {
   applyJudgeOutcome,
   beginJudging,
@@ -369,29 +374,6 @@ async function seedValidations(args: {
   return count;
 }
 
-/**
- * The recorded protocol v3 judge for the offline demo's Reference Conversation
- * certificate (ADR-0036, #60): committed verdicts replay instead of a model call,
- * so seeding stays offline and free.
- */
-function recordedConversationJudgeRun(
-  questionKey: string,
-): (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun> {
-  const fixture = loadConversationAssessmentFixtures().find(
-    (entry) => entry.questionKey === questionKey && entry.response !== undefined,
-  );
-  const response = fixture?.response;
-  if (!response) {
-    throw new Error(`No committed Conversation assessment fixture for ${questionKey}.`);
-  }
-  return async () => ({
-    response,
-    warnings: [],
-    wallMs: 1,
-    stderr: "",
-  });
-}
-
 /** The recorded-shape Agent Under Test for an offline Conversation replay. */
 function createRecordedConversationRunner(
   material: DeveloperMaterial,
@@ -467,7 +449,17 @@ async function driveDemoConversationAttempt(
       judgeJobs.push(data);
     },
   };
-  const options = { clock: clock.clock, conversationAgentRunner: runner, judgeDispatcher: dispatcher };
+  // A Question may opt into the Guardrail Policies (the pilot Conversation does).
+  // Recorded examinee Turns are trusted replay material, so the offline demo
+  // screens them with the ADR-0033 fixture classifier (deterministic rules only):
+  // the seed must never resolve the live classifier, and must never spend a
+  // provider call or a token on material it already has.
+  const options = {
+    clock: clock.clock,
+    conversationAgentRunner: runner,
+    judgeDispatcher: dispatcher,
+    screeningClassifier: createFixtureScreeningClassifier(),
+  };
   const session = await startSession(
     organizationId,
     { questionKey, origin: "examinee", employeeId },

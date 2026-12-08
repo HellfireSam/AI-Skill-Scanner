@@ -18,6 +18,9 @@ import type { PgBoss, SendOptions } from "pg-boss";
 import type { Executor } from "../engine/db";
 import { createLogger, type Logger } from "../logging";
 import { failValidation, getQuestionById, markValidationRunning, settleValidation } from "../repository";
+import { hasRecordedConversationJudge, recordedConversationJudgeRun } from "../fixture-replay";
+import { isFixtureProviderMode } from "../provider";
+import type { QuestionType } from "../types";
 import { databaseForTransaction } from "./judge";
 import { evaluateQuestionPipeline, type ValidationOutcome, type ValidationRunOptions } from "../validation";
 
@@ -114,12 +117,43 @@ export async function sendValidationJobInTransaction(
 
 export type ValidationRunner = (data: ValidationJobData) => Promise<ValidationOutcome>;
 
+/**
+ * The Conversation judge seam Validation should use in fixture mode (#170).
+ *
+ * Fixture mode replays the Agent Under Test from committed provider exchanges, but
+ * the protocol-v3 Conversation judge is a model call too: the offline acceptance
+ * image has no Python and no provider key, so an instrumented Conversation's
+ * Validation could never settle and Ready could never be restored. In fixture mode
+ * replay the Question's committed Reference Conversation verdicts instead, exactly
+ * as the offline seed does. An injected seam always wins, and a Question with no
+ * committed verdict fixture keeps the default judge path — a loud failure rather
+ * than an invented judgement.
+ */
+export function fixtureModeConversationJudgeRunner(
+  questionKey: string,
+  questionType: QuestionType,
+  runOptions: ValidationRunOptions,
+): ValidationRunOptions["conversationJudgeRunner"] | undefined {
+  if (runOptions.conversationJudgeRunner) return runOptions.conversationJudgeRunner;
+  if (questionType !== "conversation" || !isFixtureProviderMode()) return undefined;
+  if (!hasRecordedConversationJudge(questionKey)) return undefined;
+  return recordedConversationJudgeRun(questionKey);
+}
+
 /** The default runner: load the Question in its Organization and replay the Reference Answers. */
 export function createDefaultValidationRunner(runOptions: ValidationRunOptions = {}): ValidationRunner {
   return async (data) => {
     const question = await getQuestionById(data.organizationId, data.questionId);
     if (!question) throw new Error(`Question ${data.questionKey} is no longer available for validation.`);
-    return evaluateQuestionPipeline(question, runOptions);
+    const conversationJudgeRunner = fixtureModeConversationJudgeRunner(
+      data.questionKey,
+      question.type,
+      runOptions,
+    );
+    return evaluateQuestionPipeline(
+      question,
+      conversationJudgeRunner ? { ...runOptions, conversationJudgeRunner } : runOptions,
+    );
   };
 }
 

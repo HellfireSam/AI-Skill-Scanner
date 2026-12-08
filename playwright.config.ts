@@ -1,17 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * G5 — the pilot acceptance run.
+ * G5 — the pilot acceptance run (#170).
  *
  * Drives the real Next.js app against the compose stack in fixture mode
  * (`PFE_PROVIDER_MODE=fixture` + committed `data/provider-fixtures/`) so the run
  * needs no provider key, public network or token spend. The stack is expected to
- * be up and seeded before this config runs; `npm run test:e2e` does not start it.
+ * be up and seeded with the **pilot profile** before this config runs; `npm run
+ * test:e2e` does not start it.
  *
  * The acceptance stack:
  *
  *   PFE_PROVIDER_MODE=fixture docker compose -f infra/compose.yml up -d --build
- *   docker compose -f infra/compose.yml --profile demo run --rm seed
+ *   docker compose -f infra/compose.yml --profile demo run --rm seed   # pilot bank
  *   npm run test:e2e
  *
  * See docs/testing.md.

@@ -264,6 +264,64 @@ async function main(): Promise<void> {
     "a seed whose goal resolves to its cap keeps the historic basis wording (parity-preserving)",
   );
 
+  console.log("The pilot Conversation's scored demo Attempts (#169)");
+  // The default (pilot) seed carries scored demo Conversation Attempts for the
+  // retained fix-prioritisation Question, authored offline as a committed
+  // scored-Attempt fixture derived from its recorded Reference Conversation
+  // replay and replayed through the Session Engine. The demo's scored
+  // Conversation surfaces therefore render for a real finished Session, not a
+  // projection row written directly.
+  const pilotConversationQuestion = await getQuestionByKey(
+    organizationId,
+    "operations-fix-prioritisation-evidence",
+  );
+  if (!pilotConversationQuestion) throw new Error("The seeded pilot Conversation Question is missing.");
+  const pilotConversationRows = await listTerminalSessions(organizationId, {
+    questionId: pilotConversationQuestion.id,
+  });
+  equal(
+    pilotConversationRows.length,
+    5,
+    "the pilot Conversation's Session register lists its five scored demo Attempts",
+  );
+  const pilotScoredRows = pilotConversationRows.filter((row) => row.attemptStatus === "scored");
+  equal(pilotScoredRows.length, 5, "every pilot Conversation demo Session opened a scored Attempt report");
+  for (const row of pilotScoredRows) {
+    const report = await getSessionReport(organizationId, row.sessionId);
+    equal(report.questionKey, "operations-fix-prioritisation-evidence", "the report carries the pilot Conversation key");
+    equal(report.attempt?.status, "scored", "the pilot Conversation demo Attempt is scored");
+    assert(
+      typeof report.attempt?.weightedTotal === "number",
+      "the pilot Conversation demo Attempt carries its Weighted Total",
+    );
+    const promptFields = report.result?.promptFieldResults ?? [];
+    const outputFields = report.result?.fieldResults ?? [];
+    equal(promptFields.length, 9, "the pilot Conversation report carries all nine prompt-field verdicts");
+    equal(outputFields.length, 5, "the pilot Conversation report carries all five deliverable-field verdicts");
+    assert(
+      promptFields.every((field) => field.elicited !== undefined && (field.evidence ?? "").length > 0),
+      "every pilot Conversation prompt field records elicitation and evidence",
+    );
+    assert(
+      outputFields.every((field) => (field.evidence ?? "").length > 0),
+      "every pilot Conversation deliverable field carries its evidence note",
+    );
+    assert(
+      promptFields.every((field) => {
+        const quote = field.quote ?? "";
+        const turn = report.conversation?.turns.find((entry) => entry.turnId === field.turnId);
+        return field.turnId !== undefined && quote.length > 0 && (turn?.examineeInput ?? "").includes(quote);
+      }),
+      "every pilot Conversation prompt verdict anchors to a verbatim Active-Path Turn quote",
+    );
+    equal(report.result?.judge?.protocolVersion, 3, "the pilot Conversation verdicts replayed through protocol v3");
+    equal(report.conversation?.turns.length, 5, "the pilot Conversation Session has its five recorded Turns");
+    assert(
+      (report.conversation?.submission?.text.length ?? 0) > 0,
+      "the pilot Conversation Session froze the composed final-reply Submission",
+    );
+  }
+
   console.log("Scored Attempt evidence explains the score");
   const mcRows = await listTerminalSessions(organizationId, { questionId: mcQuestion.id });
   const mcReport = await getSessionReport(organizationId, mcRows[0].sessionId);

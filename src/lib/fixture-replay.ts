@@ -14,8 +14,14 @@
  */
 
 import type { AgentRunner } from "./engine/ports";
+import { loadConversationAssessmentFixtures } from "./fixtures";
 import type { AttemptFixture, ValidationFixture } from "./fixtures";
-import type { JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
+import type {
+  ConversationJudgeRequest,
+  ConversationJudgeWorkerRun,
+  JudgeWorkerRequest,
+  JudgeWorkerRun,
+} from "./judge";
 import type { Provider, ProviderEvent } from "./provider";
 import type { DeveloperMaterial, FieldJudgement, FieldResult, ValidationCaseResult } from "./types";
 import type { ValidationRunOptions } from "./validation";
@@ -161,4 +167,39 @@ export function createRecordedValidationSeams(
   };
 
   return { provider, judgeRunner };
+}
+
+/**
+ * The recorded protocol-v3 judge for a Question's Reference Conversation
+ * certificate (ADR-0036, #60): the committed verdicts replay instead of a model
+ * call, so the offline demo seed stays free and offline — and, in fixture mode,
+ * Validation can restore the Ready certificate without Python or a provider key
+ * (the G5 acceptance stack, #170).
+ *
+ * Throws when the Question has no committed Reference Conversation verdict
+ * fixture, so fixture mode fails loudly rather than inventing a judgement.
+ */
+/** True when the Question has a committed Reference Conversation verdict fixture. */
+export function hasRecordedConversationJudge(questionKey: string): boolean {
+  return loadConversationAssessmentFixtures().some(
+    (entry) => entry.questionKey === questionKey && entry.response !== undefined,
+  );
+}
+
+export function recordedConversationJudgeRun(
+  questionKey: string,
+): (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun> {
+  const fixture = loadConversationAssessmentFixtures().find(
+    (entry) => entry.questionKey === questionKey && entry.response !== undefined,
+  );
+  const response = fixture?.response;
+  if (!response) {
+    throw new Error(`No committed Conversation assessment fixture for ${questionKey}.`);
+  }
+  return async () => ({
+    response,
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
 }
