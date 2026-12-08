@@ -126,10 +126,11 @@ components:
 
 # Prompting Fluency — design record
 
-**Status:** the built world, refreshed for the config design wave (spec #63 Waves 1–2, then the #114/#124
-design direction and the #131 Impeccable pass). This document describes what ships in
-`src/app/globals.css`, `tailwind.config.ts` and `src/components/ui.tsx`; where prose and code disagree, the
-code is normative and this file is the bug.
+**Status:** the built world, refreshed for the 2026 UI-refresh review set (spec #63 Waves 1–2, the
+#114/#124 direction, the #131 Impeccable pass, then tickets #173–#184). This document describes what
+ships in `src/app/globals.css`, `tailwind.config.ts` and `src/components/ui.tsx`; where prose and code
+disagree, the code is normative and this file is the bug. The UI-refresh decisions are recorded in
+ADRs 0047–0051.
 
 ## 1. The world
 
@@ -185,18 +186,30 @@ chart-only signal, and never decoration.
 
 **Type**
 
-- Display: **Charis SIL** (the open Charter relative), 400. `h1` = 44px desktop / 34px mobile, `h2` =
-  28px, conversation session title 21px, markdown `h3` 22px. Serif display is for display only.
-- UI and body: **Arimo** (Arial-metric sans). `h3` 20px/700, body 16px/1.7, small 14px, micro 13px,
-  buttons 16px/700.
-- The shipped size steps are 44 / 34 / 28 / 24 / 22 / 21 / 20 / 16 / 15 / 14 / 13 / 12 / 11.5 px. The
-  11.5–13px steps are the metadata and helper range (never interactive control text), the 10px end is only
-  for non-interactive legal smallprint, and nothing functional goes below 11px. The frontmatter lists the
-  named roles; these are the literal steps the built surfaces use.
-- **No uppercase, no letter-spacing, no text-transform anywhere** in interface copy. Labels are sentence
-  case and bold, not caps.
-- Numbers are tabular wherever they are compared in a column (`num`/`tnum` classes).
-- Mono is used only for code blocks and the examinee's submitted prompt, never for labels or provenance.
+The refreshed surfaces share **one role-based type scale** (#173). Every step is a named role in
+`src/app/globals.css` (`--text-*`) and mirrored in `tailwind.config.ts`; a surface uses the role class
+rather than an ad-hoc size.
+
+| Role | Size / weight | Class |
+| --- | --- | --- |
+| Page title | 40px serif 400 (38px ≤1023px, 34px ≤639px) | `.page-title` |
+| Section title | 20px sans 700 | `.section-title` |
+| Sub-title | 16px 700 | `.sub-title` |
+| Question/entity title and table header | 15px 700 | `.row-title`, `table.data th` |
+| Table row | 14px | `table.data td` |
+| Body | 15px | `.body-copy` |
+| Section sub-line | 14px muted | `.section-sub` |
+| Field label | 13px 700 | `.label` / `.field-label` |
+| Helper | 13px muted | `.hint` / `.helper` |
+| Micro metadata (non-interactive only) | 12px | `.micro` |
+
+Table headers are larger than their rows. The role scale floors at 12px; the only sub-12px exceptions in the
+shipped code are compact metadata styles that predate the scale (the chat token ring's centre percentage, the
+replay log's subline and the flagged-message status). Serif display is for
+display only (page titles and the chat session title); UI and body copy are Arimo. **No uppercase, no
+letter-spacing, no text-transform anywhere** in interface copy. Labels are sentence case and bold, not
+caps. Numbers are tabular wherever they are compared in a column (`num`/`tnum`). Mono is used only for
+code blocks, the examinee's authored prompt and stored replay content, never for labels or provenance.
 
 Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). They are free stand-ins
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
@@ -209,9 +222,10 @@ a quiet serif "Prompting Fluency" with the authored chevron mark.
   and flat colour blocks only. No cards, no pills, no floating panels.
 - A 2px black rule opens a panel or a table head; a 2px orange rule separates page sections; 1px
   hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
-  group-label-plus-rule band sits above another rule and no titleless rule opens a footer. The one-line
-  head is reused by the Question, Scoring, Agent and Validation tabs, the New Question form, the
-  Question-Session register and the Evaluation result view; a group head survives only where it genuinely
+  group-label-plus-rule band sits above another rule and no titleless rule opens a page footer (a
+  dialog's own footer rule belongs to the dialog frame, not to a section). The one-line
+  head is reused by the Question, Scoring, Agent and Reference conversation tabs, the New Question form,
+  the Question-Session register and the Evaluation result view; a group head survives only where it genuinely
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
@@ -257,33 +271,45 @@ The **Examinee View is the exception**: a Conversation runs in focus mode with n
 **State is a word first, with a 9px square marker** (`status status-ready|pending|blocked|idle`, decided
 in one place by `statusMarkerClass()` in `src/lib/vocabulary.ts` and rendered through `Stamp`/
 `StatusStamp`). A marker is a square swatch, never a pill, badge or icon. `Stamp`'s `neutral` tone renders
-plain text; an idle *marker* is used explicitly only where the word is still state (a not-assessed Attempt).
+plain text; an idle *marker* is used explicitly only where the word is still state (an abandoned Session).
 
 A marker is allowed only for state that changes and drives a decision:
 
 | Marker | Meaning |
 | --- | --- |
-| green | Ready / passed / validated / active / executed |
+| green | Ready / passed / validated / active / executed / Finished / Scored |
 | orange | pending: in progress, resume only, awaiting assessment, preview-not-recorded, Archived, limit or budget warning, validation in flight |
 | red | blocked, failed, error, guardrail block |
-| grey/idle | neutral: abandoned, not assessed |
+| grey/idle | neutral: abandoned |
 
 Everything else is **plain text**: question type, counts, programme versions, model ids, certificate state,
-Material identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login
-states. Fingerprints stay in the evidence and configuration version; admin copy prints no hash (#167).
-`Archived` is normalised to the pending tone wherever it appears.
-The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
-workbench, and provenance goes into a **details disclosure**: Session details on the chat surface (its
-operational facts only) and on the Session report (its operational facts too), while the Config View no longer
-surfaces a provenance aside at all.
+Material identifiers (`{{material_1}}`), text-format hints, "design claim", a directory's normal login
+states, and a **No score** Attempt. Fingerprints stay in the evidence and configuration version; admin copy
+prints no hash (#167). `Archived` is normalised to the pending tone wherever it appears. The same fact is
+stated once — Preview is explained once per screen, version/readiness/model once per workbench, and
+provenance goes into a **details disclosure**: Session details on the chat surface (its operational facts
+only) and on the Session report (its operational facts too), while the Config View no longer surfaces a
+provenance aside at all.
 
 The enum→copy mapping is centralised in `src/lib/vocabulary.ts` and is the only source of interface
-words for stored values: Session `active|finished|expired|abandoned` → In progress / Finished / Expired /
-Abandoned; Attempt `unscored|scoring|scored|failed` → Not assessed / Awaiting assessment / Scored /
-Assessment failed; guardrails `allow|warn|throttle|block` → Allowed / Warned / Throttled / Blocked;
-validation `passed|failed` → Executed / Execution failed; Artifact kinds and scan states read as
-phrases. **Raw database tokens never appear as interface copy.** `Archived` is consistently the neutral
-Archived marker wherever it appears.
+words for stored values (#174, ADR-0051):
+
+- Session `active|finished|expired|abandoned` → In progress / Finished / **Finished** / Abandoned. A
+  Session that reached its time limit reads **Finished**, with the same ready marker as an explicit
+  finish; the stored `expired` token stays frozen for historical records and analytics, and "Expired" is
+  retired as a current state word. The mapping stays total over every enum value.
+- Attempt `unscored|scoring|scored|failed` → **No score** / Awaiting assessment / Scored / Assessment
+  failed. A finished Conversation Attempt whose Question has no instrument reads **No score** as plain
+  text with **no marker** — never a fabricated score and never a promised assessment. The words "Not
+  assessed" are retired; the stored `unscored` token stays frozen.
+- guardrails `allow|warn|throttle|block` → Allowed / Warned / Throttled / Blocked.
+- validation `passed|failed` → Executed / Execution failed — the certificate is an execution record, not
+  a pass line. A replay Test Case reads Judged / No judgement.
+- Artifact kinds and scan states read as phrases (Generated file, Scanned clean, …).
+
+**Raw database tokens never appear as interface copy.** The refused-prompt label is the report's
+**Examinee · Blocked message** with its **Message blocked** notice, and the two guardrails are named by
+their configuration names, **Prompt injection** and **Relevance check**.
 
 ## 6. Primitives
 
@@ -294,7 +320,8 @@ Archived marker wherever it appears.
 - **Icon actions** (`icon-btn`): 32px square, hairline hover; message copy/edit/regenerate controls are
   icon buttons visible on hover and focus on pointer devices and always visible on touch viewports.
 - **Fields**: 1px hairline, 46px height, focus is a 2px black inset ring. Textareas grow. Labels are
-  sentence-case bold 14px; hints are 13px muted. Errors sit beside the action that produced them.
+  sentence-case bold 13px (`field-label`); hints are 13px muted. Errors sit beside the action that
+  produced them.
 - **Panels**: a 2px black rule opens the block (`panel`/`panel-head`); inside, flat hairline tables and
   definition lists (`kv` rows). No box around a panel.
 - **Tables**: `table.data` — 2px black head rule, 1px row hairlines, no zebra strips, tabular numerals,
@@ -318,26 +345,37 @@ Archived marker wherever it appears.
   announcement of the section change. Hash syncing is opt-in: the Session report deep-links to its sections
   and follows browser back/forward, while the Scoring tab's rubric groups and the Validation replay log
   switch inside their surface without touching the URL.
-- **Quiet setting cards** (Guardrails): a full 1px border around a set of controls, a checkbox row for the
-  setting's name, then only its controls. No prose description, no on/off stamp, no shadow — the settings
-  are read, not explained.
-- **Grouped record table** (Rubric Fields): one flat table per group under a sentence-case bold group
-  heading with a count; the summary row carries label, Scoring type, weight and plain-word source, and the
-  full editor opens under it.
-- **Read-it-inline action** (Materials): a secondary button that toggles the item's text open beneath its
-  row — `View text` for authored text, `Preview text` for extracted file text — presented as the examinee
-  reads it; an image says it has no text.
+- **Guardrail cards** (Guardrails): two flat cards, **Prompt injection** and **Relevance check**, always
+  enforced so neither carries an enable checkbox or an "Always on" badge. Each card is its name, one
+  line of what it does, only its controls, and (Relevance check) the threshold hint, the always-block
+  action stated in words and the required **What counts as on-topic for this question?** statement.
+  There is no classifier choice and no reset action.
+- **Rubric table and editor** (Rubric Fields): one flat table per group — the group plate head names
+  Title · Scoring rule · Weight · Actions; a row carries the field Title, the Assessment criteria as its
+  second line, the Scoring rule in plain words, the weight and a pencil + cross icon action. The
+  **rubric editor card** opens under the row as a bordered white card with a 2px top rule and the
+  fields Title, Assessment criteria, Scoring rule (Yes / No, Count at least, Count at most), Target
+  Value (count rules only; hidden for Yes / No) and Weight. There is no Dimension control (the group
+  defines it) and no source-reference authoring; stored plain-word provenance is displayed only.
+- **No read-it-inline action** (Materials): the former `View text` / `Preview text` toggle is retired.
+  Materials are always downloadable (the original file is the download for a file item), so download is
+  not a stored choice and there is nothing to expand inline; an item carries only its two channel
+  switches, **Shown to examinee** and **Shared with agent**.
 - **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
-  switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation status,
-  issued date, model, dimension roll-up and judge identity), then **Transcript** (the stored replay Turns
-  — each examinee input and the Agent reply; the final reply is the judged deliverable) and **Scoring**
-  (the per-dimension and per-field judge evidence). There is no declared-submission entry: Validation
-  judges the replay's own final response (#145). An Open-Ended replay offers **Replay** (each Test Case's
-  input, Reference Answer and Agent output) and **Field evidence**. The failed-validation note and the
-  "no replay log stored" state sit in the section they describe, and the modal head (title, subtitle,
-  status stamp, Close) is unchanged. Transcript entries use hairline-separated rows with a sentence-case
-  bold role label (Examinee · Turn n / Agent), with Agent entries through the sanitising markdown
-  renderer.
+  switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation
+  status, issued date, **Assessor model**, dimension roll-up and assessor identity), then **Transcript**
+  (the stored replay Turns — each examinee input and the Agent reply; the final reply is the judged
+  deliverable) and **Scoring** (the per-dimension and per-field evidence). There is no
+  declared-submission entry: Validation judges the replay's own final response (#145). An Open-Ended
+  replay offers **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
+  evidence**. The failed-validation note and the "no replay log stored" state sit in the section they
+  describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the footer
+  carries **exactly three edit links** — **Edit scoring rubric**, **Edit system prompt** and **Edit
+  reference turns** on a Conversation (Edit test cases on an Open-Ended Prompt) — that close the log,
+  switch the workbench to the matching tab and scroll its section into view.
+- **Rail Result head** (Validation): the settled certificate reads **Result** with its status on the
+  left edge beside the label, then Issued, **Assessor model**, Reference score and one **View replay
+  log** action.
 
 ## 7. Admin surfaces
 
@@ -346,79 +384,87 @@ Archived marker wherever it appears.
 
 - **Dashboard**: the **Ledger** — serif page title and actions, an orange rule, then one Function table
   with the columns Function, Average (the Weighted Total with a proportional bar), Attempts, Assessed
-  and Questions ready, closed by an all-functions totals row. Three plain lines below it state the Question that is not
-  ready to take, the Questions with no Attempts and the Attempts awaiting assessment, with one action to the
-  Question log. No summary band, no chart, no record tables, no dimension profile, no Function scope filter
-  and no KPI cards; the column count reduces on narrow screens.
-- **Question log**: flat table of Questions by Function with composable **Function**, **Question Type** and
-  **Keyword** filters (keyword searches title and Question key), readiness as a marked word with its reason,
-  attempts/average as plain numbers, and a neutral Archived marker. The filter state lives in the query string:
-  every facet link and the search form rewrite it, a copied URL restores the view, and clear-filters returns to
-  the unfiltered log; the summary band and the attempts footnote count the filtered set. "Reading the log"
-  education copy is page copy, not chrome.
+  and Questions ready, closed by an all-functions totals row. Plain lines below it state the Question that
+  is not ready to take, the Questions with no Attempts and the Attempts awaiting assessment, with one
+  action to the Question log. **There is no Overview band, tab or KPI-card grid**; the column count
+  reduces on narrow screens.
+- **Question log**: a flush table of Questions under the composable **Function**, **Question type** and
+  **Keyword** filters, with no summary band and no attempts footnote. The columns are **Question ·
+  Question type · Function · Status · Attempts · Avg score · Config · Report · Preview**; Question type
+  is its own plain-label column, the Question key leaves the title cell, and the three row actions are
+  right-aligned main headers with no Actions group. Readiness is a marked word with its reason,
+  attempts/average are plain numbers, and Archived keeps its marker. The keyword search is labelled
+  **Search question title** (its matcher still covers the immutable Question key as well as the title).
+  The filter state lives in the query string: every facet link and the search form rewrite it, a copied
+  URL restores the view, and clear-filters returns to the unfiltered log. The Function filter is
+  **All functions / Business / IT**.
 - **People**: one page with the **Employee access** invite form and the **Directory**. Login status is
   plain text — Active / Invited / Not set up — with a marker only on exceptions. The tab and page title are
   People; `/admin/employees` permanently redirects to `/admin/people`.
-- **Config workbench (Config View)**: four task tabs — **Question, Scoring, Agent, Validation** — under one
-  save bar, with the Validation rail fixed in the aside. Every section opens with exactly one **one-line
-  section head**: a single 2px rule, the title, then the controls — identical on every tab (the
-  Validation rail is the one flush exception: it opens the aside with no rule above it); the former
-  group headings and duplicated "Budgets"/"Limits" blocks are retired. The **Question** tab carries
-  Question design with the **Expected output** worked example (display content, never scored), Materials,
-  Capabilities, Guardrails and Attempt policy; section heads carry no status stamps, so the Branching
-  checkbox and the typed Attempt-policy maximum are the single statement of each value. Materials are an
-  ordered list of text and file items under a heading that reads simply **Materials** with its item count;
-  each item has plain-language Disclosure checkboxes (**Shown on problem screen**,
-  **Downloadable**, **Sent to the Agent**) and a **View text** / **Preview text** action; an image states it
-  has no text. Guardrails are two quiet cards — **Prompt injection** and **Task relevance** — each a
-  checkbox row plus only its controls, one shared **Classification model**, and the authored **What counts
-  as on-task for this Question** statement with **Reset to the derived default** (ADR-0042 addendum).
-  Attempt policy is a typed non-negative maximum with an explicit **Unlimited attempts** option. The
-  **Scoring** tab carries the dimension weight ruler (Output, Prompt, Token Efficiency) first, then a
-  section switcher over Rubric Fields — **Deliverable {count}** / **Conversation {count}** on a
-  Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended Prompt, the first section
-  default. Only the active group's table, empty state and **Add blank field** action render; the
-  collapsed row shows label, **Scoring type**, weight and the plain-word source reference, and the
-  expanded editor shows label, judge instruction, dimension, Scoring type, target for count types only,
-  weight and the plain-word source reference (a legacy machine tag is resolved to those words before it is
-  shown or edited; there is no Applies-to field, because every configured field is required). **Browse
-  defaults** stays in the rubric section head and opens the **constant documented template** — the same
-  21-field catalogue for every Conversation Question, independent of its key (#165) — as a flat list of
-  field name and instruction, grouped by the 4D indicator behind each field's source reference: an
-  already-added row is a checked, disabled checkbox and an addable row a normal checkbox, and the footer
-  counts the selected and the not-added fields; weights and unsaved field edits survive switching. A
-  Question's own stored fields are its authored revision, not a library entry. The **Agent** tab holds
-  Agent configuration and one always-visible **Limits** section — the two authored token numbers lead,
-  **Session token limit** (the hard cap, no Turn cap) first and **Goal token usage** second, each with one
-  line of helper copy that keeps a cap and a target apart ("Caps the whole Session, hidden reasoning
-  included" / "Token Efficiency is scored against this target; it never blocks the Session"), then Output
-  characters, Turn input characters, Submission characters, Max file bytes and Files per Submission; the
-  Tool-step cap stays an Engine limit, not authored here. Advanced sampling is retired from the
-  console: Top-p and Reasoning effort stay stored engine values, no longer authored here. The System
-  prompt's identifier chips insert at the caret and, on hover or keyboard focus, open a scrollable
-  preview of exactly the content the identifier would insert. A goal larger than the Session token limit is
-  refused with both numbers beside the save actions and nothing is saved; **Reset to defaults** restores the
-  section's authorable numbers and leaves the Question with no explicit goal, so the goal resolves to the
-  limit. The Session token limit keeps every enforcement decision, while Token Efficiency is scored against
-  the separate **Goal token usage** target that resolves to the Session token limit when the Question
-  records none (ADR-0044). The
-  **Validation** tab holds the Test Cases and Reference Answers (Open-Ended) or the fully expanded
-  **Reference Conversation** with Add Turn and move-up/move-down controls (Conversation) — Turn inputs
-  only; there is no authored submission field, because Validation judges the replay's own final Agent
-  reply and generated Artifacts (#145). The Validation
-  rail shows readiness, **Run validation**, Issued, Classification model, Reference score and one **View
-  replay log** button. Version, readiness reason and certificate state appear once each; the provenance
-  aside, its History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;
+- **Config workbench (Config View)**: four task tabs under one save bar, with the **Validation** rail
+  fixed in the aside. The tabs are **Question · Scoring · Agent** and, on a Conversation, **Reference
+  conversation** (an Open-Ended Prompt keeps **Validation** there because its tab stores Test cases, not
+  a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
+  the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
+  one flush exception: it opens the aside with no rule above it). The **Question** tab carries Question
+  design, Materials, Capabilities, Guardrails and Attempt policy, and no Question type control (the type
+  is fixed at creation) and no type-change warning. **Materials** are their own plate with head actions
+  **Add item** and **Upload file or image**, the supporting-materials sub-line, and only the two channel
+  switches **Shown to examinee** and **Shared with agent** — download is always allowed and no longer a
+  choice, and the per-item identifier chip and the `View text` / `Preview text` action are retired.
+  **Capabilities** names the three file capabilities in plain words — **Attach documents**, **Attach
+  images**, **Download files the agent creates** — with one-line descriptions; editing and retrying
+  earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
+  always-enforced cards described in §6 (Prompt injection, Relevance check) with no checkboxes, badges
+  or classifier choice and the required on-topic statement. Attempt policy is a typed non-negative
+  maximum with an explicit **Unlimited attempts** option. The **Scoring** tab opens with the three
+  dimension definition boxes (name, in-box percentage weight input, one-line description) over the
+  draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
+  rubric section then holds the group switcher — **Deliverable {count}** / **Conversation {count}** /
+  **Token Efficiency** on a Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended
+  Prompt, the first group default — the rubric table and editor of §6, and one **Add field** action in
+  the section head beside **Browse defaults**. **Browse defaults** lists the constant documented
+  catalogue — the same **21 extracted Anthropic 4D fields (5 Deliverable, 16 Conversation)** for every
+  Conversation Question — grouped by dimension with descriptions and plain-word source references; each
+  **+** creates an independent custom field (no added state, no duplicate guard) and one **Done** closes
+  the dialog. The **Token Efficiency** group has no rubric fields: it authors the **Goal token usage**,
+  shows the read-only **Session token limit** ("set on the Agent tab") and states the rule that the goal
+  must not exceed it. The **Agent** tab holds Agent configuration and one always-visible **Limits**
+  section: the **Session token limit** (the hard cap, no Turn cap) with its one-line explanation, then
+  Output characters, Turn input characters, Submission characters, Max file bytes and Files per
+  Submission. The Goal token usage is **not** authored here any more; **Reset to defaults** restores the
+  numbers this section authors and leaves a recorded goal untouched rather than dropping or inventing
+  one (#183). Advanced sampling is retired from the console: Top-p and Reasoning effort stay stored
+  engine values. The one system-prompt preview is **Preview the final system prompt**, showing the
+  rendered prompt with no explanatory line and no identifier blocks; the identifier chips insert at the
+  caret and, on hover or keyboard focus, open a scrollable preview of exactly the content the identifier
+  would insert. A goal larger than the Session token limit is refused with both numbers beside the save
+  actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
+  Answers on an Open-Ended Prompt or, on a Conversation, the ordered reference turns a Validation replay
+  runs, with the one-line description **Validation replays this conversation**; Turn removal uses the
+  cross icon and the move-up/move-down controls stay. There is no authored submission field, because
+  Validation judges the replay's own final Agent reply and generated Artifacts (#145). The **Validation**
+  rail keeps its name, shows readiness, **Run validation**, and the settled **Result** with the status on
+  the left edge, Issued, **Assessor model**, Reference score and one **View replay log** button (§6).
+  Version, readiness reason and certificate state appear once each; the provenance aside, its
+  History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;
   warnings are reserved for actions that need one; archive / delete opens in the shared **Dialog** from a
-  quiet save-bar trigger (the Lifecycle explanation, archive/restore, permanent delete with its confirmation
-  steps, the archived-state note and action errors inside the dialog body); action errors stay beside their
-  action.
+  quiet save-bar trigger (the Lifecycle explanation, archive/restore, permanent delete with its
+  confirmation steps, the archived-state note and action errors inside the dialog body); action errors
+  stay beside their action.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
-- **Session register**: Employee Attempts separated from Preview Sessions, each opened by exactly one 2px
-  rule under its own title; abandoned work excluded, one status word per row, links to the shared Session
-  report. No internal Session or Attempt number is printed. The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
+- **Session register**: the per-Question list of terminal Sessions — **Employee Attempts** and **Preview
+  Sessions** in two flush tables under one 2px rule each, sharing one fixed
+  Employee/Outcome/Finished/Report column grid with centred headers and cells, the preview table reading
+  **Preview run · Outcome · Finished · Report** with stable finish-order **Preview 1 / Preview 2**
+  values. Score-only Outcome rows for scored Attempts, a plain unmarked status word for a no-score row,
+  no Conversation stamp and no duplicate rule above the first table. The header is the Question title
+  with its type, readiness and attempt/preview counts; no statuses link or route is offered. Abandoned
+  work is excluded and no internal Session or Attempt number is printed. Every row links to the shared
+  Session report. The Evaluation result view's **Rubric evidence** grouping uses the same
+  one-title-per-rule rule.
 
 ## 8. Session report
 
@@ -427,55 +473,70 @@ Session, mounted at the `/sessions/<session id>` route that the admin Session re
 own Attempt history both link to. It never offers an action, never recalculates a score, and never
 fabricates one.
 
-- The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
-  Preview disclosure and the "Not calibrated — evidence attached" label). A Preview
-  Session's disclosure reads **Preview, not an Attempt**. The report does not restate its own read-only
-  nature: the closing read-only sentence and the page footer are retired. The active-session screen keeps
-  its own "Session report is frozen at finish" footer, which explains a different state.
-- The record is **sectioned, not one long scroll**: `ReportSections` renders
-  **Overview · Scoring · Transcript · Deliverable · Interrupted attempts · Session details**, and only the
-  sections that apply to the Question Type and stored data appear. **Interrupted attempts** prints each
-  Turn the examinee stopped mid-reply with its input verbatim and how long it ran, marked not counted.
-  Overview is the default; a section is deep-linkable (`#scoring`), follows browser back/forward, and is a
-  proper ARIA tab set with a roving tab index and Left/Right/Home/End keyboard operation. Only the active
-  section is mounted.
-- **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
-  model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
-  Turn and Session-token (used against the Session token limit) counts. An unscored record explains
-  itself here.
-- **Scoring** explains the result rather than printing numbers; for an Open-Ended Attempt it also holds the
-  Agent Under Test output that was scored. It opens with the weighted total, the
-  computation in one sentence and what full marks means, then a dimension readout (score, weight share, points earned, points still available, how measured, full marks
-  requires) whose earned + available points account for the whole scale. Token Efficiency is explained
-  against the **Goal token usage** the Attempt was scored against (not the Session token limit), so its
-  "full marks requires" line and its measured basis state the goal. Each judged field follows in its
-  own units: description, plain-language measurement ("3 of 5 required", "0 found (limit 0)",
-  "Present/Absent"), formatted score with a progress bar, the full-marks requirement, and the judge's
-  evidence (a Turn-anchored verbatim quote for Conversation fields; a quote from the confirmed final
-  response or a counted-items note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
-  from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score or
-  weight, and no Scoring section is offered. The calibration/judge footer is not printed here; the
-  shared `ScoreSummary` keeps it for the examinee's result view, where it belongs.
-- **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn Artifacts.
-  Guardrail facts are read **inline where they happened**, in the Session Event order: one notice per
-  recorded **warn** or **block** verdict carrying the outcome word, the shared human-readable rule or
-  screening-category copy, the reason, the source label where recorded and the screening-unavailable
-  marker for a classifier outage. Cap alerts (Session token warning/exhaustion, reply-length block,
-  Tool-step-limit block) are ordinary guardrail verdicts and appear the same way. Allow verdicts are never
-  rendered. A guardrail-refused Turn input appears verbatim in the Transcript with **Not counted toward
-  the Attempt** and one grouped violation notice beneath it, never as a Turn. Tool calls and Skill
-  invocations stay recorded in the Event log and the frozen evidence but are not rendered, and there is
-  no separate guardrail-verdict table. **Deliverable** holds the confirmed final response — the last
-  Agent reply on the Active Path — with signed download links for the files the Agent generated on it (a
-  historical Attempt shows the Submission it stored, never recomposed); its explanatory subtitle is
-  retired. **Session details** holds the operational facts
-  (Question/Function/examinee, Started/Finished, provider model, **Goal token usage**, Attempt
-  status/score and Attempt policy, and delivered Image Materials when any). It prints no internal
+- The page header owns the Session's state (a finished Session reads **Finished** whether it finished
+  explicitly or hit its time limit; abandoned reads Abandoned; the single Preview disclosure and the
+  "Not calibrated — evidence attached" label). A Preview Session's disclosure reads **Preview, not an
+  Attempt**. The report does not restate its own read-only nature: the closing read-only sentence and the
+  page footer are retired. The active-session screen keeps its own "Session report is frozen at finish"
+  footer, which explains a different state.
+- The record is **sectioned, not one long scroll**: `ReportSections` renders **Scoring · Transcript ·
+  Deliverable · Interrupted attempts · Session details** in that order, and only the sections that apply
+  to the Question Type and stored data appear. **Scoring is the default** (the first rendered section);
+  an unscored Conversation opens on Transcript. **Overview is retired** (#178), and a stale `#overview`
+  deep link falls back to the first rendered section. A section is deep-linkable (`#scoring`), follows
+  browser back/forward, and is a proper ARIA tab set with a roving tab index and Left/Right/Home/End
+  keyboard operation. Only the active section is mounted.
+- **Score** is the measured result, not an explanation of the scoring model: the hero prints the stored
+  total out of 100, and one flat table with the columns **Dimension · Weight · Weighted Score** prints
+  each dimension's weight share and weighted contribution (`14.1 / 45`), closed by a **Total** row
+  (`100%`, `N / 100`). Numeric headers and cells are right-aligned. No subtitle, computation or
+  full-marks sentence is printed here, and there is no separate field "Not elicited" label — the
+  field evidence states it.
+- **Peer comparisons** sit on the same single 0–100 track used at field and breakdown level: a fill, a
+  dashed **Peer average** marker, the peer Attempt count and a signed delta line (`+5.7 points above peer
+  average`, `Level with peer average`). An **Overall peer comparison** sits beside the Score hero. The
+  seam only counts other employees' stored **scored** Attempts at the **same Question in the same
+  Organization** (Preview Sessions can never contribute), averages the stored dimension/field results and
+  blanks a measure the viewed Attempt did not store. Under **3** peer Attempts the track renders the fill
+  and count with **Not enough peer attempts yet** and no marker or delta (ADR-0048).
+- **Field evidence** is the report's own presentation (#180, ADR-0048): each rubric field is a collapsed
+  row with the Title, the assessor's one-line overview when stored, and the Scoring rule immediately left
+  of the percentage. Expanded, the order is **Instructions given to the assessor** (the stored field
+  description as sanitised markdown, full width, its own nested disclosure) → **Scoring Criteria** (the
+  assessor's explanation) → the counted/found evidence (**# / Item / Description** with verbatim quotes
+  for count rules; one description for Yes / No; a not-elicited field explains why) → **Feedback** with
+  the **Tips** or the full-marks no-action line, the field's peer track and one **Related course** line
+  (a documented placeholder marked "(coming soon)"). Breakdown sections are headed **Breakdown of
+  Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an Open-Ended Prompt)
+  with the shared subtitle and a percentage + field-count aside. A historical Attempt renders only the
+  content it stored; no overview, criteria, tip or peer figure is ever fabricated. The examinee result
+  view and the replay log keep their older `ScoreSummary`/`FieldEvidenceSection` presentation.
+- **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn
+  Artifacts, labelled **Examinee · Turn n** / **Agent** with Agent replies through the sanitising
+  markdown renderer. Guardrail facts are read **inline where they happened**, in the Session Event order:
+  one notice per recorded **warn** or **block** verdict carrying the outcome word, the shared
+  human-readable rule or screening-category copy, the reason, the source label where recorded and the
+  screening-unavailable marker for a classifier outage. Cap alerts (Session token warning/exhaustion,
+  reply-length block, Tool-step-limit block) are ordinary guardrail verdicts and appear the same way.
+  Allow verdicts are never rendered. A guardrail-refused input appears verbatim labelled **Examinee ·
+  Blocked message**, with no Turn number, under one **Message blocked** notice that names the
+  configuration guardrails **Prompt injection** / **Relevance check** with their reasons and states no
+  Attempt bookkeeping. Tool calls and Skill invocations stay recorded in the Event log and the frozen
+  evidence but are not rendered, and there is no separate guardrail-verdict table.
+- **Deliverable** holds the confirmed final response — the last Agent reply on the Active Path — with
+  signed download links for the files the Agent generated on it (a historical Attempt shows the
+  Submission it stored, never recomposed); its explanatory subtitle is retired.
+- **Interrupted attempts** prints each Turn the examinee stopped mid-reply with its input verbatim and
+  how long it ran, marked not counted.
+- **Session details** holds the operational facts as plain rows: Question, Function, Question type,
+  Examinee (or "Not attributed — Preview Session"), Started, Finished, provider model, **Goal token
+  usage** when recorded, Score out of 100, and the Attempt policy in words. The Question key, the
+  delivered image-materials row and the closing evidence sentence are retired. It prints no internal
   Session or Attempt number, and no configuration version, hashes, Harness Profile, effective prompt or
   Materials list.
-- A Preview Session reuses the same report, flagged once; when its pinned instrument has rubric fields it is
-  judged like an Attempt and shows its preview score in Overview and Scoring, while it still never becomes
-  an Attempt.
+- A Preview Session reuses the same report, flagged once; when its pinned instrument has rubric fields it
+  is judged like an Attempt and shows its preview score in Scoring, while it still never becomes an
+  Attempt.
 
 ## 9. Examinee View — the two runners and the chat surface
 
@@ -494,59 +555,61 @@ and progress, full-marks requirement, judge evidence), and the agent output, all
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
 has no app chrome:
 
-- **Session header**: 2px orange rule, back link, question title (serif) + one harness/model line, the one
-  Preview disclosure, time remaining, **Session tokens** as a small circular ring whose filled arc is
-  used/limit and whose centre is the percentage used; hovering or keyboard-focusing the ring opens a tooltip
-  with the exact used, limit and remaining figures and the one-line explanation, and the ring's accessible
-  name carries the same numbers. A warning from 80% and the exhausted state keep the shared state colour plus
-  a visible state word with the square marker and the polite live region; with no recorded limit the ring
-  degrades to a used-tokens measure with no percentage. A keyboard-operable **Session details** popover
-  (model, Session token limit, tokens used, started) and Exit follow unchanged. There is no Turn counter on
-  the examinee surface (ADR-0043).
+- **Session header**: 2px orange rule, back link, question title (serif) and the one sub-line
+  **Conversation · <model>** — there is no separate harness/version line. The one Preview disclosure, the
+  time remaining, **Session tokens** as a small circular ring whose filled arc is used/limit and whose
+  centre is the percentage used, and the **Submit conversation** primary action sit in the header.
+  Hovering or keyboard-focusing the ring opens a tooltip with the exact used, limit and remaining
+  figures and the one-line explanation, and the ring's accessible name carries the same numbers. A
+  warning from 80% and the exhausted state keep the shared state colour plus a visible state word with
+  the square marker and the polite live region; with no recorded limit the ring degrades to a
+  used-tokens measure with no percentage. A keyboard-operable **Session details** popover (model, Session
+  token limit, tokens used, started), **Brief** and Exit follow. **Time remaining** and **Session
+  tokens** sit on one line. There is no Turn counter on the examinee surface (ADR-0043).
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
-  the keyboard; double-click restores the default): the Question brief with the desired-answer disclosure;
-  Materials with download and forward-into-a-Turn; the **Submit conversation** card while the Session is
-  active (one line of explanation and one primary action, blocked only until a Turn exists) and the
-  read-only record once it is terminal. The action opens the shared Dialog, which shows a read-only excerpt
-  of the final Agent reply, the generated files that will be attached, and the statement that the last reply
-  and every Active-Path Turn will be assessed and the conversation becomes read-only; Cancel returns focus to
-  the trigger and **Submit for evaluation** finishes. There is no Submission editor, revision or attachment
-  control. On narrow screens the rail becomes
-  a full-screen dialog sheet opened from **Brief** and closed from inside.
+  the keyboard; double-click restores the default): the **Problem statement** and **Expected output**
+  (through the sanitising markdown renderer) and the Materials, with download and forward-into-a-Turn.
+  The former materials rail note is removed. On narrow screens the rail becomes a full-screen dialog
+  sheet opened from **Brief** and closed from inside.
+- **Submit conversation** lives in the top bar as the primary action while the Session is active. It is
+  blocked only until a Turn exists, with the stated reason beside it. The action opens the unchanged
+  shared Dialog — a read-only excerpt of the final Agent reply, the generated files that will be
+  attached, and the statement that the last reply and every Active-Path Turn will be assessed and the
+  conversation becomes read-only; Cancel returns focus to the trigger and **Submit for evaluation**
+  finishes. Finishing navigates **directly to the Session report**; the intermediate submitted screen
+  (Session finished notice, View report step, Conversation submitted card) is retired, and a terminal
+  Session address redirects to the report. There is no Submission editor, revision or attachment
+  control.
+- **Session started** is the title of a title-only system notice: no body, no terminal full stop.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
-  their files/Materials inside, `You · Turn n` metadata and an edit icon. A Turn that never became a
-  Turn — guardrail-refused (#113) or stopped while replying (#108) — stays at its position with the text
-  verbatim and the flagged words **Not counted toward the Attempt**, no Turn number and no
-  edit/regenerate action, followed by its one notice. Agent replies carry a 28px
-  outlined agent mark, token/latency metadata, copy and capability-gated regenerate icon actions, the
-  sanitised GFM markdown body (serif headings, lists, tables, code, tinted quotes, safe links), a
-  collapsible activity timeline ("Worked through n steps", or Live steps while working), and generated
-  deliverables as bordered download cards. A working row shows "Working" with the live steps.
+  their files/Materials inside, `You · Turn n` metadata and an edit icon. Agent replies carry a 28px
+  outlined agent mark, token/latency metadata, copy and regenerate icon actions (new configurations always
+  enable branching; the engine still honours a pinned historical capability), the
+  sanitised GFM markdown body (serif headings, lists, tables, code, tinted quotes, safe links), and
+  generated deliverables as bordered download cards. The working state reads **Thinking…** while the
+  reply streams, then a **Show N steps** activity disclosure (Reading your message, Writing the
+  response…, Preparing the document) afterwards.
 - **System messages** have no avatar and no Turn number: a tinted full-width row with an icon and product
-  vocabulary for session started, branch/active-path explanation, budget/guardrail, Turn failure, finish,
-  expiry and connection failure. They are the only place a branch is explained; only the active path is
-  shown.
-- **Refused prompts** (#113): a guardrail-refused Turn input stays in the transcript at the position it
-  was written, as a right-aligned examinee block carrying the text verbatim and the flagged word
-  **Not counted toward the Attempt** — no Turn number, no edit or regenerate action, and never part of the
-  active path. Beneath it sits exactly one violation notice whose title comes from the central
-  rule/category copy map (Prompt injection, Jailbreak, Data exfiltration, Unsafe content, Off-task use,
-  Screening unavailable, Session token limit, Reply length limit, Tool step limit, Source notice; the map
-  keeps `Turn limit` and `Reply token limit` for evidence frozen before ADR-0043, which new Sessions never
-  emit); several verdicts from one attempt group into that notice, and a refusal never
-  also shows the generic "That Turn was not recorded" notice. Warnings that let the Turn through keep
-  their own inline system row.
+  vocabulary for Session started, the Preview/not-ready case, branch/active-path explanation,
+  guardrail notices, the dismissible "That Turn was not recorded", finish, abandoned and connection
+  failure. They are the only place a branch is explained; only the active path is shown.
+- **Refused prompts** (#113): a guardrail-refused input renders as an **ordinary examinee message** —
+  verbatim, with no Turn number, timestamp, guardrail label, warning or notice — followed by an ordinary
+  Agent reply reading **I can't help with that request.** A refusal never also shows the generic "That
+  Turn was not recorded" notice, and warnings that let the Turn through keep their own inline system row.
 - **Composer**: sticky, a double black hairline on focus, Enter sends and Shift+Enter adds a line, focus
   returns after send, and it stays editable while a Turn is in flight so the examinee can draft the next
   message: Send/Enter are disabled with the stated reason, typed text, caret and focus survive, and a
   visible **Stop** control interrupts the running Turn (recorded as an interrupted attempt, not a Turn)
   so the next Turn can be sent. Its accessible name is **Message** and its placeholder speaks the examinee's
-  language rather than assessment vocabulary: **Message the agent…** by default, **Message the agent, or
-  attach files…** when the Question accepts Turn files, **You can keep typing — sending resumes when this
-  reply finishes…** while a reply is in flight, and **Edit your message and resend…** when editing an earlier
-  message. The Send / Resend / Stop labels and the Enter hint line are unchanged. Attachments, edit and
-  regenerate stay gated with the sending rule; removable attachment/Material chips sit before send; the
-  composer closes after finish.
+  language: **Message the agent…** by default, **Message the agent, or attach files…** when the Question
+  accepts Turn files, **You can keep typing — sending resumes when this reply finishes…** while a reply is
+  in flight, and **Edit your message and resend…** when editing an earlier message. The Send / Resend /
+  Stop labels and the Enter hint line are unchanged. Attachments, edit and regenerate stay gated with the
+  sending rule; removable attachment/Material chips sit before send; the composer closes after finish.
+- **Terminal Session**: the composer closes with "This Session is closed. The conversation is read-only
+  evidence." A finished or time-limit Session has already moved to its report; only an abandoned Session
+  keeps an inline notice, because an abandoned Session has no frozen record to open.
 - **Markdown is sanitised**: model output is untrusted, raw HTML never renders and `javascript:`/`data:`
   URLs are dropped. Tables scroll inside their message, never the page.
 
@@ -560,8 +623,8 @@ The employee home lists only the Ready Questions for the employee's Function: at
 attempts and the derived Final Score as plain numbers, with a marker only for in-progress, resume-only and
 awaiting-assessment states. The take page is the same Examinee View; a Conversation takes over the whole
 viewport in focus mode, and a live Session resumes in place after a refresh, reconnect or deployment. Own
-Attempts and evidence are read-only; a Conversation with no instrument reads **Not assessed**, never a
-fabricated score.
+Attempts and evidence are read-only; a Conversation with no instrument reads **No score** as plain text,
+never a fabricated score.
 
 ## 11. Accessibility and responsiveness
 
@@ -587,9 +650,15 @@ fabricated score.
 
 Plain, specific, sentence case. State words come from `src/lib/vocabulary.ts`; product nouns come from
 `CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, Session register, People, Chat
-surface). Avoid "employee tab", "candidate", raw database tokens, and any word that reads as a marketing
-claim. Empty states say what happened and what to do next. A warning names the problem and the recovery;
-education prose is page copy, not a warning.
+surface). **Interface copy carries no terminal full stop** (#173): labels, helpers, empty-state lines,
+notice titles and button text end without a period; authored and assessment content (Problem statement,
+Expected output, Criteria, stored evidence) and reference pages keep their own punctuation. Refreshed
+config and chat copy say **examinee** for the person in the interaction and **assessor** for the LLM that
+judges a replay (the Validation rail reads Assessor model, the replay log Assessed by); a few older report
+lines still use judge/employee and the code contracts keep the `judge` name. A Rubric Field's rule reads
+**Scoring rule** — Yes / No | Count at least | Count at most — never "Scoring type". Avoid "employee tab", "candidate", raw database tokens, and any word that
+reads as a marketing claim. Empty states say what happened and what to do next. A warning names the
+problem and the recovery; education prose is page copy, not a warning.
 
 ## 13. What is deliberately not here
 

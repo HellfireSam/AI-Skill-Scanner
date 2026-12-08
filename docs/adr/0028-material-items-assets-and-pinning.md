@@ -2,6 +2,7 @@
 
 **Status:** accepted (Phase 4, ticket #34)
 **Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
+**Amended by the UI-refresh wave (#181, #173–#185):** the three Disclosure channels become **two authored channels, Shown to examinee and Shared with agent**; **download is always allowed** and the `downloadable` switch is retired as a stored choice ([ADR-0049](0049-always-downloadable-materials.md)). The `disclosure.downloadable` field stays in the frozen stored shape (a historical configuration still parses and a pinned historical Session keeps the enforcement it started with) but every save normalises it to `true` and the editor no longer authors it. The **View text / Preview text** read-inline action is retired, and the Materials-side prompt preview is gone; the one prompt preview lives on the Agent tab as **Preview the final system prompt**. Materials remain an ordered, pinned, hash-bearing instrument input exactly as this record decides.
 **Complements:** ADR-0021 (uploads, scanning and signed downloads), ADR-0026 (database-owned configuration), ADR-0029 (document extraction), ADR-0030 (Provider/Model catalog), ADR-0031 (file capability enforcement, reserved for #35).
 
 ## Context

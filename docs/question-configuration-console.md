@@ -10,7 +10,7 @@ Decision record: [ADR-0024](adr/0024-admin-owned-question-configuration.md), [AD
 
 An Admin (the internal operator) configures every per-question setting in the web app: question shell, scoring, capabilities, Attempt Policy, the harness (system prompt for Conversations, model, sampling, limits, budgets, agent identity), Open-Ended Test Cases with Reference Answers, and the Conversation Reference Conversation. Changes are versioned, audited, fingerprinted and revalidated; no deploy is needed. Ready is an **execution certificate**: the instrument runs and every field is judged, and the Reference Answer's score is a suggestive baseline with a drift flag, not a pass line. A read-only consolidated page and a read-only Platform page sit beside the per-question workbench.
 
-**Preserved invariants:** offline fixture replay needs no key or network; the Event log stays authoritative; tenant scoping stays in the repository layer; no arbitrary code execution; stored Attempt scores are never rewritten; Conversation Attempts are scored by the pinned instrument and shown behind the not-calibrated label; a Question with no rubric fields keeps its Attempts unscored and shown as Not assessed.
+**Preserved invariants:** offline fixture replay needs no key or network; the Event log stays authoritative; tenant scoping stays in the repository layer; no arbitrary code execution; stored Attempt scores are never rewritten; Conversation Attempts are scored by the pinned instrument and shown behind the not-calibrated label; a Question with no rubric fields keeps its Attempts unscored and shown as **No score**.
 
 ## Phase 1 — Visibility
 

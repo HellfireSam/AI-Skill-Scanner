@@ -11,7 +11,7 @@ The tenant that owns Functions, Questions, Employees and their Sessions and Atte
 _Avoid_: company, customer, account
 
 **Function**:
-An organizational unit within an Organization, such as Sales, Finance or IT, that Questions and Employees are grouped under.
+An organizational unit within an Organization that Questions and Employees are grouped under. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed.
 _Avoid_: department, team, category
 
 **Employee**:
@@ -61,7 +61,8 @@ One unit of a Question's Materials: a text block or an uploaded file with a titl
 _Avoid_: attachment, resource, document
 
 **Disclosure**:
-The per-Material-Item choice of channels — shown to the examinee on the problem screen as text, made downloadable as the original file, and/or included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable. An item may use any combination of channels.
+The per-Material-Item choice of the two channels an item can reach people through: **Shown to examinee** (rendered on the problem screen) and **Shared with agent** (included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable). **Download is always allowed**: a file item's original file is always downloadable, so download is not a stored choice and has no switch (#181, ADR-0049). An item may use either or both channels.
+_Avoid_: visibility, permission, downloadable
 
 **Material identifier**:
 The per-Material-Item system-prompt variable `{{material_1}}`, `{{material_2}}`, … assigned by authored 1-based position and available only while that item's Disclosure includes the Agent Under Test's context. Substituting one equals that item's exact contribution to `{{materials}}`, so an author can place specific context precisely; an identifier is validated by the same template contract at save and Ready, and the workbench shows the available identifiers as insertable chips.
@@ -92,7 +93,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build). The Skills Capability is registered but not exposed in the Config View at the pilot: no Question may whitelist or execute a Skill, while document generation remains a Files Out Tool and is unaffected.
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build). **Branching is always available** (#181, ADR-0050): editing and retrying earlier messages is no longer a toggle and is normalised on for a Conversation. The Skills Capability is registered but not exposed in the Config View at the pilot: no Question may whitelist or execute a Skill, while document generation remains a Files Out Tool and is unaffected.
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -104,20 +105,20 @@ The admin-authored, per-Test-Case answer replayed during Validation. It is a sug
 _Avoid_: golden prompt
 
 **Reference Conversation**:
-The admin-authored ordered sequence of examinee Turn inputs for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. There is no authored reference submission (#145): Validation judges the replay's own final Agent reply plus the Artifacts that replay generated, composed exactly as a live Session's Submission is. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary); a legacy document that still carries the retired `submission` field parses and the field is ignored.
-_Avoid_: golden conversation, test script
+The admin-authored ordered sequence of examinee Turn inputs for a Conversation Question, replayed during Validation. Its technical expectations are derived and still gate Validation. There is no authored reference submission (#145): Validation judges the replay's own final Agent reply plus the Artifacts that replay generated, composed exactly as a live Session's Submission is. The Config View stores it on its own tab, labelled **Reference conversation** with the one line **Validation replays this conversation** (#183); the right-hand panel keeps the name **Validation**. The legacy code name `goldenScript` refers to this document (the developer-material files predate the vocabulary); a legacy document that still carries the retired `submission` field parses and the field is ignored.
+_Avoid_: golden conversation, test script, validation tab
 
 **Expected Output**:
 The admin-authored worked example attached to a Question and shown to examinees as part of its materials. It is display content, not scoring ground truth, and unlike the Reference Answer it is never replayed. The legacy code name `desiredAnswer` refers to this value; the examinee's brief rail presents it as **Expected output**.
 _Avoid_: desired answer
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). On a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension and a source reference recorded in plain words (`Anthropic's 4D Framework · Delegation #9`, `This case's brief`, `Self-designed`, or those joined with ` + `); there is no per-field applicability declaration — a field is either in the Question's instrument or it is not. Every configured field is required: Validation requires the Reference Conversation replay to elicit each one. Rubric Fields are admin-editable configuration (ADR-0036): the Conversation default is **one constant documented template**, and a Question's own fields are its **authored revision**.
+A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). On a Conversation Question each carries a **Scoring rule** (Yes / No, Count at least or Count at most), a **Target Value** where the rule uses one, a weight, a dimension and a stored plain-word source reference for display (`Anthropic's 4D Framework · Delegation #9`, `This case's brief`, `Self-designed`, or those joined with ` + `). **Source-reference authoring is retired** (#182): the field editor has Title, Assessment criteria, Scoring rule, Target Value and Weight — no Dimension control and no source-reference control; a legacy stored reference is still resolved to plain words and displayed (that is what feeds the report's Related course line). There is no per-field applicability declaration — a field is either in the Question's instrument or it is not. Every configured field is required: Validation requires the Reference Conversation replay to elicit each one. Rubric Fields are admin-editable configuration (ADR-0036): the Conversation default is **one constant documented template**, and a Question's own fields are its **authored revision**.
 _Avoid_: metric, criterion, KPI
 
-**Scoring type**:
-The shape of the value a Rubric Field's judge returns: Yes/No, Count at least or Count at most. It determines the score curve and whether a target applies; a Yes/No field has no target. (The legacy code name `kind` refers to this value.)
-_Avoid_: kind, field type
+**Scoring rule**:
+The shape of the value a Rubric Field's assessor returns: **Yes / No**, **Count at least** or **Count at most**. It determines the score curve and whether a **Target Value** applies; a Yes / No field has no target. (The legacy code name `kind` refers to this value; the earlier interface name "Scoring type" is retired, #182.)
+_Avoid_: kind, field type, scoring type
 
 ### Sessions and reports
 
@@ -134,8 +135,8 @@ One examinee input together with everything the Agent Under Test produces in res
 _Avoid_: message, exchange, round
 
 **Refused Attempt**:
-A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the guardrail-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds the flagged prompt and its one violation notice from it after a reload or reconnect, and the Session report prints it.
-_Avoid_: blocked message, error turn, rejected Turn, failed Turn
+A Turn input a Guardrail refused before it could be recorded: the examinee's text verbatim plus the verdict(s) that refused it (rule, outcome, categories, confidence, layer, reason, the guardrail-unavailable marker), kept as one `turn_refused` Event in Event order. It is retained **evidence** of what was attempted and why, never a Turn: no Turn row, no Turn number, no Active Path membership, no Attempt consumption, no token or scoring effect. The Examinee View rebuilds it as an ordinary examinee message followed by the Agent reply **I can't help with that request.** (#177), and the Session report prints it under the label **Examinee · Blocked message** with one **Message blocked** notice (#178). **Blocked message** is therefore the report's label for this evidence, not a separate concept.
+_Avoid_: error turn, rejected Turn, failed Turn, blocked Turn
 
 **Interrupted Attempt**:
 A Turn the examinee stopped while the Agent Under Test was still replying: the input verbatim, the client request id and how long it ran, kept as one `turn_interrupted` Event. The model run is cancelled; the attempt is evidence but never a Turn — no Turn row or number, no Active Path membership, no Attempt consumption, no stored reply and no scoring — and the Session stays active and resumable. The transcript flags the message **Not counted toward the Attempt** and the Session report lists it.
@@ -166,7 +167,7 @@ An admin's Session of a Question through the Examinee View. It is flagged as a p
 _Avoid_: test run, admin attempt
 
 **Session report**:
-The read-only record of a stored Attempt or Preview Session: its operational facts (who took it, the model that answered, the Attempt status/score, the **Goal token usage** the Session pinned and start/finish), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
+The read-only record of a stored Attempt or Preview Session: its operational facts (who took it, the model that answered, the Attempt status/score, the **Goal token usage** the Session pinned and start/finish), the active-path transcript with per-Turn tokens and latency and Artifacts, the confirmed final response with its generated files, and the dimension and field evidence for a scored type. It is sectioned — **Scoring · Transcript · Deliverable · Interrupted attempts · Session details** — with only the applicable sections rendered. **Scoring is the default section** (an unscored Conversation opens on its first available section, Transcript): a **Score** plate prints the stored total out of 100 and a **Dimension · Weight · Weighted Score** table closed by a totals row, followed by the per-field breakdowns and the peer comparison; **Overview is retired** (#178) and a stale `#overview` link falls back to the first section. Guardrail **warn** and **block** verdicts and refused prompts are read **inline in the Transcript** where the Event log recorded them — there is no separate guardrail-verdict table, Checks section or Refused attempts section, and Turn tool calls and Skill invocations stay recorded but are not rendered. A refused prompt reads **Examinee · Blocked message** with one **Message blocked** notice. A historical Attempt shows the Submission it stored. It never recalculates or edits the stored result and is only rendered once a Session is terminal.
 _Avoid_: evidence plate (the retired name), results page, report card, transcript viewer
 
 **Session register**:
@@ -232,11 +233,11 @@ One callable operation offered to the Agent Under Test, with a JSON parameter sc
 _Avoid_: function, action
 
 **Guardrail**:
-A policy that constrains what a Session may do — the Session token limit, file limits, rate limits, duplicate/padding detection, and content guardrails — and records a `guardrail_verdict` Event when it fires. A Conversation has no Turn cap (ADR-0043): the next Turn is refused only once the Session token limit is spent, with a notice to finish and submit, and the Session stays resumable. The content guardrails are two independent policies (ADR-0042): the **Prompt-Injection Guardrail** blocks prompt injection, jailbreaks, data exfiltration and unsafe content; deterministic rules always block, a classifier hit at or above its threshold always blocks, and a classifier outage blocks closed. The **Task-Relevance Guardrail** judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope; its action defaults to block and may be set to warn. A blocked input consumes no Attempt, leaves the Session resumable, and is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033).
+A policy that constrains what a Session may do — the Session token limit, file limits, rate limits, duplicate/padding detection, and content guardrails — and records a `guardrail_verdict` Event when it fires. A Conversation has no Turn cap (ADR-0043): the next Turn is refused only once the Session token limit is spent, with a notice to finish and submit, and the Session stays resumable. The content guardrails are two independent policies (ADR-0042): the **Prompt injection** guardrail (interface label) blocks prompt injection, jailbreaks, data exfiltration and unsafe content; deterministic rules always block, a classifier hit at or above its threshold always blocks, and a classifier outage blocks closed. The **Relevance check** guardrail judges whether the examinee's typed Turn is unrelated to the Question's pinned Task Scope and always blocks an off-topic message. The Config View enforces both for every Conversation Question with no enable toggle and no classifier choice; the engine still honours a historical Session's snapshotted policy, including a stored warn action. A blocked input consumes no Attempt, leaves the Session resumable, and is retained as **Refused Attempt** evidence but never becomes a Turn or an Attempt (ADR-0033 addendum); duplicate and padding detection is advisory only (ADR-0033).
 _Avoid_: screening, filter, moderation
 
 **Guardrail Policy**:
-The per-Question settings for the two content guardrails — each independently enabled with its own confidence threshold and action, plus one shared catalog classification Model — the Prompt-Injection Guardrail and the Task-Relevance Guardrail (ADR-0042). The Task-Relevance Guardrail also carries an optional **authored on-task statement**: when it is blank the classifier uses the derived Task Scope; when the Admin writes one it replaces the derived statement for the typed Turn, and it is snapshotted with the rest of the policy at Session start so a later edit cannot change an in-flight judgement (#125). The whole policy is stored outside the configuration and material hashes, like the Attempt Policy, so tuning a guardrail — including its authored statement — never invalidates a Validation record. Both guardrails are opt-in per Question (ADR-0033, ADR-0039, amended by ADR-0042 and #125).
+The per-Question settings for the two content guardrails — the stored confidence thresholds and the historical classifier Model, the Prompt injection guardrail and the Relevance check guardrail (ADR-0042). The Relevance check guardrail carries the required **What counts as on-topic for this question?** statement; when it is blank the classifier uses the derived Task Scope, and an authored value replaces the derived statement for the typed Turn. Both are snapshotted with the policy at Session start so a later edit cannot change an in-flight judgement (#125). Since #181 the Config View saves both guardrails enabled and blocking, with no checkbox, action or classifier choice; the stored thresholds and Model round-trip, and a historical Session keeps the policy it pinned. The whole policy is stored outside the configuration and material hashes, like the Attempt Policy, so tuning a guardrail — including its authored statement — never invalidates a Validation record (ADR-0033, ADR-0039, amended by ADR-0042 and #125).
 _Avoid_: screening, moderation settings, content filter
 
 **Guardrail Verdict**:
@@ -301,6 +302,10 @@ _Avoid_: raw score
 An Attempt's overall score: the weighted average of its applicable Dimension Scores, from 0 to 100. Proficiency Bands are retired for now (ADR-0046): the total is reported as a number, never as a band.
 _Avoid_: final score, total score
 
+**Peer comparison**:
+The Session report's comparison of the viewed Attempt against the other employees' stored **scored** Attempts at the **same Question in the same Organization** (ADR-0048). It shows one 0–100 track per measure — overall, Deliverable, Conversation and each Rubric Field — with a fill, a dashed peer-average marker, the peer Attempt count and a signed delta line; under **3** peer Attempts it reads **Not enough peer attempts yet** with no marker or delta. The viewed employee's own Attempts are excluded, Preview Sessions can never contribute, and a measure the viewed Attempt did not store shows no comparison. The averages come from what the engine already froze (stored Weighted Totals, Dimension Scores and per-field results); there is no stored benchmark table.
+_Avoid_: benchmark, leaderboard, percentile
+
 **Final Score**:
 The score a Question resolves to for an employee under its Attempt Policy, derived from that employee's Attempts. Dashboards aggregate Final Scores; each Attempt keeps its own stored Dimension Scores.
 _Avoid_: aggregate score, best score
@@ -309,21 +314,21 @@ _Avoid_: aggregate score, best score
 The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
 _Avoid_: retries, attempts
 
-**Judge**:
-The LLM-as-judge component that evaluates Rubric Fields for Output Scoring and Prompt Scoring. Multiple Choice Selection Questions use their answer key instead of a Judge.
+**Assessor**:
+The LLM that evaluates Rubric Fields for Output Scoring and Prompt Scoring, and that judges a Validation replay. Multiple Choice Selection Questions use their answer key instead. The refreshed interface copy says **assessor** — the Validation rail reads **Assessor model**, the replay log's footer **Assessed by** (#183) — while the implementation keeps the code and contract names `judge`, Judge Model and the judging pipeline, and a few older report lines still print "judge" (`Judge warnings`). The Conversation assessor protocol is currently v4 (ADR-0047).
 _Avoid_: scorer, evaluator
 
-**Judge agreement**:
-The proportion of repeated judge passes that return the same verdict for a Rubric Field on a Conversation Attempt, recorded with the result so a score's stability is visible. It is a reliability signal, not a score.
-_Avoid_: confidence score, certainty
+**Assessor agreement**:
+The proportion of repeated assessor passes that return the same verdict for a Rubric Field on a Conversation Attempt, recorded with the result so a score's stability is visible. It is a reliability signal, not a score. (The stored field is `judge.agreement`.)
+_Avoid_: confidence score, certainty, judge agreement
 
 **Assessment**:
-The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the confirmed final response scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and **Not assessed**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
+The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the confirmed final response scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and read **No score**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment.
 _Avoid_: grading, review, scoring tab
 
-**Not assessed**:
-The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). Not-assessed Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Scoring** while the v4 judge runs, and as a failed result (never a zero) if judging fails.
-_Avoid_: awaiting assessment, pending score, ungraded, incomplete
+**No score**:
+The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). It reads **No score** as plain text with no marker — never a fabricated score and never a promised assessment; **"Not assessed" is retired** (#174). No-score Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Awaiting assessment** while the v4 assessor runs, and as a failed result (never a zero) if judging fails.
+_Avoid_: not assessed, pending score, ungraded, incomplete
 
 **Not elicited**:
 A Conversation Rubric Field's outcome when the task gave no occasion to perform the behaviour. On a live Attempt it is recorded with the reason, excluded from the weighted aggregate, and is neither a zero nor a partial score; at Validation every configured field must be elicited, so an unelicited field fails the certificate instead.
@@ -362,7 +367,7 @@ The Admin View surface for Employee accounts: creating an Invite, assigning a Fu
 _Avoid_: employees tab, user management, HR directory
 
 **Config View**:
-The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the current Validation status in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields. On a Conversation Question the default is the constant documented template and **Browse defaults** offers that same template for every Question; the Question's own stored fields are its authored revision, which the Admin edits there.
+The tabbed admin workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (an Open-Ended Prompt's fourth tab keeps the name **Validation** because it stores Test cases and Reference Answers, not a conversation), with the current Validation status in the fixed aside. **Scoring** serves every Question Type: it holds the three dimension definition boxes and the weight ruler, and for Open-Ended and Conversation the rubric fields under the **Deliverable / Conversation / Token Efficiency** groups. On a Conversation Question the default is the constant documented template and **Browse defaults** offers that same 21-field catalogue for every Question; the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Goal token usage**; the Agent tab's Limits section no longer does.
 _Avoid_: edit screen
 
 **Configuration Register**:
@@ -382,13 +387,13 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Chat surface**:
-The Examinee View of a Conversation in focus mode: a session header carrying the Session-token ring (used against the Session token limit, with the exact figures in its tooltip), the case-file rail (brief, Materials, the Submit conversation card), an independently scrolling Transcript rendered from the Session's Active Path, and a sticky composer whose placeholder reads **Message the agent…** (with an attach-files, streaming and edit variant). **Chat** names this interface, never the Question Type, which is **Conversation**.
+The Examinee View of a Conversation in focus mode: a session header whose sub-line reads **Conversation · <model>** and which carries the Session-token ring (used against the Session token limit, with the exact figures in its tooltip), **Time remaining** on the same line, and the **Submit conversation** primary action; the case-file rail (Problem statement, Expected output, Materials); an independently scrolling Transcript rendered from the Session's Active Path; and a sticky composer whose accessible name is **Message** and whose placeholder reads **Message the agent…**. Finishing navigates **directly** to the Session report — there is no intermediate submitted screen (#177). A refused input renders as an ordinary examinee message followed by **I can't help with that request.** with no Turn number, stamp or label. **Chat** names this interface, never the Question Type, which is **Conversation**.
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report the provider model, the **Goal token usage** the Session pinned (the Token Efficiency target), the Attempt status/score and policy, and start/finish, with the Session tokens shown against the Session token limit in the Overview. It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report a plain-row block (Question, Function, Question type, Examinee, Started, Finished, provider model, the **Goal token usage** the Session pinned, Score out of 100, and the Attempt policy in words). It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:
-The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only Session reports. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only Session reports. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score.
 _Avoid_: candidate view

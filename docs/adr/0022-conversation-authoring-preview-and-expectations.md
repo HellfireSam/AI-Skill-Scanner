@@ -2,6 +2,7 @@
 
 **Status:** accepted (Phase 3, tickets #17, #20)
 **Amended by:** [ADR-0045](0045-conversation-confirm-and-submit.md) — the stored replay expectations no longer include a declared Submission (#145); Validation judges the replayed final Agent reply and its generated Artifacts, composed from the Active Path.
+**Amended by the UI-refresh wave (#173–#185):** the authoring surface this record describes is the refreshed Config View. The fourth tab is **Reference conversation** with the one line *Validation replays this conversation* on a Conversation (#183), Materials carry two channels with download always allowed ([ADR-0049](0049-always-downloadable-materials.md)), Capabilities use plain names and branching is always available ([ADR-0050](0050-always-available-branching.md)), guardrails are always enforced, and the replay log offers the three edit links back into the workbench. The decisions in this record — admin-owned authoring, preview of a not-ready Question, stored replay expectations and the reducer/watermark contract — are unchanged. The **Golden Script** is now the **Reference Conversation** and the **Harness Profile** is authored through the Config View on its own tab (ADR-0026/ADR-0027).
 **Complements:** ADR-0004 (Ready derives from a stored Validation), ADR-0011 (Conversation type and deferred scoring), ADR-0013 (developer-owned Harness Profile), ADR-0020 (Conversation Turn tree, SSE and evidence).
 
 ## Context
