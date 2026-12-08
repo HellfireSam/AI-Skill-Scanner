@@ -2,18 +2,11 @@
 
 import { useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
-import {
-  DEFAULT_MATERIAL_DISCLOSURE,
-  availableMaterialIdentifiers,
-  conversationTemplateValues,
-} from "@/lib/material-items";
-import {
-  conversationTemplateContract,
-  conversationTemplateError,
-  materialVariable,
-  renderConversationSystemPrompt,
-} from "@/lib/conversation-template";
+import { DEFAULT_MATERIAL_DISCLOSURE } from "@/lib/material-items";
 import { isImageMimeType } from "@/lib/extraction/formats";
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
+import { Stamp } from "@/components/ui";
+import { CONFIG_COPY } from "@/components/config/config-copy";
 
 interface Props {
   questionKey: string;
@@ -23,8 +16,6 @@ interface Props {
   assetUrls: Record<number, string>;
   /** False when the deployment disabled file Material Items (FILE_CAPABILITIES_ENABLED). */
   fileCapabilitiesEnabled: boolean;
-  systemPrompt: string;
-  questionContext: string;
   onChange: (items: MaterialItem[]) => void;
   onAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
   onError: (message: string) => void;
@@ -47,7 +38,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function Toggle({
+function ChannelToggle({
   checked,
   onChange,
   label,
@@ -57,20 +48,27 @@ function Toggle({
   label: string;
 }) {
   return (
-    <label className="flex items-start gap-2 text-[12px] text-graphite">
-      <input type="checkbox" className="mt-[3px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    <label className="flex items-start gap-2 border border-rule bg-panel px-2.5 py-2 text-[12px] text-graphite">
+      <input
+        type="checkbox"
+        className="checkbox mt-[1px]"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
       <span className="font-medium">{label}</span>
     </label>
   );
 }
 
 /**
- * The workbench's Materials editor (ADR-0028): an ordered list of Material Items,
- * each text or an uploaded Question Asset, with an independent Disclosure per
- * item. File uploads happen immediately and the saved configuration references
- * the immutable Asset; abandoned draft Assets are tolerated (no retention work in
- * this batch). The rendered system prompt preview shows exactly what the Agent
- * Under Test will receive.
+ * The workbench's Materials plate (#181, ADR-0028).
+ *
+ * Materials are their own plate with the two head actions (**Add item**,
+ * **Upload file or image**), the supporting-materials line and cross-icon removal.
+ * Each item keeps its title and ordered controls, but the two channels are only
+ * **Shown to examinee** and **Shared with agent**: download is always allowed and
+ * is no longer a per-item choice, the `{{material_N}}` chip and the View/Preview
+ * text affordances are gone, and the one prompt preview lives on the Agent tab.
  */
 export function MaterialsEditor({
   questionKey,
@@ -78,26 +76,19 @@ export function MaterialsEditor({
   assets,
   assetUrls,
   fileCapabilitiesEnabled,
-  systemPrompt,
-  questionContext,
   onChange,
   onAssetUploaded,
   onError,
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  // Per-item "View text"/"Preview text" disclosure (#127): the authored text of a
-  // Text Material, or the stored extracted text of a file Material.
-  const [textPreview, setTextPreview] = useState<Record<string, boolean>>({});
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
-  const toggleTextPreview = (id: string) =>
-    setTextPreview((current) => ({ ...current, [id]: !current[id] }));
 
   const update = (index: number, patch: Partial<MaterialItem>) => {
     onChange(items.map((item, current) => (current === index ? { ...item, ...patch } : item)));
   };
 
-  const updateDisclosure = (index: number, channel: keyof MaterialItem["disclosure"], value: boolean) => {
+  const updateDisclosure = (index: number, channel: "shownToExaminee" | "inAgentContext", value: boolean) => {
     update(index, { disclosure: { ...items[index].disclosure, [channel]: value } });
   };
 
@@ -151,7 +142,7 @@ export function MaterialsEditor({
           kind: "file",
           title: body.asset.filename,
           assetId: body.asset.id,
-          disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, downloadable: true },
+          disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
         },
       ]);
     } catch (error) {
@@ -162,52 +153,60 @@ export function MaterialsEditor({
     }
   };
 
-  // The preview renders through the same contract and values as the runtime
-  // (#40–#42): `{{materials}}`, `{{questionContext}}` and `{{material_N}}`.
-  const templateValues = conversationTemplateValues(questionContext, items, assets);
-  const renderedPrompt = renderConversationSystemPrompt(systemPrompt, templateValues);
-  const templateContract = conversationTemplateContract(systemPrompt, availableMaterialIdentifiers(items));
-  const templateWarning = conversationTemplateError(templateContract);
-
   return (
-    <div className="scroll-mt-20 sm:col-span-2 border-t border-rule pt-4" id="materials">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="plate scroll-mt-20" id="materials">
+      <div className="plate-head">
         <div>
-          <div className="label">Materials</div>
+          <div className="flex items-baseline gap-2">
+            <h2 className="section-title">{CONFIG_COPY.materials.title}</h2>
+            <Stamp tone="neutral">
+              {items.length} item{items.length === 1 ? "" : "s"}
+            </Stamp>
+          </div>
+          <p className="section-sub">{CONFIG_COPY.materials.subtitle}</p>
         </div>
-        <span className="text-[13px] text-muted">{items.length} item{items.length === 1 ? "" : "s"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={addText}>
+            {CONFIG_COPY.materials.addItem}
+          </button>
+          <label
+            className={`btn btn-secondary btn-sm cursor-pointer ${fileCapabilitiesEnabled ? "" : "cursor-not-allowed opacity-60"}`}
+          >
+            {uploading ? "Uploading…" : CONFIG_COPY.materials.upload}
+            <input
+              type="file"
+              className="sr-only"
+              disabled={!fileCapabilitiesEnabled || uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadFile(file);
+              }}
+            />
+          </label>
+          {!fileCapabilitiesEnabled ? (
+            <span className="text-[13px] text-muted">
+              File Material Items are disabled for this deployment (<code>FILE_CAPABILITIES_ENABLED</code>).
+            </span>
+          ) : null}
+        </div>
       </div>
 
-      <div className="mt-3 space-y-3">
+      <div className="plate-body space-y-3">
         {items.length === 0 ? (
           <p className="border border-dashed border-rule px-3 py-4 text-[12px] text-muted">
-            No Material Items yet. Add authored background or upload a document or image.
+            {CONFIG_COPY.materials.empty}
           </p>
         ) : null}
         {items.map((item, index) => {
           const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
+          const kindLabel = item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file";
           return (
             <div key={item.id} className="border border-rule bg-paper">
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
                 <span className="text-[10.5px] text-faint">
-                  {String(index + 1).padStart(2, "0")} ·{" "}
-                  {item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file"}
+                  {String(index + 1).padStart(2, "0")} <span aria-hidden="true">·</span> {kindLabel}
                 </span>
-                <span
-                  className="text-[13px] text-muted"
-                  title={
-                    item.disclosure.inAgentContext
-                      ? "Reference this item from the system prompt"
-                      : "Not in the Agent's context, so this identifier is unavailable"
-                  }
-                >
-                  {`{{${materialVariable(index + 1)}}}`}
-                </span>
-                {item.disclosure.inAgentContext ? null : (
-                  <span className="text-[13px] text-faint">
-                    not in Agent context
-                  </span>
-                )}
                 <input
                   className="input h-8 min-w-0 w-full text-[12.5px] sm:w-auto sm:flex-1"
                   aria-label={`Material item ${index + 1} title`}
@@ -219,142 +218,80 @@ export function MaterialsEditor({
                     type="button"
                     className="btn btn-secondary btn-sm"
                     aria-label={`Move Material item ${index + 1} up`}
+                    title={`Move Material item ${index + 1} up`}
                     onClick={() => move(index, -1)}
                     disabled={index === 0}
                   >
-                    ↑
+                    <ArrowUpIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     aria-label={`Move Material item ${index + 1} down`}
+                    title={`Move Material item ${index + 1} down`}
                     onClick={() => move(index, 1)}
                     disabled={index === items.length - 1}
                   >
-                    ↓
+                    <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(index)}>
-                    Remove
+                  <button
+                    type="button"
+                    className="btn btn-quiet px-2 text-faint hover:text-signal"
+                    aria-label={`Remove Material item ${index + 1}`}
+                    title="Remove"
+                    onClick={() => remove(index)}
+                  >
+                    <CloseIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
                 </div>
               </div>
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
-                  <>
-                    <textarea
-                      className="textarea min-h-[120px] text-[12px]"
-                      aria-label={`Material item ${index + 1} text`}
-                      value={item.text ?? ""}
-                      onChange={(event) => update(index, { text: event.target.value })}
-                    />
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        aria-expanded={Boolean(textPreview[item.id])}
-                        onClick={() => toggleTextPreview(item.id)}
-                      >
-                        {textPreview[item.id] ? "Hide text" : "View text"}
-                      </button>
-                    </div>
-                    {textPreview[item.id] ? (
-                      <div>
-                        <div className="label">As the examinee reads it</div>
-                        <div className="border border-rule bg-paper px-2.5 pb-2 pt-1">
-                          {/* The examinee's own reading plate, so what the Admin
-                              reviews is what the problem screen shows: interface
-                              face, not the code face. */}
-                          <div
-                            data-material-preview="text"
-                            className="max-h-[320px] scroll-thin whitespace-pre-wrap text-[13px] leading-relaxed text-graphite"
-                          >
-                            {item.text && item.text.trim() !== "" ? item.text : "(no text yet)"}
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
+                  <textarea
+                    className="textarea min-h-[120px] text-[12px]"
+                    aria-label={`Material item ${index + 1} text`}
+                    value={item.text ?? ""}
+                    onChange={(event) => update(index, { text: event.target.value })}
+                  />
+                ) : asset ? (
                   <div className="text-[12px] text-graphite">
-                    {asset ? (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11.5px] text-ink">{asset.filename}</span>
-                          <span className="text-[10.5px] text-faint">
-                            {asset.mimeType} · {formatBytes(asset.sizeBytes)}
-                            {isImageMimeType(asset.mimeType)
-                              ? " · image"
-                              : ` · ${asset.extraction?.characterCount ?? 0} chars extracted`}
-                          </span>
-                        </div>
-                        {isImageMimeType(asset.mimeType) ? (
-                          <>
-                            {assetUrls[asset.id] ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={assetUrls[asset.id]}
-                                alt={asset.filename}
-                                className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
-                              />
-                            ) : null}
-                            {/* An image carries no text: say so rather than show
-                                an empty preview (#127). */}
-                            <p className="mt-1 text-[11.5px] text-muted">This image has no text to preview.</p>
-                          </>
-                        ) : (
-                          <>
-                            {asset.extraction?.truncated ? (
-                              <p className="mt-1 text-[13px] text-signal">
-                                Extraction truncated this file at the configured character limit.
-                              </p>
-                            ) : null}
-                            <div className="mt-1">
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                aria-expanded={Boolean(textPreview[item.id])}
-                                onClick={() => toggleTextPreview(item.id)}
-                              >
-                                {textPreview[item.id] ? "Hide preview" : "Preview text"}
-                              </button>
-                            </div>
-                            {textPreview[item.id] ? (
-                              <div className="mt-1 border border-rule bg-paper px-2.5 pb-2 pt-1">
-                                <div className="label">Extracted text the Agent receives</div>
-                                <div
-                                  data-material-preview="extracted"
-                                  className="max-h-[320px] scroll-thin whitespace-pre-wrap text-[13px] leading-relaxed text-graphite"
-                                >
-                                  {asset.extractedText && asset.extractedText.trim() !== ""
-                                    ? asset.extractedText
-                                    : "(no text was extracted from this file)"}
-                                </div>
-                              </div>
-                            ) : null}
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-[11.5px] text-signal">
-                        This item references Asset {item.assetId ?? "(missing)"}, which is not in this Question. Upload
-                        the file again.
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11.5px] text-ink">{asset.filename}</span>
+                      <span className="text-[10.5px] text-faint">
+                        {asset.mimeType} · {formatBytes(asset.sizeBytes)}
+                        {isImageMimeType(asset.mimeType)
+                          ? " · image"
+                          : ` · ${asset.extraction?.characterCount ?? 0} characters extracted`}
+                      </span>
+                    </div>
+                    {isImageMimeType(asset.mimeType) && assetUrls[asset.id] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={assetUrls[asset.id]}
+                        alt={asset.filename}
+                        className="mt-1.5 max-h-40 w-auto max-w-full border border-rule object-contain"
+                      />
+                    ) : null}
+                    {asset.extraction?.truncated ? (
+                      <p className="mt-1 text-[13px] text-signal">
+                        Extraction truncated this file at the configured character limit.
                       </p>
-                    )}
+                    ) : null}
                   </div>
+                ) : (
+                  <p className="text-[11.5px] text-signal">
+                    This item references Asset {item.assetId ?? "(missing)"}, which is not in this Question. Upload
+                    the file again.
+                  </p>
                 )}
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <Toggle
-                    label="Shown on problem screen"
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <ChannelToggle
+                    label={CONFIG_COPY.materials.channels[0]}
                     checked={item.disclosure.shownToExaminee}
                     onChange={(value) => updateDisclosure(index, "shownToExaminee", value)}
                   />
-                  <Toggle
-                    label="Downloadable"
-                    checked={item.disclosure.downloadable}
-                    onChange={(value) => updateDisclosure(index, "downloadable", value)}
-                  />
-                  <Toggle
-                    label="Sent to the Agent"
+                  <ChannelToggle
+                    label={CONFIG_COPY.materials.channels[1]}
                     checked={item.disclosure.inAgentContext}
                     onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
                   />
@@ -365,59 +302,7 @@ export function MaterialsEditor({
         })}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={addText}>
-          Add text item
-        </button>
-        <label
-          className={`btn btn-secondary btn-sm cursor-pointer ${fileCapabilitiesEnabled ? "" : "cursor-not-allowed opacity-60"}`}
-        >
-          {uploading ? "Uploading…" : "Upload file or image"}
-          <input
-            type="file"
-            className="sr-only"
-            disabled={!fileCapabilitiesEnabled || uploading}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void uploadFile(file);
-            }}
-          />
-        </label>
-        {!fileCapabilitiesEnabled ? (
-          <span className="text-[13px] text-muted">
-            File Material Items are disabled for this deployment (<code>FILE_CAPABILITIES_ENABLED</code>).
-          </span>
-        ) : null}
-      </div>
       {uploadError ? <p className="mt-2 text-[12px] text-signal">{uploadError}</p> : null}
-
-      <details className="mt-4 border border-rule bg-paper">
-        <summary className="disclosure cursor-pointer px-3 py-2 text-[12px] font-medium text-graphite">
-          Preview the rendered system prompt
-        </summary>
-        <div className="border-t border-rule px-3 py-2.5">
-          {templateWarning ? (
-            <p className="mb-2 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">{templateWarning}</p>
-          ) : null}
-          {availableMaterialIdentifiers(items).length > 0 ? (
-            <>
-              <div className="label">Material identifiers</div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {availableMaterialIdentifiers(items).map((identifier) => (
-                  <code key={identifier} className="border border-rule bg-paper px-1.5 py-0.5 text-[13px]">
-                    {`{{${identifier}}}`}
-                  </code>
-                ))}
-              </div>
-            </>
-          ) : null}
-          <div className="label mt-3">Rendered system prompt</div>
-          <pre className="mono-block mt-1 max-h-[260px] scroll-thin whitespace-pre-wrap text-[11.5px]">
-            {systemPrompt.trim() === "" ? "(this Harness Profile has no system prompt yet)" : renderedPrompt}
-          </pre>
-        </div>
-      </details>
-    </div>
+    </section>
   );
 }

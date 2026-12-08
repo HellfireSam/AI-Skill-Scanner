@@ -13,16 +13,11 @@
  */
 
 import { Fragment, useRef, useState } from "react";
-import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
-import { type FieldDimension, type FieldKind, type QuestionType } from "@/lib/types";
-import {
-  SCORING_TYPES,
-  normaliseFieldTarget,
-  scoringTypeSummary,
-  sourceRefText,
-} from "@/lib/rubric-display";
+import { type FieldDimension, type QuestionType } from "@/lib/types";
+import { scoringTypeSummary, sourceRefText } from "@/lib/rubric-display";
+import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { InstrumentLibrary } from "./InstrumentLibrary";
 import { fieldDimensionLabel } from "./labels";
 import { ScoringSectionHead } from "./ScoringSectionHead";
@@ -93,7 +88,7 @@ export function RubricSection({
             <p>
               {fields.length === 0
                 ? isConversation
-                  ? "No rubric fields yet. Without fields the Question keeps the not-assessed behaviour (Attempts stay Not assessed); adding one enables scoring."
+                  ? "No rubric fields yet. Without fields the Attempts are not scored; adding one enables scoring."
                   : "No rubric fields yet. Add one to start scoring."
                 : `No ${fieldDimensionLabel(type, dimension)} fields. Add one to score this side of the instrument.`}
             </p>
@@ -170,106 +165,15 @@ export function RubricSection({
                         {isOpen ? (
                           <tr className="rubric-editor-row">
                             <td colSpan={columns} data-label="" id={`rubric-field-${index}`}>
-                              <div className="grid gap-3 sm:grid-cols-12">
-                                <div className="sm:col-span-3">
-                                  <label className="label">Label</label>
-                                  <input
-                                    className="input"
-                                    aria-label={`Rubric field ${index + 1} label`}
-                                    value={field.label}
-                                    onChange={(event) => updateField(index, { label: event.target.value })}
-                                  />
-                                </div>
-                                <div className="sm:col-span-9">
-                                  <label className="label">Judge instruction</label>
-                                  <AutoGrowTextarea
-                                    className="textarea min-h-[44px] resize-none"
-                                    aria-label={`Rubric field ${index + 1} judge instruction`}
-                                    value={field.description}
-                                    onValueChange={(value) => updateField(index, { description: value })}
-                                  />
-                                </div>
-                              </div>
-                              <div className="mt-3 grid gap-3 sm:grid-cols-12">
-                                <div className="sm:col-span-3">
-                                  <label className="label">Dimension</label>
-                                  <select
-                                    className="select"
-                                    aria-label={`Rubric field ${index + 1} dimension`}
-                                    value={field.dimension}
-                                    onChange={(event) =>
-                                      updateField(index, { dimension: event.target.value as FieldDimension })
-                                    }
-                                  >
-                                    <option value="output">{fieldDimensionLabel(type, "output")}</option>
-                                    <option value="prompt">{fieldDimensionLabel(type, "prompt")}</option>
-                                  </select>
-                                </div>
-                                <div className={field.kind === "boolean" ? "sm:col-span-5" : "sm:col-span-3"}>
-                                  <label className="label">Scoring type</label>
-                                  <select
-                                    className="select"
-                                    aria-label={`Rubric field ${index + 1} scoring type`}
-                                    value={field.kind}
-                                    onChange={(event) => {
-                                      const kind = event.target.value as FieldKind;
-                                      updateField(index, {
-                                        kind,
-                                        target: normaliseFieldTarget(kind, field.target),
-                                      });
-                                    }}
-                                  >
-                                    {SCORING_TYPES.map((option) => (
-                                      <option key={option.value} value={option.value}>
-                                        {option.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                                {/* A Yes/No field has no meaningful target, so the input
-                                    is hidden; the stored target stays normalised to 1. */}
-                                {field.kind === "boolean" ? null : (
-                                  <div className="sm:col-span-2">
-                                    <label className="label">Target</label>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      className="input"
-                                      aria-label={`Rubric field ${index + 1} target`}
-                                      value={field.target}
-                                      onChange={(event) =>
-                                        updateField(index, { target: Number(event.target.value) || 0 })
-                                      }
-                                    />
-                                  </div>
-                                )}
-                                <div className="sm:col-span-2">
-                                  <label className="label">Weight</label>
-                                  <input
-                                    type="number"
-                                    min={0.1}
-                                    step={0.1}
-                                    className="input"
-                                    aria-label={`Rubric field ${index + 1} weight`}
-                                    value={field.weight}
-                                    onChange={(event) =>
-                                      updateField(index, { weight: Number(event.target.value) || 1 })
-                                    }
-                                  />
-                                </div>
-                              </div>
-                              {isConversation ? (
-                                <div className="mt-3">
-                                  <label className="label">Source reference</label>
-                                  <input
-                                    className="input"
-                                    aria-label={`Rubric field ${index + 1} source reference`}
-                                    placeholder="e.g. Anthropic's 4D Framework · Delegation #9, This case's brief, Self-designed"
-                                    value={field.sourceRef}
-                                    onChange={(event) => updateField(index, { sourceRef: event.target.value })}
-                                  />
-                                </div>
-                              ) : null}
+                              {/* The one shared Rubric Field editor (#181), used here
+                                  and by the New Question form. */}
+                              <RubricFieldEditor
+                                field={field}
+                                type={type}
+                                ariaPrefix={`Rubric field ${index + 1}`}
+                                showSourceRef={isConversation}
+                                onChange={(patch) => updateField(index, patch)}
+                              />
                             </td>
                           </tr>
                         ) : null}

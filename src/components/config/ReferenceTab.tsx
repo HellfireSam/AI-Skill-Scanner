@@ -1,0 +1,198 @@
+"use client";
+
+/**
+ * The Validation tab: Test cases and Reference Answers (Open-Ended) or the
+ * Reference Conversation (Conversation).
+ *
+ * Structural only in #181 (the tab split): the surface is moved out of the one
+ * large workbench component without restyling. #183 owns the rename to Reference
+ * conversation and its refresh.
+ */
+
+import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
+import { SectionHeading, Stamp } from "@/components/ui";
+import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
+
+interface Props {
+  draft: ConfigurationDraft;
+}
+
+export function ReferenceTab({ draft }: Props) {
+  const type = draft.question.type;
+  if (type === "multiple_choice") return null;
+
+  return (
+    <div className="space-y-6">
+      {type === "open_ended" ? (
+        <section className="plate scroll-mt-20" id="test-cases">
+          <div className="plate-head">
+            <SectionHeading title="Test cases and Reference Answers" />
+            <div className="flex items-center gap-2">
+              <Stamp tone="neutral">
+                {draft.testCases.length} case{draft.testCases.length === 1 ? "" : "s"}
+              </Stamp>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={draft.addTestCase}>
+                Add Test Case
+              </button>
+            </div>
+          </div>
+          {draft.testCases.length === 0 ? (
+            <div className="empty">
+              <div className="empty-title">No Test Cases yet</div>
+              <div className="empty-body">
+                Add a Test Case with its input material and Reference Answer. Without one the Question cannot be
+                validated and stays Not Ready.
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3 p-4 sm:p-5">
+              {draft.testCases.map((testCase, index) => (
+                <details key={index} className="border border-rule bg-paper" open={index === 0}>
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="text-[12px] font-medium text-graphite">
+                        {testCase.label || `Test Case ${index + 1}`}
+                      </span>
+                      {testCase.isLiveCase ? <Stamp tone="measure">Live run case</Stamp> : null}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => draft.removeTestCase(index)}
+                    >
+                      Remove
+                    </button>
+                  </summary>
+                  <div className="grid gap-4 border-t border-rule p-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label" htmlFor={`tc-label-${index}`}>
+                        Label
+                      </label>
+                      <input
+                        id={`tc-label-${index}`}
+                        className="input"
+                        value={testCase.label}
+                        onChange={(event) => draft.updateTestCase(index, { label: event.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`tc-id-${index}`}>
+                        Test Case id
+                      </label>
+                      <input
+                        id={`tc-id-${index}`}
+                        className="input text-[12px]"
+                        value={testCase.id}
+                        onChange={(event) => draft.updateTestCase(index, { id: event.target.value })}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`tc-input-${index}`}>
+                        Input material
+                      </label>
+                      <textarea
+                        id={`tc-input-${index}`}
+                        className="textarea min-h-[140px] text-[12.5px]"
+                        value={testCase.input}
+                        onChange={(event) => draft.updateTestCase(index, { input: event.target.value })}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`tc-answer-${index}`}>
+                        Reference Answer (the prompt Validation replays)
+                      </label>
+                      <textarea
+                        id={`tc-answer-${index}`}
+                        className="textarea min-h-[140px] text-[12.5px]"
+                        value={testCase.referenceAnswer}
+                        onChange={(event) => draft.updateTestCase(index, { referenceAnswer: event.target.value })}
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 sm:col-span-2">
+                      <input
+                        type="radio"
+                        name="live-test-case"
+                        className="checkbox"
+                        checked={testCase.isLiveCase}
+                        onChange={() => draft.setLiveTestCase(index)}
+                      />
+                      <span className="text-[12.5px] text-graphite">
+                        Use this as the live-run case the examinee and the agent see
+                      </span>
+                    </label>
+                  </div>
+                </details>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {type === "conversation" ? (
+        <section className="plate scroll-mt-20" id="reference-conversation">
+          <div className="plate-head">
+            <SectionHeading title="Reference Conversation" />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={draft.addTurn}>
+              Add Turn
+            </button>
+          </div>
+          <p className="px-4 pt-3 text-[12px] leading-relaxed text-muted sm:px-5">
+            Validation replays these Turn inputs and judges the replay&apos;s own final Agent reply plus the files it
+            generates — there is no separate Submission to author.
+          </p>
+          <div className="space-y-3 p-4 sm:p-5">
+            {draft.referenceTurns.map((turn, index) => (
+              <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <label className="label" htmlFor={`turn-input-${index}`}>
+                    Turn {index + 1} examinee input
+                  </label>
+                  <textarea
+                    id={`turn-input-${index}`}
+                    className="textarea min-h-[90px] text-[12.5px]"
+                    value={turn.input}
+                    onChange={(event) => draft.updateTurn(index, { input: event.target.value })}
+                  />
+                  <label className="label mt-2" htmlFor={`turn-label-${index}`}>
+                    Label (optional)
+                  </label>
+                  <input
+                    id={`turn-label-${index}`}
+                    className="input"
+                    value={turn.label ?? ""}
+                    onChange={(event) => draft.updateTurn(index, { label: event.target.value })}
+                  />
+                </div>
+                <div className="flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Move Turn ${index + 1} up`}
+                    title={`Move Turn ${index + 1} up`}
+                    disabled={index === 0}
+                    onClick={() => draft.moveTurn(index, -1)}
+                  >
+                    <ArrowUpIcon className="icon icon-sm" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Move Turn ${index + 1} down`}
+                    title={`Move Turn ${index + 1} down`}
+                    disabled={index === draft.referenceTurns.length - 1}
+                    onClick={() => draft.moveTurn(index, 1)}
+                  >
+                    <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => draft.removeTurn(index)}>
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

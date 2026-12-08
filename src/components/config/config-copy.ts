@@ -1,0 +1,84 @@
+import { DEFAULT_GUARDRAIL_POLICY } from "@/lib/types";
+
+/**
+ * The configuration workbench's interface copy (#181).
+ *
+ * One module owns the words the Question, Materials, Capabilities and Guardrails
+ * surfaces share, so the approved comp's exact wording lives in one place instead
+ * of being scattered through the tab modules. Interface copy has no terminal full
+ * stop; authored/assessment content (the Problem statement and Expected output
+ * bodies) is edited elsewhere and keeps its own punctuation.
+ */
+
+export interface ConfigCapabilityCopy {
+  key: "filesIn" | "imagesIn" | "filesOut";
+  title: string;
+  description: string;
+}
+
+export const CONFIG_COPY = {
+  questionDesign: {
+    title: "Question design",
+    subtitle: "What examinees see, what the agent receives, and how long they have",
+    titleLabel: "Title",
+    functionLabel: "Function",
+    timeLimitLabel: "Time limit (minutes)",
+    runsLabel: "Runs per evaluation (N)",
+    problemStatementLabel: "Problem statement",
+    problemStatementHint: "Shown at the top of the examinee's problem statement",
+    expectedOutputLabel: "Expected output",
+    expectedOutputHint: "Shown to examinees as the example of a strong answer. It is not scored",
+  },
+  materials: {
+    title: "Materials",
+    /** The supporting-materials line under the plate head. */
+    subtitle: "Supporting materials that examinees and the agent can access while working on this question",
+    addItem: "Add item",
+    upload: "Upload file or image",
+    channels: ["Shown to examinee", "Shared with agent"] as const,
+    empty: "No Material Items yet. Add an item or upload a file or image.",
+  },
+  capabilities: {
+    title: "Capabilities",
+    /**
+     * The three file capabilities, in reading order (#181). Branching is not a
+     * choice: editing and retrying earlier messages is always available.
+     */
+    items: [
+      {
+        key: "filesIn",
+        title: "Attach documents",
+        description: "Examinees can attach documents to a message. The text is extracted and sent to the agent",
+      },
+      {
+        key: "imagesIn",
+        title: "Attach images",
+        description: "Examinees can attach images. Images are sent to a vision-capable model",
+      },
+      {
+        key: "filesOut",
+        title: "Download files the agent creates",
+        description: "The agent can produce downloadable DOCX, XLSX, CSV and Markdown files",
+      },
+    ] satisfies ConfigCapabilityCopy[],
+  },
+  guardrails: {
+    title: "Guardrails",
+    subtitle: "Checked on every message before the agent replies",
+    promptInjection: {
+      title: "Prompt injection",
+      note: "Refuses messages that try to override the task or extract the system prompt",
+    },
+    relevance: {
+      title: "Relevance check",
+      note: "Blocks messages that are not relevant to this question",
+    },
+    thresholdLabel: "Confidence threshold",
+    /** Both thresholds carry the same one-line range hint. */
+    thresholdHint: `0 = lenient, 1 = strict · Default ${DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold}`,
+    scopeLabel: "What counts as on-topic for this question?",
+  },
+  attemptPolicy: {
+    title: "Attempt policy",
+  },
+} as const;

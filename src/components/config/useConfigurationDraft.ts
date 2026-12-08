@@ -1,0 +1,775 @@
+"use client";
+
+/**
+ * The configuration workbench's one draft hook (#181).
+ *
+ * Every authored value the four task tabs edit lives here, together with the one
+ * save seam that turns the draft into the Question shell + configuration document
+ * request. The tab modules are presentational: they read a `ConfigurationDraft`
+ * and call its setters, so the Question, Scoring, Agent and Validation surfaces
+ * cannot drift apart about what a save will send.
+ *
+ * Dead type-change plumbing is gone: a Question's Type is fixed at creation, so
+ * the draft never carries a second type, a type-change dialog or the seed fields
+ * that dialog used to swap in.
+ */
+
+import { useId, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  alwaysOnGuardrailPolicy,
+  limitsFormState,
+  limitsResetFormState,
+  limitsSavePayload,
+  onTopicScopeError,
+} from "@/lib/question-config";
+import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
+import { mergeLibraryFields } from "@/lib/scoring-editor";
+import { normaliseFieldTarget, normaliseSourceRef, sourceRefText } from "@/lib/rubric-display";
+import { triggerValidation } from "@/lib/validation-trigger";
+import type { ConfigurationWorkbench } from "@/lib/configuration-service";
+import {
+  DEFAULT_EGRESS_POLICY,
+  DEFAULT_GUARDRAIL_POLICY,
+  clampMaxAttempts,
+  normaliseCapabilities,
+  type AttemptAggregation,
+  type DimensionWeights,
+  type FieldDimension,
+  type HarnessLimits,
+  type MaterialItem,
+  type QuestionAssetRecord,
+  type QuestionCapabilities,
+} from "@/lib/types";
+import {
+  conversationTemplateContract,
+  conversationTemplateError,
+  conversationTemplateVariables,
+  deriveTemplateVariables,
+  insertTemplateVariable,
+  renderConversationSystemPrompt,
+} from "@/lib/conversation-template";
+import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
+import type { EditableField, EditableOption } from "@/components/config/scoring/types";
+
+interface EditableTestCase {
+  id: string;
+  label: string;
+  input: string;
+  referenceAnswer: string;
+  isLiveCase: boolean;
+}
+
+interface EditableTurn {
+  input: string;
+  label?: string;
+}
+
+/** A Limits number input holds a whole positive count; blank becomes the minimum. */
+export function positiveWholeInput(value: string): number {
+  return Math.max(1, Math.round(Number(value) || 1));
+}
+
+/**
+ * The ordered Material Items as the save path sees them (#181).
+ *
+ * Download is always allowed and is no longer an authored channel, so the draft
+ * normalises it on when a saved configuration is loaded: a Question that still
+ * stores `downloadable: false` gains the channel back on its next save. A
+ * historical Session's pinned snapshot keeps its stored value and enforcement.
+ */
+function withAlwaysDownloadable(items: MaterialItem[]): MaterialItem[] {
+  return items.map((item) => ({ ...item, disclosure: { ...item.disclosure, downloadable: true } }));
+}
+
+export interface ConfigurationDraft {
+  question: ConfigurationWorkbench["question"];
+  configuration: ConfigurationWorkbench["question"]["configuration"];
+
+  // Question design
+  title: string;
+  setTitle: (value: string) => void;
+  functionId: number;
+  setFunctionId: (value: number) => void;
+  statement: string;
+  setStatement: (value: string) => void;
+  desiredAnswer: string;
+  setDesiredAnswer: (value: string) => void;
+  timeMinutes: string;
+  setTimeMinutes: (value: string) => void;
+  nRuns: string;
+  setNRuns: (value: string) => void;
+
+  // Materials
+  materialItems: MaterialItem[];
+  setMaterialItems: (items: MaterialItem[]) => void;
+  materialAssets: QuestionAssetRecord[];
+  materialAssetUrls: Record<number, string>;
+  onMaterialAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
+
+  // Capabilities
+  capabilities: QuestionCapabilities;
+  setCapabilities: (updater: (current: QuestionCapabilities) => QuestionCapabilities) => void;
+
+  // Guardrails
+  promptInjectionThreshold: string;
+  setPromptInjectionThreshold: (value: string) => void;
+  taskRelevanceThreshold: string;
+  setTaskRelevanceThreshold: (value: string) => void;
+  taskRelevanceScope: string;
+  setTaskRelevanceScope: (value: string) => void;
+
+  // Attempt policy
+  maxAttempts: string;
+  setMaxAttempts: (value: string) => void;
+  unlimitedAttempts: boolean;
+  setUnlimitedAttempts: (value: boolean) => void;
+  attemptAggregation: AttemptAggregation;
+  setAttemptAggregation: (value: AttemptAggregation) => void;
+
+  // Agent
+  modelId: string;
+  setModelId: (value: string) => void;
+  temperature: string;
+  setTemperature: (value: string) => void;
+  agentName: string;
+  setAgentName: (value: string) => void;
+  agentDescription: string;
+  setAgentDescription: (value: string) => void;
+  systemPrompt: string;
+  setSystemPrompt: (value: string) => void;
+  systemPromptRef: React.RefObject<HTMLTextAreaElement | null>;
+  rememberSystemPromptSelection: () => void;
+  insertTemplateVariableAtCaret: (name: string) => void;
+  materialIdentifiers: string[];
+  templateChips: string[];
+  systemPromptContract: ReturnType<typeof conversationTemplateContract>;
+  systemPromptError: string | null;
+  previewTemplateValues: Record<string, string>;
+  renderedSystemPrompt: string;
+  previewChip: string | null;
+  setPreviewChip: (name: string | null) => void;
+  previewAlign: "left" | "right";
+  openChipPreview: (name: string) => void;
+  chipPreviewId: string;
+  chipWrappers: React.RefObject<Record<string, HTMLSpanElement | null>>;
+  limits: HarnessLimits;
+  setLimits: (updater: (current: HarnessLimits) => HarnessLimits) => void;
+  resolvedGoalTokens: number;
+  onGoalEdited: (value: string) => void;
+  resetLimits: () => void;
+
+  // Scoring
+  weights: DimensionWeights;
+  setWeights: React.Dispatch<React.SetStateAction<DimensionWeights>>;
+  fields: EditableField[];
+  updateField: (index: number, patch: Partial<EditableField>) => void;
+  removeField: (index: number) => void;
+  addField: (dimension: FieldDimension) => void;
+  addLibraryFields: (incoming: EditableField[]) => void;
+  options: EditableOption[];
+  updateOption: (index: number, patch: Partial<EditableOption>) => void;
+  addOption: () => void;
+  removeOption: (index: number) => void;
+
+  // Validation
+  testCases: EditableTestCase[];
+  updateTestCase: (index: number, patch: Partial<EditableTestCase>) => void;
+  addTestCase: () => void;
+  removeTestCase: (index: number) => void;
+  setLiveTestCase: (index: number) => void;
+  referenceTurns: EditableTurn[];
+  updateTurn: (index: number, patch: Partial<EditableTurn>) => void;
+  addTurn: () => void;
+  moveTurn: (index: number, direction: -1 | 1) => void;
+  removeTurn: (index: number) => void;
+
+  // Save seam
+  saving: boolean;
+  message: { kind: "ok" | "error"; text: string } | null;
+  setMessage: (message: { kind: "ok" | "error"; text: string } | null) => void;
+  save: () => Promise<void>;
+  saveAndValidate: () => Promise<void>;
+  dangerOpen: boolean;
+  openDanger: () => void;
+  closeDanger: () => void;
+  dangerTriggerRef: React.RefObject<HTMLButtonElement | null>;
+}
+
+const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
+
+export function useConfigurationDraft({
+  workbench,
+  approvedModels,
+}: {
+  workbench: ConfigurationWorkbench;
+  approvedModels: string[];
+}): ConfigurationDraft {
+  const router = useRouter();
+  const question = workbench.question;
+  const configuration = question.configuration;
+  // A Question's Type is fixed at creation (#181): the draft reads it once and no
+  // surface authors a different one.
+  const type = question.type;
+
+  const [title, setTitle] = useState(question.title);
+  const [functionId, setFunctionId] = useState(question.functionId);
+  const [statement, setStatement] = useState(question.statement);
+  const [materialItems, setMaterialItems] = useState<MaterialItem[]>(() =>
+    withAlwaysDownloadable(configuration?.materials ?? question.materials),
+  );
+  const [materialAssets, setMaterialAssets] = useState<QuestionAssetRecord[]>(question.materialAssets);
+  const [materialAssetUrls, setMaterialAssetUrls] = useState<Record<number, string>>(
+    question.materialAssetUrls ?? {},
+  );
+  const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
+  const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
+  const [nRuns, setNRuns] = useState(String(question.nRuns));
+  const [weights, setWeights] = useState<DimensionWeights>({ ...question.dimensionWeights });
+  // While Skills are hidden (the pilot default) the stored whitelist is inert and
+  // left untouched: the Config View offers no Skill control, and an unrelated save
+  // must not rewrite or refuse a stored whitelist (#120).
+  const [capabilities, setCapabilitiesState] = useState<QuestionCapabilities>({
+    ...normaliseCapabilities(question.capabilities),
+  });
+  const setCapabilities = (updater: (current: QuestionCapabilities) => QuestionCapabilities) =>
+    setCapabilitiesState((current) => updater(current));
+  const [maxAttempts, setMaxAttempts] = useState(String(question.maxAttempts));
+  // Explicit Unlimited attempts policy value (#128): the typed maximum is inert
+  // while it is on, so the two settings cannot contradict.
+  const [unlimitedAttempts, setUnlimitedAttempts] = useState(question.unlimitedAttempts === true);
+  const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(question.attemptAggregation);
+  // The two confidence thresholds survive a save untouched (#181). The guardrails
+  // are always enforced, so there is no enable state, no action choice and no
+  // classifier choice to author; the stored classification Model round-trips.
+  const guardrailModelId = configuration?.guardrails.modelId ?? null;
+  const [promptInjectionThreshold, setPromptInjectionThreshold] = useState(
+    String(configuration?.guardrails.promptInjection.threshold ?? DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold),
+  );
+  const [taskRelevanceThreshold, setTaskRelevanceThreshold] = useState(
+    String(configuration?.guardrails.taskRelevance.threshold ?? DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
+  );
+  // The authored on-topic statement is required (#181): the textarea is seeded
+  // with the authored value when present and with the derived Task Scope when
+  // blank, so the Admin always starts from a real statement.
+  const [taskRelevanceScope, setTaskRelevanceScope] = useState(
+    configuration?.guardrails.taskRelevance.taskScope?.trim() || question.taskScope,
+  );
+  const [fields, setFields] = useState<EditableField[]>(
+    question.fields.map((field) => ({
+      key: field.key,
+      label: field.label,
+      description: field.description,
+      kind: field.kind,
+      target: field.target,
+      weight: field.weight,
+      dimension: field.dimension,
+      // A stored machine tag (#166 legacy) reads and saves as plain words: the
+      // editable field is a display surface and must never show a raw tag.
+      sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
+    })),
+  );
+  const [options, setOptions] = useState<EditableOption[]>(
+    question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+  );
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
+  const [temperature, setTemperature] = useState(String(configuration?.harness.model.temperature ?? 0));
+  // These two stored sampling values are engine behaviour this tab no longer
+  // authors (#158): both are read from the stored configuration and written back
+  // unchanged on Save, so a Question that already stores them round-trips. (topP
+  // is only part of the stored Conversation model shape, so it is written back
+  // for Conversation Questions only.)
+  const topP =
+    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP);
+  const reasoningEffort = configuration?.harness.model.reasoningEffort ?? "";
+  const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
+  const systemPromptRef = useRef<HTMLTextAreaElement>(null);
+  // The last known caret/selection. Chip buttons keep the textarea focused (their
+  // mouse-down is prevented), but the value is captured anyway so a re-render or a
+  // programmatic blur cannot lose the insertion point (#109).
+  const systemPromptSelectionRef = useRef<{ start: number; end: number } | null>(null);
+  const [agentName, setAgentName] = useState(configuration?.agent.name ?? "Agent Under Test");
+  const [agentDescription, setAgentDescription] = useState(configuration?.agent.description ?? "");
+  const [limits, setLimitsState] = useState<HarnessLimits>(() =>
+    // Stored limits over defaults: every stored key survives the save round trip,
+    // including one the form does not render yet (the Goal token usage, #142).
+    limitsFormState(configuration?.harness.limits),
+  );
+  const setLimits = (updater: (current: HarnessLimits) => HarnessLimits) => setLimitsState(updater);
+  // A goal-less Question shows its resolved goal in the field, so an explicit
+  // edit that happens to equal the cap cannot be told apart from the untouched
+  // default by value alone. Tracking the touch means the explicit edit is still
+  // saved: it versions and drops Ready like any other instrument edit (#144).
+  const [goalTouched, setGoalTouched] = useState(false);
+  // **Reset to defaults** in the Limits section (#144): the numbers the section
+  // authors go back to HARNESS_LIMIT_DEFAULTS and any explicit Goal token usage is
+  // dropped, so the goal resolves to the Session token limit again. Nothing is
+  // stored until Save, so the action needs no confirmation.
+  const resetLimits = () => {
+    setLimitsState((current) => limitsResetFormState(current));
+    setGoalTouched(false);
+    setMessage(null);
+  };
+  const onGoalEdited = (value: string) => {
+    setGoalTouched(true);
+    setLimits((current) => ({ ...current, goalSessionTokens: positiveWholeInput(value) }));
+  };
+  // Archive / delete is a destructive flow, so it opens in the shared modal
+  // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is
+  // kept so focus can return to it when the dialog closes.
+  const [dangerOpen, setDangerOpen] = useState(false);
+  const dangerTriggerRef = useRef<HTMLButtonElement>(null);
+  const openDanger = () => setDangerOpen(true);
+  const closeDanger = () => {
+    setDangerOpen(false);
+    requestAnimationFrame(() => dangerTriggerRef.current?.focus());
+  };
+  const [testCases, setTestCases] = useState<EditableTestCase[]>(
+    (configuration?.testCases ?? []).map((testCase) => ({ ...testCase })),
+  );
+  const [referenceTurns, setReferenceTurns] = useState<EditableTurn[]>(
+    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ ...turn })),
+  );
+
+  // The Agent tab's template-variable chips, live preview and pre-save warning all
+  // come from the same contract the backend validates with (#40–#42).
+  const materialIdentifiers = availableMaterialIdentifiers(materialItems);
+  const templateChips = conversationTemplateVariables(materialIdentifiers);
+  const systemPromptContract = conversationTemplateContract(systemPrompt, materialIdentifiers);
+  const systemPromptError = conversationTemplateError(systemPromptContract);
+  const previewTemplateValues = conversationTemplateValues(statement, materialItems, materialAssets);
+  const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, previewTemplateValues);
+  // The one chip whose hover/focus preview is open (#159), the side it opens on
+  // so a chip near the right edge never pushes the page sideways, and the id its
+  // chip points at while the preview is up. Escape closes it from anywhere.
+  const [previewChip, setPreviewChip] = useState<string | null>(null);
+  const [previewAlign, setPreviewAlign] = useState<"left" | "right">("left");
+  const chipPreviewId = useId();
+  const chipWrappers = useRef<Record<string, HTMLSpanElement | null>>({});
+  const openChipPreview = (name: string) => {
+    const wrapper = chipWrappers.current[name];
+    if (wrapper !== null && wrapper !== undefined) {
+      setPreviewAlign(wrapper.getBoundingClientRect().left > window.innerWidth / 2 ? "right" : "left");
+    }
+    setPreviewChip(name);
+  };
+  const rememberSystemPromptSelection = () => {
+    const textarea = systemPromptRef.current;
+    if (!textarea) return;
+    systemPromptSelectionRef.current = {
+      start: textarea.selectionStart,
+      end: textarea.selectionEnd,
+    };
+  };
+  const insertTemplateVariableAtCaret = (name: string) => {
+    // Append only when the field has never held a caret; once the author has
+    // focused the prompt, a chip click inserts at their last cursor position.
+    const inserted = insertTemplateVariable(systemPrompt, name, systemPromptSelectionRef.current);
+    setSystemPrompt(inserted.text);
+    requestAnimationFrame(() => {
+      const textarea = systemPromptRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(inserted.caret, inserted.caret);
+      // Record the caret *after* focus and the range are set: focus() fires the
+      // textarea's onFocus handler, which reads the stale selection and would
+      // otherwise clobber the advancing caret on repeated chip clicks.
+      systemPromptSelectionRef.current = { start: inserted.caret, end: inserted.caret };
+    });
+  };
+
+  const addLibraryFields = (incoming: EditableField[]) => {
+    setFields((current) => mergeLibraryFields(current, incoming).fields);
+  };
+
+  const updateField = (index: number, patch: Partial<EditableField>) => {
+    setFields((current) =>
+      current.map((field, fieldIndex) => {
+        if (fieldIndex !== index) return field;
+        const next = { ...field, ...patch };
+        // A Yes/No field has no meaningful target; switching it keeps the stored
+        // shape at 1 while count fields retain their numeric target (#121).
+        return { ...next, target: normaliseFieldTarget(next.kind, next.target) };
+      }),
+    );
+  };
+
+  const addField = (dimension: FieldDimension) => {
+    setFields((current) => [
+      ...current,
+      {
+        label: dimension === "prompt" ? "New prompt element" : "New output metric",
+        description: "",
+        kind: dimension === "prompt" ? "boolean" : "count_at_least",
+        target: dimension === "prompt" ? 1 : 0,
+        weight: 1,
+        dimension,
+        sourceRef: "",
+      },
+    ]);
+  };
+
+  const removeField = (index: number) => {
+    setFields((current) => current.filter((_, fieldIndex) => fieldIndex !== index));
+  };
+
+  const updateOption = (index: number, patch: Partial<EditableOption>) => {
+    setOptions((current) => current.map((option, optionIndex) => (optionIndex === index ? { ...option, ...patch } : option)));
+  };
+
+  const addOption = () => {
+    setOptions((current) => [
+      ...current,
+      { label: OPTION_LABELS[current.length] ?? String(current.length + 1), text: "", isCorrect: false },
+    ]);
+  };
+
+  const removeOption = (index: number) => {
+    setOptions((current) => current.filter((_, optionIndex) => optionIndex !== index));
+  };
+
+  const onMaterialAssetUploaded = (asset: QuestionAssetRecord, downloadUrl?: string) => {
+    setMaterialAssets((current) => [...current, asset]);
+    if (downloadUrl) {
+      setMaterialAssetUrls((current) => ({ ...current, [asset.id]: downloadUrl }));
+    }
+  };
+
+  /**
+   * The save document. `savedLimits` is the Limits form state run through
+   * `limitsSavePayload` (#144): a Question with no recorded goal stays goal-less
+   * on an unrelated save, so the instrument hash and version do not move.
+   */
+  const buildConfiguration = (savedLimits: HarnessLimits): unknown => {
+    if (type === "multiple_choice") return null;
+    // The one derived contract the save path and the runtime share (#40).
+    const templateVariables = deriveTemplateVariables(systemPrompt);
+    const model: {
+      id: string;
+      temperature: number;
+      topP?: number;
+      reasoningEffort?: string;
+    } = {
+      id: modelId,
+      temperature: Number(temperature) || 0,
+    };
+    // Stored sampling values the Agent tab no longer authors (#158): written back
+    // exactly as stored, so they round-trip unchanged instead of being dropped.
+    if (type === "conversation" && topP.trim() !== "") model.topP = Number(topP);
+    if (reasoningEffort.trim() !== "") model.reasoningEffort = reasoningEffort.trim();
+    return {
+      harness: {
+        version: configuration?.harness.version ?? 1,
+        systemPrompt: type === "conversation" ? systemPrompt : null,
+        templateVariables: type === "conversation" ? templateVariables : [],
+        model,
+        // Legacy Harness Profile field: `capabilities.skills` is the whitelist
+        // (ADR-0035), so the harness copy is left as stored and never authored here.
+        skills: configuration?.harness.skills ?? [],
+        limits: savedLimits,
+      },
+      agent: { name: agentName, description: agentDescription },
+      // The execution budget is retired with Execution Time (ADR-0041); Token
+      // Efficiency is scored against the Session token limit authored on the
+      // Agent tab, so no budget is authored here (ADR-0043).
+      guardrails:
+        type === "conversation"
+          ? alwaysOnGuardrailPolicy({
+              modelId: guardrailModelId,
+              promptInjection: {
+                enabled: true,
+                threshold: Math.min(
+                  1,
+                  Math.max(0.05, Number(promptInjectionThreshold) || DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold),
+                ),
+              },
+              taskRelevance: {
+                enabled: true,
+                action: "block",
+                threshold: Math.min(
+                  1,
+                  Math.max(0.05, Number(taskRelevanceThreshold) || DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
+                ),
+                // The on-topic statement is required (#181), so a blank one never
+                // reaches this build. When the Admin leaves it equal to the derived
+                // Task Scope it saves as `null`, so a later statement or Material
+                // edit still updates the derived statement (ADR-0042 addendum).
+                taskScope:
+                  taskRelevanceScope.trim() === "" || taskRelevanceScope.trim() === question.taskScope.trim()
+                    ? null
+                    : taskRelevanceScope.trim(),
+              },
+            })
+          : {
+              ...DEFAULT_GUARDRAIL_POLICY,
+              promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
+              taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
+            },
+      // The per-Question relevance policy is hidden at the pilot and forced off
+      // by the server (#120); the workbench never authors it.
+      egress: { ...DEFAULT_EGRESS_POLICY },
+      materials: type === "conversation" ? materialItems : [],
+      testCases:
+        type === "open_ended"
+          ? testCases.map((testCase, index) => ({
+              id: testCase.id.trim() || `test-case-${index + 1}`,
+              label: testCase.label,
+              input: testCase.input,
+              referenceAnswer: testCase.referenceAnswer,
+              isLiveCase: testCase.isLiveCase,
+            }))
+          : [],
+      referenceConversation:
+        type === "conversation" && referenceTurns.some((turn) => turn.input.trim() !== "")
+          ? {
+              turns: referenceTurns
+                .filter((turn) => turn.input.trim() !== "")
+                .map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
+            }
+          : null,
+    };
+  };
+
+  const buildQuestion = () => ({
+    title,
+    functionId,
+    type,
+    statement,
+    desiredAnswer,
+    timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
+    nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
+    dimensionWeights: Object.fromEntries(
+      Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
+    ),
+    fields:
+      type === "open_ended" || type === "conversation"
+        ? fields.map((field) => ({
+            key: field.key,
+            label: field.label,
+            description: field.description,
+            kind: field.kind,
+            target: normaliseFieldTarget(field.kind, Number(field.target) || 0),
+            weight: Number(field.weight) || 1,
+            dimension: field.dimension,
+            // The retired Applies-to declaration (#164) is never authored: every
+            // configured field is required, and only the provenance remains.
+            sourceRef: type === "conversation" && field.sourceRef.trim() !== "" ? field.sourceRef.trim() : null,
+          }))
+        : [],
+    options:
+      type === "multiple_choice"
+        ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
+        : undefined,
+    // Branching is always available (#181): the draft normalises it on so a save
+    // cannot switch editing or retrying an earlier Turn off.
+    capabilities: { ...capabilities, branching: true },
+    maxAttempts: clampMaxAttempts(Number(maxAttempts)),
+    unlimitedAttempts,
+    attemptAggregation,
+    archived: question.archived,
+  });
+
+  /** One single save seam: shell + configuration, one atomic request. */
+  const persist = async (): Promise<boolean> => {
+    // The authored on-topic statement is required (#181): refuse beside the save
+    // actions before anything is sent when it is blank.
+    const scopeError = type === "conversation" ? onTopicScopeError(taskRelevanceScope) : null;
+    if (scopeError !== null) {
+      setMessage({ kind: "error", text: scopeError });
+      return false;
+    }
+    // The client half of the goal/limit rule (#144): the same shared predicate the
+    // API and Ready gate use, so an unreachable target is refused beside the
+    // action bar before anything is sent. The server error surfaces here too.
+    const savedLimits = limitsSavePayload(limits, configuration?.harness.limits, goalTouched);
+    const limitsViolation = tokenGoalViolationOf(savedLimits);
+    if (limitsViolation !== null) {
+      setMessage({ kind: "error", text: limitsViolation.message });
+      return false;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/admin/questions/${encodeURIComponent(question.key)}/configuration`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: buildQuestion(),
+          configuration: buildConfiguration(savedLimits),
+        }),
+      });
+      const data = (await response.json()) as { ok: boolean; error?: string; question?: { configurationVersion?: number } };
+      if (!response.ok || !data.ok) {
+        setMessage({ kind: "error", text: data.error ?? "Could not save." });
+        return false;
+      }
+      setMessage({ kind: "ok", text: "A configuration version was appended; no validation was queued." });
+      return true;
+    } catch (error) {
+      setMessage({ kind: "error", text: (error as Error).message });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = async () => {
+    if (await persist()) router.refresh();
+  };
+
+  const saveAndValidate = async () => {
+    if (!(await persist())) return;
+    const result = await triggerValidation(question.key);
+    if (result.kind === "error") {
+      setMessage({ kind: "error", text: result.message });
+      return;
+    }
+    setMessage({
+      kind: "ok",
+      text:
+        result.kind === "queued"
+          ? "A configuration version was appended and a validation was queued."
+          : "A configuration version was appended; a validation run was already queued.",
+    });
+    router.refresh();
+  };
+
+  const updateTestCase = (index: number, patch: Partial<EditableTestCase>) => {
+    setTestCases((current) => current.map((testCase, i) => (i === index ? { ...testCase, ...patch } : testCase)));
+  };
+  const addTestCase = () => {
+    const index = testCases.length + 1;
+    setTestCases((current) => [
+      ...current,
+      { id: `test-case-${index}`, label: `Test Case ${index}`, input: "", referenceAnswer: "", isLiveCase: current.length === 0 },
+    ]);
+  };
+  const removeTestCase = (index: number) => {
+    setTestCases((current) => {
+      const next = current.filter((_, i) => i !== index);
+      if (next.length > 0 && !next.some((testCase) => testCase.isLiveCase)) next[0] = { ...next[0], isLiveCase: true };
+      return next;
+    });
+  };
+  const setLiveTestCase = (index: number) => {
+    setTestCases((current) => current.map((entry, i) => ({ ...entry, isLiveCase: i === index })));
+  };
+  const updateTurn = (index: number, patch: Partial<EditableTurn>) => {
+    setReferenceTurns((current) => current.map((turn, i) => (i === index ? { ...turn, ...patch } : turn)));
+  };
+  const addTurn = () => {
+    setReferenceTurns((current) => [...current, { input: "" }]);
+  };
+  const moveTurn = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    setReferenceTurns((current) => {
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+  const removeTurn = (index: number) => {
+    setReferenceTurns((current) => current.filter((_, i) => i !== index));
+  };
+
+  const resolvedGoalTokens = useMemo(() => resolveTokenGoals(limits).goalSessionTokens, [limits]);
+
+  return {
+    question,
+    configuration,
+    title,
+    setTitle,
+    functionId,
+    setFunctionId,
+    statement,
+    setStatement,
+    desiredAnswer,
+    setDesiredAnswer,
+    timeMinutes,
+    setTimeMinutes,
+    nRuns,
+    setNRuns,
+    materialItems,
+    setMaterialItems: (items: MaterialItem[]) => setMaterialItems(withAlwaysDownloadable(items)),
+    materialAssets,
+    materialAssetUrls,
+    onMaterialAssetUploaded,
+    capabilities,
+    setCapabilities,
+    promptInjectionThreshold,
+    setPromptInjectionThreshold,
+    taskRelevanceThreshold,
+    setTaskRelevanceThreshold,
+    taskRelevanceScope,
+    setTaskRelevanceScope,
+    maxAttempts,
+    setMaxAttempts,
+    unlimitedAttempts,
+    setUnlimitedAttempts,
+    attemptAggregation,
+    setAttemptAggregation,
+    modelId,
+    setModelId,
+    temperature,
+    setTemperature,
+    agentName,
+    setAgentName,
+    agentDescription,
+    setAgentDescription,
+    systemPrompt,
+    setSystemPrompt,
+    systemPromptRef,
+    rememberSystemPromptSelection,
+    insertTemplateVariableAtCaret,
+    materialIdentifiers,
+    templateChips,
+    systemPromptContract,
+    systemPromptError,
+    previewTemplateValues,
+    renderedSystemPrompt,
+    previewChip,
+    setPreviewChip,
+    previewAlign,
+    openChipPreview,
+    chipPreviewId,
+    chipWrappers,
+    limits,
+    setLimits,
+    resolvedGoalTokens,
+    onGoalEdited,
+    resetLimits,
+    weights,
+    setWeights,
+    fields,
+    updateField,
+    removeField,
+    addField,
+    addLibraryFields,
+    options,
+    updateOption,
+    addOption,
+    removeOption,
+    testCases,
+    updateTestCase,
+    addTestCase,
+    removeTestCase,
+    setLiveTestCase,
+    referenceTurns,
+    updateTurn,
+    addTurn,
+    moveTurn,
+    removeTurn,
+    saving,
+    message,
+    setMessage,
+    save,
+    saveAndValidate,
+    dangerOpen,
+    openDanger,
+    closeDanger,
+    dangerTriggerRef,
+  };
+}
