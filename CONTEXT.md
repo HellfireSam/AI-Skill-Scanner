@@ -40,6 +40,18 @@ _Avoid_: invitation email, signup, magic link
 An assessment item belonging to exactly one Function, identified by an immutable Question Key and presented to an examinee as a Session.
 _Avoid_: task, exercise, test
 
+**Pilot bank**:
+The three Questions the default `npm run seed` creates, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Open-Ended Prompt) and `operations-fix-prioritisation-evidence` (Conversation). The pilot cut takes and demos only these three; the rest of the seeded catalogue is reachable only through the explicit full profile.
+_Avoid_: pilot questions, demo bank, trimmed catalogue
+
+**Seed profile**:
+The named slice of the demo catalogue a seed run creates: **pilot** (the pilot bank; `npm run seed`) or **full** (the whole seeded catalogue and its demo history; `npm run seed:full`). The profile is explicit at the seed entry point, and every test suite pins the profile it depends on.
+_Avoid_: seed mode, environment
+
+**Demo data**:
+The committed, synthetic, engine-produced Sessions, Attempts, Validations and seeded history a run writes into an empty database with no provider key, network or token spend. The pilot profile's demo is the pilot bank and the Attempts its Questions carry; the full profile's demo is the whole seeded catalogue and its history. Seeded Attempts and Validations are recorded-shape fixtures and must be re-recorded against a live Provider before a live pilot.
+_Avoid_: sample data, fixtures (the repo reserves *fixture* for the recorded provider/judge files)
+
 **Materials**:
 The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each text or a file, each with its own Disclosure. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
 _Avoid_: dataset, attachments, assessment data
@@ -100,7 +112,7 @@ The admin-authored worked example attached to a Question and shown to examinees 
 _Avoid_: desired answer
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). Rubric Fields are admin-editable configuration: on a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension, an **Applies to** declaration (stored as `required`/`conditional`, read as **Every task** / **When the task calls for it**) and a source reference rendered in plain words (ADR-0036; #126 keeps the stored values unchanged and the code name `elicitation`).
+A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). On a Conversation Question each carries a Scoring type, a target where the Scoring type uses one, a weight, a dimension and a source reference recorded in plain words (`Anthropic's 4D Framework · Delegation #9`, `This case's brief`, `Self-designed`, or those joined with ` + `); there is no per-field applicability declaration — a field is either in the Question's instrument or it is not. Every configured field is required: Validation requires the Reference Conversation replay to elicit each one. Rubric Fields are admin-editable configuration (ADR-0036): the Conversation default is **one constant documented template**, and a Question's own fields are its **authored revision**.
 _Avoid_: metric, criterion, KPI
 
 **Scoring type**:
@@ -314,7 +326,7 @@ The display state of a finished Conversation Attempt whose Question has no confi
 _Avoid_: awaiting assessment, pending score, ungraded, incomplete
 
 **Not elicited**:
-A Conversation Rubric Field's outcome when the task gave no occasion to perform the behaviour. It is recorded with the reason, excluded from the weighted aggregate, and is neither a zero nor a partial score.
+A Conversation Rubric Field's outcome when the task gave no occasion to perform the behaviour. On a live Attempt it is recorded with the reason, excluded from the weighted aggregate, and is neither a zero nor a partial score; at Validation every configured field must be elicited, so an unelicited field fails the certificate instead.
 _Avoid_: absent, missed, untested
 
 **Instrument status**:
@@ -324,7 +336,7 @@ _Avoid_: maturity, version
 ### Readiness and validation
 
 **Validation**:
-The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as a Validation record. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every required field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). The judged deliverable is the replay's own **confirmed final response** — its final Agent reply plus the generated Artifacts on its Active Path, extracted for the judge — composed by the same function a live Session uses; there is no authored reference submission (#145). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the stored Validation record notes that accepted gap (Phase 4, #35; ADR-0031).
+The end-to-end check that replays a Question's Reference Answer or Reference Conversation and records the result as a Validation record. Validation is triggered from the Config View, runs as a queued worker job through the same Harness Profile and Judging Pipeline as live scoring, and gates Ready. It passes when the replay completes and every Rubric Field is judged; the Reference Answer's score is recorded as a baseline, not a pass line. It is invalidated by any change to the Question's configuration, Harness Profile, provider model string or reference content. A scored Conversation's Validation also judges the replay (protocol v3), requires every configured field to be elicited and records a Reference Score baseline — never a pass threshold (ADR-0036). The judged deliverable is the replay's own **confirmed final response** — its final Agent reply plus the generated Artifacts on its Active Path, extracted for the judge — composed by the same function a live Session uses; there is no authored reference submission (#145). A Conversation Validation does not exercise file-bearing examinee Turns; when Files In is enabled the stored Validation record notes that accepted gap (Phase 4, #35; ADR-0031).
 _Avoid_: test, check, pass/fail
 
 **Ready**:
@@ -338,7 +350,7 @@ _Avoid_: golden score, pass mark
 ### Surfaces
 
 **Question Log**:
-The per-Function catalog of Questions in the Admin View, showing each Question's status, type and attempt count, and opening its Config View or Examinee View.
+The per-Function catalog of Questions in the Admin View, showing each Question's status, type and attempt count, and opening its Config View or Examinee View. At the pilot it lists the three pilot Questions.
 _Avoid_: question bank, question list
 
 **Admin View**:
@@ -350,7 +362,7 @@ The Admin View surface for Employee accounts: creating an Invite, assigning a Fu
 _Avoid_: employees tab, user management, HR directory
 
 **Config View**:
-The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the current Validation status in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields.
+The tabbed admin workbench for one Question: Question, Scoring, Agent and Validation, with the current Validation status in a fixed aside. **Scoring** serves every Question Type: it holds the dimension weights and, for Open-Ended and Conversation, the rubric fields. On a Conversation Question the default is the constant documented template and **Browse defaults** offers that same template for every Question; the Question's own stored fields are its authored revision, which the Admin edits there.
 _Avoid_: edit screen
 
 **Configuration Register**:

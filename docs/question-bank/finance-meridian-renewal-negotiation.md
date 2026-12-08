@@ -210,8 +210,8 @@ Keep the eight core `prompt` fields verbatim from the default catalogue. Promote
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5; `{{materials}}` resolves only items 1–4.
-3. Instrument has the 8 core fields, `conv_sensitive_data` and `conv_final_check` promoted to required, and the case-specific Deliverable descriptions from the appendix.
-4. Reference Conversation saved; Validation replays it and **every required field is elicited**; `conv_corrects_error` cites a Turn and verbatim quote.
+3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sensitive_data` and `conv_final_check` as opt-in fields, and the case-specific Deliverable descriptions from the appendix.
+4. Reference Conversation saved; Validation replays it and **every configured field is elicited**; `conv_corrects_error` cites a Turn and verbatim quote.
 5. Reference Score is recorded as a baseline (no threshold), and the certificate shows the draft instrument status.
 6. A manual weak path (accept the briefing, skip the ceiling) fails the intended fields.
 7. Preview Run completes inside 25 minutes / 16,000 tokens; the reference path should consume well under both.

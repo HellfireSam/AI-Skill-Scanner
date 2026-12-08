@@ -224,8 +224,8 @@ Variant B's rubric adds one Deliverable fact: **the plan states plainly that the
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5.
-3. Instrument: 8 core fields + `conv_sequence` + `conv_sensitive_data` required + case-specific Deliverable descriptions.
-4. Reference Conversation replayed; all required fields elicited; the reference Submission restores safety stock by 13 Feb and records it.
+3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sequence` and `conv_sensitive_data` as opt-in fields, and the case-specific Deliverable descriptions.
+4. Reference Conversation replayed; all configured fields elicited; the reference Submission restores safety stock by 13 Feb and records it.
 5. Reference Score baseline recorded; certificate shows draft instrument status.
 6. Weak path (copy the draft) fails the intended fields; a plan that uses Eastern Cold for Greyfield must fail `del_no_invented_claims`/`del_required_facts` on the certification fact.
 7. Preview Run fits 25 minutes / 16,000 tokens.

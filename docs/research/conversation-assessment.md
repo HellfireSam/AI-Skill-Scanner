@@ -653,7 +653,7 @@ What could not be verified, what is marketing, and what would need an experiment
 
 ## 11. Implementation direction
 
-**Added by the Lead.** This section is the decision the research was commissioned for. It takes §8's evidence as given and fits one direction to the platform's actual machinery: the five-dimension scoring envelope frozen by the parity gate, admin-authored Rubric Fields, the asynchronous Judging Pipeline, the execution certificate, and the event log. The target is the Phase 6 **Assessment** framework in [implementation-plan.md](../implementation-plan.md) and the deferred scoring in [ADR-0011](../adr/0011-conversation-question-type.md). **The direction below was adopted as design in [ADR-0036](../adr/0036-conversation-assessment-instrument.md); the canonical instrument catalogue is [conversation-scoring-rubric.md](../conversation-scoring-rubric.md). It is designed, not built; the pilot keeps Conversation Attempts unscored.**
+**Added by the Lead.** This section is the decision the research was commissioned for. It takes §8's evidence as given and fits one direction to the platform's actual machinery: the five-dimension scoring envelope frozen by the parity gate, admin-authored Rubric Fields, the asynchronous Judging Pipeline, the execution certificate, and the event log. The target is the Phase 6 **Assessment** framework in [implementation-plan.md](../implementation-plan.md) and the deferred scoring in [ADR-0011](../adr/0011-conversation-question-type.md). **The direction below was adopted as design in [ADR-0036](../adr/0036-conversation-assessment-instrument.md) and is built (calibration pending); the canonical instrument catalogue is [conversation-scoring-rubric.md](../conversation-scoring-rubric.md).** This section records the research-era proposal: the pilot cut later reclassified parts of it (the constant documented template, the authored revision, plain-word provenance, and every configured field being required — ADR-0036's pilot-cut amendment).
 
 ### 11.1 The decision
 
@@ -733,6 +733,8 @@ Two consequences of the per-field design worth stating, because they replace hid
 The **verbatim default field catalogue** — every dimension, every field's judge-facing wording, kind, target and elicitation status, and the source each row took inspiration from — now lives as a canonical design document: [conversation-scoring-rubric.md](../conversation-scoring-rubric.md). It is the alignment artefact for scoring; this section remains the decision and architecture record.
 
 ### 11.4 "Not elicited" is a first-class outcome
+
+*Pilot-cut note: the per-field `elicitation` (required/conditional) declaration this section proposes was retired by #164 — every configured field is required at Validation, and a field is either in the Question's instrument or not. ADR-0036's pilot-cut amendment records the decision; `source_ref` and the `elicited` verdict are unchanged.*
 
 This is the single most important scoring-science fix (Scan R6; §4.4, §9; §10's elicitation gap). A bounded task will not occasion every behaviour — the Index found fact-checking in only 8.7% of conversations and its artifact effect shows polished deliverable conditions *suppress* discernment (§3.3). Scoring absence as zero would punish an examinee for the task's design.
 

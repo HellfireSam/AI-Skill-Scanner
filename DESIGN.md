@@ -268,8 +268,9 @@ A marker is allowed only for state that changes and drives a decision:
 | red | blocked, failed, error, guardrail block |
 | grey/idle | neutral: abandoned, not assessed |
 
-Everything else is **plain text**: question type, counts, programme versions, model ids, hashes, Material
-identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login states.
+Everything else is **plain text**: question type, counts, programme versions, model ids, certificate state,
+Material identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login
+states. Fingerprints stay in the evidence and configuration version; admin copy prints no hash (#167).
 `Archived` is normalised to the pending tone wherever it appears.
 The same fact is stated once — Preview is explained once per screen, version/readiness/model once per
 workbench, and provenance goes into a **details disclosure**: Session details on the chat surface (its
@@ -377,13 +378,16 @@ Archived marker wherever it appears.
   section switcher over Rubric Fields — **Deliverable {count}** / **Conversation {count}** on a
   Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended Prompt, the first section
   default. Only the active group's table, empty state and **Add blank field** action render; the
-  collapsed row shows label, **Applies to**, **Scoring type**, weight and plain-word source, and the
+  collapsed row shows label, **Scoring type**, weight and the plain-word source reference, and the
   expanded editor shows label, judge instruction, dimension, Scoring type, target for count types only,
-  weight, **Applies to** and the exact raw source reference. **Browse defaults** stays in the rubric
-  section head and opens the pinned instrument as a flat list of field name and instruction, grouped by
-  4D indicator: an already-added row is a checked, disabled checkbox and an addable row a normal checkbox,
-  and the footer counts the selected and the not-added fields; weights and unsaved field edits survive
-  switching. The **Agent** tab holds
+  weight and the plain-word source reference (a legacy machine tag is resolved to those words before it is
+  shown or edited; there is no Applies-to field, because every configured field is required). **Browse
+  defaults** stays in the rubric section head and opens the **constant documented template** — the same
+  21-field catalogue for every Conversation Question, independent of its key (#165) — as a flat list of
+  field name and instruction, grouped by the 4D indicator behind each field's source reference: an
+  already-added row is a checked, disabled checkbox and an addable row a normal checkbox, and the footer
+  counts the selected and the not-added fields; weights and unsaved field edits survive switching. A
+  Question's own stored fields are its authored revision, not a library entry. The **Agent** tab holds
   Agent configuration and one always-visible **Limits** section — the two authored token numbers lead,
   **Session token limit** (the hard cap, no Turn cap) first and **Goal token usage** second, each with one
   line of helper copy that keeps a cap and a target apart ("Caps the whole Session, hidden reasoning

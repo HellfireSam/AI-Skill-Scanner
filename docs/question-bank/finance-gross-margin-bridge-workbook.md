@@ -75,7 +75,7 @@ The composed deliverable is the generated `Q3_margin_bridge.xlsx` on the Active 
 
 ## 5. Instrument
 
-Eight core prompt fields (verbatim from the default catalogue), `conv_sensitive_data` promoted to required, and six case-specific Deliverable fields (all required):
+The eight template prompt fields verbatim, `conv_sensitive_data` as an opt-in field in the authored revision, and six case-specific Deliverable fields (every configured field is required at Validation):
 
 | Key | Kind | Target | Dimension | What the judge checks |
 |---|---|---|---|---|

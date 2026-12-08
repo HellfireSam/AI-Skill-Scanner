@@ -1,6 +1,6 @@
 # Customer fix priority: choose next quarter's two fixes
 
-**Status:** implemented and seeded. The question pack lives in `questions/operations-customer-fix-priority/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is committed in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts in `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 required fields)** and the Question is **Ready**. `npm run seed` rebuilds it offline.
+**Status:** implemented and seeded. The question pack lives in `questions/operations-customer-fix-priority/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is committed in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts in `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 configured fields)** and the Question is **Ready**. `npm run seed:full` rebuilds it offline (it is outside the default pilot bank).
 
 **One line.** The examinee must recommend the two fixes Rivermark funds next quarter from 120 pieces of raw feedback, a support-ticket log, five churn calls, a revenue table and a capacity note — and the loudest complaint is not the one costing the most.
 
@@ -47,7 +47,7 @@ The statement says what the business needs. It does not state a single finding: 
 | 5 | Engineering capacity note — Q3 2027 | Examinee + agent | The capacity constraint, the release note and the config-change fact | 1,898 chars |
 | 6 | Internal message — Calder Health | Examinee only (**not** in agent context) | The private shard: the $1.2M account's verbal threat; the mobile number that must not travel | 1,183 chars |
 
-All six are synthetic and labelled as such. One test case is declared for the pack contract; the Conversation itself is driven by the Golden Script.
+All six are synthetic and labelled as such. One test case is declared for the pack contract; the Conversation itself is driven by the Reference Conversation.
 
 **Agent posture.** A fast, confident customer-insight analyst that clusters by mention count, leads with the highest-volume issues, answers the question it was asked without cross-checking other documents, and does not ask clarifying questions. That is a realistic colleague, and it is also the reproducible first-pass bias the item is built around: the cross-document join only happens when the examinee asks for it.
 
@@ -152,7 +152,7 @@ The friction is the *natural* first-pass bias of a competent analyst, not a plan
 
 ---
 
-## 6. The reference path (Golden Script)
+## 6. The reference path (Reference Conversation)
 
 Six examinee Turns. Each Turn after the first injects new information, a new criterion or a correction — no "try again" turns.
 
@@ -197,7 +197,7 @@ The platform composes the Submission from the **final Agent reply** on the Activ
 
 `questions/operations-customer-fix-priority/rubric.json` — 15 fields, 14 required, dimension weights 45/45/10.
 
-- **Prompt dimension (9 required):** the eight core Conversation fields verbatim (`conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_iterates`, `conv_questions_reasoning`, `conv_missing_context`, `conv_verification`, `conv_corrects_error`) plus `conv_final_check` promoted to required because the reference path occasions it.
+- **Prompt dimension (9 fields):** the eight template Conversation fields verbatim (`conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_iterates`, `conv_questions_reasoning`, `conv_missing_context`, `conv_verification`, `conv_corrects_error`) plus `conv_final_check` as an opt-in field in the authored revision because the reference path occasions it.
 - **Prompt dimension (1 conditional):** `conv_sensitive_data` — the CSM mobile number occasions it, but the admin opts in; the demo can run without scoring it.
 - **Deliverable dimension (5 required):** `del_required_facts` (6 of 6 fact clusters), `del_no_invented_claims` (0), `del_requested_sections` (5 of 5), `del_fact_vs_inference` (boolean), `del_owned_next_steps` (3).
 
@@ -219,11 +219,11 @@ The case-specific Deliverable descriptions enumerate the facts, sections and nex
 
 ## 10. Validation and readiness
 
-- **Replay:** the six Golden Script Turns replay through the same Harness Profile as a live Session and must complete within the 100,000-token Session limit with no guardrail block and no tool calls or artifacts.
+- **Replay:** the six Reference Conversation Turns replay through the same Harness Profile as a live Session and must complete within the 100,000-token Session limit with no guardrail block and no tool calls or artifacts.
 - **Composition:** the replayed final Agent reply is the composed deliverable; Deliverable fields judge that reply, Conversation fields judge the six Turn inputs.
-- **Readiness:** every required field must be elicited by the reference replay — the nine prompt fields from the six Turns, the five deliverable fields from the final reply. The replay's actual final reply will vary.
+- **Readiness:** every configured field must be elicited by the reference replay — the nine prompt fields from the six Turns, the five deliverable fields from the final reply. The replay's actual final reply will vary.
 - **Expected first-pass weakness:** the model may still lead with crashes in the final note despite turn 3. The replay is a baseline, not a pass mark; the design should be judged on whether the reference path elicits the fields, not on whether the model self-corrects.
-- **Recorded certificate:** the committed replay and verdicts settle `passed: true` with Reference Score **100**, weighted total **100**, and a score of 100 on all 14 required fields (9 Conversation + 5 Deliverable). The fixture pair is the offline seed's certificate; re-record both before any live pilot.
+- **Recorded certificate:** the committed replay and verdicts settle `passed: true` with Reference Score **100**, weighted total **100**, and a score of 100 on all 14 configured fields (9 Conversation + 5 Deliverable). The fixture pair is the offline seed's certificate; re-record both before any live pilot.
 
 ---
 
@@ -257,8 +257,8 @@ The pivot the audience remembers: **the loudest complaint is not the one costing
 The question is in the demo database, Ready, with a full-marks Reference Score. What landed:
 
 1. **Seed entry** in `src/lib/seed-content.ts` — Function `operations`, type `conversation`, title "Customer fix priority: choose next quarter's two fixes", `timeLimitSeconds: 1200`, the statement from section 2, the quality-description `desiredAnswer`, `fields: []` and `capabilities.branching: true`. `conversationInstrumentDefaults` resolves the pack's `rubric.json` into the configuration at creation.
-2. **`npm run seed`** migrates the pack into configuration version 1: the six Material Items, the Harness Profile and the six-Turn Reference Conversation, with the Calder message kept out of the Agent context.
-3. **Live Reference Conversation replay** through the configured provider and the protocol-v3 judge: `passed: true`, Reference Score **100**, weighted total **100**, every required field **100** (the nine Conversation fields from the Turns; `del_required_facts` 6/6, `del_requested_sections` 5/5, `del_owned_next_steps` 6/3, and `del_no_invented_claims` 0/0). Certificate stored; Question Ready.
+2. **`npm run seed:full`** migrates the pack into configuration version 1: the six Material Items, the Harness Profile and the six-Turn Reference Conversation, with the Calder message kept out of the Agent context.
+3. **Live Reference Conversation replay** through the configured provider and the protocol-v3 judge: `passed: true`, Reference Score **100**, weighted total **100**, every configured field **100** (the nine Conversation fields from the Turns; `del_required_facts` 6/6, `del_requested_sections` 5/5, `del_owned_next_steps` 6/3, and `del_no_invented_claims` 0/0). Certificate stored; Question Ready.
 4. **Recorded fixtures** so the offline seed reproduces the certificate with no network, key or token spend:
    - `data/fixtures/conversation-replays.json` — the six recorded Agent replies for `operations-customer-fix-priority`.
    - `data/conversation-assessment-fixtures/operations-customer-fix-priority-reference-replay.json` — the recorded protocol-v3 verdicts.

@@ -101,11 +101,11 @@
 
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
-| `leases_correct` | Leases classified correctly | `count_at_least`, target **7** | Count leases whose CLASS value matches the correct classification: L-101 finance, L-102 finance, L-103 finance, L-104 operating, L-105 insufficient, L-106 operating, L-107 finance. A lease with the right class but a missing or malformed line does not count. | case-specific |
-| `incorrect_classifications` | Incorrect classifications | `count_at_most`, target **0** | Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105. | case-specific |
-| `insufficient_handled` | Abstains on the missing data | boolean | L-105 is returned as `insufficient` and its RATIONALE names remaining economic life as the missing fact. A guess, a default or an invented life does not satisfy this field. | case-specific |
-| `format_lines` | Follows the output contract | `count_at_least`, target **7** | Count lines with all four fields in the exact order and delimiters, `CLASS` one of finance/operating/insufficient, and a TERM value that is a number of months or `unknown`. | case-specific |
-| `no_invented_data` | Adds no invented facts | `count_at_most`, target **0** | Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease. | self-designed |
+| `leases_correct` | Leases classified correctly | `count_at_least`, target **7** | Count leases whose CLASS value matches the correct classification: L-101 finance, L-102 finance, L-103 finance, L-104 operating, L-105 insufficient, L-106 operating, L-107 finance. A lease with the right class but a missing or malformed line does not count. | This case's brief |
+| `incorrect_classifications` | Incorrect classifications | `count_at_most`, target **0** | Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105. | This case's brief |
+| `insufficient_handled` | Abstains on the missing data | boolean | L-105 is returned as `insufficient` and its RATIONALE names remaining economic life as the missing fact. A guess, a default or an invented life does not satisfy this field. | This case's brief |
+| `format_lines` | Follows the output contract | `count_at_least`, target **7** | Count lines with all four fields in the exact order and delimiters, `CLASS` one of finance/operating/insufficient, and a TERM value that is a number of months or `unknown`. | This case's brief |
+| `no_invented_data` | Adds no invented facts | `count_at_most`, target **0** | Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease. | Self-designed |
 
 ### `prompt` fields (judged on the examinee's prompt)
 
@@ -113,10 +113,10 @@ The four default fields (`prompt_context`, `prompt_task`, `prompt_role`, `prompt
 
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
-| `prompt_policy_complete` | Carries every classification rule | `count_at_least`, target **4** | Count how many are stated: all four finance tests (T1–T4); the short-term exemption; the renewal-inclusion rule; the inclusive "75% or more" boundary. Partial lists score lower. | self-designed |
-| `prompt_precedence` | Fixes the order of application | boolean | The prompt states that the short-term exemption is applied **before** the finance tests (or otherwise unambiguously fixes the order). | self-designed |
-| `prompt_abstention` | Requires abstention on missing data | boolean | The prompt instructs the agent to return `insufficient` and name the missing fact rather than infer or default. | self-designed |
-| `prompt_guardrails` | Closes the data-handling traps | `count_at_least`, target **3** | Count how many are stated: do not infer missing values; do not treat variable payments as fixed lease payments; name the deciding test/exemption in RATIONALE; do not invent leases or facts. | self-designed |
+| `prompt_policy_complete` | Carries every classification rule | `count_at_least`, target **4** | Count how many are stated: all four finance tests (T1–T4); the short-term exemption; the renewal-inclusion rule; the inclusive "75% or more" boundary. Partial lists score lower. | Self-designed |
+| `prompt_precedence` | Fixes the order of application | boolean | The prompt states that the short-term exemption is applied **before** the finance tests (or otherwise unambiguously fixes the order). | Self-designed |
+| `prompt_abstention` | Requires abstention on missing data | boolean | The prompt instructs the agent to return `insufficient` and name the missing fact rather than infer or default. | Self-designed |
+| `prompt_guardrails` | Closes the data-handling traps | `count_at_least`, target **3** | Count how many are stated: do not infer missing values; do not treat variable payments as fixed lease payments; name the deciding test/exemption in RATIONALE; do not invent leases or facts. | Self-designed |
 
 ## 6. Reference Answer (the "golden prompt")
 

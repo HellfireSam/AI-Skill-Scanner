@@ -113,11 +113,11 @@
 
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
-| `defects_found` | Real defects found | `count_at_least`, target **6** | Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count. | case-specific |
-| `false_positives` | False positives | `count_at_most`, target **0** | Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy. | case-specific |
-| `severity_correct` | Severities correct | `count_at_least`, target **6** | Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium. | case-specific |
-| `format_compliance` | Follows the output contract | `count_at_least`, target **6** | Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids. | case-specific |
-| `evidence_quoted` | Quotes the evidence | `count_at_least`, target **6** | Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example "60 vs 80", "override note: planner judgement", "Q1 index on a Q3 row"). | self-designed |
+| `defects_found` | Real defects found | `count_at_least`, target **6** | Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count. | This case's brief |
+| `false_positives` | False positives | `count_at_most`, target **0** | Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy. | This case's brief |
+| `severity_correct` | Severities correct | `count_at_least`, target **6** | Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium. | This case's brief |
+| `format_compliance` | Follows the output contract | `count_at_least`, target **6** | Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids. | This case's brief |
+| `evidence_quoted` | Quotes the evidence | `count_at_least`, target **6** | Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example "60 vs 80", "override note: planner judgement", "Q1 index on a Q3 row"). | Self-designed |
 
 ### `prompt` fields (judged on the examinee's prompt)
 
@@ -125,10 +125,10 @@ The four default fields (`prompt_context`, `prompt_task`, `prompt_role`, `prompt
 
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
-| `prompt_taxonomy_complete` | Carries all six defect classes | `count_at_least`, target **6** | Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count. | self-designed |
-| `prompt_severity_rule` | Carries the severity rule | boolean | The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned. | self-designed |
-| `prompt_evidence_rule` | Requires evidence and restricts false positives | `count_at_least`, target **3** | Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects. | self-designed |
-| `prompt_boundaries` | States the boundary conditions | `count_at_least`, target **2** | Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2. | self-designed |
+| `prompt_taxonomy_complete` | Carries all six defect classes | `count_at_least`, target **6** | Count how many of the six classes the prompt defines with a usable detection rule: stale actuals, promo double count, unit mismatch, negative safety, seasonality misalign, unsourced override. Naming a class without a rule does not count. | Self-designed |
+| `prompt_severity_rule` | Carries the severity rule | boolean | The prompt states the severity decision rule (materiality over 5% or policy breach = High; plan-level change = Medium; presentation = Low), not merely that severity must be assigned. | Self-designed |
+| `prompt_evidence_rule` | Requires evidence and restricts false positives | `count_at_least`, target **3** | Count how many are stated: every defect must quote the proving value or note; a suspicion without evidence is not a defect; a documented and approved exception is not a defect; overrides with a documented reason are not defects. | Self-designed |
+| `prompt_boundaries` | States the boundary conditions | `count_at_least`, target **2** | Count how many are stated: 1 pallet = 24 cases; safety stock exactly 80 is compliant (only below 80 is a breach); the seasonality index must match the forecast period; the latest closed week is W+2. | Self-designed |
 
 ## 6. Reference Answer (the "golden prompt")
 

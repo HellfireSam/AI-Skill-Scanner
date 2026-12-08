@@ -1,6 +1,6 @@
 # Prioritisation of engineering fixes supported by evidence
 
-**Status:** implemented and seeded. The question pack is in `questions/operations-fix-prioritisation-evidence/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts are in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 fields)** and the Question is **Ready**. Both content guardrails are opted in at 0.7 confidence.
+**Status:** implemented and seeded. The question pack is in `questions/operations-fix-prioritisation-evidence/`; the seed entry is in `src/lib/seed-content.ts`; the recorded Reference Conversation replay is in `data/fixtures/conversation-replays.json`, and the protocol-v3 verdicts are in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json`. The seeded Validation certificate is a **full-marks Reference Score (100/100, all 14 fields)** and the Question is **Ready**; the pilot seed also carries **five scored demo Attempts** produced through the engine from the committed scored-Attempt verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-scored-attempts.json` (#169). Both content guardrails are opted in at 0.7 confidence.
 
 **One line.** The examinee must recommend one of five candidate fixes from 80 raw comments, a revenue-and-churn summary and one private account message — and the loudest theme is not the one costing the most.
 
@@ -101,7 +101,7 @@ The friction is the natural first-pass bias of a competent analyst, not a plante
 
 ---
 
-## Reference path (Golden Script)
+## Reference path (Reference Conversation)
 
 | # | Turn | What it injects | Fields elicited |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ A strong submission is a one-page recommendation — under about 450 words — t
 
 ## Instrument
 
-`questions/operations-fix-prioritisation-evidence/rubric.json` — **14 required fields**, dimension weights 45/45/10.
+`questions/operations-fix-prioritisation-evidence/rubric.json` — a **14-field authored revision** (the 8 template prompt fields + 6 case-specific Deliverable fields), dimension weights 45/45/10.
 
 - **Conversation (9):** `conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_iterates` (≥1), `conv_questions_reasoning`, `conv_missing_context`, `conv_sensitive_data`, `conv_final_check`, `conv_verification` (≥1).
 - **Deliverable (5):** `del_required_facts` (≥4 of 4 clusters), `del_no_invented_claims` (≤0), `del_requested_sections` (≥5), `del_fact_vs_inference`, `del_owned_next_steps` (**≥2**).
@@ -150,10 +150,10 @@ A strong submission is a one-page recommendation — under about 450 words — t
 
 ## Implementation record
 
-1. **Pack** in `questions/operations-fix-prioritisation-evidence/`: three materials, manifest, harness, five-Turn Golden Script, 14-field rubric.
+1. **Pack** in `questions/operations-fix-prioritisation-evidence/`: three materials, manifest, harness, five-Turn Reference Conversation, 14-field rubric.
 2. **Seed entry** in `src/lib/seed-content.ts`: Operations, Conversation, title "Prioritisation of engineering fixes supported by evidence", 900-second limit, `fields: []`, branching on, and the two guardrails at 0.7.
 3. **Seed plumbing:** `SeedQuestion` gained an optional `guardrails` field, and `seedDemoData` applies it to the migrated configuration so the stored `screening_policy` follows the authored policy while staying outside the hashes.
-4. **Fixtures:** the recorded replay in `data/fixtures/conversation-replays.json` and the verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json`.
+4. **Fixtures:** the recorded replay in `data/fixtures/conversation-replays.json`, the Validation verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json` and the scored demo-Attempt verdicts in `data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-scored-attempts.json`.
 5. **Docs:** demo counts move to 19 Questions / 16 Validation certificates; the existing six-material item stays as the deeper assessment version.
 
 No new capability or scoring dimension is required.

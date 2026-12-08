@@ -1777,7 +1777,8 @@ npm ci
 cp .env.example .env.local          # fill DATABASE_URL, AUTH_SECRET, LLM_* as needed
 docker compose -f infra/compose.yml up -d postgres
 npm run db:migrate
-npm run seed                        # demo org, questions, employees, attempts (offline)
+npm run seed                        # pilot demo: 3 Questions, employees, attempts (offline)
+npm run seed:full                   # full 19-Question demo catalogue instead
 npm run dev                         # http://127.0.0.1:3100
 # in another terminal, for async judging/validation:
 npm run worker

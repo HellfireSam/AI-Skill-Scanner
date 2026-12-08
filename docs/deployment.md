@@ -24,7 +24,8 @@ This starts Postgres, applies migrations through the `migrate` service, then sta
 docker compose -f infra/compose.yml ps               # health status
 curl http://127.0.0.1:3100/api/health                # web readiness
 curl http://127.0.0.1:3101/health                    # worker readiness
-npm run seed                                         # demo data (host, once)
+npm run seed                                         # pilot demo data (host, once)
+npm run seed:full                                    # full 19-Question demo catalogue instead
 docker compose -f infra/compose.yml logs -f worker   # structured JSON logs
 ```
 
@@ -36,7 +37,7 @@ adapter in **fixture mode**, replaying committed exchanges from `data/provider-f
 ```bash
 PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
   docker compose -f infra/compose.yml up -d --build
-docker compose -f infra/compose.yml --profile demo run --rm seed   # offline demo dataset
+docker compose -f infra/compose.yml --profile demo run --rm seed   # offline demo dataset (pilot profile)
 npm run test:e2e:install                                         # once: Chromium
 npm run test:e2e                                                 # the G5 journey
 ```
@@ -49,7 +50,7 @@ The demo can also run without containers, against host Postgres:
 
 ```bash
 docker compose -f infra/compose.yml up -d postgres
-npm run db:migrate && npm run seed
+npm run db:migrate && npm run seed      # or seed:full for the whole catalogue
 npm run dev       # web, port 3100
 npm run worker    # second terminal, worker + queue health on 3101
 ```
@@ -336,7 +337,7 @@ Attempt (pg-boss `db` option), so a judge job is never orphaned from its Session
 The same `worker` process consumes the `validation.run` queue. An admin triggers
 Validation from a Question's Config View; the web process inserts a `queued`
 `validations` row and publishes the job, so no request runs the provider or
-Python. The worker marks the row `running`, replays every Golden Answer through
+Python. The worker marks the row `running`, replays every Reference Answer through
 the Harness Profile and the judge worker, and settles the row `passed`/`failed`
 with per-case results plus the config hash, material hash, Harness Profile version
 and model string. Ready derives from the latest settled passing row.

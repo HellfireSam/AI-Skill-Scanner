@@ -10,14 +10,14 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
-| **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
+| **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode, seeded with the **pilot** profile: admin preview, Ready-drop/restore, and the retained Conversation taken by an employee from streamed replies to a stored Attempt and its Session report. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26; retargeted to the pilot cut by #170) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only; the refused Turn input retained as one `turn_refused` Event with its verdicts, never a Turn or Attempt (#112); and the interrupted Turn retained as one `turn_interrupted` Event, never a Turn or Attempt (#108). | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039; #112), `test:refused-attempts` (#112, #108 interrupted-plate rendering) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
-| **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the required-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
-| **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Files Out generated documents extracted so protocol v3 judges the workbook's cells from the composed Submission; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and composed Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:files`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
+| **G11 — Conversation assessment** | Protocol v3 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the every-configured-field-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
+| **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Files Out generated documents extracted so protocol v3 judges the workbook's cells from the composed Submission; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and composed Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
 
 ## G1 — unit baseline
 
@@ -116,7 +116,7 @@ A real-Postgres, scripted-clock suite with **no provider key, network, Python or
 Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fixture):
 
 - **Type and readiness:** the seeded Conversation Question has a valid Harness Profile (with a
-  system prompt) and Golden Script, branches on, and the other Capabilities present but off; the
+  system prompt) and Reference Conversation, branches on, and the other Capabilities present but off; the
   seeded Session snapshots the harness version, provider model id and effective Session token
   limit; the seeded certificate stores the declared replay expectations; a configuration/capability
   change drops Ready with the exact reason, an employee start is `NOT_READY`, an admin preview still
@@ -289,8 +289,8 @@ hash** so a policy change leaves the stored Validation and Ready intact; only
 finished Attempts count against `maxAttempts`, with a start beyond the limit
 returning `409 ATTEMPT_LIMIT_REACHED`; opening and abandoning Sessions consume no
 Attempt; every Attempt snapshots the policy in force and later policy changes never
-rewrite stored scores/results; a Conversation Attempt is unscored and derives no
-Final Score; the dashboard's derived `finalScores` rows (including a null score for a
+rewrite stored scores/results; an unscored Conversation Attempt (a Question with no configured
+instrument) derives no Final Score; the dashboard's derived `finalScores` rows (including a null score for a
 Conversation-only employee/Question); and a partial question PATCH preserves
 answer-option ids.
 
@@ -300,24 +300,30 @@ answer-option ids.
 npm run test:analytics
 ```
 
-A real-Postgres suite over the offline seed proving the pilot dashboard:
+A real-Postgres suite over **both seed profiles**. It proves the pilot dashboard on the
+default **pilot** profile first:
 
-- groups the 62 scored Attempts by Function with attempt counts and derived Final
-  Scores, including the four instrumented Conversation Attempts;
-- counts the 8 pre-instrument seeded Conversation Attempts as **awaiting
-  assessment** (70 Attempts in total) and proves they never enter the score
-  histogram, dimension averages or score distributions (no backfill);
-- derives Final Scores per employee/Question, including the null-score rows for
-  Conversation-only groups;
-- reports per-Question attempt counts, scored/awaiting splits, derived Final
-  Score averages and score distributions, and recorded Agent Under Test token usage —
-  including the not-ready Question with zero Attempts;
-- proves Preview Sessions are excluded from every analytic, including token
-  usage, by finishing a real Preview Session between two builds and asserting
-  the dashboard is unchanged;
-- proves abandoned examinee work adds no Attempt or awaiting count but still
-  contributes its real token spend to the per-Question usage figure;
+- groups the pilot Attempts by Function with attempt counts and derived Final Scores
+  (the IT Multiple Choice and Finance Open-Ended demo Attempts), while the Conversation
+  Question contributes its scored demo Attempts once #169 seeds them and no invented
+  Attempts before that;
+- derives one scored Final Score per scored Attempt, with the null-score rows the demo
+  leaves where no scored type exists for a group;
+- reports per-Question usage covering exactly the three pilot Questions, with a score
+  histogram that counts only scored Attempts;
+- proves Preview Sessions are excluded from every analytic, including token usage, by
+  finishing a real Preview Session between two builds and asserting the dashboard is
+  unchanged;
+- proves abandoned examinee work adds no Attempt count but still contributes its real
+  token spend to the per-Question usage figure;
 - narrows all of it with the Function filter.
+
+It then reseeds the explicit **full** profile and repeats its original assertions over the
+whole demo: the 107 scored / 8 not-assessed split (115 Attempts in total) with the
+instrumented Conversation Attempts in the scored set, the 8 pre-instrument Conversation
+Attempts proved never to enter the score histogram, dimension averages or score
+distributions (no backfill), per-Question scored/awaiting splits and recorded Agent Under
+Test token usage — including the not-ready Question with zero Attempts.
 
 ## Session report and Session register
 
@@ -335,8 +341,9 @@ provider key, network, Python or sleeping) proving the read-only Session report:
 - a stored Conversation Attempt exposes its frozen evidence — the active path,
   displaced Turn ids, per-Turn tokens/latency/model, tool calls, Session tokens
   against the Session token limit, guardrail verdicts (including a blocked
-  verdict), the composed Submission and the provenance (Harness Profile version,
-  config hash, provider model id, Session start/finish);
+  verdict), the composed Submission and the provenance (provider model id, Session
+  start/finish; the configuration hash stays in the read model and evidence, it is not
+  printed in the report copy);
 - scored Attempts expose the stored EvaluationResult: dimension scores, the
   Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
@@ -462,7 +469,38 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 19 Questions, 16 Validations and 110 Attempts (102 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds 4 Functions, 66 Employees, exactly 3 Questions (one per Question Type, all Ready), 2 Validations and 43 scored demo Attempts (38 from the Multiple Choice and Open-Ended Questions plus the pilot Conversation's 5, #169), with no unscored rows; the explicit **full** profile rebuilds 4 Functions, 66 Employees, 19 Questions (18 Ready), 16 Validations and 115 Attempts (107 scored — the pilot Conversation's 5 scored demo Attempts are in the full bank too, #169 — plus 8 unscored pre-instrument Conversation Attempts). In both it proves every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Attempts store a protocol v3 result with Turn-anchored field evidence.
+
+### Seed profiles and demo data
+
+The seed takes an **explicit profile** (`src/lib/seed-content.ts` defines it; `src/lib/seed.ts`
+requires it; `scripts/seed.ts` passes it). There is no ambient default in the seed function, and
+every test suite pins the profile it depends on.
+
+| | `npm run seed` — **pilot** (default) | `npm run seed:full` — **full** |
+|---|---|---|
+| Questions | **3**, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Open-Ended Prompt), `operations-fix-prioritisation-evidence` (Conversation) | **19** — 3 Multiple Choice, 5 Open-Ended Prompt, 11 Conversation |
+| Ready | **3 / 3** | **18 / 19** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
+| Demo Attempts | **43 scored** — 38 (20 IT Multiple Choice + 18 Finance Open-Ended) plus the pilot Conversation's 5 scored demo Attempts (#169); no unscored rows | **115** — 107 scored (including the pilot Conversation's 5 and the other instrumented Conversation Attempts) + 8 pre-instrument Conversation Attempts kept unscored (no backfill) |
+| Validation certificates | **2** (the Open-Ended and Conversation certificates) | **16** |
+| Functions / Employees | 4 / 66 | 4 / 66 |
+
+Both profiles seed through the engine from committed fixtures with no provider key, network or
+token spend; the seeded replays and protocol v3 verdicts are recorded-shape and must be re-recorded
+against a live Provider before a live pilot. `test:persistence` proves the pilot profile first and
+then reseeds the full profile; `test:analytics` and `test:question-log` do the same; the remaining
+DB suites pin `profile: "full"` where they need Questions outside the pilot bank. The G5 acceptance
+stack seeds the pilot profile.
+
+**What the pilot cut changed in the suites.** `test:question-bank` and `test:configuration` cover the
+constant Conversation template and the authored-revision-only seed path; `test:rubric-display`
+covers plain-word source storage and the legacy-tag resolver; `test:materials` and
+`test:session-report` assert the worded readiness/report copy (no hash fragments);
+`test:conversation-assessment` covers the every-configured-field-elicited certificate rule;
+`test:persistence`, `test:analytics` and `test:question-log` prove the pilot profile and then the
+full profile with per-profile counts; `test:session-report`, `test:scoring`, `test:transcript` and
+`test:conversation-assessment` cover the pilot Conversation's scored demo Attempts; and G5 is the
+retargeted Playwright journey over the pilot seed.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -509,9 +547,9 @@ proves, with no provider key, network or token spend:
   agreement across repeat passes; missing fields are warned, malformed verdicts (including an
   elicited Deliverable verdict without evidence) are rejected, and an embedded injection attempt
   cannot change the schema;
-- the Reference Conversation certificate requires every field judged and every **required** field
-  elicited, records the Reference Score (never a Ready threshold) with drift, and re-baselines when
-  the judge Model or protocol changes;
+- the Reference Conversation certificate requires every configured field judged and elicited, records
+  the Reference Score (never a Ready threshold) with drift, and re-baselines when the judge Model or
+  protocol changes;
 - Validation judges the replay's **own composed deliverable** (#145): the replayed final Agent reply
   plus the generated Artifacts on its Active Path, extracted and carried as protocol v3 attachments,
   composed by the same function a live Session uses — with no authored reference submission in the
@@ -525,9 +563,10 @@ proves, with no provider key, network or token spend:
   judgement stores no score), and the scored Attempt rebuilds byte-identically from its Event log (G3);
 - `JUDGE_MODEL` resolves through the catalog, is boot-validated, masked in the Platform record and
   drives v3 only, while v2 keeps the harness Model (G2 parity is untouched);
-- the offline seed itself is covered: four Conversation Attempts are scored through the assembled
-  engine from committed protocol v3 judge fixtures (mapped onto the real Turn ids with verbatim
-  quotes proven in place) while the eight pre-instrument Attempts stay unscored. The committed
+- the offline seed itself is covered: the full profile's instrumented Conversation Attempts are scored
+  through the assembled engine from committed protocol v3 judge fixtures (mapped onto the real Turn
+  ids with verbatim quotes proven in place) while the eight pre-instrument Attempts stay unscored; the
+  pilot profile scores its Conversation Question's demo Attempts the same way (#169). The committed
   replay fixture's final recorded Agent reply is the composed deliverable (#145), so Validation and
   the demo Attempts judge the same text a live finish composes. The replay and
   judge fixtures are recorded-shape and must be re-recorded against a live provider before a live
@@ -591,7 +630,7 @@ harness and judge are injected with recorded evidence):
   reports the in-flight reason, and archived / Multiple-Choice / missing-material
   Questions return clear machine-readable errors.
 - **Worker application:** the real `validation.run` queue consumer marks the row
-  `running`, replays every Golden Answer through the injected harness + judge
+  `running`, replays every Reference Answer through the injected harness + judge
   seams, and settles the row `passed` (or `failed` on below-full-marks) with
   per-case field results, provider model string, Harness Profile version, config
   hash and material hash. A passing run turns the Question Ready and a failing run
@@ -671,11 +710,12 @@ validation, scan-before-record (including EICAR), extraction (including the
 needs-OCR rejection) and content-addressed immutable Asset row; short-lived signed
 downloads with the resource-type discriminator and the clean-scan rule; the
 workbench save workflow (file items, missing-Asset rejection, Ready invalidation
-whose reason prints both material hashes, rollback); the problem-screen derivation;
+whose reason names the changed material in words with no hash fragment, rollback); the problem-screen derivation;
 and Session configuration pinning — a Turn after a mid-Session edit still runs the
 pinned Materials, the Session read model renders those same pinned items (so a
 resumed problem screen cannot disagree with the Agent), and the Session report
-prints the pinned version, hashes and items. Image Question Assets (#43–#44) are
+renders those pinned items (the hashes stay in the read model and evidence, not in the
+report copy). Image Question Assets (#43–#44) are
 covered too: the PNG/JPEG round-trip through the same validation/scan contract, an
 image over the size cap, extension/MIME/magic-byte mismatch refusals,
 scan-before-record for an image (no Asset row when the scan does not complete),
@@ -884,7 +924,7 @@ Offline, no provider key or token spend. `test:question-bank` proves a manifest
 may declare XLSX/DOCX/PDF/PNG Material files, that the bytes enter the material
 hash, that a binary item without an uploaded Question Asset is refused rather
 than dropped, that the migrated Reference Conversation carries the declared
-Files Out Tool/Artifact expectations, and that a legacy Golden Script which still
+Files Out Tool/Artifact expectations, and that a legacy Reference Conversation document which still
 carries the retired `expectations.submission` parses with the field ignored
 (#145). `test:tools` proves the generated workbook
 is extracted when it is recorded, that the Validation replay offers
@@ -1039,8 +1079,9 @@ npm run test:e2e
 ```
 
 One Playwright journey (`e2e/pilot.spec.ts`) over the real compose stack in **fixture
-mode** — no provider key, public network or token spend. The stack must be up, healthy
-and seeded first; CI does exactly this in the G5 job:
+mode**, **seeded with the pilot profile** — no provider key, public network or token
+spend, and no journey step references a Question outside the pilot bank (#170). The
+stack must be up, healthy and pilot-seeded first; CI does exactly this in the G5 job:
 
 ```bash
 PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
@@ -1050,51 +1091,36 @@ npm run test:e2e:install   # once: Chromium
 npm run test:e2e
 ```
 
-The journey covers:
+The journey covers the retained pilot Conversation (`operations-fix-prioritisation-evidence`) end
+to end:
 
-- **admin login** and a persisted **Preview Run** of the seeded Conversation (streamed
-  harness replies, `Preview · not recorded as an Attempt`), exercising the same Examinee
-  View an employee uses;
-- an **admin configuration edit** in the four-tab workbench (time limit) that changes the
-  config hash and drops the Question out of **Ready** with the reason shown;
-- the **two token numbers authored side by side** on the Agent tab (#144): both fields and
-  their cap/target helper copy, the goal > Session-limit refusal beside the save actions
-  with nothing sent, the values restored on reopen, and **Reset to defaults** returning the
-  authorable numbers to their defaults with the goal then resolving to the limit;
-- an **admin rollback** to the previous configuration version, which still requires
-  revalidation, followed by a **Save & validate** replay restoring Ready;
-- an **admin creates a Conversation Question with no `questions/<key>/` directory**
-  through the workbench (Materials, harness system prompt and Reference Conversation Turn
-  inputs — no authored submission) and validates it, proving the self-service path end to
-  end;
-- the **employee takes the admin-created Question** from the Ready list before the
-  seeded Conversation flow;
-- an **employee account created through the bounded invite flow** (admin creates the
-  account, the invite link is redeemed out of band, then login) and the **Ready list**;
-- a **not-Ready Question being unavailable**: absent from the Ready list and refused by
-  direct link while the gate is stale;
-- the **Save & validate replay** (queued `validation.run` job through the same harness as
-  live Turns) settling `passed` and restoring **Ready**;
-- the **Conversation**: start, streamed replies, a branch by editing an earlier Turn
-  (retained sibling, moved active path, `Branched`/`Active path` shown), then continuing on
-  the active path only;
-- the **Submit conversation** confirmation: the rail card opens the shared Dialog with the
-  final reply, the generated files and what will be assessed; Cancel returns focus to the
-  trigger, **Submit for evaluation** finishes, and the conversation becomes read-only with no
-  typed Submission;
-- the **admin Preview Run** of the Conversation uses the same confirm-and-submit path and its
-  stored evidence still records no Attempt;
-- the stored **Attempt** (no fabricated score) in the employee's own history and the
-  read-only Session report's **confirmed final response** and generated files;
-- the admin **Session report** of the same Attempt, with the confirmed final response.
+- **admin login** and a persisted **Preview Run** of the Conversation, confirmed and submitted
+  through the same **Confirm and submit** dialog and still never becoming an Attempt;
+- an **admin configuration edit** in the four-tab workbench that drops the Question out of
+  **Ready**; the Not-ready state survives a reload and the retired provenance aside is gone;
+  archive/delete opens in the focused dialog;
+- an **employee account created through the bounded invite flow** (admin creates the account,
+  the invite link is redeemed out of band, then login), the **Ready list**, and the not-Ready
+  Conversation absent from it and unavailable by direct link while the gate is stale;
+- the admin **Save & validate** replay of the Reference Conversation through the queued
+  `validation.run` job settling `passed` and restoring **Ready**;
+- a **seeded scored demo Attempt** (#169) opening its scored **Session report** — the
+  Weighted Total and per-field evidence with Turn anchors;
+- the **employee takes the Conversation**: streamed replies, a **branch by editing an earlier
+  Turn** (retained sibling, moved active path), then **Confirm and submit** — read-only
+  afterwards, with no typed Submission;
+- the stored **Attempt** composed from the final Active-Path reply, and the admin's view of
+  its **Session report**. The acceptance image has no judge (no Python, no provider key), so
+  the employee's Attempt is evidence-only and settles as a failed assessment rather than a
+  fabricated score; the seeded scored Attempts supply the scored surfaces.
 
-**Provider fixtures.** The Standard harness and the Golden Script replay resolve recorded
+**Provider fixtures.** The Standard harness and the Reference Conversation replay resolve recorded
 provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the
 provider-neutral request hash. `scripts/acceptance-fixtures.ts` owns the journey flows and
 the production Conversation runner (`defaultConversationAgentRunner`) with the recorded provider injected; `npm run test:acceptance-fixtures` proves the
 committed bundle still covers every Turn (offline — no stack, database or Python) and
 `npm run fixtures:acceptance` re-records it deterministically after a journey, Harness
-Profile or Golden Script change. That contract is part of the quality job, so a stale
+Profile or Reference Conversation change. That contract is part of the quality job, so a stale
 fixture fails fast instead of only in the slower acceptance job.
 
 ## Containers
@@ -1132,8 +1158,9 @@ whole stack up with `docker compose up -d --build`, waits for the web and worker
 endpoints, and tears it down.
 
 **G5 Playwright acceptance** — installs Chromium, brings the compose stack up in fixture mode,
-waits for web and worker health, seeds the offline demo dataset with
-`docker compose --profile demo run --rm seed`, runs `npm run test:e2e`, uploads failure traces
+waits for web and worker health, seeds the offline demo dataset with the **pilot
+profile** (`docker compose --profile demo run --rm seed`), runs `npm run test:e2e`, uploads
+failure traces
 and tears the stack down.
 
 No provider key or live model call is involved anywhere: G1–G11 all run in CI. See the plan

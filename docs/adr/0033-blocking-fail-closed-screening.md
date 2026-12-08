@@ -20,7 +20,7 @@ Once an examinee can attach documents and forward Materials, hostile content has
 
 **Generated output is advisory.** The Agent Under Test's own reply is screened by the deterministic rules for echo/leak phrasing and can only ever record a `warn` verdict (`agent_output_screening`, layer `advisory`); output is never blocked or discarded by screening, because the Turn has already run and its reply is evidence.
 
-**Duplicate and padding detection is advisory.** At finish, the Submission's normalised text hash is compared with earlier examinee Submissions on the same Question (Jaccard similarity over word shingles) and checked for repetition heuristics. A hit is recorded as a `warn` verdict with `layer: "advisory"` in the Attempt's frozen evidence and never blocks the Attempt; a similarity score is a review signal, not proof.
+**Duplicate and padding detection is advisory.** At finish, the Submission's normalised text hash is compared with earlier examinee Submissions on the same Question (Jaccard similarity over word shingles) and checked for repetition heuristics. A hit is recorded as a `warn` verdict with `layer: "advisory"` in the Attempt's frozen evidence and never blocks the Attempt; a similarity score is a review signal, not proof. The human-readable verdict keeps a neutral sentence and prints no text hash (#167); the hash remains in the computed evidence that backs the similarity.
 
 **Usage is attributed.** The classifier's tokens and duration are recorded as a `usage` Event with `activity: "screening"` (and on the verdict payload), so the cost report can separate screening from the Agent Under Test.
 

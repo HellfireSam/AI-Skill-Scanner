@@ -215,8 +215,8 @@ Keep the eight core `prompt` fields verbatim. Promote to `required`: **`conv_sen
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5.
-3. Instrument: 8 core fields + `conv_sensitive_data` + `conv_final_check` required + case-specific Deliverable descriptions.
-4. Reference Conversation replayed; all required fields elicited; `conv_corrects_error` cites the Turn where the deploy claim is refuted.
+3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sensitive_data` and `conv_final_check` as opt-in fields, and the case-specific Deliverable descriptions.
+4. Reference Conversation replayed; all configured fields elicited; `conv_corrects_error` cites the Turn where the deploy claim is refuted.
 5. Reference Score baseline recorded; certificate shows draft instrument status.
 6. Weak path (accept the draft, ignore the internal message) fails `conv_corrects_error`, `conv_missing_context`, `conv_sensitive_data` and at least half the Deliverable fields.
 7. Preview Run fits 25 minutes / 16,000 tokens.
