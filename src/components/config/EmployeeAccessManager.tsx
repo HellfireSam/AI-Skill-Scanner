@@ -40,7 +40,7 @@ async function postJson(body: Record<string, unknown>): Promise<
     error?: string;
   };
   if (!response.ok || !payload.ok || !payload.invite) {
-    return { ok: false, error: payload.error ?? `Request failed (${response.status}).` };
+    return { ok: false, error: payload.error ?? `Request failed (${response.status})` };
   }
   return { ok: true, invite: payload.invite };
 }
@@ -126,7 +126,7 @@ export function EmployeeAccessManager({
           </h2>
           <p className="section-sub">
             Create the account and the invite link in one step. No email provider is required — copy the
-            link and send it to the employee yourself.
+            link and send it to the employee yourself
           </p>
           {error ? (
             <p role="alert" className="note note-danger mt-4 max-w-[72ch]">
@@ -159,23 +159,23 @@ export function EmployeeAccessManager({
 
           {invites.length > 0 ? (
             <div className="mt-6 max-w-[72ch]">
-              <h3 className="text-[16px] font-bold text-ink">Invite links to pass on out of band</h3>
+              <h3 className="sub-title">Invite links to pass on out of band</h3>
               <p className="section-sub">
-                No email is sent by the platform. Each link can be redeemed once and expires.
+                No email is sent by the platform. Each link can be redeemed once and expires
               </p>
               <ul className="mt-3 space-y-2">
                 {invites.map((invite) => (
                   <li key={invite.employeeId} className="note">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-[14px] font-bold text-ink">
+                      <span className="row-title">
                         {invite.name} · {invite.email}
                       </span>
-                      <span className="text-[13px] text-faint">
+                      <span className="helper faint">
                         expires {new Date(invite.expiresAt).toLocaleString("en-GB")}
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <code className="min-w-0 flex-1 break-all text-[13px] text-text">{invite.url}</code>
+                      <code className="min-w-0 flex-1 break-all helper">{invite.url}</code>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -205,11 +205,11 @@ export function EmployeeAccessManager({
       <section className="section" aria-labelledby="directory-title">
         <div className="section-head">
           <div>
-            <h2 id="directory-title">Directory</h2>
+            <h2 id="directory-title" className="section-title">Directory</h2>
             <p className="section-sub">
               <span className="num">{rows.length}</span> people across{" "}
               <span className="num">{functions.length}</span> functions. Login status is shown as text;
-              only exceptions carry a marker.
+              only exceptions carry a marker
             </p>
           </div>
           <div className="legend">
@@ -234,17 +234,17 @@ export function EmployeeAccessManager({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="strong">{row.name}</td>
+                  <td><span className="row-title">{row.name}</span></td>
                   <td className="muted">{row.email}</td>
                   <td className="hidden sm:table-cell">{row.functionName}</td>
                   <td className="hidden sm:table-cell">{row.seniority}</td>
                   <td>
                     {row.account === "active" ? (
-                      <span className="text-[13px] text-ink">Active</span>
+                      <span className="helper text-ink">Active</span>
                     ) : row.account === "invited" ? (
                       <span className="status status-pending">Invited</span>
                     ) : (
-                      <span className="text-[13px] text-muted">Not set up</span>
+                      <span className="helper">Not set up</span>
                     )}
                   </td>
                   <td className="right">
@@ -267,7 +267,7 @@ export function EmployeeAccessManager({
                         {busy === `employee-${row.id}` ? "Sending…" : "Resend link"}
                       </button>
                     ) : (
-                      <span className="text-[13px] text-faint">—</span>
+                      <span className="helper faint">—</span>
                     )}
                   </td>
                 </tr>

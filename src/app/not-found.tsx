@@ -12,7 +12,7 @@ export default function NotFound() {
         </h1>
         <p className="page-lede">
           The Question or page you followed does not exist in this dataset. It may have been deleted, or the
-          Question key may be mistyped.
+          Question key may be mistyped
         </p>
         <hr className="rule-orange mt-7" />
         <div className="mt-8 flex flex-wrap gap-3">

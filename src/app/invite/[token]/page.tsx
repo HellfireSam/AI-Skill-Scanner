@@ -36,12 +36,12 @@ async function exchangeAction(formData: FormData): Promise<void> {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  mismatch: "The two passwords do not match.",
-  weak: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.`,
-  invalid_invite: "This invite link is not recognised. Ask your admin for a new one.",
-  expired_invite: "This invite link has expired. Ask your admin for a new one.",
-  used_invite: "This invite link has already been used. Sign in, or ask your admin for a new link.",
-  csrf: "That request did not come from this application. Open the invite link again and retry.",
+  mismatch: "The two passwords do not match",
+  weak: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters`,
+  invalid_invite: "This invite link is not recognised. Ask your admin for a new one",
+  expired_invite: "This invite link has expired. Ask your admin for a new one",
+  used_invite: "This invite link has already been used. Sign in, or ask your admin for a new link",
+  csrf: "That request did not come from this application. Open the invite link again and retry",
 };
 
 export default async function InvitePage({
@@ -54,7 +54,7 @@ export default async function InvitePage({
   const { token } = await params;
   const query = await searchParams;
   const rawError = Array.isArray(query.error) ? query.error[0] : query.error;
-  const error = rawError ? ERROR_MESSAGES[rawError] ?? "That invite could not be redeemed." : null;
+  const error = rawError ? ERROR_MESSAGES[rawError] ?? "That invite could not be redeemed" : null;
 
   return (
     <PublicShell>
@@ -64,7 +64,7 @@ export default async function InvitePage({
         </h1>
         <p className="page-lede">
           This one-time invite is how your admin created your account. Choose a password now; the link cannot be
-          reused.
+          reused
         </p>
         <hr className="rule-orange mt-7" />
         <div className="mt-8">
@@ -91,7 +91,7 @@ export default async function InvitePage({
                   required
                   autoFocus
                 />
-                <span className="hint">At least {MIN_PASSWORD_LENGTH} characters.</span>
+                <span className="hint">At least {MIN_PASSWORD_LENGTH} characters</span>
               </label>
               <label className="field">
                 <span className="label">Confirm password</span>

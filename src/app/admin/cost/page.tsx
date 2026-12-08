@@ -24,12 +24,12 @@ export default async function CostPage() {
       <div className="panel">
         <div className="panel-head">
           <SectionHeading title={title} subtitle={subtitle} />
-          <span className="shrink-0 text-[13px] text-muted">
+          <span className="shrink-0 helper">
             {rows.length} {rows.length === 1 ? "row" : "rows"}
           </span>
         </div>
         {rows.length === 0 ? (
-          <EmptyState title="No usage recorded" body="No usage has been recorded yet." />
+          <EmptyState title="No usage recorded" body="No usage has been recorded yet" />
         ) : (
           <div className="table-wrap">
             <table className="data min-w-[720px]">
@@ -54,7 +54,7 @@ export default async function CostPage() {
                     </td>
                     <td className="right num">{row.tokens.toLocaleString("en-US")}</td>
                     {USAGE_ACTIVITIES.map((activity) => (
-                      <td key={activity} className="right num text-[13px] text-muted">
+                      <td key={activity} className="right num text-muted">
                         {row.activities[activity].tokens === 0 && row.activities[activity].cost === 0 ? (
                           "—"
                         ) : (
@@ -82,7 +82,7 @@ export default async function CostPage() {
     <div>
       <PageHeader
         title="Usage & cost"
-        subtitle="Read-only tokens and cost from recorded usage, by Question, Function, employee and day, split by Agent, judge, screening, extraction and network egress. Reporting only: no caps, alerts or gateway."
+        subtitle="Read-only tokens and cost from recorded usage, by Question, Function, employee and day, split by Agent, judge, screening, extraction and network egress. Reporting only: no caps, alerts or gateway"
       />
 
       <SummaryBand label="Reported usage" innerClassName="grid-cols-2 lg:grid-cols-3">
@@ -103,7 +103,7 @@ export default async function CostPage() {
           <div className="panel-head">
             <SectionHeading
               title="Totals by activity"
-              subtitle="Every examinee Session's recorded model usage, split by what spent it."
+              subtitle="Every examinee Session's recorded model usage, split by what spent it"
             />
           </div>
           <div className="table-wrap">
@@ -136,10 +136,10 @@ export default async function CostPage() {
             </table>
           </div>
           <div className="mt-5 border-t border-rule pt-3">
-            <span className="text-[13px] font-bold text-ink">Notes</span>
+            <span className="field-label">Notes</span>
             <ul className="mt-1.5 space-y-1">
               {report.notes.map((note) => (
-                <li key={note} className="micro muted measure-width">
+                <li key={note} className="helper measure-width">
                   {note}
                 </li>
               ))}
@@ -148,10 +148,10 @@ export default async function CostPage() {
         </div>
       </section>
 
-      {breakdown("By Question", "Tokens and cost per Question, split by activity.", report.byQuestion)}
-      {breakdown("By Function", "Tokens and cost per Function, split by activity.", report.byFunction)}
-      {breakdown("By Employee", "Tokens and cost per employee, split by activity.", report.byEmployee)}
-      {breakdown("By Day", "Tokens and cost per UTC day, split by activity.", report.byDay)}
+      {breakdown("By Question", "Tokens and cost per Question, split by activity", report.byQuestion)}
+      {breakdown("By Function", "Tokens and cost per Function, split by activity", report.byFunction)}
+      {breakdown("By Employee", "Tokens and cost per employee, split by activity", report.byEmployee)}
+      {breakdown("By Day", "Tokens and cost per UTC day, split by activity", report.byDay)}
     </div>
   );
 }

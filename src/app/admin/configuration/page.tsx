@@ -16,7 +16,7 @@ function single(value: string | string[] | undefined): string | undefined {
 /** Certificate lifecycle as a word plus the state marker (one vocabulary). */
 function certificateState(status: string): { label: string; className: string } {
   const copy = (VALIDATION_STATUS_COPY as Record<string, StateCopy | undefined>)[status];
-  if (!copy) return { label: status, className: "text-[13px] text-muted" };
+  if (!copy) return { label: status, className: "helper" };
   return { label: copy.label, className: statusMarkerClass(copy.tone) };
 }
 
@@ -62,7 +62,7 @@ export default async function ConfigurationRegisterPage({
     <div>
       <PageHeader
         title="Configuration register"
-        subtitle="The instrument across every Question: effective model and limits, Test Case count, readiness, execution certificate and Reference Score. Read-only; open a Question to edit it."
+        subtitle="The instrument across every Question: effective model and limits, Test Case count, readiness, execution certificate and Reference Score. Read-only; open a Question to edit it"
       />
 
       <SummaryBand
@@ -79,7 +79,7 @@ export default async function ConfigurationRegisterPage({
 
       <div className="flex flex-wrap items-baseline gap-x-10 gap-y-4 pt-7">
         <div role="group" aria-labelledby="function-filter-label" className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-          <span id="function-filter-label" className="text-[13px] font-bold text-muted">
+          <span id="function-filter-label" className="field-label">
             Function
           </span>
           <FilterLink href={link({ function: null })} active={functionFilter === null}>
@@ -96,7 +96,7 @@ export default async function ConfigurationRegisterPage({
           aria-labelledby="readiness-filter-label"
           className="flex flex-wrap items-baseline gap-x-4 gap-y-2 sm:ml-auto"
         >
-          <span id="readiness-filter-label" className="text-[13px] font-bold text-muted">
+          <span id="readiness-filter-label" className="field-label">
             Readiness
           </span>
           <FilterLink href={link({ readiness: null })} active={readiness === null}>
@@ -116,14 +116,14 @@ export default async function ConfigurationRegisterPage({
           <div className="panel-head">
             <SectionHeading
               title="Effective configuration"
-              subtitle="What the runtime would resolve today, and the certificate that gates it. One row per Question."
+              subtitle="What the runtime would resolve today, and the certificate that gates it. One row per Question"
             />
           </div>
 
           {register.rows.length === 0 ? (
             <EmptyState
               title="No Questions match this view"
-              body="Create a Question in the Question log, or clear the Function and readiness filters."
+              body="Create a Question in the Question log, or clear the Function and readiness filters"
             />
           ) : (
             <>
@@ -147,10 +147,10 @@ export default async function ConfigurationRegisterPage({
                       return (
                         <tr key={row.key}>
                           <td className="max-w-[320px]" data-label="Question">
-                            <Link href={`/admin/questions/${row.key}/config`} className="strong-link">
+                            <Link href={`/admin/questions/${row.key}/config`} className="row-title strong-link">
                               {row.title}
                             </Link>
-                            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted">
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 helper">
                               <TypeMark type={row.type} />
                               <span aria-hidden="true" className="text-faint">
                                 ·
@@ -162,7 +162,7 @@ export default async function ConfigurationRegisterPage({
                           <td data-label="Readiness">
                             <StatusStamp status={row.readiness.status} reason={row.readiness.reason} />
                             {row.readiness.status === "not_ready" ? (
-                              <p className="mt-1.5 max-w-[34ch] text-[13px] leading-snug text-muted">
+                              <p className="mt-1.5 max-w-[34ch] helper">
                                 {row.readiness.reason}
                               </p>
                             ) : null}
@@ -171,36 +171,36 @@ export default async function ConfigurationRegisterPage({
                             {row.instrument ? (
                               row.instrument.instrumented ? (
                                 <>
-                                  <div className="text-[13px] font-bold text-ink">{row.instrument.fieldCount} fields</div>
-                                  <div className="mt-0.5 max-w-[200px] text-[13px] leading-snug text-muted">
+                                  <div className="field-label">{row.instrument.fieldCount} fields</div>
+                                  <div className="mt-0.5 max-w-[200px] helper">
                                     {row.instrument.label}
                                   </div>
                                 </>
                               ) : (
-                                <span className="text-[13px] text-muted">
-                                  Not instrumented — Attempts stay not assessed.
+                                <span className="helper">
+                                  Not instrumented — Attempts stay not assessed
                                 </span>
                               )
                             ) : (
-                              <span className="text-[13px] text-faint">—</span>
+                              <span className="helper faint">—</span>
                             )}
                           </td>
                           <td className="max-w-[240px]" data-label="Agent">
                             {row.agent.model ? (
                               <>
-                                <div className="text-[13px] font-bold text-ink">{row.agent.model}</div>
-                                <div className="text-[13px] leading-snug text-muted">
+                                <div className="field-label">{row.agent.model}</div>
+                                <div className="helper">
                                   {agentSummary(row.agent.model, row.agent.summary)}
                                 </div>
                               </>
                             ) : (
-                              <span className="text-[13px] text-muted">
+                              <span className="helper">
                                 {agentSummary(null, row.agent.summary) ?? "No configuration"}
                               </span>
                             )}
                           </td>
                           <td data-label="Session tokens">
-                            <div className="text-[13px] leading-relaxed whitespace-nowrap">
+                            <div className="helper whitespace-nowrap">
                               <div>
                                 <span className="text-muted">session tokens</span>{" "}
                                 <span className="num">{row.budgets.sessionTokenLimit?.toLocaleString() ?? "—"}</span>
@@ -210,22 +210,22 @@ export default async function ConfigurationRegisterPage({
                           <td className="right" data-label="Test cases">
                             <span className="num">{row.testCases.count}</span>
                             {row.testCases.referenceAnswerCount > 0 ? (
-                              <div className="text-[13px] text-muted">{row.testCases.referenceAnswerCount} with reference</div>
+                              <div className="helper">{row.testCases.referenceAnswerCount} with reference</div>
                             ) : null}
                           </td>
                           <td data-label="Certificate">
                             {certificate ? (
                               <span className={certificate.className}>{certificate.label}</span>
                             ) : (
-                              <span className="text-[13px] text-muted">None</span>
+                              <span className="helper">None</span>
                             )}
                             {row.certificate.completedAt ? (
-                              <div className="text-[13px] text-muted">
+                              <div className="helper">
                                 {new Date(row.certificate.completedAt).toLocaleDateString("en-GB")}
                               </div>
                             ) : null}
                             {row.certificate.error ? (
-                              <p className="mt-1 max-w-[30ch] text-[13px] leading-snug text-error">
+                              <p className="mt-1 max-w-[30ch] helper text-error">
                                 {row.certificate.error}
                               </p>
                             ) : null}
@@ -233,7 +233,7 @@ export default async function ConfigurationRegisterPage({
                           <td className="right" data-label="Reference score">
                             <span className="num">{formatScore(row.certificate.referenceScore)}</span>
                             {row.certificate.driftNote ? (
-                              <div className="mt-1 max-w-[180px] text-[13px] leading-snug text-pending">
+                              <div className="mt-1 max-w-[180px] helper text-pending">
                                 {row.certificate.driftNote}
                               </div>
                             ) : null}
@@ -246,7 +246,7 @@ export default async function ConfigurationRegisterPage({
               </div>
 
               <details className="mt-4 border-t border-rule">
-                <summary className="disclosure py-3 text-[13px] font-bold text-ink">
+                <summary className="disclosure field-label py-3">
                   Configuration provenance
                 </summary>
                 <dl className="grid gap-x-10 sm:grid-cols-2">
@@ -255,12 +255,12 @@ export default async function ConfigurationRegisterPage({
                       key={row.key}
                       className="flex items-baseline justify-between gap-4 border-b border-rule py-2"
                     >
-                      <dt className="min-w-0 text-[13px] leading-snug">
-                        <Link href={`/admin/questions/${row.key}/config`} className="strong-link">
+                      <dt className="min-w-0 helper">
+                        <Link href={`/admin/questions/${row.key}/config`} className="row-title strong-link">
                           {row.title}
                         </Link>
                       </dt>
-                      <dd className="shrink-0 text-[13px] text-muted">
+                      <dd className="shrink-0 helper">
                         {row.configuration.version !== null ? `v${row.configuration.version}` : "—"} ·{" "}
                         {row.configuration.actor ?? "file-owned"}
                       </dd>

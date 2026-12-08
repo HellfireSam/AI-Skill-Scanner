@@ -76,6 +76,24 @@ const config: Config = {
         serif: ["Charis SIL", "Charter", "Georgia", "Times New Roman", "serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
+      // The role scale (#173) mirrored from the `--text-*` variables in
+      // `src/app/globals.css`. New surfaces use the named role classes; these
+      // utilities exist so a bespoke element can borrow one step without
+      // hardcoding a size.
+      fontSize: {
+        "page-title": ["40px", { lineHeight: "1.14" }],
+        "section-title": ["20px", { lineHeight: "1.3" }],
+        "sub-title": ["16px", { lineHeight: "1.35" }],
+        "row-title": ["15px", { lineHeight: "1.4" }],
+        "table-header": ["15px", { lineHeight: "1.4" }],
+        "table-row": ["14px", { lineHeight: "1.6" }],
+        "section-sub": ["14px", { lineHeight: "1.6" }],
+        body: ["15px", { lineHeight: "1.7" }],
+        "field-label": ["13px", { lineHeight: "1.4" }],
+        helper: ["13px", { lineHeight: "1.5" }],
+        micro: ["12px", { lineHeight: "1.5" }],
+        control: ["16px", { lineHeight: "1" }],
+      },
       borderRadius: {
         DEFAULT: "0px",
         none: "0px",

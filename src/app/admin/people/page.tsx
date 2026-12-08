@@ -33,7 +33,7 @@ export default async function PeoplePage() {
     <div className="page pb-16">
       <PageHeader
         title="People"
-        subtitle="Everyone in your Organization who can be assessed."
+        subtitle="Everyone in your Organization who can be assessed"
         actions={
           <Link href="#access" className="btn btn-secondary">
             Invite an employee
