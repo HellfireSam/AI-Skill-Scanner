@@ -1,8 +1,7 @@
 import type { DimensionScore, EvaluationResult, FieldResult, McResultDetail } from "@/lib/types";
-import { bandOf, currentDimensions, displayWeightedTotal, formatDuration } from "@/lib/scoring";
-import { BandStamp, SectionHeading, Stamp } from "@/components/ui";
+import { currentDimensions, displayWeightedTotal, formatDuration } from "@/lib/scoring";
+import { SectionHeading, Stamp } from "@/components/ui";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
-import { scoreColor } from "@/lib/score-colour";
 import { formatScore } from "@/lib/format";
 
 /**
@@ -14,7 +13,7 @@ import { formatScore } from "@/lib/format";
  * way whether it is read right after finishing or from the stored evidence.
  */
 
-/** The headline certificate: the weighted total, band and run facts. */
+/** The headline certificate: the weighted total and run facts. */
 export function MeasurementCertificate({
   result,
   subtitle,
@@ -28,13 +27,11 @@ export function MeasurementCertificate({
   // A legacy five-dimension result is shown on the three-dimension model: its
   // retired axes are filtered out and the total is renormalised (ADR-0041).
   const total = displayWeightedTotal(result);
-  const band = bandOf(total) ?? result.band;
   return (
     <section className="plate-focus" id="result">
       <div className="plate-head">
         <SectionHeading title="Measurement certificate" subtitle={subtitle ?? defaultSubtitle} />
         <div className="flex flex-wrap items-center gap-2">
-          <BandStamp band={band} />
           {result.preview ? <Stamp tone="measure">Preview Session · not an Attempt</Stamp> : null}
         </div>
       </div>
@@ -48,7 +45,6 @@ export function MeasurementCertificate({
               </span>
               <span className="text-[12px] text-faint">/ 100</span>
             </div>
-            <div className="mt-2 text-[13px] text-faint">{band} · weighted average</div>
           </div>
           <div className="min-w-[240px] flex-1">
             <div className="kv">
@@ -107,7 +103,7 @@ export function DimensionScores({ dimensions }: { dimensions: DimensionScore[] }
                 className="absolute inset-y-0 left-0"
                 style={{
                   width: `${Math.max(dimension.score ?? 0, 1)}%`,
-                  backgroundColor: scoreColor(dimension.score),
+                  backgroundColor: "var(--ink)",
                 }}
               />
             </div>

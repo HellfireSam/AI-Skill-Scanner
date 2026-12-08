@@ -4,8 +4,7 @@ import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { buildEmployeeWorkspace } from "@/lib/employee-workspace";
 import { listSessionReports } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
-import { bandOf } from "@/lib/scoring";
-import { BandStamp, PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
+import { PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
@@ -120,7 +119,6 @@ export default async function EmployeePage() {
                           {row.finalScore !== null ? (
                             <span className="inline-flex flex-wrap items-center gap-2">
                               <span className="num font-medium">{formatScore(row.finalScore)}</span>
-                              {row.finalScoreBand !== null ? <BandStamp band={row.finalScoreBand} /> : null}
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="text-[13px] text-faint">
@@ -168,7 +166,6 @@ export default async function EmployeePage() {
                           {row.finalScore !== null ? (
                             <span className="inline-flex flex-wrap items-center gap-2">
                               <span className="num text-[12px] font-medium">{formatScore(row.finalScore)}</span>
-                              {row.finalScoreBand !== null ? <BandStamp band={row.finalScoreBand} /> : null}
                             </span>
                           ) : row.awaitingAssessment > 0 ? (
                             <span className="text-[13px] text-faint">
@@ -266,7 +263,6 @@ export default async function EmployeePage() {
                           ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                             <span className="inline-flex flex-wrap items-center gap-2">
                               <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                              <BandStamp band={bandOf(row.resultScore)} />
                               {row.type === "conversation" ? (
                                 <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
                               ) : null}

@@ -7,7 +7,6 @@ import {
 } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { bandOf } from "@/lib/scoring";
 import { EmptyState, FilterLink, PageHeader, StatusStamp, SummaryBand, SummaryCell, TypeMark } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
@@ -236,7 +235,6 @@ export default async function QuestionLogPage({
                           ) : null}
                           <p className="mt-1 text-[13px] text-muted">
                             {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)}
-                            {summary.avgTotal !== null ? ` · ${bandOf(summary.avgTotal)}` : ""}
                           </p>
                           <div className="mt-2">{rowActions}</div>
                         </div>
@@ -251,9 +249,6 @@ export default async function QuestionLogPage({
                       <td className="right num hidden lg:table-cell">{summary.attempts}</td>
                       <td className="right hidden lg:table-cell">
                         <span className="num font-bold text-ink">{formatScore(summary.avgTotal ?? null)}</span>
-                        {summary.avgTotal !== null ? (
-                          <span className="mt-0.5 block text-[13px] text-muted">{bandOf(summary.avgTotal)}</span>
-                        ) : null}
                       </td>
                       <td className="right hidden lg:table-cell">{rowActions}</td>
                     </tr>

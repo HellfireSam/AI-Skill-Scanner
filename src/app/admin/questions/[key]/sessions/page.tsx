@@ -5,8 +5,7 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listSessionReports } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
-import { bandOf } from "@/lib/scoring";
-import { BandStamp, PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
+import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
 
@@ -105,7 +104,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                         ) : row.attemptStatus === "scored" && row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                            <BandStamp band={bandOf(row.resultScore)} />
                           </span>
                         ) : row.attemptStatus ? (
                           <span className={statusMarkerClass(ATTEMPT_STATUS_COPY[row.attemptStatus].tone)}>
@@ -133,8 +131,8 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
           <div className="plate-foot">
             <p className="text-[12px] leading-relaxed text-muted">
               {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · An instrumented Conversation Attempt is scored
-              behind the not-calibrated label; a Conversation with no instrument stays not assessed and is never banded.
-              Employees can open their own report read-only.
+              behind the not-calibrated label; a Conversation with no instrument stays not assessed and never carries a
+              score. Employees can open their own report read-only.
             </p>
           </div>
         </div>
@@ -179,7 +177,6 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                         {row.resultScore !== null ? (
                           <span className="inline-flex flex-wrap items-center gap-2">
                             <span className="num font-medium">{formatScore(row.resultScore)}</span>
-                            <BandStamp band={bandOf(row.resultScore)} />
                             <span className="text-[13px] text-faint">preview score · not an Attempt</span>
                           </span>
                         ) : row.judgeStatus === "pending" ? (

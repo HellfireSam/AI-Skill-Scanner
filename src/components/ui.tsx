@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DIMENSION_LABELS, QUESTION_TYPE_LABELS, type ProficiencyBand, type QuestionType } from "@/lib/types";
+import { DIMENSION_LABELS, QUESTION_TYPE_LABELS, type QuestionType } from "@/lib/types";
 
 /**
  * State is a word first. A small square marker accompanies only state that
@@ -57,15 +57,6 @@ export function StatusStamp({ status, reason }: { status: "ready" | "not_ready";
   return (
     <span className={`status ${ready ? "status-ready" : "status-pending"}`} title={reason}>
       {ready ? "Ready" : "Not ready"}
-    </span>
-  );
-}
-
-export function BandStamp({ band }: { band: ProficiencyBand | null }) {
-  if (!band) return <span className="text-[13px] text-faint">—</span>;
-  return (
-    <span className="status status-idle" title={`Proficiency band: ${band}`}>
-      {band}
     </span>
   );
 }

@@ -8,31 +8,20 @@ import {
 } from "@/lib/score-explanation";
 import { formatScore } from "@/lib/format";
 import { NO_EVIDENCE_TEXT } from "@/lib/scoring";
-import { scoreColor } from "@/lib/score-colour";
-import { BandStamp, SectionHeading } from "@/components/ui";
+import { SectionHeading } from "@/components/ui";
 
 /**
  * The explanatory scoring view (tickets #86, #90).
  *
  * A score is only meaningful if its reader can answer "why this number?" and
  * "what would full marks have needed?". `ScoreSummary` explains the weighted
- * total, each dimension's contribution and the still-available points, and the
- * distance to the next Proficiency Band. `FieldEvidenceSection` explains every
- * judged field in its own units and shows the judge's evidence.
+ * total, each dimension's contribution and the still-available points.
+ * `FieldEvidenceSection` explains every judged field in its own units and shows
+ * the judge's evidence.
  *
  * The same pieces are used by the Session report's Scoring section and by the
  * post-attempt result page, so one score is never described two ways.
  */
-
-function nextBandSentence(explanation: ReturnType<typeof explainScore>): string {
-  if (explanation.band === null) return "This Session has no Proficiency Band.";
-  if (explanation.nextBand === null) return `${explanation.band} is the highest band.`;
-  const needed = formatScore(explanation.nextBand.pointsNeeded);
-  const threshold = explanation.total === null ? null : Math.round(explanation.total + explanation.nextBand.pointsNeeded);
-  return threshold === null
-    ? `${explanation.nextBand.band} needs ${needed} more points.`
-    : `${explanation.nextBand.band} starts at ${threshold}: ${needed} more points.`;
-}
 
 /** The MC correctness rule as actually scored (single-select 100/0, multi-select negative marking). */
 function multipleChoiceRule(correctOptions: number): string {
@@ -50,7 +39,7 @@ function DimensionRowCells({ dimension }: { dimension: DimensionExplanation }) {
         </div>
         <div className="mt-1 max-w-[38ch] text-[12px] leading-snug text-muted">{dimension.basis}</div>
       </td>
-      <td className="num text-right font-semibold" style={{ color: scoreColor(dimension.score) }}>
+      <td className="num text-right font-semibold">
         {dimension.scoreLabel}
       </td>
       <td className="num text-right">{formatScore(dimension.weightShare)}%</td>
@@ -66,7 +55,7 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
     <div className="border-b border-rule px-4 py-3 last:border-b-0 sm:px-5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-[14px] font-medium text-ink">{dimension.label}</span>
-        <span className="num text-[20px] font-medium" style={{ color: scoreColor(dimension.score) }}>
+        <span className="num text-[20px] font-medium">
           {dimension.scoreLabel}
           <span className="text-[12px] font-normal text-faint"> / 100</span>
         </span>
@@ -97,7 +86,7 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
 }
 
 /**
- * The weighted total, its computation, each dimension's points, and the next band.
+ * The weighted total, its computation, each dimension's points and the full-marks requirement.
  *
  * `tokenGoal` is the Goal token usage the Attempt was scored against (ADR-0044),
  * passed by the Session report so its Scoring explanation states the target. The
@@ -123,9 +112,6 @@ export function ScoreSummary({
     <section className="plate" aria-label="Why this score">
       <div className="plate-head">
         <SectionHeading title="Why this score" subtitle={explanation.howComputed} />
-        <div className="flex flex-wrap items-center gap-2">
-          <BandStamp band={result.band} />
-        </div>
       </div>
       <div className="plate-body space-y-5">
         <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
@@ -137,7 +123,6 @@ export function ScoreSummary({
             </div>
           </div>
           <div className="max-w-[56ch] space-y-1.5 text-[13px] leading-relaxed text-graphite">
-            <p>{nextBandSentence(explanation)}</p>
             <p className="text-muted">{explanation.fullMarks}</p>
             {result.mc ? <p className="text-muted">{multipleChoiceRule(result.mc.options.filter((option) => option.isCorrect).length)}</p> : null}
           </div>
@@ -204,7 +189,7 @@ export function ScoreSummary({
           <p className="text-[12px] leading-relaxed text-faint">
             Judged by {judge.modelId} · protocol v{judge.protocolVersion} · {judge.passes} pass
             {judge.passes === 1 ? "" : "es"}
-            {typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : ""}. The band is the stored
+            {typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : ""}. The score is the stored
             result under the pinned instrument; calibration is pending, so read it as measurement with evidence,
             not a certified assessment.
           </p>
@@ -240,7 +225,7 @@ function FieldRow({ field, weightOf }: { field: FieldResult; weightOf: number })
             <h3 className="text-[14px] font-medium text-ink">{field.label}</h3>
             <span
               className="text-[13px]"
-              style={{ color: explanation.score === null ? "var(--faint)" : scoreColor(explanation.score) }}
+              style={{ color: explanation.score === null ? "var(--faint)" : "var(--ink)" }}
             >
               {explanation.stateLabel}
             </span>
@@ -257,7 +242,7 @@ function FieldRow({ field, weightOf }: { field: FieldResult; weightOf: number })
           className="absolute inset-y-0 left-0"
           style={{
             width: `${Math.max(explanation.score ?? 0, 1)}%`,
-            backgroundColor: explanation.score === null ? "var(--line-strong)" : scoreColor(explanation.score),
+            backgroundColor: explanation.score === null ? "var(--line-strong)" : "var(--ink)",
           }}
         />
       </div>
