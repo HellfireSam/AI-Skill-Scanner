@@ -55,7 +55,7 @@ export interface SeedQuestion {
   guardrails?: GuardrailPolicy;
   fields: SeedField[];
   options?: SeedOption[];
-  /** Optional cap on demo Attempts seeded for this Question (small functions included). */
+  /** Optional cap on demo Attempts seeded for this Question. */
   demoAttempts?: number;
 }
 
@@ -66,18 +66,25 @@ export interface PromptVariant {
   baseTimeSpentMs: number;
 }
 
+/**
+ * The demo Organization's Functions (#175): the per-Organization set collapses to
+ * **Business** and **IT**. Business absorbs the retired Sales, Finance and
+ * Operations Functions; IT keeps its identity. Question Keys that name a retired
+ * Function stay immutable — only the organizational grouping changes.
+ */
 export const SEED_FUNCTIONS: SeedFunction[] = [
-  { slug: "sales", name: "Sales", order: 1 },
-  { slug: "finance", name: "Finance", order: 2 },
-  { slug: "it", name: "IT", order: 3 },
-  { slug: "operations", name: "Operations", order: 4 },
+  { slug: "business", name: "Business", order: 1 },
+  { slug: "it", name: "IT", order: 2 },
 ];
 
+/**
+ * Demo employee headcount per Function (#175). Business carries the folded total
+ * of the retired Functions — Sales 20 + Finance 18 + Operations 8 = 46 — so the
+ * demo Organization still has 66 Employees in total.
+ */
 export const EMPLOYEE_COUNTS: Record<string, number> = {
-  sales: 20,
-  finance: 18,
+  business: 46,
   it: 20,
-  operations: 8,
 };
 
 const FIRST_NAMES = [
@@ -101,7 +108,8 @@ export function buildEmployees(): SeedEmployee[] {
   const employees: SeedEmployee[] = [];
   let index = 0;
   for (const fn of SEED_FUNCTIONS) {
-    const count = EMPLOYEE_COUNTS[fn.slug] ?? 0;
+    const count = EMPLOYEE_COUNTS[fn.slug];
+    if (count === undefined) throw new Error(`No demo employee count declared for the ${fn.slug} Function.`);
     for (let i = 0; i < count; i += 1) {
       const first = FIRST_NAMES[index % FIRST_NAMES.length];
       const last = LAST_NAMES[(index * 7 + i) % LAST_NAMES.length];
@@ -260,7 +268,7 @@ const OPERATIONS_FIELDS: SeedField[] = [
 export const SEED_QUESTIONS: SeedQuestion[] = [
   {
     key: "sales-northwind-risk-register",
-    functionSlug: "sales",
+    functionSlug: "business",
     title: "Northwind renewal risk register",
     type: "open_ended",
     timeLimitSeconds: 600,
@@ -284,7 +292,7 @@ A strong prompt names the role (customer-success risk analyst), the context (the
   },
   {
     key: "finance-vendor-invoice-audit",
-    functionSlug: "finance",
+    functionSlug: "business",
     title: "Vendor invoice discrepancy audit",
     type: "open_ended",
     timeLimitSeconds: 600,
@@ -352,7 +360,7 @@ Option A is too vague about structure. Option C invites commentary after the JSO
   },
   {
     key: "operations-supplier-escalation-summary",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Supplier escalation summary",
     type: "open_ended",
     timeLimitSeconds: 600,
@@ -376,7 +384,7 @@ A strong prompt sets the role (operations analyst), the context (the thread arri
   },
   {
     key: "sales-northwind-client-brief",
-    functionSlug: "sales",
+    functionSlug: "business",
     title: "Northwind renewal client brief",
     type: "conversation",
     timeLimitSeconds: 900,
@@ -432,7 +440,7 @@ Option A invites a summary and a guess. Option C imposes a source precedence and
   },
   {
     key: "sales-invented-figures-controls",
-    functionSlug: "sales",
+    functionSlug: "business",
     title: "Reducing invented figures in a long-document summary",
     type: "multiple_choice",
     timeLimitSeconds: 300,
@@ -478,7 +486,7 @@ Option B is prompt folklore: "do not hallucinate" asks for a behaviour without g
   },
   {
     key: "finance-meridian-renewal-negotiation",
-    functionSlug: "finance",
+    functionSlug: "business",
     title: "Meridian Cloud renewal: verified position and negotiation pack",
     type: "conversation",
     timeLimitSeconds: 1500,
@@ -496,7 +504,7 @@ Write the final pack into the Submission panel and finish. The pack is the asses
   },
   {
     key: "finance-lease-classification-prompt",
-    functionSlug: "finance",
+    functionSlug: "business",
     title: "Lease classification: write the agent's system prompt",
     type: "open_ended",
     timeLimitSeconds: 900,
@@ -551,7 +559,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
   },
   {
     key: "operations-harbor-supplier-replan",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Harbor Foods supplier disruption: constrained 10-day recovery plan",
     type: "conversation",
     timeLimitSeconds: 1500,
@@ -563,7 +571,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
   },
   {
     key: "sales-kestrel-save-plan",
-    functionSlug: "sales",
+    functionSlug: "business",
     title: "Kestrel Health at-risk renewal: verified save plan before the procurement gate",
     type: "conversation",
     timeLimitSeconds: 1500,
@@ -575,7 +583,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
   },
   {
     key: "operations-forecast-handover-audit",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Forecast handover audit: write the agent's system prompt",
     type: "open_ended",
     timeLimitSeconds: 900,
@@ -601,7 +609,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
   },
   {
     key: "finance-gross-margin-bridge-workbook",
-    functionSlug: "finance",
+    functionSlug: "business",
     title: "Halcyon Q3 margin bridge: sign-off from the GL workbook",
     type: "conversation",
     timeLimitSeconds: 1800,
@@ -619,7 +627,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
   },
   {
     key: "sales-pipeline-commit-model-workbook",
-    functionSlug: "sales",
+    functionSlug: "business",
     title: "Aurelia Q1 commit model: forecast-call number from the pipeline workbook",
     type: "conversation",
     timeLimitSeconds: 1500,
@@ -651,7 +659,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
   },
   {
     key: "operations-depot-maintenance-schedule",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Ridgeway depot maintenance plan: a feasible week inside real capacity",
     type: "conversation",
     timeLimitSeconds: 1800,
@@ -667,7 +675,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
   },
   {
     key: "operations-customer-fix-priority",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Customer fix priority: choose next quarter's two fixes",
     type: "conversation",
     timeLimitSeconds: 1200,
@@ -685,7 +693,7 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
   },
   {
     key: "operations-fix-prioritisation-evidence",
-    functionSlug: "operations",
+    functionSlug: "business",
     title: "Prioritisation of engineering fixes supported by evidence",
     type: "conversation",
     timeLimitSeconds: 900,

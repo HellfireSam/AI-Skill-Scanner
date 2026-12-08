@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     jsonRequest(admin, {
       name: "Test Employee",
       email: "test.employee@northstar-demo.com",
-      functionId: await salesFunctionId(organizationId),
+      functionId: await businessFunctionId(organizationId),
     }),
   );
   const created = await body<{ ok: boolean; invite: { url: string; email: string; employeeId: number } }>(createEmployee);
@@ -170,7 +170,7 @@ async function main(): Promise<void> {
     jsonRequest(admin, {
       name: "Raced Employee",
       email: "raced.employee@northstar-demo.com",
-      functionId: await salesFunctionId(organizationId),
+      functionId: await businessFunctionId(organizationId),
     }),
   );
   const racedInvite = await body<{ invite: { url: string } }>(raced);
@@ -192,7 +192,7 @@ async function main(): Promise<void> {
     jsonRequest(admin, {
       name: "Weak Password",
       email: "weak@northstar-demo.com",
-      functionId: await salesFunctionId(organizationId),
+      functionId: await businessFunctionId(organizationId),
     }),
   );
   const weakInvite = await body<{ invite: { url: string } }>(weak);
@@ -214,7 +214,7 @@ async function main(): Promise<void> {
   );
   const sessionPayload = await body<{ identity: { role: string } }>(employeeSession);
   assert(employeeSession.status === 200 && sessionPayload.identity.role === "employee", "the employee session reads");
-  const employeeCreate = await createQuestionRoute(jsonRequest(employee, questionBody(await salesFunctionId(organizationId), "Nope")));
+  const employeeCreate = await createQuestionRoute(jsonRequest(employee, questionBody(await businessFunctionId(organizationId), "Nope")));
   assert(employeeCreate.status === 403, "an employee cannot create a question");
   assert((await body(employeeCreate)).code === "FORBIDDEN", "the role denial carries the FORBIDDEN code");
   const employeePatch = await patchQuestionRoute(
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
   const adminSession = await sessionRoute(new Request(`${BASE}/api/session`, { headers: { cookie: admin } }));
   assert(adminSession.status === 200, "the admin session reads through the same route");
   const createdQuestion = await createQuestionRoute(
-    jsonRequest(admin, questionBody(await salesFunctionId(organizationId), "Auth probe question")),
+    jsonRequest(admin, questionBody(await businessFunctionId(organizationId), "Auth probe question")),
   );
   const createdQuestionBody = await body<{ ok: boolean; key: string }>(createdQuestion);
   assert(createdQuestion.status === 200 && createdQuestionBody.ok === true, "the admin creates a question");
@@ -313,13 +313,13 @@ async function main(): Promise<void> {
   if (failed > 0) process.exitCode = 1;
 }
 
-async function salesFunctionId(organizationId: number): Promise<number> {
+async function businessFunctionId(organizationId: number): Promise<number> {
   const rows = await getDb()
     .select({ id: functions.id })
     .from(functions)
-    .where(eq(functions.slug, "sales"))
+    .where(eq(functions.slug, "business"))
     .limit(1);
-  if (!rows[0]) throw new Error(`No sales Function in Organization ${organizationId}`);
+  if (!rows[0]) throw new Error(`No Business Function in Organization ${organizationId}`);
   return rows[0].id;
 }
 
@@ -336,7 +336,7 @@ async function otherTenantFunction(organizationId: number): Promise<number> {
   const db = getDb();
   const [fn] = await db
     .insert(functions)
-    .values({ organizationId, slug: "sales", name: "Sales", sortOrder: 1 })
+    .values({ organizationId, slug: "other-function", name: "Other Function", sortOrder: 1 })
     .returning();
   return fn.id;
 }

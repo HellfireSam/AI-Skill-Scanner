@@ -228,12 +228,22 @@ async function testRegister(): Promise<void> {
   assert(operations?.readiness.status === "not_ready", "an unconfigured Question is Not Ready in the register");
 
   console.log("register filters");
-  const financeOnly = await buildConfigurationRegister(organizationId, { functionSlug: "finance" });
-  const seededFinanceQuestions = SEED_QUESTIONS.filter((question) => question.functionSlug === "finance").length;
+  const businessOnly = await buildConfigurationRegister(organizationId, { functionSlug: "business" });
+  const seededBusinessQuestions = SEED_QUESTIONS.filter((question) => question.functionSlug === "business").length;
   assert(
-    financeOnly.rows.length === seededFinanceQuestions &&
-      financeOnly.rows.every((row) => row.functionSlug === "finance"),
-    "the register filters by Function",
+    businessOnly.rows.length === seededBusinessQuestions &&
+      businessOnly.rows.every((row) => row.functionSlug === "business"),
+    "the register filters by Function (Business)",
+  );
+  const itOnly = await buildConfigurationRegister(organizationId, { functionSlug: "it" });
+  const seededItQuestions = SEED_QUESTIONS.filter((question) => question.functionSlug === "it").length;
+  assert(
+    itOnly.rows.length === seededItQuestions && itOnly.rows.every((row) => row.functionSlug === "it"),
+    "the register filters by Function (IT)",
+  );
+  assert(
+    businessOnly.rows.length + itOnly.rows.length === register.rows.length,
+    "every seeded Question belongs to exactly one of the two Functions",
   );
   const notReady = await buildConfigurationRegister(organizationId, { readiness: "not_ready" });
   assert(
