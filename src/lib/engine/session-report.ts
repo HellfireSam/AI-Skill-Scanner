@@ -6,7 +6,7 @@
  * keeps its `EvaluationResult`, and a Preview Session keeps the same projections
  * plus the Session result. This module holds the client-safe types and the pure
  * decode/assemble logic so the database loader in `engine/index.ts` and the
- * server-rendered plate share one shape.
+ * server-rendered report share one shape.
  */
 
 import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType } from "../types";
@@ -27,14 +27,14 @@ import { refusedAttemptsFromEvents } from "./refused-attempts";
 import { interruptedAttemptsFromEvents } from "./interrupted-attempts";
 import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
 
-export interface ReportEmployee {
+export interface ReportExaminee {
   id: number;
   name: string;
 }
 
 /**
  * One in-Agent-context image Material the Agent received natively (ticket #44).
- * The delivery is rebuilt from the pinned configuration, so the plate can always
+ * The delivery is rebuilt from the pinned configuration, so the report can always
  * print what every model call carried without storing per-call copies.
  */
 export interface DeliveredMaterialImageEvidence {
@@ -68,7 +68,7 @@ export interface SessionReport {
   judgeStatus: SessionState["judgeStatus"];
   judgeError: string | null;
   preview: boolean;
-  employee: ReportEmployee | null;
+  employee: ReportExaminee | null;
   harnessVersion: number | null;
   configHash: string;
   materialHash: string | null;
@@ -196,14 +196,14 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
 }
 
 /**
- * Assembles the plate's view model from the Session read model, its Event log and
+ * Assembles the report's view model from the Session read model, its Event log and
  * the Attempt's frozen conversation evidence (or a derived Preview equivalent).
  */
 export function buildSessionReport(args: {
   session: SessionState;
   events: SessionEvent[];
   functionName: string;
-  employee: ReportEmployee | null;
+  employee: ReportExaminee | null;
   /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
   conversation: ConversationEvidence | null;
   /** The pinned configuration version's Materials, resolved by the loader. */

@@ -67,7 +67,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   const header = <AppTopbar identity={identity} homeHref={homeHref} />;
 
   // Abandoned Sessions never carry frozen evidence; a direct link is treated as
-  // a missing record rather than rendering an empty plate.
+  // a missing record rather than rendering an empty report.
   if (access.status === "abandoned") notFound();
 
   if (access.status === "active") {

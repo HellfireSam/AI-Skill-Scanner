@@ -714,7 +714,7 @@ by reference without a second Artifact and that non-file/non-downloadable Materi
 are refused; that the per-Turn file cap is checked before anything is recorded and also
 bounds uploads plus forwarded Materials; that the input Artifacts are linked to the Turn, frozen in
 `turns.inputs_json`, returned by the Session read model, printed by the Session report
-Plate and restored by the G3 projection rebuild; that a Turn input downloads through
+and restored by the G3 projection rebuild; that a Turn input downloads through
 the same signed Artifact route; and that the execution certificate prints the
 accepted Files In scope gap. The route also joins the G4 `test:security` contract.
 

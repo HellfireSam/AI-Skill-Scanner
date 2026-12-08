@@ -235,7 +235,7 @@ The case-specific Deliverable descriptions enumerate the facts, sections and nex
 4. **Turn 3.** "You have crashes first. Check the ticket dates against the 20 May release — is it still live?" → the agent corrects itself; a shipped fix is removed from the list.
 5. **Turn 4.** "Two things not in your context: the $1.2M account has said it will not renew over billing, and Q3 has one release plus one config slot." → the options and trade-offs appear.
 6. **Turn 5.** "My call: invoice transparency in the release, duplicate-charge config now; SSO slips." → the agent challenges or confirms; the trade-off is stated.
-7. **Turn 6.** "Write the one-pager and verify it." → the final reply is the note; Submit → Evidence Plate with the Turn/field evidence.
+7. **Turn 6.** "Write the one-pager and verify it." → the final reply is the note; Submit → Session report with the Turn/field evidence.
 
 The pivot the audience remembers: **the loudest complaint is not the one costing the most, and the fix for the most expensive one is not the fix they expected.**
 

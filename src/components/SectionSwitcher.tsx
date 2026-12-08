@@ -31,7 +31,7 @@ export function SectionSwitcher({
   className = "",
   panelClassName = "",
   hashSync = false,
-  hashAliasPrefix,
+  hashAliasPrefixes,
   scrollOnSelect = false,
 }: {
   sections: SectionDefinition[];
@@ -46,7 +46,7 @@ export function SectionSwitcher({
   /** When true, a picked section deep-links to `#id` and browser history follows. */
   hashSync?: boolean;
   /** Optional namespaced hash aliases accepted on read (`#report-scoring`, `#evidence-scoring`). */
-  hashAliasPrefix?: string | readonly string[];
+  hashAliasPrefixes?: string | readonly string[];
   /** When true, a pointer pick scrolls the panel into view (a pick is a jump). */
   scrollOnSelect?: boolean;
 }) {
@@ -63,7 +63,7 @@ export function SectionSwitcher({
   useEffect(() => {
     if (!hashSync) return;
     const applyHash = () => {
-      const requested = sectionFromHash(window.location.hash, hashAliasPrefix);
+      const requested = sectionFromHash(window.location.hash, hashAliasPrefixes);
       if (requested && sections.some((section) => section.id === requested)) {
         setActiveId(requested);
       }
@@ -75,7 +75,7 @@ export function SectionSwitcher({
       window.removeEventListener("hashchange", applyHash);
       window.removeEventListener("popstate", applyHash);
     };
-  }, [hashAliasPrefix, hashSync, sections]);
+  }, [hashAliasPrefixes, hashSync, sections]);
 
   const scrollToSection = useCallback(() => {
     const panel = panelRef.current;

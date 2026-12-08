@@ -2694,7 +2694,7 @@ export async function getSessionReport(
   const session = await getSession(organizationId, sessionId, options);
   // A report exists only for a stored Attempt or a terminal Preview Session.
   // Abandoned Sessions have no frozen record, so they are refused like an
-  // active one instead of rendering an empty plate.
+  // active one instead of rendering an empty report.
   if (session.status !== "finished" && session.status !== "expired") {
     throw new SessionEngineError("INVALID_INPUT", "A Session report is only available for a finished or expired Session.");
   }

@@ -1,6 +1,7 @@
 # Two independent guardrails: Prompt Injection and Task Relevance
 
 **Status:** accepted (7 December 2026; admin-surface cleanup wave). Amends ADR-0033 and ADR-0039; leaves ADR-0037's egress relevance judgement separate and hidden at the pilot.
+**Naming note (Session report rename, #147–#152):** the surface this record calls the **Evidence Plate** is now the **Session report**; the decision is unchanged.
 
 ADR-0033 introduced one blocking, fail-closed screening policy for prompt injection, jailbreaks, data exfiltration and unsafe content, and ADR-0039 added off-task detection as an opt-in widening of that same policy: one enable, one action, one threshold and one model. The Admin-facing name was "Screening", while the evidence surface already called the same verdicts **Guardrail verdicts**, and the two judgements could not be tuned independently. We considered keeping one policy with two toggles (rejected: the action and threshold still couple), keeping two policies but separate classifier calls (rejected: two paid calls per Turn where one suffices), and two independent policies resolved in one classifier pass (chosen).
 

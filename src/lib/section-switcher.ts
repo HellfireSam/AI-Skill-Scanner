@@ -17,10 +17,10 @@
  * well as `#scoring`, and writes the plain form. A hash without an alias prefix
  * is returned as-is so plain links keep working for every caller.
  */
-export function sectionFromHash(hash: string, aliasPrefix?: string | readonly string[]): string | null {
+export function sectionFromHash(hash: string, aliasPrefixes?: string | readonly string[]): string | null {
   const value = hash.replace(/^#/, "");
   if (!value) return null;
-  const prefixes = typeof aliasPrefix === "string" ? [aliasPrefix] : (aliasPrefix ?? []);
+  const prefixes = typeof aliasPrefixes === "string" ? [aliasPrefixes] : (aliasPrefixes ?? []);
   for (const prefix of prefixes) {
     if (value.startsWith(prefix)) return value.slice(prefix.length);
   }

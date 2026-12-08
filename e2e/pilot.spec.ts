@@ -809,7 +809,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("No files were generated on the Active Path.")).toBeVisible();
     });
 
-    await test.step("admin opens the stored Attempt's evidence", async () => {
+    await test.step("admin opens the stored Attempt's Session report", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
       // #117: the Session register and the report speak for themselves — the
       // method subtitles are gone, while the audit provenance rows survive.
@@ -852,6 +852,18 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Confirmed final response")).toBeVisible();
       await expect(admin.getByText(FIXTURE_REPLY_MARKER).first()).toBeVisible();
       await expect(admin.getByText("No files were generated on the Active Path.")).toBeVisible();
+    });
+
+    await test.step("the retired Evidence addresses redirect and keep their deep links", async () => {
+      // #148/#149: the old addresses permanently redirect to the Session report and
+      // the Session register, and a namespaced section hash written before the rename
+      // still opens the section it named.
+      await admin.goto(`/evidence/${employeeSessionId}`);
+      await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
+      await admin.goto(`/admin/questions/${CONVERSATION_KEY}/evidence`);
+      await expect(admin).toHaveURL(new RegExp(`/admin/questions/${CONVERSATION_KEY}/sessions$`));
+      await admin.goto(`/sessions/${employeeSessionId}#evidence-transcript`);
+      await expect(admin.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
     });
 
     await test.step("a seeded Attempt reads its guardrail warning inline in the Transcript", async () => {

@@ -35,7 +35,9 @@ export function ReportSections({
       className="scroll-mt-24"
       panelClassName="pt-6"
       hashSync
-      hashAliasPrefix={["report-", "evidence-"]}
+      // The switcher writes the plain `#scoring` form; `report-` matches the panel
+      // ids, and `evidence-` keeps deep links written before the rename working.
+      hashAliasPrefixes={["report-", "evidence-"]}
       scrollOnSelect
     />
   );

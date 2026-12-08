@@ -2055,7 +2055,7 @@ function previewWeightedTotal(resultJson: string | null): number | null {
 }
 
 /** One row in the admin Session register: a stored Session and its Attempt, if any. */
-export interface SessionReportRow {
+export interface TerminalSessionRow {
   sessionId: number;
   questionId: number;
   questionKey: string;
@@ -2084,12 +2084,12 @@ export interface SessionReportRow {
  * carry evidence and active Sessions are not yet frozen, so both are excluded.
  * Preview Sessions stay in the list with a null employee and Attempt; the admin
  * page separates them from employee Attempts, and an employee's own list filters
- * to their examinee evidence.
+ * to their terminal Sessions.
  */
-export async function listSessionReports(
+export async function listTerminalSessions(
   organizationId: number,
   filters: { questionId?: number; employeeId?: number } = {},
-): Promise<SessionReportRow[]> {
+): Promise<TerminalSessionRow[]> {
   const conditions = [
     eq(sessions.organizationId, organizationId),
     eq(questions.organizationId, organizationId),
@@ -2134,15 +2134,15 @@ export async function listSessionReports(
     type: row.type as QuestionType,
     functionSlug: row.functionSlug,
     functionName: row.functionName,
-    origin: row.origin as SessionReportRow["origin"],
-    status: row.status as SessionReportRow["status"],
+    origin: row.origin as TerminalSessionRow["origin"],
+    status: row.status as TerminalSessionRow["status"],
     employeeId: row.employeeId,
     employeeName: row.employeeName,
     startedAt: new Date(row.startedAt).toISOString(),
     endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
     attemptId: row.attemptId,
-    attemptStatus: row.attemptStatus as SessionReportRow["attemptStatus"],
-    judgeStatus: row.judgeStatus as SessionReportRow["judgeStatus"],
+    attemptStatus: row.attemptStatus as TerminalSessionRow["attemptStatus"],
+    judgeStatus: row.judgeStatus as TerminalSessionRow["judgeStatus"],
     resultScore: row.attemptId !== null ? row.weightedTotal : previewWeightedTotal(row.resultJson),
     scoredAt: row.scoredAt ? new Date(row.scoredAt).toISOString() : null,
   }));

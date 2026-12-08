@@ -342,7 +342,7 @@ Archived marker wherever it appears.
 ## 7. Admin surfaces
 
 `/admin/dashboard`, `/admin/questions`, `/admin/people`, `/admin/cost`, `/admin/configuration`,
-`/admin/platform`, and the per-Question config and evidence routes.
+`/admin/platform`, and the per-Question config and Session register routes.
 
 - **Dashboard**: serif page title, lede and actions; an orange rule; one flat summary band whose values
   carry units and n; a measured per-Function bar chart with 60/80 cut-lines **beside** the readiness gate;

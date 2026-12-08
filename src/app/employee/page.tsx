@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AppTopbar } from "@/components/AppTopbar";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { buildEmployeeWorkspace } from "@/lib/employee-workspace";
-import { listSessionReports } from "@/lib/repository";
+import { listTerminalSessions } from "@/lib/repository";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
@@ -17,7 +17,7 @@ export default async function EmployeePage() {
   const workspace = await buildEmployeeWorkspace(identity);
   const reportRows =
     identity.employeeId !== null
-      ? await listSessionReports(identity.organizationId, { employeeId: identity.employeeId })
+      ? await listTerminalSessions(identity.organizationId, { employeeId: identity.employeeId })
       : [];
 
   const readyCount = workspace.readyQuestions.length;

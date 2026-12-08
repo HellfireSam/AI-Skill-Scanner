@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { getLatestValidation, getQuestionByKey, listSessionReports } from "@/lib/repository";
+import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { PageHeader, SectionHeading, Stamp, StatusStamp, TypeMark } from "@/components/ui";
@@ -19,7 +19,7 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
   if (!question) notFound();
 
   const [rows, validation] = await Promise.all([
-    listSessionReports(organizationId, { questionId: question.id }),
+    listTerminalSessions(organizationId, { questionId: question.id }),
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);

@@ -54,7 +54,7 @@ import {
   countAttemptsForEmployee,
   createQuestion,
   getQuestionByKey,
-  listSessionReports,
+  listTerminalSessions,
   listFunctions,
   updateQuestion,
 } from "../src/lib/repository";
@@ -289,7 +289,7 @@ async function main(): Promise<void> {
   assert(limitStart.status === 409 && limitBody.code === "ATTEMPT_LIMIT_REACHED", "a start past the limit is refused");
   assert(limitBody.error.length > 0, "the attempt-limit refusal explains what happened");
 
-  const ownReports = await listSessionReports(organizationId, { employeeId: itEmployee.employeeId ?? -1 });
+  const ownReports = await listTerminalSessions(organizationId, { employeeId: itEmployee.employeeId ?? -1 });
   assert(
     ownReports.some((row) => row.sessionId === started.session.id && row.attemptStatus === "scored"),
     "the employee's own read-only evidence list contains the finished Attempt",

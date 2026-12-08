@@ -707,7 +707,7 @@ async function main(): Promise<void> {
     missingArtifact.status === 404 && missingArtifactBody.code === "ARTIFACT_NOT_FOUND",
     "a signed link for another tenant's missing Artifact is 404",
   );
-  // The evidence surface (the shared `/sessions/<sessionId>` route and its read
+  // The Session report (the shared `/sessions/<sessionId>` route and its read
   // model) authorises through the same Session access read as the API.
   let crossReportRead: SessionEngineError | null = null;
   try {

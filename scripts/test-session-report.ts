@@ -52,7 +52,7 @@ import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
   getQuestionByKey,
   listEmployees,
-  listSessionReports,
+  listTerminalSessions,
 } from "../src/lib/repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import type { QuestionRecord } from "../src/lib/types";
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
   if (!conversationQuestion || !mcQuestion || !oeQuestion) throw new Error("The seeded Questions are missing.");
 
   console.log("Conversation Attempt evidence is frozen and complete");
-  const conferenceRows = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
+  const conferenceRows = await listTerminalSessions(organizationId, { questionId: conversationQuestion.id });
   const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
   equal(
     conversationAttemptRows.length,
@@ -266,7 +266,7 @@ async function main(): Promise<void> {
   );
 
   console.log("Scored Attempt evidence explains the score");
-  const mcRows = await listSessionReports(organizationId, { questionId: mcQuestion.id });
+  const mcRows = await listTerminalSessions(organizationId, { questionId: mcQuestion.id });
   const mcReport = await getSessionReport(organizationId, mcRows[0].sessionId);
   assert(mcReport.result !== null, "a scored Multiple Choice Attempt carries its EvaluationResult");
   equal(mcReport.preview, false, "a scored employee Attempt is not a Preview");
@@ -276,7 +276,7 @@ async function main(): Promise<void> {
   assert((mcReport.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
   assert(mcReport.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
   assert(Array.isArray(mcReport.result?.warnings), "the result carries its scoring warnings array");
-  const oeRows = await listSessionReports(organizationId, { questionId: oeQuestion.id });
+  const oeRows = await listTerminalSessions(organizationId, { questionId: oeQuestion.id });
   const oeReport = await getSessionReport(organizationId, oeRows[0].sessionId);
   assert((oeReport.result?.fieldResults.length ?? 0) > 0, "an Open-Ended result carries field evidence");
   assert((oeReport.result?.promptFieldResults.length ?? 0) > 0, "an Open-Ended result carries prompt-field evidence");
@@ -340,7 +340,7 @@ async function main(): Promise<void> {
   console.log("Files-Out Attempts attach the files the Agent generated on the Active Path");
   const workbookQuestion = await getQuestionByKey(organizationId, "sales-pipeline-commit-model-workbook");
   if (!workbookQuestion) throw new Error("The seeded workbook Conversation Question is missing.");
-  const workbookRows = await listSessionReports(organizationId, { questionId: workbookQuestion.id });
+  const workbookRows = await listTerminalSessions(organizationId, { questionId: workbookQuestion.id });
   const workbookRow = workbookRows.find((row) => row.attemptId !== null);
   assert(workbookRow !== undefined, "a seeded Files-Out Conversation Attempt exists");
   if (!workbookRow) throw new Error("The seeded Files-Out Conversation Attempt is missing.");
@@ -575,7 +575,7 @@ async function main(): Promise<void> {
   assert(previewMcReport.preview === true && previewMcReport.result !== null, "a scored Preview shows its EvaluationResult");
   equal(previewMcReport.result?.preview, true, "the Preview result is flagged as not an Attempt");
 
-  const mcPreviewRegister = await listSessionReports(organizationId, { questionId: mcQuestion.id });
+  const mcPreviewRegister = await listTerminalSessions(organizationId, { questionId: mcQuestion.id });
   const mcPreviewRow = mcPreviewRegister.find((row) => row.origin === "preview");
   assert(mcPreviewRow !== undefined, "the register lists the scored Preview Session");
   assert(mcPreviewRow?.attemptId === null, "the scored Preview row has no Attempt id");
@@ -585,7 +585,7 @@ async function main(): Promise<void> {
   );
 
   console.log("Session register separates Attempts from Previews");
-  const register = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
+  const register = await listTerminalSessions(organizationId, { questionId: conversationQuestion.id });
   assert(register.some((row) => row.origin === "preview"), "the register includes the Preview Session");
   assert(register.some((row) => row.origin === "examinee"), "the register includes employee Attempts");
   assert(
@@ -610,13 +610,13 @@ async function main(): Promise<void> {
     () => getSessionReport(organizationId, abandoned.id, { clock: abandonedClock.clock }),
     "an abandoned Session has no Session report",
   );
-  const registerAfterAbandon = await listSessionReports(organizationId, { questionId: conversationQuestion.id });
+  const registerAfterAbandon = await listTerminalSessions(organizationId, { questionId: conversationQuestion.id });
   assert(
     registerAfterAbandon.every((row) => row.sessionId !== abandoned.id),
     "abandoned Sessions are absent from the admin Session register",
   );
   const financeQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
-  const financeRegister = await listSessionReports(organizationId, { questionId: financeQuestion?.id ?? -1 });
+  const financeRegister = await listTerminalSessions(organizationId, { questionId: financeQuestion?.id ?? -1 });
   assert(financeRegister.length > 0, "the Finance Question has seeded evidence rows");
   assert(
     financeRegister.every((row) => row.questionKey === "finance-vendor-invoice-audit"),
@@ -648,7 +648,7 @@ async function main(): Promise<void> {
   assert(decodeConversationEvidence(null) === null, "missing evidence is null");
 
   console.log("Employee evidence is scoped to the employee");
-  const ownRegister = await listSessionReports(organizationId, { employeeId: conversationAttempt.employeeId ?? -1 });
+  const ownRegister = await listTerminalSessions(organizationId, { employeeId: conversationAttempt.employeeId ?? -1 });
   assert(ownRegister.length > 0, "an employee's evidence list returns their stored Attempts");
   assert(
     ownRegister.every((row) => row.employeeId === (conversationAttempt.employeeId ?? -1) && row.origin === "examinee"),
