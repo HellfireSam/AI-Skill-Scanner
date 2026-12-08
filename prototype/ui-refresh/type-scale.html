@@ -1,0 +1,157 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not imported by the app.
+  Reference: unified type scale (item 19) and Business / IT Function naming (item 48).
+  Run:  python3 -m http.server 4400   (from the repo root)
+  Open: http://127.0.0.1:4400/prototype/ui-refresh/type-scale.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE — Type scale and Function naming</title>
+<link rel="stylesheet" href="assets/prototype.css" />
+<style>
+  .scale-table td:first-child { width:260px; }
+  .scale-table .specimen { font-family:var(--sans); }
+  .scale-table .role { font-size:14px; font-weight:700; color:var(--ink); }
+  .scale-table .token { display:block; margin-top:2px; font-family:var(--mono); font-size:11px; color:var(--faint); }
+  .scale-table td:nth-child(2) { width:150px; color:var(--muted); font-family:var(--mono); font-size:12px; }
+  .scale-table td:nth-child(3) { color:var(--muted); }
+  .rule-demo { border:1px solid var(--line); background:var(--white); padding:18px 20px; margin-top:14px; }
+  .rule-demo .content { margin-top:6px; font-size:15px; line-height:1.7; color:var(--text); }
+  .function-map td:first-child { width:220px; }
+  .function-map .bad { color:var(--error-text); text-decoration:line-through; text-decoration-color:rgba(0,0,0,.28); }
+  .function-map .good { font-weight:700; color:var(--ink); }
+  .where { margin-top:10px; display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .where div { border:1px solid var(--line); background:var(--grey-50); padding:10px 12px; font-size:13px; line-height:1.55; color:var(--text); }
+  .where strong { display:block; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="proto-strip">
+  <span class="proto-word">PROTOTYPE</span>
+  <span>Type scale &amp; Function naming — reference</span>
+  <span class="proto-sep">/</span>
+  <a href="index.html">All pages</a>
+  <span class="proto-spacer"></span>
+  <button type="button" class="proto-review" id="proto-open">Review changes (2)</button>
+</div>
+
+<div class="shell">
+  <div class="utility">
+    <div class="utility-inner">
+      <span><strong>Synthetic demo data.</strong> Every Question, Session and score in this environment is invented for assessment.</span>
+      <span class="utility-right"><span>Riverside Group</span><span class="faint">·</span><span>Pilot</span></span>
+    </div>
+  </div>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="index.html" aria-label="Prompting Fluency home">
+        <svg class="brand-mark" viewBox="0 0 26 22" fill="none" aria-hidden="true"><path d="M1 19L8 3h6L7 19H1Z" fill="currentColor"/><path d="M12 19L19 3h6L18 19h-6Z" fill="currentColor" opacity=".55"/></svg>
+        <span class="brand-word">Prompting Fluency</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-link" href="#">Dashboard</a>
+        <a class="nav-link" href="question-log.html" aria-current="page">Question log</a>
+        <a class="nav-link" href="#">People</a>
+      </nav>
+      <div class="header-utils"><span class="avatar">DA</span></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Prototype index</a><span>/</span><span>Type scale &amp; Function naming</span></nav>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Type scale and Function naming</h1>
+        <p class="page-lede">Two cross-cutting rules for the refresh: one type scale for everything of the same kind, and two
+          Functions instead of four.</p>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <section class="section" aria-label="Type scale" data-proto-change="19">
+      <div class="section-head"><div><h2 class="section-title">1. One type scale</h2><p class="section-sub">Sizes are chosen by role, not by page. A section title is always larger than its content, and the same kind of value has the same size on every surface</p></div></div>
+      <div class="table-wrap">
+        <table class="data scale-table">
+          <thead><tr><th>Role</th><th>Size / weight</th><th>Where it is used</th></tr></thead>
+          <tbody>
+            <tr><td><span class="role" style="font-family:var(--serif);font-size:40px;font-weight:400;line-height:1.1">Page title</span><span class="token">page-title</span></td><td>40px · 400 · serif</td><td>Question log, Sessions register, Session report, config workbench.</td></tr>
+            <tr><td><span class="role" style="font-size:20px">Section title</span><span class="token">section-title</span></td><td>20px · 700 · sans</td><td>Every plate heading: Assessment summary, Score, Deliverable fields, Materials, Guardrails, Rubric fields.</td></tr>
+            <tr><td><span class="role" style="font-size:16px">Sub-section / field group</span><span class="token">sub-title</span></td><td>16px · 700 · sans</td><td>“What the judge counted”, “Edit field”, rubric group headings.</td></tr>
+            <tr><td><span class="role" style="font-size:15px">Question / entity title</span><span class="token">row-title</span></td><td>15px · 700 · sans</td><td>Question log titles, weight-box names, series names.</td></tr>
+            <tr><td><span class="role" style="font-size:14px">Table row</span><span class="token">td</span></td><td>14px · 400 · sans</td><td>Every table body cell, including Session details values and evidence rows.</td></tr>
+            <tr><td><span class="role" style="font-size:13px">Table header</span><span class="token">th</span></td><td>13px · 700 · sans</td><td>Every table head: Employee, Outcome, Dimension, Weight, Weighted Score.</td></tr>
+            <tr><td><span class="role" style="font-size:13px">Field label</span><span class="token">label</span></td><td>13px · 700 · sans</td><td>Form labels, definition-list keys, disclosure labels.</td></tr>
+            <tr><td><span class="role" style="font-size:15px;font-weight:400">Body copy</span><span class="token">body</span></td><td>15px · 400 · sans</td><td>Ledos, criteria, remarks, notes.</td></tr>
+            <tr><td><span class="role" style="font-size:13px;font-weight:400">Metadata / help</span><span class="token">hint / small</span></td><td>13px · 400 · sans</td><td>Helper text, timestamps in prose, status explanations.</td></tr>
+            <tr><td><span class="role" style="font-size:12px;font-weight:400">Microprint</span><span class="token">micro</span></td><td>12px · 400 · sans</td><td>Non-interactive smallprint only; no functional text below 12px.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rule-demo">
+        <h3 class="section-title">Section title — 20px</h3>
+        <p class="content">Section content — 15px. The title is visibly larger than the paragraph it introduces, which is the convention this refresh enforces everywhere. A 14px table is still one step below its 13px header? No: the header is a label, the row is data; the row stays 14px while the header is 13px bold</p>
+      </div>
+    </section>
+
+    <section class="section" aria-label="What was inconsistent">
+      <div class="section-head"><div><h2 class="section-title">2. What the old sizes were</h2></div></div>
+      <div class="where">
+        <div><strong>Session details rows</strong>mixed 12px, 12.5px, 13px and 14px in one table. Now all values 14px, all keys 13px bold.</div>
+        <div><strong>Section titles</strong>13px–20px depending on the page, sometimes smaller than their content. Now 20px everywhere.</div>
+        <div><strong>Table headers</strong>11.5px–13px. Now 13px bold on every table.</div>
+        <div><strong>Helper text</strong>11.5px–14px. Now 13px, with 12px reserved for non-interactive microprint.</div>
+        <div><strong>Evidence and rubric copy</strong>11.5px–12.5px muted. Now 14px body with flexible measure.</div>
+        <div><strong>Interactive labels</strong>some below the 12px floor. Nothing functional goes below 12px now.</div>
+      </div>
+    </section>
+
+    <section class="section" aria-label="Function naming" data-proto-change="48">
+      <div class="section-head"><div><h2 class="section-title">3. Functions are Business or IT</h2><p class="section-sub">The old four Functions are collapsed into two. Every Function list, filter, row and grouping uses these two names</p></div></div>
+      <div class="table-wrap">
+        <table class="data function-map">
+          <thead><tr><th>Old Function</th><th>New Function</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td class="bad">Sales</td><td class="good">Business</td><td>Renamed and merged.</td></tr>
+            <tr><td class="bad">Finance</td><td class="good">Business</td><td>Renamed and merged.</td></tr>
+            <tr><td class="bad">Operations</td><td class="good">Business</td><td>Renamed and merged; the pilot Conversation question moves here.</td></tr>
+            <tr><td class="bad">IT</td><td class="good">IT</td><td>Unchanged.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="where">
+        <div><strong>Question configuration</strong>The Function select offers Business and IT; the page meta and breadcrumb use the chosen name.</div>
+        <div><strong>Question log</strong>Function filter and the Function column offer Business and IT only.</div>
+        <div><strong>Dashboard</strong>One row per Function: Business and IT.</div>
+        <div><strong>People / employee home</strong>Every employee belongs to Business or IT; the grouping follows the same names.</div>
+      </div>
+      <p class="hint" style="margin-top:16px">If the real Organization needs more than two Functions later, the naming rule is: keep the picker to organization units the admin recognizes, and never mix a department name with a scoped role</p>
+    </section>
+  </main>
+
+  <footer class="footer"><div class="footer-inner"><span>Read-only reference</span><span>Type scale and Function names are shared across every surface</span></div></footer>
+</div>
+
+<!-- PROTOTYPE REVIEW DRAWER -->
+<aside class="proto-drawer" id="proto-drawer" aria-label="Review changes">
+  <div class="proto-drawer-head">
+    <div><h2>Type scale &amp; Functions — changes</h2><p>Items 19 and 48 from your review list</p></div>
+    <button type="button" class="proto-close" id="proto-close" aria-label="Close">✕</button>
+  </div>
+  <div class="proto-drawer-body">
+    <div class="proto-change"><span class="proto-change-num">19</span><h3>One type scale</h3><p>Role-based sizes replace the per-page mix. Section titles are 20px (larger than their 15px content); table rows are 14px on every surface; table headers are 13px bold; helper text is 13px; nothing functional is below 12px</p></div>
+    <div class="proto-change"><span class="proto-change-num">48</span><h3>Functions are Business or IT</h3><p>Sales, Finance and Operations become <strong>Business</strong>; IT stays <strong>IT</strong>. Applied in the config Function select, the Question log filter and column, the dashboard and people groupings.</p></div>
+    <p class="proto-note">This is a reference page, not a new product surface. Throwaway review code.</p>
+  </div>
+</aside>
+
+<script src="assets/prototype.js"></script>
+
+<script>window.PROTO_CONTEXT = {
+  "19": "Unify font sizes; section titles stay larger than content and table headers are now larger than rows.",
+  "48": "Functions become Business and IT."
+};</script>
+</body>
+</html>

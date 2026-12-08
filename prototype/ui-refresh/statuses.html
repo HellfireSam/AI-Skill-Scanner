@@ -1,0 +1,218 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not imported by the app.
+  Question: "Which statuses can a Session report show, and what does each mean?" (review item 10)
+  Run:  python3 -m http.server 4400   (from the repo root)
+  Open: http://127.0.0.1:4400/prototype/ui-refresh/statuses.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE — Session statuses reference</title>
+<link rel="stylesheet" href="assets/prototype.css" />
+<style>
+  .status-table td { vertical-align:top; }
+  .status-table td:first-child { width:210px; white-space:nowrap; }
+  .status-table td:nth-child(2) { width:250px; color:var(--muted); }
+  .status-table td:nth-child(3) { color:var(--text); }
+  .group-title { margin:0 0 4px; font-size:20px; font-weight:700; color:var(--ink); }
+  .group-intro { margin:0 0 14px; max-width:84ch; font-size:14px; line-height:1.65; color:var(--muted); }
+  .status-group + .status-group { margin-top:38px; }
+  .where-list { font-size:13px; line-height:1.55; }
+  .example-line { margin-top:16px; padding:14px 16px; border:1px solid var(--line); background:var(--grey-50); font-size:14px; line-height:1.6; color:var(--text); }
+  .example-line strong { color:var(--ink); }
+  .marker-key { display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:10px; font-size:13px; color:var(--muted); }
+  .marker-key span { display:inline-flex; align-items:center; gap:7px; }
+  .marker-key i { width:9px; height:9px; display:inline-block; background:var(--line-strong); }
+  .marker-key i.green { background:var(--success); }
+  .marker-key i.orange { background:var(--orange); }
+  .marker-key i.red { background:var(--error); }
+  .marker-key i.grey { background:var(--faint); }
+  .removed { opacity:.7; }
+</style>
+</head>
+<body>
+<div class="proto-strip">
+  <span class="proto-word">PROTOTYPE</span>
+  <span>Session statuses · reference</span>
+  <span class="proto-sep">/</span>
+  <a href="index.html">All pages</a>
+  <span class="proto-spacer"></span>
+  <a href="session-report.html">Open the Session report →</a>
+  <button type="button" class="proto-review" id="proto-open">Review item 10</button>
+</div>
+
+<div class="shell">
+  <div class="utility">
+    <div class="utility-inner">
+      <span><strong>Synthetic demo data.</strong> Every Question, Session and score in this environment is invented for assessment.</span>
+      <span class="utility-right"><span>Riverside Group</span><span class="faint">·</span><span>Pilot</span></span>
+    </div>
+  </div>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="index.html" aria-label="Prompting Fluency home">
+        <svg class="brand-mark" viewBox="0 0 26 22" fill="none" aria-hidden="true"><path d="M1 19L8 3h6L7 19H1Z" fill="currentColor"/><path d="M12 19L19 3h6L18 19h-6Z" fill="currentColor" opacity=".55"/></svg>
+        <span class="brand-word">Prompting Fluency</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-link" href="#">Dashboard</a>
+        <a class="nav-link" href="question-log.html" aria-current="page">Question log</a>
+        <a class="nav-link" href="#">People</a>
+      </nav>
+      <div class="header-utils"><span class="avatar">DA</span></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="session-report.html">Session report</a><span>/</span><span>Statuses explained</span>
+    </nav>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Session statuses explained</h1>
+        <p class="page-lede">A Session report can show more than one status at once, because a Session and its Attempt
+          are separate records. This page lists every status you can meet on the report or the Sessions register, and what
+          each one means in plain words.</p>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <p class="hint" style="margin-top:22px;max-width:84ch">A status is always a word plus a small square marker. A marker is
+      only used for state that changes and drives a decision: green means ready/finished/scored, orange means pending or awaiting, red means blocked or failed, and grey means neutral (abandoned)</p>
+    <div class="marker-key">
+      <span><i class="green"></i>green — finished / scored</span>
+      <span><i class="orange"></i>orange — pending / awaiting</span>
+      <span><i class="red"></i>red — failed / blocked</span>
+      <span><i class="grey"></i>grey — abandoned</span>
+    </div>
+
+    <section class="section" aria-label="Session statuses" data-proto-change="10">
+      <div class="status-group">
+        <h2 class="group-title">1. Session status</h2>
+        <p class="group-intro">The state of the Session itself: whether the examinee finished it within the time limit. It is the first status beside the Question type on the report</p>
+        <div class="table-wrap">
+          <table class="data status-table">
+            <thead><tr><th>Status you see</th><th>Where it appears</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="status status-pending">In progress</span></td>
+                <td class="where-list">Sessions register while an examinee is working</td>
+                <td>The Session is still open and the timer has not run out. A report is not available until the Session finishes: a direct link shows “Session report is frozen at finish”.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-ready">Finished</span></td>
+                <td class="where-list">Report header · Sessions register</td>
+                <td>The Session ended and its evidence is frozen. This also covers a Session that reached the time limit; any recorded Turns and stored submission remain as evidence.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-idle">Abandoned</span></td>
+                <td class="where-list">Sessions register only (no report)</td>
+                <td>The Session was opened but never got a recorded Turn, so nothing was stored to report on. There is no Attempt and no score; the direct report link is treated as a missing record.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <h2 class="group-title">2. Attempt status</h2>
+        <p class="group-intro">The state of the assessment behind a finished Session. It is the second status on the report and the “Outcome” column on the Sessions register.</p>
+        <div class="table-wrap">
+          <table class="data status-table">
+            <thead><tr><th>Status you see</th><th>Where it appears</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="status status-ready">Scored</span></td>
+                <td class="where-list">Report header · Sessions register · Assessment summary</td>
+                <td>An assessment exists and its weighted total is stored. The report shows 28.6 / 100 and the full field evidence behind it.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-pending">Awaiting assessment</span></td>
+                <td class="where-list">Report header · Sessions register</td>
+                <td>The Session is finished but the assessment is still running. No score is shown while it runs; the result appears on the report when it lands.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-blocked">Assessment failed</span></td>
+                <td class="where-list">Report header · Sessions register</td>
+                <td>The assessment ran but did not produce a stored result. The report keeps the transcript, final reply and guardrail evidence; no score is fabricated.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <h2 class="group-title">3. Validation and readiness (config pages, not the report)</h2>
+        <p class="group-intro">These appear in the configuration workbench and the configuration register. They describe whether a Question may be taken, not how a Session ended.</p>
+        <div class="table-wrap">
+          <table class="data status-table">
+            <thead><tr><th>Status you see</th><th>Where it appears</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="status status-ready">Ready</span></td>
+                <td class="where-list">Question log · Config workbench</td>
+                <td>The Question’s configuration is valid and its latest validation execution completed, so employees can take it.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-pending">Not ready</span></td>
+                <td class="where-list">Question log · Config workbench</td>
+                <td>The Question cannot be taken: the validation is missing, stale, or structurally blocked. The row states the reason beside it.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-pending">Queued</span> / <span class="status status-pending">Running</span></td>
+                <td class="where-list">Validation rail</td>
+                <td>A validation run is waiting for the worker, or is in flight. The Question stays Not ready until it settles.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-ready">Executed</span></td>
+                <td class="where-list">Validation rail · Configuration register</td>
+                <td>The validation replay ran end to end and stored its result. It is an execution record, not a “passed” line: the Reference score is shown beside it.</td>
+              </tr>
+              <tr>
+                <td><span class="status status-blocked">Execution failed</span></td>
+                <td class="where-list">Validation rail · Configuration register</td>
+                <td>The replay did not complete (for example, a provider error or a failed per-Turn expectation). The reason is stored with the run.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="example-line">
+          <strong>Removed by this review:</strong> “Not calibrated — evidence attached” was the old Conversation instrument
+          label printed beside the report title. It is not a Session state, most readers did not know what it meant, and
+          item 7 removes it.
+        </div>
+      </div>
+    </section>
+
+    <p class="hint" style="margin-top:28px;max-width:84ch">The wording above is the single vocabulary the product uses for
+      stored values; raw database tokens (for example <code>finished</code>, <code>scoring</code>, <code>passed</code>) never
+      appear in the interface</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner"><span>Read-only reference</span><span>Status words are shared across every surface</span></div>
+  </footer>
+</div>
+
+<!-- PROTOTYPE REVIEW DRAWER -->
+<aside class="proto-drawer" id="proto-drawer" aria-label="Review item">
+  <div class="proto-drawer-head">
+    <div><h2>Session statuses — item 10</h2><p>The complete status set and what each one means</p></div>
+    <button type="button" class="proto-close" id="proto-close" aria-label="Close">✕</button>
+  </div>
+  <div class="proto-drawer-body">
+    <div class="proto-change"><span class="proto-change-num">10</span><h3>All possible statuses</h3><p><strong>Session:</strong> In progress · Finished · Abandoned. A Session that reaches the time limit is shown as <strong>Finished</strong>.<br><strong>Attempt:</strong> Scored · Awaiting assessment · Assessment failed.<br><strong>Config-side:</strong> Ready / Not ready · Queued / Running / Executed / Execution failed.</p><p>Not assessed and the Preview/lifecycle flag group are removed from the vocabulary.</p></div>
+    <div class="proto-change"><span class="proto-change-num">7</span><h3>“Not calibrated — evidence attached”</h3><p>That label was an instrument note, not a Session status. It is removed from the report by item 7 and is not part of the status vocabulary.</p></div>
+    <p class="proto-note">Reference page for review; throwaway code.</p>
+  </div>
+</aside>
+
+<script src="assets/prototype.js"></script>
+
+<script>window.PROTO_CONTEXT = {
+  "10": "Remove Not assessed, treat Expired as Finished, and remove the Preview/lifecycle flags section."
+};</script>
+</body>
+</html>

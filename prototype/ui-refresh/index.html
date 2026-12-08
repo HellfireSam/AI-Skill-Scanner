@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway index for the UI refresh review set. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE — UI refresh review set</title>
+<link rel="stylesheet" href="assets/prototype.css" />
+<style>
+  .hub-status { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:700; color:var(--ink); }
+  .hub-status::before { content:""; width:9px; height:9px; background:var(--line-strong); }
+  .hub-status.ready::before { background:var(--success); }
+  .hub-status.next::before { background:var(--orange); }
+  .hub-card-meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:12px; }
+  .hub-card-meta .numlist { font-family:var(--mono); font-size:11px; color:var(--faint); }
+  .hub-title-row { display:flex; align-items:baseline; justify-content:space-between; gap:16px; }
+  .hub-note { margin-top:22px; padding:14px 16px; border:1px solid var(--line); background:var(--grey-50); font-size:14px; line-height:1.6; color:var(--text); max-width:86ch; }
+  .hub-note strong { color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="proto-strip">
+  <span class="proto-word">PROTOTYPE</span>
+  <span>UI refresh · review set</span>
+  <span class="proto-sep">/</span>
+  <span>Throwaway — not production code</span>
+</div>
+
+<main class="proto-hub">
+  <h1>UI refresh — review prototypes</h1>
+  <p class="lede">One throwaway page per surface named in the review list. Each page shows the proposed result,
+    and the <strong>Review changes</strong> button opens the item-by-item mapping. Nothing here is imported by the app;
+    after approval the pages are handed off as the spec for implementation.</p>
+
+  <div class="proto-hub-grid">
+    <a class="proto-hub-card" href="chat.html">
+      <div class="hub-title-row">
+        <h2>Chatbot — Examinee View</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>Conversation surface: harness version removed, markdown brief, Submit in the top bar, new empty and
+        post-submission wording, prompt-injection refusal as a normal Agent reply, direct jump to the report.</p>
+      <div class="hub-card-meta"><span class="numlist">items 1 · 12 · 13 · 14 · 39 · 40 · 41 · 42</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="session-report.html">
+      <div class="hub-title-row">
+        <h2>Session report</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>Scored report: Overview removed, table alignment fixed, “Score” section with the three-column table,
+        assessor-generated field overviews, readable evidence + peer comparison + feedback, and markdown transcript.</p>
+      <div class="hub-card-meta"><span class="numlist">items 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 11 · 44 · 45 · 46 · 47</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="question-config.html">
+      <div class="hub-title-row">
+        <h2>Question configuration</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>Question, Scoring, Agent and Reference conversation tabs: trimmed question fields, plainer materials and
+        capabilities, enforced guardrails, even weight inputs, a cleaner rubric editor, Token Efficiency goals,
+        and replay-log edit links that scroll to the right section.</p>
+      <div class="hub-card-meta"><span class="numlist">items 15–19 · 22–38 · 48</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="sessions-register.html">
+      <div class="hub-title-row">
+        <h2>Sessions register</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>Employee Attempts without the explanatory subtitle, no Preview Sessions footer, no “· sessions” suffix,
+        and Business/IT naming in every row.</p>
+      <div class="hub-card-meta"><span class="numlist">items 20 · 21 · 47 · 48</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="question-log.html">
+      <div class="hub-title-row">
+        <h2>Question log</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>The attempts footnote removed, Business/IT Function filter and rows, and the unified table type scale.</p>
+      <div class="hub-card-meta"><span class="numlist">items 43 · 47 · 48 · 19</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="statuses.html">
+      <div class="hub-title-row">
+        <h2>Session statuses — reference</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>The complete list of statuses you can see on a Session report, what each one means, and which marker it
+        carries. Sessions that reach the time limit show as Finished.</p>
+      <div class="hub-card-meta"><span class="numlist">item 10</span></div>
+    </a>
+
+    <a class="proto-hub-card" href="type-scale.html">
+      <div class="hub-title-row">
+        <h2>Type scale &amp; Function naming</h2>
+        <span class="hub-status ready">Ready for review</span>
+      </div>
+      <p>The unified role-based type scale applied across surfaces, and the Function field reduced to
+        Business / IT.</p>
+      <div class="hub-card-meta"><span class="numlist">items 19 · 48</span></div>
+    </a>
+  </div>
+
+  <div class="hub-note">
+    <strong>How to review.</strong> Use the dark toolbar at the top of each page to switch screen states; the
+    <strong>Review changes</strong> button at the right lists every proposed change for that page with the original
+    wording and the proposed replacement. Item 14 (the post-submission sentence) is marked “please confirm” because
+    you asked to approve that wording before implementation. Item 10 is answered in full on the status reference page.
+  </div>
+</main>
+</body>
+</html>
