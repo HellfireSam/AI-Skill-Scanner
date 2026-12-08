@@ -165,7 +165,6 @@ export function MaterialsEditor({
   // The preview renders through the same contract and values as the runtime
   // (#40–#42): `{{materials}}`, `{{questionContext}}` and `{{material_N}}`.
   const templateValues = conversationTemplateValues(questionContext, items, assets);
-  const renderedMaterials = templateValues.materials;
   const renderedPrompt = renderConversationSystemPrompt(systemPrompt, templateValues);
   const templateContract = conversationTemplateContract(systemPrompt, availableMaterialIdentifiers(items));
   const templateWarning = conversationTemplateError(templateContract);
@@ -401,13 +400,9 @@ export function MaterialsEditor({
           {templateWarning ? (
             <p className="mb-2 border border-rule bg-paper px-2 py-1.5 text-[11.5px] text-signal">{templateWarning}</p>
           ) : null}
-          <div className="label">Agent context ({"{{materials}}"})</div>
-          <pre className="mono-block mt-1 max-h-[240px] scroll-thin whitespace-pre-wrap text-[11.5px]">
-            {renderedMaterials || "(no item is flagged for the Agent context)"}
-          </pre>
           {availableMaterialIdentifiers(items).length > 0 ? (
             <>
-              <div className="label mt-3">Material identifiers</div>
+              <div className="label">Material identifiers</div>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {availableMaterialIdentifiers(items).map((identifier) => (
                   <code key={identifier} className="border border-rule bg-paper px-1.5 py-0.5 text-[13px]">

@@ -51,11 +51,6 @@ import {
 import { displayWeightedTotal, formatDuration } from "@/lib/scoring";
 import { QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
 
-/** A short, printable fingerprint: the first 16 hex characters. */
-function shortHash(hash: string): string {
-  return hash.length > 16 ? `${hash.slice(0, 16)}…` : hash || "—";
-}
-
 /**
  * The Session's operational facts: who took it, what it asked, when it ran, the
  * model that answered and the Attempt behind it. It is its own section because an
@@ -120,9 +115,6 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
                       <span className="text-[13px] text-ink">{image.filename}</span>
                       <span className="text-[10.5px] text-faint">
                         {image.mimeType} · {formatBytes(image.sizeBytes)}
-                      </span>
-                      <span className="text-[10.5px] text-faint" title={image.contentHash}>
-                        sha256 {shortHash(image.contentHash)}
                       </span>
                       {image.downloadUrl ? (
                         <a

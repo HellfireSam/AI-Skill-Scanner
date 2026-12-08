@@ -752,10 +752,12 @@ async function testSaveWorkflowAndReadiness(
   const validation = await getLatestValidation(organizationId, saved.id);
   const readiness = checkReadiness(saved, validation);
   assert(
-    readiness.status === "not_ready" &&
-      readiness.reason.includes("material changed") &&
-      readiness.reason.includes(originalMaterialHash.slice(0, 8)),
-    `the Ready reason surfaces the material hashes (${readiness.reason})`,
+    readiness.status === "not_ready" && readiness.reason.includes("material changed"),
+    `the Ready reason names the material change (${readiness.reason})`,
+  );
+  assert(
+    !readiness.reason.includes(originalMaterialHash.slice(0, 8)) && !readiness.reason.includes("certificate "),
+    `the Ready reason prints no material hash or certificate digest (#167) (${readiness.reason})`,
   );
 
   // Reordering the same items changes the hash (order is authored and significant).

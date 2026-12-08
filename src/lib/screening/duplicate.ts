@@ -126,7 +126,7 @@ export function advisorySubmissionVerdicts(args: {
     verdicts.push({
       rule: "duplicate_submission",
       outcome: "warn",
-      reason: `Advisory: this Submission is ${Math.round(similarity * 100)}% similar to an earlier Submission on the same Question (text hash ${textHash.slice(0, 12)}…). A reviewer decides what that means.`,
+      reason: `Advisory: this Submission is ${Math.round(similarity * 100)}% similar to an earlier Submission on the same Question. A reviewer decides what that means.`,
       layer: "advisory",
       categories: [{ category: "duplicate_submission", confidence: similarity }],
       confidence: similarity,

@@ -437,6 +437,19 @@ async function main(): Promise<void> {
     "duplicate_submission",
     "an identical earlier Submission raises the duplicate advisory",
   );
+  const duplicateAdvisory = advisorySubmissionVerdicts({
+    text: longSubmission("copy"),
+    priorSubmissions: [longSubmission("copy")],
+  }).verdicts.find((verdict) => verdict.rule === "duplicate_submission");
+  assert(
+    duplicateAdvisory?.reason.includes("similar to an earlier Submission on the same Question") === true &&
+      duplicateAdvisory.reason.includes("A reviewer decides what that means."),
+    "the duplicate advisory keeps its neutral human-readable sentence",
+  );
+  assert(
+    duplicateAdvisory?.reason.toLowerCase().includes("hash") === false,
+    "the duplicate advisory prints no text hash (#167)",
+  );
   const padded = "We need to be thorough and consider every detail in the notes. ".repeat(30);
   assert(paddingSignal(padded).confidence >= 0.7, "a heavily repeated Submission raises a padding signal");
   equal(
