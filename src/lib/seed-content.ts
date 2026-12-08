@@ -120,7 +120,7 @@ export function buildEmployees(): SeedEmployee[] {
         suffix += 1;
       }
       used.add(name);
-      const emailLocal = name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.+|\.+$/g, "");
+      const emailLocal = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
       employees.push({
         name,
         email: `${emailLocal}@northstar-demo.com`,
