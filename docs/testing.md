@@ -9,7 +9,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library and the two-token-number Limits form helpers (#144). | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
-| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/evidence/admin route; `test:auth` covers login, invites and route-level tenancy |
+| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode. | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (#26) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
@@ -257,7 +257,7 @@ npm run test:submission
 
 A pure, no-database/no-browser unit suite for the one composition in
 `src/lib/engine/submission.ts` and the finish rule in `src/lib/submission-draft.ts`
-that the engine, the confirmation dialog and the evidence read model share
+that the engine, the confirmation dialog and the Session report read model share
 (#143):
 
 - the composition text is the final Turn's Agent reply on the Active Path;
@@ -321,14 +321,14 @@ A real-Postgres suite over the offline seed proving the pilot dashboard:
   contributes its real token spend to the per-Question usage figure;
 - narrows all of it with the Function filter.
 
-## Evidence Plate and admin evidence views
+## Session report and Session register
 
 ```bash
-npm run test:evidence
+npm run test:session-report
 ```
 
 A real-Postgres suite over the offline seed with an injected Agent Under Test (no
-provider key, network, Python or sleeping) proving the read-only Evidence Plate:
+provider key, network, Python or sleeping) proving the read-only Session report:
 
 - a stored **scored** Conversation Attempt exposes the instrument's per-field evidence —
   value, elicited state, Active-Path Turn anchor and verbatim quote — with the
@@ -343,16 +343,16 @@ provider key, network, Python or sleeping) proving the read-only Evidence Plate:
   Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
 - generated Files-Out Artifacts appear as the confirmed final response's files,
-  every attached id was generated on an Active-Path Turn, and the plate can mint an
+  every attached id was generated on an Active-Path Turn, and the report can mint an
   app-signed short-lived download URL (the secret never appears in the URL);
 - Preview Sessions derive the same evidence shape from the Session projection,
   are flagged as previews, have no employee or Attempt, and a scored Preview
   keeps its result flagged as not an Attempt;
-- the admin evidence register lists Employee Attempts and Preview Sessions in
+- the Session register lists Employee Attempts and Preview Sessions in
   separate groups, excludes abandoned Sessions and is scoped to the Question;
-- read authorisation allows an employee their own examinee evidence and an admin
+- read authorisation allows an employee their own examinee records and an admin
   the Organization's Attempts and Preview Sessions, while a colleague's or a
-  Preview Session record is refused; evidence is frozen, so an active Session is
+  Preview Session record is refused; the record is frozen, so an active Session is
   rejected.
 
 ## Artifact uploads, storage and signed links
@@ -464,7 +464,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 17 Questions, 14 Validations and 110 Attempts (102 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
+- **`test:persistence`** proves the demo seed rebuilds 4 Functions, 66 Employees, 18 Questions, 15 Validations and 110 Attempts (102 scored plus 8 unscored pre-instrument Conversation Attempts) into Postgres **offline** from committed fixtures; that every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation is a settled validation-pipeline run with harness/model provenance; that the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the four scored Attempts store a protocol v3 result with Turn-anchored field evidence; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains.
 
 The **boot smoke test** exercises the real production server end to end:
 
@@ -676,7 +676,7 @@ workbench save workflow (file items, missing-Asset rejection, Ready invalidation
 whose reason prints both material hashes, rollback); the problem-screen derivation;
 and Session configuration pinning — a Turn after a mid-Session edit still runs the
 pinned Materials, the Session read model renders those same pinned items (so a
-resumed problem screen cannot disagree with the Agent), and the Evidence Plate
+resumed problem screen cannot disagree with the Agent), and the Session report
 prints the pinned version, hashes and items. Image Question Assets (#43–#44) are
 covered too: the PNG/JPEG round-trip through the same validation/scan contract, an
 image over the size cap, extension/MIME/magic-byte mismatch refusals,
@@ -713,7 +713,7 @@ with `VISION_UNSUPPORTED` otherwise); that a downloadable Material can be forwar
 by reference without a second Artifact and that non-file/non-downloadable Materials
 are refused; that the per-Turn file cap is checked before anything is recorded and also
 bounds uploads plus forwarded Materials; that the input Artifacts are linked to the Turn, frozen in
-`turns.inputs_json`, returned by the Session read model, printed by the Evidence
+`turns.inputs_json`, returned by the Session read model, printed by the Session report
 Plate and restored by the G3 projection rebuild; that a Turn input downloads through
 the same signed Artifact route; and that the execution certificate prints the
 accepted Files In scope gap. The route also joins the G4 `test:security` contract.
@@ -728,7 +728,7 @@ bytes are not duplicated); an image-free Question passing no image parts (the
 fixture-replay regression); the request-boundary re-check that refuses the bytes
 when a pinned Session's catalog entry stops declaring vision; one request carrying
 a forwarded-and-in-context image exactly once; the save/Ready/start vision refusal
-for an in-context image on a non-vision Model; the Evidence Plate's delivered-image
+for an in-context image on a non-vision Model; the Session report's delivered-image
 read model (filename, MIME type, size, content hash and a signed download); and
 forwarding a downloadable image Material by reference —
 native part, Asset/Material ids in the evidence, no duplicated Artifact, G3 rebuild
@@ -791,7 +791,7 @@ The `web-research` package is covered through the same registry and Toolkit: a c
 **Recorded guardrails (#54).** The same suite proves the guardrail layer on top of the port:
 
 - **Persistence and hashing** — the `EgressPolicy` persists on `questions.egress_policy`, is excluded from the configuration hash/material hash and from versioning, is snapshotted in the Session `rubricSnapshot` (changing it after a start does not change that Session), and is authored through the workbench: an enabled policy with an empty scope is saved with the scope derived from the Question statement + Materials, and an undeclared relevance Model is refused at save.
-- **Advisory relevance** — one classifier call per search batch and one per fetched page against the authored scope (bounded to 4,000 characters); a low score records a `warn` `egress_relevance` verdict with a neutral, remedy-free reason and the call proceeds; an outage records `unavailable: true` and still proceeds; no relevance verdict can block. The verdict renders once as a "Source notice" in the transcript reducer (and after replay), and appears in the Evidence Plate with its source.
+- **Advisory relevance** — one classifier call per search batch and one per fetched page against the authored scope (bounded to 4,000 characters); a low score records a `warn` `egress_relevance` verdict with a neutral, remedy-free reason and the call proceeds; an outage records `unavailable: true` and still proceeds; no relevance verdict can block. The verdict renders once as a "Source notice" in the transcript reducer (and after replay), and appears in the Session report with its source.
 - **Untrusted-content screening** — the deterministic ADR-0033 rules run on every search batch and page even with the Screening Policy off, and a hostile fixture page is refused as a failed Tool result with a neutral message (never echoing the hostile text); with the policy enabled, its classifier block refuses the page as a classifier-layer block, and a classifier outage refuses it as `egress_untrusted_content_unavailable` with `unavailable: true`. The Turn is recorded in every case and the Session stays active; a refused page is a failed Tool row, not a Turn-limit notice.
 - **Evidence and cost** — every attempted external call appends an `egress_call` Event with kind/provider/status/final URL/bytes/content hash and the guardrail verdicts attributed to that call, and never the credential or page body; one immutable `usage_records.activity = 'egress'` row is written per call with the provider label, zero tokens, duration and the configured per-call price. A Turn blocked by a post-call cap still records the calls it already made. The report aggregates egress as its own activity (and keeps it separate from agent cost), a price change never rewrites a stored row (a later call stores the new price), the zero-token egress column still shows its cost, and the migration's check constraint refuses an unknown activity while admitting `egress`.
 
@@ -877,7 +877,7 @@ limit blocks the Turn with a recorded `tool_step_limit` verdict.
 
 ```bash
 npm run test:question-bank   # binary Material manifest contract (no database)
-npm run test:files           # Turn-input and Artifact extraction; Evidence Plate read model
+npm run test:files           # Turn-input and Artifact extraction; Session report read model
 npm run test:tools           # generated workbook extraction + recorded Files Out replay in Validation
 npm run test:persistence     # seeded file-work Questions, certificates and composed Submissions
 ```
@@ -894,8 +894,8 @@ is extracted when it is recorded, that the Validation replay offers
 a missing required Artifact fails Validation with its name. `test:conversation-assessment`
 proves Validation judges the replayed final reply plus the generated workbook's
 extracted text as the composed deliverable (#145). `test:files` proves
-an uploaded document is extracted once for the Agent and the Evidence Plate prints
-its provenance. `test:evidence` proves the composed Submission of a seeded
+an uploaded document is extracted once for the Agent and the Session report prints
+its provenance. `test:session-report` proves the composed Submission of a seeded
 Files-Out Attempt attaches exactly the Artifacts generated on its Active Path, and
 `test:persistence` proves the four file-work Questions are seeded Ready with those
 demo Attempts. The design and judging limits are in
@@ -996,7 +996,7 @@ Auth.js cookie, no provider key, network, Python or sleeping):
   `NOT_READY`, and the Session can still finish into its awaiting-assessment Attempt;
 - with `maxAttempts=2` the employee may retry after the first Attempt, and only the
   second Attempt exhausts the policy;
-- the employee's own read-only evidence list contains the finished Attempt;
+- the employee's own read-only Attempt history contains the finished Attempt;
 - a Conversation Session is offered for resume, a reload reads its recorded Turn back,
   and an expired Conversation with Turns becomes a judged (or, without an instrument,
   unscored) Attempt with the composed Submission and no fabricated score;
@@ -1087,8 +1087,8 @@ The journey covers:
 - the **admin Preview Run** of the Conversation uses the same confirm-and-submit path and its
   stored evidence still records no Attempt;
 - the stored **Attempt** (no fabricated score) in the employee's own history and the
-  read-only Evidence Plate's **confirmed final response** and generated files;
-- the admin **evidence view** of the same Attempt, with the confirmed final response.
+  read-only Session report's **confirmed final response** and generated files;
+- the admin **Session report** of the same Attempt, with the confirmed final response.
 
 **Provider fixtures.** The Standard harness and the Golden Script replay resolve recorded
 provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the
@@ -1125,7 +1125,7 @@ npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test
       → G3 test:engine → test:engine-parity → test:conversation → test:storage
       → test:transcript → test:chat-view-model → test:markdown
       → test:submission → test:policy → test:analytics
-      → test:evidence → test:validation → test:queue → test:auth → test:workspace
+      → test:session-report → test:validation → test:queue → test:auth → test:workspace
       → G4 test:security → test:judge → G11 test:conversation-assessment
 ```
 

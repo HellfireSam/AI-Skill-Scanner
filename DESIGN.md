@@ -576,7 +576,7 @@ fabricated score.
 ## 12. Copy
 
 Plain, specific, sentence case. State words come from `src/lib/vocabulary.ts`; product nouns come from
-`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, People, Chat
+`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, Session register, People, Chat
 surface). Avoid "employee tab", "candidate", raw database tokens, and any word that reads as a marketing
 claim. Empty states say what happened and what to do next. A warning names the problem and the recovery;
 education prose is page copy, not a warning.
