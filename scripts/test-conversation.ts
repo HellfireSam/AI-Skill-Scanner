@@ -590,7 +590,7 @@ async function main(): Promise<void> {
       }),
     })
     .where(eq(sessions.id, historical.id));
-  const historicalSession = await getSession(organizationId, historical.id);
+  const historicalSession = await getSession(organizationId, historical.id, { clock: clock.clock });
   await expectEngineError(
     "BRANCHING_DISABLED",
     () =>

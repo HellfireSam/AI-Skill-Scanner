@@ -1015,19 +1015,27 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
       (error: { code?: string }) => error.code ?? null,
     );
 
-  // A non-downloadable image cannot be forwarded; a refused forward records no Turn.
-  const noDownload = await configureImageMaterial(organizationId, imageAssetId, {
+  // #181: download is always allowed, so authoring can no longer produce a
+  // non-downloadable Material. A requested false is normalised on at save time and
+  // the forward proceeds — Images In is the only capability gate left. (The engine
+  // keeps its historical gate for an already-pinned non-downloadable config.)
+  const requestedNonDownload = await configureImageMaterial(organizationId, imageAssetId, {
     inAgentContext: false,
     downloadable: false,
   });
-  const noDownloadSession = await startSession(
+  const normalisedQuestion = await reload(organizationId);
+  equal(
+    normalisedQuestion.materials.find((item) => item.id === requestedNonDownload)?.disclosure.downloadable,
+    true,
+    "a requested non-downloadable Material is normalised downloadable (#181)",
+  );
+  const normalisedSession = await startSession(
     organizationId,
     { questionKey: QUESTION_KEY, origin: "preview" },
     { conversationAgentRunner: runner },
   );
-  equal(await forward(noDownloadSession.id), "CAPABILITY_DISABLED", "a non-downloadable image Material cannot be forwarded");
-  equal((await getSession(organizationId, noDownloadSession.id)).turns.length, 0, "a refused forward records no Turn");
-  void noDownload;
+  equal(await forward(normalisedSession.id), null, "the normalised downloadable Material can be forwarded");
+  equal((await getSession(organizationId, normalisedSession.id)).turns.length, 1, "the forward records one Turn");
 
   // Images In off.
   const noImagesIn = await configureImageMaterial(organizationId, imageAssetId, {
