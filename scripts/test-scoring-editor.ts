@@ -8,14 +8,15 @@
  */
 
 import {
+  customFieldFromLibrary,
   displayWidths,
   formatWeight,
-  fourDGroupOf,
-  groupInstrumentFields,
+  groupLibraryFields,
   mergeLibraryFields,
   moveWeightBoundary,
   nudgeWeightBoundary,
-  normaliseWeightTotal,
+  parseDimensionWeight,
+  setDimensionWeight,
   weightTotal,
 } from "../src/lib/scoring-editor";
 import {
@@ -38,6 +39,7 @@ import {
   onTopicScopeError,
 } from "../src/lib/question-config";
 import { CONFIG_COPY } from "../src/components/config/config-copy";
+import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   GOAL_EXCEEDS_SESSION_LIMIT,
@@ -45,6 +47,7 @@ import {
   tokenGoalViolationOf,
 } from "../src/lib/session-limits";
 import { HARNESS_LIMIT_DEFAULTS, type Dimension, type DimensionWeights } from "../src/lib/types";
+import conversationCatalogue from "../data/instruments/conversation-default.json";
 
 let passed = 0;
 let failed = 0;
@@ -115,22 +118,23 @@ const noMove = moveWeightBoundary(conversation, THREE, 3, 10);
 equal(noMove, conversation, "an out-of-range boundary is a no-op");
 
 // ---------------------------------------------------------------------------
-console.log("normalising an invalid stored total");
-const balanced = normaliseWeightTotal({ ...conversation, output: 40, prompt: 40 }, THREE);
-equal(weightTotal(balanced, THREE), 100, "a non-100 envelope is rescaled to 100");
-equal(balanced.output, balanced.prompt, "equal shares stay equal when the total is rescaled");
-const partialEnvelope = normaliseWeightTotal(
-  { output: 50, prompt: 50, token_efficiency: 0 },
-  THREE,
+console.log("typed dimension weights (#182)");
+equal(parseDimensionWeight("45"), 45, "a typed whole percentage is kept");
+equal(parseDimensionWeight(""), 0, "a blank box is zero, never NaN");
+equal(parseDimensionWeight("abc"), 0, "a non-number is zero");
+equal(parseDimensionWeight("-5"), 0, "a typed weight cannot go below zero");
+equal(parseDimensionWeight("150"), 100, "a typed weight cannot exceed 100");
+equal(parseDimensionWeight("37.6"), 38, "typed weights are whole percentages");
+const typed = setDimensionWeight(conversation, "output", "50");
+equal(typed, { output: 50, prompt: 45, token_efficiency: 10 }, "typing one box leaves the other Dimensions untouched");
+equal(
+  weightTotal(typed, THREE),
+  105,
+  "an unfunded split stays in the draft; the save seam refuses it with the sum message",
 );
-equal(weightTotal(partialEnvelope, THREE), 100, "a partial envelope balances across every applicable Dimension");
-equal(partialEnvelope.token_efficiency, 0, "a zero-weight Dimension stays at zero");
-const zeroEnvelope = normaliseWeightTotal(
-  { output: 0, prompt: 0, token_efficiency: 0 },
-  THREE,
-);
-equal(weightTotal(zeroEnvelope, THREE), 100, "an all-zero envelope balances to equal shares");
-equal(normaliseWeightTotal(conversation, []), conversation, "no applicable Dimensions leaves the weights alone");
+equal(conversation.output, 45, "typing a weight does not mutate the stored draft");
+const typedBack = setDimensionWeight(typed, "output", "45");
+equal(typedBack, conversation, "typing the weight back restores a fundable 100 split");
 
 console.log("keyboard nudges and formatting");
 equal(nudgeWeightBoundary(conversation, THREE, 0, 1).output, 46, "a nudge moves the boundary one point");
@@ -143,34 +147,7 @@ equal(formatWeight(12.5001), "12.5", "formatting is stable for floating point no
 equal(formatWeight(Number.NaN), "0", "a non-number formats as zero");
 
 // ---------------------------------------------------------------------------
-console.log("4D grouping from pinned source references");
-equal(fourDGroupOf("4d-indicators@2025#1"), "Description", "indicator 1 is Description");
-equal(fourDGroupOf("4d-indicators@2025#8"), "Description", "indicator 8 is Description");
-equal(fourDGroupOf("4d-indicators@2025#9"), "Delegation", "indicator 9 is Delegation");
-equal(fourDGroupOf("4d-indicators@2025#15"), "Delegation", "indicator 15 is Delegation");
-equal(fourDGroupOf("4d-indicators@2025#16"), "Discernment", "indicator 16 is Discernment");
-equal(fourDGroupOf("4d-indicators@2025#20"), "Discernment", "indicator 20 is Discernment");
-equal(fourDGroupOf("4d-indicators@2025#21"), "Diligence", "indicator 21 is Diligence");
-equal(fourDGroupOf("4d-indicators@2025#23"), "Diligence", "indicator 23 is Diligence");
-equal(fourDGroupOf("self-designed+4d-indicators@2025#13,#17"), "Delegation", "a multi-indicator reference groups by its first");
-equal(fourDGroupOf("case-specific"), "Case-specific", "a case-specific field has no 4D group");
-equal(fourDGroupOf(null), "Case-specific", "a field without provenance has no 4D group");
-equal(fourDGroupOf("4d-indicators@2025#99"), "Case-specific", "an unknown indicator falls back to case-specific");
-equal(
-  fourDGroupOf("Anthropic's 4D Framework · Delegation #9"),
-  "Delegation",
-  "a stored plain-word reference groups by its indicator (#166)",
-);
-equal(
-  fourDGroupOf("Self-designed + Anthropic's 4D Framework · Delegation #13 + Anthropic's 4D Framework · Discernment #17"),
-  "Delegation",
-  "a stored plain-word combination groups by its first indicator (#166)",
-);
-equal(fourDGroupOf("This case's brief"), "Case-specific", "a stored case-brief reference has no 4D group");
-equal(fourDGroupOf("Self-designed"), "Case-specific", "a stored self-designed reference has no 4D group");
-
-// ---------------------------------------------------------------------------
-console.log("grouping a documented catalogue");
+console.log("grouping the default library by judged dimension (#182)");
 const catalogue = [
   { key: "conv_goal_before_work", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Delegation #9" },
   { key: "conv_audience", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Description #1" },
@@ -178,21 +155,59 @@ const catalogue = [
   { key: "conv_sensitive_data", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Diligence #21" },
   { key: "del_required_facts", dimension: "output" as const, sourceRef: "This case's brief" },
 ];
-const groups = groupInstrumentFields(catalogue, "conversation");
-equal(
-  groups.map((group) => group.key),
-  ["Description", "Delegation", "Discernment", "Diligence", "Case-specific"],
-  "conversation groups render in 4D order with case-specific last",
-);
-equal(groups[0].fields.map((field) => field.key), ["conv_audience"], "Description holds indicator 1–8 fields");
-equal(groups[4].fields.map((field) => field.key), ["del_required_facts"], "case-specific holds Deliverable checks");
-const openGroups = groupInstrumentFields([{ key: "prompt_context", dimension: "prompt" as const, sourceRef: null }], "open_ended");
-equal(openGroups.length, 1, "open-ended offers one library group");
-equal(openGroups[0].key, "Prompt elements", "open-ended group is labelled Prompt elements");
-equal(groupInstrumentFields([], "conversation"), [], "an empty catalogue renders no groups");
+const groups = groupLibraryFields(catalogue);
+equal(groups.map((group) => group.dimension), ["output", "prompt"], "Deliverable leads and Conversation follows");
+equal(groups[0].fields.map((field) => field.key), ["del_required_facts"], "the Deliverable group holds the output-dimension fields");
+equal(groups[1].fields.map((field) => field.key), ["conv_goal_before_work", "conv_audience", "conv_questions_reasoning", "conv_sensitive_data"], "the Conversation group holds the prompt-dimension fields in catalogue order");
+equal(groupLibraryFields([{ dimension: "prompt" as const }]), [{ dimension: "prompt", fields: [{ dimension: "prompt" }] }], "a one-sided catalogue still renders its group");
+equal(groupLibraryFields([]), [], "an empty catalogue renders no groups");
 
 // ---------------------------------------------------------------------------
-console.log("merging library fields into the current rubric");
+console.log("the constant Conversation catalogue is the 21-field library (#182)");
+type CatalogueRow = {
+  label: string;
+  description: string;
+  dimension: "output" | "prompt";
+  sourceRef?: string | null;
+};
+const catalogueFields = conversationCatalogue.fields as CatalogueRow[];
+equal(catalogueFields.length, 21, "the Browse-defaults catalogue totals 21 fields");
+const catalogueGroups = groupLibraryFields(catalogueFields);
+equal(catalogueGroups.map((group) => group.dimension), ["output", "prompt"], "it groups Deliverable then Conversation");
+equal(catalogueGroups[0].fields.length, 5, "5 fields score the Deliverable dimension");
+equal(catalogueGroups[1].fields.length, 16, "16 fields score the Conversation dimension");
+assert(
+  catalogueFields.every((field) => field.description.trim() !== ""),
+  "every default carries its description",
+);
+assert(
+  catalogueFields.every((field) => (field.sourceRef ?? "").trim() !== ""),
+  "every default carries a plain-word source reference",
+);
+
+console.log("every + adds an independent custom field (#182)");
+const defaultField = {
+  key: "conv_audience",
+  label: "Defines the audience for the deliverable",
+  description: "The examinee names who will read or use the deliverable.",
+  kind: "boolean" as const,
+  target: 1,
+  weight: 1,
+  dimension: "prompt" as const,
+  sourceRef: "Anthropic's 4D Framework · Description #1",
+};
+const customCopy = customFieldFromLibrary(defaultField);
+assert(!("key" in customCopy), "the copy carries no catalogue key, so the save seam mints a fresh one per add");
+equal(customCopy.label, defaultField.label, "the copy keeps the default's title");
+equal(customCopy.description, defaultField.description, "the copy keeps the default's instruction");
+equal(customCopy.kind, defaultField.kind, "the copy keeps the default's Scoring rule");
+equal(customCopy.target, defaultField.target, "the copy keeps the default's target");
+equal(customCopy.dimension, defaultField.dimension, "the copy keeps the default's dimension");
+equal(customCopy.sourceRef, defaultField.sourceRef, "the copy keeps the plain-word provenance");
+equal(defaultField.key, "conv_audience", "copying does not mutate the library entry");
+assert(customFieldFromLibrary(defaultField) !== defaultField, "each + copies the entry rather than sharing the object");
+
+console.log("appending default fields keeps every copy (no duplicate guard)");
 const current = [
   { key: "conv_audience", label: "Defines the audience" },
   { label: "New blank field" },
@@ -200,15 +215,17 @@ const current = [
 const incoming = [
   { key: "conv_audience", label: "Defines the audience" },
   { key: "conv_example", label: "Provides an example" },
-  { key: "conv_sequence", label: "Sequences the request" },
+  { label: "Defines the audience for the deliverable" },
 ];
 const merged = mergeLibraryFields(current, incoming);
-equal(merged.added, ["conv_example", "conv_sequence"], "new catalogue keys are appended in order");
-equal(merged.skipped, ["conv_audience"], "a key already in scoring is skipped");
-equal(merged.fields.map((field) => field.key ?? ""), ["conv_audience", "", "conv_example", "conv_sequence"], "existing fields lead the merged list");
-equal(current.length, 2, "merge does not mutate the current list");
-const unchanged = mergeLibraryFields(current, [{ key: "conv_audience", label: "Defines the audience" }]);
-equal(unchanged.added, [], "re-adding an included field adds nothing");
+equal(
+  merged.fields.map((field) => field.key ?? ""),
+  ["conv_audience", "", "conv_audience", "conv_example", ""],
+  "every incoming field is appended, including a re-added key and a keyless copy",
+);
+equal(current.length, 2, "appending does not mutate the current list");
+const reAdded = mergeLibraryFields(current, [{ key: "conv_audience", label: "Defines the audience" }]);
+equal(reAdded.fields.length, current.length + 1, "re-adding a default adds a second independent field");
 
 console.log("section switcher navigation (shared primitive)");
 const SECTIONS = ["deliverable", "conversation"];
@@ -637,6 +654,79 @@ equal(
   CONFIG_COPY.guardrails.scopeLabel,
   "What counts as on-topic for this question?",
   "the on-topic field asks the plain question",
+);
+
+// ---------------------------------------------------------------------------
+console.log("the Scoring tab copy matches the approved comp (#182)");
+equal(SCORING_COPY.dimensions.title, "Scoring dimensions", "the weights plate is titled Scoring dimensions");
+equal(
+  SCORING_COPY.dimensions.subtitle,
+  "Each dimension is scored out of 100, then weighted into the final score",
+  "the Scoring dimensions plate carries its approved subtitle",
+);
+equal(
+  SCORING_COPY.dimensions.descriptions,
+  {
+    output: "Assesses the agent's final output",
+    prompt: "Assesses how the examinee prompted the agent",
+    token_efficiency: "Assesses token usage against the question's goal",
+  },
+  "each of the three Dimension boxes carries its one-line definition",
+);
+equal(SCORING_COPY.dimensions.reset, "Reset to defaults", "Reset to defaults stays in the section head");
+equal(
+  SCORING_COPY.rubric.subtitle,
+  "Each field is a rule the AI assessor applies to the conversation or the final output",
+  "the Rubric fields plate carries its approved subtitle",
+);
+equal(SCORING_COPY.rubric.addField, "Add field", "the section head offers Add field");
+equal(
+  SCORING_COPY.rubric.browseDefaults(21),
+  "Browse defaults (21)",
+  "Browse defaults shows the catalogue total, not the not-yet-added subset",
+);
+equal(
+  [...SCORING_COPY.rubric.columns],
+  ["Title", "Scoring rule", "Weight", "Actions"],
+  "the rubric table columns are the approved four",
+);
+equal(SCORING_COPY.rubric.empty("Deliverable"), "No Deliverable fields yet. Add one to score this dimension", "the empty Deliverable state follows the copy punctuation rule");
+equal(SCORING_COPY.rubric.empty("Conversation"), "No Conversation fields yet. Add one to score this dimension", "the empty Conversation state follows the copy punctuation rule");
+equal(SCORING_COPY.editor.title, "Edit field", "the editor card is headed Edit field");
+equal(SCORING_COPY.editor.titleLabel, "Title", "the field title input is labelled Title");
+equal(SCORING_COPY.editor.criteriaLabel, "Assessment criteria", "the instruction input is labelled Assessment criteria");
+equal(SCORING_COPY.editor.ruleLabel, "Scoring rule", "the scoring shape select is labelled Scoring rule");
+equal(
+  SCORING_COPY.editor.ruleHint,
+  "Yes/No for a behaviour that is present or absent; Count at least / Count at most for a targeted number of items",
+  "the Scoring rule carries its one-line hint",
+);
+equal(SCORING_COPY.editor.targetLabel, "Target Value", "the count target input is labelled Target Value");
+equal(SCORING_COPY.editor.targetHint, "Integer", "the Target Value hint is Integer");
+equal(
+  SCORING_COPY.editor.weightHint,
+  "The dimension score is split between its fields in proportion to their weights",
+  "the Weight input carries the proportion hint",
+);
+equal(SCORING_COPY.library.title, "Default rubric fields", "the library dialog is titled Default rubric fields");
+equal(SCORING_COPY.library.done, "Done", "the library has one Done action");
+equal(
+  SCORING_COPY.tokenEfficiency.note,
+  "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the goal below",
+  "the Token Efficiency group explains that it has no rubric fields",
+);
+equal(SCORING_COPY.tokenEfficiency.goalLabel, "Goal token usage", "the token group authors Goal token usage");
+equal(
+  SCORING_COPY.tokenEfficiency.goalHint,
+  "Token Efficiency is scored against this target",
+  "the goal carries its own hint",
+);
+equal(SCORING_COPY.tokenEfficiency.sessionLimitLabel, "Session token limit", "the group shows the read-only Session token limit");
+equal(SCORING_COPY.tokenEfficiency.sessionLimitNote, "set on the Agent tab", "the limit says where it is authored");
+equal(
+  SCORING_COPY.tokenEfficiency.ruleHint,
+  "The goal must be less than or equal to the session token limit",
+  "the group states the goal ≤ limit rule",
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

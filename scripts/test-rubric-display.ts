@@ -20,7 +20,6 @@ import {
   normaliseFieldTarget,
   normaliseSourceRef,
   relatedCourses,
-  scoringTypeSummary,
   sourceRefText,
 } from "../src/lib/rubric-display";
 import { peerTrackFor } from "../src/lib/peer-comparison";
@@ -68,9 +67,6 @@ equal(
   ["boolean", "count_at_least", "count_at_most"],
   "the select offers Yes / No first, then the two count types",
 );
-equal(scoringTypeSummary("boolean", 1), "Yes / No", "a Yes/No row summary never shows a target");
-equal(scoringTypeSummary("count_at_least", 3), "Count ≥ 3", "Count at least reads with ≥ and its target");
-equal(scoringTypeSummary("count_at_most", 0), "Count ≤ 0", "Count at most reads with ≤ and its target");
 equal(normaliseFieldTarget("boolean", 7), 1, "a Yes/No target is normalised to 1");
 equal(normaliseFieldTarget("count_at_least", 7), 7, "a count target is preserved");
 equal(normaliseFieldTarget("count_at_most", 0), 0, "a zero count target is preserved");

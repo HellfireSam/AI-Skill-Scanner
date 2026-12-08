@@ -31,13 +31,6 @@ export function normaliseFieldTarget(kind: FieldKind, target: number): number {
   return kind === "boolean" ? 1 : target;
 }
 
-/** One row's Scoring type, e.g. "Yes / No", "Count ≥ 3", "Count ≤ 1". */
-export function scoringTypeSummary(kind: FieldKind, target: number): string {
-  if (kind === "boolean") return SCORING_TYPE_LABELS.boolean;
-  const normalised = normaliseFieldTarget(kind, target);
-  return kind === "count_at_least" ? `Count ≥ ${normalised}` : `Count ≤ ${normalised}`;
-}
-
 /**
  * The Session report's collapsed-row scoring rule (#180): the stored kind in
  * words followed by the authored target, e.g. "Count at least · target 3".

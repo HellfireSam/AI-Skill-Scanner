@@ -1,12 +1,16 @@
 "use client";
 
 /**
- * Dimension weights for the scoring envelope.
+ * The **Scoring dimensions** plate (#182).
  *
- * A horizontal allocation ruler replaces the typed inputs. Dragging a boundary
- * trades weight only between its two adjacent applicable Dimensions, so the
- * applicable total stays at 100; keyboard arrows adjust the focused boundary.
- * Exact percentages are always visible as labelled chips.
+ * Three definition boxes each carry the dimension name, its own percentage
+ * weight input inside the box and one line of description. Below them the
+ * allocation ruler keeps its drag behaviour: dragging a boundary trades weight
+ * only between its two adjacent applicable Dimensions, so the applicable total
+ * stays at 100 exactly; keyboard arrows adjust the focused boundary. The ruler
+ * has no nested scroll container, and there is no sum indicator, Balance action
+ * or long helper — an unfunded split typed into the boxes stays in the draft and
+ * the save seam refuses it with the sum message. Reset to defaults stays.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -19,11 +23,11 @@ import {
   displayWidths,
   formatWeight,
   moveWeightBoundary,
-  normaliseWeightTotal,
   nudgeWeightBoundary,
+  setDimensionWeight,
 } from "@/lib/scoring-editor";
-import { Stamp } from "@/components/ui";
 import { ScoringSectionHead } from "./ScoringSectionHead";
+import { SCORING_COPY } from "./scoring-copy";
 import type { WeightsSectionProps } from "./types";
 
 interface DimensionTone {
@@ -43,7 +47,6 @@ export function WeightsSection({
   type,
   applicable,
   weights,
-  weightSum,
   setWeights,
   onResetWeights,
 }: WeightsSectionProps) {
@@ -100,29 +103,38 @@ export function WeightsSection({
     running += widths[index];
     boundaries.push(running);
   }
-  const sumOk = Math.abs(weightSum - 100) < 0.01;
 
   return (
     <section className="plate scroll-mt-20" id="weights">
-      <ScoringSectionHead title="Scoring weights">
-        <Stamp tone={sumOk ? "ready" : "danger"} title="Applicable Dimension weights must sum to 100">
-          sum {formatWeight(weightSum)}%
-        </Stamp>
-        {sumOk ? null : (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setWeights(normaliseWeightTotal(weights, applicable))}
-          >
-            Balance to 100
-          </button>
-        )}
+      <ScoringSectionHead title={SCORING_COPY.dimensions.title} subtitle={SCORING_COPY.dimensions.subtitle}>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onResetWeights}>
-          Reset to defaults
+          {SCORING_COPY.dimensions.reset}
         </button>
       </ScoringSectionHead>
       <div className="plate-body">
-        <div className="weight-ruler-scroll">
+        <div className="dimension-cards">
+          {applicable.map((dimension) => (
+            <div className="dimension-card" key={dimension}>
+              <div className="dimension-card-head">
+                <h3 className="row-title">{labels[dimension]}</h3>
+                <label className="dimension-weight">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    aria-label={`${labels[dimension]} weight`}
+                    value={weights[dimension]}
+                    onChange={(event) => setWeights(setDimensionWeight(weights, dimension, event.target.value))}
+                  />
+                  <span>%</span>
+                </label>
+              </div>
+              <p>{SCORING_COPY.dimensions.descriptions[dimension]}</p>
+            </div>
+          ))}
+        </div>
+
         <div className="weight-ruler" ref={barRef}>
           <div className="weight-ruler-bar">
             {applicable.map((dimension, index) => {
@@ -200,22 +212,6 @@ export function WeightsSection({
             ))}
           </div>
         </div>
-        </div>
-
-        <div className="weight-chips">
-          {applicable.map((dimension) => (
-            <span className="weight-chip" key={dimension}>
-              <span
-                className="weight-swatch"
-                style={{ backgroundColor: DIMENSION_TONE[dimension].background }}
-                aria-hidden="true"
-              />
-              <span className="weight-chip-name">{labels[dimension]}</span>
-              <span className="weight-chip-pct">{formatWeight(weights[dimension])}%</span>
-            </span>
-          ))}
-        </div>
-
       </div>
     </section>
   );

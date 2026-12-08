@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ATTEMPT_AGGREGATIONS,
@@ -16,7 +16,6 @@ import {
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
-import { weightTotal } from "@/lib/scoring-editor";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
@@ -83,7 +82,6 @@ export function NewQuestionForm({
         ? defaultMcWeights
         : defaultConversationWeights;
   const correctCount = options.filter((option) => option.isCorrect).length;
-  const weightSum = useMemo(() => weightTotal(weights, applicable), [applicable, weights]);
 
   const changeType = (next: QuestionType) => {
     setType(next);
@@ -243,7 +241,6 @@ export function NewQuestionForm({
             type={type}
             applicable={applicable}
             weights={weights}
-            weightSum={weightSum}
             setWeights={setWeights}
             onResetWeights={() => setWeights({ ...defaultWeightsFor(type) })}
           />
@@ -253,25 +250,46 @@ export function NewQuestionForm({
           <section className="plate">
             <div className="plate-head">
               <SectionHeading title="Rubric fields" />
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() =>
-                  setFields((current) => [
-                    ...current,
-                    {
-                      label: "New output metric",
-                      description: "",
-                      kind: "count_at_least",
-                      target: 0,
-                      weight: 1,
-                      dimension: "output",
-                    },
-                  ])
-                }
-              >
-                Add output field
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    setFields((current) => [
+                      ...current,
+                      {
+                        label: "New output metric",
+                        description: "",
+                        kind: "count_at_least",
+                        target: 0,
+                        weight: 1,
+                        dimension: "output",
+                      },
+                    ])
+                  }
+                >
+                  Add output field
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    setFields((current) => [
+                      ...current,
+                      {
+                        label: "New prompt element",
+                        description: "",
+                        kind: "boolean",
+                        target: 1,
+                        weight: 1,
+                        dimension: "prompt",
+                      },
+                    ])
+                  }
+                >
+                  Add prompt field
+                </button>
+              </div>
             </div>
             <div className="space-y-2 p-4 sm:p-5">
               {/* The one shared Rubric Field editor (#181) the workbench's
@@ -280,7 +298,6 @@ export function NewQuestionForm({
                 <div key={index} className="border border-rule bg-paper p-3">
                   <RubricFieldEditor
                     field={field}
-                    type="open_ended"
                     ariaPrefix={`Rubric field ${index + 1}`}
                     onChange={(patch) =>
                       setFields((current) =>
