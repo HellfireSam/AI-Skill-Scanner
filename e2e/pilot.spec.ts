@@ -811,7 +811,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin opens the stored Attempt's evidence", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
-      // #117: the Session register and the plate speak for themselves — the
+      // #117: the Session register and the report speak for themselves — the
       // method subtitles are gone, while the audit provenance rows survive.
       await expect(admin.getByText(/Every stored Attempt is an immutable record/)).toHaveCount(0);
       const attemptRow = admin
@@ -820,7 +820,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Report" }).click();
       await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
-      // #141: the plate stops reading like debug output — no Overview guardrail
+      // #141: the report stops reading like debug output — no Overview guardrail
       // count, no Session-tokens hint, no separate Checks/Refused attempts sections,
       // no closing read-only restatement and no footer that repeats it.
       await expect(admin.getByText("Guardrail verdicts")).toHaveCount(0);

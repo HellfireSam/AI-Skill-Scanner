@@ -334,7 +334,7 @@ async function main(): Promise<void> {
     "no submission_updated Event is written for a new Session",
   );
   const signedUrl = createArtifactDownloadUrl(artifact.id, organizationId).url;
-  assert(signedUrl.includes(`/api/artifacts/${artifact.id}/download`) && signedUrl.includes("sig="), "the plate can sign a short-lived Artifact download");
+  assert(signedUrl.includes(`/api/artifacts/${artifact.id}/download`) && signedUrl.includes("sig="), "the report can sign a short-lived Artifact download");
   assert(!signedUrl.includes("secret"), "a signed download never exposes the signing secret");
 
   console.log("Files-Out Attempts attach the files the Agent generated on the Active Path");
@@ -423,7 +423,7 @@ async function main(): Promise<void> {
   equal(capStateAfterRefusal.turns.length, 2, "the refused attempt is not a Turn");
   equal(capStateAfterRefusal.refusedAttempts.length, 1, "the Session read model and the evidence agree on the refusal");
 
-  // #141: the plate reads guardrails inline in the Session's Event order. The Event
+  // #141: the report reads guardrails inline in the Session's Event order. The Event
   // log anchors each Turn's prompt; only warn/block verdicts are placed, and the
   // verdicts a refusal groups are represented by that one refused prompt instead.
   console.log("Guardrail evidence reads inline in Event order (#141)");

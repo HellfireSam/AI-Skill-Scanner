@@ -258,12 +258,12 @@ function testInterruptedReportRendering(): void {
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  assert(text.includes("Interrupted attempts"), "the plate has one Interrupted attempts section");
+  assert(text.includes("Interrupted attempts"), "the report has one Interrupted attempts section");
   assert(text.includes("Draft the whole brief in one go."), "the interrupted input is printed verbatim");
   assert(text.includes("Event 8"), "the interrupted attempt prints its Event position");
   assert(text.includes("2.4s"), "the interrupted attempt prints how long it ran");
   assert(text.includes("not counted toward the Attempt"), "the interrupted attempt is marked as not counted");
-  assert(text.includes("No reply was recorded"), "the plate says no reply was stored");
+  assert(text.includes("No reply was recorded"), "the report says no reply was stored");
 }
 
 function main(): void {
