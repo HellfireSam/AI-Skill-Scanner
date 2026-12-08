@@ -15,22 +15,26 @@ import {
 } from "./acceptance-inputs";
 
 /**
- * G5 — the pilot acceptance run (#170).
+ * G5 — the pilot acceptance run (#170), retargeted to the refreshed UI (#186).
  *
- * One journey over the real compose stack in fixture mode, retargeted to the
- * **pilot cut** (#168): the stack seeds the three-Question pilot bank and the
+ * One journey over the real compose stack in fixture mode, seeded with the
+ * **pilot** profile (#168): the stack seeds the three-Question pilot bank and the
  * journey drives the retained Conversation Question
  * (`operations-fix-prioritisation-evidence`) end to end:
  *
- *   admin login → admin Preview Run of the Conversation, confirmed and submitted
- *     through the same Submit conversation dialog, never becoming an Attempt
- *   → admin configuration edit drops Ready
- *   → employee account created by invite, signs in
+ *   admin login → admin Preview Run of the Conversation, confirmed through the
+ *     top-bar Submit conversation dialog and navigating directly to its Session
+ *     report, never becoming an Attempt
+ *   → admin configuration edit drops Ready (refreshed labels, Reference
+ *     conversation tab and the replay log's three edit links)
+ *   → employee account created by invite (Business Function), signs in
  *   → the not-Ready Conversation is absent from the Ready list and unavailable by direct link
- *   → admin replays the Golden Script validation and Ready returns
+ *   → admin replays the Reference conversation validation and Ready returns
  *   → a seeded scored demo Attempt (#169) opens its scored Session report
- *   → employee takes the Conversation: streamed replies, branching by editing an
- *     earlier Turn, then confirms and submits the conversation (no typed Submission)
+ *     (Scoring default, no Overview, the Score table and the field breakdowns)
+ *   → employee takes the Conversation: Conversation · <model> header, Thinking…
+ *     working state, streamed replies, branching by editing an earlier Turn, then
+ *     the top-bar Submit conversation navigating directly to the report
  *   → the Attempt is stored from the final Active-Path reply with its record
  *   → admin opens the stored Attempt's Session report.
  *
@@ -42,8 +46,8 @@ import {
  *
  * No provider key, public network or token spend: the Standard harness replays the
  * committed `data/provider-fixtures/acceptance.json` bundle, which is derived from
- * the Question's recorded Reference Conversation replay, and fixture-mode
- * Validation replays the committed protocol-v3 verdicts instead of calling a judge.
+ * the Question's recorded Reference conversation replay, and fixture-mode
+ * Validation replays the committed protocol-v4 verdicts instead of calling a judge.
  */
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
@@ -83,9 +87,10 @@ async function sendConversationTurn(
   await composer.fill(input);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   if (expected.expectStreamingState) {
-    // The surface shows the in-progress state while the Turn is being generated;
-    // the reply itself arrives over the SSE Event tail (ADR-0020).
-    await expect(page.getByText("Working", { exact: true })).toBeVisible();
+    // #177: the working state reads Thinking… beside the working activity
+    // timeline; the reply itself arrives over the SSE Event tail (ADR-0020).
+    await expect(page.locator(".stream-status")).toContainText("Thinking…");
+    await expect(page.getByText("Working through your request", { exact: true })).toBeVisible();
     // #140: the composer stays editable and says that sending resumes.
     await expect(composer).toHaveAttribute(
       "placeholder",
@@ -96,7 +101,9 @@ async function sendConversationTurn(
   await expect(agentReplies(page).last()).toContainText(recordedReplySnippet(expected.replyIndex), {
     timeout: 60_000,
   });
-  await expect(page.getByText("Working", { exact: true })).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.locator(".stream-status")).toHaveCount(0, { timeout: 60_000 });
+  // A finished reply's activity timeline collapses to its step count (#177).
+  await expect(agentReplies(page).last().getByText(/^Show \d+ steps?$/)).toBeVisible();
 }
 
 test("pilot acceptance: admin preview and Ready replay, employee Conversation and Session report", async ({ browser }) => {
@@ -153,19 +160,18 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("button", { name: "Settings" })).toHaveCount(0);
       // #168/#170: the pilot bank is exactly three Questions, one per Type, and
       // every one is Ready — the dashboard totals prove the seeded profile.
-      await expect(admin.getByText("Every active Question is ready to take.")).toBeVisible();
+      await expect(admin.getByText("Every active Question is ready to take")).toBeVisible();
       await expect(admin.getByRole("row", { name: /All functions/ }).getByText("3 of 3")).toBeVisible();
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
       // One Preview disclosure, in the session header — never repeated per plate.
       await expect(admin.getByText("Preview session — not recorded as an attempt")).toBeVisible();
       await expect(admin.getByText("Session started")).toBeVisible();
-      // #117: the preview page no longer explains how the surface is built, and
-      // the composer no longer narrates the fixed harness. The Preview disclosure
-      // and the one Standard-harness subline are retained.
+      // #177/#183: the header carries no harness version — its sub-line is
+      // Conversation · <model> — and the preview page explains nothing else.
       await expect(admin.getByText("This is the real assessment experience")).toHaveCount(0);
-      await expect(admin.getByText("The Standard harness is fixed for this Question")).toHaveCount(0);
-      await expect(admin.getByText(/Conversation · Standard harness v/)).toBeVisible();
+      await expect(admin.getByText(/Standard harness/)).toHaveCount(0);
+      await expect(admin.getByText(/^Conversation · /)).toBeVisible();
       // #162: the brief rail names the authored reference answer Expected output,
       // matching the Config View and New Question form.
       await expect(admin.getByText("Expected output", { exact: true })).toHaveCount(1);
@@ -234,13 +240,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         previewDialog.getByRole("button", { name: "Submit for evaluation" }).click(),
       ]);
       const previewSessionId = ((await previewFinish.json()) as { session: { id: number } }).session.id;
-      await expect(admin.getByText("Session finished")).toBeVisible();
-      await expect(admin.getByText("Conversation submitted")).toBeVisible();
+      // #177: finishing navigates straight to the Session report — there is no
+      // intermediate Session finished / Conversation submitted screen.
+      await expect(admin).toHaveURL(new RegExp(`/sessions/${previewSessionId}$`));
+      await expect(admin.getByText("Session finished")).toHaveCount(0);
+      await expect(admin.getByText("Conversation submitted")).toHaveCount(0);
       // The same Session's evidence proves it stayed a Preview with no Attempt.
-      await admin.goto(`/sessions/${previewSessionId}`);
       await expect(admin.getByText("Preview, not an Attempt")).toBeVisible();
+      await expect(admin.getByRole("tab", { name: "Overview" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Session details" }).click();
-      await expect(admin.getByText("None — Preview Sessions never become Attempts")).toBeVisible();
+      await expect(admin.getByText("Not attributed — Preview Session")).toBeVisible();
     });
 
     await test.step("an admin configuration edit drops the Question out of Ready", async () => {
@@ -249,22 +258,26 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // against a database that already carries the previous acceptance edit.
       const timeLimit = admin.locator("#time");
       // #120: hidden pilot surfaces are absent from the Config View, while the
-      // workbench itself stays reachable.
-      await expect(admin.locator("#capabilities").getByText("Skills", { exact: true })).toHaveCount(0);
+      // workbench itself stays reachable. #181: Capabilities use plain names and
+      // branching is always available, so there is no branching toggle.
+      const capabilities = admin.locator("#capabilities");
+      await expect(capabilities.getByText("Skills", { exact: true })).toHaveCount(0);
+      await expect(capabilities.getByText("Attach documents", { exact: true })).toBeVisible();
+      await expect(capabilities.getByText("Attach images", { exact: true })).toBeVisible();
+      await expect(capabilities.getByText("Download files the agent creates", { exact: true })).toBeVisible();
+      await expect(capabilities.getByText(/^branching /)).toHaveCount(0);
       await expect(admin.locator("#egress-relevance")).toHaveCount(0);
-      // #125: two quiet guardrail cards (a checkbox row and only its controls),
-      // sharing one Classification model selector. The old single Screening
-      // control and the prose/stamp cards are gone; the on-task statement is now
-      // an editable guardrail setting with a reset to the derived default.
+      // #181/#183: both guardrails are always enforced — no checkbox, no badge,
+      // no classifier choice and no reset. The relevance guardrail reads
+      // Relevance check and authors the required on-topic statement.
       const guardrails = admin.locator("#guardrails");
       await expect(guardrails.getByRole("heading", { name: "Guardrails" })).toBeVisible();
       await expect(guardrails.getByText("Prompt injection", { exact: true })).toBeVisible();
-      await expect(guardrails.getByText("Task relevance", { exact: true })).toBeVisible();
-      await expect(guardrails.getByText("Prompt-Injection Guardrail")).toHaveCount(0);
-      await expect(guardrails.getByText("Task-Relevance Guardrail")).toHaveCount(0);
-      await expect(guardrails.getByLabel("What counts as on-task for this Question")).toBeVisible();
-      await expect(guardrails.getByRole("button", { name: "Reset to the derived default" })).toBeVisible();
-      await expect(guardrails.getByLabel("Classification model")).toBeVisible();
+      await expect(guardrails.getByText("Relevance check", { exact: true })).toBeVisible();
+      await expect(guardrails.getByText("Task relevance", { exact: true })).toHaveCount(0);
+      await expect(guardrails.getByLabel("What counts as on-topic for this question?")).toBeVisible();
+      await expect(guardrails.getByRole("button", { name: "Reset to the derived default" })).toHaveCount(0);
+      await expect(guardrails.getByLabel("Classification model")).toHaveCount(0);
       await expect(admin.locator("#screening")).toHaveCount(0);
       // #128: the Attempt Policy maximum is a typed non-negative number with an
       // explicit Unlimited attempts option (no 1–5 preset list).
@@ -278,11 +291,33 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Desired answer — worked example")).toHaveCount(0);
       await expect(admin.locator("#capabilities").getByText(/^branching (on|off)$/)).toHaveCount(0);
       await expect(attemptPolicy.getByText(/max · /)).toHaveCount(0);
-      // #138: the Materials heading is simply Materials; its item count is unchanged.
+      // #138/#181: the Materials plate carries the simple heading and its item
+      // count, the supporting-materials line, the two head actions and only the
+      // two disclosure channels — download is always allowed and no longer a choice.
       const questionMaterials = admin.locator("#materials");
       await expect(questionMaterials.getByText("Materials", { exact: true })).toBeVisible();
+      await expect(
+        questionMaterials.getByText(
+          "Supporting materials that examinees and the agent can access while working on this question",
+        ),
+      ).toBeVisible();
       await expect(questionMaterials.getByText(/ordered, disclosed items/)).toHaveCount(0);
       await expect(questionMaterials.getByText(/^\d+ items?$/)).toBeVisible();
+      await expect(questionMaterials.getByRole("button", { name: "Add item" })).toBeVisible();
+      await expect(questionMaterials.getByText("Upload file or image")).toBeVisible();
+      await expect(questionMaterials.getByText("Shown to examinee", { exact: true }).first()).toBeVisible();
+      await expect(questionMaterials.getByText("Shared with agent", { exact: true }).first()).toBeVisible();
+      await expect(questionMaterials.getByText(/Downloadable/)).toHaveCount(0);
+      // #183: the fourth tab is renamed Reference conversation; the Validation rail
+      // keeps its name. The Goal token usage left the Agent Limits for Token
+      // Efficiency, so the Agent tab authors only the cap and the size caps.
+      await expect(admin.getByRole("tab", { name: "Reference conversation" })).toBeVisible();
+      await expect(admin.getByRole("tablist").getByRole("tab", { name: "Validation" })).toHaveCount(0);
+      await admin.getByRole("tab", { name: "Agent" }).click();
+      await expect(admin.locator("#limit-goalSessionTokens")).toHaveCount(0);
+      await expect(admin.locator("#limit-maxSessionTokens")).toBeVisible();
+      await expect(admin.getByRole("button", { name: "Reset to defaults" })).toBeVisible();
+      await admin.getByRole("tab", { name: "Question" }).click();
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
@@ -396,7 +431,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("This Question is not available yet")).toBeVisible();
     });
 
-    await test.step("admin replays the Golden Script validation and Ready is restored", async () => {
+    await test.step("admin replays the Reference conversation validation and Ready is restored", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
       // The validation action is offered under its plain name, even with an
       // earlier result already stored.
@@ -419,11 +454,13 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       });
       await admin.reload();
       await expect(admin.getByText("Ready", { exact: true }).first()).toBeVisible();
-      // #118: the surface is Validation, the settled record is Result, and the
-      // internal provenance/certificate-scope rows are gone.
+      // #118/#183: the surface is Validation — the rail keeps that name — the
+      // settled record is Result, and the rail reads Assessor model.
       const settledPanel = admin.locator("#validation");
       await expect(settledPanel.getByRole("heading", { name: "Validation" })).toBeVisible();
       await expect(settledPanel.getByText("Result", { exact: true })).toBeVisible();
+      await expect(settledPanel.getByText("Assessor model", { exact: true })).toBeVisible();
+      await expect(settledPanel.getByText("Classification model", { exact: true })).toHaveCount(0);
       await expect(admin.getByText("Execution certificate")).toHaveCount(0);
       await expect(admin.getByText("Certificate scope")).toHaveCount(0);
       await expect(settledPanel.getByText("Material", { exact: true })).toHaveCount(0);
@@ -449,7 +486,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(overviewTab).toHaveAttribute("aria-selected", "true");
       await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
       await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
-      await expect(replayDialog.getByText(/^Judged by /)).toBeVisible();
+      await expect(replayDialog.getByText(/^Assessed by /)).toBeVisible();
       // #162: the reader does not need the judge protocol version.
       await expect(replayDialog.getByText(/protocol v/)).toHaveCount(0);
       // The stored replay interleaves each examinee Turn with the Agent reply; the
@@ -478,6 +515,24 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.keyboard.press("Escape");
       await expect(admin.getByRole("dialog", { name: "Replay log" })).toHaveCount(0);
       await expect(replayTrigger).toBeFocused();
+      // #183: exactly the three edit links close the log, switch to the matching
+      // tab and scroll its section into view.
+      const revisitReplay = async () => {
+        await replayTrigger.click();
+        const dialog = admin.getByRole("dialog", { name: "Replay log" });
+        await expect(dialog).toBeVisible();
+        return dialog;
+      };
+      await (await revisitReplay()).getByRole("button", { name: "Edit scoring rubric" }).click();
+      await expect(admin.getByRole("dialog", { name: "Replay log" })).toHaveCount(0);
+      await expect(admin.getByRole("tab", { name: "Scoring" })).toHaveAttribute("aria-selected", "true");
+      await (await revisitReplay()).getByRole("button", { name: "Edit system prompt" }).click();
+      await expect(admin.getByRole("tab", { name: "Agent" })).toHaveAttribute("aria-selected", "true");
+      await (await revisitReplay()).getByRole("button", { name: "Edit reference turns" }).click();
+      await expect(admin.getByRole("tab", { name: "Reference conversation" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
     });
 
     await test.step("a seeded scored demo Attempt renders the scored Session report", async () => {
@@ -492,18 +547,26 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(seededScoredRow).toBeVisible();
       await seededScoredRow.getByRole("link", { name: "Report" }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
-      // The scored Conversation surfaces: the certificate's Weighted Total, the
-      // three-dimension roll-up and the per-field evidence are stored truth.
-      await expect(admin.getByRole("heading", { name: "Measurement certificate" })).toBeVisible();
-      await expect(admin.getByText("Weighted total")).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
-      await expect(admin.getByText("Token Efficiency", { exact: true })).toBeVisible();
-      const scoringTab = admin.getByRole("tab", { name: "Scoring" });
-      await expect(scoringTab).toBeVisible();
-      await scoringTab.click();
-      await expect(admin.getByRole("heading", { name: "Deliverable fields" })).toBeVisible();
+      // #178/#180: the record opens on Scoring — there is no Overview — with the
+      // score hero, the three-column weighted table with its totals row, and the
+      // per-field breakdowns with the peer comparison.
+      await expect(admin.getByRole("tab", { name: "Overview" })).toHaveCount(0);
+      await expect(admin.getByRole("tab", { name: "Scoring" })).toHaveAttribute("aria-selected", "true");
+      await expect(admin.getByRole("heading", { name: "Score" })).toBeVisible();
+      for (const header of ["Dimension", "Weight", "Weighted Score"]) {
+        await expect(admin.getByRole("columnheader", { name: header })).toBeVisible();
+      }
+      await expect(admin.locator("tfoot").getByText("Total", { exact: true })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Breakdown of Deliverable score" })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Breakdown of Conversation score" })).toBeVisible();
+      await expect(admin.getByText("Overall peer comparison")).toBeVisible();
       await expect(admin.getByText("Clarifies the goal before asking for work")).toBeVisible();
-      // A scored Attempt must not read as unscored or failed.
+      // Retired report furniture must not come back.
+      await expect(admin.getByText("Measurement certificate")).toHaveCount(0);
+      await expect(admin.getByText("Weighted total")).toHaveCount(0);
+      await expect(admin.getByText("Dimension scores")).toHaveCount(0);
+      // A scored Attempt must not read as no-score or failed.
+      await expect(admin.getByText("No score")).toHaveCount(0);
       await expect(admin.getByText("Assessment failed")).toHaveCount(0);
       await expect(admin.getByText(/This Conversation has no Assessment/)).toHaveCount(0);
     });
@@ -573,15 +636,13 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await submitTrigger.click();
       await expect(submitDialog).toBeVisible();
       await submitDialog.getByRole("button", { name: "Submit for evaluation" }).click();
-      // The conversation is read-only: inline finish message, the card renders the
-      // stored record, and the composer closes.
-      await expect(employee.getByText("Session finished")).toBeVisible();
-      await expect(employee.getByText("Finished", { exact: true })).toBeVisible();
-      const submittedCard = employee.getByRole("region", { name: "Conversation submitted" });
-      await expect(submittedCard).toBeVisible();
-      await expect(submittedCard.getByText(/the final reply and the Active-Path Turns/i)).toBeVisible();
-      await expect(submittedCard.getByText(recordedReplySnippet(4)).first()).toBeVisible();
+      // #177: finishing navigates straight to the Session report. There is no
+      // Session finished notice, no Conversation submitted card and no View report
+      // step; the chat composer is gone with the surface.
+      await expect(employee).toHaveURL(/\/sessions\/\d+$/, { timeout: 60_000 });
       await expect(submitDialog).toHaveCount(0);
+      await expect(employee.getByText("Session finished")).toHaveCount(0);
+      await expect(employee.getByText("Conversation submitted")).toHaveCount(0);
       // The planned 55-second SSE rotation is never reported as a dropped
       // connection: no reconnect banner may appear during the journey.
       await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
@@ -611,10 +672,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee).toHaveURL(/\/sessions\/\d+$/);
       employeeSessionId = employee.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
       expect(employeeSessionId).toBeTruthy();
-      // The record opens on Overview and offers one section at a time. A failed
-      // assessment has no Scoring section, only its evidence.
+      // #178: there is no Overview. A failed assessment has no Scoring section, so
+      // the record opens on its first available section, Transcript.
       await expect(employee.getByText("Assessment failed").first()).toBeVisible();
-      await expect(employee.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+      await expect(employee.getByRole("tab", { name: "Overview" })).toHaveCount(0);
+      await expect(employee.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
       await expect(employee.getByRole("tab", { name: "Scoring" })).toHaveCount(0);
       await expect(employee.getByText("Weighted total")).toHaveCount(0);
       await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
@@ -641,6 +703,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Report" }).click();
       await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
+      // #178: the report has no Overview section; Scoring is the default when the
+      // record stored a score (this Attempt's assessment failed offline, so it
+      // opens on Transcript).
+      await expect(admin.getByRole("tab", { name: "Overview" })).toHaveCount(0);
       // #141: the report stops reading like debug output — no Overview guardrail
       // count, no Session-tokens hint, no separate Checks/Refused attempts sections,
       // no closing read-only restatement and no footer that repeats it.
@@ -665,6 +731,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
       await expect(admin.getByText("Provider model", { exact: true })).toBeVisible();
+      // #178: Function and Question type are separate rows, the Score reads x/100,
+      // and there is no Question key and no image-materials row.
+      await expect(admin.getByText("Function", { exact: true })).toBeVisible();
+      await expect(admin.getByText("Question type", { exact: true })).toBeVisible();
+      await expect(admin.getByText("Score", { exact: true })).toBeVisible();
       for (const removed of [
         "Configuration",
         "Harness Profile",
@@ -673,6 +744,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         "Config hash",
         "Material hash",
         "Materials seen",
+        "Question key",
       ]) {
         await expect(admin.getByText(removed, { exact: true })).toHaveCount(0);
       }

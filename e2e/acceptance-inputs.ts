@@ -110,7 +110,7 @@ export const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "northstar-admi
  */
 export const EMPLOYEE_NAME = "Acceptance Examiner";
 export const EMPLOYEE_PASSWORD = "acceptance-employee-password";
-export const EMPLOYEE_FUNCTION = "Operations";
+export const EMPLOYEE_FUNCTION = "Business";
 
 /** A fresh employee email per journey, so a run against a long-lived database re-invites cleanly. */
 export function acceptanceEmployeeEmail(): string {
