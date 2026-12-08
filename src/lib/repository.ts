@@ -87,6 +87,7 @@ import {
   normaliseAttemptAggregation,
   normaliseCapabilities,
 } from "./types";
+import type { PeerAttemptFact } from "./peer-comparison";
 
 /** A Drizzle transaction from the app database, so helpers can run inside one. */
 type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -1905,6 +1906,44 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     promptScore: row.promptScore,
     tokenScore: row.tokenScore,
     createdAt: row.createdAt,
+  }));
+}
+
+/**
+ * Every stored scored Attempt at one Question: the facts the peer comparison
+ * read seam aggregates (ticket #179). Preview Sessions never create Attempts, so
+ * they cannot appear here; non-scored records are excluded at the source and the
+ * pure aggregate re-checks the status.
+ */
+export async function listPeerAttemptFacts(
+  organizationId: number,
+  questionId: number,
+): Promise<PeerAttemptFact[]> {
+  const rows = await getDb()
+    .select({
+      employeeId: attempts.employeeId,
+      status: attempts.status,
+      weightedTotal: attempts.weightedTotal,
+      outputScore: attempts.outputScore,
+      promptScore: attempts.promptScore,
+      resultJson: attempts.resultJson,
+    })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.questionId, questionId),
+        eq(attempts.status, "scored"),
+      ),
+    )
+    .orderBy(asc(attempts.id));
+  return rows.map((row) => ({
+    employeeId: row.employeeId,
+    status: row.status as PeerAttemptFact["status"],
+    weightedTotal: row.weightedTotal,
+    outputScore: row.outputScore,
+    promptScore: row.promptScore,
+    resultJson: row.resultJson,
   }));
 }
 

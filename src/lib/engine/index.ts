@@ -55,6 +55,7 @@ import {
   getLatestValidation,
   getQuestionAtConfigurationVersion,
   getQuestionByKey,
+  listPeerAttemptFacts,
   listPriorConversationSubmissions,
 } from "../repository";
 import { checkReadiness, materialGate } from "../readiness";
@@ -65,6 +66,7 @@ import {
   normaliseScreeningPolicy,
   normaliseGuardrailPolicy,
 } from "../question-configuration";
+import { aggregatePeerComparison, type PeerComparison } from "../peer-comparison";
 import { clamp } from "../scoring";
 import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, HARNESS_LIMIT_DEFAULTS, JUDGE_EXECUTION_TIMING_MS, guardrailsEnabled, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type GuardrailPolicy, type QuestionRecord, type TokenUsage } from "../types";
 import {
@@ -2752,6 +2754,24 @@ export async function getSessionReport(
     deliveredImages,
     tokenGoal,
   });
+}
+
+/**
+ * The peer comparison for one Question's Session report (#179).
+ *
+ * Reads every stored scored Attempt at the Question in this Organization, then
+ * aggregates them excluding the viewed employee's own Attempts, so "peers" means
+ * other employees. The seam is stored data only: it never fabricates a benchmark
+ * or an average a thin sample cannot support (the presentation helper owns the
+ * threshold). Preview Runs never create Attempts, so they cannot enter a sample.
+ */
+export async function getPeerComparison(
+  organizationId: number,
+  questionId: number,
+  viewedEmployeeId: number,
+): Promise<PeerComparison> {
+  const facts = await listPeerAttemptFacts(organizationId, questionId);
+  return aggregatePeerComparison(facts, viewedEmployeeId);
 }
 
 /**

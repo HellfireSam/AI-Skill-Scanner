@@ -48,6 +48,7 @@
     "test:storage": "tsx scripts/test-storage.ts",
     "test:policy": "tsx scripts/test-attempt-policy.ts",
     "test:session-report": "tsx scripts/test-session-report.ts",
+    "test:peer-comparison": "tsx scripts/test-peer-comparison.ts",
     "test:refused-attempts": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-refused-attempts.ts",
     "test:analytics": "tsx scripts/test-analytics.ts",
     "test:workspace": "tsx scripts/test-workspace.ts",
