@@ -31,7 +31,7 @@ export default async function PlatformPage() {
     <div>
       <PageHeader
         title="Platform record"
-        subtitle="Read-only operational settings for this deployment: the Provider/Model catalog, judging, the queue, the HTTP boundary, storage and scanning. Values are not editable here."
+        subtitle="Read-only operational settings for this deployment: the Provider/Model catalog, judging, the queue, the HTTP boundary, storage and scanning. Values are not editable here"
         meta={
           <>
             <span className={`status ${record.console.enabled ? "status-ready" : "status-pending"}`}>
@@ -54,7 +54,7 @@ export default async function PlatformPage() {
             <div className="panel-head">
               <SectionHeading
                 title="Provider and judging"
-                subtitle="The only provider-aware configuration; the judge runs in the worker, never in a request."
+                subtitle="The only provider-aware configuration; the judge runs in the worker, never in a request"
               />
             </div>
             <div className="panel-body">
@@ -81,7 +81,7 @@ export default async function PlatformPage() {
             <div className="panel-head">
               <SectionHeading
                 title="Provider/Model catalog"
-                subtitle="The deployment's declarative Model list (ADR-0030). Credentials show only their environment-variable name and whether it is configured."
+                subtitle="The deployment's declarative Model list (ADR-0030). Credentials show only their environment-variable name and whether it is configured"
               />
             </div>
             <div className="panel-body">
@@ -118,7 +118,7 @@ export default async function PlatformPage() {
             <div className="panel-head">
               <SectionHeading
                 title="Queue and HTTP boundary"
-                subtitle="Retries and timeouts for the pg-boss jobs; the per-user limit on state-changing requests."
+                subtitle="Retries and timeouts for the pg-boss jobs; the per-user limit on state-changing requests"
               />
             </div>
             <div className="panel-body">
@@ -140,7 +140,7 @@ export default async function PlatformPage() {
             <div className="panel-head">
               <SectionHeading
                 title="Storage and scanning"
-                subtitle="Where Artifacts live and how they are scanned before anything is recorded."
+                subtitle="Where Artifacts live and how they are scanned before anything is recorded"
               />
             </div>
             <div className="panel-body">
@@ -163,7 +163,7 @@ export default async function PlatformPage() {
             <div className="panel-head">
               <SectionHeading
                 title="Governed network egress"
-                subtitle="Whether networked Skills may reach the web, the provider label, the masked credential state and the limits a research Turn runs under (ADR-0037)."
+                subtitle="Whether networked Skills may reach the web, the provider label, the masked credential state and the limits a research Turn runs under (ADR-0037)"
               />
             </div>
             <div className="panel-body">
@@ -211,7 +211,7 @@ export default async function PlatformPage() {
         <aside className="min-w-0 space-y-8">
           <section className="panel" aria-label="Secrets">
             <div className="panel-head">
-              <SectionHeading title="Secrets" subtitle="Reported as configured or not; values never leave the server." />
+              <SectionHeading title="Secrets" subtitle="Reported as configured or not; values never leave the server" />
             </div>
             <div className="border-t border-rule">
               {record.secrets.map((secret) => (
@@ -220,7 +220,7 @@ export default async function PlatformPage() {
                   className="flex items-start justify-between gap-4 border-b border-rule py-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-[13px] font-bold text-ink">{secret.name}</div>
+                    <div className="field-label">{secret.name}</div>
                     <div className="micro muted">{secret.purpose}</div>
                   </div>
                   <span
@@ -235,10 +235,10 @@ export default async function PlatformPage() {
 
           <section className="note" aria-label="Deployment flag">
             <span className="note-title">Deployment flag</span>
-            <p className="text-[14px] leading-relaxed">
+            <p className="body-copy">
               The operator console is gated by{" "}
               <span className="font-bold text-ink">{record.console.flagName}</span>. It is checked server-side on every
-              operator page and route, so a customer-Organization Admin never inherits these powers.
+              operator page and route, so a customer-Organization Admin never inherits these powers
             </p>
           </section>
         </aside>

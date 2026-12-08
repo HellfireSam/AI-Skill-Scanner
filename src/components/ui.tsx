@@ -29,7 +29,7 @@ export function Stamp({
   const toneClass = TONE_CLASS[tone];
   if (toneClass === "") {
     return (
-      <span className="text-[13px] text-muted" title={title}>
+      <span className="helper" title={title}>
         {children}
       </span>
     );
@@ -49,7 +49,7 @@ export function TypeMark({ type, multiSelect }: { type: QuestionType; multiSelec
         ? "Multiple choice · multi-select"
         : "Multiple choice · single-select"
       : QUESTION_TYPE_LABELS[type];
-  return <span className="text-[13px] text-muted">{label}</span>;
+  return <span className="helper">{label}</span>;
 }
 
 export function StatusStamp({ status, reason }: { status: "ready" | "not_ready"; reason?: string }) {
@@ -78,7 +78,7 @@ export function PageHeader({
         <div className="min-w-0">
           <h1 className="page-title">{title}</h1>
           {subtitle ? <p className="page-lede">{subtitle}</p> : null}
-          {meta ? <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-muted">{meta}</div> : null}
+          {meta ? <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper">{meta}</div> : null}
         </div>
         {actions ? <div className="page-actions">{actions}</div> : null}
       </div>
@@ -197,7 +197,7 @@ export function SectionHeading({
 }
 
 export function DimensionLabel({ dimension }: { dimension: keyof typeof DIMENSION_LABELS }) {
-  return <span className="text-[14px] text-muted">{DIMENSION_LABELS[dimension]}</span>;
+  return <span className="helper">{DIMENSION_LABELS[dimension]}</span>;
 }
 
 export function EmptyState({ title, body }: { title: string; body: string }) {

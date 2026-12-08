@@ -109,6 +109,24 @@
   --pad: 40px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* The one role-based type scale (#173). These variables are the source of
+     truth for every type size; the named role classes below read them and
+     `tailwind.config.ts` mirrors them as `text-*` utilities for new surfaces. */
+  --text-page-title: 40px;
+  --text-section-title: 20px;
+  --text-sub-title: 16px;
+  --text-row-title: 15px;
+  --text-table-header: 15px;
+  --text-table-row: 14px;
+  --text-body: 15px;
+  --text-section-sub: 14px;
+  --text-field-label: 13px;
+  --text-helper: 13px;
+  --text-micro: 12px;
+  /* Control and display steps used by the chrome, so the shell does not
+     hardcode a size outside the scale. */
+  --text-control: 16px;
+
   /* Legacy aliases (retired Evidence Plate names) — surfaces not yet
      restructured keep working against the new palette. */
   --paper: #ffffff;
@@ -155,7 +173,7 @@
     background: var(--white);
     color: var(--text);
     font-family: var(--sans);
-    font-size: 16px;
+    font-size: var(--text-body);
     line-height: 1.7;
     -webkit-font-smoothing: antialiased;
   }
@@ -171,7 +189,7 @@
   }
 
   h1 {
-    font-size: 44px;
+    font-size: var(--text-page-title);
   }
 
   h2 {
@@ -278,6 +296,106 @@
 /* ----------------------------------------------------------- primitives */
 
 @layer components {
+  /* ------------------------------------------------------- type scale --
+     The one role-based type scale (#173). A size is chosen by what the text
+     *is*, not by which page it is on. Every surface — the app shell now, the
+     refresh tickets later — reads these named roles instead of redefining
+     sizes. The steps live in `:root` (`--text-*`) and are mirrored in
+     `tailwind.config.ts`; the roles below are the only type declarations a
+     surface needs.
+
+       page title          40px · 400 · serif
+       section title       20px · 700 · sans
+       sub-section title   16px · 700 · sans
+       question/entity     15px · 700 · sans
+       table header        15px · 700 · sans  (a label one step above its row)
+       table row           14px · 400 · sans
+       section subtitle    14px · 400 · sans
+       body                15px · 400 · sans
+       field label         13px · 700 · sans
+       helper              13px · 400 · sans
+       micro               12px · 400 · sans  (non-interactive smallprint only)
+
+     Nothing functional is below 12px. */
+  .page-title,
+  .page-head h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: var(--text-page-title);
+    line-height: 1.14;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  /* The sans display roles share one face, weight and ink colour; the role is
+     the size. */
+  .section-title,
+  .sub-title,
+  .row-title,
+  table.data th,
+  .data-table thead th {
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
+  .section-title {
+    font-size: var(--text-section-title);
+    line-height: 1.3;
+  }
+  .sub-title {
+    font-size: var(--text-sub-title);
+    line-height: 1.35;
+  }
+  .row-title {
+    font-size: var(--text-row-title);
+    line-height: 1.4;
+  }
+  .body-copy {
+    font-size: var(--text-body);
+    line-height: 1.7;
+  }
+  .section-sub {
+    font-size: var(--text-section-sub);
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .field-label,
+  .label,
+  .field > label,
+  .field > .label {
+    display: block;
+    font-family: var(--sans);
+    font-size: var(--text-field-label);
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--ink);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .helper,
+  .hint {
+    font-size: var(--text-helper);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .micro {
+    font-size: var(--text-micro);
+    line-height: 1.5;
+  }
+  /* Tables: the header is the label role one step above its row. */
+  table.data th,
+  .data-table thead th {
+    font-size: var(--text-table-header);
+    line-height: 1.4;
+  }
+  table.data td,
+  .data-table tbody td {
+    font-size: var(--text-table-row);
+    line-height: 1.6;
+    color: var(--text);
+  }
+
   /* icons: one 24px grid, 1.75 stroke; size classes only */
   .icon {
     width: 20px;
@@ -300,10 +418,6 @@
   .small {
     font-size: 14px;
     line-height: 1.6;
-  }
-  .micro {
-    font-size: 13px;
-    line-height: 1.5;
   }
   .muted {
     color: var(--muted);
@@ -401,7 +515,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    font-size: 16px;
+    font-size: var(--text-control);
     color: var(--ink);
     padding: 0;
     line-height: 1;
@@ -438,7 +552,7 @@
     border: 0;
     padding: 6px 2px;
     font: inherit;
-    font-size: 16px;
+    font-size: var(--text-control);
     color: var(--ink);
     cursor: pointer;
   }
@@ -462,7 +576,7 @@
     z-index: 60;
   }
   .popover-label {
-    font-size: 13px;
+    font-size: var(--text-field-label);
     font-weight: 700;
     color: var(--faint);
     padding: 8px 12px 4px;
@@ -478,7 +592,7 @@
     border-bottom: 0;
   }
   .popover .popover-kv .kv-key {
-    font-size: 12.5px;
+    font-size: var(--text-field-label);
     font-weight: 700;
     color: var(--muted);
   }
@@ -499,7 +613,7 @@
     text-align: left;
     padding: 10px 12px;
     font: inherit;
-    font-size: 15px;
+    font-size: var(--text-body);
     cursor: pointer;
     color: var(--ink);
   }
@@ -517,11 +631,12 @@
   }
   .account-summary .name {
     font-weight: 700;
-    font-size: 16px;
+    font-size: var(--text-row-title);
+    line-height: 1.4;
     color: var(--ink);
   }
   .account-summary .meta {
-    font-size: 14px;
+    font-size: var(--text-helper);
     color: var(--muted);
     margin-top: 2px;
   }
@@ -531,7 +646,7 @@
     height: 34px;
     background: var(--ink);
     color: var(--white);
-    font-size: 13px;
+    font-size: var(--text-helper);
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -598,7 +713,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 24px;
-    font-size: 13px;
+    font-size: var(--text-helper);
     color: var(--muted);
   }
 
@@ -626,20 +741,11 @@
   .page-head .page-actions {
     flex: 0 0 auto;
   }
-  .page-title,
-  .page-head h1 {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 44px;
-    line-height: 1.14;
-    letter-spacing: 0;
-    color: var(--ink);
-  }
   .page-lede,
   .page-head .lede {
     margin-top: 14px;
     max-width: 72ch;
-    font-size: 16px;
+    font-size: var(--text-body);
     line-height: 1.7;
     color: var(--text);
   }
@@ -686,7 +792,7 @@
     border-radius: 0;
     background: none;
     font-family: var(--sans);
-    font-size: 16px;
+    font-size: var(--text-control);
     font-weight: 700;
     line-height: 1;
     color: var(--ink);
@@ -804,7 +910,7 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 13px;
+    font-size: var(--text-helper);
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
@@ -834,18 +940,6 @@
     flex-direction: column;
     gap: 6px;
   }
-  .field > label,
-  .field > .label,
-  .label {
-    display: block;
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1.4;
-    color: var(--ink);
-    letter-spacing: 0;
-    text-transform: none;
-  }
   .input,
   .select,
   .textarea {
@@ -855,7 +949,7 @@
     border-radius: 0;
     padding: 11px 14px;
     font-family: var(--sans);
-    font-size: 16px;
+    font-size: var(--text-body);
     line-height: 1.4;
     color: var(--text);
     transition: border-color 150ms var(--ease);
@@ -894,11 +988,6 @@
     background: var(--grey-50);
     color: var(--faint);
     cursor: not-allowed;
-  }
-  .hint {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--muted);
   }
   .field-row {
     display: grid;
@@ -1044,18 +1133,8 @@
     gap: 24px 32px;
     padding-bottom: 18px;
   }
-  .section-title {
-    font-family: var(--sans);
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--ink);
-    line-height: 1.3;
-  }
   .section-sub {
     margin-top: 6px;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--muted);
     max-width: 78ch;
   }
   .split {
@@ -1811,12 +1890,6 @@
   table.data th,
   .data-table thead th {
     text-align: left;
-    font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: 0;
-    text-transform: none;
     padding: 12px 16px 12px 0;
     border: 0;
     border-bottom: 2px solid var(--ink);
@@ -1829,7 +1902,6 @@
     border: 0;
     border-bottom: 1px solid var(--line);
     vertical-align: middle;
-    color: var(--text);
     background: transparent;
   }
   .data-table tbody tr:nth-child(even) td {
@@ -1938,7 +2010,7 @@
       content: attr(data-label);
       display: block;
       margin-bottom: 2px;
-      font-size: 13px;
+      font-size: var(--text-table-header);
       font-weight: 700;
       color: var(--muted);
     }
@@ -2044,7 +2116,7 @@
     padding: 14px 16px;
     background: transparent;
     font-family: var(--sans);
-    font-size: 15px;
+    font-size: var(--text-body);
     font-weight: 700;
     color: var(--muted);
     letter-spacing: 0;
@@ -2088,15 +2160,16 @@
     text-align: center;
   }
   .empty-title {
-    font-size: 15px;
+    font-size: var(--text-row-title);
+    line-height: 1.4;
     font-weight: 700;
     color: var(--ink);
   }
   .empty-body {
     margin: 4px auto 0;
     max-width: 52ch;
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: var(--text-body);
+    line-height: 1.7;
     color: var(--muted);
   }
   .annotation {
@@ -2302,7 +2375,7 @@
     }
     .page-actions .btn {
       height: 40px;
-      font-size: 15px;
+      font-size: var(--text-body);
       padding: 0 16px;
     }
     .band-inner {
@@ -2320,7 +2393,7 @@
     }
     .btn {
       height: 42px;
-      font-size: 15px;
+      font-size: var(--text-body);
       padding: 0 18px;
     }
   }

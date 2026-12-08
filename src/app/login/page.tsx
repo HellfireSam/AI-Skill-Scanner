@@ -9,9 +9,9 @@ import { currentIdentity, homePathFor } from "@/lib/auth/server";
 export const metadata: Metadata = { title: "Sign in" };
 
 const ERROR_MESSAGES: Record<string, string> = {
-  invalid: "That email and password combination is not recognised.",
-  missing: "Enter both your email and your password.",
-  exchange: "That invite is no longer valid. Ask your admin for a new invite link.",
+  invalid: "That email and password combination is not recognised",
+  missing: "Enter both your email and your password",
+  exchange: "That invite is no longer valid. Ask your admin for a new invite link",
 };
 
 async function signInAction(formData: FormData): Promise<void> {
@@ -36,7 +36,7 @@ export default async function LoginPage({
   if (identity) redirect(homePathFor(identity.role));
   const params = await searchParams;
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
-  const error = rawError ? ERROR_MESSAGES[rawError] ?? "Sign in failed. Try again." : null;
+  const error = rawError ? ERROR_MESSAGES[rawError] ?? "Sign in failed. Try again" : null;
   const invited = params.invited === "1";
 
   return (
@@ -46,12 +46,12 @@ export default async function LoginPage({
           Sign in
         </h1>
         <p className="page-lede">
-          Measured assessment of employee AI-prompting fluency. Accounts are created by your admin.
+          Measured assessment of employee AI-prompting fluency. Accounts are created by your admin
         </p>
         <hr className="rule-orange mt-7" />
         <div className="mt-8">
           {invited ? (
-            <p className="note mb-5">Your password is set. Sign in with your email and the password you chose.</p>
+            <p className="note mb-5">Your password is set. Sign in with your email and the password you chose</p>
           ) : null}
           {error ? (
             <p role="alert" className="note note-danger mb-5">
@@ -85,7 +85,7 @@ export default async function LoginPage({
             </button>
           </form>
           <p className="hint mt-5">
-            Your admin sends a one-time invite link. There is no self sign-up and no email is sent by the platform.
+            Your admin sends a one-time invite link. There is no self sign-up and no email is sent by the platform
           </p>
         </div>
       </section>

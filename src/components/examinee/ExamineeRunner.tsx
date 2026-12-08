@@ -63,7 +63,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   });
   const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Record<string, unknown>;
   if (!response.ok || data.ok !== true) {
-    throw new Error(typeof data.error === "string" ? data.error : "The request failed.");
+    throw new Error(typeof data.error === "string" ? data.error : "The request failed");
   }
   return data as T;
 }
@@ -72,7 +72,7 @@ const MC_STAGES = [
   {
     at: 0,
     label: "Scoring your selection",
-    detail: "Answer-key scoring is deterministic and synchronous — no agent or judge is involved.",
+    detail: "Answer-key scoring is deterministic and synchronous — no agent or judge is involved",
   },
 ];
 
@@ -80,7 +80,7 @@ const AGENT_STAGES = [
   {
     at: 0,
     label: "Agent Under Test is executing your prompt",
-    detail: "The prompt is sent as the agent's system prompt, the assessment data as its first user message.",
+    detail: "The prompt is sent as the agent's system prompt, the assessment data as its first user message",
   },
 ];
 
@@ -88,17 +88,17 @@ const JUDGE_STAGES = [
   {
     at: 0,
     label: "Judge is scoring the output rubric",
-    detail: "An LLM judge evaluates each rubric field and records evidence.",
+    detail: "An LLM judge evaluates each rubric field and records evidence",
   },
   {
     at: 6,
     label: "Judge is scoring the prompt itself",
-    detail: "Prompt elements (context, task, role, output format) are checked individually.",
+    detail: "Prompt elements (context, task, role, output format) are checked individually",
   },
   {
     at: 12,
     label: "Computing dimension scores",
-    detail: "The shared scoring engine normalises the three dimensions and the weighted total.",
+    detail: "The shared scoring engine normalises the three dimensions and the weighted total",
   },
 ];
 
@@ -199,8 +199,8 @@ export function ExamineeRunner({
         }
         setError(
           session.status === "abandoned"
-            ? "That Session expired before a Turn was recorded, so it used no attempt. You can start again."
-            : "That Session has already closed; its record is in your Attempts.",
+            ? "That Session expired before a Turn was recorded, so it used no attempt. You can start again"
+            : "That Session has already closed; its record is in your Attempts",
         );
         setPhase("closed");
         return;
@@ -252,7 +252,7 @@ export function ExamineeRunner({
           );
           const scored = finished.session.result;
           if (!scored) {
-            setError("The Session finished without a stored result.");
+            setError("The Session finished without a stored result");
             setPhase("error");
             return;
           }
@@ -334,7 +334,7 @@ export function ExamineeRunner({
           return;
         }
         if (session.judgeStatus === "failed" || session.attempt?.status === "failed") {
-          setError(session.judgeError ?? session.attempt?.error ?? "The assessment failed.");
+          setError(session.judgeError ?? session.attempt?.error ?? "The assessment failed");
           setPhase("error");
         }
       } catch {
@@ -345,7 +345,7 @@ export function ExamineeRunner({
     const interval = setInterval(() => void poll(), 2_000);
     const deadline = setTimeout(() => {
       if (cancelled) return;
-      setError("Judging is taking longer than expected. Your Session is saved; ask an admin to check the judging worker.");
+      setError("Judging is taking longer than expected. Your Session is saved; ask an admin to check the judging worker");
       setPhase("error");
     }, JUDGE_TIMEOUT_MS);
     return () => {
@@ -392,14 +392,14 @@ export function ExamineeRunner({
             <Stamp tone="neutral">{isMc ? "Multiple choice" : "Open-ended prompt"}</Stamp>
           </div>
           <div className="max-h-[620px] space-y-4 overflow-auto p-4 sm:p-5">
-            <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-graphite">{question.statement}</div>
+            <div className="body-copy whitespace-pre-wrap">{question.statement}</div>
             <MaterialList items={materialItems} />
             {question.desiredAnswer ? (
               <details className="border border-rule bg-paper">
-                <summary className="disclosure px-3 py-2 text-[12px] font-medium text-graphite">
+                <summary className="disclosure field-label px-3 py-2">
                   Expected output
                 </summary>
-                <div className="whitespace-pre-wrap border-t border-rule px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+                <div className="body-copy whitespace-pre-wrap border-t border-rule px-3 py-2.5">
                   {question.desiredAnswer}
                 </div>
               </details>
@@ -418,9 +418,9 @@ export function ExamineeRunner({
               <p className="section-sub">
                 {isMc
                   ? multiSelect
-                    ? "Select every option that applies; negative marking applies."
-                    : "Select the option you would give the agent."
-                  : "One submission. It becomes the agent's system prompt exactly as written."}
+                    ? "Select every option that applies; negative marking applies"
+                    : "Select the option you would give the agent"
+                  : "One submission. It becomes the agent's system prompt exactly as written"}
               </p>
             </div>
             <div className="shrink-0 text-right">
@@ -455,7 +455,7 @@ export function ExamineeRunner({
                           .filter((option) => selected.includes(option.id))
                           .map((option) => `${option.label}. ${option.text}`)
                           .join("\n")
-                      : "No option selected."
+                      : "No option selected"
                     : prompt}
                 </pre>
               </div>
@@ -479,17 +479,17 @@ export function ExamineeRunner({
                         }`}
                       >
                         <span
-                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
+                          className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label ${
                             active ? "border-ink bg-ink text-white" : "border-rule-strong text-muted"
                           }`}
                         >
                           {option.label}
                         </span>
-                        <span className="text-[13px] leading-relaxed text-graphite">{option.text}</span>
+                        <span className="body-copy">{option.text}</span>
                       </button>
                     );
                   })}
-                  <p className="pt-1 text-[13px] text-faint">
+                  <p className="pt-1 helper faint">
                     {multiSelect ? "Select all that apply" : "Select one option"} · timer auto-submits at 0:00
                   </p>
                 </div>
@@ -500,10 +500,10 @@ export function ExamineeRunner({
                     onChange={(event) => setPrompt(event.target.value)}
                     placeholder="Write the prompt you want the agent to follow…"
                     aria-label="Your prompt"
-                    className="input min-h-[320px] resize-y text-[12.5px] leading-relaxed"
+                    className="input min-h-[320px] resize-y"
                     spellCheck={false}
                   />
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-faint">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 helper faint">
                     <span>
                       {prompt.length.toLocaleString()} characters · ≈{Math.ceil(prompt.length / 4).toLocaleString()} tokens
                     </span>
@@ -516,11 +516,11 @@ export function ExamineeRunner({
             {phase === "running" || phase === "scoring" ? (
               <div className="space-y-4" aria-live="polite">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                  <span className="flex items-center gap-2 field-label">
                     <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
                     {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
                   </span>
-                  <span className="text-[12px] tabular-nums text-muted">
+                  <span className="helper tabular-nums">
                     {phase === "scoring" ? scoringSeconds : runSeconds}s
                   </span>
                 </div>
@@ -539,7 +539,7 @@ export function ExamineeRunner({
                         }`}
                       >
                         <span
-                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border text-[13px] ${
+                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border helper ${
                             done
                               ? "border-ready bg-ready text-white"
                               : active
@@ -556,16 +556,16 @@ export function ExamineeRunner({
                           )}
                         </span>
                         <div>
-                          <div className="text-[12.5px] font-medium text-graphite">{stage.label}</div>
-                          <div className="mt-0.5 text-[12px] leading-snug text-muted">{stage.detail}</div>
+                          <div className="field-label">{stage.label}</div>
+                          <div className="mt-0.5 helper">{stage.detail}</div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-                <p className="text-[13px] text-faint">
+                <p className="helper faint">
                   {phase === "scoring"
-                    ? "The judge runs in the worker process; this view updates when the score lands."
+                    ? "The judge runs in the worker process; this view updates when the score lands"
                     : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
                 </p>
               </div>
@@ -605,7 +605,7 @@ export function ExamineeRunner({
 
           {phase === "writing" ? (
             <div className="plate-foot">
-              <span className="text-[13px] text-faint">
+              <span className="helper faint">
                 One submission · auto-submits at 0:00
               </span>
               <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit(false)}>
@@ -615,7 +615,7 @@ export function ExamineeRunner({
           ) : null}
           {phase === "result" ? (
             <div className="plate-foot">
-              <span className="text-[13px] text-faint">
+              <span className="helper faint">
                 {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — the Session report is read-only"}
               </span>
               <div className="flex flex-wrap items-center gap-2">

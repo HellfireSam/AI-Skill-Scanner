@@ -75,8 +75,8 @@ export default async function DashboardPage() {
       {data.functions.length === 0 ? (
         <div className="mt-8">
           <EmptyState
-            title="No Functions yet."
-            body="Once a Function exists, its participation and Weighted Total appear here."
+            title="No Functions yet"
+            body="Once a Function exists, its participation and Weighted Total appear here"
           />
         </div>
       ) : (
@@ -85,15 +85,15 @@ export default async function DashboardPage() {
             Weighted total by Function
           </h2>
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 pt-7 pb-3.5">
-            <p className="text-[13px] text-muted">Average Weighted Total out of 100 · sorted highest first</p>
-            <p className="text-[13px] text-muted">n = {data.kpis.attempts} scored Attempts</p>
+            <p className="helper">Average Weighted Total out of 100 · sorted highest first</p>
+            <p className="helper">n = {data.kpis.attempts} scored Attempts</p>
           </div>
 
           <div className="table-wrap">
             <table className="data min-w-full">
               <caption className="sr-only">
                 Weighted total, Attempts, employees assessed and Questions ready, by Function, with all-functions
-                totals.
+                totals
               </caption>
               <thead>
                 <tr>
@@ -119,7 +119,7 @@ export default async function DashboardPage() {
                   return (
                     <tr key={fn.slug}>
                       <td>
-                        <span className="inline-flex items-center gap-2.5 font-bold text-ink">
+                        <span className="row-title inline-flex items-center gap-2.5">
                           <span className="swatch" style={{ backgroundColor: colors[fn.slug] }} />
                           {fn.name}
                         </span>
@@ -137,7 +137,7 @@ export default async function DashboardPage() {
                               />
                             </span>
                           ) : null}
-                          <span className="num inline-block min-w-[46px] text-right text-[16px] font-bold text-ink">
+                          <span className="num row-title inline-block min-w-[46px] text-right">
                             {formatScore(average)}
                           </span>
                         </span>
@@ -170,10 +170,10 @@ export default async function DashboardPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-start justify-between gap-x-12 gap-y-4 border-t border-hairline pt-4">
-            <ul className="max-w-[84ch] space-y-1 text-[14px] leading-relaxed text-muted">
+            <ul className="max-w-[84ch] space-y-1 body-copy muted">
               <li>
                 {notReady.length === 0 ? (
-                  "Every active Question is ready to take."
+                  "Every active Question is ready to take"
                 ) : (
                   <>
                     <b className="font-bold text-ink">
@@ -184,25 +184,24 @@ export default async function DashboardPage() {
                     {notReady
                       .map((entry) => `${entry.question.title} (${entry.question.functionName})`)
                       .join(", ")}
-                    .
                   </>
                 )}
               </li>
               <li>
                 {questionsWithNoAttempts.length === 0 ? (
-                  "Every Question has at least one Attempt."
+                  "Every Question has at least one Attempt"
                 ) : (
                   <>
                     <b className="font-bold text-ink">
                       {questionsWithNoAttempts.length} {questionWord(questionsWithNoAttempts.length)}
                     </b>{" "}
-                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no Attempts yet.
+                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no Attempts yet
                   </>
                 )}
               </li>
               <li>
                 {data.kpis.awaitingAssessment === 0 ? (
-                  "Every finished Attempt is assessed."
+                  "Every finished Attempt is assessed"
                 ) : (
                   <>
                     <b className="font-bold text-ink">
@@ -210,7 +209,7 @@ export default async function DashboardPage() {
                       {awaitingFunctionNames.length === 1 ? `${awaitingFunctionNames[0]} ` : ""}
                       {attemptWord(data.kpis.awaitingAssessment)}
                     </b>{" "}
-                    await assessment and are excluded from every average.
+                    await assessment and are excluded from every average
                   </>
                 )}
               </li>

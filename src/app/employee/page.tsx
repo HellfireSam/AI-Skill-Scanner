@@ -35,10 +35,10 @@ export default async function EmployeePage() {
           title={`Welcome, ${identity.name}`}
           subtitle={
             readyCount === 0
-              ? "No Question in your Function is Ready yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take."
+              ? "No Question in your Function is Ready yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take"
               : takeableCount === 0
-                ? "Nothing new is Ready right now, but you have an open Session to finish. Revalidation never strands recorded work; your finished Attempts are read-only below."
-                : "These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below."
+                ? "Nothing new is Ready right now, but you have an open Session to finish. Revalidation never strands recorded work; your finished Attempts are read-only below"
+                : "These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below"
           }
           meta={
             <>
@@ -55,7 +55,7 @@ export default async function EmployeePage() {
           <div className="plate-head">
             <SectionHeading
               title="Ready Questions"
-              subtitle="Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated."
+              subtitle="Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated"
             />
             <div className="flex flex-wrap items-center gap-2">
               <Stamp tone="neutral">{readyCount} available</Stamp>
@@ -65,10 +65,10 @@ export default async function EmployeePage() {
 
           {workspace.readyQuestions.length === 0 ? (
             <div className="plate-body">
-              <p className="text-[13px] leading-relaxed text-muted">
+              <p className="body-copy muted">
                 No Ready Questions for {workspace.functionName ?? "your Function"} yet. A Question appears here once
                 its developer material and Validation are current; your admin can see the exact reason it is waiting
-                in the Config View.
+                in the Config View
               </p>
             </div>
           ) : (
@@ -88,15 +88,15 @@ export default async function EmployeePage() {
                     {workspace.readyQuestions.map((row) => (
                       <tr key={row.questionKey}>
                         <td>
-                          <span className="font-medium text-ink">{row.title}</span>
+                          <span className="row-title">{row.title}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-2">
-                            <span className="text-[13px] text-faint">{row.questionKey}</span>
+                            <span className="micro faint">{row.questionKey}</span>
                             {row.activeSessionId !== null ? (
                               <Stamp tone="pending">Session in progress</Stamp>
                             ) : null}
                             {row.resumeOnly ? <Stamp tone="neutral">Resume only</Stamp> : null}
                             {row.awaitingAssessment > 0 ? (
-                              <span className="text-[13px] text-muted">
+                              <span className="helper">
                                 {row.awaitingAssessment} not assessed
                               </span>
                             ) : null}
@@ -111,7 +111,7 @@ export default async function EmployeePage() {
                               ? `${row.attemptsUsed} attempt${row.attemptsUsed === 1 ? "" : "s"} · Unlimited`
                               : `${row.attemptsUsed} of ${row.maxAttempts}`}
                           </span>
-                          <span className="mt-1 block text-[13px] text-faint">
+                          <span className="helper faint">
                             {row.unlimitedAttempts ? "No attempt limit" : `${row.remainingAttempts} remaining`}
                           </span>
                         </td>
@@ -119,11 +119,11 @@ export default async function EmployeePage() {
                           {row.finalScore !== null ? (
                             <span className="num font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
-                            <span className="text-[13px] text-faint">
+                            <span className="helper faint">
                               Not assessed
                             </span>
                           ) : (
-                            <span className="text-[13px] text-faint">—</span>
+                            <span className="helper faint">—</span>
                           )}
                         </td>
                         <td className="text-right">
@@ -142,7 +142,7 @@ export default async function EmployeePage() {
                               Start
                             </Link>
                           ) : (
-                            <span className="text-[13px] text-faint">
+                            <span className="helper faint">
                               Attempt limit reached
                             </span>
                           )}
@@ -158,13 +158,13 @@ export default async function EmployeePage() {
                   <div key={row.questionKey} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-ink">{row.title}</div>
+                        <div className="row-title">{row.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <TypeMark type={row.type} />
                           {row.finalScore !== null ? (
-                            <span className="num text-[12px] font-medium">{formatScore(row.finalScore)}</span>
+                            <span className="num font-medium">{formatScore(row.finalScore)}</span>
                           ) : row.awaitingAssessment > 0 ? (
-                            <span className="text-[13px] text-faint">
+                            <span className="helper faint">
                               Not assessed
                             </span>
                           ) : null}
@@ -180,7 +180,7 @@ export default async function EmployeePage() {
                         </Link>
                       ) : null}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-faint">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 helper faint">
                       <span>
                         {row.unlimitedAttempts
                           ? `${row.attemptsUsed} attempt${row.attemptsUsed === 1 ? "" : "s"} · Unlimited`
@@ -199,9 +199,9 @@ export default async function EmployeePage() {
           )}
 
           <div className="plate-foot">
-            <p className="text-[12px] leading-relaxed text-muted">
+            <p className="helper">
               Your admin sets each Question&apos;s Attempt Policy. Only a finished Attempt counts against it; a Session
-              abandoned before its first Turn does not.
+              abandoned before its first Turn does not
             </p>
           </div>
         </section>
@@ -211,7 +211,7 @@ export default async function EmployeePage() {
             <div className="plate-head">
               <SectionHeading
                 title="Your Attempts"
-                subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score."
+                subtitle="Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument stays not assessed rather than given a fabricated score"
               />
               <Stamp tone="neutral">{reportRows.length} recorded</Stamp>
             </div>
@@ -229,16 +229,16 @@ export default async function EmployeePage() {
                 <tbody>
                   {reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="text-[12.5px] text-muted">
-                        No finished Attempts yet. Finish a Question and its record appears here.
+                      <td colSpan={5} className="text-muted">
+                        No finished Attempts yet. Finish a Question and its record appears here
                       </td>
                     </tr>
                   ) : (
                     reportRows.map((row) => (
                       <tr key={row.sessionId}>
                         <td>
-                          <span className="font-medium text-ink">{row.questionTitle}</span>
-                          <span className="mt-1 block text-[13px] text-faint">{row.questionKey}</span>
+                          <span className="row-title">{row.questionTitle}</span>
+                          <span className="mt-1 block micro faint">{row.questionKey}</span>
                         </td>
                         <td className="hidden sm:table-cell">
                           <TypeMark type={row.type} />
@@ -267,7 +267,7 @@ export default async function EmployeePage() {
                             <Stamp tone="neutral">{row.attemptStatus ?? "—"}</Stamp>
                           )}
                         </td>
-                        <td className="num text-[12px] text-muted">{formatUtcTimestamp(row.endedAt)}</td>
+                        <td className="num text-muted">{formatUtcTimestamp(row.endedAt)}</td>
                         <td className="text-right">
                           <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
                             Report
@@ -280,8 +280,8 @@ export default async function EmployeePage() {
               </table>
             </div>
             <div className="plate-foot">
-              <p className="text-[12px] leading-relaxed text-muted">
-                Read-only. You see only your own reports; Preview Sessions are admin-only and never Attempts.
+              <p className="helper">
+                Read-only. You see only your own reports; Preview Sessions are admin-only and never Attempts
               </p>
             </div>
           </section>
@@ -289,31 +289,31 @@ export default async function EmployeePage() {
           <aside className="min-w-0 xl:col-span-4">
             <section className="panel">
               <div className="plate-head">
-                <SectionHeading title="How a Session works" subtitle="What the engine guarantees while you work." />
+                <SectionHeading title="How a Session works" subtitle="What the engine guarantees while you work" />
               </div>
-              <div className="plate-body space-y-3 text-[12.5px] leading-relaxed text-muted">
+              <div className="plate-body space-y-3 body-copy muted">
                 <p>
                   <span className="font-medium text-graphite">One Session at a time.</span> Only one live Session per
                   Question is allowed, and it survives a refresh, a dropped connection or a deployment — open this page
-                  again and the Session resumes from its last recorded event.
+                  again and the Session resumes from its last recorded event
                 </p>
                 <p>
                   <span className="font-medium text-graphite">Time limits are real.</span> A Session that runs out of
                   time with no Turns is abandoned and uses no Attempt. One that already has Turns is finished as an
-                  Attempt so your work is assessed rather than discarded.
+                  Attempt so your work is assessed rather than discarded
                 </p>
                 <p>
                   <span className="font-medium text-graphite">Caps are explained.</span> If a Turn, token, file-size or
-                  rate limit is hit, the Session says what happened and what to do instead of failing silently.
+                  rate limit is hit, the Session says what happened and what to do instead of failing silently
                 </p>
                 <p>
                   <span className="font-medium text-graphite">Conversations are assessed behind a label.</span> An
                   instrumented Conversation is judged asynchronously and scored with its field evidence attached; the
-                  label says the instrument is not calibrated yet. A Conversation with no instrument stays not assessed.
+                  label says the instrument is not calibrated yet. A Conversation with no instrument stays not assessed
                 </p>
               </div>
               <div className="plate-foot">
-                <span className="text-[13px] text-faint">
+                <span className="helper faint">
                   {awaiting > 0 ? `${awaiting} Conversation Attempt${awaiting === 1 ? "" : "s"} not assessed` : "Session reports are frozen at finish"}
                 </span>
               </div>

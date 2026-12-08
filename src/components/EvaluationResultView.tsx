@@ -22,8 +22,8 @@ export function MeasurementCertificate({
   subtitle?: string;
 }) {
   const defaultSubtitle = result.preview
-    ? "One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt."
-    : "One attempt, scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score.";
+    ? "One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt"
+    : "One attempt, scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score";
   // A legacy five-dimension result is shown on the three-dimension model: its
   // retired axes are filtered out and the total is renormalised (ADR-0041).
   const total = displayWeightedTotal(result);
@@ -43,7 +43,7 @@ export function MeasurementCertificate({
               <span className="text-[56px] font-medium leading-none text-ink tabular-nums">
                 {formatScore(total)}
               </span>
-              <span className="text-[12px] text-faint">/ 100</span>
+              <span className="micro faint">/ 100</span>
             </div>
           </div>
           <div className="min-w-[240px] flex-1">
@@ -54,7 +54,7 @@ export function MeasurementCertificate({
               </div>
               <div className="kv-row">
                 <span className="kv-key">Model</span>
-                <span className="kv-val text-[12px]">{result.model ?? "—"}</span>
+                <span className="kv-val">{result.model ?? "—"}</span>
               </div>
               <div className="kv-row">
                 <span className="kv-key">Prompt written</span>
@@ -88,7 +88,7 @@ export function DimensionScores({ dimensions }: { dimensions: DimensionScore[] }
       <div className="plate-head">
         <SectionHeading
           title="Dimension scores"
-          subtitle="Each dimension is normalised to 0–100, then weighted into the total."
+          subtitle="Each dimension is normalised to 0–100, then weighted into the total"
         />
       </div>
       <div className={scored.length >= 3 ? "measure-strip-3 !border-t-0" : "measure-strip-2 !border-t-0"}>
@@ -107,7 +107,7 @@ export function DimensionScores({ dimensions }: { dimensions: DimensionScore[] }
                 }}
               />
             </div>
-            <div className="mt-2 text-[13px] leading-relaxed text-faint">
+            <div className="mt-2 helper faint">
               weight {dimension.weight}% · {dimension.basis}
             </div>
           </div>
@@ -124,7 +124,7 @@ export function AnswerKey({ mc }: { mc: McResultDetail }) {
       <div className="plate-head">
         <SectionHeading
           title="Answer key"
-          subtitle="Correctness is scored deterministically against the key; no judge is involved."
+          subtitle="Correctness is scored deterministically against the key; no judge is involved"
         />
         <Stamp tone="neutral">
           {mc.selectedOptionIds.length} selected · {mc.options.filter((option) => option.isCorrect).length} correct
@@ -137,7 +137,7 @@ export function AnswerKey({ mc }: { mc: McResultDetail }) {
           return (
             <div key={option.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center border text-[13px] ${
+                className={`flex h-6 w-6 shrink-0 items-center justify-center border field-label ${
                   correct
                     ? "border-ready bg-ready-tint text-ready-text"
                     : selected
@@ -147,8 +147,8 @@ export function AnswerKey({ mc }: { mc: McResultDetail }) {
               >
                 {option.label}
               </span>
-              <span className="flex-1 text-[13px] leading-relaxed text-graphite">{option.text}</span>
-              <span className="shrink-0 text-[13px] text-faint">
+              <span className="body-copy flex-1">{option.text}</span>
+              <span className="shrink-0 helper faint">
                 {correct ? "Correct" : selected ? "Selected" : ""}
               </span>
             </div>
@@ -166,7 +166,7 @@ export function AgentOutputPanel({ agentOutput }: { agentOutput: string }) {
       <div className="plate-head">
         <SectionHeading
           title="Agent output"
-          subtitle="What the Agent Under Test produced from your prompt, before any scoring."
+          subtitle="What the Agent Under Test produced from your prompt, before any scoring"
         />
       </div>
       <div className="plate-body">
@@ -184,7 +184,7 @@ export function ResultWarnings({ warnings, title = "Warnings" }: { warnings: str
       <span className="note-title">{title}</span>
       <ul className="mt-1 list-inside list-disc space-y-1">
         {warnings.map((warning) => (
-          <li key={warning} className="text-[12px]">
+          <li key={warning} className="helper">
             {warning}
           </li>
         ))}
@@ -209,7 +209,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
         <div className="panel-head">
           <SectionHeading
             title="Rubric evidence"
-            subtitle="The judge's record behind each score: each field's measured value against its target."
+            subtitle="The judge's record behind each score: each field's measured value against its target"
           />
         </div>
         <div className="space-y-6">
@@ -217,13 +217,13 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
             result={result}
             dimension="output"
             title="Output scoring rubric"
-            lead="Each field's measured value against its target, with the judge's recorded evidence."
+            lead="Each field's measured value against its target, with the judge's recorded evidence"
           />
           <FieldEvidenceForDimension
             result={result}
             dimension="prompt"
             title="Prompt scoring rubric"
-            lead="Each prompt field's measured value against its target, with the judge's recorded evidence."
+            lead="Each prompt field's measured value against its target, with the judge's recorded evidence"
           />
         </div>
       </section>
