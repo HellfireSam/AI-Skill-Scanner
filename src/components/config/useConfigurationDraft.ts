@@ -303,13 +303,14 @@ export function useConfigurationDraft({
   // default by value alone. Tracking the touch means the explicit edit is still
   // saved: it versions and drops Ready like any other instrument edit (#144).
   const [goalTouched, setGoalTouched] = useState(false);
-  // **Reset to defaults** in the Limits section (#144): the numbers the section
-  // authors go back to HARNESS_LIMIT_DEFAULTS and any explicit Goal token usage is
-  // dropped, so the goal resolves to the Session token limit again. Nothing is
-  // stored until Save, so the action needs no confirmation.
+  // **Reset to defaults** in the Agent tab's Limits section (#144, settled by
+  // #183): the numbers the section authors go back to HARNESS_LIMIT_DEFAULTS. The
+  // Goal token usage is authored on the Scoring tab's Token Efficiency group
+  // (#182), so the reset preserves it and the authored/touched flag with it — a
+  // Reset must neither drop a recorded goal nor let a goal-less Question gain one.
+  // Nothing is stored until Save, so the action needs no confirmation.
   const resetLimits = () => {
     setLimitsState((current) => limitsResetFormState(current));
-    setGoalTouched(false);
     setMessage(null);
   };
   const onGoalEdited = (value: string) => {

@@ -37,6 +37,7 @@ import {
   limitsResetFormState,
   limitsSavePayload,
   onTopicScopeError,
+  replayLogEditTargets,
 } from "../src/lib/question-config";
 import { CONFIG_COPY } from "../src/components/config/config-copy";
 import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
@@ -437,7 +438,10 @@ equal(
   "a stored goal against an edited-down Session token limit is refused before saving",
 );
 
-console.log("Reset to defaults restores the authorable numbers and drops an explicit goal");
+console.log("Reset to defaults restores the Agent-tab numbers and leaves the recorded goal alone (#183)");
+// The Goal token usage is authored on the Scoring tab's Token Efficiency group
+// (#182), so the Agent tab's Reset to defaults must neither drop a recorded goal
+// nor invent one for a Question that has none.
 const resetForm = limitsResetFormState({
   ...HARNESS_LIMIT_DEFAULTS,
   maxSessionTokens: 64_000,
@@ -451,20 +455,41 @@ const resetForm = limitsResetFormState({
 equal(resetForm.maxSessionTokens, HARNESS_LIMIT_DEFAULTS.maxSessionTokens, "the Session token limit returns to the default");
 equal(resetForm.maxOutputChars, HARNESS_LIMIT_DEFAULTS.maxOutputChars, "the character caps return to their defaults");
 equal(resetForm.maxFileBytes, HARNESS_LIMIT_DEFAULTS.maxFileBytes, "the file cap returns to its default");
-assert(!("goalSessionTokens" in resetForm), "Reset to defaults leaves the Question with no explicit goal");
+equal(resetForm.goalSessionTokens, 32_000, "a recorded Goal token usage the section no longer authors survives the reset");
 equal(
   resolveTokenGoals(resetForm).goalSessionTokens,
+  32_000,
+  "the goal still resolves to the recorded value after the Agent-tab reset",
+);
+const goalLessResetForm = limitsResetFormState({ ...HARNESS_LIMIT_DEFAULTS, maxSessionTokens: 64_000 });
+assert(
+  !("goalSessionTokens" in goalLessResetForm),
+  "resetting a Question with no recorded goal does not invent a hidden one",
+);
+equal(
+  resolveTokenGoals(goalLessResetForm).goalSessionTokens,
   HARNESS_LIMIT_DEFAULTS.maxSessionTokens,
-  "the goal then resolves to the default Session token limit",
+  "the goal of a goal-less Question still resolves to the default Session token limit",
 );
 equal(resetForm.maxSteps, 5, "an Engine-only cap the section does not render keeps its stored value");
 equal(resetForm.maxFilesPerTurn, 1, "a Conversation-only cap the section does not render keeps its stored value");
 const resetPayload = limitsSavePayload(resetForm, authoredStored);
-assert(
-  !("goalSessionTokens" in resetPayload),
-  "resetting a stored goal drops it from the save payload rather than rewriting it",
-);
+equal(resetPayload.goalSessionTokens, 32_000, "the reset save payload keeps the recorded goal rather than rewriting it");
 equal(tokenGoalViolationOf(resetPayload), null, "the reset pair is valid");
+// A recorded goal above the default Session token limit is still kept, never
+// silently dropped or clamped: the shared save predicate states the conflict with
+// both numbers, so the Admin sees why and fixes the goal where it is authored.
+const highGoalResetForm = limitsResetFormState({
+  ...HARNESS_LIMIT_DEFAULTS,
+  maxSessionTokens: 200_000,
+  goalSessionTokens: 150_000,
+});
+equal(highGoalResetForm.goalSessionTokens, 150_000, "a recorded goal the reset limit cannot fund is kept, not silently deleted");
+equal(
+  tokenGoalViolationOf(highGoalResetForm)?.code,
+  GOAL_EXCEEDS_SESSION_LIMIT,
+  "the reset pair is refused by the shared predicate, which names both token numbers",
+);
 
 // ---------------------------------------------------------------------------
 console.log("identifier chip previews (#159)");
@@ -513,12 +538,54 @@ equal(
 );
 equal(
   configTabsFor("conversation").map((tab) => tab.label),
+  ["Question", "Scoring", "Agent", "Reference conversation"],
+  "the Conversation tab labels are the approved words (#183 renames the Validation tab)",
+);
+equal(
+  configTabsFor("open_ended").map((tab) => tab.label),
   ["Question", "Scoring", "Agent", "Validation"],
-  "the tab labels are the approved words",
+  "an Open-Ended Prompt keeps the Validation tab label: its tab stores Test cases, not a conversation",
 );
 equal(initialConfigTab("multiple_choice"), "assessment", "a Multiple Choice Question still opens on Scoring");
 equal(initialConfigTab("open_ended"), "question", "an Open-Ended Prompt opens on Question");
 equal(initialConfigTab("conversation"), "question", "a Conversation opens on Question");
+
+// ---------------------------------------------------------------------------
+console.log("The replay log carries exactly the three edit links (#183)");
+const conversationEditTargets = replayLogEditTargets("conversation");
+equal(conversationEditTargets.length, 3, "the Conversation replay log carries exactly three edit links");
+equal(
+  conversationEditTargets.map((target) => target.label),
+  ["Edit scoring rubric", "Edit system prompt", "Edit reference turns"],
+  "the edit links are the approved words, in reading order",
+);
+equal(
+  conversationEditTargets.map((target) => target.tab),
+  ["assessment", "agent", "validation"],
+  "each edit link switches to the matching tab",
+);
+equal(
+  conversationEditTargets.map((target) => target.sectionId),
+  ["rubric", "agent", "reference-conversation"],
+  "each edit link scrolls the matching section into view",
+);
+const openEndedEditTargets = replayLogEditTargets("open_ended");
+equal(openEndedEditTargets.length, 3, "the Open-Ended replay log also carries exactly three edit links");
+equal(
+  openEndedEditTargets.map((target) => target.label),
+  ["Edit scoring rubric", "Edit agent configuration", "Edit test cases"],
+  "an Open-Ended Prompt names the sections it actually stores, never a system prompt or Turn list",
+);
+equal(
+  openEndedEditTargets[2].sectionId,
+  "test-cases",
+  "an Open-Ended Prompt's third edit link targets its Test cases section",
+);
+equal(
+  replayLogEditTargets("multiple_choice").length,
+  0,
+  "a Multiple Choice Question has no Validation and no replay log, so it gets no edit links",
+);
 
 // ---------------------------------------------------------------------------
 console.log("Guardrails are authored always on and always block (#181)");

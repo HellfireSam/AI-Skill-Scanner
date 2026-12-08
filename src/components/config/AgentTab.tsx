@@ -3,14 +3,16 @@
 /**
  * The Agent tab: Agent configuration and the always-visible Limits section.
  *
- * Structural only in #181 (the tab split): the surface is moved out of the one
- * large workbench component without restyling. #183 owns the Agent refresh.
+ * Structural in #181 (the tab split) and refreshed in #183: the one prompt preview
+ * is named **Preview the final system prompt** and keeps only the insertable chips
+ * and the rendered prompt (no explanatory line, no identifier blocks); the Limits
+ * section authors the Session token limit and the character/file caps but not the
+ * Goal token usage, which lives on the Scoring tab's Token Efficiency group (#182).
  */
 
 import { useEffect } from "react";
 import { templateVariablePreview, templateVariableSnippet } from "@/lib/conversation-template";
 import { SectionHeading, Stamp } from "@/components/ui";
-import { CONFIG_COPY } from "@/components/config/config-copy";
 import {
   positiveWholeInput,
   type ConfigurationDraft,
@@ -108,15 +110,9 @@ export function AgentTab({ draft, approvedModels }: Props) {
 
           {type === "conversation" ? (
             <div className="sm:col-span-2 border-t border-rule pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="label" htmlFor="agent-system-prompt">
-                  System prompt
-                </label>
-                <span className="text-[13px] text-muted">
-                  {draft.systemPromptContract.availableMaterials.length} material identifier
-                  {draft.systemPromptContract.availableMaterials.length === 1 ? "" : "s"}
-                </span>
-              </div>
+              <label className="label" htmlFor="agent-system-prompt">
+                System prompt
+              </label>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-[13px] text-faint">insert</span>
                 {draft.templateChips.map((name) => {
@@ -201,14 +197,6 @@ export function AgentTab({ draft, approvedModels }: Props) {
                   );
                 })}
               </div>
-              {draft.materialIdentifiers.length === 0 ? (
-                <p className="hint mt-1.5">
-                  No Material Item is disclosed in the Agent&apos;s context, so no <code>{"{{material_N}}"}</code>{" "}
-                  identifier is available. Toggle{" "}
-                  <span className="text-graphite">{CONFIG_COPY.materials.channels[1]}</span> on a Material item to
-                  make its identifier usable.
-                </p>
-              ) : null}
               <textarea
                 id="agent-system-prompt"
                 ref={draft.systemPromptRef}
@@ -230,7 +218,7 @@ export function AgentTab({ draft, approvedModels }: Props) {
               ) : null}
               <details className="mt-2 border border-rule bg-paper">
                 <summary className="disclosure cursor-pointer px-2 py-1.5 text-[12px] font-medium text-graphite">
-                  Preview what the Agent receives
+                  Preview the final system prompt
                 </summary>
                 <pre className="mono-block max-h-[240px] scroll-thin whitespace-pre-wrap border-t border-rule px-2 py-2 text-[11.5px]">
                   {draft.renderedSystemPrompt.trim() === "" ? "(no system prompt yet)" : draft.renderedSystemPrompt}
@@ -241,13 +229,14 @@ export function AgentTab({ draft, approvedModels }: Props) {
         </div>
       </section>
 
-      {/* One always-visible Limits section (#138): the two token numbers lead
-          (#144) — the Session token limit cap then the Goal token usage target,
-          each with one line that distinguishes cap from target — then the
-          per-Turn/Submission character and file caps. The retired hide/edit
-          disclosure hid the very numbers an Admin comes here to read, and the
-          stale read-only "Tool steps (reserved)" row is gone — `maxSteps` stays
-          stored and enforced by the Engine. */}
+      {/* One always-visible Limits section (#138): the Session token limit cap
+          leads (#144), then the per-Turn/Submission character and file caps. The
+          Goal token usage moved to the Scoring tab's Token Efficiency group
+          (#182), so this section no longer authors it — and Reset to defaults
+          leaves it untouched (#183). The retired hide/edit disclosure hid the
+          very numbers an Admin comes here to read, and the stale read-only "Tool
+          steps (reserved)" row is gone — `maxSteps` stays stored and enforced by
+          the Engine. */}
       <section className="plate scroll-mt-20" id="limits">
         <div className="plate-head">
           <SectionHeading title="Limits" />
@@ -277,27 +266,6 @@ export function AgentTab({ draft, approvedModels }: Props) {
             />
             <p id="limit-maxSessionTokens-hint" className="hint mt-1.5">
               Caps the whole Session, hidden reasoning included
-            </p>
-          </div>
-          <div>
-            <label className="label" htmlFor="limit-goalSessionTokens">
-              Goal token usage
-            </label>
-            <input
-              id="limit-goalSessionTokens"
-              type="number"
-              min={1}
-              step={1}
-              className="input"
-              aria-describedby="limit-goalSessionTokens-hint"
-              // Shows the resolved goal, never blank (#144): a Question with no
-              // recorded goal shows its Session token limit and follows a cap
-              // edit, because that is what absence resolves to.
-              value={draft.resolvedGoalTokens}
-              onChange={(event) => draft.onGoalEdited(event.target.value)}
-            />
-            <p id="limit-goalSessionTokens-hint" className="hint mt-1.5">
-              Token Efficiency is scored against this target; it never blocks the Session
             </p>
           </div>
           {(

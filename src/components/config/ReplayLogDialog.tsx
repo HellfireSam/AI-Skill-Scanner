@@ -7,11 +7,12 @@
  * a time through the shared section switcher — the same primitive the Session
  * report and the Scoring tab use, configured dialog-local so switching a section
  * never writes the URL hash. A Conversation replay opens on **Overview** (the
- * validation status, issued date, model, dimension roll-up and judge identity),
- * then **Transcript** (the stored replay Turns: each examinee input and the Agent
- * reply that was judged as the deliverable) and **Scoring** (the per-dimension and
- * per-field judge evidence). An Open-Ended replay offers **Replay** (each Test
- * Case's input, Reference Answer and Agent output) and **Field evidence**.
+ * validation status, issued date, assessor model, dimension roll-up and assessor
+ * identity), then **Transcript** (the stored replay Turns: each examinee input and
+ * the Agent reply that was judged as the deliverable) and **Scoring** (the
+ * per-dimension and per-field judge evidence). An Open-Ended replay offers
+ * **Replay** (each Test Case's input, Reference Answer and Agent output) and
+ * **Field evidence**.
  *
  * Everything rendered here comes from what the certificate stored at Validation
  * time — the dialog never recomputes history from the current configuration. The
@@ -19,6 +20,13 @@
  * they describe. A failed Conversation replay also names the Turn it halted on,
  * so an execution failure is explainable without a database query (#146). The
  * modal head (title, subtitle, status stamp, Close) is unchanged.
+ *
+ * #183 adds exactly three edit links in the dialog footer — **Edit scoring
+ * rubric**, **Edit system prompt** and **Edit reference turns**. Each closes the
+ * log, switches the workbench to the matching tab through the page-level tab
+ * navigation seam (`useConfigTabNavigation`) and scrolls the matching section into
+ * view. The footer adds no second Close: the header keeps the one Close, and the
+ * Dialog primitive's focus containment and Escape behaviour are untouched.
  *
  * The keyboard contract lives in the shared Dialog primitive; the parent returns
  * focus to its trigger after unmount.
@@ -34,6 +42,8 @@ import {
   type ValidationReplayTurn,
 } from "@/lib/types";
 import { conversationTurnFailures, conversationTurnNumberOf } from "@/lib/validation-report";
+import { replayLogEditTargets } from "@/lib/question-config";
+import { useConfigTabNavigation } from "@/components/config/ConfigEditor";
 import { Dialog } from "@/components/Dialog";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
@@ -47,7 +57,7 @@ function judgeFooter(result: ValidationCaseResult | null): string | null {
   if (!judge) return null;
   const passes = `${judge.passes} pass${judge.passes === 1 ? "" : "es"}`;
   const agreement = typeof judge.agreement === "number" ? ` · agreement ${judge.agreement}` : "";
-  return `Judged by ${judge.modelId} · ${passes}${agreement}`;
+  return `Assessed by ${judge.modelId} · ${passes}${agreement}`;
 }
 
 function DimensionTable({ rollup, total }: { rollup: ValidationDimensionRollup[]; total: number | null }) {
@@ -247,6 +257,12 @@ export function ReplayLogDialog({
   const failureReason = validation.error ?? turnFailures[0]?.message ?? null;
   const haltedTurns = turnFailures.map((failure) => failure.turn);
 
+  // #183: exactly three edit links, the only way into the configuration sections
+  // from a stored replay. Each closes the log, switches the matching tab through
+  // the page-level shell and scrolls that section into view.
+  const { navigateToConfigTab } = useConfigTabNavigation();
+  const editTargets = replayLogEditTargets(questionType);
+
   const failedNote = failureReason ? (
     <div className="note note-danger">
       <span className="note-title">Validation failed</span>
@@ -276,7 +292,7 @@ export function ReplayLogDialog({
               <span className="kv-val">{issueDate}</span>
             </div>
             <div className="kv-row">
-              <span className="kv-key">Model</span>
+              <span className="kv-key">Assessor model</span>
               <span className="kv-val text-[12px]">{validation.modelId ?? "model not recorded"}</span>
             </div>
           </div>
@@ -394,8 +410,8 @@ export function ReplayLogDialog({
             Replay log
           </h2>
           <p className="replay-sub">
-            {isConversation ? "Reference Conversation" : "Reference Answer"} replay · issued {issueDate} ·{" "}
-            {validation.modelId ?? "model not recorded"}
+            {isConversation ? "Reference conversation" : "Reference answer"} replay · issued {issueDate} ·
+            assessor {validation.modelId ?? "model not recorded"}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -413,6 +429,24 @@ export function ReplayLogDialog({
           idPrefix="replay"
           panelClassName="pt-5"
         />
+      </div>
+
+      <div className="replay-foot">
+        <div className="replay-actions">
+          {editTargets.map((target) => (
+            <button
+              key={target.label}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                onClose();
+                navigateToConfigTab(target.tab, target.sectionId);
+              }}
+            >
+              {target.label}
+            </button>
+          ))}
+        </div>
       </div>
     </Dialog>
   );

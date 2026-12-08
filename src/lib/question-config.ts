@@ -14,7 +14,7 @@ import { resolveTokenGoals } from "./session-limits";
 // Config View tabs (#181)
 // ---------------------------------------------------------------------------
 
-/** The workbench's task tabs. Question, Scoring, Agent and Validation. */
+/** The workbench's task tabs. Question, Scoring, Agent and Reference conversation. */
 export type ConfigTab = "question" | "assessment" | "agent" | "validation";
 
 export interface ConfigTabDefinition {
@@ -23,12 +23,23 @@ export interface ConfigTabDefinition {
 }
 
 /**
+ * The fourth tab's words for a Conversation (#183): the tab stores the reference
+ * turns Validation replays, so it reads **Reference conversation** with that one
+ * line of description. One source for the tab label and the section title.
+ */
+export const REFERENCE_CONVERSATION_LABEL = "Reference conversation";
+export const REFERENCE_CONVERSATION_DESCRIPTION = "Validation replays this conversation";
+
+/**
  * The tabs a Question Type offers, in reading order (#181).
  *
- * A pure, type-dependent helper: the page-level shell owns the active tab, the
- * workbench renders this list, and the replay-log edit links (#183) resolve the
- * tab a section lives on through the same function. Multiple Choice has no Agent
- * or Validation tab, so it keeps Question and Scoring only.
+ * A pure, type-dependent helper: the page-level shell owns the active tab and the
+ * workbench renders this list. Multiple Choice has no Agent or Validation tab, so
+ * it keeps Question and Scoring only. A Conversation's fourth tab is **Reference
+ * conversation** (#183) because that is what it stores, and the right-hand rail
+ * keeps the name **Validation**. An Open-Ended Prompt's fourth tab keeps
+ * **Validation**: it stores Test cases and Reference Answers, not a conversation,
+ * so the Conversation wording would be untrue there.
  */
 export function configTabsFor(type: QuestionType): ConfigTabDefinition[] {
   const tabs: ConfigTabDefinition[] = [
@@ -40,13 +51,48 @@ export function configTabsFor(type: QuestionType): ConfigTabDefinition[] {
   return [
     ...tabs,
     { id: "agent", label: "Agent" },
-    { id: "validation", label: "Validation" },
+    { id: "validation", label: type === "conversation" ? REFERENCE_CONVERSATION_LABEL : "Validation" },
   ];
 }
 
 /** The tab a Question Type opens on: Scoring for Multiple Choice, else Question. */
 export function initialConfigTab(type: QuestionType): ConfigTab {
   return type === "multiple_choice" ? "assessment" : "question";
+}
+
+/** One edit link in the Validation replay log (#183). */
+export interface ReplayLogEditTarget {
+  label: string;
+  tab: ConfigTab;
+  /** The id of the workbench section the link scrolls into view. */
+  sectionId: string;
+}
+
+/**
+ * The edit links the Validation replay log offers (#183).
+ *
+ * Pure so the dialog does not hardcode section ids: each link closes the log,
+ * switches the workbench to the tab that owns the section and scrolls it into
+ * view. A Conversation stores reference turns, so its third link says **Edit
+ * reference turns** and targets the Reference conversation plate; an Open-Ended
+ * Prompt stores Test cases with Reference Answers, so its links name those and
+ * target the Test cases plate instead. A Multiple Choice Question has no
+ * Validation, so it never opens a replay log and gets no links.
+ */
+export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] {
+  if (type === "multiple_choice") return [];
+  if (type === "open_ended") {
+    return [
+      { label: "Edit scoring rubric", tab: "assessment", sectionId: "rubric" },
+      { label: "Edit agent configuration", tab: "agent", sectionId: "agent" },
+      { label: "Edit test cases", tab: "validation", sectionId: "test-cases" },
+    ];
+  }
+  return [
+    { label: "Edit scoring rubric", tab: "assessment", sectionId: "rubric" },
+    { label: "Edit system prompt", tab: "agent", sectionId: "agent" },
+    { label: "Edit reference turns", tab: "validation", sectionId: "reference-conversation" },
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -118,18 +164,22 @@ export function limitsSavePayload(
 }
 
 /**
- * **Reset to defaults** for the Limits section (#144): the numbers the section
- * authors go back to `HARNESS_LIMIT_DEFAULTS` and any explicit Goal token usage is
- * dropped, so the goal resolves to the Session token limit again. The Engine-only
- * caps the section does not render (`maxSteps`, `maxFilesPerTurn`) keep their
- * stored values — a visible Reset must not silently rewrite a hidden number.
+ * **Reset to defaults** for the Agent tab's Limits section (#144, settled by #183).
+ *
+ * The numbers the section authors go back to `HARNESS_LIMIT_DEFAULTS`. Every key
+ * the section does not render keeps its stored value — the Engine-only caps
+ * (`maxSteps`, `maxFilesPerTurn`) and, since #183, the **Goal token usage**, which
+ * is authored on the Scoring tab's Token Efficiency group (#182). A visible Reset
+ * must not silently rewrite a hidden number: it neither drops a recorded goal nor
+ * invents one for a Question that has none.
  */
 export function limitsResetFormState(current: HarnessLimits): HarnessLimits {
-  const { maxSteps, maxFilesPerTurn } = current;
+  const { maxSteps, maxFilesPerTurn, goalSessionTokens } = current;
   return {
     ...HARNESS_LIMIT_DEFAULTS,
     maxSteps,
     maxFilesPerTurn,
+    ...(goalSessionTokens === undefined ? {} : { goalSessionTokens }),
   };
 }
 

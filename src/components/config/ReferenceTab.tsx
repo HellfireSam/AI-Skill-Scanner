@@ -1,16 +1,22 @@
 "use client";
 
 /**
- * The Validation tab: Test cases and Reference Answers (Open-Ended) or the
- * Reference Conversation (Conversation).
+ * The Reference conversation tab: Test cases and Reference Answers (Open-Ended)
+ * or the Reference conversation turns a Validation replay runs (Conversation).
  *
- * Structural only in #181 (the tab split): the surface is moved out of the one
- * large workbench component without restyling. #183 owns the rename to Reference
- * conversation and its refresh.
+ * Structural in #181 (the tab split) and refreshed in #183: the fourth tab is
+ * named **Reference conversation** with the one-line description `Validation
+ * replays this conversation`, its content starts on the same left edge as the
+ * other tabs (no extra inner indent), and Turn removal uses the cross icon while
+ * the ↑↓ reordering controls stay.
  */
 
-import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
 import { SectionHeading, Stamp } from "@/components/ui";
+import {
+  REFERENCE_CONVERSATION_DESCRIPTION,
+  REFERENCE_CONVERSATION_LABEL,
+} from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 
 interface Props {
@@ -45,7 +51,7 @@ export function ReferenceTab({ draft }: Props) {
               </div>
             </div>
           ) : (
-            <div className="space-y-3 p-4 sm:p-5">
+            <div className="plate-body space-y-3">
               {draft.testCases.map((testCase, index) => (
                 <details key={index} className="border border-rule bg-paper" open={index === 0}>
                   <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2">
@@ -131,16 +137,15 @@ export function ReferenceTab({ draft }: Props) {
       {type === "conversation" ? (
         <section className="plate scroll-mt-20" id="reference-conversation">
           <div className="plate-head">
-            <SectionHeading title="Reference Conversation" />
+            <SectionHeading
+              title={REFERENCE_CONVERSATION_LABEL}
+              subtitle={REFERENCE_CONVERSATION_DESCRIPTION}
+            />
             <button type="button" className="btn btn-secondary btn-sm" onClick={draft.addTurn}>
-              Add Turn
+              Add turn
             </button>
           </div>
-          <p className="px-4 pt-3 text-[12px] leading-relaxed text-muted sm:px-5">
-            Validation replays these Turn inputs and judges the replay&apos;s own final Agent reply plus the files it
-            generates — there is no separate Submission to author.
-          </p>
-          <div className="space-y-3 p-4 sm:p-5">
+          <div className="plate-body space-y-3">
             {draft.referenceTurns.map((turn, index) => (
               <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
                 <div>
@@ -184,8 +189,14 @@ export function ReferenceTab({ draft }: Props) {
                   >
                     <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => draft.removeTurn(index)}>
-                    Remove
+                  <button
+                    type="button"
+                    className="btn btn-quiet px-2 text-faint hover:text-signal"
+                    aria-label={`Remove Turn ${index + 1}`}
+                    title={`Remove Turn ${index + 1}`}
+                    onClick={() => draft.removeTurn(index)}
+                  >
+                    <CloseIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
                 </div>
               </div>

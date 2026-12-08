@@ -15,13 +15,14 @@ export const dynamic = "force-dynamic";
 /**
  * The per-Question config workbench (ADR-0027 Phase 3).
  *
- * Four tabs — Question, Scoring, Agent, Validation — under one action bar, with
- * the execution certificate fixed in the aside. The page is an operator surface:
- * the deployment flag is checked before the Admin role, so a customer-
- * Organization Admin can never inherit the instrument console.
+ * Four tabs — Question, Scoring, Agent and Reference conversation (#183) — under
+ * one action bar, with the execution certificate fixed in the aside. The page is
+ * an operator surface: the deployment flag is checked before the Admin role, so a
+ * customer-Organization Admin can never inherit the instrument console.
  *
  * The workbench client shell owns the active tab and renders the Validation rail
- * as its aside child, so the rail and the workbench share the tab state (#181).
+ * as its aside child, so the rail, the workbench and the replay log's edit links
+ * share the tab state (#181, #183).
  */
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
   if (!isOperatorConsoleEnabled()) notFound();

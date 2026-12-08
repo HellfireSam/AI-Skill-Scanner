@@ -35,15 +35,17 @@ function elapsedLabel(createdAt: string, nowMs: number): string {
 }
 
 /**
- * The Validation panel and its stored Result (ADR-0025, #118, #129).
+ * The Validation panel and its stored Result (ADR-0025, #118, #129, #183).
  *
  * Validation is an execution gate: it passes when the replay completes and every
  * Rubric Field returns a judgement. The surface uses plain names — the panel is
- * **Validation**, the settled record is the **Result**, and the action is always
+ * **Validation** (kept after #183 renamed the fourth tab to Reference
+ * conversation), the settled record is the **Result**, and the action is always
  * **Run validation**. The rail keeps the result summary compact (issued date,
- * Classification model, Reference score) and offers one **View replay log**
- * button; the full-width dialog shows the stored replay, the dimension roll-up,
- * the per-field judge evidence and the judge identity.
+ * **Assessor model**, Reference score) with the Result status left-aligned beside
+ * its label, and offers one **View replay log** button; the full-width dialog
+ * shows the stored replay, the dimension roll-up, the per-field judge evidence and
+ * the assessor identity, plus the three edit links back into the workbench (#183).
  */
 export function ValidatePanel({
   questionKey,
@@ -212,7 +214,9 @@ export function ValidatePanel({
 
       {validation ? (
         <div className="border-t border-rule">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          {/* #183: the Result status sits on the left edge beside its label, not
+              pushed to the right edge of the rail. */}
+          <div className="rail-result-head">
             <span className="text-[13px] font-bold text-ink">Result</span>
             <span className={statusMarkerClass(VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone)}>
               {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
@@ -224,7 +228,7 @@ export function ValidatePanel({
               <span className="kv-val">{new Date(validation.completedAt ?? validation.createdAt).toLocaleString()}</span>
             </div>
             <div className="kv-row">
-              <span className="kv-key">Classification model</span>
+              <span className="kv-key">Assessor model</span>
               <span className="kv-val text-[12px]">{validation.modelId ?? "—"}</span>
             </div>
             <div className="kv-row">
