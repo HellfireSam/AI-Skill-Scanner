@@ -3686,3 +3686,65 @@
     font-size: 13px;
   }
 }
+
+/* ------------------------------------------------- session report (#178) */
+@layer components {
+  /* The Score section: the hero total and the three-column dimension table.
+     The numeric headers are right-aligned here at the report table's own
+     specificity, so the shared table rule cannot leave them left-aligned. */
+  .report-score-hero {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .report-score-total {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .report-score-out {
+    font-size: 14px;
+    color: var(--faint);
+  }
+  .report-score-table-wrap {
+    margin-top: 22px;
+  }
+  /* The Weight and Weighted Score headers align with their right-aligned cells.
+     The shared table-header rule sets left alignment, so the report states the
+     numeric-header alignment itself; the cells keep the shared `.right` rule. */
+  .report-score-table thead th.right {
+    text-align: right;
+  }
+  .report-score-table .report-score-weight {
+    width: 110px;
+  }
+  .report-score-table .report-score-weighted {
+    width: 160px;
+  }
+  .report-score-detail {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .report-score-of {
+    color: var(--faint);
+  }
+  /* A blocked message keeps its Event-order position in the Transcript. */
+  .report-blocked {
+    background: var(--grey-50);
+  }
+
+  /* Agent replies in the report's Transcript render through the shared markdown
+     renderer at the table-row step, not the Examinee View's body size. */
+  .report-md {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .report-md > * + * {
+    margin-top: 10px;
+  }
+}

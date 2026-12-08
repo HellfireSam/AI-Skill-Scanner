@@ -19,7 +19,7 @@ import {
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
 import { scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
-import { explainField, explainScore } from "../src/lib/score-explanation";
+import { explainField, explainReportScore, explainScore } from "../src/lib/score-explanation";
 import {
   DEFAULT_WEIGHTS,
   type Dimension,
@@ -48,6 +48,14 @@ function close(actual: number | null, expected: number, tolerance = 0.05): boole
 
 function equalWeights(actual: unknown, expected: unknown, message: string): void {
   assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
 }
 
 function field(overrides: Partial<RubricField>): RubricField {
@@ -388,6 +396,114 @@ assert(
 assert(
   close(renormalised.earned + renormalised.available, 100),
   "earned plus available still account for the whole scale after renormalisation",
+);
+
+console.log("explainReportScore builds the report's three-column table (#178)");
+// The stored dimension scores and weights are the only source: 31.3 of 45 is
+// 14.1 points, 10 of 45 is 4.5, 100 of 10 is 10, and the three reproduce the
+// stored 28.6 total.
+function reportFields(count: number, dimension: "output" | "prompt"): FieldResult[] {
+  return Array.from({ length: count }, (_entry, index) =>
+    fieldResult({ key: `${dimension}_${index}`, dimension, weight: 1, value: 1, score: 100 }),
+  );
+}
+const reportResult = evaluationResult({
+  type: "conversation",
+  tokens: { input: 200, output: 160, total: 360 },
+  dimensions: [
+    { ...dimensionEntry("output", 45, 31.3, "8 fields"), label: "Deliverable" },
+    { ...dimensionEntry("prompt", 45, 10, "10 fields"), label: "Conversation" },
+    dimensionEntry("token_efficiency", 10, 100, "360 of 20,000 goal tokens (2% used)"),
+  ],
+  fieldResults: reportFields(8, "output"),
+  promptFieldResults: reportFields(10, "prompt"),
+  weightedTotal: 28.6,
+});
+const reportScore = explainReportScore(reportResult, { tokenGoal: 20_000 });
+assert(reportScore.rows.length === 3, "the table has one row per applicable scored dimension");
+equal(
+  reportScore.rows.map((row) => row.label),
+  ["Deliverable", "Conversation", "Token Efficiency"],
+  "each row carries the stored dimension label",
+);
+equal(
+  reportScore.rows.map((row) => row.detail),
+  ["8 fields", "10 fields", "360 of 20,000 goal tokens"],
+  "the dimension cell's faint sub-line is the field count or the goal-token basis",
+);
+equal(
+  reportScore.rows.map((row) => row.weightLabel),
+  ["45%", "45%", "10%"],
+  "the Weight column prints the dimension's applied weight share",
+);
+equal(
+  reportScore.rows.map((row) => row.weightedLabel),
+  ["14.1", "4.5", "10"],
+  "the Weighted Score column prints the contribution (31.3/45 = 14.1 etc.)",
+);
+equal(
+  reportScore.rows.map((row) => row.weightedOutOfLabel),
+  ["45", "45", "10"],
+  "the Weighted Score column shows the contribution out of the dimension weight",
+);
+assert(reportScore.totalLabel === "28.6", "the hero is the stored weighted total");
+assert(reportScore.totalWeightLabel === "100%", "the totals row carries the whole applied weight");
+assert(reportScore.totalOutOfLabel === "100", "the totals row shows the total out of 100");
+assert(
+  close(reportScore.rows.reduce((sum, row) => sum + row.points, 0), 28.6),
+  "the unrounded weighted contributions reproduce the stored total",
+);
+const noGoalReport = explainReportScore(reportResult);
+equal(
+  noGoalReport.rows[2]?.detail,
+  "360 of 20,000 goal tokens (2% used)",
+  "without a pinned goal the Token Efficiency sub-line keeps the stored basis",
+);
+
+const excludedReport = explainReportScore(evaluationResult({
+  weightedTotal: 80,
+  dimensions: [
+    dimensionEntry("output", 50, 80, "4 fields"),
+    dimensionEntry("prompt", 35, 80, "3 fields"),
+    dimensionEntry("token_efficiency", 15, null, "No token usage reported."),
+  ],
+  fieldResults: reportFields(4, "output"),
+  promptFieldResults: reportFields(3, "prompt"),
+  tokens: null,
+}));
+assert(excludedReport.rows.length === 2, "an unscored dimension stays out of the contribution table");
+equal(
+  excludedReport.rows.map((row) => row.weightLabel),
+  ["58.8%", "41.2%"],
+  "the remaining dimensions' shares are renormalised so the table still totals 100%",
+);
+assert(excludedReport.totalWeightLabel === "100%", "the renormalised table still totals 100%");
+
+// A not-elicited (or unjudged) field never produced the dimension score, so the
+// sub-line counts only the fields the aggregate used.
+const partlyScored = explainReportScore(evaluationResult({
+  dimensions: [dimensionEntry("output", 100, 50, "1 field")],
+  fieldResults: [
+    fieldResult({ key: "scored", score: 50 }),
+    fieldResult({ key: "not-elicited", elicited: false, score: null }),
+  ],
+}));
+equal(
+  partlyScored.rows[0]?.detail,
+  "1 field",
+  "the field count covers only the fields that produced the dimension score",
+);
+
+const mcTable = explainReportScore(evaluationResult({
+  type: "multiple_choice",
+  weightedTotal: 100,
+  dimensions: [dimensionEntry("output", 100, 100, "Selected the correct option.")],
+  tokens: null,
+}));
+equal(
+  mcTable.rows.map((row) => row.detail),
+  ["Selected the correct option."],
+  "a fieldless Multiple Choice dimension falls back to its stored basis",
 );
 
 console.log("legacy five-dimension results");

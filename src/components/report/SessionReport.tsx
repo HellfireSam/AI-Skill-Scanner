@@ -15,20 +15,24 @@
  * signing code.
  *
  * Readers arrive with a question ("why this score?", "what did I write?", "which
- * guardrails fired?"), so the record opens as an Overview and the other sections
- * are one click away rather than a long scroll below it.
+ * guardrails fired?"), so the record is sectioned rather than one long scroll:
+ * **Scoring · Transcript · Deliverable · Interrupted attempts · Session details**,
+ * with only the sections that apply rendered. Scoring opens by default on a
+ * scored record (a record with no score opens on its first available section);
+ * the Overview, its measurement certificate, dimension strip and conversation
+ * facts strip are retired (#178).
  */
 
 import {
   AgentOutputPanel,
   AnswerKey,
-  DimensionScores,
-  MeasurementCertificate,
   ResultWarnings,
 } from "@/components/EvaluationResultView";
-import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
+import { FieldEvidenceForDimension } from "@/components/scoring/ScoreExplanation";
+import { ReportScoreSection } from "@/components/report/ReportScoreSection";
 import { ReportSections, type ReportSectionDefinition } from "@/components/report/ReportSections";
-import { MeasureCell, MeasureStrip, SectionHeading, Stamp } from "@/components/ui";
+import { SectionHeading, Stamp } from "@/components/ui";
+import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import type { SessionReport as SessionReportModel } from "@/lib/engine/session-report";
 import type {
   ConversationTurnEvidence,
@@ -37,25 +41,24 @@ import type {
 } from "@/lib/engine/types";
 import { reportTranscriptEntries } from "@/lib/report-transcript";
 import { formatBytes, formatScore, formatUtcTimestamp } from "@/lib/format";
-import {
-  guardrailRuleLabel,
-  refusedAttemptNotice,
-  screeningCategoryLabel,
-} from "@/lib/guardrail-notices";
+import { blockedMessageNotice, guardrailRuleLabel, screeningCategoryLabel } from "@/lib/guardrail-notices";
 import {
   ARTIFACT_KIND_COPY,
   ARTIFACT_SCAN_STATUS_COPY,
-  ATTEMPT_STATUS_COPY,
   GUARDRAIL_OUTCOME_COPY,
 } from "@/lib/vocabulary";
 import { displayWeightedTotal, formatDuration } from "@/lib/scoring";
-import { QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
+import { ATTEMPT_AGGREGATION_LABELS, QUESTION_TYPE_LABELS, type EvaluationResult } from "@/lib/types";
 
 /**
  * The Session's operational facts: who took it, what it asked, when it ran, the
  * model that answered and the Attempt behind it. It is its own section because an
  * audit read is deliberately a different task from reading the result: the
  * Session details stay one click away and never push the record down the page.
+ *
+ * The Question key, the delivered image-materials row and the closing evidence
+ * sentence are retired (#178), and the rows carry the role sizes rather than
+ * per-row overrides: values 14px, keys 13px.
  */
 function SessionDetailsSection({ report }: { report: SessionReportModel }) {
   const attempt = report.attempt;
@@ -69,16 +72,15 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
         <dl className="kv">
           <div className="kv-row">
             <dt className="kv-key">Question</dt>
-            <dd className="kv-val">
-              {report.questionTitle}
-              <span className="mt-1 block text-[13px] text-faint">{report.questionKey}</span>
-            </dd>
+            <dd className="kv-val">{report.questionTitle}</dd>
           </div>
           <div className="kv-row">
-            <dt className="kv-key">Function / type</dt>
-            <dd className="kv-val">
-              {report.functionName} · {QUESTION_TYPE_LABELS[report.questionType]}
-            </dd>
+            <dt className="kv-key">Function</dt>
+            <dd className="kv-val">{report.functionName}</dd>
+          </div>
+          <div className="kv-row">
+            <dt className="kv-key">Question type</dt>
+            <dd className="kv-val">{QUESTION_TYPE_LABELS[report.questionType]}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Examinee</dt>
@@ -94,74 +96,19 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
             <dt className="kv-key">Finished</dt>
             <dd className="kv-val num">{formatUtcTimestamp(report.endedAt, { seconds: true })}</dd>
           </div>
-          {report.deliveredImages.length > 0 ? (
-            <div className="kv-row">
-              <dt className="kv-key">Image Materials delivered</dt>
-              <dd className="kv-val">
-                <ul className="space-y-1.5">
-                  {report.deliveredImages.map((image) => (
-                    <li
-                      key={`${image.materialItemId}:${image.questionAssetId}`}
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      {image.downloadUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={image.downloadUrl}
-                          alt={image.filename}
-                          className="h-12 w-12 border border-rule object-cover"
-                        />
-                      ) : null}
-                      <span className="text-[13px] text-ink">{image.filename}</span>
-                      <span className="text-[10.5px] text-faint">
-                        {image.mimeType} · {formatBytes(image.sizeBytes)}
-                      </span>
-                      {image.downloadUrl ? (
-                        <a
-                          className="text-[13px] text-measure underline decoration-measure/40 underline-offset-[3px] hover:decoration-measure"
-                          href={image.downloadUrl}
-                        >
-                          Download
-                        </a>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1 text-[13px] leading-snug text-muted">
-                  Delivered natively as image parts on every model call, from the immutable pinned Assets.
-                </p>
-              </dd>
-            </div>
-          ) : null}
           <div className="kv-row">
             <dt className="kv-key">Provider model</dt>
-            <dd className="kv-val text-[12px]">{report.modelId ?? "— (no model call)"}</dd>
+            <dd className="kv-val">{report.modelId ?? "— (no model call)"}</dd>
           </div>
           {report.tokenGoal !== null ? (
             <div className="kv-row">
               <dt className="kv-key">Goal token usage</dt>
-              <dd className="kv-val">
-                <span className="num text-[12px]">{report.tokenGoal.toLocaleString()}</span>
-                <span className="ml-2 text-[12.5px] text-faint">
-                  Token Efficiency target, pinned at Session start
-                </span>
-              </dd>
+              <dd className="kv-val num">{report.tokenGoal.toLocaleString()}</dd>
             </div>
           ) : null}
           <div className="kv-row">
-            <dt className="kv-key">Attempt</dt>
-            <dd className="kv-val">
-              {attempt ? (
-                <span className="text-[12px]">
-                  {ATTEMPT_STATUS_COPY[attempt.status].label}
-                  {scoredTotal !== null ? ` · ${formatScore(scoredTotal)} / 100` : ""}
-                </span>
-              ) : report.preview ? (
-                "None — Preview Sessions never become Attempts"
-              ) : (
-                "—"
-              )}
-            </dd>
+            <dt className="kv-key">Score</dt>
+            <dd className="kv-val num">{scoredTotal !== null ? `${formatScore(scoredTotal)}/100` : "—"}</dd>
           </div>
           {attempt ? (
             <div className="kv-row">
@@ -170,18 +117,11 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
                 {attempt.unlimitedAttempts
                   ? "Unlimited attempts"
                   : `${attempt.maxAttempts} attempt${attempt.maxAttempts === 1 ? "" : "s"}`}{" "}
-                · {attempt.attemptAggregation}
+                · {ATTEMPT_AGGREGATION_LABELS[attempt.attemptAggregation]}
               </dd>
             </div>
           ) : null}
         </dl>
-      </div>
-      <div className="plate-foot">
-        <p className="max-w-[64ch] text-[12px] leading-relaxed text-muted">
-          {report.preview
-            ? "This Preview Session is stored as evidence and is deliberately absent from Attempts and analytics."
-            : "This record is the evidence behind the Attempt: the frozen transcript or scoring result, its limits and the model that produced it."}
-        </p>
       </div>
     </section>
   );
@@ -265,25 +205,29 @@ export function InlineGuardrailNotice({ verdict }: { verdict: RecordedGuardrailV
 }
 
 /**
- * A refused Turn input (#112), read inline in the Transcript (#141): the examinee's
- * input verbatim, flagged as not counted, with the one grouped violation notice
- * that names why it was refused. It has no Turn number and changed no score.
+ * A blocked message, read inline in the Transcript where it was recorded (#141,
+ * #178): the examinee's input verbatim under `Examinee · Blocked message`, with
+ * the one notice that names the recorded guardrails by their configuration names
+ * (Prompt injection, Relevance check) and why they refused it. It takes no Turn
+ * number and states no Attempt bookkeeping.
  */
 export function RefusedPromptInline({ attempt }: { attempt: RefusedAttemptState }) {
-  const notice = refusedAttemptNotice(attempt);
-  const toneClass = notice.tone === "error" ? "note-danger" : notice.tone === "warn" ? "note-warn" : "";
+  const notice = blockedMessageNotice(attempt);
   return (
-    <div className="border-b border-rule px-4 py-3 last:border-b-0">
+    <div className="report-blocked border-b border-rule px-4 py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span className="text-[13px] text-measure">Examinee</span>
-        <Stamp tone="pending">Not counted toward the Attempt</Stamp>
+        <span className="text-field-label font-bold text-signal">Examinee · Blocked message</span>
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+      <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
         {attempt.input.trim() === "" ? "(no text)" : attempt.input}
       </p>
-      <div className={`note mt-2 ${toneClass}`}>
+      <div className="note note-danger mt-2">
         <span className="note-title">{notice.title}</span>
-        <p className="text-[12.5px] leading-relaxed text-graphite">{notice.text}</p>
+        {notice.lines.map((line) => (
+          <p key={line.label} className="text-helper leading-relaxed text-graphite">
+            <strong>{line.label}:</strong> {line.text}
+          </p>
+        ))}
       </div>
     </div>
   );
@@ -328,88 +272,6 @@ export function InterruptedAttemptsSection({ attempts }: { attempts: SessionRepo
   );
 }
 
-/**
- * The headline of a scored Conversation: the certificate, the dimension readout
- * and the session's measured facts. The field-by-field judgement is the Scoring
- * section; this is the answer at a glance.
- */
-function ScoredOverview({ report }: { report: SessionReportModel }) {
-  const result = report.result as EvaluationResult;
-  return (
-    <div className="space-y-6">
-      <MeasurementCertificate result={result} />
-      <DimensionScores dimensions={result.dimensions} />
-      <ConversationFactsStrip report={report} />
-    </div>
-  );
-}
-
-/** The Session counts a Conversation reader checks first. */
-function ConversationFactsStrip({ report }: { report: SessionReportModel }) {
-  const conversation = report.conversation;
-  return (
-    <MeasureStrip>
-      <MeasureCell
-        label="Active Turns"
-        value={conversation?.activePathTurnIds.length ?? 0}
-        hint="the path that was assessed"
-      />
-      <MeasureCell
-        label="Displaced Turns"
-        value={conversation?.displacedTurnIds.length ?? 0}
-        hint="retained in the Event log, outside the active path"
-      />
-      <MeasureCell
-        label="Session tokens"
-        value={
-          report.tokenLimit === null
-            ? (conversation?.tokens.total ?? 0).toLocaleString()
-            : `${(conversation?.tokens.total ?? 0).toLocaleString()} of ${report.tokenLimit.toLocaleString()}`
-        }
-      />
-      <MeasureCell
-        label="Refused attempts"
-        value={report.refusedAttempts.length}
-        hint="retained as evidence, never Turns"
-      />
-      <MeasureCell
-        label="Interrupted attempts"
-        value={report.interruptedAttempts.length}
-        hint="stopped by the examinee, never Turns"
-      />
-    </MeasureStrip>
-  );
-}
-
-/** What the record says when no Assessment exists: never a fabricated score. */
-function UnassessedNote({ report }: { report: SessionReportModel }) {
-  if (report.judgeStatus === "pending") {
-    return (
-      <div className="note">
-        <span className="note-title">{ATTEMPT_STATUS_COPY.scoring.label}</span>
-        The judge is scoring this Session. The result appears here when it lands; no score is shown while it runs.
-      </div>
-    );
-  }
-  if (report.judgeStatus === "failed") {
-    return (
-      <div className="note note-danger">
-        <span className="note-title">{ATTEMPT_STATUS_COPY.failed.label}</span>
-        The judge did not produce a result{report.judgeError ? `: ${report.judgeError}` : "."} No score is
-        invented; the transcript, the confirmed final response and the guardrails remain the stored evidence.
-      </div>
-    );
-  }
-  return (
-    <div className="note">
-      <span className="note-title">{ATTEMPT_STATUS_COPY.unscored.label}</span>
-      {report.questionType === "conversation"
-        ? "This Conversation has no Assessment: its Question had no rubric fields under the pinned instrument. The transcript, the confirmed final response and the guardrail verdicts remain its evidence."
-        : "This Session has no stored EvaluationResult. The Event log retains the Session record."}
-    </div>
-  );
-}
-
 /** One recorded Turn: the examinee's input, the Agent's reply and the measures. */
 function TurnRecord({
   report,
@@ -427,12 +289,10 @@ function TurnRecord({
   return (
     <div className="border-b border-rule px-4 py-3 last:border-b-0">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] text-measure">Examinee</span>
-        <span className="text-[13px] text-faint">
-          Turn {turnNumber} · #{turn.turnId}
-        </span>
+        <span className="text-field-label font-bold text-measure">Examinee · Turn {turnNumber}</span>
+        <span className="text-micro text-faint">#{turn.turnId}</span>
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
+      <p className="mt-1 whitespace-pre-wrap text-table-row leading-relaxed text-ink">
         {turn.examineeInput ?? "—"}
       </p>
       {turn.inputs.length > 0 ? (
@@ -475,16 +335,16 @@ function TurnRecord({
       ) : null}
       <div className="mt-2 border-t border-rule pt-2">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[13px] text-graphite">Agent</span>
-          <span className="text-[13px] tabular-nums text-faint">
+          <span className="text-field-label font-bold text-muted">Agent</span>
+          <span className="text-micro tabular-nums text-faint">
             {turn.tokens ? `${turn.tokens.total.toLocaleString()} tok` : "— tok"}
             {turn.latencyMs !== null ? ` · ${formatDuration(turn.latencyMs)}` : ""}
             {turn.modelId ? ` · ${turn.modelId}` : ""}
           </span>
         </div>
-        <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-graphite">
-          {turn.agentOutput ?? "No reply recorded."}
-        </p>
+        <div className="mt-1 text-graphite">
+          <ChatMarkdown className="report-md">{turn.agentOutput ?? "No reply recorded."}</ChatMarkdown>
+        </div>
         {turn.artifactIds.length > 0 ? (
           <div className="mt-2 border-t border-rule pt-2">
             <span className="text-[13px] text-faint">Turn Artifacts</span>
@@ -537,10 +397,7 @@ function ActivePathSection({
   return (
     <section className="plate-focus" aria-label="Conversation transcript">
       <div className="plate-head">
-        <SectionHeading
-          title="Active path"
-          subtitle="Each Turn is a record: the examinee's input, the Agent Under Test reply, and the measured tokens and latency. A guardrail warning, a block or a refused prompt sits where it was recorded."
-        />
+        <SectionHeading title="Active path" />
         <Stamp tone="neutral">{conversation.activePathTurnIds.length} Turn records</Stamp>
       </div>
       <div>
@@ -645,7 +502,7 @@ function SubmissionSection({
 function NonConversationScoring({ result, tokenGoal }: { result: EvaluationResult; tokenGoal: number | null }) {
   return (
     <div className="space-y-6">
-      <ScoreSummary result={result} tokenGoal={tokenGoal} omitJudgeFooter />
+      <ReportScoreSection result={result} tokenGoal={tokenGoal} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
       <FieldEvidenceForDimension
         result={result}
@@ -686,26 +543,9 @@ export function SessionReport({
   const result = report.result;
   const sections: ReportSectionDefinition[] = [];
 
-  sections.push({
-    id: "overview",
-    label: "Overview",
-    content: result ? (
-      conversation ? (
-        <ScoredOverview report={report} />
-      ) : (
-        <div className="space-y-6">
-          <MeasurementCertificate result={result} />
-          <DimensionScores dimensions={result.dimensions} />
-        </div>
-      )
-    ) : (
-      <div className="space-y-6">
-        <UnassessedNote report={report} />
-        {conversation ? <ConversationFactsStrip report={report} /> : null}
-      </div>
-    ),
-  });
-
+  // The default is the first rendered section: Scoring on a scored record, and a
+  // record with no score opens on its first available section (transcript for a
+  // Conversation). Overview is retired (#178).
   if (conversation) {
     if (result) {
       sections.push({
@@ -713,7 +553,7 @@ export function SessionReport({
         label: "Scoring",
         content: (
           <div className="space-y-6">
-            <ScoreSummary result={result} tokenGoal={report.tokenGoal} omitJudgeFooter />
+            <ReportScoreSection result={result} tokenGoal={report.tokenGoal} />
             <FieldEvidenceForDimension
               result={result}
               dimension="output"

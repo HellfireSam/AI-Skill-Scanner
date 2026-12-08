@@ -258,3 +258,115 @@ export function explainScore(
     available,
   };
 }
+
+/**
+ * The Session report's score table (ticket #178).
+ *
+ * The report explains a score as a measured result rather than a lecture: a hero
+ * total out of 100 and one three-column row per dimension — Dimension, Weight,
+ * Weighted Score. The report needs a narrower presentation than the examinee's
+ * result view (which keeps the fuller `ScoreSummary`), so the split lives here:
+ * both audiences read the same stored scores and weights, and neither can invent
+ * a figure the frozen result did not record.
+ */
+export interface ReportScoreRow {
+  dimension: Dimension;
+  label: string;
+  /** The faint sub-line under the label: "8 fields" / "360 of 20,000 goal tokens". */
+  detail: string | null;
+  /** The applied weight share as printed, e.g. "45%". */
+  weightLabel: string;
+  /** The weighted contribution as printed, e.g. "14.1". */
+  weightedLabel: string;
+  /** The dimension weight the contribution is out of, e.g. "45". */
+  weightedOutOfLabel: string;
+  /** The applied weight share, unrounded, for exact totals. */
+  share: number;
+  /** The weighted contribution, unrounded, for exact totals. */
+  points: number;
+}
+
+export interface ReportScorePresentation {
+  totalLabel: string;
+  /** The totals row's Weight cell: "100%". */
+  totalWeightLabel: string;
+  /** The totals row's Weighted Score denominator: "100". */
+  totalOutOfLabel: string;
+  rows: ReportScoreRow[];
+}
+
+/**
+ * How many recorded fields the task did not occasion. A not-elicited field is
+ * excluded from its dimension, never scored as zero; every score surface states
+ * the same count.
+ */
+export function countNotElicited(result: EvaluationResult): number {
+  return [...result.fieldResults, ...result.promptFieldResults].filter((field) => field.elicited === false).length;
+}
+
+function fieldCountDetail(count: number): string {
+  return `${count.toLocaleString()} field${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * The dimension cell's faint sub-line. A judged dimension prints its field count;
+ * Token Efficiency prints the measured tokens against the goal it was scored with
+ * (ADR-0044). When neither is known the stored basis is the honest fallback — a
+ * fieldless Multiple Choice dimension, for example, names its answer-key rule.
+ */
+function reportDetail(
+  result: EvaluationResult,
+  explanation: DimensionExplanation,
+  options: ScoreExplanationOptions,
+): string | null {
+  // Count only the fields that produced the dimension score: a field the task did
+  // not occasion (or the judge did not score) is excluded from the aggregate, so
+  // the sub-line must not claim it contributed.
+  if (explanation.dimension === "output") {
+    const scored = result.fieldResults.filter((field) => field.score !== null).length;
+    if (scored > 0) return fieldCountDetail(scored);
+  }
+  if (explanation.dimension === "prompt") {
+    const scored = result.promptFieldResults.filter((field) => field.score !== null).length;
+    if (scored > 0) return fieldCountDetail(scored);
+  }
+  if (explanation.dimension === "token_efficiency") {
+    const goal = resolvedGoalText(options.tokenGoal);
+    const used = result.tokens?.total;
+    if (goal !== null && typeof used === "number" && Number.isFinite(used)) {
+      return `${used.toLocaleString()} of ${goal} goal tokens`;
+    }
+  }
+  const basis = explanation.basis.trim();
+  return basis === "" ? null : basis;
+}
+
+/**
+ * The report presentation of a stored score: the hero total, its three-column
+ * dimension table and totals row. Every figure comes from the same stored
+ * dimension scores and weights the total was computed from, so the weighted
+ * contributions always add back to the printed total.
+ */
+export function explainReportScore(
+  result: EvaluationResult,
+  options: ScoreExplanationOptions = {},
+): ReportScorePresentation {
+  const explanation = explainScore(result, options);
+  const rows: ReportScoreRow[] = explanation.dimensions.map((dimension) => ({
+    dimension: dimension.dimension,
+    label: dimension.label,
+    detail: reportDetail(result, dimension, options),
+    weightLabel: `${formatScore(dimension.weightShare)}%`,
+    weightedLabel: formatScore(dimension.pointsEarned),
+    weightedOutOfLabel: formatScore(dimension.weightShare),
+    share: dimension.weightShare,
+    points: dimension.pointsEarned,
+  }));
+  const totalShare = round(rows.reduce((sum, row) => sum + row.share, 0));
+  return {
+    totalLabel: explanation.totalLabel,
+    totalWeightLabel: `${formatScore(totalShare)}%`,
+    totalOutOfLabel: formatScore(totalShare),
+    rows,
+  };
+}
