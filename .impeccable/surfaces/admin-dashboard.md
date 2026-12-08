@@ -11,7 +11,7 @@ related_targets: ["admin/questions","admin/questions/[key]/config","admin/questi
 
 Whole Admin View (dashboard, Question log, People, config workbench, new question, examinee preview, read-only Configuration Register, read-only Platform Record, Usage & cost) plus the Employee View and the Examinee View. **Operate mode:** the visitor completes a task; familiarity and scanability outrank expression. The operating scene is a screen-shared demo to client executives, so the surface must read credibly from a metre away and hold up under scrutiny.
 
-This brief replaces the Evidence Plate direction (version 2). The visual world is replaced; product truth, content, routes, behaviour and governance facts are preserved. `DESIGN.md` still describes the retired world and is rewritten from the built result at finish.
+This brief replaces the Evidence Plate direction (version 2). The visual world is replaced; product truth, content, routes, behaviour and governance facts are preserved. `DESIGN.md` describes the built world.
 
 ## Audience, job, action
 
@@ -22,7 +22,7 @@ This brief replaces the Evidence Plate direction (version 2). The visual world i
 
 ## Content, proof, constraints
 
-- Real seeded data: 62 scored Attempts (including four instrumented Conversation Attempts), 4 Functions, proficiency bands, five Scoring Dimensions, execution certificates, Test Cases and Reference Answers.
+- Real seeded data: 62 scored Attempts (including four instrumented Conversation Attempts), 4 Functions, five Scoring Dimensions, execution certificates, Test Cases and Reference Answers.
 - Governance proof preserved: **Ready** requires a settled execution certificate for the current configuration; a low Reference Answer score is a displayed baseline with a drift flag, never a pass line; every instrument change is an immutable configuration version with an actor; Preview Runs are never Attempts; judging code and scoring constants are developer-owned.
 - Constraint: routes, behaviour, terminology and synthetic-data labelling are preserved. No invented claims. The PwC Hong Kong theme is emulated; no PwC logo, wordmark or trademark asset ships without licensing confirmation. No marketing hero patterns, no mega-menu, no gamification, no KPI-card grid, no shadows, no rounded data surfaces.
 
@@ -59,7 +59,7 @@ OWN-WORLD: White `#FFFFFF` ground with `#F5F7F8` bands; black/charcoal `#2D2D2D`
 
 STORY: The executive recognises a serious firm's tool and trusts the instrument in ten seconds; the Admin navigates by name, reads only marked state, and audits provenance from one Session-details disclosure; the Examinee opens a Question and finds a chat they already know how to use, with the timer, Turns, evidence and Submission always present and never interrupting.
 
-FIRST VIEWPORT: Utility strip carrying the synthetic-data disclosure and Organization; 72px white header with the chevron wordmark, `Dashboard · Question log · People`, Settings menu and account avatar; serif page title and lede with the orange "New question" primary action and secondary "Question log"; a 2px orange rule; a flat `#F5F7F8` summary band stating four measured facts with units and n; then the measured bar chart (60/80 cut-lines, n, function swatches) beside the readiness gate. The chat first viewport: session header with timer and Turn count, case-file rail, transcript opening with a system message and the first Turns, sticky composer.
+FIRST VIEWPORT: Utility strip carrying the synthetic-data disclosure and Organization; 72px white header with the chevron wordmark, `Dashboard · Question log · People`, Settings menu and account avatar; serif page title and lede with the orange "New question" primary action and secondary "Question log"; a 2px orange rule; then the Ledger dashboard: one Function table carrying the Average Weighted Total with a proportional bar, Attempts, Assessed and Questions ready, closed by an all-functions totals row and three plain attention lines. The chat first viewport: session header with timer and Turn count, case-file rail, transcript opening with a system message and the first Turns, sticky composer.
 
 FORM: Code-led Operate surface; pinned world, no roll. seed: none (pinned) — "please use the PwC HK's website style and their color scheme" and "you don't have to follow exactly the layouts, just recognise the general theme of the website"; chat layout pinned to Variant A ("use A") of the approved prototype at `.impeccable/mocks/ui-revamp/`.
 

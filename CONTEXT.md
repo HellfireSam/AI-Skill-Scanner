@@ -286,16 +286,12 @@ A single Scoring Dimension's normalised score for an Attempt, from 0 to 100.
 _Avoid_: raw score
 
 **Weighted Total**:
-An Attempt's overall score: the weighted average of its applicable Dimension Scores, from 0 to 100.
+An Attempt's overall score: the weighted average of its applicable Dimension Scores, from 0 to 100. Proficiency Bands are retired for now (ADR-0046): the total is reported as a number, never as a band.
 _Avoid_: final score, total score
 
 **Final Score**:
 The score a Question resolves to for an employee under its Attempt Policy, derived from that employee's Attempts. Dashboards aggregate Final Scores; each Attempt keeps its own stored Dimension Scores.
 _Avoid_: aggregate score, best score
-
-**Proficiency Band**:
-The label applied to a Weighted Total for dashboard display: Developing below 60, Proficient from 60 to 79, Advanced from 80.
-_Avoid_: grade, level
 
 **Repeat Count**:
 The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
@@ -314,7 +310,7 @@ The judged result of a Conversation Attempt under its Question's instrument (ADR
 _Avoid_: grading, review, scoring tab
 
 **Not assessed**:
-The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never banded, and its DB status stays `unscored` (the API contract does not change). Not-assessed Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Scoring** while the v3 judge runs, and as a failed result (never a zero) if judging fails.
+The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). Not-assessed Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Scoring** while the v3 judge runs, and as a failed result (never a zero) if judging fails.
 _Avoid_: awaiting assessment, pending score, ungraded, incomplete
 
 **Not elicited**:
@@ -382,5 +378,5 @@ The disclosure of a Session's operational facts: on the chat surface the provide
 _Avoid_: metadata panel, technical details
 
 **Employee View**:
-The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only Session reports. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score and band behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score or band.
+The employee experience: login; the **Ready** Questions for the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself; and the employee's own Attempts and their read-only Session reports. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument appears as **Not assessed**, never with a fabricated score.
 _Avoid_: candidate view

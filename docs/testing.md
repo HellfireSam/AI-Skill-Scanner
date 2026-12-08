@@ -35,7 +35,7 @@ These are pure-function tests. They do not catch a moved end-to-end behaviour; G
 The frozen pre-cutover scoring reference (`scripts/parity/legacy-scoring.ts`, built on `src/lib/scoring.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the Phase 2 cutover deleted the legacy surface, the engine must reproduce this snapshot byte-for-byte.
 
 - **Snapshots:** `data/parity/oracle.json` (Open-Ended end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
-- **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, Proficiency Band, field values and order, prompt-field values, tokens, agent duration and warnings.
+- **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, field values and order, prompt-field values, tokens, agent duration and warnings.
 - **Validation covered:** both committed Validation fixtures — pass/fail plus per-case fields, prompt fields, warnings, tokens and error.
 - **Warning cases covered:** 2 explicit cases built from a committed Attempt fixture — a missing output judgement (field scores null, warning recorded, output aggregate renormalises over the surviving fields) and pipeline warnings plus a missing prompt judgement (warning text and order frozen). The fixture responses themselves all return every judgement, so without these the oracle would never exercise non-empty warnings.
 - **Repeat Count covered:** 9 explicit cases in `data/parity/repeat-count-cases.json` that freeze the policy semantics: odd/even median, Python's round-half-to-even for both counts and mean duration, boolean majority (a tie resolves true), first-matching evidence, summed tokens, best-run output selection, field union across runs, single-run passthrough, and missing token/duration defaults.
@@ -302,17 +302,15 @@ npm run test:analytics
 
 A real-Postgres suite over the offline seed proving the pilot dashboard:
 
-- groups the 62 scored Attempts by Function with attempt counts, derived Final
-  Scores and Proficiency Bands, including the four instrumented Conversation
-  Attempts scored across all three bands;
+- groups the 62 scored Attempts by Function with attempt counts and derived Final
+  Scores, including the four instrumented Conversation Attempts;
 - counts the 8 pre-instrument seeded Conversation Attempts as **awaiting
-  assessment** (70 Attempts in total) and proves they never enter the band
-  histogram, Final Score bands, dimension averages or score distributions (no
-  backfill);
+  assessment** (70 Attempts in total) and proves they never enter the score
+  histogram, dimension averages or score distributions (no backfill);
 - derives Final Scores per employee/Question, including the null-score rows for
   Conversation-only groups;
 - reports per-Question attempt counts, scored/awaiting splits, derived Final
-  Score averages and band mixes, and recorded Agent Under Test token usage —
+  Score averages and score distributions, and recorded Agent Under Test token usage —
   including the not-ready Question with zero Attempts;
 - proves Preview Sessions are excluded from every analytic, including token
   usage, by finishing a real Preview Session between two builds and asserting

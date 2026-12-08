@@ -27,7 +27,7 @@
 8. [Asynchronous work: pg-boss, the worker, and the Python judge](#8-asynchronous-work)
 9. [Talking to the model: the provider adapter and Harness Profile](#9-talking-to-the-model)
 10. [The data layer: Postgres, Drizzle, repository](#10-the-data-layer)
-11. [Scoring, Attempt Policy and Proficiency Bands](#11-scoring-attempt-policy-and-proficiency-bands)
+11. [Scoring and Attempt Policy](#11-scoring-and-attempt-policy)
 12. [Readiness and Validation](#12-readiness-and-validation)
 13. [Files and Artifacts](#13-files-and-artifacts)
 14. [End-to-end walkthroughs](#14-end-to-end-walkthroughs)
@@ -192,7 +192,7 @@ Kubernetes, no Jest/Vitest. Each absence is a readability trade-off for a pilot.
 │   │   │   ├── employees/
 │   │   │   └── questions/[key]/{config,examinee}/
 │   │   └── api/                # JSON + SSE endpoints
-│   ├── components/             # UI: ui.tsx, charts.tsx, examinee/, config/
+│   ├── components/             # UI: ui.tsx, examinee/, config/, report/
 │   ├── lib/
 │   │   ├── engine/             # THE domain core (lifecycle, events, projections)
 │   │   │   ├── index.ts        # facade: startSession/submitTurn/finishSession/...
@@ -210,7 +210,7 @@ Kubernetes, no Jest/Vitest. Each absence is a readability trade-off for a pilot.
 │   │   ├── storage/            # object storage port + memory/S3 adapters
 │   │   ├── scanner/            # malware scanning port + adapters
 │   │   ├── repository.ts       # organization-scoped queries
-│   │   ├── scoring.ts          # three dimensions, weighted total, bands
+│   │   ├── scoring.ts          # three dimensions and the weighted total
 │   │   ├── readiness.ts        # derived "Ready" gate
 │   │   ├── validation.ts       # golden-answer replay
 │   │   └── ...                 # question-config, seed, analytics, logging, ...
@@ -442,7 +442,6 @@ APIs must start with `"use client"`. The split in this repo:
 |---|---|
 | all `page.tsx` / `layout.tsx` | `ConversationRunner`, `ExamineeRunner`, `SubmitConversationCard` |
 | `src/components/ui.tsx` | `ConfigEditor`, `NewQuestionForm`, `ValidatePanel`, `DangerZone` |
-| `src/components/charts.tsx` (SVG) | `EmployeeAccessManager`, `HarnessProfilePanel`, `GoldenScriptPanel` |
 | `src/components/EvaluationResultView.tsx` (shared) | `NavLinks` (`PrimaryNav`, `SettingsMenu`), `Menu`, `AccountMenu`, `AutoGrowTextarea` |
 
 A module without the directive that is imported by a client component simply joins the
@@ -529,8 +528,8 @@ too because it reads the session.
 
 | Group | Files | Role |
 |---|---|---|
-| Primitive UI | `src/components/ui.tsx` | `Stamp` (state word + marker; plain metadata), `StatusStamp`, `BandStamp`, `PageHeader` (serif title + orange rule), `MeasureStrip`, `SectionHeading`, `formatScore` |
-| Charts and data marks | `src/components/charts.tsx` | `DimensionMatrix` (dimension bars with 60/80 cut-lines) and `BandMiniBar` (proficiency mix, charcoal/orange/tangerine series) — no chart library; the dashboard draws its measured per-function bar chart in markup |
+| Primitive UI | `src/components/ui.tsx` | `Stamp` (state word + marker; plain metadata), `StatusStamp`, `PageHeader` (serif title + orange rule), `MeasureStrip`, `SectionHeading`, `formatScore` |
+| Charts and data marks | — | No chart library: the Ledger dashboard draws its proportional bars in plain markup, and the Session report draws its dimension and field bars in plain markup. |
 | App chrome | `AppTopbar.tsx`, `NavLinks.tsx` (`PrimaryNav`, `SettingsMenu`), `Menu.tsx`, `AccountMenu.tsx`, `icons.tsx`, `auth-actions.ts` | utility strip + wordmark header, three-link primary nav, operator Settings menu, account menu, one authored 24px icon set |
 | Layout/nav | `AutoGrowTextarea.tsx` | auto-growing textarea |
 | Examinee | `examinee/ExamineeRunner.tsx`, `ConversationRunner.tsx`, `SubmitConversationCard.tsx` | the real test-taking surface (also used for preview) |
@@ -1346,7 +1345,7 @@ change invalidates Ready (see §12).
 
 ---
 
-## 11. Scoring, Attempt Policy and Proficiency Bands
+## 11. Scoring and Attempt Policy
 
 ### 11.1 The three Scoring Dimensions
 
@@ -1388,7 +1387,7 @@ export function weightedTotalFrom(dimensions: DimensionScore[]): number | null {
 }
 ```
 
-Bands (`:175-181`): **Developing < 60**, **Proficient 60–79**, **Advanced ≥ 80**.
+The Weighted Total is the 0–100 measure. Proficiency Bands are retired for now (ADR-0046).
 
 Configuration is validated: only applicable dimensions count, and they must sum to 100
 (`validateWeights`, `:196-213`). The UI shows the default weights (Open-Ended 50/35/15; MC 100 Output; Conversation 45/45/10) from `src/lib/types.ts`.

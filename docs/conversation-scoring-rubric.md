@@ -20,7 +20,7 @@ A Conversation Attempt is assessed as **the declared deliverable plus the examin
 | `prompt` — **Conversation** | the examinee's Turn inputs against process fields | Active-Path Turn inputs | 45 | judged |
 | `token_efficiency` — **Token Efficiency** | session token use against the Session token limit | engine measurement | 10 | computed |
 
-Dimension weights sum to 100, are stored per Question and are admin-editable; the values above are the seed defaults. Within a dimension the default field weight is 1; a dimension score is the weight-renormalised mean of its judged fields, and the Weighted Total is the weight-renormalised mean of applicable dimensions (the product's existing arithmetic). Proficiency Bands are the product's existing **Developing < 60 / Proficient 60–79 / Advanced ≥ 80** — these bands are the platform's own scale, **not** a framework's levels, and are tuned only by a product decision.
+Dimension weights sum to 100, are stored per Question and are admin-editable; the values above are the seed defaults. Within a dimension the default field weight is 1; a dimension score is the weight-renormalised mean of its judged fields, and the Weighted Total is the weight-renormalised mean of applicable dimensions (the product's existing arithmetic). The Weighted Total is the platform's own 0–100 scale; Proficiency Bands are retired for now (ADR-0046).
 
 ### Universal judge rules (verbatim)
 

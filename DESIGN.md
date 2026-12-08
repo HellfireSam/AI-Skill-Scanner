@@ -257,8 +257,7 @@ The **Examinee View is the exception**: a Conversation runs in focus mode with n
 **State is a word first, with a 9px square marker** (`status status-ready|pending|blocked|idle`, decided
 in one place by `statusMarkerClass()` in `src/lib/vocabulary.ts` and rendered through `Stamp`/
 `StatusStamp`). A marker is a square swatch, never a pill, badge or icon. `Stamp`'s `neutral` tone renders
-plain text; an idle *marker* is used explicitly only where the word is still state (a proficiency band,
-a not-assessed Attempt).
+plain text; an idle *marker* is used explicitly only where the word is still state (a not-assessed Attempt).
 
 A marker is allowed only for state that changes and drives a decision:
 
@@ -267,7 +266,7 @@ A marker is allowed only for state that changes and drives a decision:
 | green | Ready / passed / validated / active / executed |
 | orange | pending: in progress, resume only, awaiting assessment, preview-not-recorded, Archived, limit or budget warning, validation in flight |
 | red | blocked, failed, error, guardrail block |
-| grey/idle | neutral: abandoned, not assessed, proficiency band |
+| grey/idle | neutral: abandoned, not assessed |
 
 Everything else is **plain text**: question type, counts, programme versions, model ids, hashes, Material
 identifiers (`{{material_1}}`), text-format hints, "design claim", and a directory's normal login states.
@@ -303,7 +302,7 @@ Archived marker wherever it appears.
 - **Summary band**: one flat grey band of measured facts with units and n (`SummaryBand`/`SummaryCell`) —
   never a KPI-card grid and never four separate cards.
 - **Charts**: flat horizontal bars on a hairline grid, charcoal/orange/tangerine/faint-grey, labelled with
-  values and n; band cut-lines at 60 and 80 where a proficiency band is shown.
+  values and n. The scale runs 0–100 with no band cut-lines.
 - **Links/actions**: underlined on hover in ink; the orange-deep hover colour is one of orange's four jobs.
   A chevron-right marks a row action that navigates.
 - **Disclosures**: native `details`/`summary` with a chevron that rotates, no default triangle, one
@@ -344,10 +343,12 @@ Archived marker wherever it appears.
 `/admin/dashboard`, `/admin/questions`, `/admin/people`, `/admin/cost`, `/admin/configuration`,
 `/admin/platform`, and the per-Question config and Session register routes.
 
-- **Dashboard**: serif page title, lede and actions; an orange rule; one flat summary band whose values
-  carry units and n; a measured per-Function bar chart with 60/80 cut-lines **beside** the readiness gate;
-  then the flat record tables, the dimension profile and the three-dimension model (Output Scoring,
-  Prompt Scoring, Token Efficiency — ADR-0041). No KPI cards, no hero metric row.
+- **Dashboard**: the **Ledger** — serif page title and actions, an orange rule, then one Function table
+  carrying the Average Weighted Total with a proportional bar, Attempts, Employees assessed and Questions
+  ready, closed by an all-functions totals row. Three plain lines below it state the Question that is not
+  ready to take, the Questions with no Attempts and the Attempts awaiting assessment, with one action to the
+  Question log. No summary band, no chart, no record tables, no dimension profile, no Function scope filter
+  and no KPI cards; the column count reduces on narrow screens.
 - **Question log**: flat table of Questions by Function with composable **Function**, **Question Type** and
   **Keyword** filters (keyword searches title and Question key), readiness as a marked word with its reason,
   attempts/average as plain numbers, and a neutral Archived marker. The filter state lives in the query string:
@@ -423,7 +424,7 @@ own Attempt history both link to. It never offers an action, never recalculates 
 fabricates one.
 
 - The page header owns the Session's state (finished/expired/abandoned word plus marker, the single
-  Preview disclosure, the proficiency band and the "Not calibrated — evidence attached" label). A Preview
+  Preview disclosure and the "Not calibrated — evidence attached" label). A Preview
   Session's disclosure reads **Preview, not an Attempt**. The report does not restate its own read-only
   nature: the closing read-only sentence and the page footer are retired. The active-session screen keeps
   its own "Session report is frozen at finish" footer, which explains a different state.
@@ -435,13 +436,12 @@ fabricates one.
   proper ARIA tab set with a roving tab index and Left/Right/Home/End keyboard operation. Only the active
   section is mounted.
 - **Overview** answers "what happened and what did I get?": the measurement certificate (weighted total,
-  band, model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
+  model and run facts), the dimension readout, and — for a Conversation — the active-Turn, displaced
   Turn and Session-token (used against the Session token limit) counts. An unscored record explains
   itself here.
 - **Scoring** explains the result rather than printing numbers; for an Open-Ended Attempt it also holds the
   Agent Under Test output that was scored. It opens with the weighted total, the
-  computation in one sentence, the distance to the next Proficiency Band and what full marks means, then a
-  dimension readout (score, weight share, points earned, points still available, how measured, full marks
+  computation in one sentence and what full marks means, then a dimension readout (score, weight share, points earned, points still available, how measured, full marks
   requires) whose earned + available points account for the whole scale. Token Efficiency is explained
   against the **Goal token usage** the Attempt was scored against (not the Session token limit), so its
   "full marks requires" line and its measured basis state the goal. Each judged field follows in its
@@ -449,8 +449,8 @@ fabricates one.
   "Present/Absent"), formatted score with a progress bar, the full-marks requirement, and the judge's
   evidence (a Turn-anchored verbatim quote for Conversation fields; a quote from the confirmed final
   response or a counted-items note for Deliverable fields). A field the task never occasioned reads **Not elicited** and is excluded
-  from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score,
-  weight or band, and no Scoring section is offered. The calibration/judge footer is not printed here; the
+  from its dimension, never zero. An unscored Conversation Attempt is **Not assessed** — never a score or
+  weight, and no Scoring section is offered. The calibration/judge footer is not printed here; the
   shared `ScoreSummary` keeps it for the examinee's result view, where it belongs.
 - **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn Artifacts.
   Guardrail facts are read **inline where they happened**, in the Session Event order: one notice per
@@ -483,7 +483,7 @@ ledge, the Statement/Materials, one response surface, a countdown, and the resul
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
 restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. The result view
-shows the weighted total and band, the dimension scores as a labelled flat strip, the answer key or the
+shows the weighted total, the dimension scores as a labelled flat strip, the answer key or the
 same explanatory field sections the Session report's Scoring section uses (measurement, formatted score
 and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
 
