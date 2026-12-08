@@ -16,11 +16,9 @@ import { Fragment, useRef, useState } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
-import { type FieldDimension, type FieldKind, type QuestionType, type RubricElicitation } from "@/lib/types";
+import { type FieldDimension, type FieldKind, type QuestionType } from "@/lib/types";
 import {
-  RUBRIC_APPLIES_TO_LABELS,
   SCORING_TYPES,
-  appliesToText,
   normaliseFieldTarget,
   scoringTypeSummary,
   sourceRefText,
@@ -53,9 +51,9 @@ export function RubricSection({
   const libraryTriggerRef = useRef<HTMLButtonElement>(null);
 
   const isConversation = type === "conversation";
-  // Applies-to exists on the Conversation instrument only; it is a summary column
-  // (Every task / When the task calls for it) as well as an expanded-editor control.
-  const columns = isConversation ? 6 : 4;
+  // Every configured field is required (#164): the table carries no Applies-to
+  // summary column and the editor offers no declaration control.
+  const columns = isConversation ? 5 : 4;
   const includedKeys = new Set(fields.map((field) => field.key).filter((key): key is string => Boolean(key)));
   const libraryAvailable = libraryFields.filter((field) => field.key && !includedKeys.has(field.key)).length;
 
@@ -108,17 +106,15 @@ export function RubricSection({
             <div className="table-wrap">
               <table className="data table-stack rubric-table">
                 <colgroup>
-                  <col style={{ width: isConversation ? "34%" : "58%" }} />
-                  {isConversation ? <col style={{ width: "13%" }} /> : null}
-                  <col style={{ width: isConversation ? "15%" : "19%" }} />
-                  <col style={{ width: "8%" }} />
-                  {isConversation ? <col style={{ width: "23%" }} /> : null}
+                  <col style={{ width: isConversation ? "42%" : "58%" }} />
+                  <col style={{ width: "19%" }} />
+                  <col style={{ width: isConversation ? "10%" : "8%" }} />
+                  {isConversation ? <col style={{ width: "22%" }} /> : null}
                   <col style={{ width: "7%" }} />
                 </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Field</th>
-                    {isConversation ? <th scope="col">Applies to</th> : null}
                     <th scope="col">Scoring type</th>
                     <th scope="col">Weight</th>
                     {isConversation ? <th scope="col">Source reference</th> : null}
@@ -149,11 +145,6 @@ export function RubricSection({
                               <span>{field.label.trim() === "" ? "Untitled field" : field.label}</span>
                             </button>
                           </td>
-                          {isConversation ? (
-                            <td data-label="Applies to">
-                              <span className="rubric-meta">{appliesToText(field.elicitation)}</span>
-                            </td>
-                          ) : null}
                           <td data-label="Scoring type">
                             <div className="rubric-meta">{scoringTypeSummary(field.kind, field.target)}</div>
                           </td>
@@ -266,27 +257,6 @@ export function RubricSection({
                                     }
                                   />
                                 </div>
-                                {isConversation ? (
-                                  <div className="sm:col-span-2">
-                                    <label className="label">Applies to</label>
-                                    <select
-                                      className="select"
-                                      aria-label={`Rubric field ${index + 1} applies to`}
-                                      value={field.elicitation}
-                                      onChange={(event) =>
-                                        updateField(index, {
-                                          elicitation: event.target.value as RubricElicitation,
-                                        })
-                                      }
-                                    >
-                                      {Object.entries(RUBRIC_APPLIES_TO_LABELS).map(([value, label]) => (
-                                        <option key={value} value={value}>
-                                          {label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                ) : null}
                               </div>
                               {isConversation ? (
                                 <div className="mt-3">

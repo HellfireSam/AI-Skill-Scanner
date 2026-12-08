@@ -35,7 +35,7 @@ import {
   buildJudgeRequest,
   runConversationJudgeWorker,
   sanitizeJudgeRequest,
-  unelicitedRequiredFields,
+  unelicitedFields,
   everyConversationFieldJudged,
   validateConversationJudgeResponse,
   type ConversationJudgeRequest,
@@ -204,7 +204,6 @@ function fixtureQuestion(): QuestionRecord {
       target: configured.target,
       weight: configured.weight,
       dimension,
-      elicitation: configured.elicitation,
       sourceRef: configured.sourceRef,
       sortOrder: 0,
     };
@@ -316,7 +315,10 @@ async function testPayloadBuilder(): Promise<void> {
   assert(!serialized.includes("referenceConversation"), "the Reference Conversation never enters the payload");
   assert(!serialized.includes("other-employee"), "another examinee's data never enters the payload");
   equal(payload.configuration.fields.length, 7, "every configured rubric field is requested");
-  equal(payload.configuration.fields[0].elicitation, "required", "the field's elicitation travels with the payload");
+  assert(
+    !("elicitation" in payload.configuration.fields[0]),
+    "the retired Applies-to declaration never enters the judge payload (#164)",
+  );
   equal(payload.configuration.fields[0].sourceRef, "4d-indicators@2025#9", "the field's provenance travels with the payload");
   assert(payload.configuration.materials[0].text.includes("Renewal deadline is 31 January"), "the pinned Materials enter as context");
   equal(payload.submission.text, fixture.payload.submission.text, "the confirmed final response enters as the deliverable");
@@ -427,9 +429,9 @@ async function testWorkerAndInjection(): Promise<void> {
       "every configured field came back with a verdict",
     );
     equal(
-      unelicitedRequiredFields(request.configuration.fields, verdicts).map((field) => field.key),
-      [],
-      "the reference elicits every required field (the certificate's elicitation proof)",
+      unelicitedFields(request.configuration.fields, verdicts).map((field) => field.key),
+      ["conv_final_check"],
+      "the proof names every configured field the task did not elicit (#164)",
     );
     equal(run.response.judgeTokens?.total, 36, "judge tokens are summed across the two passes");
     equal(run.response.judgeModel, "stub-judge-model", "the judge model identity is returned");
@@ -828,7 +830,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 1,
         weight: 1,
         dimension: "prompt" as const,
-        elicitation: "required" as const,
         sourceRef: "4d-indicators@2025#9",
         sortOrder: 0,
       },
@@ -840,7 +841,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 1,
         weight: 1,
         dimension: "prompt" as const,
-        elicitation: "conditional" as const,
         sourceRef: null,
         sortOrder: 1,
       },
@@ -852,7 +852,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 3,
         weight: 1,
         dimension: "output" as const,
-        elicitation: "required" as const,
         sourceRef: "case-specific",
         sortOrder: 2,
       },
@@ -885,7 +884,7 @@ async function testConversationScoringMath(): Promise<void> {
   equal(result.type, "conversation", "the stored result is a Conversation result");
   const promptDimension = result.dimensions.find((dimension) => dimension.dimension === "prompt");
   equal(promptDimension?.label, "Conversation", "the judged prompt dimension is labelled Conversation");
-  equal(promptDimension?.score, 100, "not-elicited conditional field is excluded, not scored zero");
+  equal(promptDimension?.score, 100, "a not-elicited field is excluded, not scored zero");
   equal(
     result.dimensions.find((dimension) => dimension.dimension === "output")?.label,
     "Deliverable",
@@ -1000,14 +999,14 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     "the pinned Golden Script carries no authored submission",
   );
 
-  // A passing certificate: every field judged, every required field elicited,
+  // A passing certificate: every field judged, every configured field elicited,
   // the Reference Score recorded, never a threshold.
   const replayedRequests: ConversationJudgeRequest[] = [];
   const passing = await evaluateQuestionPipeline(question, {
     conversationRunner: replay,
     conversationJudgeRunner: recordedJudgeRun(certificationFixture(), replayedRequests),
   });
-  assert(passing.passed, "a reference replay that elicits every required field passes");
+  assert(passing.passed, "a reference replay that elicits every configured field passes");
   equal(passing.error, null, "a passing certificate carries no error");
   // #145: the certificate's payload judges the replayed final Agent reply, composed
   // exactly as a live Session's Submission is — no authored reference submission.
@@ -1046,10 +1045,10 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
   equal(assessment?.promptFields.length, 8, "the judge's prompt field judgements are stored");
   assert(
     (assessment?.promptFields ?? []).every((field) => field.elicited === true),
-    "the reference elicits every required prompt field",
+    "the reference elicits every configured prompt field",
   );
   // The Reference Score is a recorded baseline, never a Ready threshold: a low
-  // score still passes as long as execution and elicitation hold.
+  // score still passes as long as execution and every-field elicitation hold.
   const lowScore = certificationFixture();
   const lowFields: NonNullable<typeof lowScore.fields> = {};
   for (const [key, verdict] of Object.entries(lowScore.fields ?? {})) {
@@ -1068,7 +1067,7 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     "the low Reference Score is still recorded",
   );
 
-  // A required field the reference never elicits is a named Not-Ready reason.
+  // A configured field the reference never elicits is a named Not-Ready reason.
   const unelicited = certificationFixture();
   const blockedFields: NonNullable<typeof unelicited.fields> = {};
   for (const [key, verdict] of Object.entries(unelicited.fields ?? {})) {
@@ -1080,11 +1079,13 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     conversationRunner: replay,
     conversationJudgeRunner: recordedJudgeRun({ ...unelicited, fields: blockedFields }),
   });
-  assert(!rejected.passed, "a required field the reference does not elicit fails the certificate");
+  assert(!rejected.passed, "a configured field the reference does not elicit fails the certificate");
   assert(
-    (rejected.error ?? "").includes("does not elicit required field") &&
+    (rejected.error ?? "").includes("does not elicit field") &&
+      !(rejected.error ?? "").includes("required") &&
+      !(rejected.error ?? "").includes("conditional") &&
       (rejected.error ?? "").includes("Corrects a planted error"),
-    "the failure names the required field it could not elicit",
+    "the failure names the unelicited field without required/conditional wording (#164)",
   );
 
   // A missing judgement fails the certificate per field, never silently scored.
@@ -1143,7 +1144,7 @@ async function testValidationJudgesComposedReplay(organizationId: number): Promi
     conversationRunner: replayRunner(key),
     conversationJudgeRunner: recordedJudgeRun(referenceReplayResponse(key), requests),
   });
-  assert(settled.passed, `a workbook replay that elicits every required field passes (${settled.error ?? "no error"})`);
+  assert(settled.passed, `a workbook replay that elicits every configured field passes (${settled.error ?? "no error"})`);
   equal(requests.length, 1, "Validation judges the replay once");
   const request = requests[0];
   const composedText = finalReplayReply(key);

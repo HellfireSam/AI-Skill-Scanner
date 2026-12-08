@@ -75,10 +75,15 @@ import {
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { getDb } from "../src/lib/db/client";
-import { attempts } from "../src/lib/db/schema";
-import type { QuestionConfigurationDocument, QuestionInstrumentShell, QuestionRecord } from "../src/lib/types";
+import { attempts, questionConfigurations } from "../src/lib/db/schema";
+import type {
+  QuestionConfigurationDocument,
+  QuestionConfigurationSnapshot,
+  QuestionInstrumentShell,
+  QuestionRecord,
+} from "../src/lib/types";
 import { DEFAULT_CAPABILITIES } from "../src/lib/types";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { resetTestDatabase } from "./test-helpers";
 
 let passed = 0;
@@ -215,10 +220,10 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     canonicalConfigurationDocument(legacyConversation),
     "the retired submission is outside the configuration fingerprint",
   );
-  // The Conversation instrument (ADR-0036, #59): the enabled default catalogue is
-  // migrated as data, with the two authoring columns, and the three-dimension
-  // weights (ADR-0041); the eight conditional fields are opt-in and not seeded.
-  equal(conversation.fields.length, 13, "the seeded Conversation Question carries the 13 enabled default fields");
+  // The Conversation instrument (ADR-0036, #59; #164): the template fields are
+  // migrated as data with their provenance and the three-dimension weights
+  // (ADR-0041); the eight opt-in fields are not part of the template.
+  equal(conversation.fields.length, 13, "the seeded Conversation Question carries the 13 template fields");
   equal(
     conversation.fields.filter((field) => field.dimension === "prompt").length,
     8,
@@ -230,8 +235,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     "the default instrument enables 5 output fields",
   );
   assert(
-    conversation.fields.every((field) => field.elicitation === "required"),
-    "every enabled default field is required",
+    conversation.fields.every((field) => field.elicitation === undefined),
+    "the seeded instrument never authors the retired Applies-to declaration",
   );
   assert(
     conversation.fields.every((field) => typeof field.sourceRef === "string" && field.sourceRef !== ""),
@@ -630,7 +635,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   );
   const catalogue = conversationInstrumentCatalogue(libraryQuestion.key);
   const libraryField = catalogue.fields.find(
-    (field) => field.elicitation === "conditional" && field.dimension === "prompt",
+    (field) => field.template === false && field.dimension === "prompt",
   );
   assert(libraryField !== undefined, "the pinned catalogue offers an opt-in field for the default library");
   const baseShell = shellOf(libraryQuestion);
@@ -644,7 +649,6 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
           target: 2,
           weight: 1.5,
           dimension: "output" as const,
-          elicitation: "conditional" as const,
           sourceRef: "self-designed+4d-indicators@2025#9",
         }
       : field,
@@ -660,7 +664,6 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
           target: libraryField.target,
           weight: libraryField.weight,
           dimension: libraryField.dimension,
-          elicitation: libraryField.elicitation,
           sourceRef: libraryField.sourceRef,
           sortOrder: editedDetailedFields.length,
         },
@@ -687,7 +690,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     equal(edited.target, 2, "the target round-trips");
     equal(edited.weight, 1.5, "the field weight round-trips");
     equal(edited.dimension, "output", "the Dimension round-trips");
-    equal(edited.elicitation, "conditional", "the Elicitation round-trips");
+    equal(edited.elicitation, undefined, "the retired Applies-to declaration is never stored by a save");
     equal(edited.sourceRef, "self-designed+4d-indicators@2025#9", "the source reference round-trips");
   }
   if (libraryField) {
@@ -700,7 +703,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       equal(added.target, libraryField.target, "the library target is preserved");
       equal(added.weight, libraryField.weight, "the library weight is preserved");
       equal(added.dimension, libraryField.dimension, "the library Dimension is preserved");
-      equal(added.elicitation, "conditional", "the library Elicitation is preserved");
+      equal(added.elicitation, undefined, "a library field stores no retired Applies-to declaration");
       equal(added.sourceRef, libraryField.sourceRef, "the library source reference is preserved");
     }
   }
@@ -739,7 +742,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       equal(editedLibraryField.target, 5, "the library field target edit round-trips");
       equal(editedLibraryField.weight, 2.5, "the library field weight edit round-trips");
       equal(editedLibraryField.sourceRef, "self-edited", "the library field provenance edit round-trips");
-      equal(editedLibraryField.elicitation, "conditional", "the library field keeps its authored elicitation");
+      equal(editedLibraryField.elicitation, undefined, "the later edit stores no retired declaration");
     }
   }
 
@@ -756,23 +759,33 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
 }
 
 /**
- * The Conversation instrument authoring contract (ADR-0036, #59): the data-only
- * default catalogue, the enabled default, the two authoring columns' persistence
- * into the configuration version/hash/snapshot and their rollback.
+ * The Conversation instrument authoring contract (ADR-0036, #59; #164): the
+ * data-only default catalogue, its explicit template declaration, the template
+ * fields' persistence into the configuration version/hash/snapshot, and rollback.
  */
 async function testConversationInstrument(organizationId: number, admin: AuthIdentity): Promise<void> {
   console.log("conversation instrument authoring (ADR-0036, #59)");
   const catalogue = loadDefaultConversationRubricCatalogue();
   equal(catalogue.fields.length, 21, "the default catalogue ships 21 fields as data");
   equal(catalogue.instrumentVersion, "conversation-default@0.1", "the catalogue carries its instrument version");
-  const enabled = defaultEnabledInstrumentFields(catalogue);
-  equal(enabled.length, 13, "the enabled default is the 13 required fields");
-  equal(enabled.filter((field) => field.dimension === "prompt").length, 8, "8 required prompt fields are enabled");
-  equal(enabled.filter((field) => field.dimension === "output").length, 5, "5 required output fields are enabled");
+  assert(catalogue.templateDeclared, "the default catalogue declares its template explicitly (#164)");
   equal(
-    enabled.filter((field) => field.elicitation === "conditional").length,
-    0,
-    "the 8 conditional fields are not enabled by default",
+    catalogue.fields.filter((field) => field.template).length,
+    13,
+    "the catalogue declares 13 fields in the documented template",
+  );
+  equal(
+    catalogue.fields.filter((field) => !field.template).length,
+    8,
+    "the 8 opt-in fields are outside the template",
+  );
+  const enabled = defaultEnabledInstrumentFields(catalogue);
+  equal(enabled.length, 13, "the enabled default is the 13 template fields");
+  equal(enabled.filter((field) => field.dimension === "prompt").length, 8, "8 prompt fields are in the template");
+  equal(enabled.filter((field) => field.dimension === "output").length, 5, "5 output fields are in the template");
+  assert(
+    enabled.every((field) => field.elicitation === undefined),
+    "a catalogue field carries no retired Applies-to declaration",
   );
   const check = validateWeights("conversation", {
     output: 45,
@@ -808,16 +821,16 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   equal(created.dimensionWeights.output, 45, "the default output weight is 45");
   equal(created.dimensionWeights.token_efficiency, 10, "the default Token Efficiency weight is 10");
   assert(
-    created.fields.every((field) => field.elicitation === "required" && field.sourceRef !== null),
-    "the seeded default fields carry elicitation and source references",
+    created.fields.every((field) => field.elicitation === undefined && field.sourceRef !== null),
+    "the seeded template fields carry provenance and no retired declaration",
   );
 
-  // Reword + re-elicit + re-provenance one field: an instrument change appends a
-  // version and changes the fingerprint.
+  // Reword + re-provenance one field: an instrument change appends a version and
+  // changes the fingerprint.
   const shell = shellOf(created);
   const editedFields = created.fields.map((field, index) =>
     index === 0
-      ? { ...field, label: "Clarifies the goal first", elicitation: "conditional" as const, sourceRef: "self-designed" }
+      ? { ...field, label: "Clarifies the goal first", sourceRef: "self-designed" }
       : field,
   );
   const saved = await saveQuestionConfiguration(
@@ -827,14 +840,14 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     { shell: { ...shell, fields: editedFields }, configuration: configurationOf(created) },
   );
   equal(saved.configurationVersion, 2, "an instrument change appends a configuration version");
-  assert(saved.configHash !== created.configHash, "the configuration hash covers the authoring columns");
-  equal(saved.fields[0].elicitation, "conditional", "the elicitation column persists");
+  assert(saved.configHash !== created.configHash, "the configuration hash covers the field edit");
+  equal(saved.fields[0].elicitation, undefined, "the retired declaration is never stored on a save");
   equal(saved.fields[0].sourceRef, "self-designed", "the source reference persists");
   const versions = await listQuestionConfigurations(organizationId, created.id);
   equal(
     versions[0].snapshot.shell.fields[0].elicitation,
-    "conditional",
-    "the immutable configuration snapshot carries the authoring columns",
+    undefined,
+    "the immutable configuration snapshot authors no retired declaration",
   );
   assert(
     versions[0].snapshot.shell.fields[0].sourceRef === "self-designed",
@@ -862,7 +875,6 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
             target: 1,
             weight: 1,
             dimension: "output",
-            elicitation: "required",
             sourceRef: "case-specific",
             sortOrder: created.fields.length,
           },
@@ -936,7 +948,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   equal(
     computeConfigurationHash(legacyShellForHash, "open_ended", null),
     computeConfigurationHash(withNulls, "open_ended", null),
-    "legacy null authoring columns leave the configuration hash unchanged",
+    "legacy null instrument columns leave the configuration hash unchanged",
   );
   assert(
     computeConfigurationHash({ ...shellOf(created), options: [], fields: editedFields } as unknown as QuestionInstrumentShell, "conversation", configurationOf(created)) !==
@@ -944,13 +956,51 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     "changing a Conversation instrument field changes the hash",
   );
 
-  // Rollback restores the columns from the snapshot as a new version.
+  // A historical snapshot that still carries the retired Applies-to declaration
+  // (#164) loads and renders: the value stays verbatim in stored history, but the
+  // resolved copy and the live Question never expose it.
+  const latestSnapshotRows = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(eq(questionConfigurations.questionId, created.id))
+    .orderBy(desc(questionConfigurations.version))
+    .limit(1);
+  const storedSnapshot = JSON.parse(latestSnapshotRows[0].snapshotJson) as QuestionConfigurationSnapshot;
+  await getDb()
+    .update(questionConfigurations)
+    .set({
+      snapshotJson: JSON.stringify({
+        ...storedSnapshot,
+        shell: {
+          ...storedSnapshot.shell,
+          fields: storedSnapshot.shell.fields.map((field) => ({ ...field, elicitation: "conditional" })),
+        },
+      }),
+    })
+    .where(eq(questionConfigurations.id, latestSnapshotRows[0].id));
+  const legacyHistory = await listQuestionConfigurations(organizationId, created.id);
+  const legacyField = legacyHistory[0].snapshot.shell.fields[0];
+  assert(
+    legacyField !== undefined &&
+      legacyField.label === "Clarifies the goal first" &&
+      !("elicitation" in legacyField),
+    "a historical snapshot that carries the retired Applies-to value still loads and renders without it",
+  );
+  const legacyQuestion = await getQuestionByKey(organizationId, created.key);
+  assert(
+    legacyQuestion !== null &&
+      legacyQuestion.fields.length === 13 &&
+      legacyQuestion.fields.every((field) => !("elicitation" in field)),
+    "the live Question never reads the retired value from historical history",
+  );
+
+  // Rollback restores the instrument from a snapshot as a new version.
   const rolled = await rollbackQuestionConfiguration(organizationId, created.id, 1, {
     userId: admin.userId,
     name: admin.name,
   });
   equal(rolled.configurationVersion, 3, "rollback appends a new version");
-  equal(rolled.fields[0].elicitation, "required", "rollback restores the field's elicitation");
+  equal(rolled.fields[0].elicitation, undefined, "rollback restores the instrument without the retired declaration");
   equal(rolled.fields[0].label, created.fields[0].label, "rollback restores the field's wording");
 }
 

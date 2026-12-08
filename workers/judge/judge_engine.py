@@ -351,7 +351,6 @@ def _conversation_field_specs(fields: list) -> str:
                 "kind": field.get("kind"),
                 "target": field.get("target"),
                 "dimension": field.get("dimension"),
-                "elicitation": field.get("elicitation"),
             }
             for field in fields
         ],

@@ -56,7 +56,7 @@ export {
   ConversationJudgeProtocolError,
   conversationFieldSpecs,
   everyConversationFieldJudged,
-  unelicitedRequiredFields,
+  unelicitedFields,
   validateConversationJudgeResponse,
 } from "./protocol-v3";
 

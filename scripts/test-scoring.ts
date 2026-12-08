@@ -457,7 +457,6 @@ assert(
 const conversationField = field({
   key: "conv_goal_before_work",
   dimension: "prompt",
-  elicitation: "required",
   sourceRef: "4d-indicators@2025#9",
 });
 assert(
@@ -466,10 +465,12 @@ assert(
 );
 assert(
   conversationInstrumentError(
-    [{ ...conversationField, elicitation: undefined }],
+    // A historical field that still carries the retired Applies-to value is just
+    // a field: the value neither authorises nor blocks the instrument (#164).
+    [{ ...conversationField, elicitation: "conditional" }],
     DEFAULT_WEIGHTS.conversation,
-  ) !== null,
-  "a Conversation field without elicitation is refused",
+  ) === null,
+  "the retired Applies-to value no longer appears in the authoring contract",
 );
 assert(
   conversationInstrumentError(

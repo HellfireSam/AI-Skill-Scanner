@@ -365,12 +365,11 @@ export const FIELD_KIND_LABELS: Record<FieldKind, string> = {
 };
 
 /**
- * Whether a Conversation instrument field must be occasioned by every task
- * (ADR-0036, #59). The certificate requires every `required` field to be
- * elicited by the Reference Conversation; a `conditional` field is explicit
- * Admin opt-in and is excluded from the aggregate when the task did not occasion
- * it. Open-Ended Prompt fields carry `null` (the column is nullable and predates
- * the instrument).
+ * The retired **Applies to** declaration (#164): `required` / `conditional`.
+ * It is no longer authored, displayed or read: every configured Rubric Field is
+ * required, and the certificate requires every one of them to be elicited by the
+ * Reference Conversation. The type survives only so a historical configuration
+ * snapshot that stores the value still parses; new saves never write it.
  */
 export type RubricElicitation = "required" | "conditional";
 
@@ -415,10 +414,9 @@ export interface RubricField {
   weight: number;
   dimension: FieldDimension;
   /**
-   * Conversation instrument only (ADR-0036, #59): `required` fields must be
-   * elicited by the Reference Conversation for the certificate to pass;
-   * `conditional` fields are opt-in and skipped in the aggregate when not
-   * elicited. `null`/absent for legacy and Open-Ended fields.
+   * Retired legacy history (#164): the old Applies-to value, null/absent on
+   * every new save. It is tolerated on load so a historical configuration
+   * snapshot still parses; no product code reads it.
    */
   elicitation?: RubricElicitation | null;
   /** The field's provenance (`4d-indicators@2025#9`, `case-specific`, …); absent when unset. */

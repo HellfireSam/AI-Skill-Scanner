@@ -14,9 +14,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#9",
-      "sortOrder": 10
+      "sortOrder": 10,
+      "template": true
     },
     {
       "key": "conv_audience",
@@ -26,9 +26,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#1",
-      "sortOrder": 20
+      "sortOrder": 20,
+      "template": true
     },
     {
       "key": "conv_format",
@@ -38,9 +38,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#2",
-      "sortOrder": 30
+      "sortOrder": 30,
+      "template": true
     },
     {
       "key": "conv_iterates",
@@ -50,9 +50,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#5",
-      "sortOrder": 40
+      "sortOrder": 40,
+      "template": true
     },
     {
       "key": "conv_questions_reasoning",
@@ -62,9 +62,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#17",
-      "sortOrder": 50
+      "sortOrder": 50,
+      "template": true
     },
     {
       "key": "conv_missing_context",
@@ -74,9 +74,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#18",
-      "sortOrder": 60
+      "sortOrder": 60,
+      "template": true
     },
     {
       "key": "conv_verification",
@@ -86,9 +86,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "4d-indicators@2025#16,#23",
-      "sortOrder": 70
+      "sortOrder": 70,
+      "template": true
     },
     {
       "key": "conv_corrects_error",
@@ -98,9 +98,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
       "sourceRef": "self-designed+4d-indicators@2025#13,#17",
-      "sortOrder": 80
+      "sortOrder": 80,
+      "template": true
     },
     {
       "key": "conv_example",
@@ -110,9 +110,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#6",
-      "sortOrder": 90
+      "sortOrder": 90,
+      "template": false
     },
     {
       "key": "conv_sequence",
@@ -122,9 +122,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#4",
-      "sortOrder": 100
+      "sortOrder": 100,
+      "template": false
     },
     {
       "key": "conv_interaction_mode",
@@ -134,9 +134,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#7",
-      "sortOrder": 110
+      "sortOrder": 110,
+      "template": false
     },
     {
       "key": "conv_consult_approach",
@@ -146,9 +146,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#10",
-      "sortOrder": 120
+      "sortOrder": 120,
+      "template": false
     },
     {
       "key": "conv_split_work",
@@ -158,9 +158,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#15",
-      "sortOrder": 130
+      "sortOrder": 130,
+      "template": false
     },
     {
       "key": "conv_sensitive_data",
@@ -170,9 +170,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#21",
-      "sortOrder": 140
+      "sortOrder": 140,
+      "template": false
     },
     {
       "key": "conv_progress_check",
@@ -182,9 +182,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#19,#20",
-      "sortOrder": 150
+      "sortOrder": 150,
+      "template": false
     },
     {
       "key": "conv_final_check",
@@ -194,9 +194,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "conditional",
       "sourceRef": "4d-indicators@2025#23",
-      "sortOrder": 160
+      "sortOrder": 160,
+      "template": false
     },
     {
       "key": "del_required_facts",
@@ -206,9 +206,9 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
       "sourceRef": "case-specific",
-      "sortOrder": 200
+      "sortOrder": 200,
+      "template": true
     },
     {
       "key": "del_no_invented_claims",
@@ -218,9 +218,9 @@
       "target": 0,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
       "sourceRef": "case-specific+4d-indicators@2025#16",
-      "sortOrder": 210
+      "sortOrder": 210,
+      "template": true
     },
     {
       "key": "del_requested_sections",
@@ -230,9 +230,9 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
       "sourceRef": "case-specific",
-      "sortOrder": 220
+      "sortOrder": 220,
+      "template": true
     },
     {
       "key": "del_fact_vs_inference",
@@ -242,9 +242,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
       "sourceRef": "case-specific+4d-indicators@2025#17,#18",
-      "sortOrder": 230
+      "sortOrder": 230,
+      "template": true
     },
     {
       "key": "del_owned_next_steps",
@@ -254,9 +254,9 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
       "sourceRef": "case-specific",
-      "sortOrder": 240
+      "sortOrder": 240,
+      "template": true
     }
   ]
 }

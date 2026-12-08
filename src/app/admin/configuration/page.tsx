@@ -172,9 +172,6 @@ export default async function ConfigurationRegisterPage({
                               row.instrument.instrumented ? (
                                 <>
                                   <div className="text-[13px] font-bold text-ink">{row.instrument.fieldCount} fields</div>
-                                  <div className="text-[13px] leading-snug text-muted">
-                                    {row.instrument.requiredCount} required · {row.instrument.conditionalCount} conditional
-                                  </div>
                                   <div className="mt-0.5 max-w-[200px] text-[13px] leading-snug text-muted">
                                     {row.instrument.label}
                                   </div>

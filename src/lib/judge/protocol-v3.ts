@@ -21,7 +21,6 @@ import type {
   FieldKind,
   HarnessLimits,
   QuestionCapabilities,
-  RubricElicitation,
   RubricField,
   TokenUsage,
 } from "../types";
@@ -66,7 +65,6 @@ export interface ConversationJudgeFieldSpec {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  elicitation: RubricElicitation;
   sourceRef: string | null;
 }
 
@@ -285,17 +283,15 @@ export function everyConversationFieldJudged(
 }
 
 /**
- * The elicitation proof (ADR-0036): every `required` field must be elicited by the
- * reference/attempt for the execution certificate to pass. Returns the labels of
- * the required fields that were not elicited.
+ * The elicitation proof (ADR-0036, #164): every configured field must be
+ * elicited by the Reference Conversation for the execution certificate to pass.
+ * Returns the fields that were not elicited.
  */
-export function unelicitedRequiredFields(
+export function unelicitedFields(
   fields: ConversationJudgeFieldSpec[],
   verdicts: Record<string, ConversationFieldVerdict>,
 ): ConversationJudgeFieldSpec[] {
-  return fields.filter(
-    (field) => field.elicitation === "required" && verdicts[field.key]?.elicited !== true,
-  );
+  return fields.filter((field) => verdicts[field.key]?.elicited !== true);
 }
 
 /** The field spec the v3 worker judges: one entry per configured instrument field. */
@@ -308,10 +304,6 @@ export function conversationFieldSpecs(fields: RubricField[]): ConversationJudge
     target: field.target,
     weight: field.weight,
     dimension: field.dimension,
-    // A conversation field is authored with an elicitation; the parser defaults
-    // an omitted value to `required`, so a legacy absent value is treated as
-    // required rather than silently excluded from the proof.
-    elicitation: field.elicitation ?? "required",
     sourceRef: field.sourceRef ?? null,
   }));
 }

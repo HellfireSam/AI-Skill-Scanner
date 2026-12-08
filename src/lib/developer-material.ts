@@ -518,22 +518,39 @@ export function loadCustomJudge(questionKey: string): { path: string; hash: stri
 }
 
 /**
- * The default instrument catalogue for Conversation Questions (ADR-0036, #59):
- * `data/instruments/conversation-default.json`, optionally overridden per
+ * The default instrument catalogue for Conversation Questions (ADR-0036, #59;
+ * #164): `data/instruments/conversation-default.json`, optionally overridden per
  * Question by `questions/<key>/rubric.json`.
  *
- * The seed migrates the catalogue's enabled fields into `rubric_fields` and the
+ * The seed migrates the catalogue's template fields into `rubric_fields` and the
  * configuration document; the runtime never reads the file to score, so editing
  * it cannot silently change a live Question. The catalogue is data: wording,
- * targets, weights, ordering and elicitation are tunable per Question.
+ * targets, weights, ordering, provenance and **template membership** are tunable
+ * per Question.
  */
 export interface ConversationRubricCatalogue {
   instrumentVersion: string;
   dimensionWeights: Record<string, number>;
-  fields: RubricField[];
+  fields: ConversationRubricCatalogueField[];
+  /**
+   * True when the catalogue declares its template explicitly (`template` on at
+   * least one field). False for a legacy authored seed revision that still carries
+   * only the retired `elicitation` key; that key is tolerated as the transitional
+   * template fallback until #165 reclassifies those files.
+   */
+  templateDeclared: boolean;
 }
 
-const RUBRIC_ELICITATIONS = new Set(["required", "conditional"]);
+/**
+ * One catalogue field: the stored Rubric Field shape plus the catalogue-only
+ * **template declaration** (#164). `true` means the field belongs to the
+ * documented default template a new Conversation starts from; a `false` field is
+ * opt-in and is never seeded or selected by default.
+ */
+export interface ConversationRubricCatalogueField extends RubricField {
+  template: boolean;
+}
+
 const RUBRIC_KINDS = new Set(["count_at_least", "count_at_most", "boolean"]);
 const RUBRIC_DIMENSIONS = new Set(["output", "prompt"]);
 
@@ -564,8 +581,14 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
   if (!Array.isArray(record.fields) || record.fields.length === 0) {
     throw new Error('rubric: "fields" must be a non-empty array.');
   }
+  // An explicit `template` declaration turns template selection into catalogue
+  // data (#164). A catalogue that declares none is a legacy authored seed revision
+  // whose retired `elicitation` key is tolerated as the transitional fallback.
+  const templateDeclared = record.fields.some(
+    (entry) => entry !== null && typeof entry === "object" && "template" in (entry as Record<string, unknown>),
+  );
   const keys = new Set<string>();
-  const fields: RubricField[] = record.fields.map((entry, index) => {
+  const fields: ConversationRubricCatalogueField[] = record.fields.map((entry, index) => {
     if (!entry || typeof entry !== "object") throw new Error(`rubric.fields[${index}] must be an object.`);
     const row = entry as Record<string, unknown>;
     const key = stringField(row.key, `rubric.fields[${index}].key`).trim();
@@ -578,9 +601,17 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     if (typeof row.dimension !== "string" || !RUBRIC_DIMENSIONS.has(row.dimension)) {
       throw new Error(`rubric.fields[${index}].dimension must be output or prompt.`);
     }
-    const elicitation = row.elicitation;
-    if (typeof elicitation !== "string" || !RUBRIC_ELICITATIONS.has(elicitation)) {
-      throw new Error(`rubric.fields[${index}].elicitation must be required or conditional.`);
+    let template: boolean;
+    if (templateDeclared) {
+      if (typeof row.template !== "boolean") {
+        throw new Error(`rubric.fields[${index}].template must be a boolean.`);
+      }
+      template = row.template;
+    } else {
+      // Transitional legacy tolerance (#164): the retired `elicitation` key is
+      // never validated or stored, but it still selects the template for a seed
+      // file that has not yet been reclassified by #165.
+      template = row.elicitation !== "conditional";
     }
     if (typeof row.target !== "number" || !Number.isFinite(row.target) || row.target < 0) {
       throw new Error(`rubric.fields[${index}].target must be a non-negative number.`);
@@ -599,12 +630,12 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
       target: row.target,
       weight: row.weight,
       dimension: row.dimension as RubricField["dimension"],
-      elicitation: elicitation as RubricField["elicitation"],
       sourceRef: typeof row.sourceRef === "string" && row.sourceRef.trim() !== "" ? row.sourceRef.trim() : null,
       sortOrder: typeof row.sortOrder === "number" ? row.sortOrder : index * 10,
+      template,
     };
   });
-  return { instrumentVersion, dimensionWeights, fields };
+  return { instrumentVersion, dimensionWeights, fields, templateDeclared };
 }
 
 /** The committed default instrument catalogue (`data/instruments/`), parsed and validated. */
@@ -629,16 +660,15 @@ export function loadQuestionRubricCatalogue(questionKey: string): ConversationRu
 }
 
 /**
- * The catalogue's enabled default: the `required` fields. The conditional fields
- * are explicit Admin opt-in and are not seeded; adding one is a configuration
- * edit, not a code change.
+ * The catalogue's enabled default: the fields that declare `template: true` — the
+ * one documented set a new Conversation Question starts from and the Scoring tab's
+ * Browse defaults offers (#164). A legacy catalogue without the declaration uses
+ * the retired `elicitation` value as a transitional fallback until #165.
  */
 export function defaultEnabledInstrumentFields(
   catalogue: ConversationRubricCatalogue,
-): RubricField[] {
-  return catalogue.fields
-    .filter((field) => field.elicitation === "required")
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+): ConversationRubricCatalogueField[] {
+  return catalogue.fields.filter((field) => field.template).sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 export function listQuestionKeys(): string[] {

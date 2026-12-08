@@ -29,9 +29,10 @@ import type { DocumentToolkit } from "./tools/create-document";
 import { buildConversationFieldResults } from "./engine/conversation-scoring";
 import {
   buildConversationJudgeRequest,
+  conversationFieldSpecs,
   prepareConversationJudgePayload,
   runConversationJudgeWorker,
-  unelicitedRequiredFields,
+  unelicitedFields,
   validateConversationJudgeResponse,
   type ConversationJudgeRequest,
   type ConversationJudgeWorkerRun,
@@ -263,11 +264,12 @@ export async function evaluateConversationGoldenScript(
     updatedAt: new Date().toISOString(),
   });
 
-  // The execution certificate covers the instrument (ADR-0036, #60): after the
-  // replay completes, judge the replayed Active Path and its composed deliverable
-  // with the same v3 path a live Attempt uses. Ready requires a judgement for every
-  // field and every *required* field to be elicited by the reference; the
-  // Reference Score is recorded and drift-tracked, never gated on.
+  // The execution certificate covers the instrument (ADR-0036, #60; #164): after
+  // the replay completes, judge the replayed Active Path and its composed
+  // deliverable with the same v3 path a live Attempt uses. Ready requires a
+  // judgement for every field and **every configured field** to be elicited by
+  // the reference; the Reference Score is recorded and drift-tracked, never gated
+  // on.
   let assessmentPassed = true;
   let assessmentError: string | null = blockedReason;
   let judgeIdentity: ConversationJudgeIdentity | null = null;
@@ -322,7 +324,8 @@ export async function evaluateConversationGoldenScript(
  * assessment case result. The deliverable is the replayed Active Path's own
  * composed Submission (#145): the final Agent reply as the text plus the generated
  * Artifacts' extracted text as attachments. The Reference Score is recorded, never
- * a Ready threshold; the elicitation proof is the gate (ADR-0036).
+ * a Ready threshold; the elicitation proof — every configured field elicited — is
+ * the gate (ADR-0036, #164).
  */
 async function assessReferenceConversation(
   question: QuestionRecord,
@@ -433,17 +436,7 @@ async function assessReferenceConversation(
   const warnings: string[] = [...run.warnings];
   const fieldResults = buildConversationFieldResults(question, verdicts, warnings);
   const missing = question.fields.filter((field) => verdicts[field.key] === undefined);
-  const unelicited = unelicitedRequiredFields(question.fields.map((field) => ({
-    key: field.key,
-    label: field.label,
-    description: field.description,
-    kind: field.kind,
-    target: field.target,
-    weight: field.weight,
-    dimension: field.dimension,
-    elicitation: field.elicitation ?? "required",
-    sourceRef: field.sourceRef ?? null,
-  })), verdicts);
+  const unelicited = unelicitedFields(conversationFieldSpecs(question.fields), verdicts);
   const agreements = fieldResults.prompt
     .concat(fieldResults.output)
     .filter((field) => field.agreement !== undefined);
@@ -491,7 +484,7 @@ async function assessReferenceConversation(
   }
   if (unelicitedLabels.length > 0) {
     reasons.push(
-      `The Reference Conversation does not elicit required field${unelicitedLabels.length === 1 ? "" : "s"} ${unelicitedLabels.join(", ")}.`,
+      `The Reference Conversation does not elicit field${unelicitedLabels.length === 1 ? "" : "s"} ${unelicitedLabels.join(", ")}.`,
     );
   }
   const passed = reasons.length === 0;

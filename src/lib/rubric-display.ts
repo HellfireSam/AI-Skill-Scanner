@@ -7,7 +7,7 @@
  * `sourceRef`; these helpers only decide how they read to an Admin.
  */
 
-import type { FieldKind, RubricElicitation } from "./types";
+import type { FieldKind } from "./types";
 
 /** Reader-facing names for the stored `kind` values (#121). */
 export const SCORING_TYPE_LABELS: Record<FieldKind, string> = {
@@ -22,20 +22,6 @@ export const SCORING_TYPES: readonly { value: FieldKind; label: string }[] = [
   { value: "count_at_least", label: SCORING_TYPE_LABELS.count_at_least },
   { value: "count_at_most", label: SCORING_TYPE_LABELS.count_at_most },
 ];
-
-/**
- * Reader-facing names for the stored `elicitation` values (#126). The stored
- * values do not change: only the words the Admin reads.
- */
-export const RUBRIC_APPLIES_TO_LABELS: Record<RubricElicitation, string> = {
-  required: "Every task",
-  conditional: "When the task calls for it",
-};
-
-/** One field's **Applies to** wording; absent legacy values resolve to required. */
-export function appliesToText(elicitation: RubricElicitation | null | undefined): string {
-  return RUBRIC_APPLIES_TO_LABELS[elicitation ?? "required"];
-}
 
 /**
  * A Yes/No field has no meaningful numeric target: it is always stored as 1 so

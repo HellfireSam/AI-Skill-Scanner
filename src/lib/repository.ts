@@ -251,7 +251,8 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      elicitation: field.elicitation ?? null,
+      // The retired Applies-to column (#164) is legacy history: kept nullable in
+      // the schema, never written by a new save.
       sourceRef: field.sourceRef ?? null,
       sortOrder: index,
     })),
@@ -289,7 +290,8 @@ async function loadFields(questionId: number): Promise<RubricField[]> {
     target: row.target,
     weight: row.weight,
     dimension: row.dimension as RubricField["dimension"],
-    elicitation: (row.elicitation as RubricField["elicitation"]) ?? null,
+    // The retired Applies-to column (#164) is never read: it remains nullable
+    // legacy history in the database, and every loaded field is required.
     sourceRef: row.sourceRef ?? null,
     sortOrder: row.sortOrder,
   }));
@@ -508,9 +510,11 @@ async function materialAssetRecords(
 
 /**
  * Normalises a stored configuration snapshot. Immutable snapshots written before
- * the Conversation instrument (ADR-0036, #59) carry no `elicitation`/`sourceRef`
- * on their rubric fields; a null is the honest value for a legacy field, and the
- * configuration hash omits nulls so those certificates stay valid.
+ * the Conversation instrument (ADR-0036, #59) carry no `sourceRef` on their rubric
+ * fields; a null is the honest value for a legacy field, and the configuration
+ * hash omits nulls so those certificates stay valid. A snapshot's retired
+ * Applies-to value (#164) is dropped from the resolved copy: it stays verbatim in
+ * the stored JSON as history, but nothing in the runtime reads it.
  */
 function normaliseSnapshot(snapshot: QuestionConfigurationSnapshot | null): QuestionConfigurationSnapshot | null {
   if (!snapshot) return null;
@@ -518,11 +522,10 @@ function normaliseSnapshot(snapshot: QuestionConfigurationSnapshot | null): Ques
     ...snapshot,
     shell: {
       ...snapshot.shell,
-      fields: (snapshot.shell.fields ?? []).map((field) => ({
-        ...field,
-        elicitation: ((field as Partial<RubricField>).elicitation ?? null) as RubricField["elicitation"],
-        sourceRef: (field as Partial<RubricField>).sourceRef ?? null,
-      })),
+      fields: (snapshot.shell.fields ?? []).map((field) => {
+        const { elicitation: _retired, ...rest } = field as RubricField & { elicitation?: unknown };
+        return { ...rest, sourceRef: (field as Partial<RubricField>).sourceRef ?? null };
+      }),
     },
   };
 }

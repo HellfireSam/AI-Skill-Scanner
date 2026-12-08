@@ -68,15 +68,15 @@ export interface ConfigurationRegisterRow {
   /**
    * Conversation only: the assessment instrument's authoring state and status
    * label (ADR-0036). A Question with no fields keeps the pilot's unscored
-   * behaviour, so `instrumented` is false and no score will ever appear.
+   * behaviour, so `instrumented` is false and no score will ever appear. Every
+   * configured field is required (#164), so no required/conditional split is
+   * reported.
    */
   instrument: {
     instrumented: boolean;
     status: string;
     label: string;
     fieldCount: number;
-    requiredCount: number;
-    conditionalCount: number;
   } | null;
   certificate: {
     /** Lifecycle of the latest run of any status (`queued`/`running`/`passed`/`failed`). */
@@ -215,8 +215,6 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
             status: CONVERSATION_INSTRUMENT_STATUS,
             label: CONVERSATION_INSTRUMENT_LABEL,
             fieldCount: question.fields.length,
-            requiredCount: question.fields.filter((field) => field.elicitation === "required").length,
-            conditionalCount: question.fields.filter((field) => field.elicitation === "conditional").length,
           }
         : null,
     certificate: {

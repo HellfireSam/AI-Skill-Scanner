@@ -121,29 +121,31 @@ const conversationFields = parseQuestionBody(
   },
   conversationRecord,
 );
-assert(conversationFields.ok, "a Conversation rubric parses with the instrument columns");
+assert(conversationFields.ok, "a Conversation rubric parses");
 if (conversationFields.ok) {
   assert(conversationFields.value.fields.length === 2, "both Conversation fields are kept");
-  assert(conversationFields.value.fields[0].elicitation === "conditional", "a supplied elicitation is preserved");
   assert(
     conversationFields.value.fields[0].sourceRef === "4d-indicators@2025#9",
     "a supplied source reference is preserved",
   );
   assert(
-    conversationFields.value.fields[1].elicitation === "required",
-    "an omitted elicitation defaults to required",
+    !("elicitation" in conversationFields.value.fields[0]),
+    "a supplied Applies-to value is tolerated but never parsed into the field",
   );
   assert(conversationFields.value.fields[1].sourceRef === null, "an omitted source reference stays null");
 }
-const badElicitation = parseQuestionBody(
+const legacyElicitation = parseQuestionBody(
   {
     type: "conversation",
-    fields: [{ label: "Bad", kind: "boolean", target: 1, dimension: "prompt", elicitation: "sometimes" }],
+    fields: [{ label: "Legacy", kind: "boolean", target: 1, dimension: "prompt", elicitation: "sometimes" }],
     dimensionWeights: conversationWeights,
   },
   conversationRecord,
 );
-assert(!badElicitation.ok, "an unknown elicitation value is rejected");
+assert(
+  legacyElicitation.ok && !("elicitation" in legacyElicitation.value.fields[0]),
+  "an old Applies-to value, even an unknown one, is tolerated and ignored (#164)",
+);
 const badConversationWeights = parseQuestionBody(
   { type: "conversation", dimensionWeights: { output: 45, prompt: 45, token_efficiency: 9 } },
   conversationRecord,
@@ -158,7 +160,7 @@ const badConversationDimension = parseQuestionBody(
   conversationRecord,
 );
 assert(!badConversationDimension.ok, "a Conversation field in a non-judged dimension is rejected on save");
-const openFieldElicitation = parseQuestionBody(
+const openField = parseQuestionBody(
   {
     type: "open_ended",
     dimensionWeights: openWeights,
@@ -167,8 +169,8 @@ const openFieldElicitation = parseQuestionBody(
   openRecord,
 );
 assert(
-  openFieldElicitation.ok && openFieldElicitation.value.fields[0].elicitation === null,
-  "Open-Ended fields keep the instrument columns null",
+  openField.ok && !("elicitation" in openField.value.fields[0]),
+  "Open-Ended fields never carry the retired Applies-to value (#164)",
 );
 
 console.log("multiple choice authoring");

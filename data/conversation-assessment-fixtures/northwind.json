@@ -40,7 +40,6 @@
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "elicitation": "required",
           "sourceRef": "4d-indicators@2025#9"
         },
         {
@@ -51,7 +50,6 @@
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "elicitation": "required",
           "sourceRef": "4d-indicators@2025#5"
         },
         {
@@ -62,7 +60,6 @@
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "elicitation": "required",
           "sourceRef": "4d-indicators@2025#16,#23"
         },
         {
@@ -73,7 +70,6 @@
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "elicitation": "required",
           "sourceRef": "4d-indicators@2025#17"
         },
         {
@@ -84,7 +80,6 @@
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "elicitation": "conditional",
           "sourceRef": "4d-indicators@2025#23"
         },
         {
@@ -95,7 +90,6 @@
           "target": 3,
           "weight": 1,
           "dimension": "output",
-          "elicitation": "required",
           "sourceRef": "case-specific"
         },
         {
@@ -106,7 +100,6 @@
           "target": 0,
           "weight": 1,
           "dimension": "output",
-          "elicitation": "required",
           "sourceRef": "case-specific+4d-indicators@2025#16"
         }
       ]

@@ -123,7 +123,7 @@ const customRubric = {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      elicitation: "required",
+      template: true,
       sourceRef: "case-specific",
       sortOrder: 10,
     },
@@ -135,7 +135,7 @@ const customRubric = {
       target: 1,
       weight: 1,
       dimension: "output",
-      elicitation: "conditional",
+      template: false,
       sourceRef: "case-specific",
       sortOrder: 20,
     },
@@ -143,6 +143,39 @@ const customRubric = {
 };
 
 seedDir("conv-multi", { materials: multiDisclosure, rubric: customRubric });
+// A legacy authored seed revision that still carries only the retired Applies-to
+// key: tolerated (#164) and used as the transitional template fallback until #165.
+const legacyRubric = {
+  instrumentVersion: "question-bank-legacy@0.1",
+  dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
+  fields: [
+    {
+      key: "bank_legacy_field",
+      label: "Legacy field",
+      description: "A field from a legacy seed catalogue.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "prompt",
+      elicitation: "required",
+      sourceRef: "case-specific",
+      sortOrder: 10,
+    },
+    {
+      key: "bank_legacy_optional",
+      label: "Legacy optional field",
+      description: "An opt-in field from a legacy seed catalogue.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "output",
+      elicitation: "conditional",
+      sourceRef: "case-specific",
+      sortOrder: 20,
+    },
+  ],
+};
+seedDir("conv-legacy-rubric", { rubric: legacyRubric });
 seedDir("conv-legacy", {});
 seedDir("conv-bad-disclosure", {
   materials: [
@@ -402,9 +435,19 @@ async function main(): Promise<void> {
   const defaults = conversationInstrumentDefaults("conv-multi");
   assert(
     defaults.fields.length === 1 && defaults.fields[0].key === "bank_test_field",
-    "the enabled instrument is the Question's required field, not the default catalogue",
+    "the enabled instrument is the Question's template field, not the default catalogue",
   );
   assert(defaults.dimensionWeights.output === 45, "the Question's dimension weights are used");
+  const legacyCatalogue = loadQuestionRubricCatalogue("conv-legacy-rubric");
+  assert(
+    !legacyCatalogue.templateDeclared,
+    "a legacy seed catalogue declares no template and is tolerated (#164)",
+  );
+  const legacyDefaults = conversationInstrumentDefaults("conv-legacy-rubric");
+  assert(
+    legacyDefaults.fields.length === 1 && legacyDefaults.fields[0].key === "bank_legacy_field",
+    "a legacy catalogue still resolves its required field as the template (transitional bridge)",
+  );
   const fallback = loadQuestionRubricCatalogue("conv-legacy");
   assert(
     fallback.instrumentVersion === loadDefaultConversationRubricCatalogue().instrumentVersion,
@@ -412,8 +455,8 @@ async function main(): Promise<void> {
   );
   assert(
     conversationInstrumentDefaults("conv-legacy").fields.length ===
-      loadDefaultConversationRubricCatalogue().fields.filter((field) => field.elicitation === "required").length,
-    "the default instrument still resolves the catalogue's required fields",
+      loadDefaultConversationRubricCatalogue().fields.filter((field) => field.template).length,
+    "the default instrument still resolves the catalogue's 13 template fields",
   );
 
   console.log("\nGoal token usage in the seed harness (ADR-0044)");

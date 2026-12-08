@@ -1,12 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type {
-  Dimension,
-  DimensionWeights,
-  FieldDimension,
-  FieldKind,
-  QuestionType,
-  RubricElicitation,
-} from "@/lib/types";
+import type { Dimension, DimensionWeights, FieldDimension, FieldKind, QuestionType } from "@/lib/types";
 
 /** The editable shape of one Rubric Field in the workbench. */
 export interface EditableField {
@@ -17,8 +10,6 @@ export interface EditableField {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  /** Conversation instrument only (ADR-0036): required or conditional. */
-  elicitation: RubricElicitation;
   /** The field's provenance; blank when the author has none to record. */
   sourceRef: string;
 }

@@ -680,20 +680,20 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator('.rubric-editor-row input[aria-label$="label"]')).toHaveValue(
         "Clarifies the goal before asking for work",
       );
-      // #126: the stored elicitation declaration reads as Applies to in the
-      // expanded editor; the internal word is gone.
-      await expect(admin.getByRole("columnheader", { name: "Applies to" }).first()).toBeVisible();
-      await expect(admin.getByLabel(/applies to$/i).first()).toBeVisible();
-      await expect(admin.getByText("Every task", { exact: true }).first()).toBeVisible();
-      await expect(admin.getByText("Elicitation", { exact: true })).toHaveCount(0);
+      // #164: the retired Applies-to declaration is gone from both the summary
+      // columns and the expanded editor; every configured field is required.
+      await expect(admin.getByRole("columnheader", { name: "Applies to" })).toHaveCount(0);
+      await expect(admin.getByLabel(/applies to$/i)).toHaveCount(0);
+      await expect(admin.getByText("Every task", { exact: true })).toHaveCount(0);
+      await expect(admin.getByText("When the task calls for it", { exact: true })).toHaveCount(0);
       await admin.locator(".rubric-field-toggle").first().click();
 
       await admin.getByRole("button", { name: /Browse defaults/ }).click();
       const libraryDialog = admin.getByRole("dialog", { name: "Default scoring options" });
       await expect(libraryDialog).toBeVisible();
-      // #138: each row is a field name and its instruction — the dimension,
-      // Applies-to and source-reference chips and the "In scoring" label are gone,
-      // and the footer counts what is selected and what is not added.
+      // #138: each row is a field name and its instruction — the dimension and
+      // source-reference chips and the "In scoring" label are gone, and the footer
+      // counts what is selected and what is not added.
       await expect(libraryDialog.getByText("In scoring", { exact: true })).toHaveCount(0);
       await expect(libraryDialog.getByText(/not in scoring/)).toHaveCount(0);
       await expect(libraryDialog.getByText(/not added/)).toBeVisible();

@@ -39,7 +39,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
   const conversationDefaults = conversationInstrumentDefaults();
   // The Scoring default library offers the resolved catalogue's full field set
-  // (enabled defaults + the opt-in conditionals), not only the type-change seed.
+  // (the template fields plus the opt-in ones), not only the type-change seed.
   // Only Conversation Questions use it; a non-Conversation Question must not
   // depend on a developer-material catalogue being readable.
   const conversationCatalogue =
@@ -90,7 +90,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               target: field.target,
               weight: field.weight,
               dimension: field.dimension,
-              elicitation: field.elicitation ?? "required",
               sourceRef: field.sourceRef ?? "",
             }))}
             defaultConversationWeights={conversationDefaults.dimensionWeights}
@@ -102,7 +101,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
               target: field.target,
               weight: field.weight,
               dimension: field.dimension,
-              elicitation: field.elicitation ?? "required",
               sourceRef: field.sourceRef ?? "",
             })) ?? []}
             conversationInstrumentVersion={conversationCatalogue?.instrumentVersion ?? ""}

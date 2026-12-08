@@ -165,7 +165,6 @@ export function ConfigEditor({
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      elicitation: field.elicitation ?? "required",
       sourceRef: field.sourceRef ?? "",
     })),
   );
@@ -304,7 +303,6 @@ export function ConfigEditor({
     if (type === "open_ended") {
       return defaultPromptFields().map((field) => ({
         ...field,
-        elicitation: "required" as const,
         sourceRef: "",
       }));
     }
@@ -348,7 +346,6 @@ export function ConfigEditor({
       setFields(
         defaultPromptFields().map((field) => ({
           ...field,
-          elicitation: "required",
           sourceRef: "",
         })),
       );
@@ -389,7 +386,6 @@ export function ConfigEditor({
         target: dimension === "prompt" ? 1 : 0,
         weight: 1,
         dimension,
-        elicitation: "required",
         sourceRef: "",
       },
     ]);
@@ -529,9 +525,8 @@ export function ConfigEditor({
             target: normaliseFieldTarget(field.kind, Number(field.target) || 0),
             weight: Number(field.weight) || 1,
             dimension: field.dimension,
-            // The instrument authoring columns are Conversation-only; an
-            // Open-Ended field keeps them null so its fingerprint is unchanged.
-            elicitation: type === "conversation" ? field.elicitation : null,
+            // The retired Applies-to declaration (#164) is never authored: every
+            // configured field is required, and only the provenance remains.
             sourceRef: type === "conversation" && field.sourceRef.trim() !== "" ? field.sourceRef.trim() : null,
           }))
         : [],

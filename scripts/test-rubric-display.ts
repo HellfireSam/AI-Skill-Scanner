@@ -6,10 +6,8 @@
  */
 
 import {
-  RUBRIC_APPLIES_TO_LABELS,
   SCORING_TYPE_LABELS,
   SCORING_TYPES,
-  appliesToText,
   normaliseFieldTarget,
   scoringTypeSummary,
   sourceRefText,
@@ -28,14 +26,6 @@ function equal(actual: unknown, expected: unknown, message: string): void {
     console.error(`  ✗ ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
   }
 }
-
-// ---------------------------------------------------------------------------
-console.log("Applies-to wording (#126)");
-equal(RUBRIC_APPLIES_TO_LABELS.required, "Every task", "required reads Every task");
-equal(RUBRIC_APPLIES_TO_LABELS.conditional, "When the task calls for it", "conditional reads When the task calls for it");
-equal(appliesToText("required"), "Every task", "the required stored value resolves to Every task");
-equal(appliesToText("conditional"), "When the task calls for it", "the conditional stored value resolves to its words");
-equal(appliesToText(null), "Every task", "an absent stored value defaults to Every task");
 
 // ---------------------------------------------------------------------------
 console.log("Scoring type wording");

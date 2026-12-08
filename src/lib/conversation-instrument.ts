@@ -2,9 +2,10 @@
  * The default Conversation assessment instrument (ADR-0036, #59).
  *
  * The catalogue itself is data (`data/instruments/conversation-default.json`):
- * wording, targets, weights, ordering and elicitation are tunable without a code
- * change. This module only resolves the catalogue's **enabled default** — the
- * `required` fields — and its dimension weights for a new Question, the config
+ * wording, targets, weights, ordering, provenance and template membership are
+ * tunable without a code change. This module only resolves the catalogue's
+ * **template declaration** — the `template: true` fields a new Question starts
+ * from (#164) — and its dimension weights for a new Question, the config
  * workbench and the seed. The runtime scores from the pinned database
  * configuration; it never reads the catalogue file.
  */
@@ -14,6 +15,7 @@ import {
   loadDefaultConversationRubricCatalogue,
   loadQuestionRubricCatalogue,
   type ConversationRubricCatalogue,
+  type ConversationRubricCatalogueField,
 } from "./developer-material";
 import { validateWeights } from "./scoring";
 import { DEFAULT_WEIGHTS, type DimensionWeights, type RubricField } from "./types";
@@ -21,14 +23,14 @@ import { DEFAULT_WEIGHTS, type DimensionWeights, type RubricField } from "./type
 export interface ConversationInstrumentDefaults {
   instrumentVersion: string;
   dimensionWeights: DimensionWeights;
-  /** The 13 enabled default fields (8 prompt + 5 output); conditionals are opt-in. */
+  /** The fields the catalogue declares as the template (13 by default: 8 prompt + 5 output). */
   fields: RubricField[];
 }
 
-/** The whole pinned catalogue for the Rubric Field library (enabled + opt-in). */
+/** The whole pinned catalogue for the Rubric Field library (template + opt-in). */
 export interface ConversationInstrumentCatalogue {
   instrumentVersion: string;
-  fields: RubricField[];
+  fields: ConversationRubricCatalogueField[];
 }
 
 function dimensionWeightsOf(catalogue: ConversationRubricCatalogue): DimensionWeights {
@@ -52,21 +54,34 @@ function resolveCatalogue(questionKey?: string): ConversationRubricCatalogue {
 /**
  * The enabled instrument for a new Conversation Question: the Question's own
  * seed catalogue (`questions/<key>/rubric.json`) when it has one, otherwise the
- * committed default catalogue.
+ * committed default catalogue. The enabled set is the catalogue's explicit
+ * `template` declaration, never a stored Applies-to value (#164).
  */
 export function conversationInstrumentDefaults(questionKey?: string): ConversationInstrumentDefaults {
   const catalogue = resolveCatalogue(questionKey);
   return {
     instrumentVersion: catalogue.instrumentVersion,
     dimensionWeights: dimensionWeightsOf(catalogue),
-    fields: defaultEnabledInstrumentFields(catalogue).map((field, index) => ({ ...field, sortOrder: index })),
+    // The catalogue-only template declaration is resolved here and never leaks
+    // into the stored Rubric Field shape.
+    fields: defaultEnabledInstrumentFields(catalogue).map((field, index) => ({
+      key: field.key,
+      label: field.label,
+      description: field.description,
+      kind: field.kind,
+      target: field.target,
+      weight: field.weight,
+      dimension: field.dimension,
+      sourceRef: field.sourceRef ?? null,
+      sortOrder: index,
+    })),
   };
 }
 
 /**
- * Every field in the resolved catalogue, including the opt-in conditional ones.
- * The Scoring tab's default library offers these; the runtime never reads the
- * file, it scores from the pinned database configuration.
+ * Every field in the resolved catalogue, including the opt-in ones. The Scoring
+ * tab's default library offers these; the runtime never reads the file, it scores
+ * from the pinned database configuration.
  */
 export function conversationInstrumentCatalogue(questionKey?: string): ConversationInstrumentCatalogue {
   const catalogue = resolveCatalogue(questionKey);

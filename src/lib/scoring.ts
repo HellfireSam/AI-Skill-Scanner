@@ -279,12 +279,13 @@ export function allFieldsJudged(fields: FieldResult[]): boolean {
 }
 
 /**
- * The Conversation instrument's authoring contract (ADR-0036, #59). A
- * configuration can reach the database through a rollback or a direct write, so
- * Ready re-checks the things the save-time parser enforces: a stable non-empty
- * key, a supported kind, a dimension the judged rubric can score, and a valid
- * dimension-weight total. Returns the first problem as a Not-Ready reason, or
- * null when the instrument is well formed.
+ * The Conversation instrument's authoring contract (ADR-0036, #59; #164). Every
+ * configured field is required, so the contract no longer names an Applies-to
+ * value: a configuration can reach the database through a rollback or a direct
+ * write, so Ready re-checks the things the save-time parser enforces: a stable
+ * non-empty key, a supported kind, a dimension the judged rubric can score, and a
+ * valid dimension-weight total. Returns the first problem as a Not-Ready reason,
+ * or null when the instrument is well formed.
  */
 export function conversationInstrumentError(
   fields: RubricField[],
@@ -300,9 +301,6 @@ export function conversationInstrumentError(
     }
     if (field.dimension !== "output" && field.dimension !== "prompt") {
       return `Conversation instrument field "${field.key}" is not in an applicable dimension (output or prompt).`;
-    }
-    if (field.elicitation !== "required" && field.elicitation !== "conditional") {
-      return `Conversation instrument field "${field.key}" must be marked required or conditional.`;
     }
     if (!(field.weight > 0)) return `Conversation instrument field "${field.key}" must have a positive weight.`;
   }
