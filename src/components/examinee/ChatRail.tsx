@@ -2,17 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import { ChevronDownIcon, DownloadIcon, FileIcon } from "@/components/icons";
+import { ChatMarkdown } from "./ChatMarkdown";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { formatBytes } from "@/lib/format";
 
 /**
  * The case-file rail (spec #63, W2.2, Variant A).
  *
- * The Question brief, its Materials and the Conversation's submit/record card
- * stay available beside the chat on desktop and become a full-screen sheet on
- * narrow screens. Forwarding a file Material into a Turn is the only action here
- * besides reading and downloading; the Submit conversation card is rendered by
- * the parent (#143).
+ * The Problem statement and its Materials stay available beside the chat on
+ * desktop and become a full-screen sheet on narrow screens. The Problem
+ * statement and Expected output render through the sanitising markdown pipeline
+ * (#177); Materials stay plain disclosures.
+ * Forwarding a file Material into a Turn is the only action here besides reading
+ * and downloading.
  */
 export function ChatRail({
   statement,
@@ -21,7 +23,6 @@ export function ChatRail({
   forwardable,
   forwardedIds,
   onToggleForward,
-  submission,
   open = false,
   onClose,
 }: {
@@ -31,7 +32,6 @@ export function ChatRail({
   forwardable: boolean;
   forwardedIds: string[];
   onToggleForward: (materialItemId: string) => void;
-  submission: React.ReactNode;
   /** Narrow screens: the rail is a full-screen sheet opened from the Brief control. */
   open?: boolean;
   onClose?: () => void;
@@ -41,35 +41,30 @@ export function ChatRail({
     if (open) closeRef.current?.focus();
   }, [open]);
 
-  const paragraphs = statement
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph.length > 0);
-
   return (
     <aside
       id="case-file-rail"
       className={open ? "rail rail-open" : "rail"}
-      aria-label={open ? "Question brief, Materials and conversation" : "Case file"}
+      aria-label={open ? "Problem statement, Materials and conversation" : "Case file"}
       {...(open ? { role: "dialog", "aria-modal": true } : {})}
     >
       {onClose ? (
         <button ref={closeRef} type="button" className="btn btn-secondary btn-sm rail-close" onClick={onClose}>
-          Close brief
+          Close case file
         </button>
       ) : null}
       <section className="rail-section">
-        <h2>Question brief</h2>
-        {paragraphs.map((paragraph, index) => (
-          <p key={`paragraph-${index}`}>{paragraph}</p>
-        ))}
+        <h2>Problem statement</h2>
+        <ChatMarkdown>{statement}</ChatMarkdown>
         {desiredAnswer ? (
           <details className="rail-disclosure">
             <summary className="disclosure">
               Expected output
               <ChevronDownIcon aria-hidden="true" />
             </summary>
-            <div className="disclosure-body whitespace-pre-wrap">{desiredAnswer}</div>
+            <div className="disclosure-body">
+              <ChatMarkdown>{desiredAnswer}</ChatMarkdown>
+            </div>
           </details>
         ) : null}
       </section>
@@ -139,12 +134,7 @@ export function ChatRail({
             )}
           </div>
         )}
-        <p className="micro muted rail-note">
-          Materials are disclosed to the agent by the platform. Forward one into a Turn to reference it directly.
-        </p>
       </section>
-
-      {submission}
     </aside>
   );
 }

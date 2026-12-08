@@ -2401,9 +2401,10 @@
 
 /* ---------------------------------------------------- focus-mode chat (W2.2)
    The Examinee View is a chatbot surface, not a page (spec #63, Variant A). The
-   app chrome is absent: a session header spans the top, a case-file rail holds
-   the brief/material/Submission, the transcript scrolls on its own, and the
-   composer sticks to the bottom. No radius, no shadow; hairlines and type only. */
+   app chrome is absent: a session header spans the top (carrying the top-bar
+   Submit conversation action), a case-file rail holds the Problem statement and
+   Materials, the transcript scrolls on its own, and the composer sticks to the
+   bottom. No radius, no shadow; hairlines and type only. */
 
 @layer components {
   .focus-root {
@@ -2472,9 +2473,18 @@
   .session-meta {
     margin-left: auto;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 22px;
     flex: none;
+  }
+  /* Time remaining and Session tokens are two labelled measures: their titles sit
+     on one horizontal line (R7-1), so the two measures top-align and only the
+     preview chip and the actions centre against the taller token ring. */
+  .session-meta .session-preview {
+    align-self: center;
+  }
+  .session-meta .session-actions {
+    align-self: center;
   }
   .session-preview {
     font-size: 12px;
@@ -2641,6 +2651,15 @@
     font-size: 14px;
     padding: 0 14px;
   }
+  /* The top-bar Submit action is unavailable until a Turn exists; the reason sits
+     beside it so the fresh Session always explains the inert primary (#177). */
+  .session-submit-reason {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--muted);
+    max-width: 160px;
+    text-align: right;
+  }
   .session-brief-toggle {
     display: none;
   }
@@ -2711,9 +2730,6 @@
   .rail p + p {
     margin-top: 10px;
   }
-  .rail-note {
-    margin-top: 10px;
-  }
   .rail-disclosure {
     margin-top: 12px;
   }
@@ -2752,6 +2768,17 @@
     font-size: 14px;
     line-height: 1.65;
     color: var(--muted);
+  }
+  .rail .md {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .rail .md > * + * {
+    margin-top: 10px;
+  }
+  .rail .md ul,
+  .rail .md ol {
+    padding-left: 20px;
   }
   .materials {
     border-top: 1px solid var(--line);
@@ -2822,50 +2849,7 @@
     color: var(--text);
   }
 
-  /* Submission card in the rail ---------------------------------- */
-  .submission {
-    background: var(--orange-wash);
-    border-top: 2px solid var(--ink);
-    padding: 16px;
-  }
-  .submission-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 4px;
-  }
-  .submission-head h2 {
-    font-family: var(--sans);
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .submission p.lede {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--muted);
-    margin-bottom: 12px;
-  }
-  .submission-textarea {
-    min-height: 132px;
-    font-size: 14px;
-    background: var(--white);
-  }
-  .submission-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 6px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .submission .note {
-    margin-top: 10px;
-    padding: 10px 12px;
-    font-size: 13px;
-  }
+  /* Submission files (the confirmation dialog) -------------------- */
   .submission-files {
     margin-top: 12px;
     border-top: 1px solid var(--line);
@@ -2904,47 +2888,6 @@
   .submission-uploading-name {
     flex: 1;
   }
-  .submission-file-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: none;
-  }
-  .submission-file-actions .icon-btn {
-    width: 26px;
-    height: 26px;
-  }
-  .submission-file-actions .rail-action {
-    margin-top: 0;
-    font-size: 12px;
-  }
-  .submission-attach {
-    margin-top: 10px;
-    height: 34px;
-    font-size: 13px;
-    padding: 0 12px;
-  }
-  .submission-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
-  }
-  .submission-blocker {
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-  .submission-actions .btn {
-    flex: none;
-  }
-  .submission-stored {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text);
-  }
-
   /* transcript ---------------------------------------------------- */
   .transcript {
     flex: 1;
@@ -2995,8 +2938,9 @@
     text-align: right;
     margin-top: 6px;
   }
-  /* A Turn that never became a Turn — refused (#113) or stopped (#108): the
-     message stays where it was written, visibly flagged, with its one notice. */
+  /* A Turn the examinee stopped mid-reply (#108): the message stays where it was
+     written, visibly flagged, with its one notice. A refused prompt is no longer
+     flagged — it reads as an ordinary message plus reply (#177). */
   .msg-flagged .bubble {
     background: var(--error-wash);
     border-left: 2px solid var(--error);

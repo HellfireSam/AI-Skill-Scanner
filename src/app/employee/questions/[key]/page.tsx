@@ -75,7 +75,6 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
         }}
         materialItems={materialItems}
         resumeSessionId={activeSession?.sessionId ?? null}
-        homeHref="/employee"
         backHref="/employee"
         backLabel="Employee home"
         exitHref="/employee"

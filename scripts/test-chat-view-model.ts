@@ -20,15 +20,26 @@ import {
   type ConversationTranscriptState,
 } from "../src/lib/conversation-transcript";
 import {
+  ACTIVITY_WORKING_LABEL,
+  activitySummary,
+  CHAT_EMPTY_STATE,
   chatHasTurns,
+  chatSubline,
   COMPOSER_ACCESSIBLE_NAME,
+  composerHint,
   composerPlaceholder,
   projectChat,
+  REFUSAL_REPLY,
   sessionTokenMeasure,
+  STEP_READ_LABEL,
+  STEP_WRITE_LABEL,
+  toolStepLabel,
+  WORKING_STATUS_LABEL,
   type ChatItem,
   type ChatRenderContext,
 } from "../src/lib/chat-view-model";
 import { sessionTokenUsage } from "../src/lib/session-limits";
+import { SESSION_STATUS_COPY } from "../src/lib/vocabulary";
 import type {
   InterruptedAttemptState,
   RefusedAttemptState,
@@ -217,8 +228,6 @@ const CONTEXT: ChatRenderContext = {
   materials: MATERIALS,
   connectionNotice: null,
   finishError: null,
-  reportHref: "/sessions/77",
-  homeHref: null,
   previewWarning: null,
 };
 
@@ -243,6 +252,10 @@ function main(): void {
   const baseItems = projectChat(base, CONTEXT);
   equal(kinds(baseItems), ["system", "user", "agent", "user", "agent"], "the projection pairs each user Turn with its agent reply after the Session-started notice");
   assert(baseItems[0].kind === "system" && baseItems[0].key === "system:session-started", "the Session-started notice is one inline system message");
+  assert(
+    baseItems[0].kind === "system" && baseItems[0].title === "Session started" && baseItems[0].text === undefined,
+    "the Session-started notice is its title only: no harness, model or timer sentence",
+  );
   const userNumbers = baseItems.filter((item) => item.kind === "user").map((item) => (item.kind === "user" ? item.turnNumber : -1));
   equal(userNumbers, [1, 2], "Turn numbering follows the visible active path");
   const agentOutputs = baseItems.filter((item) => item.kind === "agent").map((item) => (item.kind === "agent" ? item.output : null));
@@ -359,7 +372,11 @@ function main(): void {
     equal(toolItem.tokensTotal, 1_204, "the reply meta carries the recorded token count");
     equal(toolItem.durationMs, 4_200, "the reply meta carries the recorded latency");
     equal(toolItem.steps.map((step) => step.state), ["done", "done", "failed", "done"], "activity steps record the read, both tool outcomes and the Skill run");
-    assert(toolItem.steps.some((step) => step.label === "Used create_document"), "a tool call is named as a step");
+    equal(
+      toolItem.steps.map((step) => step.label),
+      [STEP_READ_LABEL, "Preparing the document", "Used search_web", "Ran table-analysis · analyse_table"],
+      "the read step speaks the examinee's language, document creation has its own words and any other tool keeps its plain name",
+    );
     assert(toolItem.steps.some((step) => step.state === "failed"), "a failed tool is visibly failed");
     equal(toolItem.deliverables.length, 1, "a generated Artifact is a deliverable on the agent message");
     equal(toolItem.deliverables[0].downloadUrl, "/api/artifacts/11/download", "the deliverable links to its signed download");
@@ -481,7 +498,7 @@ function main(): void {
   );
   const branchNotice = branchItems.find((item) => item.kind === "system" && item.key === "system:branch");
   assert(
-    branchNotice?.kind === "system" && branchNotice.text.includes("2 displaced Turn"),
+    branchNotice?.kind === "system" && (branchNotice.text ?? "").includes("2 displaced Turn"),
     "the branch notice explains that displaced Turns remain in evidence",
   );
 
@@ -505,8 +522,8 @@ function main(): void {
   assert(streamingAgent?.kind === "agent" && streamingAgent.streaming === true, "the working row is marked as streaming");
   if (streamingAgent?.kind === "agent") {
     assert(
-      streamingAgent.steps.some((step) => step.label === "Writing the reply…" && step.state === "running"),
-      "the working row shows writing as the live step",
+      streamingAgent.steps.some((step) => step.label === STEP_WRITE_LABEL && step.state === "running"),
+      "the working row shows writing the response as the live step",
     );
     assert(streamingAgent.steps.some((step) => step.label === "Used analyse_table"), "tool steps appear as they land");
   }
@@ -531,7 +548,7 @@ function main(): void {
     "exactly one working row is shown for the in-flight Turn",
   );
   assert(
-    nextTurnItems.every((item) => item.kind !== "agent" || !item.streaming || item.steps.some((step) => step.label === "Writing the reply…")),
+    nextTurnItems.every((item) => item.kind !== "agent" || !item.streaming || item.steps.some((step) => step.label === STEP_WRITE_LABEL)),
     "the working row shows the writing step",
   );
 
@@ -634,25 +651,36 @@ function main(): void {
   );
 
 
+  // A terminal Session's chat address redirects to its report instead of
+  // rendering a second screen, so the projection carries no finish/expiry notice,
+  // no View report link and no "scoring runs on it" explanation (#177).
   const finishedState = reduceTranscript(
     stateFromEvents([event(1, "user_prompt", turnPayload(turn(1, null, 0, "First", "First reply"))), event(2, "model_response", { agentOutput: "First reply" })]),
     { type: "event", event: event(3, "session_finished", { status: "finished" }) },
   );
   const finished = projectChat(finishedState, CONTEXT);
-  const terminal = finished.at(-1);
-  assert(terminal?.kind === "system" && terminal.key === "system:finished", "finishing places one system message at the end of the transcript");
   assert(
-    terminal?.kind === "system" && (terminal.links ?? []).some((link) => link.href === "/sessions/77"),
-    "the finished message links to the stored evidence",
+    finished.every((item) => item.kind !== "system" || !["system:finished", "system:expired"].includes(item.key)),
+    "a finished Session renders no Session finished notice and no View report link",
+  );
+  const expiredState = reduceTranscript(finishedState, {
+    type: "event",
+    event: event(4, "session_expired", { status: "expired", reason: "time_limit" }),
+  });
+  assert(
+    !JSON.stringify(projectChat(expiredState, CONTEXT)).includes("Expired"),
+    "a time-limit Session prints no Expired word on the chat surface",
+  );
+  const abandonedState = reduceTranscript(finishedState, {
+    type: "event",
+    event: event(5, "session_expired", { status: "abandoned", reason: "time_limit_no_turns" }),
+  });
+  const abandonedNotice = projectChat(abandonedState, CONTEXT).find(
+    (item) => item.kind === "system" && item.key === "system:abandoned",
   );
   assert(
-    terminal?.kind === "system" && /scoring runs on it as well/i.test(terminal.text),
-    "a finished Preview says scoring runs on it too",
-  );
-  const examineeTerminal = projectChat(finishedState, { ...CONTEXT, preview: false }).at(-1);
-  assert(
-    examineeTerminal?.kind === "system" && /scoring continues separately/i.test(examineeTerminal.text),
-    "a finished examinee Session explains that scoring continues separately",
+    abandonedNotice?.kind === "system" && abandonedNotice.title === SESSION_STATUS_COPY.abandoned.label,
+    "an abandoned Session (no report to redirect to) keeps one notice worded from the status-vocabulary map",
   );
 
   const withConcerns = projectChat(finishedState, {
@@ -701,7 +729,7 @@ function main(): void {
   equal(activeTranscript(base).length, 2, "the projection and the reducer agree on the active path");
 
 
-  console.log("A refused prompt stays in place, flagged, with one notice (#113)");
+  console.log("A refused prompt reads as an ordinary message with no Turn number (#177)");
   const refusalVerdict = {
     seq: 2,
     rule: "screening",
@@ -738,20 +766,48 @@ function main(): void {
     event(5, "model_response", { agentOutput: "Second reply" }),
   ]);
   const refusedItems = projectChat(refusedState, CONTEXT);
-  const refusedItem = refusedItems.find((item) => item.kind === "refused");
-  assert(refusedItem?.kind === "refused" && refusedItem.input === refusedAttempt.input, "the refused prompt renders verbatim as the examinee's message");
+  const refusedItem = refusedItems.find((item) => item.kind === "user" && item.key === "refused:3");
   assert(
-    refusedItem?.kind === "refused" && refusedItem.notice.title === "Prompt injection",
-    "the refused prompt's one notice names the real violation, not a generic limit",
+    refusedItem?.kind === "user" && refusedItem.input === refusedAttempt.input,
+    "the refused prompt renders verbatim as an ordinary examinee message",
   );
-  assert(refusedItems.filter((item) => item.kind === "refused").length === 1, "one refused attempt renders one flagged message");
+  assert(
+    refusedItems.every((item) => (item as { kind: string }).kind !== "refused"),
+    "a refused prompt no longer projects a separate flagged kind",
+  );
+  assert(
+    refusedItem?.kind === "user" && refusedItem.turnNumber === null,
+    "the refused prompt carries no Turn number",
+  );
+  assert(
+    refusedItem?.kind === "user" && refusedItem.canEdit === false && refusedItem.attachments.length === 0,
+    "the refused prompt offers no edit or regenerate action and carries no attachments",
+  );
+  const refusalReplyIndex = refusedItems.findIndex((item) => item.key === "refused-reply:3");
+  const refusalReply = refusedItems[refusalReplyIndex];
+  assert(
+    refusalReply?.kind === "agent" && refusalReply.output === REFUSAL_REPLY,
+    "the refused prompt is followed by the agent's plain refusal reply",
+  );
+  assert(
+    refusalReply?.kind === "agent" && refusalReply.turnId === null && refusalReply.canRegenerate === false,
+    "the refusal reply is an ordinary agent message, not a numbered Turn reply",
+  );
+  assert(
+    refusedItems.indexOf(refusedItem!) + 1 === refusalReplyIndex,
+    "the refusal reply sits directly beneath the message that triggered it",
+  );
   assert(!refusedItems.some((item) => item.key === "system:notice:2"), "the refusing verdict is not also rendered as a stacked notice");
   assert(!refusedItems.some((item) => item.key === "system:error"), "a guardrail refusal does not also show the generic not-recorded notice");
-  assert(refusedItem?.kind === "refused" && !("turnNumber" in refusedItem), "a refused prompt carries no Turn number");
+  assert(
+    refusedItems.filter((item) => item.kind === "system").length === 1,
+    "the refusal adds no guardrail label, category or warning system row",
+  );
   const refusedIndex = refusedItems.findIndex((item) => item.key === "refused:3");
   assert(
-    refusedIndex < refusedItems.findIndex((item) => item.key === "user:2"),
-    "the refused prompt stays above the prompt the examinee sends afterwards",
+    refusedIndex > refusedItems.findIndex((item) => item.key === "agent:1") &&
+      refusedIndex < refusedItems.findIndex((item) => item.key === "user:2"),
+    "the refused prompt keeps its place above the prompt the examinee sends afterwards",
   );
   equal(activeTranscript(refusedState).map((entry) => entry.examineeInput), ["First", "Second"], "the refused prompt is not part of the Active Path");
   equal(refusedState.refusedAttempts.length, 1, "the transcript retains the refused attempt from the live Event");
@@ -797,10 +853,16 @@ function main(): void {
     }),
   });
   const reloadedRefusedItems = projectChat(reloadedRefused, CONTEXT);
-  const reloadedItem = reloadedRefusedItems.find((item) => item.kind === "refused");
+  const reloadedItem = reloadedRefusedItems.find((item) => item.kind === "user" && item.key === "refused:3");
   assert(
-    reloadedItem?.kind === "refused" && reloadedItem.input === refusedAttempt.input && reloadedItem.notice.title === "Prompt injection",
-    "a reload rebuilds the flagged prompt and its notice from the Session read model",
+    reloadedItem?.kind === "user" &&
+      reloadedItem.input === refusedAttempt.input &&
+      reloadedItem.turnNumber === null,
+    "a reload rebuilds the refused prompt as an ordinary unnumbered message from the Session read model",
+  );
+  assert(
+    reloadedRefusedItems.some((item) => item.kind === "agent" && item.key === "refused-reply:3" && item.output === REFUSAL_REPLY),
+    "a reload rebuilds the agent's plain refusal reply",
   );
   equal(
     reloadedRefusedItems.findIndex((item) => item.key === "refused:3"),
@@ -816,7 +878,7 @@ function main(): void {
     }),
   });
   assert(
-    projectChat(afterRefresh, CONTEXT).some((item) => item.kind === "refused"),
+    projectChat(afterRefresh, CONTEXT).some((item) => item.kind === "user" && item.key === "refused:3"),
     "a Turn success/snapshot refresh keeps the refused attempt in place",
   );
 
@@ -921,6 +983,48 @@ function main(): void {
     composerPlaceholder({ streaming: true, editMode: true, filesIn: true }),
     "You can keep typing — sending resumes when this reply finishes…",
     "an in-flight reply states the sending pause before edit or file copy",
+  );
+
+  console.log("The refreshed chat copy (#177)");
+  equal(
+    chatSubline("deepseek-flash"),
+    "Conversation · deepseek-flash",
+    "the session header names the Conversation and the model only, with no harness version",
+  );
+  equal(chatSubline(null), "Conversation · model pending", "the subline still reads when the model is not yet resolved");
+  equal(
+    CHAT_EMPTY_STATE,
+    "No messages yet. Send your first message below",
+    "the empty state uses the approved conventional wording",
+  );
+  equal(WORKING_STATUS_LABEL, "Thinking…", "the working row says Thinking…");
+  equal(ACTIVITY_WORKING_LABEL, "Working through your request", "the open activity timeline says what the agent is doing");
+  equal(activitySummary(true, 3), ACTIVITY_WORKING_LABEL, "while working, the activity summary explains the work");
+  equal(activitySummary(false, 3), "Show 3 steps", "once finished, the collapsed timeline offers Show N steps");
+  equal(activitySummary(false, 1), "Show 1 step", "a single step is singular");
+  equal(toolStepLabel("create_document"), "Preparing the document", "document creation has its own words");
+  equal(toolStepLabel("search_web"), "Used search_web", "any other tool keeps its plain fallback name");
+  equal(STEP_READ_LABEL, "Reading your message", "the read step speaks the examinee's language");
+  equal(STEP_WRITE_LABEL, "Writing the response…", "the writing step reads as the approved set");
+  equal(
+    composerHint({ uploading: false, streaming: true, stopping: false }),
+    "Replying — you can keep typing, or stop the reply",
+    "the in-flight composer hint carries the approved wording",
+  );
+  equal(
+    composerHint({ uploading: false, streaming: true, stopping: true }),
+    "Stopping the reply…",
+    "stopping still says what is happening",
+  );
+  equal(
+    composerHint({ uploading: true, streaming: false, stopping: false }),
+    "Uploading…",
+    "uploading still says what is happening",
+  );
+  equal(
+    composerHint({ uploading: false, streaming: false, stopping: false }),
+    "Enter sends · Shift + Enter for a new line",
+    "the idle composer hint is unchanged",
   );
 
   const okMeasure = sessionTokenMeasure(sessionTokenUsage(3_420, 5_000));
