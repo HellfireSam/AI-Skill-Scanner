@@ -460,6 +460,10 @@ const conversationField = field({
   sourceRef: "Anthropic's 4D Framework · Delegation #9",
 });
 assert(
+  !/4d-indicators@/.test(conversationField.sourceRef ?? ""),
+  "the current Conversation instrument stores plain-word provenance (#166)",
+);
+assert(
   conversationInstrumentError([conversationField], DEFAULT_WEIGHTS.conversation) === null,
   "a well-formed Conversation instrument passes the authoring contract",
 );
