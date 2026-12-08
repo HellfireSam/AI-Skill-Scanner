@@ -1,32 +1,21 @@
 import Link from "next/link";
 import { FUNCTION_COLORS, buildDashboard } from "@/lib/analytics";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { getLatestValidation, listFunctions, listQuestions } from "@/lib/repository";
+import { getLatestValidation, listQuestions } from "@/lib/repository";
 import { checkReadiness } from "@/lib/readiness";
-import { bandOf } from "@/lib/scoring";
-import { EmptyState, FilterLink, PageHeader, Stamp, StatusStamp, SummaryBand, SummaryCell } from "@/components/ui";
-import { BandMiniBar, DimensionMatrix } from "@/components/charts";
-import { QUESTION_TYPE_LABELS } from "@/lib/types";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { formatScore } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const rawFilter = Array.isArray(params.function) ? params.function[0] : params.function;
+/**
+ * The Dashboard is a Ledger: one Function table carrying every headline number,
+ * an all-functions totals row, and three plain lines of what needs attention.
+ * It is a single-screen overview; depth lives in the Question log.
+ */
+export default async function DashboardPage() {
   const { organizationId } = await requireAdminIdentity();
-  const allFunctions = await listFunctions(organizationId);
-  const filter = rawFilter && allFunctions.some((fn) => fn.slug === rawFilter) ? rawFilter : null;
-  const data = await buildDashboard(organizationId, filter);
-  const colors: Record<string, string> = {};
-  allFunctions.forEach((fn, index) => {
-    colors[fn.slug] = FUNCTION_COLORS[index % FUNCTION_COLORS.length];
-  });
-
+  const data = await buildDashboard(organizationId, null);
   const questions = await listQuestions(organizationId);
   const activeQuestions = questions.filter((question) => !question.archived);
   const readiness = await Promise.all(
@@ -35,20 +24,37 @@ export default async function DashboardPage({
       state: checkReadiness(question, await getLatestValidation(organizationId, question.id)),
     })),
   );
-  const readyCount = readiness.filter((entry) => entry.state.status === "ready").length;
-  const averageBand = bandOf(data.kpis.avgTotal);
-  const inScope = data.functions.length;
-  const totalAttempts = data.kpis.attempts;
 
-  const scoredFunctions = data.functions
-    .filter((fn) => fn.avgTotal !== null)
-    .slice()
-    .sort((a, b) => (b.avgTotal ?? 0) - (a.avgTotal ?? 0));
-  const highest = scoredFunctions[0] ?? null;
-  const lowest = scoredFunctions[scoredFunctions.length - 1] ?? null;
-  const topBand = data.histogram[data.histogram.length - 1]?.total ?? 0;
-  const belowForty = (data.histogram[0]?.total ?? 0) + (data.histogram[1]?.total ?? 0);
-  const silentFunctions = data.functions.filter((fn) => fn.attempts === 0);
+  const readyCount = readiness.filter((entry) => entry.state.status === "ready").length;
+  const notReady = readiness.filter((entry) => entry.state.status !== "ready");
+  const questionsWithNoAttempts = data.questionUsage.filter((row) => row.attempts === 0 && !row.archived);
+
+  const colors: Record<string, string> = {};
+  data.functions.forEach((fn, index) => {
+    colors[fn.slug] = FUNCTION_COLORS[index % FUNCTION_COLORS.length];
+  });
+
+  const readinessByFunction = new Map<string, { ready: number; total: number }>();
+  for (const entry of readiness) {
+    const counts = readinessByFunction.get(entry.question.functionSlug) ?? { ready: 0, total: 0 };
+    counts.total += 1;
+    if (entry.state.status === "ready") counts.ready += 1;
+    readinessByFunction.set(entry.question.functionSlug, counts);
+  }
+
+  const sortedFunctions = data.functions.slice().sort((a, b) => {
+    if (a.avgTotal === null && b.avgTotal === null) return a.name.localeCompare(b.name);
+    if (a.avgTotal === null) return 1;
+    if (b.avgTotal === null) return -1;
+    return b.avgTotal - a.avgTotal;
+  });
+
+  const awaitingFunctionNames = data.functions
+    .filter((fn) => fn.awaitingAttempts > 0)
+    .map((fn) => fn.name);
+
+  const questionWord = (count: number) => (count === 1 ? "Question" : "Questions");
+  const attemptWord = (count: number) => (count === 1 ? "Attempt" : "Attempts");
 
   return (
     <div>
@@ -66,348 +72,155 @@ export default async function DashboardPage({
         }
       />
 
-      <SummaryBand
-        label="Programme summary"
-        innerClassName="mt-10 grid-cols-2 lg:grid-cols-4"
-      >
-        <SummaryCell label={`Attempts analysed, scored · ${data.kpis.awaitingAssessment} not assessed`}>
-          {data.kpis.attempts}
-        </SummaryCell>
-        <SummaryCell label={`Average weighted total${averageBand ? ` · ${averageBand}` : ""}`}>
-          {data.kpis.avgTotal === null ? "—" : formatScore(data.kpis.avgTotal)}
-          <small>/ 100</small>
-        </SummaryCell>
-        <SummaryCell label="Employees assessed, in scope">
-          {data.kpis.assessed}
-          <small>of {data.kpis.employees}</small>
-        </SummaryCell>
-        <SummaryCell label="Questions ready, validation passed">
-          {readyCount}
-          <small>of {activeQuestions.length}</small>
-        </SummaryCell>
-      </SummaryBand>
-
-      <div className="mt-7 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
-        <nav aria-label="Function scope" className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-          <span className="text-[13px] font-bold text-ink">Scope</span>
-          <FilterLink href="/admin/dashboard" active={filter === null}>
-            All functions
-          </FilterLink>
-          {allFunctions.map((fn) => (
-            <FilterLink key={fn.slug} href={`/admin/dashboard?function=${fn.slug}`} active={filter === fn.slug}>
-              <span className="mr-2 inline-block">
-                <span className="swatch" style={{ backgroundColor: colors[fn.slug] }} />
-              </span>
-              {fn.name}
-            </FilterLink>
-          ))}
-        </nav>
-      </div>
-
-      <section className="split section" id="figure-01" aria-labelledby="measurement-title">
-        <div className="panel">
-          <div className="panel-head">
-            <div>
-              <h2 id="measurement-title" className="section-title">
-                Weighted total by function
-              </h2>
-            </div>
-          </div>
-          <div className="panel-body">
-            <ul className="chart">
-              {data.functions.map((fn) => (
-                <li
-                  key={fn.slug}
-                  className="chart-row grid-cols-[88px_minmax(0,1fr)_100px] gap-x-3 sm:grid-cols-[110px_minmax(0,1fr)_104px] sm:gap-x-[18px]"
-                >
-                  <div className="chart-name">
-                    <span className="swatch" style={{ backgroundColor: colors[fn.slug] }} />
-                    {fn.name}
-                  </div>
-                  <div className="chart-track">
-                    <span className="chart-cut" style={{ left: "60%" }} aria-hidden="true" />
-                    <span className="chart-cut" style={{ left: "80%" }} aria-hidden="true" />
-                    {fn.avgTotal !== null ? (
-                      <span
-                        className="chart-bar"
-                        style={{
-                          width: `${Math.min(Math.max(fn.avgTotal, 0), 100)}%`,
-                          backgroundColor: colors[fn.slug],
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="chart-value">
-                    {fn.avgTotal === null ? (
-                      <span>No attempts yet</span>
-                    ) : (
-                      <>
-                        {formatScore(fn.avgTotal)} <span>· n {fn.attempts}</span>
-                      </>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="chart-legend">
-              <span>
-                n = {totalAttempts} scored attempts · {data.functions.length} function
-                {data.functions.length === 1 ? "" : "s"} · band limits 60 / 80
-              </span>
-            </div>
-
-            <div className="mt-6 border-t border-hairline pt-4">
-              <h3 className="text-[13px] font-bold text-ink">Reading</h3>
-              <ul className="mt-2 grid gap-x-10 gap-y-2 sm:grid-cols-2">
-                <li className="text-[13px] leading-relaxed text-muted">
-                  {topBand} of {totalAttempts} attempts land in the 80–100 band.
-                </li>
-                <li className="text-[13px] leading-relaxed text-muted">
-                  {belowForty > 0 ? `${belowForty} attempts score below 40; ` : "No attempt scores below 40; "}
-                  {lowest ? (
-                    <>
-                      the lowest function average is <span className="text-ink">{lowest.name}</span>, at{" "}
-                      {formatScore(lowest.avgTotal)}.
-                    </>
-                  ) : null}
-                </li>
-                {highest ? (
-                  <li className="text-[13px] leading-relaxed text-muted">
-                    <span className="text-ink">{highest.name}</span> carries the highest function average at{" "}
-                    {formatScore(highest.avgTotal)}.
-                  </li>
-                ) : null}
-                {silentFunctions.length > 0 ? (
-                  <li className="text-[13px] leading-relaxed text-muted">
-                    {silentFunctions.map((fn) => fn.name).join(", ")} {silentFunctions.length === 1 ? "has" : "have"} no
-                    attempts yet.
-                  </li>
-                ) : null}
-              </ul>
-            </div>
-          </div>
+      {data.functions.length === 0 ? (
+        <div className="mt-8">
+          <EmptyState
+            title="No Functions yet."
+            body="Once a Function exists, its participation and Weighted Total appear here."
+          />
         </div>
+      ) : (
+        <section aria-labelledby="ledger-title">
+          <h2 id="ledger-title" className="sr-only">
+            Weighted total by Function
+          </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 pt-7 pb-3.5">
+            <p className="text-[13px] text-muted">Average weighted total out of 100 · sorted highest first</p>
+            <p className="text-[13px] text-muted">n = {data.kpis.attempts} scored attempts</p>
+          </div>
 
-        <aside className="panel" aria-labelledby="gate-title">
-          <div className="panel-head">
-            <h2 id="gate-title" className="section-title">
-                Readiness gate
-              </h2>
-            <div className="shrink-0">
-              <Stamp tone={readyCount === activeQuestions.length ? "ready" : "pending"}>
-                {readyCount} of {activeQuestions.length} ready
-              </Stamp>
-            </div>
-          </div>
-          <div className="panel-body">
-            <ul className="border-t border-hairline">
-              {readiness.map(({ question, state }) => (
-                <li key={question.key} className="border-b border-hairline py-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <Link
-                      href={`/admin/questions/${question.key}/config`}
-                      className="strong-link text-[14px] leading-snug"
-                    >
-                      {question.title}
-                    </Link>
-                    <StatusStamp status={state.status} reason={state.reason} />
-                  </div>
-                  <span className="block text-[13px] text-muted">{question.functionName}</span>
-                  {state.status !== "ready" ? (
-                    <p className="mt-1 text-[13px] leading-snug text-muted" title={state.reason}>
-                      {state.reason}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
-              <Link href="/admin/questions" className="row-action">
-                Open the question log
-              </Link>
-              <span className="text-[13px] text-faint">{activeQuestions.length} active</span>
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section className="section" id="table-01" aria-labelledby="function-record-title">
-        <div className="section-head">
-          <div>
-            <h2 id="function-record-title">Function record</h2>
-          </div>
-          <div className="legend">
-            <span className="legend-item">
-              <span className="swatch" style={{ backgroundColor: "var(--series-1)" }} /> Advanced
-            </span>
-            <span className="legend-item">
-              <span className="swatch" style={{ backgroundColor: "var(--series-2)" }} /> Proficient
-            </span>
-            <span className="legend-item">
-              <span className="swatch" style={{ backgroundColor: "var(--series-3)" }} /> Developing
-            </span>
-          </div>
-        </div>
-        <div className="table-wrap">
-          <table className="data min-w-full md:min-w-[840px]">
-            <thead>
-              <tr>
-                <th>Function</th>
-                <th className="right hidden md:table-cell">Employees</th>
-                <th className="right hidden md:table-cell">Assessed</th>
-                <th className="right">Attempts</th>
-                <th className="right hidden md:table-cell">Awaiting</th>
-                <th className="right">Avg final score</th>
-                <th className="right hidden md:table-cell">Avg weighted total</th>
-                <th className="hidden w-[190px] md:table-cell">Proficiency mix</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.functions.map((fn) => (
-                <tr key={fn.slug}>
-                  <td>
-                    <span className="inline-flex items-center gap-2 font-bold text-ink">
-                      <span className="swatch" style={{ backgroundColor: colors[fn.slug] }} />
-                      {fn.name}
-                    </span>
-                  </td>
-                  <td className="num right hidden md:table-cell">{fn.employees}</td>
-                  <td className="num right hidden md:table-cell">{fn.assessed}</td>
-                  <td className="num right">{fn.attempts}</td>
-                  <td className="num right hidden md:table-cell">
-                    {fn.awaitingAttempts > 0 ? (
-                      <span title="Conversation Attempts awaiting the deferred assessment framework">
-                        {fn.awaitingAttempts}
-                      </span>
-                    ) : (
-                      <span className="text-faint">—</span>
-                    )}
-                  </td>
-                  <td className="num right">
-                    {fn.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(fn.avgFinalScore)}
-                  </td>
-                  <td className="num right font-bold hidden md:table-cell">
-                    {fn.avgTotal === null ? "—" : formatScore(fn.avgTotal)}
-                  </td>
-                  <td className="hidden md:table-cell">
-                    <div className="w-[190px]">
-                      <BandMiniBar bands={fn.bands} total={fn.attempts} />
-                      {fn.attempts > 0 ? (
-                        <span className="mt-1 block text-[13px] leading-snug text-faint">
-                          {fn.bands.Advanced} advanced · {fn.bands.Proficient} proficient · {fn.bands.Developing}{" "}
-                          developing
+          <div className="table-wrap">
+            <table className="data min-w-full">
+              <caption className="sr-only">
+                Weighted total, Attempts, employees assessed and Questions ready, by Function, with all-functions
+                totals.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Function</th>
+                  <th scope="col" className="right">
+                    Average
+                  </th>
+                  <th scope="col" className="right hidden md:table-cell">
+                    Attempts
+                  </th>
+                  <th scope="col" className="right hidden sm:table-cell">
+                    Assessed
+                  </th>
+                  <th scope="col" className="right hidden sm:table-cell">
+                    Questions ready
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedFunctions.map((fn) => {
+                  const readinessCounts = readinessByFunction.get(fn.slug);
+                  const average = fn.avgTotal;
+                  return (
+                    <tr key={fn.slug}>
+                      <td>
+                        <span className="inline-flex items-center gap-2.5 font-bold text-ink">
+                          <span className="swatch" style={{ backgroundColor: colors[fn.slug] }} />
+                          {fn.name}
                         </span>
-                      ) : null}
-                    </div>
+                      </td>
+                      <td className="right">
+                        <span className="inline-flex items-center justify-end gap-3.5">
+                          {average !== null ? (
+                            <span className="relative hidden h-1.5 w-[88px] bg-track sm:inline-block">
+                              <span
+                                className="absolute inset-y-0 left-0"
+                                style={{
+                                  width: `${Math.min(Math.max(average, 0), 100)}%`,
+                                  backgroundColor: colors[fn.slug],
+                                }}
+                              />
+                            </span>
+                          ) : null}
+                          <span className="num inline-block min-w-[46px] text-right text-[16px] font-bold text-ink">
+                            {formatScore(average)}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="num right hidden md:table-cell">{fn.attempts}</td>
+                      <td className="num right hidden sm:table-cell">
+                        {fn.assessed} of {fn.employees}
+                      </td>
+                      <td className="num right hidden sm:table-cell">
+                        {readinessCounts ? `${readinessCounts.ready} of ${readinessCounts.total}` : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>All functions</td>
+                  <td className="num right">{formatScore(data.kpis.avgTotal)}</td>
+                  <td className="num right hidden md:table-cell">{data.kpis.attempts}</td>
+                  <td className="num right hidden sm:table-cell">
+                    {data.kpis.assessed} of {data.kpis.employees}
+                  </td>
+                  <td className="num right hidden sm:table-cell">
+                    {readyCount} of {activeQuestions.length}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 max-w-[68ch] text-[13px] leading-relaxed text-muted">
-          {data.kpis.attempts} scored Attempts across {inScope} function{inScope === 1 ? "" : "s"} ·{" "}
-          {data.kpis.awaitingAssessment} no-instrument Conversation Attempt
-          {data.kpis.awaitingAssessment === 1 ? "" : "s"} not assessed and excluded from every band and score
-          distribution.
-        </p>
-        {data.functions.length === 0 ? (
-          <div className="mt-6">
-            <EmptyState
-              title="No functions match this filter."
-              body="No Function is in scope for this view, so there is no participation or proficiency mix to show."
-            />
+              </tfoot>
+            </table>
           </div>
-        ) : null}
-      </section>
 
-      <section className="section" id="table-02" aria-labelledby="question-record-title">
-        <div className="section-head">
-          <div>
-            <h2 id="question-record-title">Question record</h2>
+          <div className="mt-6 flex flex-wrap items-start justify-between gap-x-12 gap-y-4 border-t border-hairline pt-4">
+            <ul className="max-w-[84ch] space-y-1 text-[14px] leading-relaxed text-muted">
+              <li>
+                {notReady.length === 0 ? (
+                  "Every active Question is ready to take."
+                ) : (
+                  <>
+                    <b className="font-bold text-ink">
+                      {notReady.length} {questionWord(notReady.length)}{" "}
+                      {notReady.length === 1 ? "is" : "are"} not ready to take
+                    </b>
+                    {" — "}
+                    {notReady
+                      .map((entry) => `${entry.question.title} (${entry.question.functionName})`)
+                      .join(", ")}
+                    .
+                  </>
+                )}
+              </li>
+              <li>
+                {questionsWithNoAttempts.length === 0 ? (
+                  "Every Question has at least one attempt."
+                ) : (
+                  <>
+                    <b className="font-bold text-ink">
+                      {questionsWithNoAttempts.length} {questionWord(questionsWithNoAttempts.length)}
+                    </b>{" "}
+                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no attempts yet.
+                  </>
+                )}
+              </li>
+              <li>
+                {data.kpis.awaitingAssessment === 0 ? (
+                  "Every finished Attempt is assessed."
+                ) : (
+                  <>
+                    <b className="font-bold text-ink">
+                      {data.kpis.awaitingAssessment}{" "}
+                      {awaitingFunctionNames.length === 1 ? `${awaitingFunctionNames[0]} ` : ""}
+                      {attemptWord(data.kpis.awaitingAssessment)}
+                    </b>{" "}
+                    await assessment and are excluded from every average.
+                  </>
+                )}
+              </li>
+            </ul>
+            <Link href="/admin/questions" className="row-action shrink-0">
+              Open the question log
+            </Link>
           </div>
-        </div>
-        <div className="table-wrap">
-          <table className="data min-w-full md:min-w-[1040px]">
-            <thead>
-              <tr>
-                <th>Question</th>
-                <th className="hidden md:table-cell">Function</th>
-                <th className="right">Attempts</th>
-                <th className="right hidden md:table-cell">Scored</th>
-                <th className="right hidden md:table-cell" title="instrumented Conversations awaiting the judge">
-                  Scoring
-                </th>
-                <th className="right hidden md:table-cell" title="judging terminally failed">
-                  Failed
-                </th>
-                <th
-                  className="right hidden md:table-cell"
-                  title="no-instrument Conversation Attempts, not assessed by design"
-                >
-                  Not assessed
-                </th>
-                <th className="right">Avg final score</th>
-                <th className="hidden w-[210px] md:table-cell">Final-score bands</th>
-                <th className="right hidden md:table-cell">Agent tokens</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.questionUsage.map((row) => (
-                <tr key={row.questionKey}>
-                  <td>
-                    <span className="block font-bold text-ink">{row.questionTitle}</span>
-                    <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-faint">
-                      <span>{QUESTION_TYPE_LABELS[row.type]}</span>
-                      {row.archived ? <span className="status status-pending">Archived</span> : null}
-                    </span>
-                    <span className="block text-[13px] text-faint">{row.questionKey}</span>
-                  </td>
-                  <td className="text-muted hidden md:table-cell">{row.functionName}</td>
-                  <td className="num right">{row.attempts}</td>
-                  <td className="num right hidden md:table-cell">{row.scoredAttempts}</td>
-                  <td className="num right hidden md:table-cell">
-                    {row.scoringAttempts > 0 ? row.scoringAttempts : <span className="text-faint">—</span>}
-                  </td>
-                  <td className="num right hidden md:table-cell">
-                    {row.failedAttempts > 0 ? row.failedAttempts : <span className="text-faint">—</span>}
-                  </td>
-                  <td className="num right hidden md:table-cell">
-                    {row.awaitingAttempts > 0 ? row.awaitingAttempts : <span className="text-faint">—</span>}
-                  </td>
-                  <td className="num right">
-                    {row.avgFinalScore === null ? <span className="text-faint">—</span> : formatScore(row.avgFinalScore)}
-                  </td>
-                  <td className="hidden md:table-cell">
-                    <div className="flex items-center gap-3">
-                      <BandMiniBar bands={row.finalScoreBands} total={row.finalScoreCount} />
-                      <span className="shrink-0 text-[13px] text-faint">
-                        {row.finalScoreCount === 0 ? "not assessed" : `${row.finalScoreCount} final`}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="num right hidden md:table-cell">{row.tokens.toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 max-w-[72ch] text-[13px] leading-relaxed text-muted">
-          n = {data.kpis.attempts} scored Attempts · {data.kpis.awaitingAssessment} not assessed · token usage counts
-          recorded Agent Under Test tokens for examinee Sessions only, so Preview Sessions are excluded and abandoned
-          examinee work still counts.
-        </p>
-      </section>
-
-      <section className="section" id="figure-02" aria-labelledby="dimension-profile-title">
-        <div className="section-head">
-          <div>
-            <h2 id="dimension-profile-title">Dimension profile</h2>
-          </div>
-        </div>
-        <DimensionMatrix rows={data.dimensionAverages} functions={data.functions} colors={colors} />
-      </section>
+        </section>
+      )}
     </div>
   );
 }

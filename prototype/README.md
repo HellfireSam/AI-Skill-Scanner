@@ -10,19 +10,6 @@ implementation tickets are in flight.
 remaining screens show the chosen template plus the decided Dashboard / Question Log / People renders.
 Iteration 2 folds the first review batch (see *Review notes* below).
 
-> **Newer prototype (8 Dec 2026) — `dashboard-redesign.html`.** A second, separate throwaway answers
-> *"what should a simple, clean Dashboard overview look like?"* It renders the real seeded demo data
-> over the real chrome with three structurally different dashboards plus today's screenshot:
->
-> - `?variant=A` — **Ledger**: one function table carrying every headline number; two footnote lines. No charts.
-> - `?variant=B` — **At a glance**: flat summary band, function chart + score distribution, readiness/attention rail.
-> - `?variant=C` — **Triage**: attention items first, programme facts as one line, function standing as a quiet list.
-> - `?variant=current` — the dashboard as it ships today (full-page screenshot for comparison).
->
-> Same static server and proxy instructions as below. The floating bottom bar cycles with `←`/`→`.
-> Its own header comment carries the snapshot date and the clean-up note. Do not fold it into `src/`
-> until a variant is chosen.
-
 ## Run
 
 From the repository root:

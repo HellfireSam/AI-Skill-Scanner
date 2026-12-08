@@ -1846,6 +1846,16 @@
     font-weight: 700;
     color: var(--ink);
   }
+  /* A totals row is the table's own summary: one grey surface closed by a 2px rule. */
+  table.data tfoot td {
+    padding-top: 16px;
+    padding-bottom: 16px;
+    border-top: 2px solid var(--ink);
+    border-bottom: 0;
+    background: var(--grey-50);
+    font-weight: 700;
+    color: var(--ink);
+  }
   .row-action {
     display: inline-flex;
     align-items: center;
