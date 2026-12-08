@@ -20,6 +20,7 @@ import {
 } from "../src/lib/scoring-editor";
 import {
   nextSectionId,
+  retiredSectionFallbackHash,
   sectionAnnouncement,
   sectionFromHash,
 } from "../src/lib/section-switcher";
@@ -221,6 +222,71 @@ equal(sectionFromHash("#evidence-scoring", ["report-", "evidence-"]), "scoring",
 equal(sectionFromHash("#scoring", "report-"), "scoring", "a plain hash still works beside an alias prefix");
 equal(sectionFromHash("#"), null, "an empty hash names no section");
 equal(sectionFromHash(""), null, "a missing hash names no section");
+
+console.log("retired Session-report section deep links (#178)");
+const REPORT_SECTIONS = ["scoring", "transcript", "deliverable", "session"];
+const REPORT_RETIRED = ["overview"];
+const REPORT_ALIASES = ["report-", "evidence-"];
+equal(
+  sectionFromHash("#overview", REPORT_ALIASES),
+  "overview",
+  "the retired overview name still resolves before the section set is consulted",
+);
+equal(
+  retiredSectionFallbackHash("#overview", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  "#scoring",
+  "a retired #overview deep link falls back to the first rendered section",
+);
+equal(
+  retiredSectionFallbackHash("#report-overview", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  "#scoring",
+  "a namespaced retired overview link falls back too",
+);
+equal(
+  retiredSectionFallbackHash("#evidence-overview", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  "#scoring",
+  "the older evidence-prefixed overview link falls back too",
+);
+equal(
+  retiredSectionFallbackHash("#scoring", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "a live section deep link is left untouched",
+);
+equal(
+  retiredSectionFallbackHash("#report-scoring", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "a live namespaced deep link is left untouched",
+);
+equal(
+  retiredSectionFallbackHash("#evidence-scoring", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "an accepted retired alias for a live section is left untouched",
+);
+equal(
+  retiredSectionFallbackHash("#typo", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "an unknown hash is not rewritten: only a retired section falls back",
+);
+equal(
+  retiredSectionFallbackHash("#overview", ["transcript", "deliverable", "session"], REPORT_RETIRED, REPORT_ALIASES),
+  "#transcript",
+  "a record with no score falls back to its first available section",
+);
+equal(
+  retiredSectionFallbackHash("#overview", [], REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "with no rendered sections there is nowhere to fall back",
+);
+equal(
+  retiredSectionFallbackHash("#", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "a missing hash is not rewritten",
+);
+equal(
+  retiredSectionFallbackHash("", REPORT_SECTIONS, REPORT_RETIRED, REPORT_ALIASES),
+  null,
+  "an empty hash is not rewritten",
+);
 
 equal(
   sectionAnnouncement(1, 3, "Transcript"),

@@ -28,6 +28,25 @@ export function sectionFromHash(hash: string, aliasPrefixes?: string | readonly 
 }
 
 /**
+ * The hash to rewrite when a deep link names a section this surface has retired —
+ * the Session report's `#overview` (#178). A retired name falls back to the first
+ * rendered section, which is also the section the record opens on; a live (or
+ * aliased) link and an unknown one are left alone. Returns null when there is
+ * nothing to rewrite, including when no section is rendered.
+ */
+export function retiredSectionFallbackHash(
+  hash: string,
+  sectionIds: readonly string[],
+  retiredIds: readonly string[],
+  aliasPrefixes?: string | readonly string[],
+): string | null {
+  const requested = sectionFromHash(hash, aliasPrefixes);
+  if (requested === null || !retiredIds.includes(requested)) return null;
+  const first = sectionIds[0];
+  return first ? `#${first}` : null;
+}
+
+/**
  * The section a Left/Right/Home/End press moves to, or null for any other key.
  *
  * Left and Right wrap around the tab set; Home and End jump to the first and last

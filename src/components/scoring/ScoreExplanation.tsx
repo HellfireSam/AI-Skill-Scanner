@@ -3,6 +3,7 @@ import type { EvaluationResult } from "@/lib/types";
 import {
   type DimensionExplanation,
   type FieldExplanation,
+  countNotElicited,
   explainField,
   explainScore,
 } from "@/lib/score-explanation";
@@ -19,8 +20,9 @@ import { SectionHeading } from "@/components/ui";
  * `FieldEvidenceSection` explains every judged field in its own units and shows
  * the judge's evidence.
  *
- * The same pieces are used by the Session report's Scoring section and by the
- * post-attempt result page, so one score is never described two ways.
+ * This is the examinee result view's explanation; the Session report has its own,
+ * narrower presentation (#178) that reads the same stored explanation, so neither
+ * surface redecorates the other and one score is never described two ways.
  */
 
 /** The MC correctness rule as actually scored (single-select 100/0, multi-select negative marking). */
@@ -86,27 +88,16 @@ function DimensionBlock({ dimension }: { dimension: DimensionExplanation }) {
 }
 
 /**
- * The weighted total, its computation, each dimension's points and the full-marks requirement.
+ * The weighted total, its computation, each dimension's points and the full-marks
+ * requirement — the examinee result view's explanation of a score.
  *
- * `tokenGoal` is the Goal token usage the Attempt was scored against (ADR-0044),
- * passed by the Session report so its Scoring explanation states the target. The
- * examinee's live result page omits it: the examinee surface never reveals the
- * goal. `omitJudgeFooter` lets a record that already carries its own provenance
- * (the Session report) drop the judge/calibration footer.
+ * The Session report's Score section is a different presentation (#178) and does
+ * not use this component; the examinee surface never reveals the scoring goal, so
+ * this summary states no goal and always keeps the judge/calibration footer.
  */
-export function ScoreSummary({
-  result,
-  tokenGoal,
-  omitJudgeFooter = false,
-}: {
-  result: EvaluationResult;
-  tokenGoal?: number | null;
-  /** A record that already carries its own provenance can drop the judge/calibration footer. */
-  omitJudgeFooter?: boolean;
-}) {
-  const explanation = explainScore(result, { tokenGoal });
-  const judged = [...result.fieldResults, ...result.promptFieldResults];
-  const notElicited = judged.filter((field) => field.elicited === false).length;
+export function ScoreSummary({ result }: { result: EvaluationResult }) {
+  const explanation = explainScore(result);
+  const notElicited = countNotElicited(result);
   const judge = result.judge ?? null;
   return (
     <section className="plate" aria-label="Why this score">
@@ -184,7 +175,7 @@ export function ScoreSummary({
           </p>
         ) : null}
       </div>
-      {judge && !omitJudgeFooter ? (
+      {judge ? (
         <div className="plate-foot">
           <p className="text-[12px] leading-relaxed text-faint">
             Judged by {judge.modelId} · {judge.passes} pass

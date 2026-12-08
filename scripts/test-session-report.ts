@@ -56,7 +56,7 @@ import {
   listTerminalSessions,
 } from "../src/lib/repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
-import type { QuestionRecord } from "../src/lib/types";
+import { ATTEMPT_AGGREGATION_LABELS, type QuestionRecord } from "../src/lib/types";
 import { seedDemoData } from "../src/lib/seed";
 import type { AuthIdentity } from "../src/lib/auth/identity";
 import { resetTestDatabase } from "./test-helpers";
@@ -276,6 +276,37 @@ async function main(): Promise<void> {
     seededTokenDimension?.basis.includes("Session tokens") === true &&
       seededTokenDimension.basis.includes("goal tokens") === false,
     "a seed whose goal resolves to its cap keeps the historic basis wording (parity-preserving)",
+  );
+
+  // #178: the restructured report's Score table and Session details read these
+  // stored facts directly, so the read model must expose them without recalculation.
+  console.log("The restructured report's facts are present in the read model (#178)");
+  const reportDimensions = scoredConversationReport.result?.dimensions ?? [];
+  equal(reportDimensions.length, 3, "the Score table has its three stored dimensions");
+  assert(
+    Math.abs(reportDimensions.reduce((sum, dimension) => sum + dimension.weight, 0) - 100) < 0.001,
+    "the Score table's stored weights total the whole scale",
+  );
+  assert(
+    reportDimensions.every((dimension) => typeof dimension.score === "number"),
+    "every Score-table row carries a stored dimension score",
+  );
+  assert(
+    (scoredConversationReport.result?.tokens?.total ?? 0) > 0 && scoredConversationReport.tokenGoal !== null,
+    "the Token Efficiency sub-line can print measured tokens against the pinned goal",
+  );
+  assert(
+    scoredOutputFields.some((field) => field.score !== null),
+    "the Deliverable sub-line has scored fields to count",
+  );
+  assert(
+    scoredPromptFields.some((field) => field.score !== null),
+    "the Conversation sub-line has scored fields to count",
+  );
+  assert(
+    ATTEMPT_AGGREGATION_LABELS[scoredConversationReport.attempt?.attemptAggregation ?? "highest"] !==
+      scoredConversationReport.attempt?.attemptAggregation,
+    "the Attempt policy row reads in words, not the raw enum",
   );
 
   console.log("The pilot Conversation's scored demo Attempts (#169)");

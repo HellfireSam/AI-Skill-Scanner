@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { SessionReport } from "@/components/report/SessionReport";
-import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 import { PageHeader, Stamp, TypeMark } from "@/components/ui";
 import { createArtifactDownloadUrl, createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { canReadSession, parseSessionId } from "@/lib/engine/http";
@@ -134,10 +133,8 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
               <TypeMark type={report.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[report.status].tone}>{SESSION_STATUS_COPY[report.status].label}</Stamp>
               {report.preview ? <Stamp tone="pending">{PREVIEW_NOT_ATTEMPT_LABEL}</Stamp> : null}
-              {report.questionType === "conversation" ? (
-                report.result ? (
-                  <Stamp tone="neutral">{CONVERSATION_INSTRUMENT_LABEL}</Stamp>
-                ) : report.judgeStatus === "pending" ? (
+              {report.result === null ? (
+                report.judgeStatus === "pending" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.scoring.tone}>{ATTEMPT_STATUS_COPY.scoring.label}</Stamp>
                 ) : report.judgeStatus === "failed" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.failed.tone}>{ATTEMPT_STATUS_COPY.failed.label}</Stamp>

@@ -15,11 +15,20 @@ import rehypeSanitize from "rehype-sanitize";
  * rendered structure is the contract and this component stays presentational.
  *
  * Kept as its own module so the sanitiser is testable without a browser
- * (`npm run test:markdown`).
+ * (`npm run test:markdown`). A caller may pass one scoped size class so the same
+ * rendered structure borrows a surface's type step — the Session report's
+ * transcript uses it (#178) — without forking the renderer.
  */
-export const ChatMarkdown = memo(function ChatMarkdown({ children }: { children: string }) {
+export const ChatMarkdown = memo(function ChatMarkdown({
+  children,
+  className,
+}: {
+  children: string;
+  /** One caller-scoped class (the Session report's transcript size), appended to `.md`. */
+  className?: string;
+}) {
   return (
-    <div className="md">
+    <div className={className ? `md ${className}` : "md"}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize]}
