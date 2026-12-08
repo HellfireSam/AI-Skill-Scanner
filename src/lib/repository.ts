@@ -57,6 +57,7 @@ import {
 import type {
   AttemptAggregation,
   AttemptScoreFact,
+  PeerAttemptFact,
   ConversationGoldenExpectations,
   DimensionWeights,
   McOption,
@@ -1905,6 +1906,59 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     promptScore: row.promptScore,
     tokenScore: row.tokenScore,
     createdAt: row.createdAt,
+  }));
+}
+
+/**
+ * The current Rubric Field keys for one Question, ordered as authored. The peer
+ * comparison seam passes these in so a configured field no peer stored a value
+ * for is still an explicit empty sample (#179).
+ */
+export async function listRubricFieldKeys(organizationId: number, questionId: number): Promise<string[]> {
+  const rows = await getDb()
+    .select({ key: rubricFields.key })
+    .from(rubricFields)
+    .innerJoin(questions, eq(questions.id, rubricFields.questionId))
+    .where(and(eq(questions.organizationId, organizationId), eq(rubricFields.questionId, questionId)))
+    .orderBy(asc(rubricFields.sortOrder), asc(rubricFields.id));
+  return rows.map((row) => row.key);
+}
+
+/**
+ * Every stored scored Attempt at one Question: the facts the peer comparison
+ * read seam aggregates (ticket #179). Preview Sessions never create Attempts, so
+ * they cannot appear here; non-scored records are excluded at the source and the
+ * pure aggregate re-checks the status.
+ */
+export async function listPeerAttemptFacts(
+  organizationId: number,
+  questionId: number,
+): Promise<PeerAttemptFact[]> {
+  const rows = await getDb()
+    .select({
+      employeeId: attempts.employeeId,
+      status: attempts.status,
+      weightedTotal: attempts.weightedTotal,
+      outputScore: attempts.outputScore,
+      promptScore: attempts.promptScore,
+      resultJson: attempts.resultJson,
+    })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.questionId, questionId),
+        eq(attempts.status, "scored"),
+      ),
+    )
+    .orderBy(asc(attempts.id));
+  return rows.map((row) => ({
+    employeeId: row.employeeId,
+    status: row.status as PeerAttemptFact["status"],
+    weightedTotal: row.weightedTotal,
+    outputScore: row.outputScore,
+    promptScore: row.promptScore,
+    resultJson: row.resultJson,
   }));
 }
 

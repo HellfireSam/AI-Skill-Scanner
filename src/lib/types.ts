@@ -267,6 +267,25 @@ export interface AttemptScoreFact {
 }
 
 /**
+ * One stored Attempt's facts for the peer comparison read seam (#179): the stored
+ * totals the overall and dimension samples read, plus the stored `EvaluationResult`
+ * JSON the per-field samples read. The viewed employee's own Attempts are excluded
+ * by the aggregate, which only counts `scored` facts.
+ */
+export interface PeerAttemptFact {
+  employeeId: number;
+  status: "scored" | "scoring" | "failed" | "unscored";
+  /** The stored Weighted Total, or null when the Attempt stored no total. */
+  weightedTotal: number | null;
+  /** The stored `output` dimension score (the **Deliverable** on a Conversation). */
+  outputScore: number | null;
+  /** The stored `prompt` dimension score (the **Conversation** on a Conversation). */
+  promptScore: number | null;
+  /** The stored `EvaluationResult` JSON the per-field results live in. */
+  resultJson: string | null;
+}
+
+/**
  * Operator/Admin-owned optional interaction features, enabled per Question
  * separately from its Question Type (architecture doc §2). Type answers "what
  * kind of interaction is this"; Capabilities answer "what is enabled".
