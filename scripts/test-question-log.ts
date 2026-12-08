@@ -1,5 +1,5 @@
 /**
- * Question log filters (#105).
+ * Question log filters (#105) and the Session register's display rules (#184).
  *
  * Proves against a real Postgres database that:
  * - the Function, Question Type and keyword facets compose in the data layer, so
@@ -34,10 +34,13 @@ import {
   EMPTY_QUESTION_LOG_FILTERS,
   hasQuestionLogFilters,
   parseQuestionLogFilters,
+  previewRunOrdinals,
   questionLogFiltersWith,
   questionLogHref,
   questionLogKeywordPattern,
   QUESTION_LOG_PATH,
+  QUESTION_LOG_SEARCH_PLACEHOLDER,
+  registerOutcome,
   type QuestionLogFilters,
 } from "../src/lib/question-log";
 import { resetTestDatabase } from "./test-helpers";
@@ -141,6 +144,86 @@ function testUrlContract(): void {
     questionLogKeywordPattern(" 50% _under_ "),
     "%50\\% \\_under\\_%",
     "LIKE metacharacters in a keyword are escaped so they search literally",
+  );
+}
+
+/**
+ * The Session register's display rules (#184), pure: an Outcome cell is either a
+ * score alone or a plain, unmarked status word, and a Preview Run carries its
+ * stable finish-order number.
+ */
+function testRegisterDisplay(): void {
+  console.log("Session register Outcome");
+  equal(
+    registerOutcome({ resultScore: 28.6, attemptStatus: "scored", judgeStatus: null }),
+    { kind: "score", score: 28.6 },
+    "a scored employee row shows the score alone (never a Scored marker)",
+  );
+  equal(
+    registerOutcome({ resultScore: 12.5, attemptStatus: "scoring", judgeStatus: null }),
+    { kind: "status", label: "Awaiting assessment" },
+    "a row still awaiting its judge states the status word, never a stale total",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: "unscored", judgeStatus: null }),
+    { kind: "status", label: "No score" },
+    "a pre-instrument Attempt reads No score, never a fabricated score",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: "scoring", judgeStatus: null }),
+    { kind: "status", label: "Awaiting assessment" },
+    "an employee row awaiting its judge states its status word",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: "failed", judgeStatus: null }),
+    { kind: "status", label: "Assessment failed" },
+    "a failed employee row names the failure",
+  );
+  equal(
+    registerOutcome({ resultScore: 31.4, attemptStatus: null, judgeStatus: "completed" }),
+    { kind: "score", score: 31.4 },
+    "a scored Preview row shows its preview score alone",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: null, judgeStatus: "pending" }),
+    { kind: "status", label: "Awaiting assessment" },
+    "a Preview awaiting its judge reads Awaiting assessment",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: null, judgeStatus: "failed" }),
+    { kind: "status", label: "Assessment failed" },
+    "a Preview whose judge failed reads Assessment failed",
+  );
+  equal(
+    registerOutcome({ resultScore: null, attemptStatus: null, judgeStatus: null }),
+    { kind: "status", label: "No score" },
+    "a Preview with no result and no judge run reads No score",
+  );
+
+  console.log("Preview run numbers");
+  const register = [
+    { sessionId: 9, origin: "preview" as const },
+    { sessionId: 8, origin: "preview" as const },
+    { sessionId: 7, origin: "examinee" as const },
+    { sessionId: 6, origin: "preview" as const },
+  ];
+  equal(
+    previewRunOrdinals(register).map((row) => row.previewOrdinal),
+    [1, 2, null, 3],
+    "Preview runs are numbered in finish order, newest first (Preview 1 is the newest)",
+  );
+  equal(
+    previewRunOrdinals([{ sessionId: 1, origin: "examinee" as const }]).map((row) => row.previewOrdinal),
+    [null],
+    "employee Attempts carry no Preview number",
+  );
+  equal(previewRunOrdinals([]).length, 0, "an empty register numbers nothing");
+
+  console.log("Question log search copy");
+  equal(
+    QUESTION_LOG_SEARCH_PLACEHOLDER,
+    "Search question title",
+    "the search placeholder names the title only",
   );
 }
 
@@ -307,6 +390,19 @@ async function testPilotBank(organizationId: number): Promise<void> {
     ).some((row) => row.key === "it-json-incident-extraction"),
     "the pilot Question Log keyword search still resolves a pilot Question title",
   );
+  // #184 moves the key out of the row and the placeholder now says "Search
+  // question title"; the search keeps matching the key internally, and this
+  // records that choice: "operations" appears only in the key, not the title.
+  assert(
+    (
+      await listQuestionSummaries(organizationId, {
+        functionSlug: null,
+        type: null,
+        keyword: "operations",
+      })
+    ).some((row) => row.key === "operations-fix-prioritisation-evidence"),
+    "the title-named search still matches the Question key (recorded choice)",
+  );
   // #175 folded the demo Functions, so the pilot Open-Ended Question's demo
   // Attempts now cover the whole Business pool: 20 IT Multiple Choice + 46
   // Business Open-Ended + 5 Business Conversation = 71.
@@ -318,8 +414,9 @@ async function testPilotBank(organizationId: number): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log("Question log filters (#105)\n");
+  console.log("Question log filters (#105) and Session register display (#184)\n");
   testUrlContract();
+  testRegisterDisplay();
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
