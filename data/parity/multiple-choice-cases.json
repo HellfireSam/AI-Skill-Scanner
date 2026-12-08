@@ -53,7 +53,6 @@
           }
         ],
         "weightedTotal": 100,
-        "band": "Advanced",
         "correct": true,
         "correctOptionLabels": [
           "B"
@@ -114,7 +113,6 @@
           }
         ],
         "weightedTotal": 0,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "B"
@@ -176,7 +174,6 @@
           }
         ],
         "weightedTotal": 0,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "B"
@@ -239,7 +236,6 @@
           }
         ],
         "weightedTotal": 100,
-        "band": "Advanced",
         "correct": true,
         "correctOptionLabels": [
           "A",
@@ -302,7 +298,6 @@
           }
         ],
         "weightedTotal": 50,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "A",
@@ -365,7 +360,6 @@
           }
         ],
         "weightedTotal": 0,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "A",
@@ -431,7 +425,6 @@
           }
         ],
         "weightedTotal": 0,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "A",
@@ -494,7 +487,6 @@
           }
         ],
         "weightedTotal": 0,
-        "band": "Developing",
         "correct": false,
         "correctOptionLabels": [
           "A",
@@ -554,7 +546,6 @@
           }
         ],
         "weightedTotal": 100,
-        "band": "Advanced",
         "correct": true,
         "correctOptionLabels": [
           "B"
@@ -615,7 +606,6 @@
           }
         ],
         "weightedTotal": 100,
-        "band": "Advanced",
         "correct": true,
         "correctOptionLabels": [
           "B"

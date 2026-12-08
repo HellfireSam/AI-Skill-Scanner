@@ -15,7 +15,6 @@
 
 import {
   aggregateFields,
-  bandOf,
   clamp,
   dimensionEntry,
   fieldResultsFor,
@@ -87,7 +86,6 @@ export function scoreMultipleChoice(
     timeLimitSeconds: question.timeLimitSeconds,
     dimensions,
     weightedTotal,
-    band: bandOf(weightedTotal),
     fieldResults: [],
     promptFieldResults: [],
     mc: {
@@ -145,7 +143,6 @@ export function scoreOpenEnded(args: {
     timeLimitSeconds: question.timeLimitSeconds,
     dimensions,
     weightedTotal,
-    band: bandOf(weightedTotal),
     fieldResults,
     promptFieldResults,
     mc: null,

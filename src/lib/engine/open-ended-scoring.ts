@@ -15,7 +15,6 @@ import type { JudgeJudgementEntry } from "../judge/protocol";
 import { aggregateRuns, type RunAggregate } from "../repeat-count";
 import {
   aggregateFields,
-  bandOf,
   dimensionEntry,
   fieldResultsFor,
   tokenEfficiencyScore,
@@ -82,7 +81,6 @@ export function scoreOpenEndedAttempt(input: ScoreOpenEndedInput): EvaluationRes
     timeLimitSeconds: question.timeLimitSeconds,
     dimensions,
     weightedTotal,
-    band: bandOf(weightedTotal),
     fieldResults,
     promptFieldResults,
     mc: null,

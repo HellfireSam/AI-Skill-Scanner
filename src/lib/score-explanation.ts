@@ -14,14 +14,13 @@
  */
 
 import { formatScore } from "./format";
-import { bandOf, currentDimensions, displayWeightedTotal, nextBandFrom, round } from "./scoring";
+import { currentDimensions, displayWeightedTotal, round } from "./scoring";
 import {
   type Dimension,
   type DimensionScore,
   type EvaluationResult,
   type FieldKind,
   type FieldResult,
-  type ProficiencyBand,
 } from "./types";
 
 /**
@@ -67,15 +66,9 @@ export interface DimensionExplanation {
   fullMarks: string;
 }
 
-export interface NextBandGap {
-  band: ProficiencyBand;
-  pointsNeeded: number;
-}
-
 export interface ScoreExplanation {
   total: number | null;
   totalLabel: string;
-  band: ProficiencyBand | null;
   /** One sentence explaining how the weighted total is produced. */
   howComputed: string;
   /** One sentence stating what full marks means for this result. */
@@ -88,8 +81,6 @@ export interface ScoreExplanation {
   earned: number;
   /** Sum of the points still available across the applicable dimensions. */
   available: number;
-  /** The score still needed to reach the next band, or null at the highest band. */
-  nextBand: NextBandGap | null;
 }
 
 const STATE_LABEL: Record<FieldJudgementState, string> = {
@@ -228,8 +219,8 @@ function explainDimension(
 }
 
 /**
- * Explains a stored result: how the weighted total was produced, what each
- * dimension contributed and still offers, and how far the next band is.
+ * Explains a stored result: how the weighted total was produced, and what each
+ * dimension contributed and still offers.
  *
  * `options.tokenGoal` states what Token Efficiency was measured against
  * (ADR-0044); omitting it keeps the legacy Session-limit wording.
@@ -256,7 +247,6 @@ export function explainScore(
   return {
     total,
     totalLabel: formatScore(total),
-    band: bandOf(total) ?? result.band,
     howComputed:
       "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
     fullMarks: judged
@@ -266,6 +256,5 @@ export function explainScore(
     excluded,
     earned,
     available,
-    nextBand: nextBandFrom(total),
   };
 }

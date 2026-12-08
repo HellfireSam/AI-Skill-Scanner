@@ -15,7 +15,6 @@
 
 import {
   aggregateFields,
-  bandOf,
   dimensionEntry,
   fieldScore,
   NO_EVIDENCE_TEXT,
@@ -182,7 +181,6 @@ export function scoreConversationAttempt(args: ScoreConversationAttemptArgs): Ev
     timeLimitSeconds: question.timeLimitSeconds,
     dimensions,
     weightedTotal,
-    band: bandOf(weightedTotal),
     fieldResults: fields.output,
     promptFieldResults: fields.prompt,
     mc: null,

@@ -42,7 +42,6 @@ export interface MultipleChoiceParityCase {
       basis: string;
     }[];
     weightedTotal: number | null;
-    band: string | null;
     correct: boolean;
     correctOptionLabels: string[];
     selectedOptionLabels: string[];
@@ -142,7 +141,6 @@ function caseFrom(
         basis: dimension.basis,
       })),
       weightedTotal: result.weightedTotal,
-      band: result.band,
       correct: result.mc?.correct ?? false,
       correctOptionLabels: options.filter((option) => option.isCorrect).map((option) => option.label),
       selectedOptionLabels: question.options

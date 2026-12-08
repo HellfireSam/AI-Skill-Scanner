@@ -214,7 +214,6 @@ function evaluationResult(overrides: Partial<EvaluationResult>): EvaluationResul
       dimensionEntry("token_efficiency", 15, 100, "200 of 10,000 tokens"),
     ],
     weightedTotal: 63,
-    band: "Proficient",
     fieldResults: [],
     promptFieldResults: [],
     mc: null,
@@ -317,7 +316,6 @@ assert(
 console.log("explainScore");
 const partial = explainScore(evaluationResult({}));
 assert(partial.total !== null && close(partial.total, 63), "explainScore keeps the stored weighted total");
-assert(partial.band === "Proficient", "explainScore keeps the stored band");
 assert(partial.dimensions.length === 3, "explainScore explains every dimension that applies");
 const deliverable = partial.dimensions.find((entry) => entry.dimension === "output");
 assert(deliverable?.weightShare === 50, "the weight share is the configured 50%");
@@ -327,13 +325,8 @@ assert(
   close(partial.earned + partial.available, 100),
   "earned plus available points account for the whole scale",
 );
-assert(
-  partial.nextBand?.band === "Advanced" && close(partial.nextBand.pointsNeeded, 17),
-  "the next band names the points still needed",
-);
 const advanced = explainScore(evaluationResult({
   weightedTotal: 100,
-  band: "Advanced",
   dimensions: [
     dimensionEntry("output", 50, 100, "x"),
     dimensionEntry("prompt", 35, 100, "x"),
@@ -342,10 +335,8 @@ const advanced = explainScore(evaluationResult({
 }));
 assert(close(advanced.total ?? 0, 100), "a full-marks-plus result keeps its total");
 assert(close(advanced.earned, 100), "the earned points of the worked example reproduce its total");
-assert(advanced.nextBand === null, "Advanced is the highest band, so no next-band gap is given");
 const excluded = explainScore(evaluationResult({
   weightedTotal: 0,
-  band: "Developing",
   dimensions: [
     dimensionEntry("output", 50, null, "No rubric fields configured."),
     dimensionEntry("token_efficiency", 50, 0, "Used the whole limit"),
@@ -353,13 +344,11 @@ const excluded = explainScore(evaluationResult({
 }));
 assert(excluded.dimensions.length === 1, "a dimension with no score is excluded from the contribution table");
 assert(close(excluded.dimensions[0]?.weightShare ?? 0, 100), "excluded weight is redistributed across the applicable dimensions");
-assert(excluded.nextBand?.band === "Proficient" && close(excluded.nextBand.pointsNeeded, 60), "a zero total needs the whole next band");
 assert(excluded.fullMarks.includes("100"), "the explanation states that full marks is 100");
 
 console.log("explainScore states the Goal token usage (ADR-0044)");
 const goalExplained = explainScore(evaluationResult({
   weightedTotal: 70,
-  band: "Proficient",
   dimensions: [
     dimensionEntry("output", 50, 80, "4 fields"),
     dimensionEntry("prompt", 35, 80, "3 fields"),
@@ -389,7 +378,6 @@ assert(
 );
 const renormalised = explainScore(evaluationResult({
   weightedTotal: 88.2,
-  band: "Advanced",
   dimensions: [
     dimensionEntry("output", 50, 80, "x"),
     dimensionEntry("prompt", 35, 100, "x"),

@@ -7,7 +7,7 @@
  * an independent frozen copy for the G2 oracle so parity stays a real comparison.
  */
 
-import { bandOf, clamp, dimensionEntry, round, weightedTotalFrom } from "../scoring";
+import { clamp, dimensionEntry, round, weightedTotalFrom } from "../scoring";
 import type { DimensionScore, EvaluationResult, McOption, QuestionRecord } from "../types";
 
 /** The engine owns Session origin and attempt timestamps, so the scorer does not set them. */
@@ -67,7 +67,6 @@ export function scoreMultipleChoice(
     timeLimitSeconds: question.timeLimitSeconds,
     dimensions,
     weightedTotal,
-    band: bandOf(weightedTotal),
     fieldResults: [],
     promptFieldResults: [],
     mc: {

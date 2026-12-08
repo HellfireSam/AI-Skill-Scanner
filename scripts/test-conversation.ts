@@ -701,7 +701,7 @@ async function main(): Promise<void> {
   );
   equal(finished.submission?.text, finalReply, "the Session stores the composed Submission");
   equal(finished.submission?.artifactIds, [], "the composed Submission attaches no Artifacts here");
-  assert(finished.attempt?.weightedTotal === null && finished.attempt?.band === null, "no fabricated score or band before the judge lands");
+  assert(finished.attempt?.weightedTotal === null, "no fabricated score before the judge lands");
 
   const projection = await getSessionProjectionSnapshot(organizationId, started.id);
   const evidence = JSON.parse(projection.attempt?.evidenceJson ?? "null") as {

@@ -905,7 +905,6 @@ async function testConversationScoringMath(): Promise<void> {
     "a not-elicited field carries no score",
   );
   equal(result.weightedTotal, 100, "the three weighted dimensions produce the Weighted Total");
-  equal(result.band, "Advanced", "the Weighted Total maps to the existing bands");
 
   const missed = scoreConversationAttempt({
     question,
@@ -1302,7 +1301,6 @@ async function partB(): Promise<void> {
   const judgedResult = judged?.result ?? null;
   assert(judgedResult?.type === "conversation", "the stored result is a Conversation result");
   assert(typeof judgedResult?.weightedTotal === "number", "the Attempt carries a Weighted Total");
-  assert(judgedResult?.band !== null && judgedResult?.band !== undefined, "the Attempt carries a Proficiency Band");
   const storedPrompt = judgedResult?.promptFieldResults ?? [];
   assert(
     storedPrompt.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),

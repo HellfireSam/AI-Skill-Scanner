@@ -65,7 +65,7 @@ import {
   normaliseScreeningPolicy,
   normaliseGuardrailPolicy,
 } from "../question-configuration";
-import { bandOf, clamp } from "../scoring";
+import { clamp } from "../scoring";
 import { DEFAULT_CAPABILITIES, DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, HARNESS_LIMIT_DEFAULTS, JUDGE_EXECUTION_TIMING_MS, guardrailsEnabled, type AttemptRunResult, type DeveloperMaterial, type EgressPolicy, type EvaluationResult, type GuardrailPolicy, type QuestionRecord, type TokenUsage } from "../types";
 import {
   attemptInsertValues,
@@ -823,7 +823,6 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
         id: attemptRow.id,
         status: attemptRow.status as SessionAttemptState["status"],
         weightedTotal: attemptRow.weightedTotal,
-        band: bandOf(attemptRow.weightedTotal),
         scoredAt: toIso(attemptRow.scoredAt),
         error: attemptRow.error,
         maxAttempts: attemptRow.maxAttempts,

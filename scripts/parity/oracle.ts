@@ -27,7 +27,6 @@ import type {
   FieldJudgement,
   FieldResult,
   AttemptRunResult,
-  ProficiencyBand,
   QuestionRecord,
   QuestionType,
   RubricField,
@@ -64,7 +63,6 @@ export interface AttemptOracle {
   warnings: string[];
   dimensions: DimensionScore[];
   weightedTotal: number | null;
-  band: ProficiencyBand | null;
   fieldResults: FieldResult[];
   promptFieldResults: FieldResult[];
 }
@@ -92,7 +90,6 @@ export interface ScoringEdgeOracle {
   warnings: string[];
   dimensions: DimensionScore[];
   weightedTotal: number | null;
-  band: ProficiencyBand | null;
   fieldResults: FieldResult[];
   promptFieldResults: FieldResult[];
 }
@@ -235,7 +232,6 @@ export function buildAttemptOracle(): AttemptOracle[] {
       warnings: result.warnings,
       dimensions: result.dimensions,
       weightedTotal: result.weightedTotal,
-      band: result.band,
       fieldResults: result.fieldResults,
       promptFieldResults: result.promptFieldResults,
     };
@@ -360,7 +356,6 @@ export function buildScoringEdgeOracle(): ScoringEdgeOracle[] {
       warnings: result.warnings,
       dimensions: result.dimensions,
       weightedTotal: result.weightedTotal,
-      band: result.band,
       fieldResults: result.fieldResults,
       promptFieldResults: result.promptFieldResults,
     };

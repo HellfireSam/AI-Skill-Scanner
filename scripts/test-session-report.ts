@@ -203,9 +203,8 @@ async function main(): Promise<void> {
   const scoredConversationReport = await getSessionReport(organizationId, scoredConversationRow.sessionId);
   equal(scoredConversationReport.attempt?.status, "scored", "a seeded instrumented Conversation Attempt is scored");
   assert(
-    typeof scoredConversationReport.attempt?.weightedTotal === "number" &&
-      typeof scoredConversationReport.attempt?.band === "string",
-    "the scored Conversation Attempt carries its Weighted Total and Proficiency Band",
+    typeof scoredConversationReport.attempt?.weightedTotal === "number",
+    "the scored Conversation Attempt carries its Weighted Total",
   );
   assert(
     scoredConversationReport.result?.type === "conversation",
@@ -272,7 +271,6 @@ async function main(): Promise<void> {
   equal(mcReport.preview, false, "a scored employee Attempt is not a Preview");
   equal(mcReport.attempt?.status, "scored", "the Attempt status is scored");
   assert(typeof mcReport.attempt?.weightedTotal === "number", "the Attempt records its Weighted Total");
-  assert(typeof mcReport.attempt?.band === "string", "the Attempt derives its Proficiency Band");
   assert((mcReport.result?.dimensions.length ?? 0) > 0, "the result carries dimension scores");
   assert(mcReport.result?.mc !== null, "the result carries the answer-key detail so the score can be replayed");
   assert(Array.isArray(mcReport.result?.warnings), "the result carries its scoring warnings array");

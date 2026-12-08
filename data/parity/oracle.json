@@ -58,7 +58,6 @@
         }
       ],
       "weightedTotal": 70.7,
-      "band": "Proficient",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -201,7 +200,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -344,7 +342,6 @@
         }
       ],
       "weightedTotal": 91.3,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -487,7 +484,6 @@
         }
       ],
       "weightedTotal": 70,
-      "band": "Proficient",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -630,7 +626,6 @@
         }
       ],
       "weightedTotal": 61.3,
-      "band": "Proficient",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -773,7 +768,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "discrepancies_found",
@@ -916,7 +910,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "defects_found",
@@ -1119,7 +1112,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "defects_found",
@@ -1322,7 +1314,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "defects_found",
@@ -1525,7 +1516,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "defects_found",
@@ -1728,7 +1718,6 @@
         }
       ],
       "weightedTotal": 100,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "defects_found",
@@ -1931,7 +1920,6 @@
         }
       ],
       "weightedTotal": 72.5,
-      "band": "Proficient",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2074,7 +2062,6 @@
         }
       ],
       "weightedTotal": 95.3,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2217,7 +2204,6 @@
         }
       ],
       "weightedTotal": 91.1,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2360,7 +2346,6 @@
         }
       ],
       "weightedTotal": 57.5,
-      "band": "Developing",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2503,7 +2488,6 @@
         }
       ],
       "weightedTotal": 48.8,
-      "band": "Developing",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -2646,7 +2630,6 @@
         }
       ],
       "weightedTotal": 94.9,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -3601,7 +3584,6 @@
         }
       ],
       "weightedTotal": 66.3,
-      "band": "Proficient",
       "fieldResults": [
         {
           "key": "risks_identified",
@@ -3738,7 +3720,6 @@
         }
       ],
       "weightedTotal": 81.3,
-      "band": "Advanced",
       "fieldResults": [
         {
           "key": "risks_identified",

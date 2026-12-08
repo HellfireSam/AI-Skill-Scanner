@@ -12,7 +12,6 @@ import type {
   AttemptAggregation,
   EvaluationResult,
   MaterialView,
-  ProficiencyBand,
   QuestionAssetExtraction,
   QuestionCapabilities,
   QuestionType,
@@ -405,7 +404,6 @@ export interface SessionAttemptState {
   id: number;
   status: AttemptStatus;
   weightedTotal: number | null;
-  band: ProficiencyBand | null;
   scoredAt: string | null;
   error: string | null;
   /** Attempt Policy snapshot in force when this Attempt was created. */

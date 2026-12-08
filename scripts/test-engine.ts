@@ -248,7 +248,6 @@ async function main(): Promise<void> {
   assert(finished.attempt?.weightedTotal !== null, "the stored Attempt carries a Weighted Total");
   const expected = scoreMultipleChoice(itQuestion, correctIds, 54_000);
   equal(finished.result?.weightedTotal, expected.weightedTotal, "the engine score matches the legacy scoring path");
-  equal(finished.result?.band, expected.band, "the Proficiency Band matches the legacy scoring path");
   equal(
     finished.result?.dimensions.map((dimension) => [dimension.dimension, dimension.score]),
     expected.dimensions.map((dimension) => [dimension.dimension, dimension.score]),
@@ -261,7 +260,6 @@ async function main(): Promise<void> {
     "Multiple Choice Selection scores Output Scoring only",
   );
   equal(finished.result?.preview, false, "a real examinee Attempt is not flagged as a preview");
-  assert(finished.attempt?.band === expected.band, "the Attempt summary exposes the band");
   const finishEvents = await getSessionEvents(organizationId, started.id);
   equal(
     finishEvents.map((event) => event.kind),
@@ -342,7 +340,6 @@ async function main(): Promise<void> {
       `MC parity case "${mcCase.id}" (${mcCase.covers}) matches the frozen Dimensions`,
     );
     equal(result.result?.weightedTotal, mcCase.expected.weightedTotal, `MC parity case "${mcCase.id}" matches the frozen Weighted Total`);
-    equal(result.result?.band, mcCase.expected.band, `MC parity case "${mcCase.id}" matches the frozen band`);
     equal(result.result?.mc?.correct, mcCase.expected.correct, `MC parity case "${mcCase.id}" matches the frozen correctness`);
     equal(
       result.result?.mc?.selectedOptionIds.map(

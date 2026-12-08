@@ -9,7 +9,7 @@
  *   creates a `scoring` Attempt and captures the queued judge request (injected
  *   dispatcher), then the recorded judgement is applied through the engine's
  *   moved scoring math (`applyJudgeOutcome`). Every stored field, Dimension
- *   Score, Weighted Total and band is compared to `data/parity/oracle.json`.
+ *   Score and Weighted Total is compared to `data/parity/oracle.json`.
  * - both Validation fixtures: the recorded per-case judgements are scored through
  *   the engine's validation scoring path and compared to the oracle.
  * - one Attempt is replayed as a Preview Session to prove the async path stores a
@@ -273,7 +273,6 @@ async function main(): Promise<void> {
     if (!result) throw new Error(`${label}: no stored result after judging`);
     equalJson(result.dimensions, oracleAttempt.dimensions, `${label}: Dimension Scores match the oracle`);
     equalJson(result.weightedTotal, oracleAttempt.weightedTotal, `${label}: Weighted Total matches the oracle`);
-    equalJson(result.band, oracleAttempt.band, `${label}: Proficiency Band matches the oracle`);
     equalJson(result.fieldResults, oracleAttempt.fieldResults, `${label}: output field evidence matches the oracle`);
     equalJson(result.promptFieldResults, oracleAttempt.promptFieldResults, `${label}: prompt field evidence matches the oracle`);
     equalJson(result.tokens, oracleAttempt.tokens, `${label}: tokens match the oracle`);
@@ -363,7 +362,7 @@ async function main(): Promise<void> {
   if (!edgeQuestion || !edgeFixture) throw new Error("The scoring-edge replay needs the sales-decent fixture.");
   const edgeMaterial = (await import("../src/lib/developer-material")).loadDeveloperMaterial(edgeQuestion.key).material;
   if (!edgeMaterial) throw new Error("The scoring-edge replay needs the developer material.");
-  const scoringEdges = readJson<{ scoringEdges: { id: string; warnings: string[]; dimensions: unknown; weightedTotal: number | null; band: string | null; fieldResults: unknown; promptFieldResults: unknown }[] }>(
+  const scoringEdges = readJson<{ scoringEdges: { id: string; warnings: string[]; dimensions: unknown; weightedTotal: number | null; fieldResults: unknown; promptFieldResults: unknown }[] }>(
     "data/parity/oracle.json",
   ).scoringEdges;
   const edgeBuilders: { id: string; mutate: (response: AttemptRunResult) => void }[] = [
@@ -397,7 +396,6 @@ async function main(): Promise<void> {
     equalJson(result.warnings, oracleEdge.warnings, `${builder.id}: warning order matches the oracle`);
     equalJson(result.dimensions, oracleEdge.dimensions, `${builder.id}: Dimension Scores match the oracle`);
     equalJson(result.weightedTotal, oracleEdge.weightedTotal, `${builder.id}: Weighted Total matches the oracle`);
-    equalJson(result.band, oracleEdge.band, `${builder.id}: band matches the oracle`);
     equalJson(result.fieldResults, oracleEdge.fieldResults, `${builder.id}: field warnings match the oracle`);
     equalJson(result.promptFieldResults, oracleEdge.promptFieldResults, `${builder.id}: prompt warnings match the oracle`);
   }

@@ -937,7 +937,6 @@ export interface EvaluationResult {
   timeLimitSeconds: number;
   dimensions: DimensionScore[];
   weightedTotal: number | null;
-  band: ProficiencyBand | null;
   fieldResults: FieldResult[];
   promptFieldResults: FieldResult[];
   mc: McResultDetail | null;
