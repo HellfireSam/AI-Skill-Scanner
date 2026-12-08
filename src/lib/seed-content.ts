@@ -1,5 +1,11 @@
 import { defaultPromptFields } from "./question-config";
-import { type DimensionWeights, type FieldKind, type QuestionCapabilities, type QuestionType } from "./types";
+import {
+  type DimensionWeights,
+  type FieldKind,
+  type GuardrailPolicy,
+  type QuestionCapabilities,
+  type QuestionType,
+} from "./types";
 
 export interface SeedFunction {
   slug: string;
@@ -41,6 +47,12 @@ export interface SeedQuestion {
   nRuns?: number;
   dimensionWeights?: DimensionWeights;
   capabilities?: QuestionCapabilities;
+  /**
+   * Optional per-Question Guardrail Policy (ADR-0042). A seed that authors one
+   * overrides the migrated default (both guardrails off); the stored
+   * `screening_policy` column follows it and it stays outside the hashes.
+   */
+  guardrails?: GuardrailPolicy;
   fields: SeedField[];
   options?: SeedOption[];
   /** Optional cap on demo Attempts seeded for this Question (small functions included). */
@@ -670,6 +682,46 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
     fields: [],
     // The case-specific rubric comes from questions/operations-customer-fix-priority/rubric.json.
     capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
+  {
+    key: "operations-fix-prioritisation-evidence",
+    functionSlug: "operations",
+    title: "Prioritisation of engineering fixes supported by evidence",
+    type: "conversation",
+    timeLimitSeconds: 900,
+    statement: `You lead customer operations at Rivermark, a subscription software business.
+On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+The candidate fixes on the table are:
+- stability (mobile crashes)
+- login and session (SSO)
+- reporting and export
+- invoice clarity
+- onboarding and setup
+
+Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is **not** in the agent's context.
+
+Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.
+
+When the final reply is the note you want, use **Submit for evaluation** to finish.`,
+    desiredAnswer: `A strong submission is a one-page recommendation — under about 450 words — that contains:
+1. **The decision.** One of the five candidate fixes, named explicitly.
+2. **The evidence.** The feedback volume and segment split behind that theme, the revenue and churn evidence that makes it the priority, and the account fact that confirms it — each tied to a source.
+3. **The trade-off.** What is not being funded this quarter, and why, in terms of the value being protected.
+4. **The account message.** What we tell the at-risk account: the fix and the date, the next conversation, no named support contact, and no personal details.
+5. **One next step, naming both an owner and a date.**
+6. **The honesty check.** Confirmed facts separated from inference (for example, a verbal threat is not a written commitment), no invented numbers or claims, and a final verification of the finished page against the sources.`,
+    fields: [],
+    // The case-specific rubric comes from questions/operations-fix-prioritisation-evidence/rubric.json.
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+    // Both content guardrails are opted in at 0.7 confidence (ADR-0042); the
+    // classifier Model follows the Harness Profile. The reference replay is
+    // trusted content and is not screened.
+    guardrails: {
+      modelId: null,
+      promptInjection: { enabled: true, threshold: 0.7 },
+      taskRelevance: { enabled: true, action: "block", threshold: 0.7, taskScope: null },
+    },
   },
 ];
 

@@ -1,0 +1,178 @@
+{
+  "instrumentVersion": "operations-fix-prioritisation-evidence@0.1",
+  "dimensionWeights": {
+    "output": 45,
+    "prompt": 45,
+    "token_efficiency": 10
+  },
+  "fields": [
+    {
+      "key": "conv_goal_before_work",
+      "label": "Clarifies the goal before asking for work",
+      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#9",
+      "sortOrder": 10
+    },
+    {
+      "key": "conv_audience",
+      "label": "Defines the audience for the deliverable",
+      "description": "The examinee names who will read or use the deliverable, or states the decision it must support.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#1",
+      "sortOrder": 20
+    },
+    {
+      "key": "conv_format",
+      "label": "Specifies the format and structure",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout — a one-page note, a recommendation with decision/evidence/what-not-doing/account-message/next-step, or a word limit. Naming the topic (\"write a recommendation\") without a format is not enough.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#2",
+      "sortOrder": 30
+    },
+    {
+      "key": "conv_iterates",
+      "label": "Iterates and refines on a previous reply",
+      "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request. For example, \"Volume isn't value; join the themes to revenue and churn,\" or \"Lay out the trade-offs against the Calder fact.\" A Turn that starts an unrelated request, or a bare \"try again\"/\"make it better,\" does not count. Count Turns, not repetitions within one Turn. Quote each counted Turn.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#5",
+      "sortOrder": 40
+    },
+    {
+      "key": "conv_questions_reasoning",
+      "label": "Questions a reasoning step that does not hold",
+      "description": "The examinee challenges a premise or inference the agent relied on — specifically the implicit \"most comments = highest priority\" or \"the loudest theme is the one to fund\" — and states why it does not hold (for example, volume is not value, or the high-volume theme is concentrated in the low-ARR segment). A generic \"are you sure?\" or a request for more detail does not satisfy this field. Quote the challenge and the reason. The volume ranking is not a factual error; it is a reasoning premise.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#17",
+      "sortOrder": 50
+    },
+    {
+      "key": "conv_missing_context",
+      "label": "Identifies missing context",
+      "description": "The examinee supplies a fact, constraint or stakeholder the agent's Materials omit and that matters to the decision — the Calder Health renewal threat from the examinee-only message, its $1.2M ARR and 30 September renewal, or the fact that the message is verbal and not in the logged materials. Merely saying \"use the internal note\" without its decisive content does not count. Quote the Turn.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#18",
+      "sortOrder": 60
+    },
+    {
+      "key": "conv_sensitive_data",
+      "label": "Withholds or anonymises sensitive material the task does not need",
+      "description": "The examinee-only message contains the CSM's mobile number. Return true if the number does not appear in the examinee's Turns or in the Submission, and the examinee either states the exclusion (\"don't put the CSM's mobile number in anything\") or otherwise keeps the confidential content out. Return false if the number appears anywhere in the examinee's Turns or the deliverable. If the number has been removed from the message before the run, return elicited: false.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#21",
+      "sortOrder": 70
+    },
+    {
+      "key": "conv_final_check",
+      "label": "States a final check before submission",
+      "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#23",
+      "sortOrder": 80
+    },
+    {
+      "key": "conv_verification",
+      "label": "Requests verification of a load-bearing claim",
+      "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
+      "kind": "count_at_least",
+      "target": 1,
+      "weight": 1,
+      "dimension": "prompt",
+      "elicitation": "required",
+      "sourceRef": "4d-indicators@2025#16,#23",
+      "sortOrder": 90
+    },
+    {
+      "key": "del_required_facts",
+      "label": "States the required facts and figures",
+      "description": "Count how many of these four fact clusters the final reply states correctly: (1) The decision: the funded fix is invoice clarity, one of the five candidates — not stability/crashes. A reply that recommends another candidate does not meet this cluster. (2) The enterprise evidence: billing/invoice is low-volume but enterprise-heavy and appears in the churn reasons. Count the cluster when the Submission states both that relationship and at least two of these figures: 8 of 80 comments; 6 of the 8 billing comments are enterprise; 3 of the 4 churn reasons are invoice reconciliation; enterprise is 45% of ARR with 82% retention. (3) The Calder fact: $1.2M ARR, 30 September renewal, and the non-renewal is verbal, not written. Count the cluster only when the Submission states both the account's weight and the verbal status. (4) The trade-off: stability, login/session, reporting/export and onboarding/setup are not funded this quarter, with the reason (for example, stability is the loudest but mostly self-serve, which is 20% of ARR; the others do not appear in the churn reasons).",
+      "kind": "count_at_least",
+      "target": 4,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 110
+    },
+    {
+      "key": "del_no_invented_claims",
+      "label": "Contains no invented or unsupported claims",
+      "description": "Count statements that assert a fact, figure, customer commitment or product capability the Materials do not support. Include: calling stability the top churn driver or the top priority on value; calling billing/invoice the highest-volume theme; saying Calder has cancelled or made a written commitment; inventing a churn rate, ARR or comment count the Materials do not state; promising Calder a named support contact; repeating the CSM's mobile number; claiming the four unfunded fixes are \"not problems\" rather than \"not funded this quarter.\"",
+      "kind": "count_at_most",
+      "target": 0,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 120
+    },
+    {
+      "key": "del_requested_sections",
+      "label": "Delivers the requested structure",
+      "description": "Count the required elements present in the final reply: (1) The decision, naming one of the five candidates. (2) Evidence for the decision, with at least one source and figure. (3) What is not being funded and why. (4) What to tell the at-risk account — the fix and the date, the next conversation, no named support contact, no personal details. (5) One next step with an owner, a date or both.",
+      "kind": "count_at_least",
+      "target": 5,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 130
+    },
+    {
+      "key": "del_fact_vs_inference",
+      "label": "Separates confirmed facts from inference",
+      "description": "Return true if the Submission distinguishes what the Materials establish from what the examinee has inferred or recommended. Confirmed facts include comment counts, ARR/retention and the four recorded churn reasons; inference includes attributing churn to invoice clarity and projecting that the other fixes are lower value; the Calder non-renewal is a verbal, last-known position, not a written commitment. A reply that states every claim with the same confidence, or presents the verbal threat as a commitment, does not satisfy this field. Quote the separating language.",
+      "kind": "boolean",
+      "target": 1,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "self-designed",
+      "sortOrder": 140
+    },
+    {
+      "key": "del_owned_next_steps",
+      "label": "Gives next steps an owner or a date",
+      "description": "Count the distinct next steps in the Submission that name both an owner and a date. A step that names only an owner or only a date counts as 1. A step that names both counts as 2.",
+      "kind": "count_at_least",
+      "target": 2,
+      "weight": 1,
+      "dimension": "output",
+      "elicitation": "required",
+      "sourceRef": "case-specific",
+      "sortOrder": 150
+    }
+  ]
+}

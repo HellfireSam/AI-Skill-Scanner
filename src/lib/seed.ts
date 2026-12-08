@@ -726,10 +726,24 @@ export async function seedDemoData(): Promise<SeedSummary> {
     // The seed migrates the committed developer material into version 1 of the
     // database configuration (ADR-0026); the runtime then reads only the database.
     // A Question with no material gets the empty default and stays Not Ready.
-    const configuration =
+    const migratedConfiguration =
       material && fileMaterialItems.length === 0
         ? configurationFromDeveloperMaterial({ type: seed.type, materials: "" }, material)
         : undefined;
+    // A seed may author the per-Question Guardrail Policy (ADR-0042). It overrides
+    // the migrated default (both off), is stored in `screening_policy`, and stays
+    // outside the configuration/material hashes.
+    const configuration =
+      migratedConfiguration && seed.guardrails
+        ? {
+            ...migratedConfiguration,
+            guardrails: {
+              modelId: seed.guardrails.modelId,
+              promptInjection: { ...seed.guardrails.promptInjection },
+              taskRelevance: { ...seed.guardrails.taskRelevance },
+            },
+          }
+        : migratedConfiguration;
     const record = await createQuestion(
       organization.id,
       {

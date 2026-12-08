@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "label": "Frame the decision and map the themes to the five candidates",
+      "input": "I'm the customer ops lead. Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one. Before I decide, read the Q2 feedback export and give me the themes, how many comments each has, which segments they come from, one quote per theme, and which candidate fix each theme maps to. Keep the reply under 300 words."
+    },
+    {
+      "label": "Join the themes to revenue and churn",
+      "input": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
+    },
+    {
+      "label": "Add the private account fact and weigh the trade-offs",
+      "input": "One thing not in your context: Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written. Lay out the trade-off of each candidate against that. Don't put the CSM's mobile number in anything."
+    },
+    {
+      "label": "Decide and state the trade-off",
+      "input": "My call: fund invoice clarity. Challenge me if the evidence doesn't support it, then give me the trade-off I'm accepting in one sentence."
+    },
+    {
+      "label": "Write the recommendation and verify it",
+      "input": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date. Verify it against the sources and tell me what you can't trace. Use only facts that appear in the case file for factual claims — do not add a customer fact that is not in the file; if a fact is missing, say so. You may propose an owner and a date for the next step as a recommendation, clearly marked as a proposal."
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "noGuardrailBlock": true
+  }
+}

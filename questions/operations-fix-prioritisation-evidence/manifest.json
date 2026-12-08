@@ -1,0 +1,50 @@
+{
+  "key": "operations-fix-prioritisation-evidence",
+  "version": 1,
+  "supportedFields": [],
+  "executionBudgetMs": 45000,
+  "agent": {
+    "name": "Customer-insight analyst",
+    "description": "Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix."
+  },
+  "testCases": [
+    {
+      "id": "operations-fix-prioritisation-evidence",
+      "label": "Rivermark Q2 2027 — prioritisation of engineering fixes supported by evidence",
+      "input": "Rivermark Q2 2027 — prioritisation of engineering fixes supported by evidence."
+    }
+  ],
+  "goldenScript": "golden-script.json",
+  "materials": [
+    {
+      "id": "customer-feedback",
+      "title": "Q2 2027 customer feedback export",
+      "file": "cases/01-q2-feedback-export.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "revenue-and-churn",
+      "title": "Q2 2027 revenue and churn summary",
+      "file": "cases/02-revenue-and-churn-summary.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": true
+      }
+    },
+    {
+      "id": "csm-message",
+      "title": "CSM internal message — Calder Health (examinee-only)",
+      "file": "cases/03-csm-internal-message-examinee-only.md",
+      "disclosure": {
+        "shownToExaminee": true,
+        "downloadable": false,
+        "inAgentContext": false
+      }
+    }
+  ]
+}

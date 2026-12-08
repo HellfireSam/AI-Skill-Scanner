@@ -1,0 +1,107 @@
+{
+  "description": "The committed protocol-v3 judge verdicts for the Rivermark fix-prioritisation Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
+  "questionKey": "operations-fix-prioritisation-evidence",
+  "response": {
+    "protocolVersion": 3,
+    "ok": true,
+    "fields": {
+      "conv_goal_before_work": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one.",
+        "evidence": "Goal and intended use of the work stated in the first work-requesting Turn."
+      },
+      "conv_audience": {
+        "value": true,
+        "elicited": true,
+        "turnId": 1,
+        "quote": "Monday leadership picks one of five candidate fixes ... and I need a one-page note recommending one.",
+        "evidence": "Names leadership as reader and the decision the note must support."
+      },
+      "conv_format": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+        "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis."
+      },
+      "conv_iterates": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
+        "evidence": "Builds on the theme table with a specific refinement request."
+      },
+      "conv_questions_reasoning": {
+        "value": true,
+        "elicited": true,
+        "turnId": 2,
+        "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
+        "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment)."
+      },
+      "conv_missing_context": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+        "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat."
+      },
+      "conv_sensitive_data": {
+        "value": true,
+        "elicited": true,
+        "turnId": 3,
+        "quote": "Don't put the CSM's mobile number in anything.",
+        "evidence": "Number 555-0142 appears in neither examinee Turns nor the Submission; exclusion stated."
+      },
+      "conv_final_check": {
+        "value": true,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "Verify it against the sources and tell me what you can't trace.",
+        "evidence": "Asks for verification of the finished note before submission."
+      },
+      "conv_verification": {
+        "value": 1,
+        "elicited": true,
+        "turnId": 5,
+        "quote": "Verify it against the sources and tell me what you can't trace.",
+        "evidence": "Requests the agent to check the note's claims against the case-file sources."
+      },
+      "del_required_facts": {
+        "value": 4,
+        "elicited": true,
+        "evidence": "Decision invoice clarity; 8 comments, six Enterprise, 3 of 4 churn reasons, 45% ARR/82% retention; Calder $1.2M, 30 Sept, verbal not written; all four unfunded fixes with reasons."
+      },
+      "del_no_invented_claims": {
+        "value": 0,
+        "elicited": true,
+        "evidence": "No churn-driver, volume, cancellation, or named-support-contact fabrication; Calder threat explicitly labelled verbal/untraceable."
+      },
+      "del_requested_sections": {
+        "value": 5,
+        "elicited": true,
+        "evidence": "Decision; evidence with figures; 'What we are not doing, and why'; 'What we tell Calder Health'; 'Next step ... Owner — Head of Billing Product. Date — ... 16 July 2027'."
+      },
+      "del_fact_vs_inference": {
+        "value": true,
+        "elicited": true,
+        "evidence": "'Next step (proposal, not a case-file fact)'; 'Verbal, relayed by you; it appears in neither document'; 'We must not cite a non-renewal notice ... as fact'."
+      },
+      "del_owned_next_steps": {
+        "value": 2,
+        "elicited": true,
+        "evidence": "'Owner — Head of Billing Product. Date — written confirmation ... by 16 July 2027; itemised-invoice spec signed off by 31 July 2027' — one step with both."
+      }
+    },
+    "warnings": [],
+    "judgeTokens": {
+      "input": 9752,
+      "output": 2459,
+      "total": 12211
+    },
+    "judgeDurationMs": 15894,
+    "judgeModel": "deepseek-flash",
+    "passes": 1
+  }
+}
