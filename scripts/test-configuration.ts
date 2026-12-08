@@ -248,6 +248,15 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     conversation.fields.every((field) => typeof field.sourceRef === "string" && field.sourceRef !== ""),
     "every enabled default field records its provenance",
   );
+  assert(
+    conversation.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
+    "the seeded instrument stores its provenance in plain words (#166)",
+  );
+  equal(
+    conversation.fields[0].sourceRef,
+    "Anthropic's 4D Framework · Delegation #9",
+    "the seeded instrument's provenance reads in words",
+  );
   equal(
     JSON.stringify(conversation.dimensionWeights),
     JSON.stringify({ output: 45, prompt: 45, token_efficiency: 10 }),
@@ -264,6 +273,19 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     pilot.fields.map((field) => field.key),
     pilotTemplateKeys,
     "the seeded pilot Conversation keeps its authored instrument, not the constant default",
+  );
+  equal(
+    pilot.fields.map((field) => field.sourceRef),
+    conversationInstrumentFromCatalogue(pilotAuthored).fields.map((field) => field.sourceRef),
+    "the seeded pilot stores its authored plain-word provenance verbatim (#166)",
+  );
+  assert(
+    pilotAuthored.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
+    "the retained Question's authored revision stores plain-word provenance (#166)",
+  );
+  assert(
+    pilotAuthored.templateDeclared,
+    "the authored revision declares its template the current way (#166)",
   );
   equal(pilot.fields.length, 14, "the pilot's authored revision carries 14 template fields");
   const pilotReady = checkReadiness(pilot, await getLatestValidation(organizationId, pilot.id));
@@ -882,6 +904,10 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     created.fields.every((field) => field.elicitation === undefined && field.sourceRef !== null),
     "the seeded template fields carry provenance and no retired declaration",
   );
+  assert(
+    created.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
+    "a new Conversation Question stores its provenance in plain words (#166)",
+  );
 
   // Reword + re-provenance one field: an instrument change appends a version and
   // changes the fingerprint.
@@ -1403,7 +1429,7 @@ async function main(): Promise<void> {
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   await testSeedMigration(organizationId);

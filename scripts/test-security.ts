@@ -289,7 +289,7 @@ async function main(): Promise<void> {
   process.env.RATE_LIMIT_WINDOW_SECONDS = "60";
   resetRateLimitBuckets();
 
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(admin)).header;

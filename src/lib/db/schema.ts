@@ -234,7 +234,11 @@ export const rubricFields = pgTable(
      * `conditional` fields are opt-in. Null for legacy and Open-Ended fields.
      */
     elicitation: text("elicitation"),
-    /** The field's provenance, e.g. `4d-indicators@2025#9` or `case-specific`. */
+    /**
+     * The field's provenance in plain words (#166), e.g. `Anthropic's 4D Framework ·
+     * Delegation #9`, `This case's brief` or `Self-designed`. Legacy machine tags
+     * may still be stored on a historical row and are resolved for display.
+     */
     sourceRef: text("source_ref"),
     sortOrder: integer("sort_order").notNull().default(0),
   },

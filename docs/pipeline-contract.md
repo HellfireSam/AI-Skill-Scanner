@@ -194,7 +194,7 @@ This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-a
 | Column | Meaning |
 |---|---|
 | `elicitation` | `required` — the Question claims to assess the field, so the Reference Conversation must occasion it; `conditional` — scored only when the occasion naturally arises. |
-| `source_ref` | The field's provenance, e.g. `4d-indicators@2025#9`, `scan-spec@0.7#R6`, `case-specific`, `self-designed`. |
+| `source_ref` | The field's provenance in plain words, e.g. `Anthropic's 4D Framework · Delegation #9`, `This case's brief` or `Self-designed`; a combined reference joins with ` + ` (`Self-designed + Anthropic's 4D Framework · Delegation #13`). Legacy machine tags (`4d-indicators@2025#9`, `case-specific`) are resolved to these words for display and never shown raw. |
 
 The default catalogue is **data-only** (`data/instruments/conversation-default.json`, optionally overridden per Question by `questions/<key>/rubric.json`) and is migrated into `rubric_fields`; the runtime never reads the catalogue to score. The enabled default is the 13 required fields (8 `prompt` + 5 `output`); the 8 conditional fields are explicit Admin opt-in. Dimension weights are per-Question configuration (default Conversation 45/45/10: `output` = Submission, `prompt` = Active-Path Turn inputs, plus `token_efficiency` computed by the engine; ADR-0041 retires `time_spent` and `execution_time`). There is **no new Scoring Dimension** and no new Attempt column or status: Conversation uses the three existing dimensions and the existing `scoringColumns` mapping. Field wording, targets, weights, ordering, elicitation and provenance are tuned through the **Scoring** tab and append a Configuration Version; see the tuning surface in [conversation-scoring-rubric.md §9](./conversation-scoring-rubric.md#9-tuning-and-scaling-what-is-data-what-is-code).
 
@@ -209,7 +209,7 @@ The default catalogue is **data-only** (`data/instruments/conversation-default.j
     "materials": [{ "id": "material-1", "kind": "text", "title": "…", "text": "…", "deliveredToExaminee": true, "deliveredToAgent": true }],
     "capabilities": { "branching": true, "filesIn": false, "filesOut": false, "imagesIn": false, "skills": [] },
     "limits": { "maxSessionTokens": 12000, "maxSubmissionChars": 20000 },
-    "fields": [{ "key": "conv_goal_before_work", "label": "…", "description": "…", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "elicitation": "required", "sourceRef": "4d-indicators@2025#9" }]
+    "fields": [{ "key": "conv_goal_before_work", "label": "…", "description": "…", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "elicitation": "required", "sourceRef": "Anthropic's 4D Framework · Delegation #9" }]
   },
   "activePath": [{ "turnId": 42, "examineeInput": "…", "agentOutput": "…" }],
   "submission": { "text": "…", "attachments": [{ "artifactId": 7, "filename": "brief.md", "mimeType": "text/markdown", "text": "…" }] },

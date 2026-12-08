@@ -149,15 +149,27 @@ equal(fourDGroupOf("self-designed+4d-indicators@2025#13,#17"), "Delegation", "a 
 equal(fourDGroupOf("case-specific"), "Case-specific", "a case-specific field has no 4D group");
 equal(fourDGroupOf(null), "Case-specific", "a field without provenance has no 4D group");
 equal(fourDGroupOf("4d-indicators@2025#99"), "Case-specific", "an unknown indicator falls back to case-specific");
+equal(
+  fourDGroupOf("Anthropic's 4D Framework · Delegation #9"),
+  "Delegation",
+  "a stored plain-word reference groups by its indicator (#166)",
+);
+equal(
+  fourDGroupOf("Self-designed + Anthropic's 4D Framework · Delegation #13 + Anthropic's 4D Framework · Discernment #17"),
+  "Delegation",
+  "a stored plain-word combination groups by its first indicator (#166)",
+);
+equal(fourDGroupOf("This case's brief"), "Case-specific", "a stored case-brief reference has no 4D group");
+equal(fourDGroupOf("Self-designed"), "Case-specific", "a stored self-designed reference has no 4D group");
 
 // ---------------------------------------------------------------------------
 console.log("grouping a documented catalogue");
 const catalogue = [
-  { key: "conv_goal_before_work", dimension: "prompt" as const, sourceRef: "4d-indicators@2025#9" },
-  { key: "conv_audience", dimension: "prompt" as const, sourceRef: "4d-indicators@2025#1" },
-  { key: "conv_questions_reasoning", dimension: "prompt" as const, sourceRef: "4d-indicators@2025#17" },
-  { key: "conv_sensitive_data", dimension: "prompt" as const, sourceRef: "4d-indicators@2025#21" },
-  { key: "del_required_facts", dimension: "output" as const, sourceRef: "case-specific" },
+  { key: "conv_goal_before_work", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Delegation #9" },
+  { key: "conv_audience", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Description #1" },
+  { key: "conv_questions_reasoning", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Discernment #17" },
+  { key: "conv_sensitive_data", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Diligence #21" },
+  { key: "del_required_facts", dimension: "output" as const, sourceRef: "This case's brief" },
 ];
 const groups = groupInstrumentFields(catalogue, "conversation");
 equal(

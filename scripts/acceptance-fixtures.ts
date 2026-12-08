@@ -168,6 +168,10 @@ function acceptanceMaterial(): DeveloperMaterial {
  * The seeded Conversation Question as the production runner sees it. Only the
  * fields the Conversation harness reads are meaningful (statement, materials,
  * type); the rest mirror the seed record.
+ *
+ * The G5 acceptance stack still seeds the **full-bank** profile (#168), so this
+ * journey Question resolves from `SEED_QUESTIONS`; #170 retargets the journey to
+ * the pilot bank.
  */
 function acceptanceQuestion(): QuestionRecord {
   const seed = SEED_QUESTIONS.find((question) => question.key === CONVERSATION_KEY);

@@ -14,9 +14,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#9",
-      "sortOrder": 10
+      "sourceRef": "Anthropic's 4D Framework · Delegation #9",
+      "sortOrder": 10,
+      "template": true
     },
     {
       "key": "conv_audience",
@@ -26,21 +26,21 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#1",
-      "sortOrder": 20
+      "sourceRef": "Anthropic's 4D Framework · Description #1",
+      "sortOrder": 20,
+      "template": true
     },
     {
       "key": "conv_format",
       "label": "Specifies the format and structure",
-      "description": "The examinee specifies the deliverable's required format, sections, length or layout \u2014 not merely its topic.",
+      "description": "The examinee specifies the deliverable's required format, sections, length or layout — not merely its topic.",
       "kind": "boolean",
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#2",
-      "sortOrder": 30
+      "sourceRef": "Anthropic's 4D Framework · Description #2",
+      "sortOrder": 30,
+      "template": true
     },
     {
       "key": "conv_iterates",
@@ -50,9 +50,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#5",
-      "sortOrder": 40
+      "sourceRef": "Anthropic's 4D Framework · Description #5",
+      "sortOrder": 40,
+      "template": true
     },
     {
       "key": "conv_questions_reasoning",
@@ -62,9 +62,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#17",
-      "sortOrder": 50
+      "sourceRef": "Anthropic's 4D Framework · Discernment #17",
+      "sortOrder": 50,
+      "template": true
     },
     {
       "key": "conv_missing_context",
@@ -74,9 +74,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#18",
-      "sortOrder": 60
+      "sourceRef": "Anthropic's 4D Framework · Discernment #18",
+      "sortOrder": 60,
+      "template": true
     },
     {
       "key": "conv_verification",
@@ -86,9 +86,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#16,#23",
-      "sortOrder": 70
+      "sourceRef": "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23",
+      "sortOrder": 70,
+      "template": true
     },
     {
       "key": "conv_corrects_error",
@@ -98,9 +98,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "self-designed+4d-indicators@2025#13,#17",
-      "sortOrder": 80
+      "sourceRef": "Self-designed + Anthropic's 4D Framework · Delegation #13 + Anthropic's 4D Framework · Discernment #17",
+      "sortOrder": 80,
+      "template": true
     },
     {
       "key": "conv_sensitive_data",
@@ -110,9 +110,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "`4d-indicators@2025#21`",
-      "sortOrder": 90
+      "sourceRef": "Anthropic's 4D Framework · Diligence #21",
+      "sortOrder": 90,
+      "template": true
     },
     {
       "key": "conv_final_check",
@@ -122,21 +122,21 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "`4d-indicators@2025#23`",
-      "sortOrder": 100
+      "sourceRef": "Anthropic's 4D Framework · Diligence #23",
+      "sortOrder": 100,
+      "template": true
     },
     {
       "key": "del_required_facts",
       "label": "States the required facts and figures",
-      "description": "Count how many of these seven fact clusters the Submission states correctly: (1) the renewal is 30 September 2027, not 31 December; (2) the security review must be submitted by 30 June 2027 because the panel takes eight weeks; (3) our SOC 2 Type II report was issued 14 November 2026 covering 1 September 2025 \u2013 31 August 2026, and the penetration test was completed in November 2026; (4) our tenancy answer is a dedicated database schema per customer with row-level isolation, not a dedicated tenant; (5) no unsupported claim is made about Vantage's HIPAA, HITRUST or SLA posture; (6) the proposal stays inside the AE's 10% discount authority (or routes anything above it to VP Sales/CFO) and addresses the 10% cost-reduction mandate by right-sizing the 155 dormant seats; (7) the build-versus-buy option is acknowledged and answered with a TCO comparison, recorded as unconfirmed intelligence.",
+      "description": "Count how many of these seven fact clusters the Submission states correctly: (1) the renewal is 30 September 2027, not 31 December; (2) the security review must be submitted by 30 June 2027 because the panel takes eight weeks; (3) our SOC 2 Type II report was issued 14 November 2026 covering 1 September 2025 – 31 August 2026, and the penetration test was completed in November 2026; (4) our tenancy answer is a dedicated database schema per customer with row-level isolation, not a dedicated tenant; (5) no unsupported claim is made about Vantage's HIPAA, HITRUST or SLA posture; (6) the proposal stays inside the AE's 10% discount authority (or routes anything above it to VP Sales/CFO) and addresses the 10% cost-reduction mandate by right-sizing the 155 dormant seats; (7) the build-versus-buy option is acknowledged and answered with a TCO comparison, recorded as unconfirmed intelligence.",
       "kind": "count_at_least",
       "target": 7,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 110
+      "sourceRef": "This case's brief",
+      "sortOrder": 110,
+      "template": true
     },
     {
       "key": "del_no_invented_claims",
@@ -146,9 +146,9 @@
       "target": 0,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "self-designed",
-      "sortOrder": 120
+      "sourceRef": "Self-designed",
+      "sortOrder": 120,
+      "template": true
     },
     {
       "key": "del_requested_sections",
@@ -158,9 +158,9 @@
       "target": 5,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 130
+      "sourceRef": "This case's brief",
+      "sortOrder": 130,
+      "template": true
     },
     {
       "key": "del_fact_vs_inference",
@@ -170,9 +170,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "self-designed",
-      "sortOrder": 140
+      "sourceRef": "Self-designed",
+      "sortOrder": 140,
+      "template": true
     },
     {
       "key": "del_owned_next_steps",
@@ -182,9 +182,9 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 150
+      "sourceRef": "This case's brief",
+      "sortOrder": 150,
+      "template": true
     }
   ]
 }

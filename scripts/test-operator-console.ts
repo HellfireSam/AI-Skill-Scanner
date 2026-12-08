@@ -192,7 +192,7 @@ function testPlatformRecord(): void {
 
 async function testRegister(): Promise<void> {
   console.log("configuration register from the offline seed");
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const register = await buildConfigurationRegister(organizationId);
   assert(register.rows.length === SEED_QUESTIONS.length, "the register has one row per seeded Question");

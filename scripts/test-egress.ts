@@ -1657,7 +1657,7 @@ async function databaseTests(): Promise<void> {
       const { databaseName } = await resetTestDatabase();
       console.log(`Test database "${databaseName}"`);
       await runMigrations();
-      const summary = await seedDemoData();
+      const summary = await seedDemoData({ profile: "full" });
       const organizationId = summary.organization.id;
       demoOrganizationId = organizationId;
       const seeded = await getQuestionByKey(organizationId, CONVERSATION_KEY);

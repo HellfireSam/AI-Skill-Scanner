@@ -457,7 +457,7 @@ assert(
 const conversationField = field({
   key: "conv_goal_before_work",
   dimension: "prompt",
-  sourceRef: "4d-indicators@2025#9",
+  sourceRef: "Anthropic's 4D Framework · Delegation #9",
 });
 assert(
   conversationInstrumentError([conversationField], DEFAULT_WEIGHTS.conversation) === null,

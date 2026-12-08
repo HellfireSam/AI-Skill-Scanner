@@ -9,6 +9,7 @@ import {
   SCORING_TYPE_LABELS,
   SCORING_TYPES,
   normaliseFieldTarget,
+  normaliseSourceRef,
   scoringTypeSummary,
   sourceRefText,
 } from "../src/lib/rubric-display";
@@ -80,6 +81,49 @@ equal(
 );
 equal(sourceRefText(""), "", "a blank reference stays blank");
 equal(sourceRefText(null), "", "an absent reference stays blank");
+
+console.log("plain-word storage is the current form (#166)");
+equal(
+  sourceRefText("Anthropic's 4D Framework · Delegation #9"),
+  "Anthropic's 4D Framework · Delegation #9",
+  "a stored plain-word reference reads as itself",
+);
+equal(sourceRefText("This case's brief"), "This case's brief", "a stored case-brief reference reads as itself");
+equal(sourceRefText("Self-designed"), "Self-designed", "a stored self-designed reference reads as itself");
+equal(
+  sourceRefText("Self-designed + Anthropic's 4D Framework · Delegation #13"),
+  "Self-designed + Anthropic's 4D Framework · Delegation #13",
+  "a stored joined combination reads as itself",
+);
+equal(
+  sourceRefText("Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23"),
+  "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23",
+  "a stored multi-indicator combination reads as itself",
+);
+equal(
+  sourceRefText("anthropic's 4d framework · delegation #13"),
+  "Anthropic's 4D Framework · Delegation #13",
+  "the stored wording is read canonically",
+);
+
+console.log("migrating a legacy value into the stored plain-word form (#166)");
+equal(
+  normaliseSourceRef("self-designed+4d-indicators@2025#13"),
+  "Self-designed + Anthropic's 4D Framework · Delegation #13",
+  "the stored form migrates a legacy combination to joined plain words",
+);
+equal(
+  normaliseSourceRef("`4d-indicators@2025#23`"),
+  "Anthropic's 4D Framework · Diligence #23",
+  "the stored form migrates a backticked legacy reference",
+);
+equal(
+  normaliseSourceRef("Anthropic's 4D Framework · Delegation #9"),
+  "Anthropic's 4D Framework · Delegation #9",
+  "the stored form leaves an already-plain reference unchanged",
+);
+equal(normaliseSourceRef(""), null, "a blank reference stores as null");
+equal(normaliseSourceRef(null), null, "an absent reference stores as null");
 
 console.log("unknown references fall back to raw text");
 equal(sourceRefText("4d-indicators@2025#99"), "4d-indicators@2025#99", "an out-of-range indicator stays raw");

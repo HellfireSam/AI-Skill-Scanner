@@ -28,7 +28,7 @@ import {
   listQuestions,
 } from "../src/lib/repository";
 import { seedDemoData } from "../src/lib/seed";
-import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
 import {
   describeQuestionLogFilters,
   EMPTY_QUESTION_LOG_FILTERS,
@@ -257,13 +257,67 @@ async function testDataLayer(organizationId: number): Promise<void> {
   );
 }
 
+/** The default pilot bank: the Question Log must show one Question per Type. */
+async function testPilotBank(organizationId: number): Promise<void> {
+  console.log("Pilot bank (the default seed)");
+  const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
+  const all = await listQuestionSummaries(organizationId);
+  equal(all.length, PILOT_SEED_QUESTION_KEYS.length, "the unfiltered list returns exactly the three pilot Questions");
+  assert(
+    all.every((row) => pilotKeySet.has(row.key)),
+    "no Question outside the pilot bank appears in the pilot Question Log",
+  );
+  for (const seed of seedQuestionsForProfile("pilot")) {
+    const rows = await listQuestionSummaries(organizationId, {
+      functionSlug: null,
+      type: seed.type,
+      keyword: "",
+    });
+    equal(rows.length, 1, `the ${seed.type} Type facet returns the one pilot ${seed.type} Question`);
+  }
+  for (const functionSlug of ["finance", "it", "operations"]) {
+    equal(
+      (await listQuestionSummaries(organizationId, { functionSlug, type: null, keyword: "" })).length,
+      1,
+      `the ${functionSlug} Function facet returns its one pilot Question`,
+    );
+  }
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: "sales", type: null, keyword: "" })).length,
+    0,
+    "a Function with no pilot Question returns nothing",
+  );
+  equal(
+    (await listQuestionSummaries(organizationId, { functionSlug: null, type: null, keyword: "meridian" })).length,
+    0,
+    "a keyword from a Question outside the pilot bank matches nothing",
+  );
+  assert(
+    (
+      await listQuestionSummaries(organizationId, {
+        functionSlug: null,
+        type: null,
+        keyword: "incident extraction",
+      })
+    ).some((row) => row.key === "it-json-incident-extraction"),
+    "the pilot Question Log keyword search still resolves a pilot Question title",
+  );
+  equal(
+    all.reduce((sum, row) => sum + row.attempts, 0),
+    38,
+    "the pilot per-Question attempt footnote sums to the 38 pilot demo Attempts",
+  );
+}
+
 async function main(): Promise<void> {
   console.log("Question log filters (#105)\n");
   testUrlContract();
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
-  const summary = await seedDemoData();
+  const pilot = await seedDemoData({ profile: "pilot" });
+  await testPilotBank(pilot.organization.id);
+  const summary = await seedDemoData({ profile: "full" });
   await testDataLayer(summary.organization.id);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -144,7 +144,7 @@ async function main(): Promise<void> {
   console.log(`Session Engine test against database "${databaseName}"\n`);
   await runMigrations();
   const db = getDb();
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(adminIdentity)).header;

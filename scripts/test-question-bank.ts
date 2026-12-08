@@ -178,6 +178,38 @@ const legacyRubric = {
   ],
 };
 seedDir("conv-legacy-rubric", { rubric: legacyRubric });
+// The current authored-revision shape (#166): template members declare it,
+// opt-in fields carry no declaration, and provenance is stored in plain words.
+const plainWordRubric = {
+  instrumentVersion: "question-bank-plain-words@0.1",
+  dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
+  fields: [
+    {
+      key: "bank_plain_field",
+      label: "Plain-word field",
+      description: "A template field whose provenance reads in words.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "prompt",
+      sourceRef: "Anthropic's 4D Framework · Delegation #9",
+      sortOrder: 10,
+      template: true,
+    },
+    {
+      key: "bank_plain_optional",
+      label: "Plain-word opt-in field",
+      description: "An opt-in field carried without a template declaration.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "output",
+      sourceRef: "This case's brief",
+      sortOrder: 20,
+    },
+  ],
+};
+seedDir("conv-plain-rubric", { rubric: plainWordRubric });
 seedDir("conv-legacy", {});
 seedDir("conv-bad-disclosure", {
   materials: [
@@ -484,6 +516,62 @@ async function main(): Promise<void> {
   assert(
     loadQuestionRubricCatalogue("conv-legacy") === null,
     "a Question with no committed revision has no authored catalogue; the constant default applies",
+  );
+  // #166: the catalogue's stored shape is plain words, and an explicit-template
+  // catalogue marks only its template members (an unmarked field is opt-in).
+  assert(
+    loadDefaultConversationRubricCatalogue().fields.every(
+      (field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? ""),
+    ),
+    "the constant default catalogue stores plain-word provenance (#166)",
+  );
+  const plainCatalogue = loadQuestionRubricCatalogue("conv-plain-rubric");
+  assert(
+    plainCatalogue !== null && plainCatalogue.templateDeclared,
+    "an authored revision declares its template explicitly (#166)",
+  );
+  const plainOptional = plainCatalogue?.fields.find((field) => field.key === "bank_plain_optional");
+  assert(plainOptional !== undefined && !plainOptional.template, "an unmarked catalogue field is opt-in (#166)");
+  const plainSeeded = conversationInstrumentFromCatalogue(plainCatalogue!);
+  assert(
+    plainSeeded.fields.length === 1 && plainSeeded.fields[0].key === "bank_plain_field",
+    "the seed applies only the declared template fields (#166)",
+  );
+  assert(
+    plainSeeded.fields[0].sourceRef === "Anthropic's 4D Framework · Delegation #9",
+    "the seed keeps the authored plain-word provenance (#166)",
+  );
+
+  // The committed authored revisions themselves store plain words and the
+  // current template declaration (#166).
+  const repoQuestions = path.join(process.cwd(), "questions");
+  const authoredKeys = fs
+    .readdirSync(repoQuestions, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(repoQuestions, entry.name, "rubric.json")))
+    .map((entry) => entry.name);
+  equalBinary(authoredKeys.length, 10, "ten authored revisions are committed");
+  let plainProvenance = true;
+  let noRetiredDeclaration = true;
+  let templateDeclared = true;
+  for (const authoredKey of authoredKeys) {
+    const doc = JSON.parse(
+      fs.readFileSync(path.join(repoQuestions, authoredKey, "rubric.json"), "utf8"),
+    ) as { fields: Array<Record<string, unknown>> };
+    for (const field of doc.fields) {
+      if (typeof field.sourceRef === "string" && /4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef)) plainProvenance = false;
+      if ("elicitation" in field) noRetiredDeclaration = false;
+    }
+    if (!doc.fields.some((field) => field.template === true)) templateDeclared = false;
+  }
+  assert(plainProvenance, "every committed authored revision stores plain-word provenance (#166)");
+  assert(noRetiredDeclaration, "no committed authored revision keeps the retired Applies-to declaration (#166)");
+  assert(templateDeclared, "every committed authored revision declares its template the current way (#166)");
+  const defaultDoc = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "data", "instruments", "conversation-default.json"), "utf8"),
+  ) as { fields: Array<Record<string, unknown>> };
+  assert(
+    defaultDoc.fields.every((field) => typeof field.sourceRef === "string" && !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef)),
+    "the committed default template stores plain-word provenance (#166)",
   );
 
   console.log("\nGoal token usage in the seed harness (ADR-0044)");

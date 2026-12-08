@@ -155,7 +155,7 @@ export function RubricSection({
                             <td data-label="Source reference">
                               <div
                                 className="rubric-source"
-                                title={field.sourceRef || field.key || "generated on save"}
+                                title={sourceRefText(field.sourceRef) || field.key || "generated on save"}
                               >
                                 {sourceRefText(field.sourceRef) || field.key || "generated on save"}
                               </div>
@@ -264,7 +264,7 @@ export function RubricSection({
                                   <input
                                     className="input"
                                     aria-label={`Rubric field ${index + 1} source reference`}
-                                    placeholder="e.g. 4d-indicators@2025#9, case-specific, self-designed"
+                                    placeholder="e.g. Anthropic's 4D Framework · Delegation #9, This case's brief, Self-designed"
                                     value={field.sourceRef}
                                     onChange={(event) => updateField(index, { sourceRef: event.target.value })}
                                   />

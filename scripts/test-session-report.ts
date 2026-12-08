@@ -134,7 +134,7 @@ async function main(): Promise<void> {
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
   process.env.ARTIFACT_URL_SECRET = "evidence-suite-artifact-secret";
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const employees = await listEmployees(organizationId);
   const salesEmployees = employees.filter((employee) => employee.functionSlug === "sales");

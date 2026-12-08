@@ -39,12 +39,25 @@ export function scoringTypeSummary(kind: FieldKind, target: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Source references in plain words
+// Source references in plain words (#166)
 // ---------------------------------------------------------------------------
 
 type FourDGroup = "Description" | "Delegation" | "Discernment" | "Diligence";
 
-const FOUR_D_REFERENCE = /^4d-indicators@\d{4}#(.+)$/i;
+/**
+ * A source reference is stored and displayed in plain words now (#166):
+ * "Anthropic's 4D Framework · Delegation #9", "This case's brief",
+ * "Self-designed", or those joined with " + " for combined provenance. The
+ * machine-tag forms the pilot data used to store are legacy: they are still
+ * resolved here so a historical value or an old configuration snapshot always
+ * reads in words and is never shown raw.
+ */
+const FOUR_D_LEGACY_REFERENCE = /^4d-indicators@\d{4}#(.+)$/i;
+const FOUR_D_PLAIN_REFERENCE =
+  /^Anthropic's 4D Framework\s*·\s*(Description|Delegation|Discernment|Diligence)\s*#(\d+)$/i;
+
+const CASE_SPECIFIC_WORDS = "This case's brief";
+const SELF_DESIGNED_WORDS = "Self-designed";
 
 /** The fixed 24-indicator inventory: 1–8 / 9–15 / 16–20 / 21–24. */
 function fourDGroupOfIndicator(indicator: number): FourDGroup | null {
@@ -53,6 +66,12 @@ function fourDGroupOfIndicator(indicator: number): FourDGroup | null {
   if (indicator >= 16 && indicator <= 20) return "Discernment";
   if (indicator >= 21 && indicator <= 24) return "Diligence";
   return null;
+}
+
+/** The canonical plain words for one 4D indicator, e.g. "… · Delegation #9". */
+function fourDWords(indicator: number): string | null {
+  const group = fourDGroupOfIndicator(indicator);
+  return group === null ? null : `Anthropic's 4D Framework · ${group} #${indicator}`;
 }
 
 function referenceNumber(text: string): number | null {
@@ -64,20 +83,31 @@ function referenceNumber(text: string): number | null {
  * Map one `+`-separated source-reference part to words. A recognised reference
  * becomes "Anthropic's 4D Framework · <Group> #<n>"; a group of indicators maps
  * each indicator (a reference may cite several, and they can straddle groups) and
- * joins them with " + ". An unknown part falls back to its raw text, so
- * provenance is never invented.
+ * joins them with " + ". The already-plain forms resolve to their canonical
+ * wording, so a stored plain-word value round-trips unchanged. An unknown part
+ * falls back to its raw text, so provenance is never invented.
  */
 function sourceRefPartToText(rawPart: string): string {
   const part = rawPart.trim();
   if (part === "") return "";
-  // A few stored references are wrapped in backticks (markdown heritage); the
-  // words should not be, while the expanded editor keeps the stored text.
+  // A few historical stored references are wrapped in backticks (markdown
+  // heritage); the words should not be, while the expanded editor keeps the
+  // stored text.
   const cleaned = part.replace(/^`+/, "").replace(/`+$/, "").trim();
   const lower = cleaned.toLowerCase();
-  if (lower === "case-specific") return "This case's brief";
-  if (lower === "self-designed") return "Self-designed";
+  if (lower === "case-specific" || lower === CASE_SPECIFIC_WORDS.toLowerCase()) return CASE_SPECIFIC_WORDS;
+  if (lower === "self-designed" || lower === SELF_DESIGNED_WORDS.toLowerCase()) return SELF_DESIGNED_WORDS;
 
-  const match = FOUR_D_REFERENCE.exec(cleaned);
+  // The current stored form (#166): plain words, optionally already a single
+  // joined part. Resolving it makes the helper idempotent.
+  const plain = FOUR_D_PLAIN_REFERENCE.exec(cleaned);
+  if (plain) {
+    const group = plain[1][0].toUpperCase() + plain[1].slice(1).toLowerCase();
+    return `Anthropic's 4D Framework · ${group} #${plain[2]}`;
+  }
+
+  // The legacy stored form: `4d-indicators@<year>#<n>[,<n>…]`.
+  const match = FOUR_D_LEGACY_REFERENCE.exec(cleaned);
   if (!match) return part;
   const numbers = match[1]
     .split(",")
@@ -86,20 +116,19 @@ function sourceRefPartToText(rawPart: string): string {
   if (numbers.length === 0) return part;
   const indicators = numbers.map(referenceNumber);
   if (indicators.some((indicator) => indicator === null)) return part;
-  const words = indicators.map((indicator) => {
-    const group = fourDGroupOfIndicator(indicator as number);
-    return group === null ? null : `Anthropic's 4D Framework · ${group} #${indicator}`;
-  });
+  const words = indicators.map((indicator) => fourDWords(indicator as number));
   if (words.some((word) => word === null)) return part;
   return words.join(" + ");
 }
 
 /**
- * Render a stored source reference in plain words:
+ * Render a source reference in plain words (#166):
  * `4d-indicators@2025#9` → "Anthropic's 4D Framework · Delegation #9",
  * `case-specific` → "This case's brief", `self-designed` → "Self-designed";
- * combinations join with " + ". An unknown reference (or an indicator outside
- * 1–24) is returned raw.
+ * combinations join with " + ". The current stored forms (plain words, alone or
+ * joined) read as themselves. An unknown reference (or an indicator outside
+ * 1–24) is returned raw, because inventing provenance would be worse than a
+ * legacy tag. The helper is pure and safe on the client.
  */
 export function sourceRefText(sourceRef: string | null | undefined): string {
   const raw = (sourceRef ?? "").trim();
@@ -109,4 +138,14 @@ export function sourceRefText(sourceRef: string | null | undefined): string {
     .map(sourceRefPartToText)
     .filter((part) => part !== "")
     .join(" + ");
+}
+
+/**
+ * The stored form of a source reference (#166): the same plain words shown to an
+ * Admin. Used when loading a legacy stored value into the editable field, so a
+ * save migrates it; also used to write the committed instruments.
+ */
+export function normaliseSourceRef(sourceRef: string | null | undefined): string | null {
+  const words = sourceRefText(sourceRef);
+  return words === "" ? null : words;
 }

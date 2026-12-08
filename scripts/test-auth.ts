@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   const { databaseName } = await resetTestDatabase();
   console.log(`Auth seam test against database "${databaseName}"\n`);
   await runMigrations();
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
 
   console.log("seeded credentials and session cookie");

@@ -608,10 +608,14 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     }
     let template: boolean;
     if (templateDeclared) {
-      if (typeof row.template !== "boolean") {
+      // A catalogue that declares its template explicitly marks its template
+      // members with `template: true`; a field that omits the declaration is
+      // opt-in and is never seeded or selected by default (#166). An explicit
+      // non-boolean is still an authoring error.
+      if (row.template !== undefined && typeof row.template !== "boolean") {
         throw new Error(`rubric.fields[${index}].template must be a boolean.`);
       }
-      template = row.template;
+      template = row.template === true;
     } else {
       // Legacy tolerance for an authored seed revision only (#164, #165): the
       // retired `elicitation` key is never validated or stored, but it still
@@ -671,9 +675,9 @@ export function loadQuestionRubricCatalogue(questionKey: string): ConversationRu
 /**
  * The catalogue's enabled default: the fields that declare `template: true` — the
  * one documented set a new Conversation Question starts from and the Scoring tab's
- * Browse defaults offers (#164, #165). The committed default catalogue always
- * declares the template; the retired `elicitation` fallback exists only for a
- * seed-authored revision that predates it.
+ * Browse defaults offers (#164, #165). A field that omits the declaration in an
+ * explicit-template catalogue is opt-in (#166). The retired `elicitation` fallback
+ * exists only for a seed-authored revision that predates the declaration.
  */
 export function defaultEnabledInstrumentFields(
   catalogue: ConversationRubricCatalogue,

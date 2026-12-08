@@ -114,7 +114,7 @@ const conversationFields = parseQuestionBody(
         weight: 1,
         dimension: "prompt",
         elicitation: "conditional",
-        sourceRef: "4d-indicators@2025#9",
+        sourceRef: "Anthropic's 4D Framework · Delegation #9",
       },
       { label: "Delivers the requested structure", kind: "count_at_least", target: 3, dimension: "output" },
     ],
@@ -125,8 +125,8 @@ assert(conversationFields.ok, "a Conversation rubric parses");
 if (conversationFields.ok) {
   assert(conversationFields.value.fields.length === 2, "both Conversation fields are kept");
   assert(
-    conversationFields.value.fields[0].sourceRef === "4d-indicators@2025#9",
-    "a supplied source reference is preserved",
+    conversationFields.value.fields[0].sourceRef === "Anthropic's 4D Framework · Delegation #9",
+    "a supplied plain-word source reference is preserved (#166)",
   );
   assert(
     !("elicitation" in conversationFields.value.fields[0]),

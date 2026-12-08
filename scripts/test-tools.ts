@@ -446,7 +446,7 @@ async function main(): Promise<void> {
     const { databaseName } = await resetTestDatabase();
     console.log(`\nTest database "${databaseName}"\n`);
     await runMigrations();
-    const summary = await seedDemoData();
+    const summary = await seedDemoData({ profile: "full" });
     const organizationId = summary.organization.id;
     const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
     if (!question) throw new Error("seeded Conversation missing");

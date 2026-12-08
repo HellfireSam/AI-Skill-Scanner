@@ -5,21 +5,44 @@
  * never a live model call. Migrations are applied first, so a fresh database only
  * needs this one command after the Postgres stack is up.
  *
- * Usage: npm run seed
+ * The seed profile is explicit (#168):
+ *   npm run seed            # the pilot bank: one Question per Question Type
+ *   npm run seed:full       # the full demo catalogue
+ *   tsx scripts/seed.ts --profile=full   # the same, spelled out
  */
 
 import { closeDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { seedDemoData } from "../src/lib/seed";
-import { EMPLOYEE_COUNTS } from "../src/lib/seed-content";
+import { DEFAULT_SEED_PROFILE, EMPLOYEE_COUNTS, type SeedProfile } from "../src/lib/seed-content";
+
+function parseSeedProfile(argv: string[]): SeedProfile {
+  const fullFlag = argv.includes("--full");
+  const profileFlag = argv.find((arg) => arg.startsWith("--profile="));
+  if (fullFlag && profileFlag) {
+    throw new Error("Pass either --full or --profile=<pilot|full>, not both.");
+  }
+  if (fullFlag) return "full";
+  if (profileFlag) {
+    const value = profileFlag.slice("--profile=".length);
+    if (value === "pilot" || value === "full") return value;
+    throw new Error(`Unknown seed profile "${value}". Use --profile=pilot or --profile=full.`);
+  }
+  return DEFAULT_SEED_PROFILE;
+}
 
 async function main(): Promise<void> {
+  const profile = parseSeedProfile(process.argv.slice(2));
   console.log("Applying Postgres migrations…");
   await runMigrations();
 
-  console.log("Rebuilding the demo dataset…");
-  const summary = await seedDemoData();
+  console.log(`Rebuilding the demo dataset (${profile} profile)…`);
+  const summary = await seedDemoData({ profile });
+  if (summary.profile !== profile) {
+    throw new Error(`The seed reported profile "${summary.profile}" but "${profile}" was requested.`);
+  }
 
+  console.log(`Seed profile: ${summary.profile}`);
   console.log(`Seeded ${summary.functions} functions.`);
   console.log(`Seeded ${summary.employees} employees.`);
   console.log(`Seeded ${summary.questions} questions.`);
@@ -35,7 +58,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `\nDone. Organization "${summary.organization.name}" (${summary.organization.slug}), ` +
+    `\nDone (${summary.profile} profile). Organization "${summary.organization.name}" (${summary.organization.slug}), ` +
       `${summary.functions} functions, ${summary.employees} employees, ${summary.questions} questions, ` +
       `${summary.attempts} attempts.`,
   );

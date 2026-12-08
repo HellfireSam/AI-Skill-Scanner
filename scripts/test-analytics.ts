@@ -93,7 +93,69 @@ async function main(): Promise<void> {
   const { databaseName } = await resetTestDatabase();
   console.log(`Test database "${databaseName}"\n`);
   await runMigrations();
-  const summary = await seedDemoData();
+
+  console.log("The default pilot profile (#168)");
+  // One Question per Type, so the dashboard/Question record must show exactly
+  // three Questions: the 20 IT Multiple Choice and 18 Finance Open-Ended demo
+  // Attempts, with no awaiting-assessment rows until #169 seeds the pilot
+  // Conversation Attempts.
+  const pilot = await seedDemoData({ profile: "pilot" });
+  equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
+  equal(pilot.attempts, 38, "the pilot seed produces 38 scored Attempts offline (20 + 18)");
+  const pilotDashboard = await buildDashboard(pilot.organization.id, null);
+  equal(pilotDashboard.kpis.attempts, 38, "the pilot dashboard analyses the 38 scored Attempts");
+  equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
+  equal(pilotDashboard.functions.length, 4, "the pilot dashboard still groups the four seeded Functions");
+  const pilotFunctionAttempts = Object.fromEntries(
+    pilotDashboard.functions.map((fn) => [fn.slug, fn.attempts]),
+  );
+  equal(
+    pilotFunctionAttempts,
+    { sales: 0, finance: 18, it: 20, operations: 0 },
+    "the pilot Attempts group into the IT Multiple Choice and the Finance Open-Ended Functions",
+  );
+  equal(
+    pilotDashboard.histogram.reduce((sum, bin) => sum + bin.total, 0),
+    38,
+    "the pilot score histogram contains only the 38 scored Attempts",
+  );
+  equal(
+    pilotDashboard.questionUsage.map((row) => `${row.questionKey}:${row.attempts}`).sort(),
+    [
+      "finance-vendor-invoice-audit:18",
+      "it-json-incident-extraction:20",
+      "operations-fix-prioritisation-evidence:0",
+    ],
+    "the pilot per-Question usage covers exactly the three pilot Questions",
+  );
+  equal(
+    pilotDashboard.finalScores.filter((row) => row.finalScore !== null).length,
+    38,
+    "the pilot dashboard derives one scored Final Score per scored Attempt",
+  );
+  equal(
+    pilotDashboard.dimensionAverages.find((row) => row.dimension === "output")?.byFunction.finance !== null,
+    true,
+    "the pilot Open-Ended Attempts carry an Output dimension average",
+  );
+  equal(
+    pilotDashboard.dimensionAverages.find((row) => row.dimension === "prompt")?.byFunction.finance !== null,
+    true,
+    "the pilot Open-Ended Attempts carry a Prompt dimension average",
+  );
+  const pilotConversationQuestion = await getQuestionByKey(
+    pilot.organization.id,
+    "operations-fix-prioritisation-evidence",
+  );
+  if (!pilotConversationQuestion) throw new Error("The pilot Conversation Question is missing from the seed.");
+  equal(
+    pilotDashboard.finalScores.filter((row) => row.questionKey === pilotConversationQuestion.key).length,
+    0,
+    "the pilot Conversation Question has no invented Attempts before #169",
+  );
+
+  console.log("The full-bank profile (#168)");
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
 
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");

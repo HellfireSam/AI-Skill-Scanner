@@ -319,7 +319,15 @@ async function testPayloadBuilder(): Promise<void> {
     !("elicitation" in payload.configuration.fields[0]),
     "the retired Applies-to declaration never enters the judge payload (#164)",
   );
-  equal(payload.configuration.fields[0].sourceRef, "4d-indicators@2025#9", "the field's provenance travels with the payload");
+  equal(
+    payload.configuration.fields[0].sourceRef,
+    "Anthropic's 4D Framework · Delegation #9",
+    "the field's plain-word provenance travels with the payload (#166)",
+  );
+  assert(
+    fixture.payload.configuration.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
+    "the committed fixture stores plain-word provenance (#166)",
+  );
   assert(payload.configuration.materials[0].text.includes("Renewal deadline is 31 January"), "the pinned Materials enter as context");
   equal(payload.submission.text, fixture.payload.submission.text, "the confirmed final response enters as the deliverable");
   // #145: the committed payload fixture's Submission is the recorded Active
@@ -830,7 +838,7 @@ async function testConversationScoringMath(): Promise<void> {
         target: 1,
         weight: 1,
         dimension: "prompt" as const,
-        sourceRef: "4d-indicators@2025#9",
+        sourceRef: "Anthropic's 4D Framework · Delegation #9",
         sortOrder: 0,
       },
       {
@@ -852,7 +860,7 @@ async function testConversationScoringMath(): Promise<void> {
         target: 3,
         weight: 1,
         dimension: "output" as const,
-        sourceRef: "case-specific",
+        sourceRef: "This case's brief",
         sortOrder: 2,
       },
     ],
@@ -1249,7 +1257,7 @@ async function partB(): Promise<void> {
   const { databaseName } = await resetTestDatabase();
   console.log(`Assessment test against database "${databaseName}"`);
   await runMigrations();
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing.");

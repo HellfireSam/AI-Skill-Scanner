@@ -20,6 +20,10 @@
 # pilot deployment seeds its own data; `run --rm seed` rebuilds the offline demo
 # dataset and exits.
 #
+# The service seeds the **full-bank** profile (`npm run seed:full`, #168): the G5
+# journey still exercises the full demo catalogue until #170 retargets it to the
+# pilot bank. The default `npm run seed` is the pilot profile.
+#
 # Secrets are never baked into the image: `LLM_API_KEY` is read from the host
 # environment (or the platform secret store in deployment), and `.env.local` is
 # optional local configuration. The working-tree `LLM_API_KEY` is considered
@@ -121,10 +125,11 @@ services:
     restart: "no"
 
   # Offline demo/acceptance seeding. Not part of the pilot deployment (which seeds
-  # its own data), hence the profile. `run --rm seed` rebuilds the demo dataset.
+  # its own data), hence the profile. `run --rm seed` rebuilds the full-bank demo
+  # dataset the current G5 journey expects (#168; #170 moves it to the pilot).
   seed:
     <<: *app
-    command: ["npm", "run", "seed"]
+    command: ["npm", "run", "seed:full"]
     profiles: ["demo"]
     restart: "no"
     depends_on:

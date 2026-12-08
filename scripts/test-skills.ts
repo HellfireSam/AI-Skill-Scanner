@@ -1103,7 +1103,7 @@ async function main(): Promise<void> {
     const { databaseName } = await resetTestDatabase();
     console.log(`\nTest database "${databaseName}"\n`);
     await runMigrations();
-    const summary = await seedDemoData();
+    const summary = await seedDemoData({ profile: "full" });
     const organizationId = summary.organization.id;
     await testWhitelistContract(organizationId);
     await testEngineInvocation(organizationId, stub);

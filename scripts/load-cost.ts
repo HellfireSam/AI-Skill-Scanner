@@ -17,8 +17,9 @@
  *    against the documented targets in `docs/deployment.md`.
  *
  * The run writes Sessions/Attempts/usage rows to the target database. Re-seed
- * (`npm run seed`) if you want a clean demo afterwards. Throughput here is the
- * single-process engine ceiling in fixture mode, not a live-provider benchmark.
+ * (`npm run seed:full`) if you want a clean full demo afterwards. Throughput here
+ * is the single-process engine ceiling in fixture mode, not a live-provider
+ * benchmark.
  */
 
 import { closeDb } from "../src/lib/db/client";
@@ -94,7 +95,7 @@ async function main(): Promise<void> {
 
   // Apply pending migrations so a fresh compose database works out of the box.
   await runMigrations();
-  const summary = await seedDemoData();
+  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing; run npm run seed.");

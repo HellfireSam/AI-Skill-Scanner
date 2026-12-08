@@ -10,7 +10,12 @@ export interface EditableField {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  /** The field's provenance; blank when the author has none to record. */
+  /**
+   * The field's provenance in plain words (#166), e.g. "Anthropic's 4D Framework ·
+   * Delegation #9", "This case's brief" or "Self-designed"; blank when the
+   * author has none to record. A legacy stored machine tag is resolved to words
+   * when the editor loads it, so saving migrates it.
+   */
   sourceRef: string;
 }
 

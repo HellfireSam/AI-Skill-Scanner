@@ -419,7 +419,13 @@ export interface RubricField {
    * snapshot still parses; no product code reads it.
    */
   elicitation?: RubricElicitation | null;
-  /** The field's provenance (`4d-indicators@2025#9`, `case-specific`, …); absent when unset. */
+  /**
+   * The field's provenance in plain words (#166): "Anthropic's 4D Framework ·
+   * Delegation #9", "This case's brief", "Self-designed", or a joined
+   * combination. Legacy machine tags (`4d-indicators@2025#9`, `case-specific`)
+   * are still read through the display resolver and are never shown raw; absent
+   * when unset.
+   */
   sourceRef?: string | null;
   sortOrder: number;
 }

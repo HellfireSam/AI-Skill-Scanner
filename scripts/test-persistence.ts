@@ -48,7 +48,7 @@ import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
 import { resetTestDatabase } from "./test-helpers";
-import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
 
 let passed = 0;
 let failed = 0;
@@ -73,8 +73,87 @@ async function main(): Promise<void> {
   console.log(`Persistence port test against database "${databaseName}"\n`);
   await runMigrations();
 
-  console.log("offline demo seed");
-  const summary = await seedDemoData();
+  console.log("offline demo seed: the default pilot profile (#168)");
+  // The default seed is the pilot bank: exactly one Question per Question Type,
+  // each Ready, with its Validation certificate and its demo Attempts. The
+  // Sessions and Attempts are the same engine-produced rows the full profile
+  // creates, just scoped to the pilot Question set.
+  const pilot = await seedDemoData({ profile: "pilot" });
+  assert(pilot.profile === "pilot", "the summary reports the profile it seeded");
+  assert(pilot.organization.slug === DEMO_ORGANIZATION_SLUG, "the pilot seed creates the demo Organization");
+  assert(pilot.functions === 4, "the pilot seed creates the 4 Functions");
+  assert(pilot.employees === 66, "the pilot seed creates all 66 Employees");
+  assert(pilot.questions === 3, "the pilot seed creates exactly three Questions");
+  const pilotSeeds = seedQuestionsForProfile("pilot");
+  assert(
+    pilotSeeds.length === 3 && new Set(pilotSeeds.map((seed) => seed.type)).size === 3,
+    "the pilot profile definition carries three Questions, one per Question Type",
+  );
+  const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
+  const pilotQuestions = await listQuestions(pilot.organization.id);
+  assert(
+    pilotQuestions.length === 3 && pilotQuestions.every((question) => pilotKeySet.has(question.key)),
+    "the pilot bank is exactly the three pilot Question keys",
+  );
+  const pilotTypes = new Map<string, string[]>();
+  for (const question of pilotQuestions) {
+    pilotTypes.set(question.type, [...(pilotTypes.get(question.type) ?? []), question.key]);
+  }
+  assert(
+    pilotTypes.size === 3 &&
+      (["multiple_choice", "open_ended", "conversation"] as const).every(
+        (type) => pilotTypes.get(type)?.length === 1,
+      ),
+    "the pilot bank carries one Question per Question Type",
+  );
+  assert(
+    pilotQuestions.find((question) => question.type === "multiple_choice")?.key === "it-json-incident-extraction" &&
+      pilotQuestions.find((question) => question.type === "open_ended")?.key === "finance-vendor-invoice-audit" &&
+      pilotQuestions.find((question) => question.type === "conversation")?.key ===
+        "operations-fix-prioritisation-evidence",
+    "the pilot bank is the retained Multiple Choice, Open-Ended and Conversation Question",
+  );
+  assert(pilot.readiness.length === 3, "the pilot seed reports readiness for all three pilot Questions");
+  assert(
+    pilot.readiness.every((entry) => entry.state.status === "ready"),
+    "every pilot Question is Ready (answer key, Open-Ended certificate, Conversation certificate)",
+  );
+  assert(
+    pilot.validations === 2,
+    "the pilot seed stores two Validation certificates (the Open-Ended and Conversation Questions)",
+  );
+  // One demo Attempt per employee in the Question's Function: 20 IT Multiple
+  // Choice + 18 Finance Open-Ended = 38 scored; the pilot Conversation gets its
+  // scored demo Attempts from #169 (no invented Attempts before then).
+  assert(pilot.attempts === 38, "the pilot seed replays 38 offline Evaluate Attempts (20 + 18 scored)");
+  const pilotAttempts = await getDb()
+    .select()
+    .from(attempts)
+    .where(eq(attempts.organizationId, pilot.organization.id));
+  assert(
+    pilotAttempts.length === 38 && pilotAttempts.every((row) => row.status === "scored"),
+    "every pilot demo Attempt is scored and none is awaiting assessment",
+  );
+  const pilotQuestionsByKey = new Map(pilotQuestions.map((question) => [question.key, question.id]));
+  assert(
+    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("it-json-incident-extraction")).length === 20,
+    "the Multiple Choice pilot Question carries its 20 demo Attempts",
+  );
+  assert(
+    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 18,
+    "the Open-Ended pilot Question carries its 18 demo Attempts",
+  );
+  const pilotDashboard = await buildDashboard(pilot.organization.id, null);
+  assert(pilotDashboard.kpis.attempts === 38, "the pilot dashboard analyses the 38 scored Attempts");
+  assert(pilotDashboard.kpis.awaitingAssessment === 0, "the pilot dashboard has no awaiting-assessment Attempts");
+  assert(
+    pilotDashboard.questionUsage.length === 3,
+    "the pilot dashboard's Question record covers exactly the three pilot Questions",
+  );
+
+  console.log("offline demo seed: the full-bank profile (#168)");
+  const summary = await seedDemoData({ profile: "full" });
+  assert(summary.profile === "full", "the full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 4, "the seed creates 4 Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
@@ -245,7 +324,7 @@ async function main(): Promise<void> {
   );
 
   console.log("repeatable, scoped seed");
-  const reseeded = await seedDemoData();
+  const reseeded = await seedDemoData({ profile: "full" });
   assert(reseeded.attempts === expectedAttempts, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
   assert(questions.length === SEED_QUESTIONS.length, "re-running the seed is idempotent");

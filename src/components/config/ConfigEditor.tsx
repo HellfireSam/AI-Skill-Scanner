@@ -12,7 +12,7 @@ import {
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { applicableDimensions } from "@/lib/scoring";
 import { mergeLibraryFields, weightTotal } from "@/lib/scoring-editor";
-import { normaliseFieldTarget } from "@/lib/rubric-display";
+import { normaliseFieldTarget, normaliseSourceRef, sourceRefText } from "@/lib/rubric-display";
 import { triggerValidation } from "@/lib/validation-trigger";
 import { DangerZone } from "@/components/config/DangerZone";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
@@ -165,7 +165,9 @@ export function ConfigEditor({
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      sourceRef: field.sourceRef ?? "",
+      // A stored machine tag (#166 legacy) reads and saves as plain words: the
+      // editable field is a display surface and must never show a raw tag.
+      sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
     })),
   );
   const [options, setOptions] = useState<EditableOption[]>(
@@ -299,7 +301,11 @@ export function ConfigEditor({
   // the constant Conversation catalogue (#165) or the built-in Open-Ended prompt
   // elements. Multiple Choice has no rubric.
   const instrumentLibraryFields = useMemo<EditableField[]>(() => {
-    if (type === "conversation") return defaultConversationLibraryFields;
+    if (type === "conversation") {
+      // The library is the constant documented catalogue (#165); its provenance
+      // is recommended for storage in plain words (#166).
+      return defaultConversationLibraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) }));
+    }
     if (type === "open_ended") {
       return defaultPromptFields().map((field) => ({
         ...field,
@@ -356,7 +362,7 @@ export function ConfigEditor({
     if (next === "conversation") {
       // A new Conversation instrument starts from the constant documented
       // template (#165): the 13 template fields, editable in the Scoring tab.
-      setFields(defaultConversationFields.map((field) => ({ ...field })));
+      setFields(defaultConversationFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) })));
       setWeights({ ...defaultConversationWeights });
     }
     if (next === "conversation" && !capabilities.branching) {

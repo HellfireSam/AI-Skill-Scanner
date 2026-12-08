@@ -725,6 +725,60 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
   },
 ];
 
+/**
+ * The demo seed profiles (#168).
+ *
+ * - `pilot` (the default): the trimmed **pilot bank** — exactly one Question per
+ *   Question Type, each Ready with its Validation certificate and its demo
+ *   Attempts.
+ * - `full`: the complete seeded demo catalogue — every Question, Attempt and
+ *   certificate, including the historical pre-instrument Conversation Attempts.
+ *   The other Question packs, fixtures and the Playwright acceptance stack keep
+ *   working through this profile.
+ */
+export type SeedProfile = "pilot" | "full";
+
+/** The default seed profile: the pilot bank. */
+export const DEFAULT_SEED_PROFILE: SeedProfile = "pilot";
+
+/**
+ * The pilot bank: one Question per Question Type (#168).
+ *
+ * - Multiple Choice Selection: `it-json-incident-extraction`;
+ * - Open-Ended Prompt: `finance-vendor-invoice-audit`;
+ * - Conversation: `operations-fix-prioritisation-evidence`.
+ */
+export const PILOT_SEED_QUESTION_KEYS = [
+  "it-json-incident-extraction",
+  "finance-vendor-invoice-audit",
+  "operations-fix-prioritisation-evidence",
+] as const;
+
+export type PilotSeedQuestionKey = (typeof PILOT_SEED_QUESTION_KEYS)[number];
+
+const PILOT_SEED_QUESTION_KEY_SET: ReadonlySet<string> = new Set(PILOT_SEED_QUESTION_KEYS);
+
+/**
+ * The Questions a seed profile creates, in catalogue (`SEED_QUESTIONS`) order.
+ *
+ * The caller resolves the profile explicitly (the CLI flag or a suite's pinned
+ * choice); there is no ambient default here. The pilot profile fails loudly if
+ * its three keys ever drift out of the catalogue or stop covering three Types.
+ */
+export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
+  if (profile === "full") return SEED_QUESTIONS;
+  const pilot = SEED_QUESTIONS.filter((question) => PILOT_SEED_QUESTION_KEY_SET.has(question.key));
+  if (pilot.length !== PILOT_SEED_QUESTION_KEYS.length) {
+    const found = new Set(pilot.map((question) => question.key));
+    const missing = PILOT_SEED_QUESTION_KEYS.filter((key) => !found.has(key));
+    throw new Error(`The pilot seed profile is missing Question(s): ${missing.join(", ")}`);
+  }
+  if (new Set(pilot.map((question) => question.type)).size !== PILOT_SEED_QUESTION_KEYS.length) {
+    throw new Error("The pilot seed profile must carry exactly one Question per Question Type.");
+  }
+  return pilot;
+}
+
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {
   "operations-forecast-handover-audit": [
     { id: "handover-1", label: "Demo attempt 1", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 300_000 },

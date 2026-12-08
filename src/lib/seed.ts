@@ -17,6 +17,14 @@
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
  * tenant's rows, so another Organization's data is never touched.
+ *
+ * The seed has two explicit profiles (#168). `pilot`, the default, creates the
+ * trimmed pilot bank — exactly one Question per Question Type, each Ready with its
+ * Validation certificate and demo Attempts. `full` recreates the complete seeded
+ * demo catalogue (every Question, Attempt and certificate, including the
+ * historical pre-instrument Conversation Attempts) so the other Question packs,
+ * fixtures and the Playwright acceptance stack keep working. There is no implicit
+ * profile: every caller passes one.
  */
 
 import fs from "node:fs";
@@ -97,9 +105,11 @@ import {
   ANSWER_PATTERNS,
   PROMPT_VARIANTS,
   SEED_FUNCTIONS,
-  SEED_QUESTIONS,
   buildEmployees,
   deterministicJitter,
+  seedQuestionsForProfile,
+  type SeedProfile,
+  type SeedQuestion,
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
@@ -157,6 +167,8 @@ export const DEFAULT_SEED_ADMIN_EMAIL = "admin@northstar-demo.com";
 export const DEFAULT_SEED_ADMIN_PASSWORD = "northstar-admin";
 
 export interface SeedSummary {
+  /** The profile this run seeded (the pilot bank or the full demo catalogue). */
+  profile: SeedProfile;
   organization: ActiveOrganization;
   functions: number;
   employees: number;
@@ -165,6 +177,11 @@ export interface SeedSummary {
   validations: number;
   adminEmail: string;
   readiness: { key: string; functionName: string; state: Readiness }[];
+}
+
+/** The explicit seed profile a caller must choose (#168). */
+export interface SeedOptions {
+  profile: SeedProfile;
 }
 
 async function ensureDemoOrganization(): Promise<ActiveOrganization> {
@@ -290,12 +307,14 @@ async function seedValidations(args: {
   organizationId: number;
   questions: Map<string, QuestionRecord>;
   fixtures: ValidationFixture[];
+  /** The profile's Questions, in catalogue order. */
+  seeds: SeedQuestion[];
   /** Restrict the run to these Question keys (the post-instrument revalidation). */
   keys?: string[];
 }): Promise<number> {
-  const { organizationId, questions, fixtures, keys } = args;
+  const { organizationId, questions, fixtures, seeds, keys } = args;
   let count = 0;
-  for (const seed of SEED_QUESTIONS) {
+  for (const seed of seeds) {
     if (keys !== undefined && !keys.includes(seed.key)) continue;
     if (seed.type !== "open_ended" && seed.type !== "conversation") continue;
     const question = questions.get(seed.key);
@@ -699,7 +718,9 @@ async function seedScoredConversationAttempts(args: {
   return count;
 }
 
-export async function seedDemoData(): Promise<SeedSummary> {
+export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
+  const { profile } = options;
+  const seeds = seedQuestionsForProfile(profile);
   const organization = await ensureDemoOrganization();
   await resetDemoData(organization.id);
   loadEnv();
@@ -720,7 +741,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
   }
 
   const created = new Map<string, QuestionRecord>();
-  for (const seed of SEED_QUESTIONS) {
+  for (const seed of seeds) {
     const functionId = functionIds.get(seed.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${seed.functionSlug}`);
     const seedFields = seed.fields.map((field, index) => ({ ...field, sortOrder: index }));
@@ -829,7 +850,8 @@ export async function seedDemoData(): Promise<SeedSummary> {
           `  Warning: ${seed.key} has file Materials, but OBJECT_STORAGE is the per-process memory store.\n` +
             "           The seed's file bytes will not exist for the web or worker process. Set\n" +
             "           OBJECT_STORAGE=filesystem (OBJECT_STORAGE_DIR=data/object-store) or s3 in .env.local,\n" +
-            "           then re-run npm run seed so the assets are written to the shared store.",
+            "           then re-run the seed (npm run seed:full for the full-bank profile) so the assets\n" +
+            "           are written to the shared store.",
         );
       }
     }
@@ -845,13 +867,14 @@ export async function seedDemoData(): Promise<SeedSummary> {
     organizationId: organization.id,
     questions: created,
     fixtures: fixtures.validations,
+    seeds,
   });
 
   const allEmployees = await listEmployees(organization.id);
   const now = Date.now();
   let attemptTotal = 0;
 
-  for (const seed of SEED_QUESTIONS) {
+  for (const seed of seeds) {
     const question = created.get(seed.key);
     if (!question) continue;
     const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
@@ -902,7 +925,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
   // backfill (ADR-0036). The v2 certificate is then replayed against the
   // instrumented configuration so the seeded Question is Ready.
   const instrumentedKeys: string[] = [];
-  for (const seed of SEED_QUESTIONS) {
+  for (const seed of seeds) {
     if (seed.type !== "conversation" || seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
@@ -921,6 +944,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
         organizationId: organization.id,
         questions: created,
         fixtures: fixtures.validations,
+        seeds,
         keys: instrumentedKeys,
       })
     : 0;
@@ -929,7 +953,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
   // the demo's scored Conversation Attempts: real Sessions scored through the
   // protocol v3 path from committed judge fixtures. The earlier pre-instrument
   // Attempts above stay unscored — no backfill (ADR-0036).
-  for (const seed of SEED_QUESTIONS) {
+  for (const seed of seeds) {
     if (seed.type !== "conversation") continue;
     const question = created.get(seed.key);
     if (!question) continue;
@@ -966,6 +990,7 @@ export async function seedDemoData(): Promise<SeedSummary> {
   }
 
   return {
+    profile,
     organization,
     functions: SEED_FUNCTIONS.length,
     employees: employees.length,

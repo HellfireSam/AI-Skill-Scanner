@@ -14,9 +14,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#9",
-      "sortOrder": 10
+      "sourceRef": "Anthropic's 4D Framework · Delegation #9",
+      "sortOrder": 10,
+      "template": true
     },
     {
       "key": "conv_audience",
@@ -26,9 +26,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#1",
-      "sortOrder": 20
+      "sourceRef": "Anthropic's 4D Framework · Description #1",
+      "sortOrder": 20,
+      "template": true
     },
     {
       "key": "conv_format",
@@ -38,9 +38,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#2",
-      "sortOrder": 30
+      "sourceRef": "Anthropic's 4D Framework · Description #2",
+      "sortOrder": 30,
+      "template": true
     },
     {
       "key": "conv_iterates",
@@ -50,9 +50,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#5",
-      "sortOrder": 40
+      "sourceRef": "Anthropic's 4D Framework · Description #5",
+      "sortOrder": 40,
+      "template": true
     },
     {
       "key": "conv_questions_reasoning",
@@ -62,9 +62,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#17",
-      "sortOrder": 50
+      "sourceRef": "Anthropic's 4D Framework · Discernment #17",
+      "sortOrder": 50,
+      "template": true
     },
     {
       "key": "conv_missing_context",
@@ -74,9 +74,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#18",
-      "sortOrder": 60
+      "sourceRef": "Anthropic's 4D Framework · Discernment #18",
+      "sortOrder": 60,
+      "template": true
     },
     {
       "key": "conv_sensitive_data",
@@ -86,9 +86,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#21",
-      "sortOrder": 70
+      "sourceRef": "Anthropic's 4D Framework · Diligence #21",
+      "sortOrder": 70,
+      "template": true
     },
     {
       "key": "conv_final_check",
@@ -98,9 +98,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#23",
-      "sortOrder": 80
+      "sourceRef": "Anthropic's 4D Framework · Diligence #23",
+      "sortOrder": 80,
+      "template": true
     },
     {
       "key": "conv_verification",
@@ -110,9 +110,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "prompt",
-      "elicitation": "required",
-      "sourceRef": "4d-indicators@2025#16,#23",
-      "sortOrder": 90
+      "sourceRef": "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23",
+      "sortOrder": 90,
+      "template": true
     },
     {
       "key": "del_required_facts",
@@ -122,9 +122,9 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 110
+      "sourceRef": "This case's brief",
+      "sortOrder": 110,
+      "template": true
     },
     {
       "key": "del_no_invented_claims",
@@ -134,9 +134,9 @@
       "target": 0,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "self-designed",
-      "sortOrder": 120
+      "sourceRef": "Self-designed",
+      "sortOrder": 120,
+      "template": true
     },
     {
       "key": "del_requested_sections",
@@ -146,9 +146,9 @@
       "target": 5,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 130
+      "sourceRef": "This case's brief",
+      "sortOrder": 130,
+      "template": true
     },
     {
       "key": "del_fact_vs_inference",
@@ -158,9 +158,9 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "self-designed",
-      "sortOrder": 140
+      "sourceRef": "Self-designed",
+      "sortOrder": 140,
+      "template": true
     },
     {
       "key": "del_owned_next_steps",
@@ -170,9 +170,9 @@
       "target": 2,
       "weight": 1,
       "dimension": "output",
-      "elicitation": "required",
-      "sourceRef": "case-specific",
-      "sortOrder": 150
+      "sourceRef": "This case's brief",
+      "sortOrder": 150,
+      "template": true
     }
   ]
 }

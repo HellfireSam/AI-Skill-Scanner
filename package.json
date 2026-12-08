@@ -11,6 +11,7 @@
     "web": "tsx scripts/web.ts",
     "worker": "tsx scripts/worker.ts",
     "seed": "tsx scripts/seed.ts",
+    "seed:full": "tsx scripts/seed.ts --profile=full",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
     "fixtures:validations": "tsx scripts/generate-validations.ts",
     "fixtures:acceptance": "tsx scripts/record-acceptance-fixtures.ts",
