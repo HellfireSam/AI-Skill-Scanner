@@ -24,7 +24,7 @@
 | Governed network egress (`network: true` Skill packages, `src/lib/egress/`, offline fixture replay), the `web-research` search/fetch package and the recorded guardrails: per-Question `EgressPolicy` with the advisory relevance warning, fail-closed untrusted-content screening, `egress_call` evidence and `egress` usage/cost activity (#50–#54, ADR-0037) | **Built** — `test:egress`: URL/DNS/redirect/timeout/size/content-type rules, budgets, fixture replay, the async/network Skill contract, masked Platform record, the G6 network guard, relevance warn/outage, page block/outage refusals, warning rendering and egress cost snapshots |
 | Auth.js login, roles and route tenancy | **Built** — invite-based credentials, admin/employee roles, session-derived Organization, HTTP-seam suite |
 | Session Engine spine: Session/Turn/Event projections + rebuild, Multiple Choice end-to-end, Preview Sessions, session endpoints | **Built** — ticket #9 |
-| Open-Ended Prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
+| Single prompt on the engine with asynchronous queued judging, Repeat Count execution, G2 engine replay | **Built** — ticket #12 |
 | Phase 2 cutover: legacy surface deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
 | Conversation type: branching Turn tree, active path, one Session token limit, Submission engine, unscored evidence Attempts | **Built** — ticket #16 (ADR-0020) |
 | Conversation assessment instrument (configuration-driven rubric, conversation protocol v4, separate judge Model, certificate extension) | **Built (calibration pending)** — ADR-0036, [conversation-scoring-rubric.md](./conversation-scoring-rubric.md), G11 `test:conversation-assessment` |
@@ -129,7 +129,7 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 interface QuestionStrategy {
   readonly type: QuestionType;
   // No Turn cap (ADR-0043): a Conversation runs until its Session token limit is
-  // spent; Open-Ended and Multiple Choice are inherently single-Turn.
+  // spent; Single prompt and Multiple Choice are inherently single-Turn.
   start(context): Promise<{ harnessVersion: number | null; modelId: string | null }>;
   handleUserTurn(context): Promise<{
     examineeInput: string | null;
@@ -141,7 +141,7 @@ interface QuestionStrategy {
 ```
 
 `StrategyOutcome` is either `{ kind: "scored", result }` (Multiple Choice, scored
-at finish) or `{ kind: "deferred", request }` (Open-Ended Prompt: the engine
+at finish) or `{ kind: "deferred", request }` (Single prompt: the engine
 creates the `scoring` Attempt and enqueues the protocol v2 judge request in the
 same transaction). The engine owns Event appends, projection writes, the agent
 execution port and judge dispatch; a strategy validates and produces Turn content
@@ -180,14 +180,14 @@ One provider-specific component, a thin adapter over the OpenAI-compatible chat-
 5. runs the tool loop with a maximum step count;
 6. applies retries, timeouts and rate-limit handling, logging each failure.
 
-Configuration comes from the declarative Provider/Model catalog (ADR-0030): the default deployment declares one OpenAI-compatible DeepSeek Provider and the approved Models, each with declared vision/tools/reasoning capabilities, a context window and per-token pricing. The catalog resolves a Model id to its Provider connection (base URL, credential from the named environment variable, optional attribution headers) through one function shared by the Agent Under Test, the judge path and the fixture generator. An OpenRouter-compatible Provider is configuration alone — a base URL and optional attribution headers — proven by a stub second Provider in the provider contract tests; no routing or fallback is introduced. The Model a Question's Harness Profile selects must support that Question's Capabilities (Images In needs vision, Files Out/Skills need tools). Separating the judge model for Open-Ended v2 remains a documented post-pilot improvement because it re-baselines every validation; Conversation protocol v4 resolves its own `JUDGE_MODEL` through the catalog (boot-validated, masked, cost-attributed), so an instrumented Conversation is not self-graded while v2 and its stored certificates stay untouched. A local OpenAI-compatible endpoint (vLLM/Ollama) is a catalog entry.
+Configuration comes from the declarative Provider/Model catalog (ADR-0030): the default deployment declares one OpenAI-compatible DeepSeek Provider and the approved Models, each with declared vision/tools/reasoning capabilities, a context window and per-token pricing. The catalog resolves a Model id to its Provider connection (base URL, credential from the named environment variable, optional attribution headers) through one function shared by the Agent Under Test, the judge path and the fixture generator. An OpenRouter-compatible Provider is configuration alone — a base URL and optional attribution headers — proven by a stub second Provider in the provider contract tests; no routing or fallback is introduced. The Model a Question's Harness Profile selects must support that Question's Capabilities (Images In needs vision, Files Out/Skills need tools). Separating the judge model for Single prompt v2 remains a documented post-pilot improvement because it re-baselines every validation; Conversation protocol v4 resolves its own `JUDGE_MODEL` through the catalog (boot-validated, masked, cost-attributed), so an instrumented Conversation is not self-graded while v2 and its stored certificates stay untouched. A local OpenAI-compatible endpoint (vLLM/Ollama) is a catalog entry.
 
 ## 9. Judging worker and Repeat Count
 
 - `open_ended` finish: Attempt created in `scoring`, a pg-boss job is enqueued in the same transaction as the `session_finished` event. The pg-boss `db` option lets the job INSERT join the engine's Postgres transaction, so finish and dispatch commit or roll back together.
 - The Python judge worker receives the recorded agent output(s), rubric fields and budgets; it emits output/prompt field values, evidence, tokens and duration; the engine applies the existing scoring math (`applyJudgeOutcome`) and appends `judging_started`/`judging_completed` Events. The queue payload never stores the provider credential; the worker rehydrates it from its own environment.
 - Protocol version 2 is **judge-only**: pipelines no longer execute the agent and no longer build the system prompt.
-- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it). Repeat Count is Open-Ended only.
+- Repeat Count: the engine makes N agent calls for the single Turn, the worker judges each output, and aggregation in `src/lib/repeat-count.ts` reproduces the frozen legacy policy (consensus counts/booleans, mean duration, summed tokens, best-matching output; G2 parity cases freeze it). Repeat Count is Single prompt only.
 - Reportable judge failures retry with backoff; after the configured retries the terminal failure is recorded on the Attempt (`failed` + error) and the Session (`judge_status = failed`), so nothing is silently stranded. Ready validation runs on the same worker/queue model (#14): the admin trigger writes the `queued` run row and publishes the `validation.run` job in one transaction, the worker replays every Reference Answer through the harness and judge, and the stored run records the config hash, material hash, configuration version, harness hash, Harness Profile version and model string that Ready compares against. A Question with no custom `judge.py` uses the shared generic judging engine. Retries, backoff, a hard timeout, dead-letter visibility and a stale-run sweep apply to it exactly as they do to judging.
 
 ## 10. Scoring boundary
@@ -200,7 +200,7 @@ Attempt Policy produces the **Final Score** for dashboard aggregation: the per-q
 
 ## 11. Submission
 
-Conversation only. One per Session, composed at finish from the Active Path: the final Agent reply plus the Artifacts the Agent generated on that path, extracted for the judge (#143/#145, ADR-0045). There is no typed declared answer and no separate submission step beyond **Confirm and submit**: the examinee confirms the conversation, and the same shared predicate and composition serve the engine, the confirmation dialog and the Session report read model. A manual Submission attachment from a historical Session is rendered as stored evidence but is never created by a new Session. Submission Artifacts are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, enforced by the Turn-input path and evidenced per Turn (ADR-0031). Open-Ended Prompt and Multiple Choice Selection Sessions have no separate Submission.
+Conversation only. One per Session, composed at finish from the Active Path: the final Agent reply plus the Artifacts the Agent generated on that path, extracted for the judge (#143/#145, ADR-0045). There is no typed declared answer and no separate submission step beyond **Confirm and submit**: the examinee confirms the conversation, and the same shared predicate and composition serve the engine, the confirmation dialog and the Session report read model. A manual Submission attachment from a historical Session is rendered as stored evidence but is never created by a new Session. Submission Artifacts are **not** the same as `filesIn`: `filesIn` governs files sent into the conversation as model input, enforced by the Turn-input path and evidenced per Turn (ADR-0031). Single prompt and Multiple Choice Selection Sessions have no separate Submission.
 
 ## 12. Files and artifacts
 

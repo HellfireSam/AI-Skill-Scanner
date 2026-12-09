@@ -73,7 +73,7 @@ function main(): void {
   assert(SESSION_STATUS_COPY.finished.label === "Finished", "an explicitly finished Session reads Finished");
   assert(SESSION_STATUS_COPY.expired.label === "Finished", "a Session that reached its time limit reads Finished");
   assert(ATTEMPT_STATUS_COPY.unscored.label === "No score", "a no-instrument Conversation Attempt reads No score");
-  assert(ATTEMPT_STATUS_COPY.scoring.label === "Awaiting assessment", "a scoring Attempt is Awaiting assessment");
+  assert(ATTEMPT_STATUS_COPY.scoring.label === "Scoring in progress", "a scoring Attempt is Scoring in progress");
   assert(GUARDRAIL_OUTCOME_COPY.allow.label === "Allowed", "an allow verdict reads Allowed, not allow");
   assert(GUARDRAIL_OUTCOME_COPY.block.label === "Blocked", "a block verdict reads Blocked, not block");
   assert(VALIDATION_STATUS_COPY.passed.label === "Executed", "a passed validation is an Executed certificate, not a pass line");

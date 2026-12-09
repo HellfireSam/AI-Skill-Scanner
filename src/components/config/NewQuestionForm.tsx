@@ -193,7 +193,7 @@ export function NewQuestionForm({
                 value={type}
                 onChange={(event) => changeType(event.target.value as QuestionType)}
               >
-                <option value="open_ended">Open-ended prompt</option>
+                <option value="open_ended">Single prompt</option>
                 <option value="multiple_choice">Multiple choice</option>
                 <option value="conversation">Conversation</option>
               </select>

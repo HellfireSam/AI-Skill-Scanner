@@ -9,7 +9,7 @@ import { Menu } from "@/components/Menu";
 const LINKS = [
   { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/questions", label: "Question log" },
-  { href: "/admin/people", label: "People" },
+  { href: "/admin/people", label: "Manage Accounts" },
 ];
 
 export function PrimaryNav() {

@@ -29,6 +29,8 @@ export interface ConfigTabDefinition {
  * line of description. One source for the tab label and the section title.
  */
 export const REFERENCE_CONVERSATION_LABEL = "Reference conversation";
+/** The Single prompt tab label: it stores Test cases and Reference Answers (#227). */
+export const REFERENCE_PROMPT_LABEL = "Reference Prompt";
 export const REFERENCE_CONVERSATION_DESCRIPTION = "Validation replays this conversation";
 
 /**
@@ -52,7 +54,7 @@ export function configTabsFor(type: QuestionType): ConfigTabDefinition[] {
   return [
     ...tabs,
     { id: "agent", label: "Agent" },
-    { id: "validation", label: type === "conversation" ? REFERENCE_CONVERSATION_LABEL : "Validation" },
+    { id: "validation", label: type === "conversation" ? REFERENCE_CONVERSATION_LABEL : REFERENCE_PROMPT_LABEL },
   ];
 }
 

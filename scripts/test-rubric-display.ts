@@ -115,15 +115,16 @@ assert(editorHtml.includes('min="1"'), "the Zero at target input forbids a Targe
 for (const label of ["Yes / No", "Full at target", "Zero at target"]) {
   assert(editorHtml.includes(`>${label}<`), `the Scoring rule select offers ${label}`);
 }
-// The Scoring rule's hint follows the selected rule (#205): the editor shows the
-// selected rule's own line, not one static paragraph naming every rule.
+// Every rule's one-line meaning is shown at once (#222), so an author can compare
+// Yes / No, Full at target and Zero at target without changing the selection.
 assert(
   editorHtml.includes("The score falls to zero at the Target Value"),
   "the Zero at target editor shows the score falling to zero at the target",
 );
 assert(
-  !editorHtml.includes("The score rises to full at the Target Value"),
-  "the Zero at target editor does not show another rule's hint",
+  editorHtml.includes("The score rises to full at the Target Value") &&
+    editorHtml.includes("A Yes / No field needs no Target Value"),
+  "the editor's rule hint lists every rule's meaning at once (#222)",
 );
 const fullAtTargetHtml = renderedHtml(
   createElement(RubricFieldEditor, {

@@ -63,7 +63,7 @@ export default async function PlatformPage() {
                 <Row label="Mode">{record.provider.mode}</Row>
                 <Row label="Default agent model">{record.provider.defaultAgentModel}</Row>
                 <Row label="Approved models">{record.provider.approvedAgentModels.join(", ")}</Row>
-                <Row label="Judge model (Open-Ended v2)">{record.provider.judgeModel}</Row>
+                <Row label="Judge model (Single prompt v2)">{record.provider.judgeModel}</Row>
                 <Row label="Judge reasoning effort">{record.provider.judgeReasoningEffort}</Row>
                 <Row label="Judge protocol">v{record.provider.judgeProtocolVersion} · judge-only</Row>
                 <Row label="Conversation judge model (v3)">

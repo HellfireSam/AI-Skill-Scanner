@@ -6,7 +6,14 @@ import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/l
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
-import { previewRunOrdinals, registerOutcome, type RegisterOutcome } from "@/lib/question-log";
+import {
+  filterRegisterRows,
+  hasRegisterFilters,
+  parseRegisterFilters,
+  previewRunOrdinals,
+  registerOutcome,
+  type RegisterOutcome,
+} from "@/lib/question-log";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sessions" };
@@ -25,8 +32,17 @@ function ScoreValue({ outcome }: { outcome: RegisterOutcome }) {
  * finish-order number. No status legend links or routes: the words speak for
  * themselves.
  */
-export default async function SessionRegisterPage({ params }: { params: Promise<{ key: string }> }) {
+export default async function SessionRegisterPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { key } = await params;
+  // The address bar is the source of truth (#225): a copied URL restores the
+  // filtered register, and malformed values degrade to "no constraint".
+  const filters = parseRegisterFilters(await searchParams);
   const { organizationId } = await requireAdminIdentity();
   const question = await getQuestionByKey(organizationId, key);
   if (!question) notFound();
@@ -40,8 +56,17 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
   // Number the Preview Runs over the Question's full terminal-Session list, then
   // split the tables: numbering a subset would renumber it.
   const registerRows = previewRunOrdinals(rows);
-  const attempts = registerRows.filter((row) => row.origin === "examinee");
-  const previewRuns = registerRows.filter((row) => row.origin === "preview");
+  // Filter after numbering: a subset must never renumber the Preview runs (#225).
+  const attempts = filterRegisterRows(
+    registerRows.filter((row) => row.origin === "examinee"),
+    filters,
+  );
+  const previewRuns = filterRegisterRows(
+    registerRows.filter((row) => row.origin === "preview"),
+    filters,
+  );
+  const filtered = hasRegisterFilters(filters);
+  const clearHref = `/admin/questions/${question.key}/sessions`;
 
   return (
     <div>
@@ -78,6 +103,51 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
         }
       />
 
+      <form
+        method="get"
+        action={clearHref}
+        className="mt-4 flex flex-wrap items-end gap-3"
+        role="search"
+        aria-label="Filter Sessions"
+      >
+        <label className="field w-full max-w-[260px]">
+          <span className="label">Employee</span>
+          <input
+            className="input"
+            type="search"
+            name="employee"
+            defaultValue={filters.employee}
+            placeholder="Name or email"
+          />
+        </label>
+        <label className="field">
+          <span className="label">Score</span>
+          <select className="select" name="score" defaultValue={filters.score}>
+            <option value="all">All scores</option>
+            <option value="scored">Scored</option>
+            <option value="no_score">No score</option>
+            <option value="scoring">Scoring in progress</option>
+            <option value="failed">Assessment failed</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="label">Finished from</span>
+          <input className="input" type="date" name="from" defaultValue={filters.from ?? ""} />
+        </label>
+        <label className="field">
+          <span className="label">Finished to</span>
+          <input className="input" type="date" name="to" defaultValue={filters.to ?? ""} />
+        </label>
+        <button type="submit" className="btn btn-secondary btn-sm">
+          Filter
+        </button>
+        {filtered ? (
+          <Link href={clearHref} className="btn btn-ghost btn-sm">
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
       {/* The page's orange rule is the only line above the first table (#184). */}
       <section aria-label="Employee Attempts" className="mt-4">
         <div className="plate register-flush">
@@ -104,7 +174,9 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                 {attempts.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="text-muted" data-label="">
-                      No employee Attempts yet. An Attempt appears here when an employee finishes a Session
+                      {filtered
+                        ? "No employee Attempts match these filters. Clear or widen the filters to see more"
+                        : "No employee Attempts yet. An Attempt appears here when an employee finishes a Session"}
                     </td>
                   </tr>
                 ) : (
@@ -161,7 +233,9 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                 {previewRuns.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="text-muted" data-label="">
-                      No Preview Sessions stored. Open the Examinee View as an admin to create one
+                      {filtered
+                        ? "No Preview Sessions match these filters. Clear or widen the filters to see more"
+                        : "No Preview Sessions stored. Open the Examinee View as an admin to create one"}
                     </td>
                   </tr>
                 ) : (

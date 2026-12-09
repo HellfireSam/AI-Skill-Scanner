@@ -257,7 +257,7 @@ content of a control carries an explicit `aria-label` and the decorative ones ar
 
 - **Header** (72px white): the PwC logo and the AI Skill Scanner wordmark on the left — no role, no page
   title; primary navigation
-  **Dashboard · Question log · People**; a **Settings** menu (operator console only: Usage & cost,
+  **Dashboard · Question log · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
   Configuration register, Platform record) and an **account avatar menu** (name, email, role,
   Organization, Sign out) on the right. Role appears **only** in the account menu.
 - **Active navigation** is a 3px orange underline flush with the header edge. Primary navigation is three
@@ -303,7 +303,7 @@ words for stored values (#174, ADR-0051):
   Session that reached its time limit reads **Finished**, with the same ready marker as an explicit
   finish; the stored `expired` token stays frozen for historical records and analytics, and "Expired" is
   retired as a current state word. The mapping stays total over every enum value.
-- Attempt `unscored|scoring|scored|failed` → **No score** / Awaiting assessment / Scored / Assessment
+- Attempt `unscored|scoring|scored|failed` → **No score** / Scoring in progress / Scored / Assessment
   failed. A finished Conversation Attempt whose Question has no instrument reads **No score** as plain
   text with **no marker** — never a fabricated score and never a promised assessment. The words "Not
   assessed" are retired; the stored `unscored` token stays frozen.
@@ -397,12 +397,12 @@ their configuration names, **Prompt injection** and **Relevance check**.
   evidence). The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
   course line) and no peer comparison at any level. A certificate that stored no dimension roll-up or no
   judged field evidence explains the gap instead of printing a fabricated score or field. There is no
-  declared-submission entry: Validation judges the replay's own final response (#145). An Open-Ended
+  declared-submission entry: Validation judges the replay's own final response (#145). An Single prompt
   replay keeps **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
   evidence** unchanged. The failed-validation note and the "no replay log stored" state sit in the
   section they describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the
   footer carries **exactly three edit links** — **Edit scoring rubric**, **Edit system prompt** and
-  **Edit reference turns** on a Conversation (Edit test cases on an Open-Ended Prompt) — that close the
+  **Edit reference turns** on a Conversation (Edit test cases on a Single prompt) — that close the
   log, switch the workbench to the matching tab and scroll its section into view.
 - **Rail Result head** (Validation): the settled certificate reads **Result** with its status on the
   left edge beside the label, then Issued, **Assessor model**, Reference score and one **View replay
@@ -430,9 +430,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   The filter state lives in the query string: every facet link and the search form rewrite it, a copied
   URL restores the view, and clear-filters returns to the unfiltered log. The Function filter is
   **All functions / Business / IT**.
-- **People**: one page with the **Employee access** invite form and the **Directory**, a plain table of
+- **Manage Accounts**: one page with the **Employee access** invite form and the **Directory**, a plain table of
   the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
-  and page title are People; `/admin/employees` permanently redirects to `/admin/people`.
+  and page title are Manage Accounts (the route stays `/admin/people`); `/admin/employees` permanently
+  redirects to it.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
   delete**) and its **Saved** / **Not saved** message come first, then the tab strip, then the active
@@ -446,7 +447,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   and import never appends a version by itself. The file is same-Question only because file
   Material Items reference immutable Question Assets by id. The tabs are **Question · Scoring ·
   Agent** and, on a Conversation, **Reference
-  conversation** (an Open-Ended Prompt keeps **Validation** there because its tab stores Test cases, not
+  conversation** (a Single prompt keeps **Reference Prompt** there because its tab stores Test cases, not
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
   the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
   one flush exception: it opens the aside with no rule above it). The **Question** tab carries Question
@@ -467,7 +468,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   dimension definition boxes (name, in-box percentage weight input, one-line description) over the
   draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
   rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
-  **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on an Open-Ended
+  **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt
   Prompt, the first group default, with each count the live number of fields in that group and Token
   Efficiency uncounted — the rubric rule blocks and editor of §6, whose Assessment criteria offers the
   same template-identifier chips (reserved variables and Material titles) and preview as the system
@@ -497,7 +498,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   exactly the titled value it would insert (#215). The hidden legacy `{{material_N}}` alias validates and
   resolves for an already-saved prompt but is never offered as a chip. A goal larger than the Session token limit is refused with both numbers beside the save
   actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
-  Answers on an Open-Ended Prompt or, on a Conversation, the ordered reference turns a Validation replay
+  Answers on a Single prompt or, on a Conversation, the ordered reference turns a Validation replay
   runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the
   section head (accessible name and title **Add turn**) appends a Turn; each Turn shows only its input
   under a **Turn X input** heading — the optional per-Turn Label is retired (#198), a legacy stored label
@@ -569,7 +570,7 @@ fabricates one.
   guidance the employee can apply in any session — not a correction about this field (#193, ADR-0047
   amendment) — so the Feedback block labels it **Prompting tips:**. Breakdown sections are headed
   **Breakdown of Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an
-  Open-Ended Prompt) with the shared subtitle and a percentage + field-count aside. A historical
+  Single prompt) with the shared subtitle and a percentage + field-count aside. A historical
   Attempt renders only the content it stored; no overview, criteria, tip or peer figure is ever
   fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
   replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
@@ -605,7 +606,7 @@ fabricates one.
 
 The Examinee View is what an employee takes and what an admin previews: identical behaviour.
 
-**Single-Turn runners** (Multiple Choice, Open-Ended) keep the page shell: a serif question title and
+**Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
@@ -713,7 +714,7 @@ never a fabricated score.
 ## 12. Copy
 
 Plain, specific, sentence case. State words come from `src/lib/vocabulary.ts`; product nouns come from
-`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, Session register, People, Chat
+`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, Session register, Manage Accounts, Chat
 surface). **Interface copy carries no terminal full stop** (#173): labels, helpers, empty-state lines,
 notice titles and button text end without a period; authored and assessment content (Problem statement,
 Expected output, Criteria, stored evidence) and reference pages keep their own punctuation. Refreshed

@@ -41,7 +41,7 @@ An assessment item belonging to exactly one Function, identified by an immutable
 _Avoid_: task, exercise, test
 
 **Pilot bank**:
-The three Questions the default `npm run seed` creates, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Open-Ended Prompt) and `operations-fix-prioritisation-evidence` (Conversation). The pilot cut takes and demos only these three; the rest of the seeded catalogue is reachable only through the explicit full profile.
+The three Questions the default `npm run seed` creates, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt) and `operations-fix-prioritisation-evidence` (Conversation). The pilot cut takes and demos only these three; the rest of the seeded catalogue is reachable only through the explicit full profile.
 _Avoid_: pilot questions, demo bank, trimmed catalogue
 
 **Seed profile**:
@@ -53,7 +53,7 @@ The committed, synthetic, engine-produced Sessions, Attempts, Validations and se
 _Avoid_: sample data, fixtures (the repo reserves *fixture* for the recorded provider/judge files)
 
 **Materials**:
-The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each text or a file, each with its own Disclosure. Materials apply to Conversation Questions only; an Open-Ended Prompt's live content is its selected Test Case input.
+The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each text or a file, each with its own Disclosure. Materials apply to Conversation Questions only; a Single prompt's live content is its selected Test Case input.
 _Avoid_: dataset, attachments, assessment data
 
 **Material Item**:
@@ -77,16 +77,16 @@ The immutable, per-Organization-unique identifier of a Question. It is a plain i
 _Avoid_: slug, ID
 
 **Question Type**:
-The interaction model of a Question: Multiple Choice Selection, Open-Ended Prompt or Conversation.
+The interaction model of a Question: Multiple Choice Selection, Single prompt or Conversation.
 _Avoid_: format, mode
 
 **Multiple Choice Selection**:
 A Question Type in which the examinee selects one or more predefined answers; the selection is the output that is scored.
 _Avoid_: MCQ, quiz question
 
-**Open-Ended Prompt**:
+**Single prompt**:
 A Question Type in which the examinee writes a single prompt that the Agent Under Test executes. Its Session has exactly one Turn and no separate Submission.
-_Avoid_: free text, essay
+_Avoid_: open-ended prompt (retired name), free text, essay
 
 **Conversation**:
 A Question Type in which the examinee works with the Agent Under Test over multiple Turns and may branch by editing or regenerating earlier Turns. The examinee prompts until the Agent's reply is the output they want and then submits the conversation; there is no separate written deliverable.
@@ -97,7 +97,7 @@ A per-Question permission that enables an optional interaction feature: Files In
 _Avoid_: feature flag, option
 
 **Test Case**:
-An admin-authored Open-Ended Prompt scenario: its input material and the Reference Answer replayed against it during Validation. Conversation Questions have no Test Cases because their replay is the Reference Conversation.
+An admin-authored Single prompt scenario: its input material and the Reference Answer replayed against it during Validation. Conversation Questions have no Test Cases because their replay is the Reference Conversation.
 _Avoid_: fixture, sample
 
 **Reference Answer**:
@@ -113,7 +113,7 @@ The admin-authored worked example attached to a Question and shown to examinees 
 _Avoid_: desired answer
 
 **Rubric Field**:
-A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). On a Conversation Question each carries a **Scoring rule** (Yes / No, Full at target or Zero at target; the retired Count at most keeps its historical wording), a **Target Value** where the rule uses one, a weight, a dimension and a stored plain-word source reference for display (`Anthropic's 4D Framework · Delegation #9`, `This case's brief`, `Self-designed`, or those joined with ` + `). **Source-reference authoring is retired** (#182): the field editor has Title, Assessment criteria, Scoring rule, Target Value and Weight — no Dimension control and no source-reference control; a legacy stored reference is still resolved to plain words and displayed (that is what feeds the report's Related course line). There is no per-field applicability declaration — a field is either in the Question's instrument or it is not. Every configured field is required: Validation requires the Reference Conversation replay to elicit each one. Rubric Fields are admin-editable configuration (ADR-0036): the Conversation default is **one constant documented template**, and a Question's own fields are its **authored revision**.
+A named, quantifiable attribute declared on a Single prompt or Conversation Question and scored by its Judging Pipeline (for example, number of risks identified). On a Conversation Question each carries a **Scoring rule** (Yes / No, Full at target or Zero at target; the retired Count at most keeps its historical wording), a **Target Value** where the rule uses one, a weight, a dimension and a stored plain-word source reference for display (`Anthropic's 4D Framework · Delegation #9`, `This case's brief`, `Self-designed`, or those joined with ` + `). **Source-reference authoring is retired** (#182): the field editor has Title, Assessment criteria, Scoring rule, Target Value and Weight — no Dimension control and no source-reference control; a legacy stored reference is still resolved to plain words and displayed (that is what feeds the report's Related course line). There is no per-field applicability declaration — a field is either in the Question's instrument or it is not. Every configured field is required: Validation requires the Reference Conversation replay to elicit each one. Rubric Fields are admin-editable configuration (ADR-0036): the Conversation default is **one constant documented template**, and a Question's own fields are its **authored revision**.
 _Avoid_: metric, criterion, KPI
 
 **Scoring rule**:
@@ -279,11 +279,11 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Open-Ended Prompt scores all three, and Conversation scores the confirmed final response and its generated files under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041, ADR-0045).
+One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Single prompt scores all three, and Conversation scores the confirmed final response and its generated files under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041, ADR-0045).
 _Avoid_: scoring axis
 
 **Output Scoring**:
-Scoring of the output produced in a run: the Agent Under Test's output for an Open-Ended Prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's confirmed final response for a Conversation (the last Agent reply on the Active Path plus the files the Agent generated there).
+Scoring of the output produced in a run: the Agent Under Test's output for a Single prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's confirmed final response for a Conversation (the last Agent reply on the Active Path plus the files the Agent generated there).
 _Avoid_: result scoring
 
 **Prompt Scoring**:
@@ -329,7 +329,7 @@ The judged result of a Conversation Attempt under its Question's instrument (ADR
 _Avoid_: grading, review, scoring tab
 
 **No score**:
-The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). It reads **No score** as plain text with no marker — never a fabricated score and never a promised assessment; **"Not assessed" is retired** (#174). No-score Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Awaiting assessment** while the v4 assessor runs (it retries a slow/incomplete call and repairs an inconsistent reply, ADR-0053), and as a failed result (never a zero) only if recovery is exhausted.
+The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). It reads **No score** as plain text with no marker — never a fabricated score and never a promised assessment; **"Not assessed" is retired** (#174). No-score Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Scoring in progress** while the v4 assessor runs (it retries a slow/incomplete call and repairs an inconsistent reply, ADR-0053), and as a failed result (never a zero) only if recovery is exhausted.
 _Avoid_: not assessed, pending score, ungraded, incomplete
 
 **Not elicited**:
@@ -361,15 +361,15 @@ The per-Function catalog of Questions in the Admin View, showing each Question's
 _Avoid_: question bank, question list
 
 **Admin View**:
-The Function-grouped dashboard, Question Log, People, per-Question Config View and Session register used by administrators. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
+The Function-grouped dashboard, Question Log, Manage Accounts, per-Question Config View and Session register used by administrators. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
 _Avoid_: back office
 
-**People**:
+**Manage Accounts**:
 The Admin View surface for Employee accounts: creating an Invite, assigning a Function and reading login status next to the Organization's employee directory.
-_Avoid_: employees tab, user management, HR directory
+_Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:
-The tabbed admin workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (an Open-Ended Prompt's fourth tab keeps the name **Validation** because it stores Test cases and Reference Answers, not a conversation), with the current Validation status in the fixed aside. **Scoring** serves every Question Type: it holds the three dimension definition boxes and the weight ruler, and for Open-Ended and Conversation the rubric fields under the **Deliverable / Conversation / Token Efficiency** groups. On a Conversation Question the default is the constant documented template, while **Browse defaults** offers one global 4D library of the 15 framework-derived process fields on every rubric-authoring Question Type, read as Delegation / Description / Discernment / Diligence tabs (ADR-0052); the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does.
+The tabbed admin workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (a Single prompt's fourth tab reads **Reference Prompt** because it stores Test cases and Reference Answers, not a conversation), with the current Validation status in the fixed aside. **Scoring** serves every Question Type: it holds the three dimension definition boxes and the weight ruler, and for Single prompt and Conversation the rubric fields under the **Deliverable / Conversation / Token Efficiency** groups. On a Conversation Question the default is the constant documented template, while **Browse defaults** offers one global 4D library of the 15 framework-derived process fields on every rubric-authoring Question Type, read as Delegation / Description / Discernment / Diligence tabs (ADR-0052); the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does.
 _Avoid_: edit screen
 
 **Configuration Register**:
@@ -381,7 +381,7 @@ The read-only view of a deployment's operational settings — provider, approved
 _Avoid_: environment page, admin settings
 
 **Operator Console**:
-The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, People, Session report) stays available to the role. At the pilot the Settings menu and its three read-only pages (Usage & cost, Configuration Register, Platform Record) are additionally hidden behind a default-off settings flag; their code is retained.
+The operator-owned surfaces available only when the deployment enables the operator flag: the per-Question workbench and its question create/edit/validate routes, the Configuration Register and the Platform Record. They are operator powers, not something a customer-Organization Admin inherits with the role, and the rest of the Admin View (dashboard, Question Log, Manage Accounts, Session report) stays available to the role. At the pilot the Settings menu and its three read-only pages (Usage & cost, Configuration Register, Platform Record) are additionally hidden behind a default-off settings flag; their code is retained.
 _Avoid_: admin panel, back office
 
 **Examinee View**:

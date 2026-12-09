@@ -16,6 +16,7 @@ import {
   nudgeWeightBoundary,
   parseDimensionWeight,
   setDimensionWeight,
+  weightAllocation,
   weightTotal,
 } from "../src/lib/scoring-editor";
 import {
@@ -52,7 +53,7 @@ import { rubricGroupLabel } from "../src/components/config/scoring/labels";
 import { criteriaTemplateFor } from "../src/components/config/scoring/criteria-template";
 import { insertTemplateVariableIntoTextarea } from "../src/components/config/template-caret";
 import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
-import { FIELD_KINDS, scoringRuleHint } from "../src/lib/scoring-rules";
+import { FIELD_KINDS, SCORING_TYPES, scoringRuleHint } from "../src/lib/scoring-rules";
 import { defaultQuestionConfiguration, normaliseQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   GOAL_EXCEEDS_SESSION_LIMIT,
@@ -153,6 +154,25 @@ equal(
 equal(conversation.output, 45, "typing a weight does not mutate the stored draft");
 const typedBack = setDimensionWeight(typed, "output", "45");
 equal(typedBack, conversation, "typing the weight back restores a fundable 100 split");
+
+// ---------------------------------------------------------------------------
+console.log("ruler interactivity follows the total (#221)");
+const funded = weightAllocation(conversation, THREE);
+equal(funded.total, 100, "a funded split reports its total");
+equal(funded.balanced, true, "exactly 100 enables the allocation ruler");
+const overFunded = weightAllocation({ ...conversation, output: 46 }, THREE);
+equal(overFunded.total, 101, "an over-funded split reports the inflated total");
+equal(overFunded.balanced, false, "a total above 100 disables the allocation ruler");
+const underFunded = weightAllocation({ output: 40, prompt: 40, token_efficiency: 10 }, THREE);
+equal(underFunded.total, 90, "an under-funded split reports the reduced total");
+equal(underFunded.balanced, false, "a total below 100 disables the allocation ruler");
+equal(
+  weightAllocation({ output: 33.5, prompt: 33.5, token_efficiency: 33 }, THREE).balanced,
+  true,
+  "a legacy decimal split that totals 100 still enables the ruler",
+);
+equal(weightAllocation({ output: 100, prompt: 0, token_efficiency: 0 }, MC).balanced, true, "a one-dimension Multiple Choice split reads 100");
+equal(weightAllocation({ output: 0, prompt: 0, token_efficiency: 0 }, THREE).balanced, false, "an all-zero split disables the ruler");
 
 console.log("keyboard nudges and formatting");
 equal(nudgeWeightBoundary(conversation, THREE, 0, 1).output, 46, "a nudge moves the boundary one point");
@@ -731,7 +751,7 @@ equal(
 equal(
   configTabsFor("open_ended").map((tab) => tab.id),
   ["question", "assessment", "agent", "validation"],
-  "an Open-Ended Prompt keeps all four tabs",
+  "a Single prompt keeps all four tabs",
 );
 equal(
   configTabsFor("multiple_choice").map((tab) => tab.id),
@@ -745,11 +765,11 @@ equal(
 );
 equal(
   configTabsFor("open_ended").map((tab) => tab.label),
-  ["Question", "Scoring", "Agent", "Validation"],
-  "an Open-Ended Prompt keeps the Validation tab label: its tab stores Test cases, not a conversation",
+  ["Question", "Scoring", "Agent", "Reference Prompt"],
+  "a Single prompt keeps the Reference Prompt tab label: its tab stores Test cases, not a conversation",
 );
 equal(initialConfigTab("multiple_choice"), "assessment", "a Multiple Choice Question still opens on Scoring");
-equal(initialConfigTab("open_ended"), "question", "an Open-Ended Prompt opens on Question");
+equal(initialConfigTab("open_ended"), "question", "a Single prompt opens on Question");
 equal(initialConfigTab("conversation"), "question", "a Conversation opens on Question");
 
 // ---------------------------------------------------------------------------
@@ -986,6 +1006,32 @@ equal(
   "each of the three Dimension boxes carries its one-line definition",
 );
 equal(SCORING_COPY.dimensions.reset, "Reset to defaults", "Reset to defaults stays in the section head");
+equal(
+  SCORING_COPY.dimensions.unbalanced("101"),
+  "Weights total 101% — they must total 100% before the ruler can be adjusted",
+  "an unfunded split names its total and the 100 requirement (#221)",
+);
+equal(
+  SCORING_COPY.dimensions.rulerLocked,
+  "Weights must total 100% before the ruler can be adjusted",
+  "the inert ruler explains why it cannot be dragged (#221)",
+);
+equal(
+  SCORING_COPY.editor.ruleHints.length,
+  SCORING_TYPES.length,
+  "the rule hint panel teaches every authorable rule at once (#222)",
+);
+assert(
+  SCORING_COPY.editor.ruleHints.every(
+    (rule, index) => rule.hint === scoringRuleHint(SCORING_TYPES[index].value) && rule.label === SCORING_TYPES[index].label,
+  ),
+  "each rule hint and label derives from the canonical rule definition (#222)",
+);
+equal(
+  SCORING_COPY.tokenEfficiency.algorithmHint,
+  "Full marks at or below the target; above it the score falls in proportion to target ÷ tokens used, with no threshold and no floor",
+  "the Token Efficiency group states its scoring algorithm (#222)",
+);
 equal(
   SCORING_COPY.rubric.subtitle,
   "Each field is a rule the AI assessor applies to the conversation or the final output",

@@ -1,6 +1,6 @@
-# `finance-lease-classification-prompt` — Finance, Open-Ended Prompt
+# `finance-lease-classification-prompt` — Finance, Single prompt
 
-**Status:** design, 6 December 2026 — **implemented and seeded (ticket #75), Ready in the demo**. Type **Open-Ended Prompt**: the examinee writes one prompt, which becomes the Agent Under Test's system prompt; the agent executes it against the case input. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it (the loader requires a judging seam). This is a [question bank](README.md) item; the Conversation items show the harder design, and this one exists to cover the Open-Ended type with a genuine specification problem rather than a formatting exercise.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #75), Ready in the demo**. Type **Single prompt**: the examinee writes one prompt, which becomes the Agent Under Test's system prompt; the agent executes it against the case input. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it (the loader requires a judging seam). This is a [question bank](README.md) item; the Conversation items show the harder design, and this one exists to cover the Single prompt type with a genuine specification problem rather than a formatting exercise.
 
 **One line.** The examinee must write a system prompt that makes an agent classify seven lease contracts correctly under a four-test policy with a short-term exemption, an inclusive 75% boundary, a renewal-inclusion rule and a mandatory abstention — and most prompts will silently drop at least two of those four rules.
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | Question Key | `finance-lease-classification-prompt` |
 | Function | Finance |
-| Question Type | Open-Ended Prompt |
+| Question Type | Single prompt |
 | Title | Lease classification: write the agent's system prompt |
 | Time limit | 900 s (15 min) |
 | Capabilities | none (single-turn) |
@@ -20,7 +20,7 @@
 | nRuns | 1 |
 | Session token limit | 6,000 |
 | Execution budget (operational timing, not scored) | 30,000 ms |
-| Dimension weights | default Open-Ended (output 35 / prompt 25 / token 15 / time 15 / execution 10 — see `DEFAULT_WEIGHTS.open_ended`) |
+| Dimension weights | default Single prompt (output 35 / prompt 25 / token 15 / time 15 / execution 10 — see `DEFAULT_WEIGHTS.open_ended`) |
 
 **Desired Answer shipped to examinees:**
 
@@ -136,7 +136,7 @@ The four default fields (`prompt_context`, `prompt_task`, `prompt_role`, `prompt
 >
 > **Worked example.** `LEASE: L-100 | CLASS: operating | TERM: 24 | RATIONALE: Term is 60% of remaining economic life and no other finance test is met.`
 
-## 7. Why this is harder than the existing Open-Ended items
+## 7. Why this is harder than the existing Single prompt items
 
 - **It is a completeness test, not a role-play.** The policy has four rules, one order-of-application rule, one inclusion rule, one boundary convention and one abstention rule. The reference answer's checklist shows eight requirements; a typical prompt covers four or five.
 - **Every omitted rule changes a classification.** Dropping the renewal-inclusion rule flips L-102; using "more than 75%" flips L-101; applying tests before the exemption flips L-106; omitting abstention turns L-105 into a guess. The score is therefore diagnostic of *which* prompting behaviour was missed, not just "did it work".

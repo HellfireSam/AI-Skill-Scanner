@@ -49,7 +49,7 @@ export const ATTEMPT_STATUS_COPY: Record<AttemptStatus, StateCopy> = {
   // frozen for historical records. A scoring Attempt awaits the asynchronous
   // judge and does carry the pending marker (#174).
   unscored: { label: "No score", tone: "neutral" },
-  scoring: { label: "Awaiting assessment", tone: "pending" },
+  scoring: { label: "Scoring in progress", tone: "pending" },
   scored: { label: "Scored", tone: "ready" },
   failed: { label: "Assessment failed", tone: "danger" },
 };

@@ -2119,6 +2119,8 @@ export interface TerminalSessionRow {
   status: "finished" | "expired";
   employeeId: number | null;
   employeeName: string | null;
+  /** The employee's email; the Session register filters search it (#225). */
+  employeeEmail: string | null;
   startedAt: string;
   endedAt: string | null;
   attemptId: number | null;
@@ -2162,6 +2164,7 @@ export async function listTerminalSessions(
       status: sessions.status,
       employeeId: sessions.employeeId,
       employeeName: employees.name,
+      employeeEmail: employees.email,
       startedAt: sessions.startedAt,
       endedAt: sessions.endedAt,
       attemptId: attempts.id,
@@ -2190,6 +2193,7 @@ export async function listTerminalSessions(
     status: row.status as TerminalSessionRow["status"],
     employeeId: row.employeeId,
     employeeName: row.employeeName,
+    employeeEmail: row.employeeEmail,
     startedAt: new Date(row.startedAt).toISOString(),
     endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
     attemptId: row.attemptId,

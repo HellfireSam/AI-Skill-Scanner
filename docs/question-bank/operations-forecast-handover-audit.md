@@ -1,6 +1,6 @@
-# `operations-forecast-handover-audit` — Operations, Open-Ended Prompt
+# `operations-forecast-handover-audit` — Operations, Single prompt
 
-**Status:** design, 6 December 2026 — **implemented and seeded (ticket #76), Ready in the demo with 5 demo Attempts**. Type **Open-Ended Prompt**: one prompt becomes the Agent Under Test's system prompt and is executed against the handover pack. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it. This is a [question bank](README.md) item; it exists to cover the Open-Ended type with a precision/recall specification problem rather than a formatting exercise.
+**Status:** design, 6 December 2026 — **implemented and seeded (ticket #76), Ready in the demo with 5 demo Attempts**. Type **Single prompt**: one prompt becomes the Agent Under Test's system prompt and is executed against the handover pack. Scored by the shared generic judging engine with a per-Question `judge.py` that delegates to it. This is a [question bank](README.md) item; it exists to cover the Single prompt type with a precision/recall specification problem rather than a formatting exercise.
 
 **One line.** The examinee must write a prompt that makes an agent find exactly the six real defects in a demand-forecast handover — one per defect class — and flag none of the four items that only look wrong, because the prompt either encodes the full defect taxonomy and an evidence rule, or the agent both misses defects and invents them.
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | Question Key | `operations-forecast-handover-audit` |
 | Function | Operations |
-| Question Type | Open-Ended Prompt |
+| Question Type | Single prompt |
 | Title | Forecast handover audit: write the agent's system prompt |
 | Time limit | 900 s (15 min) |
 | Capabilities | none (single-turn) |
@@ -20,7 +20,7 @@
 | nRuns | 1 |
 | Session token limit | 6,000 |
 | Execution budget (operational timing, not scored) | 30,000 ms |
-| Dimension weights | default Open-Ended |
+| Dimension weights | default Single prompt |
 
 **Desired Answer shipped to examinees:**
 

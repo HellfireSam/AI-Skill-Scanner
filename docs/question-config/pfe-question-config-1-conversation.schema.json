@@ -167,7 +167,7 @@
         "options": {
           "type": "array",
           "maxItems": 0,
-          "description": "Always an empty array for a Conversation. Answer options belong to a Multiple Choice Selection Question; an Open-Ended Prompt has none either."
+          "description": "Always an empty array for a Conversation. Answer options belong to a Multiple Choice Selection Question; a Single prompt has none either."
         }
       }
     },
@@ -345,7 +345,7 @@
         "testCases": {
           "type": "array",
           "maxItems": 0,
-          "description": "Always an empty array for a Conversation. Test Cases (scenario input + Reference Answer) are Open-Ended Prompt material; a Conversation's replay material is `referenceConversation` and its Materials."
+          "description": "Always an empty array for a Conversation. Test Cases (scenario input + Reference Answer) are Single prompt material; a Conversation's replay material is `referenceConversation` and its Materials."
         },
         "referenceConversation": {
           "$ref": "#/definitions/referenceConversation"

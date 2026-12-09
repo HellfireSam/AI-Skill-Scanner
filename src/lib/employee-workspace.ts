@@ -176,7 +176,7 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
         activeSessionStartedAt: activeSession?.startedAt ?? null,
         finalScore: finalScore.finalScore,
         aggregation: question.attemptAggregation,
-        // "Awaiting assessment" is the Conversation state (CONTEXT.md): unscored
+        // "Scoring in progress" is the Conversation state (CONTEXT.md): unscored
         // Attempts only — a `scoring` Open-Ended Attempt is awaiting its Judge, not
         // the Assessment framework.
         awaitingAssessment: facts.filter((fact) => fact.status === "unscored").length,

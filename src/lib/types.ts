@@ -351,7 +351,7 @@ export type Dimension = "output" | "prompt" | "token_efficiency";
 
 /** Display names for the three Question Types (shared by admin surfaces). */
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
-  open_ended: "Open-ended prompt",
+  open_ended: "Single prompt",
   multiple_choice: "Multiple choice",
   conversation: "Conversation",
 };

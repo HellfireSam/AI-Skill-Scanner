@@ -299,7 +299,7 @@ The advisory relevance policy for governed network egress: it can warn that a se
 
 ### 5.9 `snapshot.configuration.testCases`
 
-Always `[]` for a Conversation. Test Cases (scenario input + Reference Answer) are Open-Ended Prompt material; a Conversation's replay material is the Materials plus the Reference Conversation.
+Always `[]` for a Conversation. Test Cases (scenario input + Reference Answer) are Single prompt material; a Conversation's replay material is the Materials plus the Reference Conversation.
 
 ---
 

@@ -43,7 +43,7 @@ async function postJson(body: Record<string, unknown>): Promise<
 }
 
 /**
- * The People surface: one page for creating an employee account and handing
+ * The Manage Accounts surface: one page for creating an employee account and handing
  * over its one-time invite link.
  */
 export function EmployeeAccessManager({

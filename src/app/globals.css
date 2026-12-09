@@ -995,6 +995,20 @@
     right: -4px;
     left: auto;
   }
+  /* The rule affordance lists every rule's hint, one block per rule (#222). */
+  .field-info-list {
+    display: block;
+  }
+  .field-info-item {
+    display: block;
+  }
+  .field-info-item + .field-info-item {
+    margin-top: 4px;
+  }
+  .field-info-item strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
   .field-info-btn:hover + .field-info-tip,
   .field-info-btn:focus-visible + .field-info-tip {
     opacity: 1;
@@ -1240,6 +1254,12 @@
      rule would draw over a column with no panel above it (#158). This modifier
      is applied only there; every other plate keeps its opening rule. */
   .plate-focus.plate-focus-flush {
+    border-top: 0;
+  }
+  /* The single-turn Examinee View sits directly under the page's orange rule, so
+     its first panels are flush: one rule per section head (#226). */
+  .panel.plate-flush,
+  .plate-focus.plate-flush {
     border-top: 0;
   }
   .plate-head,
@@ -1705,6 +1725,14 @@
   .weight-ruler {
     position: relative;
     padding: 4px 7px 0;
+  }
+  /* Away from exactly 100 the ruler is inert and visibly greyed (#221); the
+     number inputs above stay editable so the split can be corrected. */
+  .weight-ruler.is-unbalanced {
+    opacity: 0.45;
+  }
+  .weight-ruler.is-unbalanced .weight-grip {
+    cursor: default;
   }
   .weight-ruler-bar {
     display: flex;

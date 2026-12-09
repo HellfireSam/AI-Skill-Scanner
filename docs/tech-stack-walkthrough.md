@@ -218,7 +218,7 @@ Kubernetes, no Jest/Vitest. Each absence is a readability trade-off for a pilot.
 ├── questions/<question-key>/   # DEVELOPER-OWNED material (not admin data)
 │   ├── manifest.json           # supported fields, budgets, test cases
 │   ├── harness.json            # system prompt, model, limits
-│   ├── judge.py                # Open-Ended judging pipeline (Python)
+│   ├── judge.py                # Single prompt judging pipeline (Python)
 │   ├── golden-script.json      # Conversation replay script
 │   └── cases/                  # input material files
 ├── workers/judge/              # Python protocol-v2 judge (stdlib only)
@@ -467,7 +467,7 @@ is a server function.
 
 ### 5.9 Client-side data flow in the examinee experience
 
-`ExamineeRunner` (Multiple Choice and Open-Ended) drives the whole lifecycle through three
+`ExamineeRunner` (Multiple Choice and Single prompt) drives the whole lifecycle through three
 `fetch` calls per run (`src/components/examinee/ExamineeRunner.tsx:117-160`):
 
 ```
@@ -476,7 +476,7 @@ POST /api/sessions/{id}/turns      → records the answer / execute agent
 POST /api/sessions/{id}/finish     → scored result, or "scoring" state
 ```
 
-For Open-Ended, the finish response carries no score because judging is asynchronous; the
+For Single prompt, the finish response carries no score because judging is asynchronous; the
 component enters a `scoring` phase and **polls** `GET /api/sessions/{id}` every 2 s until the
 result or a failure appears (`:199-240`).
 
@@ -736,7 +736,7 @@ export interface QuestionStrategy {
 ```
 
 There is no `maxTurns`: a Conversation has no Turn cap (ADR-0043) — it runs until its Session
-token limit is spent — and Open-Ended Prompt and Multiple Choice are inherently single-Turn, a
+token limit is spent — and Single prompt and Multiple Choice are inherently single-Turn, a
 property of the type rather than an authored limit.
 
 Selection is a registry lookup, not an `if` in the engine
@@ -992,7 +992,7 @@ flowchart TB
 
 Two operations are slow and must never block an HTTP request:
 
-- **Judging** an Open-Ended attempt (an LLM call, maybe several with Repeat Count).
+- **Judging** a Single prompt attempt (an LLM call, maybe several with Repeat Count).
 - **Validation** (replaying golden answers through the harness and judge).
 
 The web request finishes the Session, commits an Attempt in `scoring`, and enqueues a job. A
@@ -1161,7 +1161,7 @@ The execution seam is `runHarnessAgent` (`src/lib/harness.ts:65-110`):
 
 ```ts
 const systemPrompt = harness.systemPrompt === null
-  ? args.examineePrompt                                   // Open-Ended parity
+  ? args.examineePrompt                                   // Single prompt parity
   : renderHarnessSystemPrompt(harness.systemPrompt, {     // Conversation
       ...args.templateVariables,
       questionContext: args.templateVariables?.questionContext ?? "",
@@ -1188,7 +1188,7 @@ const events = provider.stream({
 
 Three behaviours worth understanding:
 
-- **Open-Ended:** `systemPrompt` is `null`, so the *examinee's prompt becomes the system
+- **Single prompt:** `systemPrompt` is `null`, so the *examinee's prompt becomes the system
   message* — preserving score parity with the legacy system. The harness contributes only
   model/sampling/limits.
 - **Conversation:** the harness system prompt is rendered with `{{questionContext}}` and
@@ -1352,8 +1352,8 @@ change invalidates Ready (see §12).
 | Dimension | Label | Applies to | Basis |
 |---|---|---|---|
 | `output` | Output Scoring | all scored types | rubric fields judged on the agent output / answer key |
-| `prompt` | Prompt Scoring | Open-Ended and Conversation | rubric fields about the examinee's prompt or Active-Path Turns |
-| `token_efficiency` | Token Efficiency | Open-Ended and Conversation | tokens used vs the Session token limit |
+| `prompt` | Prompt Scoring | Single prompt and Conversation | rubric fields about the examinee's prompt or Active-Path Turns |
+| `token_efficiency` | Token Efficiency | Single prompt and Conversation | tokens used vs the Session token limit |
 
 Time Spent and Execution Time are retired (ADR-0041); session duration and agent latency stay operational evidence.
 
@@ -1362,7 +1362,7 @@ Which dimensions apply is one small function (`src/lib/scoring.ts:24-29`):
 ```ts
 export function applicableDimensions(type: QuestionType): Dimension[] {
   if (type === "multiple_choice") return ["output"];
-  // Open-Ended and Conversation score all three (ADR-0036, ADR-0041).
+  // Single prompt and Conversation score all three (ADR-0036, ADR-0041).
   return ["output", "prompt", "token_efficiency"];
 }
 ```
@@ -1391,7 +1391,7 @@ export function weightedTotalFrom(dimensions: DimensionScore[]): number | null {
 The Weighted Total is the 0–100 measure. Proficiency Bands are retired for now (ADR-0046).
 
 Configuration is validated: only applicable dimensions count, and they must sum to 100
-(`validateWeights`, `:196-213`). The UI shows the default weights (Open-Ended 50/35/15; MC 100 Output; Conversation 45/45/10) from `src/lib/types.ts`.
+(`validateWeights`, `:196-213`). The UI shows the default weights (Single prompt 50/35/15; MC 100 Output; Conversation 45/45/10) from `src/lib/types.ts`.
 
 ### 11.2 Repeat Count aggregation
 
@@ -1440,7 +1440,7 @@ flowchart TB
 ```
 
 The **material gate** (`materialGate`, `:22-95`) checks structural validity: harness exists and
-(for Conversation) has a system prompt and a Golden Script; for Open-Ended, `judge.py` exists,
+(for Conversation) has a system prompt and a Golden Script; for Single prompt, `judge.py` exists,
 the manifest lists every current output rubric field, and every test case has a Golden Answer.
 
 The **certificate** (the `validations` row) stores a fingerprint: `configHash`,
@@ -1574,7 +1574,7 @@ Browser                     web route handlers                 Engine           
 
 Score is deterministic and synchronous: no model, no judge, no queue (`multiple-choice.ts`).
 
-### 14.3 Open-Ended preview (asynchronous judging)
+### 14.3 Single prompt preview (asynchronous judging)
 
 The browser sends start → turn → finish. The turn runs the agent 1–5 times (Repeat Count) via
 the provider adapter. The finish transaction creates a `scoring` Attempt and enqueues
@@ -1883,7 +1883,7 @@ the engine appends events, the worker judges, and the queue lives in Postgres.**
 | Strategy contract | `src/lib/engine/strategies/types.ts` | 61-71 |
 | Strategy registry | `src/lib/engine/strategies/index.ts` | 10-26 |
 | MC scoring finalize | `src/lib/engine/strategies/multiple-choice.ts` | 35-43 |
-| Open-Ended repeat runs + judge request | `src/lib/engine/strategies/open-ended.ts` | 29-88 |
+| Single prompt repeat runs + judge request | `src/lib/engine/strategies/open-ended.ts` | 29-88 |
 | Conversation messages + finalize | `src/lib/engine/strategies/conversation.ts` | 15-95 |
 | Guardrail chain | `src/lib/engine/guardrails.ts` | 36-126 |
 | Injectable ports | `src/lib/engine/ports.ts` | 19-72 |

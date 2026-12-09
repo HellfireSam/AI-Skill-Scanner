@@ -12,7 +12,7 @@
  * single static hint this module used to own is gone (#205).
  */
 
-import { scoringRuleHint, type FieldKind } from "@/lib/scoring-rules";
+import { SCORING_TYPES, scoringRuleHint, type FieldKind } from "@/lib/scoring-rules";
 import { withCount } from "./labels";
 
 export const SCORING_COPY = {
@@ -25,6 +25,9 @@ export const SCORING_COPY = {
       token_efficiency: "Assesses token usage against the target",
     },
     reset: "Reset to defaults",
+    /** The ruler is inert while the typed weights are not exactly 100 (#221). */
+    unbalanced: (total: string) => `Weights total ${total}% — they must total 100% before the ruler can be adjusted`,
+    rulerLocked: "Weights must total 100% before the ruler can be adjusted",
   },
   rubric: {
     title: "Rubric fields",
@@ -44,6 +47,15 @@ export const SCORING_COPY = {
     ruleLabel: "Scoring rule",
     /** The selected rule's one-line hint (#205); the words live on the rule. */
     ruleHint: (kind: FieldKind) => scoringRuleHint(kind),
+    /**
+     * Every authorable rule's label and one-line hint in canonical order (#222):
+     * the information affordance teaches all the rules at once instead of only
+     * the selected one.
+     */
+    ruleHints: SCORING_TYPES.map((option) => ({
+      label: option.label,
+      hint: scoringRuleHint(option.value),
+    })),
     retiredRuleNote: (label: string) => `${label} is no longer available for new fields; this saved field keeps its rule`,
     targetLabel: "Target Value",
     weightLabel: "Weight",
@@ -59,6 +71,9 @@ export const SCORING_COPY = {
     note: "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the target below",
     goalLabel: "Target token usage",
     goalHint: "Token Efficiency is scored against this target",
+    /** The scoring algorithm, stated once where the target is authored (#222). */
+    algorithmHint:
+      "Full marks at or below the target; above it the score falls in proportion to target ÷ tokens used, with no threshold and no floor",
     sessionLimitLabel: "Session token limit",
     sessionLimitNote: "set on the Agent tab",
     ruleHint: "The target must be less than or equal to the session token limit",

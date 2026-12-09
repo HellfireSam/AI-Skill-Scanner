@@ -4,7 +4,7 @@ import { EmployeeAccessManager, type EmployeeAccessRow } from "@/components/conf
 import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "People" };
+export const metadata = { title: "Manage Accounts" };
 
 export default async function PeoplePage() {
   const { organizationId } = await requireAdminIdentity();
@@ -22,7 +22,7 @@ export default async function PeoplePage() {
 
   return (
     <div className="page pb-16">
-      <PageHeader title="People" subtitle="Everyone in your Organization who can be assessed" />
+      <PageHeader title="Manage Accounts" subtitle="Everyone in your Organization who can be assessed" />
       <EmployeeAccessManager
         employees={rows}
         functions={functions.map((fn) => ({ id: fn.id, name: fn.name }))}

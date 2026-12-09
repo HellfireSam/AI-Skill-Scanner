@@ -21,6 +21,29 @@ export function weightTotal(weights: DimensionWeights, dimensions: readonly Dime
 }
 
 /**
+ * The allocation ruler's interactivity state (#221). The ruler only adjusts a
+ * funded split: exactly 100 enables the drag boundaries and keyboard steps; any
+ * other total greys the ruler out and states the current total until the typed
+ * weights are corrected. Saving stays refused by the save seam either way.
+ */
+export interface WeightAllocation {
+  /** The applicable dimensions' current total. */
+  total: number;
+  /** True only at exactly 100, when the ruler may adjust the allocation. */
+  balanced: boolean;
+}
+
+export function weightAllocation(
+  weights: DimensionWeights,
+  dimensions: readonly Dimension[],
+): WeightAllocation {
+  const total = weightTotal(weights, dimensions);
+  // Legacy decimal splits can sum to 100 with float noise; a tolerance keeps a
+  // correctly funded split interactive without accepting 99.5 or 100.5.
+  return { total, balanced: Math.abs(total - 100) < 1e-9 };
+}
+
+/**
  * Width percentages for the allocation bar. Stored weights normally total 100;
  * if a hand-edited configuration does not, the bar still renders proportionally
  * instead of overflowing. A zero total falls back to equal shares.

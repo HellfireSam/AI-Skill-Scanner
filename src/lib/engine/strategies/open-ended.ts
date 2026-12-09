@@ -27,13 +27,13 @@ export const openEndedStrategy: QuestionStrategy = {
   type: "open_ended",
   async start({ material }) {
     if (!material) {
-      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+      throw new SessionEngineError("NOT_READY", "Single prompt requires a Harness Profile.");
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },
   async handleUserTurn({ question, material, input, timeSpentMs, agentRunner, turns }) {
     if (!material) {
-      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+      throw new SessionEngineError("NOT_READY", "Single prompt requires a Harness Profile.");
     }
     const prompt = (input.examineeInput ?? "").trim();
     if (prompt.length < 10) {
@@ -41,7 +41,7 @@ export const openEndedStrategy: QuestionStrategy = {
     }
     const testCase = liveTestCaseOf(material);
     if (!testCase) {
-      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
+      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Single prompt.");
     }
     const runs: AgentRunEvidence[] = [];
     // One Turn may make Repeat Count model calls; every call is bounded by the
@@ -78,11 +78,11 @@ export const openEndedStrategy: QuestionStrategy = {
     const turn = turns[0];
     if (!turn) throw new SessionEngineError("INVALID_INPUT", "Write a prompt before finishing.");
     if (!material) {
-      throw new SessionEngineError("NOT_READY", "Open-Ended Prompt requires a Harness Profile.");
+      throw new SessionEngineError("NOT_READY", "Single prompt requires a Harness Profile.");
     }
     const testCase = liveTestCaseOf(material);
     if (!testCase) {
-      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Open-Ended Prompt.");
+      throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Single prompt.");
     }
     const runs = decodeAgentRuns(turn).sort((a, b) => a.run - b.run);
     if (runs.length === 0) {

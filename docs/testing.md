@@ -8,7 +8,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 |---|---|---|
 | **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library, the rubric group counts, the new-Question Temperature default, the title-identifier chips and the Scoring-tab criteria warning, and the two-token-number Limits form helpers (#144/#183, #210, #212, #215/#216); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
-| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
+| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Single prompt and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode, seeded with the **pilot** profile: admin preview, Ready-drop/restore, and the retained Conversation taken by an employee from streamed replies through the top-bar Submit directly to its Session report (Scoring default, no Overview). | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (retargeted to the refreshed UI by #186) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
@@ -34,7 +34,7 @@ These are offline logic tests over pure functions and the committed catalogue fi
 
 The frozen pre-cutover scoring reference (`scripts/parity/legacy-scoring.ts`, built on `src/lib/scoring.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the Phase 2 cutover deleted the legacy surface, the engine must reproduce this snapshot byte-for-byte.
 
-- **Snapshots:** `data/parity/oracle.json` (Open-Ended end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
+- **Snapshots:** `data/parity/oracle.json` (Single prompt end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, field values and order, prompt-field values, tokens, agent duration and warnings.
 - **Validation covered:** both committed Validation fixtures — pass/fail plus per-case fields, prompt fields, warnings, tokens and error.
 - **Warning cases covered:** 2 explicit cases built from a committed Attempt fixture — a missing output judgement (field scores null, warning recorded, output aggregate renormalises over the surviving fields) and pipeline warnings plus a missing prompt judgement (warning text and order frozen). The fixture responses themselves all return every judgement, so without these the oracle would never exercise non-empty warnings.
@@ -86,7 +86,7 @@ byte equality with the frozen oracle, with **no network, no provider key and no
 Python** (`fetch` is blocked, `PATH` is emptied, provider config is injected, the
 judge is scripted and the queue is never started):
 
-- **12 Attempt fixtures:** starts a real Open-Ended examinee Session, runs the
+- **12 Attempt fixtures:** starts a real Single prompt examinee Session, runs the
   recorded Agent Under Test outputs through an injected `agentRunner` (including
   the finance Question's Repeat Count of 2, with a deliberately non-degenerate
   per-run split so a broken sum/mean aggregation fails the replay), finishes into
@@ -249,7 +249,7 @@ Attempt status, guardrail outcome, validation status and Artifact scan status ma
 to a word plus a marker tone (an Artifact kind maps to a phrase, with no tone);
 `statusMarkerClass()` is the one tone→`status-*` mapping (so `danger` renders as
 the shipped `status-blocked`, never a missing `status-danger`); the product vocabulary replaces the
-stored token (`unscored` → **No score**, `scoring` → **Awaiting assessment**,
+stored token (`unscored` → **No score**, `scoring` → **Scoring in progress**,
 `allow` → **Allowed**, `passed` → **Executed**) and stays total over every enum
 value; the #174 retirements are asserted — a time-limit Session reads **Finished**
 (the stored `expired` token keeps its mapping) and **Not assessed** is gone; the
@@ -313,7 +313,7 @@ A real-Postgres suite over **both seed profiles**. It proves the pilot dashboard
 default **pilot** profile first:
 
 - groups the pilot Attempts by Function with attempt counts and derived Final Scores
-  (the 20 IT Multiple Choice and 46 Business Open-Ended demo Attempts), with the
+  (the 20 IT Multiple Choice and 46 Business Single prompt demo Attempts), with the
   pilot Conversation contributing its 5 scored demo Attempts (#169) — 71 Attempts in
   total, all scored;
 - derives one scored Final Score per scored Attempt, with the null-score rows the demo
@@ -354,7 +354,7 @@ provider key, network, Python or sleeping) proving the read-only Session report:
   start/finish; the configuration hash stays in the read model and evidence, it is not
   printed in the report copy);
 - scored Attempts expose the stored EvaluationResult: dimension scores, the
-  Multiple Choice answer key, Open-Ended rubric and prompt-field evidence, tokens
+  Multiple Choice answer key, Single prompt rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
 - generated Files-Out Artifacts appear as the confirmed final response's files,
   every attached id was generated on an Active-Path Turn, and the report can mint an
@@ -458,7 +458,7 @@ that drives the engine facade and the authenticated HTTP boundary:
   correct/wrong/extra selection, multi-select all/partial/negative/all-options, empty
   selection, and the recorded time-limit endpoints. The offline `test:parity` check also
   reproduces that bundle from the legacy scorer.
-- **Open-Ended async judging:** the engine runs the Agent Under Test through the
+- **Single prompt async judging:** the engine runs the Agent Under Test through the
   provider seam, records `model_request`/`model_response`/`usage` Events, finishes
   into a `scoring` Attempt and dispatches the judge job in the same transaction; a
   dispatcher failure rolls the whole finish back. `applyJudgeOutcome` produces the
@@ -500,7 +500,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations and **71 scored demo Attempts** (20 IT Multiple Choice + 46 Business Open-Ended + the pilot Conversation's 5, #169), with no unscored rows; the explicit **full** profile rebuilds the same 2 Functions and 66 Employees, 19 Questions (18 Ready), 16 Validations and **169 Attempts** (161 scored — including the pilot Conversation's 5 scored demo Attempts and the folded-function Open-Ended counts — plus 8 unscored pre-instrument Conversation Attempts). In both it proves every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Attempts store a protocol v4 result with Turn-anchored field evidence.
+- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations and **71 scored demo Attempts** (20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169), with no unscored rows; the explicit **full** profile rebuilds the same 2 Functions and 66 Employees, 19 Questions (18 Ready), 16 Validations and **169 Attempts** (161 scored — including the pilot Conversation's 5 scored demo Attempts and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Attempts). In both it proves every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Attempts store a protocol v4 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data
 
@@ -510,10 +510,10 @@ every test suite pins the profile it depends on.
 
 | | `npm run seed` — **pilot** (default) | `npm run seed:full` — **full** |
 |---|---|---|
-| Questions | **3**, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Open-Ended Prompt), `operations-fix-prioritisation-evidence` (Conversation) | **19** — 3 Multiple Choice, 5 Open-Ended Prompt, 11 Conversation |
+| Questions | **3**, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` (Conversation) | **19** — 3 Multiple Choice, 5 Single prompt, 11 Conversation |
 | Ready | **3 / 3** | **18 / 19** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
-| Demo Attempts | **71 scored** — 20 IT Multiple Choice + 46 Business Open-Ended + the pilot Conversation's 5 scored demo Attempts (#169); no unscored rows | **169** — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Attempts, with the folded-function Open-Ended counts) + 8 pre-instrument Conversation Attempts kept unscored (no backfill) |
-| Validation certificates | **2** (the Open-Ended and Conversation certificates) | **16** |
+| Demo Attempts | **71 scored** — 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5 scored demo Attempts (#169); no unscored rows | **169** — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Attempts, with the folded-function Single prompt counts) + 8 pre-instrument Conversation Attempts kept unscored (no backfill) |
+| Validation certificates | **2** (the Single prompt and Conversation certificates) | **16** |
 | Functions / Employees | **2** / 66 (Business 46, IT 20) | **2** / 66 |
 
 Both profiles seed through the engine from committed fixtures with no provider key, network or
@@ -643,7 +643,7 @@ Two parts, no public network and no provider key:
   output, normalised values and evidence, per-run judge tokens and duration, and
   reportable failures (`ok:false`, exit 0) for a missing Judging Pipeline, a
   protocol-version mismatch, unusable JSON and a killed timeout. It also runs the
-  bridging Open-Ended path (TypeScript agent execution + Python judging + Repeat
+  bridging Single prompt path (TypeScript agent execution + Python judging + Repeat
   Count aggregation) against the same stub.
 - **Judging queue against `_test` Postgres.** Proves the queue configuration
   (retries, backoff, hard timeout, dead-letter), a job consumed end to end by the
@@ -671,7 +671,7 @@ A real-Postgres, real-pg-boss suite with **no provider key, network or Python** 
 harness and judge are injected with recorded evidence):
 
 - **Ready derivation:** the seed ships settled certificates and the seeded
-  Open-Ended Questions are Ready; no Validation, a failed certificate, a
+  Single prompt Questions are Ready; no Validation, a failed certificate, a
   queued/running run, or a config/material/Harness-Profile/model-string change each
   leaves the Question Not Ready **with a reason**; Multiple Choice is Ready from a
   complete answer key and Not Ready when the key is incomplete.
@@ -1121,7 +1121,7 @@ field is not part of the fingerprint going forward (#145); an instrument save
 appends an immutable version
 with the acting Admin and drops Ready until revalidation, while a title/Function/Desired
 Answer edit appends nothing and keeps the certificate; an unapproved model, an unknown
-template variable and an Open-Ended harness system prompt are rejected at save; a type
+template variable and a Single prompt harness system prompt are rejected at save; a type
 change clears incompatible configuration; a new Question can be created, given a Test Case
 and Reference Answer, and configured with no `questions/<key>/` directory; rollback restores
 a snapshot as a **new** version and requires revalidation, keeping history linear; and the
@@ -1186,7 +1186,7 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   its **Session report**. The acceptance image has no judge (no Python, no provider key), so
   the employee's Attempt is evidence-only and settles as a failed assessment rather than a
   fabricated score; the seeded scored Attempts supply the scored surfaces.
-- The pilot demo is **71 Attempts (20 IT Multiple Choice + 46 Business Open-Ended + 5 Business
+- The pilot demo is **71 Attempts (20 IT Multiple Choice + 46 Business Single prompt + 5 Business
   Conversation)** wherever the journey asserts a count, and copied interface labels carry no
   terminal full stop.
 

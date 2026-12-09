@@ -345,7 +345,7 @@ function materialFor(question: QuestionRecord): DeveloperMaterial | null {
   if (!question.material) {
     throw new SessionEngineError(
       "NOT_READY",
-      `No configuration is available for this ${question.type === "conversation" ? "Conversation" : "Open-Ended"} Question.`,
+      `No configuration is available for this ${question.type === "conversation" ? "Conversation" : "Single prompt"} Question.`,
     );
   }
   return question.material;

@@ -184,7 +184,125 @@ export function registerOutcome(row: RegisterOutcomeRow): RegisterOutcome {
   return { kind: "status", label: ATTEMPT_STATUS_COPY.unscored.label };
 }
 
-/** A register row with a Preview Run's finish-order number (null on an Attempt). */
+// ---------------------------------------------------------------------------
+// Session register filters (#225)
+// ---------------------------------------------------------------------------
+
+/** The Outcome facet of the Session register: every row, or one outcome family. */
+export type RegisterScoreFilter = "all" | "scored" | "no_score" | "scoring" | "failed";
+
+export const REGISTER_SCORE_FILTERS: readonly RegisterScoreFilter[] = [
+  "all",
+  "scored",
+  "no_score",
+  "scoring",
+  "failed",
+];
+
+export interface RegisterFilters {
+  /** Trimmed employee name or email fragment; empty means every employee. */
+  employee: string;
+  score: RegisterScoreFilter;
+  /** Inclusive finished-day bounds as YYYY-MM-DD, or null for no bound. */
+  from: string | null;
+  to: string | null;
+}
+
+export const EMPTY_REGISTER_FILTERS: RegisterFilters = {
+  employee: "",
+  score: "all",
+  from: null,
+  to: null,
+};
+
+const REGISTER_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function registerDate(value: string | undefined): string | null {
+  if (value === undefined || !REGISTER_DATE_PATTERN.test(value)) return null;
+  // The shape is not the date: a calendar-invalid value such as 2026-13-40 must
+  // degrade to "no bound" too, so it is round-tripped through Date.
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : value;
+}
+
+/**
+ * Parses the register's query string. Like the Question log's parser, malformed
+ * values degrade to "no constraint" rather than throwing, so a hand-edited URL
+ * still renders a usable register.
+ */
+export function parseRegisterFilters(
+  params: Record<string, string | string[] | undefined>,
+): RegisterFilters {
+  const rawScore = firstValue(params.score);
+  const score: RegisterScoreFilter =
+    rawScore !== undefined && (REGISTER_SCORE_FILTERS as readonly string[]).includes(rawScore)
+      ? (rawScore as RegisterScoreFilter)
+      : "all";
+  return {
+    employee: (firstValue(params.employee) ?? "").trim(),
+    score,
+    from: registerDate(firstValue(params.from)),
+    to: registerDate(firstValue(params.to)),
+  };
+}
+
+/** Whether any facet narrows the register. */
+export function hasRegisterFilters(filters: RegisterFilters): boolean {
+  return filters.employee !== "" || filters.score !== "all" || filters.from !== null || filters.to !== null;
+}
+
+export interface RegisterFilterRow extends RegisterOutcomeRow {
+  employeeName: string | null;
+  employeeEmail: string | null;
+  endedAt: string | null;
+}
+
+const SCORE_FILTER_STATUS: Record<Exclude<RegisterScoreFilter, "all" | "scored">, AttemptStatus> = {
+  no_score: "unscored",
+  scoring: "scoring",
+  failed: "failed",
+};
+
+/**
+ * Applies the register facets to already-loaded terminal Sessions. The date
+ * facets compare the finished day (a row with no finish time cannot satisfy
+ * either bound), the employee facet matches the name or email case-insensitively,
+ * and the outcome facet uses the same `registerOutcome` rule the Score cell uses,
+ * so the filter and the cell can never disagree.
+ */
+export function filterRegisterRows<T extends RegisterFilterRow>(
+  rows: readonly T[],
+  filters: RegisterFilters,
+): T[] {
+  if (!hasRegisterFilters(filters)) return [...rows];
+  const employee = filters.employee.toLowerCase();
+  return rows.filter((row) => {
+    if (employee !== "") {
+      const haystack = `${row.employeeName ?? ""} ${row.employeeEmail ?? ""}`.toLowerCase();
+      if (!haystack.includes(employee)) return false;
+    }
+    if (filters.score !== "all") {
+      const outcome = registerOutcome(row);
+      if (filters.score === "scored") {
+        if (outcome.kind !== "score") return false;
+      } else {
+        if (outcome.kind !== "status") return false;
+        if (outcome.label !== ATTEMPT_STATUS_COPY[SCORE_FILTER_STATUS[filters.score]].label) return false;
+      }
+    }
+    if (filters.from !== null || filters.to !== null) {
+      const day = row.endedAt === null ? null : row.endedAt.slice(0, 10);
+      if (day === null) return false;
+      if (filters.from !== null && day < filters.from) return false;
+      if (filters.to !== null && day > filters.to) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * A register row with a Preview Run's finish-order number (null on an Attempt).
+ */
 export type WithPreviewOrdinal<T> = T & { previewOrdinal: number | null };
 
 /**

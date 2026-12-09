@@ -381,7 +381,9 @@ export function ExamineeRunner({
   return (
     <div className="space-y-6">
       <SplitPane split={materialsSplit}>
-        <section className="panel min-w-0" aria-labelledby="materials-title">
+        {/* The page's orange rule opens this run, so the two panels below it give
+            up their own opening black rule (#226): one rule per section head. */}
+        <section className="panel plate-flush min-w-0" aria-labelledby="materials-title">
           <div className="plate-head">
             <div>
               <h2 className="section-title" id="materials-title">
@@ -389,12 +391,12 @@ export function ExamineeRunner({
               </h2>
               <p className="section-sub">{question.title}</p>
             </div>
-            <Stamp tone="neutral">{isMc ? "Multiple choice" : "Open-ended prompt"}</Stamp>
+            <Stamp tone="neutral">{isMc ? "Multiple choice" : "Single prompt"}</Stamp>
           </div>
           <div className="max-h-[620px] space-y-4 overflow-auto p-4 sm:p-5">
             <div className="body-copy whitespace-pre-wrap">{question.statement}</div>
             <MaterialList items={materialItems} />
-            {question.desiredAnswer ? (
+            {question.desiredAnswer && phase === "result" ? (
               <details className="border border-rule bg-paper">
                 <summary className="disclosure field-label px-3 py-2">
                   Expected output
@@ -409,7 +411,7 @@ export function ExamineeRunner({
 
         <SplitterHandle split={materialsSplit} className="split-pane-handle" />
 
-        <section className="plate-focus min-w-0" aria-labelledby="response-title">
+        <section className="plate-focus plate-flush min-w-0" aria-labelledby="response-title">
           <div className="plate-head !items-center">
             <div>
               <h2 className="section-title" id="response-title">
@@ -620,7 +622,7 @@ export function ExamineeRunner({
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {preview ? (
-                  <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
                     New attempt
                   </button>
                 ) : null}

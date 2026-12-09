@@ -32,6 +32,7 @@ export function TokenEfficiencyPanel({ goalTokens, sessionTokenLimit, onGoalChan
             onChange={(event) => onGoalChange(event.target.value)}
           />
           <p className="hint">{SCORING_COPY.tokenEfficiency.goalHint}</p>
+          <p className="hint">{SCORING_COPY.tokenEfficiency.algorithmHint}</p>
         </div>
         <div className="field">
           <span className="label">{SCORING_COPY.tokenEfficiency.sessionLimitLabel}</span>

@@ -32,8 +32,11 @@ import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } fro
 import {
   describeQuestionLogFilters,
   EMPTY_QUESTION_LOG_FILTERS,
+  filterRegisterRows,
   hasQuestionLogFilters,
+  hasRegisterFilters,
   parseQuestionLogFilters,
+  parseRegisterFilters,
   previewRunOrdinals,
   questionLogFiltersWith,
   questionLogHref,
@@ -161,7 +164,7 @@ function testRegisterDisplay(): void {
   );
   equal(
     registerOutcome({ resultScore: 12.5, attemptStatus: "scoring", judgeStatus: null }),
-    { kind: "status", label: "Awaiting assessment" },
+    { kind: "status", label: "Scoring in progress" },
     "a row still awaiting its judge states the status word, never a stale total",
   );
   equal(
@@ -171,7 +174,7 @@ function testRegisterDisplay(): void {
   );
   equal(
     registerOutcome({ resultScore: null, attemptStatus: "scoring", judgeStatus: null }),
-    { kind: "status", label: "Awaiting assessment" },
+    { kind: "status", label: "Scoring in progress" },
     "an employee row awaiting its judge states its status word",
   );
   equal(
@@ -186,8 +189,8 @@ function testRegisterDisplay(): void {
   );
   equal(
     registerOutcome({ resultScore: null, attemptStatus: null, judgeStatus: "pending" }),
-    { kind: "status", label: "Awaiting assessment" },
-    "a Preview awaiting its judge reads Awaiting assessment",
+    { kind: "status", label: "Scoring in progress" },
+    "a Preview whose judge is running reads Scoring in progress",
   );
   equal(
     registerOutcome({ resultScore: null, attemptStatus: null, judgeStatus: "failed" }),
@@ -218,6 +221,68 @@ function testRegisterDisplay(): void {
     "employee Attempts carry no Preview number",
   );
   equal(previewRunOrdinals([]).length, 0, "an empty register numbers nothing");
+
+  // -------------------------------------------------------------------------
+  console.log("Session register filters (#225)");
+  const filterRows = [
+    { sessionId: 1, employeeName: "Amara Okafor", employeeEmail: "amara@hk.pwc.com", endedAt: "2026-12-01T10:00:00.000Z", resultScore: 72, attemptStatus: "scored" as const, judgeStatus: null },
+    { sessionId: 2, employeeName: "Ben Chen", employeeEmail: "ben@hk.pwc.com", endedAt: "2026-12-03T09:00:00.000Z", resultScore: null, attemptStatus: "scoring" as const, judgeStatus: null },
+    { sessionId: 3, employeeName: null, employeeEmail: null, endedAt: "2026-12-04T09:00:00.000Z", resultScore: null, attemptStatus: null, judgeStatus: "pending" as const },
+    { sessionId: 4, employeeName: "Chloe Silva", employeeEmail: "chloe@hk.pwc.com", endedAt: "2026-12-05T09:00:00.000Z", resultScore: null, attemptStatus: "unscored" as const, judgeStatus: null },
+  ];
+  equal(filterRegisterRows(filterRows, parseRegisterFilters({})).length, 4, "no filter parameters keeps every row");
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ employee: "amara" })).map((row) => row.sessionId),
+    [1],
+    "the employee filter matches a name case-insensitively",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ employee: "BEN@HK" })).map((row) => row.sessionId),
+    [2],
+    "the employee filter matches the email",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ score: "scored" })).map((row) => row.sessionId),
+    [1],
+    "the score filter keeps scored Attempts",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ score: "scoring" })).map((row) => row.sessionId),
+    [2, 3],
+    "Scoring in progress covers an Attempt and a Preview whose judge is running",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ score: "no_score" })).map((row) => row.sessionId),
+    [4],
+    "the No score filter keeps a finished Conversation with no instrument",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ from: "2026-12-02" })).map((row) => row.sessionId),
+    [2, 3, 4],
+    "the finished-from date keeps rows on or after that day",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ to: "2026-12-02" })).map((row) => row.sessionId),
+    [1],
+    "the finished-to date keeps rows on or before that day",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ employee: "amara", from: "2026-12-04" })).length,
+    0,
+    "the filters compose and can narrow to nothing",
+  );
+  equal(
+    parseRegisterFilters({ score: "nonsense", employee: "  ", from: "not-a-date", to: "2026-13-40" }),
+    { employee: "", score: "all", from: null, to: null },
+    "malformed filter values degrade to no constraint instead of throwing",
+  );
+  equal(
+    parseRegisterFilters({ score: "failed", employee: "  Ben  ", from: "2026-12-01", to: "2026-12-31" }),
+    { employee: "Ben", score: "failed", from: "2026-12-01", to: "2026-12-31" },
+    "valid filter values are trimmed and kept",
+  );
+  equal(hasRegisterFilters(parseRegisterFilters({})), false, "an empty query string is the unfiltered register");
+  equal(hasRegisterFilters(parseRegisterFilters({ score: "failed" })), true, "any active facet is a filtered register");
 
   console.log("Question log search copy");
   equal(

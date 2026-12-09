@@ -221,7 +221,7 @@ export async function buildDashboard(
       functionName: question.functionName,
       archived: question.archived,
       // Only finished, visible Attempts are counted, so the columns always
-      // reconcile: Attempts = Scored + Awaiting assessment.
+      // reconcile: Attempts = Scored + Scoring in progress.
       attempts:
         questionAttempts.filter((fact) => fact.status === "scored").length +
         questionAttempts.filter(isAwaitingAssessment).length,

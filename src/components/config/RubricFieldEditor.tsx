@@ -70,7 +70,16 @@ interface Props {
  * hint stays in the accessibility tree through `aria-describedby`, so it is not
  * a pointer-only affordance.
  */
-function FieldInfo({ hintId, label, hint }: { hintId: string; label: string; hint: string }) {
+function FieldInfo({
+  hintId,
+  label,
+  hint,
+}: {
+  hintId: string;
+  label: string;
+  /** Plain text, or composed content such as the full rule-hint list (#222). */
+  hint: React.ReactNode;
+}) {
   return (
     <span className="field-info">
       <button type="button" className="field-info-btn" aria-label={`About ${label}`} aria-describedby={hintId}>
@@ -172,7 +181,15 @@ export function RubricFieldEditor({
             <FieldInfo
               hintId={`${hintBaseId}-rule`}
               label={SCORING_COPY.editor.ruleLabel}
-              hint={SCORING_COPY.editor.ruleHint(field.kind)}
+              hint={
+                <span className="field-info-list">
+                  {SCORING_COPY.editor.ruleHints.map((rule) => (
+                    <span key={rule.label} className="field-info-item">
+                      <strong>{rule.label}</strong> — {rule.hint}
+                    </span>
+                  ))}
+                </span>
+              }
             />
           </span>
           <select
