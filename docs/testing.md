@@ -247,8 +247,9 @@ the shipped `status-blocked`, never a missing `status-danger`); the product voca
 stored token (`unscored` → **No score**, `scoring` → **Awaiting assessment**,
 `allow` → **Allowed**, `passed` → **Executed**) and stays total over every enum
 value; the #174 retirements are asserted — a time-limit Session reads **Finished**
-(the stored `expired` token keeps its mapping) and **Not assessed** is gone; tones
-follow the marker policy (Finished = ready, awaiting = pending, failed = danger,
+(the stored `expired` token keeps its mapping) and **Not assessed** is gone; the
+Preview, not an Attempt disclosure constant is retired (#194); tones follow the
+marker policy (Finished = ready, awaiting = pending, failed = danger,
 abandoned/Archived = pending/neutral, a no-score Attempt = plain text with no
 marker); and no copy label is itself a raw stored token.
 
@@ -355,7 +356,7 @@ provider key, network, Python or sleeping) proving the read-only Session report:
   app-signed short-lived download URL (the secret never appears in the URL);
 - Preview Sessions derive the same evidence shape from the Session projection,
   are flagged as previews, have no employee or Attempt, and a scored Preview
-  keeps its result flagged as not an Attempt;
+  keeps its result flagged as a Preview;
 - the Session register lists Employee Attempts and Preview Sessions in
   separate groups, excludes abandoned Sessions and is scoped to the Question;
 - the refreshed report presentation (#178/#180): **Scoring is the first rendered

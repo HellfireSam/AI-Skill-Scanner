@@ -23,7 +23,7 @@ interface Props {
   question: ClientQuestion;
   materialItems: ExamineeMaterialItem[];
   multiSelect: boolean;
-  /** Preview runs never become Attempts and are labelled accordingly. */
+  /** Admin Preview Run: preview Sessions never become Attempts. */
   preview?: boolean;
   /**
    * An active Session to resume instead of opening a new one: the Employee View
@@ -616,7 +616,7 @@ export function ExamineeRunner({
           {phase === "result" ? (
             <div className="plate-foot">
               <span className="helper faint">
-                {preview ? "Preview Session stored — never an Attempt" : "Attempt recorded — the Session report is read-only"}
+                {preview ? "Preview Session stored — the Session report is read-only" : "Attempt recorded — the Session report is read-only"}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {preview ? (

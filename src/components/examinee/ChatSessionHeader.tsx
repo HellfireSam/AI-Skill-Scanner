@@ -86,18 +86,17 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
  * The focus-mode session header (spec #63, W2.2).
  *
  * The app chrome is absent on the chat surface; this bar carries the identity a
- * conversation needs — where to go back to, which Question this is, the one
- * Preview disclosure, the two operational constraints (time and the Session token
- * limit) and the operational facts behind one disclosure — and nothing else. Role
- * is never stamped here. There is no Turn counter: a Conversation runs until the
- * Session token limit is spent (ADR-0043).
+ * conversation needs — where to go back to, which Question this is, the two
+ * operational constraints (time and the Session token limit) and the operational
+ * facts behind one disclosure — and nothing else. Role is never stamped here.
+ * There is no Turn counter: a Conversation runs until the Session token limit is
+ * spent (ADR-0043).
  */
 export function ChatSessionHeader({
   title,
   modelId,
   startedAt,
   tokenUsage,
-  preview,
   status,
   remainingSeconds,
   backHref,
@@ -111,7 +110,6 @@ export function ChatSessionHeader({
   modelId: string | null;
   startedAt: string | null;
   tokenUsage: SessionTokenUsage;
-  preview: boolean;
   status: SessionStatus;
   remainingSeconds: number;
   backHref: string;
@@ -135,9 +133,6 @@ export function ChatSessionHeader({
           <div className="sub">{chatSubline(modelId)}</div>
         </div>
         <div className="session-meta">
-          {preview ? (
-            <span className="session-preview">Preview session — not recorded as an attempt</span>
-          ) : null}
           <div className="meta-block">
             <div className="label">Time remaining</div>
             <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>

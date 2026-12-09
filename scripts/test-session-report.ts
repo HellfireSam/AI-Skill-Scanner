@@ -777,7 +777,7 @@ async function main(): Promise<void> {
   await finishSession(organizationId, previewMc.id, { clock: previewClock.clock });
   const previewMcReport = await getSessionReport(organizationId, previewMc.id);
   assert(previewMcReport.preview === true && previewMcReport.result !== null, "a scored Preview shows its EvaluationResult");
-  equal(previewMcReport.result?.preview, true, "the Preview result is flagged as not an Attempt");
+  equal(previewMcReport.result?.preview, true, "the Preview result is flagged as a Preview");
 
   const mcPreviewRegister = await listTerminalSessions(organizationId, { questionId: mcQuestion.id });
   const mcPreviewRow = mcPreviewRegister.find((row) => row.origin === "preview");

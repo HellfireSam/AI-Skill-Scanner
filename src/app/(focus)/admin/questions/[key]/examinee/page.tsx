@@ -15,10 +15,9 @@ export const dynamic = "force-dynamic";
  * The admin Preview of the Examinee View.
  *
  * The Conversation preview is the chatbot surface in focus mode: the app chrome
- * is absent, the session header carries the single Preview disclosure, and the
- * back/exit links return to the Question log and config. A Single-Turn preview
- * stays on a non-chat layout but keeps the same focus shell so what an admin
- * previews is what an employee gets.
+ * is absent, and the back/exit links return to the Question log and config. A
+ * Single-Turn preview stays on a non-chat layout but keeps the same focus shell
+ * so what an admin previews is what an employee gets.
  */
 export default async function ExamineePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -70,7 +69,6 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
             <div className="sub">Examinee view · Preview</div>
           </div>
           <div className="session-meta">
-            <span className="session-preview">Preview session — not recorded as an attempt</span>
             <div className="session-actions">
               <Link className="btn btn-secondary btn-sm" href={exitHref}>
                 Back to config

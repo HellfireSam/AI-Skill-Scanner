@@ -182,8 +182,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       ).toBeVisible();
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
-      // One Preview disclosure, in the session header — never repeated per plate.
-      await expect(admin.getByText("Preview session — not recorded as an attempt")).toBeVisible();
+      // #194: the Preview-not-an-Attempt status marker is retired from every surface.
+      await expect(admin.getByText("Preview session — not recorded as an attempt")).toHaveCount(0);
       await expect(admin.getByText("Session started")).toBeVisible();
       // #177/#183: the header carries no harness version — its sub-line is
       // Conversation · <model> — and the preview page explains nothing else.
@@ -265,8 +265,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin).toHaveURL(new RegExp(`/sessions/${previewSessionId}$`));
       await expect(admin.getByText("Session finished")).toHaveCount(0);
       await expect(admin.getByText("Conversation submitted")).toHaveCount(0);
-      // The same Session's evidence proves it stayed a Preview with no Attempt.
-      await expect(admin.getByText("Preview, not an Attempt")).toBeVisible();
+      // The same Session's evidence proves it stayed a Preview with no Attempt, and
+      // #194 retires the "Preview, not an Attempt" status stamp.
+      await expect(admin.getByText("Preview, not an Attempt")).toHaveCount(0);
       await expect(admin.getByRole("tab", { name: "Overview" })).toHaveCount(0);
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText("Not attributed — Preview Session")).toBeVisible();
