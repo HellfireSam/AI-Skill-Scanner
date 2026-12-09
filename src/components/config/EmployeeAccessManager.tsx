@@ -7,10 +7,7 @@ export interface EmployeeAccessRow {
   id: number;
   name: string;
   email: string;
-  seniority: string;
   functionName: string;
-  /** `none` = no login yet, `invited` = link issued but password not set, `active` = password set. */
-  account: "none" | "invited" | "active";
 }
 
 export interface FunctionOption {
@@ -46,9 +43,8 @@ async function postJson(body: Record<string, unknown>): Promise<
 }
 
 /**
- * The People surface: one page for creating an account and checking the
- * directory's login status. Login status is plain text; only exceptions
- * (invited, not set up) carry a marker.
+ * The People surface: one page for creating an employee account and handing
+ * over its one-time invite link.
  */
 export function EmployeeAccessManager({
   employees,
@@ -61,13 +57,10 @@ export function EmployeeAccessManager({
   const [invites, setInvites] = useState<InviteResult[]>([]);
   const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   function recordInvite(invite: InviteResult): void {
     setInvites((current) => [invite, ...current.filter((entry) => entry.employeeId !== invite.employeeId)]);
-    setRows((current) =>
-      current.map((row) => (row.id === invite.employeeId ? { ...row, account: "invited" } : row)),
-    );
   }
 
   async function copyLink(invite: InviteResult): Promise<void> {
@@ -80,24 +73,16 @@ export function EmployeeAccessManager({
     }
   }
 
-  async function inviteExisting(employeeId: number): Promise<void> {
-    setError(null);
-    setBusy(`employee-${employeeId}`);
-    const result = await postJson({ employeeId });
-    setBusy(null);
-    if (result.ok) recordInvite(result.invite);
-    else setError(result.error);
-  }
-
   async function createAndInvite(formData: FormData): Promise<void> {
     setError(null);
-    setBusy("create");
+    setCreating(true);
+    const functionId = Number(formData.get("functionId") ?? 0);
     const result = await postJson({
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
-      functionId: Number(formData.get("functionId") ?? 0),
+      functionId,
     });
-    setBusy(null);
+    setCreating(false);
     if (result.ok) {
       recordInvite(result.invite);
       setRows((current) => [
@@ -106,10 +91,7 @@ export function EmployeeAccessManager({
           id: result.invite.employeeId,
           name: result.invite.name,
           email: result.invite.email,
-          seniority: "Mid",
-          functionName:
-            functions.find((entry) => entry.id === Number(formData.get("functionId")))?.name ?? "—",
-          account: "invited",
+          functionName: functions.find((entry) => entry.id === functionId)?.name ?? "—",
         },
       ]);
     } else {
@@ -152,8 +134,8 @@ export function EmployeeAccessManager({
                 ))}
               </select>
             </label>
-            <button type="submit" className="btn btn-primary w-full" disabled={busy === "create"}>
-              {busy === "create" ? "Creating…" : "Create account & invite"}
+            <button type="submit" className="btn btn-primary w-full" disabled={creating}>
+              {creating ? "Creating…" : "Create account & invite"}
             </button>
           </form>
 
@@ -208,15 +190,8 @@ export function EmployeeAccessManager({
             <h2 id="directory-title" className="section-title">Directory</h2>
             <p className="section-sub">
               <span className="num">{rows.length}</span> people across{" "}
-              <span className="num">{functions.length}</span> functions. Login status is shown as text;
-              only exceptions carry a marker
+              <span className="num">{functions.length}</span> functions
             </p>
-          </div>
-          <div className="legend">
-            <span className="legend-item">
-              <span className="status status-pending">Invited</span>
-            </span>
-            <span className="legend-item">Active and Not set up are plain text</span>
           </div>
         </div>
         <div className="table-wrap">
@@ -226,9 +201,6 @@ export function EmployeeAccessManager({
                 <th>Name</th>
                 <th>Email</th>
                 <th className="hidden sm:table-cell">Function</th>
-                <th className="hidden sm:table-cell">Seniority</th>
-                <th>Login</th>
-                <th className="right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -237,39 +209,6 @@ export function EmployeeAccessManager({
                   <td><span className="row-title">{row.name}</span></td>
                   <td className="muted">{row.email}</td>
                   <td className="hidden sm:table-cell">{row.functionName}</td>
-                  <td className="hidden sm:table-cell">{row.seniority}</td>
-                  <td>
-                    {row.account === "active" ? (
-                      <span className="helper text-ink">Active</span>
-                    ) : row.account === "invited" ? (
-                      <span className="status status-pending">Invited</span>
-                    ) : (
-                      <span className="helper">Not set up</span>
-                    )}
-                  </td>
-                  <td className="right">
-                    {row.account === "none" ? (
-                      <button
-                        type="button"
-                        className="row-action"
-                        disabled={busy === `employee-${row.id}`}
-                        onClick={() => void inviteExisting(row.id)}
-                      >
-                        {busy === `employee-${row.id}` ? "Inviting…" : "Invite"}
-                      </button>
-                    ) : row.account === "invited" ? (
-                      <button
-                        type="button"
-                        className="row-action"
-                        disabled={busy === `employee-${row.id}`}
-                        onClick={() => void inviteExisting(row.id)}
-                      >
-                        {busy === `employee-${row.id}` ? "Sending…" : "Resend link"}
-                      </button>
-                    ) : (
-                      <span className="helper faint">—</span>
-                    )}
-                  </td>
                 </tr>
               ))}
             </tbody>
