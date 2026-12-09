@@ -1420,11 +1420,13 @@
     table-layout: fixed;
     min-width: 680px;
   }
-  /* Only the Actions column is right-aligned. Matching every last cell would also
-     catch the expanded editor's full-width row, right-aligning the card's labels
-     and hints; the editor is form content, so it reads left like any other field
-     and inherits the table's left alignment (#187). */
-  .rubric-table th:last-child {
+  /* The Actions column reads right, both on the desktop table and in the stacked
+     row. Matching every last cell would also catch the expanded rubric editor
+     card's full-width row, right-aligning its labels and hints; the card is form
+     content, so it reads left like any other field and inherits the table's left
+     alignment (#187). */
+  .rubric-table th:last-child,
+  .rubric-table td.rubric-actions {
     text-align: right;
   }
   .rubric-table td {
