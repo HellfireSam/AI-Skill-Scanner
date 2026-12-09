@@ -371,16 +371,27 @@ their configuration names, **Prompt injection** and **Relevance check**.
   switches, **Shown to examinee** and **Shared with agent**.
 - **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
   switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation
-  status, issued date, **Assessor model**, dimension roll-up and assessor identity), then **Transcript**
-  (the stored replay Turns — each examinee input and the Agent reply; the final reply is the judged
-  deliverable) and **Scoring** (the per-dimension and per-field evidence). There is no
+  status, issued date, **Assessor model** and assessor identity, plus its stored validation dimension
+  roll-up: dimension and how it is measured · score · weight · earned · available · full marks
+  requires), then **Transcript** (the stored replay Turns — each examinee input and the Agent reply; the
+  final reply is the judged deliverable) and **Scoring**. The header sub-line reads
+  `Reference conversation replay · issued <date> · <model>` (the model falls back to "model not
+  recorded") and never prints the word "assessor" or the protocol version. A Conversation replay's
+  **Scoring** section mirrors the Session report's Scoring tab (#192): the stored weighted total as the
+  **Score** hero and the **Dimension · Weight · Weighted Score** table closed by its **Total** row, then
+  **Breakdown of Deliverable score** / **Breakdown of Conversation score** with the report's shared
+  subtitle and its collapsed field rows (title, stored overview, scoring rule immediately left of the
+  percentage; expanded, **Instructions given to the assessor** → **Scoring Criteria** → the counted/found
+  evidence). The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
+  course line) and no peer comparison at any level. A certificate that stored no dimension roll-up or no
+  judged field evidence explains the gap instead of printing a fabricated score or field. There is no
   declared-submission entry: Validation judges the replay's own final response (#145). An Open-Ended
-  replay offers **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
-  evidence**. The failed-validation note and the "no replay log stored" state sit in the section they
-  describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the footer
-  carries **exactly three edit links** — **Edit scoring rubric**, **Edit system prompt** and **Edit
-  reference turns** on a Conversation (Edit test cases on an Open-Ended Prompt) — that close the log,
-  switch the workbench to the matching tab and scroll its section into view.
+  replay keeps **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
+  evidence** unchanged. The failed-validation note and the "no replay log stored" state sit in the
+  section they describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the
+  footer carries **exactly three edit links** — **Edit scoring rubric**, **Edit system prompt** and
+  **Edit reference turns** on a Conversation (Edit test cases on an Open-Ended Prompt) — that close the
+  log, switch the workbench to the matching tab and scroll its section into view.
 - **Rail Result head** (Validation): the settled certificate reads **Result** with its status on the
   left edge beside the label, then Issued, **Assessor model**, Reference score and one **View replay
   log** action.
@@ -516,12 +527,17 @@ fabricates one.
   description as sanitised markdown, full width, its own nested disclosure) → **Scoring Criteria** (the
   assessor's explanation) → the counted/found evidence (**# / Item / Description** with verbatim quotes
   for count rules; one description for Yes / No; a not-elicited field explains why) → **Feedback** with
-  the **Tips** or the full-marks no-action line, the field's peer track and one **Related course** line
-  (a documented placeholder marked "(coming soon)"). Breakdown sections are headed **Breakdown of
-  Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an Open-Ended Prompt)
-  with the shared subtitle and a percentage + field-count aside. A historical Attempt renders only the
-  content it stored; no overview, criteria, tip or peer figure is ever fabricated. The examinee result
-  view and the replay log keep their older `ScoreSummary`/`FieldEvidenceSection` presentation.
+  the **Prompting tips** or the full-marks no-action line, the field's peer track and one **Related
+  course** line (a documented placeholder marked "(coming soon)"). The stored tip is general prompting
+  guidance the employee can apply in any session — not a correction about this field (#193, ADR-0047
+  amendment) — so the Feedback block labels it **Prompting tips:**. Breakdown sections are headed
+  **Breakdown of Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an
+  Open-Ended Prompt) with the shared subtitle and a percentage + field-count aside. A historical
+  Attempt renders only the content it stored; no overview, criteria, tip or peer figure is ever
+  fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
+  replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
+  Feedback block or peer comparisons (#192), and its Overview keeps the validation dimension roll-up and
+  assessor model row.
 - **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn
   Artifacts, labelled **Examinee · Turn n** / **Agent** with Agent replies through the sanitising
   markdown renderer. Guardrail facts are read **inline where they happened**, in the Session Event order:

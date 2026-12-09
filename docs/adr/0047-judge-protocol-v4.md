@@ -31,3 +31,9 @@ Rebuilding those sentences on the client from the value and the quote would be f
 - Judge fixtures for Conversations are protocol v4 and recorded-shape; they must be re-recorded against a live provider before a live pilot.
 - `test:conversation-assessment` (G11) pins the payload/response contract, the strict live-reply validation, the tolerant stored-shape read and the unchanged scoring path; `test:judge` pins the worker's protocol dispatch.
 - No schema migration: the extra content travels in the existing stored evaluation JSON.
+
+## Amendment (#193, December 2026)
+
+Decision 2's `tip` is redefined as **general prompting guidance**, not a field-specific correction. When an elicited field is short of its target, the assessor writes one short, transferable tip the employee can apply in any session — for example, state the goal and target audience up front, give explicit constraints and the required format, or ask the agent to verify a load-bearing fact before submitting. It must not restate this field's deficiency as a correction, and it stays within the existing `MAX_TIP_CHARS` (600) bound and the prompt's tighter one-piece-of-advice instruction.
+
+The contract is otherwise untouched: exactly one of `tip` or `noAction` per elicited field, `tip` only when the deterministic score curve says the field is short of its target, `noAction` only when it is met in full, the same length bound as before. The elicited rule, the score curve and the stored result shape do not change, no protocol version changes, historical stored tips keep rendering as stored, and committed recorded-shape fixtures are not re-recorded. The Session report keeps the per-field **Feedback** block and now labels the stored tip **Prompting tips:**. The amended definition is also recorded in [docs/pipeline-contract.md](../pipeline-contract.md).

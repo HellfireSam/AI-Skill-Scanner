@@ -27,10 +27,13 @@ import {
   aggregateReferenceScore,
   applicableDimensions,
   referenceScoreOf,
+  round,
   tokenEfficiencyScore,
   weightedTotalFrom,
 } from "./scoring";
 import type { TokenEfficiencyTarget } from "./scoring";
+import { formatScore } from "./format";
+import type { ReportScorePresentation, ReportScoreRow } from "./score-explanation";
 
 /** One settled Validation's per-Test-Case Reference Scores, in result order. */
 export function referenceScoresOf(validation: ValidationRecord | null): Array<number | null> {
@@ -244,4 +247,68 @@ export function buildValidationDimensionRollup(args: {
     scored.push({ dimension, label, score, weight, applicable: true, basis: measurement });
   }
   return { dimensions, weightedTotal: weightedTotalFrom(scored) };
+}
+
+/** The faint sub-line under a dimension label, in the report's own terms (#192). */
+function replayDimensionDetail(
+  dimension: ValidationDimensionRollup,
+  fields: { output: readonly FieldResult[]; prompt: readonly FieldResult[] } | undefined,
+): string | null {
+  if (fields && (dimension.dimension === "output" || dimension.dimension === "prompt")) {
+    const source = dimension.dimension === "output" ? fields.output : fields.prompt;
+    const scored = source.filter((field) => field.score !== null).length;
+    if (scored > 0) return `${scored.toLocaleString()} field${scored === 1 ? "" : "s"}`;
+  }
+  const measurement = dimension.measurement.trim();
+  return measurement === "" ? null : measurement;
+}
+
+/**
+ * The Session report's Score presentation, fed from a Validation certificate's
+ * stored dimension roll-up instead of a live Attempt's `EvaluationResult` (#192).
+ *
+ * The replay log shows the report's Score plate — the weighted total as the hero
+ * and the Dimension · Weight · Weighted Score table closed by its totals row — so
+ * an admin comparing a certificate with a scored Attempt reads the same
+ * presentation. The weighted total, each dimension's weight and each dimension's
+ * score are the ones the certificate stored; the weighted contribution is the
+ * report's own re-presentation of those stored figures, computed the same way the
+ * report computes it (score × normalised weight share), so the rows always add
+ * back to the stored total. Returns null when the certificate stored no roll-up,
+ * no scored dimension or no weighted total, so the dialog explains the gap
+ * instead of printing a fabricated score.
+ */
+export function validationScorePresentation(
+  rollup: readonly ValidationDimensionRollup[],
+  weightedTotal: number | null,
+  fields?: { output: readonly FieldResult[]; prompt: readonly FieldResult[] },
+): ReportScorePresentation | null {
+  const scored = rollup.filter((dimension) => dimension.score !== null);
+  if (scored.length === 0 || weightedTotal === null) return null;
+  const appliedWeight = scored.reduce((sum, dimension) => sum + dimension.weight, 0);
+  if (appliedWeight <= 0) return null;
+  const rows: ReportScoreRow[] = scored.map((dimension) => {
+    const share = (dimension.weight / appliedWeight) * 100;
+    // The report prints the dimension's share of the applied weight and the points
+    // that share earned. Using the stored `earned` here would mix scales whenever a
+    // dimension is unscored (share is renormalised, `earned` is not).
+    const points = ((dimension.score ?? 0) * share) / 100;
+    return {
+      dimension: dimension.dimension,
+      label: dimension.label,
+      detail: replayDimensionDetail(dimension, fields),
+      weightLabel: `${formatScore(share)}%`,
+      weightedLabel: formatScore(points),
+      weightedOutOfLabel: formatScore(share),
+      share,
+      points,
+    };
+  });
+  const totalShare = round(rows.reduce((sum, row) => sum + row.share, 0));
+  return {
+    totalLabel: formatScore(weightedTotal),
+    totalWeightLabel: `${formatScore(totalShare)}%`,
+    totalOutOfLabel: formatScore(totalShare),
+    rows,
+  };
 }

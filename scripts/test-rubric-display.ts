@@ -28,9 +28,12 @@ import {
   REPORT_BREAKDOWN_SUBTITLE,
   reportBreakdownTitle,
   reportDimensionName,
+  type ReportFieldBreakdownVariant,
 } from "../src/components/report/ReportFieldEvidence";
 import { PeerComparisonTrack } from "../src/components/report/PeerComparisonTrack";
-import type { FieldResult } from "../src/lib/types";
+import { ReportScorePlate } from "../src/components/report/ReportScoreSection";
+import { validationScorePresentation } from "../src/lib/validation-report";
+import type { FieldResult, ValidationDimensionRollup } from "../src/lib/types";
 
 /**
  * The scripts' tsconfig keeps Next's `jsx: preserve`; the shipping `.tsx`
@@ -260,7 +263,16 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
-function breakdown(fields: FieldResult[], options: { peerTrack?: ReturnType<typeof peerTrackFor>; dimensionScore?: number | null; fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; sourceRef: string | null }>; fieldSourceRefs?: Record<string, string> } = {}) {
+function breakdown(
+  fields: FieldResult[],
+  options: {
+    peerTrack?: ReturnType<typeof peerTrackFor>;
+    dimensionScore?: number | null;
+    fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; sourceRef: string | null }>;
+    fieldSourceRefs?: Record<string, string>;
+    variant?: ReportFieldBreakdownVariant;
+  } = {},
+) {
   return createElement(ReportFieldBreakdown, {
     title: "Breakdown of Deliverable score",
     dimensionName: "Deliverable",
@@ -276,6 +288,7 @@ function breakdown(fields: FieldResult[], options: { peerTrack?: ReturnType<type
           { peerTrack: null, sourceRef },
         ]),
       ),
+    variant: options.variant ?? "report",
   });
 }
 
@@ -300,7 +313,7 @@ assert(historicalText.includes("Count each material risk the brief names."), "th
 assert(historicalText.includes("Two risks were counted: R-1 and R-2."), "the stored flat evidence is shown");
 assert(historicalText.includes("Related course: Working from the case brief (coming soon)"), "the placeholder course maps from the stored source reference");
 assert(!historicalText.includes("Scoring Criteria"), "no criteria heading is invented for a historical field");
-assert(!historicalText.includes("Tips:"), "no tip is invented for a historical field");
+assert(!historicalText.includes("Prompting tips:"), "no tip is invented for a historical field");
 assert(!historicalText.includes("No action needed"), "no full-marks line is invented for a historical field");
 assert(
   !historicalText.includes("peer attempt"),
@@ -353,9 +366,23 @@ assert(liveText.includes("# Item Description"), "the counted evidence is a # / I
 assert(liveText.includes("R-1 — supplier concentration"), "each counted item names its row");
 assert(liveText.includes("R-1 supplier concentration is the largest exposure."), "the item's verbatim quote renders");
 assert(liveText.includes("Two risks were counted: R-1 and R-2."), "the stored evidence note stays as the table's hint");
-assert(liveText.includes("Tips:"), "Feedback carries the tip");
+assert(liveText.includes("Prompting tips:"), "Feedback labels the tip as prompting guidance (#193)");
 assert(liveText.includes("Name the third material risk as well."), "the tip text renders");
 assert(liveText.includes("Related course:"), "Feedback ends with one Related course line");
+
+console.log("A recorded-shape stored tip keeps rendering as prompting guidance (#193)");
+const recordedShapeTip = renderedText(
+  breakdown([fieldResult({ tip: "State the goal and target audience at the start of the session." })]),
+);
+assert(
+  recordedShapeTip.includes("Prompting tips:") &&
+    recordedShapeTip.includes("State the goal and target audience at the start of the session."),
+  "a stored historical tip renders under the prompting-guidance label without a re-record",
+);
+assert(
+  !recordedShapeTip.includes("Scoring Criteria"),
+  "the recorded-shape tip does not invent the surrounding v4 commentary",
+);
 
 console.log("The full-marks feedback line and a Yes/No field (#180)");
 const fullMarksText = renderedText(
@@ -371,7 +398,7 @@ const fullMarksText = renderedText(
   ]),
 );
 assert(fullMarksText.includes("No action needed: you met this field in full."), "a fully met field reads the no-action line");
-assert(!fullMarksText.includes("Tips:"), "a fully met field does not also print a tip");
+assert(!fullMarksText.includes("Prompting tips:"), "a fully met field does not also print a tip");
 
 const yesNoText = renderedText(
   breakdown([
@@ -438,6 +465,178 @@ assert(sectionText.includes("1 field"), "the breakdown head prints the field cou
 assert(sectionText.includes("Peer comparison — Deliverable"), "the breakdown head carries the dimension peer track");
 assert(sectionText.includes("You 66.7%"), "the field row carries its own peer track when the seam has a sample");
 
+
+// ---------------------------------------------------------------------------
+console.log("The replay log's Scoring section mirrors the report's Score plate (#192)");
+/** A stored certificate roll-up: every figure the dialog presents comes from here. */
+const certificateRollup: ValidationDimensionRollup[] = [
+  {
+    dimension: "output",
+    label: "Deliverable",
+    measurement: "3 fields · weights sum to 3",
+    score: 66.7,
+    weight: 45,
+    earned: 30,
+    available: 45,
+    fullMarksRequires: "All 3 fields at full marks.",
+  },
+  {
+    dimension: "prompt",
+    label: "Conversation",
+    measurement: "2 fields · weights sum to 2",
+    score: 80,
+    weight: 45,
+    earned: 36,
+    available: 45,
+    fullMarksRequires: "All 2 fields at full marks.",
+  },
+  {
+    dimension: "token_efficiency",
+    label: "Token Efficiency",
+    measurement: "360 of 20,000 goal tokens (2% used)",
+    score: 100,
+    weight: 10,
+    earned: 10,
+    available: 10,
+    fullMarksRequires: "Use at most 20,000 goal tokens across the replay.",
+  },
+];
+const certificateFields = [
+  fieldResult({ key: "del_required_facts", label: "States every required fact" }),
+  fieldResult({ key: "del_next_steps", label: "Names the next steps", dimension: "output" }),
+  fieldResult({ key: "del_brevity", label: "Keeps the brief short", dimension: "output" }),
+];
+const certificatePromptFields = [
+  fieldResult({ key: "conv_goal_before_work", label: "States the goal first", dimension: "prompt" }),
+  fieldResult({ key: "conv_constraints", label: "Gives explicit constraints", dimension: "prompt" }),
+];
+const scorePresentation = validationScorePresentation(certificateRollup, 76, {
+  output: certificateFields,
+  prompt: certificatePromptFields,
+});
+assert(scorePresentation !== null, "a stored roll-up and weighted total produce a Score presentation");
+if (scorePresentation) {
+  equal(scorePresentation.rows.length, 3, "the Score plate prints one row per scored dimension");
+  equal(scorePresentation.rows[0]?.weightLabel, "45%", "the Weight cell is the stored weight share");
+  equal(
+    scorePresentation.rows[0]?.weightedLabel,
+    "30.0",
+    "the Weighted Score cell is the report's normalised contribution from the stored score and weight",
+  );
+  equal(scorePresentation.rows[0]?.weightedOutOfLabel, "45", "the weighted cell keeps its denominator");
+  equal(scorePresentation.rows[0]?.detail, "3 fields", "the row's faint line is the report's field count");
+  equal(scorePresentation.totalLabel, "76", "the hero total is the stored weighted total");
+  equal(scorePresentation.totalWeightLabel, "100%", "the totals row prints the summed weight share");
+  equal(scorePresentation.totalOutOfLabel, "100", "the totals row's weighted score is out of 100");
+}
+equal(
+  validationScorePresentation([], 76, { output: certificateFields, prompt: certificatePromptFields }),
+  null,
+  "a certificate that stored no roll-up explains the gap instead of inventing a Score",
+);
+equal(
+  validationScorePresentation(certificateRollup, null, {
+    output: certificateFields,
+    prompt: certificatePromptFields,
+  }),
+  null,
+  "a certificate that stored no weighted total never invents one",
+);
+const scorePlateText = scorePresentation
+  ? renderedText(createElement(ReportScorePlate, { presentation: scorePresentation }))
+  : "";
+assert(scorePlateText.includes("Score"), "the Score plate keeps the report's heading");
+assert(scorePlateText.includes("76") && scorePlateText.includes("/ 100"), "the stored total is the hero");
+assert(
+  scorePlateText.includes("Dimension") &&
+    scorePlateText.includes("Weight") &&
+    scorePlateText.includes("Weighted Score"),
+  "the table carries the report's three column headers",
+);
+assert(scorePlateText.includes("Total"), "the table closes with its totals row");
+
+console.log("The replay Score rows reconcile with the stored total when a dimension is unscored (#192)");
+// A failed Validation can store a scored Token Efficiency dimension with no
+// Deliverable/Conversation judgement. The report renormalises the applied weight;
+// the replay must do the same or the rows contradict the hero total.
+const partialRollup: ValidationDimensionRollup[] = [
+  {
+    dimension: "output",
+    label: "Deliverable",
+    measurement: "No rubric fields configured.",
+    score: null,
+    weight: 45,
+    earned: null,
+    available: 45,
+    fullMarksRequires: "No fields configured for this dimension.",
+  },
+  {
+    dimension: "prompt",
+    label: "Conversation",
+    measurement: "No rubric fields configured.",
+    score: null,
+    weight: 45,
+    earned: null,
+    available: 45,
+    fullMarksRequires: "No fields configured for this dimension.",
+  },
+  {
+    dimension: "token_efficiency",
+    label: "Token Efficiency",
+    measurement: "1,000 of 20,000 goal tokens (5% used)",
+    score: 100,
+    weight: 10,
+    earned: 10,
+    available: 10,
+    fullMarksRequires: "Use at most 20,000 goal tokens across the replay.",
+  },
+];
+const partialPresentation = validationScorePresentation(partialRollup, 100);
+assert(partialPresentation !== null, "a roll-up with one scored dimension still produces a Score plate");
+if (partialPresentation) {
+  equal(partialPresentation.rows.length, 1, "only the scored dimension is printed");
+  equal(partialPresentation.rows[0]?.weightLabel, "100%", "the weight share is renormalised over scored dimensions");
+  equal(partialPresentation.rows[0]?.weightedLabel, "100", "the weighted contribution renormalises with the share");
+  equal(partialPresentation.totalLabel, "100", "the hero stays the stored weighted total");
+}
+
+console.log("The replay log's field breakdown omits the report-only aids (#192)");
+const replayLive = fieldResult({
+  overview: "Two of the three material risks were counted",
+  criteria: "The brief names three material risks; the reply names two of them.",
+  evidenceItems: [
+    { item: "R-1 — supplier concentration", description: "Named first with its mitigation." },
+  ],
+  tip: "State every required fact in the brief.",
+  noAction: false,
+});
+const replayFixed = { ...replayLive, noAction: true, tip: undefined };
+const replayText = renderedText(
+  breakdown([replayLive, replayFixed], {
+    variant: "replay",
+    peerTrack: comparisonTrack,
+    fieldAids: { [replayLive.key]: { peerTrack: comparisonTrack, sourceRef: "This case's brief" } },
+  }),
+);
+const replayInstructionsAt = replayText.indexOf("Instructions given to the assessor");
+const replayCriteriaAt = replayText.indexOf("Scoring Criteria");
+const replayEvidenceAt = replayText.indexOf("What the assessor counted");
+assert(
+  replayInstructionsAt >= 0 && replayCriteriaAt > replayInstructionsAt && replayEvidenceAt > replayCriteriaAt,
+  "the replay variant keeps the approved Instructions → Scoring Criteria → evidence order",
+);
+assert(replayText.includes("Count at least · target 3"), "the collapsed row keeps the scoring rule");
+assert(replayText.includes("Two of the three material risks were counted"), "the stored overview renders");
+assert(replayText.includes("Breakdown of Deliverable score"), "the breakdown keeps the report's title");
+assert(replayText.includes(REPORT_BREAKDOWN_SUBTITLE), "the breakdown keeps the report's shared subtitle");
+assert(!replayText.includes("Feedback"), "the replay variant renders no Feedback block");
+assert(
+  !replayText.includes("State every required fact in the brief."),
+  "a stored tip is never rendered in the replay log",
+);
+assert(!replayText.includes("No action needed"), "no full-marks line is rendered in the replay log");
+assert(!replayText.includes("Related course"), "no Related course line is rendered in the replay log");
+assert(!replayText.includes("Peer comparison"), "no peer comparison is rendered in the replay log");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

@@ -10,9 +10,11 @@
  * validation status, issued date, assessor model, dimension roll-up and assessor
  * identity), then **Transcript** (the stored replay Turns: each examinee input and
  * the Agent reply that was judged as the deliverable) and **Scoring** (the
- * per-dimension and per-field judge evidence). An Open-Ended replay offers
- * **Replay** (each Test Case's input, Reference Answer and Agent output) and
- * **Field evidence**.
+ * Session report's Scoring presentation, fed from the certificate's stored
+ * dimension roll-up and field judgements: the Score plate, then the Deliverable
+ * and Conversation field breakdowns with no Feedback block and no peer
+ * comparisons — #192). An Open-Ended replay offers **Replay** (each Test Case's
+ * input, Reference Answer and Agent output) and **Field evidence**.
  *
  * Everything rendered here comes from what the certificate stored at Validation
  * time — the dialog never recomputes history from the current configuration. The
@@ -35,16 +37,28 @@
 import { useRef, useState } from "react";
 import {
   CONVERSATION_ASSESSMENT_CASE_ID,
+  type FieldDimension,
   type QuestionType,
   type ValidationCaseResult,
   type ValidationDimensionRollup,
   type ValidationRecord,
   type ValidationReplayTurn,
 } from "@/lib/types";
-import { conversationTurnFailures, conversationTurnNumberOf } from "@/lib/validation-report";
+import {
+  conversationTurnFailures,
+  conversationTurnNumberOf,
+  validationScorePresentation,
+} from "@/lib/validation-report";
 import { replayLogEditTargets } from "@/lib/question-config";
 import { useConfigTabNavigation } from "@/components/config/ConfigEditor";
 import { Dialog } from "@/components/Dialog";
+import { ReportScorePlate } from "@/components/report/ReportScoreSection";
+import {
+  ReportFieldBreakdown,
+  REPORT_BREAKDOWN_SUBTITLE,
+  reportBreakdownTitle,
+  reportDimensionName,
+} from "@/components/report/ReportFieldEvidence";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import { FieldEvidenceSection } from "@/components/scoring/ScoreExplanation";
@@ -128,30 +142,25 @@ function ReplayEntry({
   );
 }
 
+/** The Open-Ended replay's field evidence: the judge's stored fields, by dimension. */
 function FieldEvidenceGroups({
   outputFields,
   promptFields,
-  conversation,
 }: {
   outputFields: ValidationCaseResult["fields"];
   promptFields: ValidationCaseResult["fields"];
-  conversation: boolean;
 }) {
   return (
     <>
       <FieldEvidenceSection
         fields={outputFields}
-        title={conversation ? "Deliverable field evidence" : "Output field evidence"}
+        title="Output field evidence"
         lead="Each field as the judge saw it, with the instruction, measurement and evidence it recorded."
       />
       <FieldEvidenceSection
         fields={promptFields}
-        title={conversation ? "Conversation field evidence" : "Prompt field evidence"}
-        lead={
-          conversation
-            ? "The prompting behaviour the judge found in the active-path Turns, field by field."
-            : "The prompting behaviour the judge found in the replayed prompt, field by field."
-        }
+        title="Prompt field evidence"
+        lead="The prompting behaviour the judge found in the replayed prompt, field by field."
       />
     </>
   );
@@ -257,6 +266,21 @@ export function ReplayLogDialog({
   const failureReason = validation.error ?? turnFailures[0]?.message ?? null;
   const haltedTurns = turnFailures.map((failure) => failure.turn);
 
+  // #192: the Scoring section mirrors the Session report's Scoring tab from the
+  // certificate's stored dimension roll-up and field judgements. Either half
+  // degrades to an explicit explanation when the certificate stored no roll-up
+  // or no judged field evidence, so no figure or field is ever fabricated.
+  const scorePresentation = withReplay
+    ? validationScorePresentation(rollup, withReplay.weightedTotal ?? null, {
+        output: withReplay.fields,
+        prompt: withReplay.promptFields,
+      })
+    : null;
+  const dimensionScore = (dimension: FieldDimension): number | null =>
+    rollup.find((entry) => entry.dimension === dimension)?.score ?? null;
+  const storedFieldEvidence =
+    withReplay !== null && (withReplay.fields.length > 0 || withReplay.promptFields.length > 0);
+
   // #183: exactly three edit links, the only way into the configuration sections
   // from a stored replay. Each closes the log, switches the matching tab through
   // the page-level shell and scrolls that section into view.
@@ -341,25 +365,62 @@ export function ReplayLogDialog({
         ),
     });
 
-    // Every Conversation replay has the three named sections (#139); a run that
-    // stored no judged field explains that here rather than dropping the section.
+    // Every Conversation replay has the three named sections (#139). The Scoring
+    // section is the Session report's Scoring tab presentation (#192): the Score
+    // plate from the stored roll-up, then the report-style collapsed field rows
+    // for the Deliverable and Conversation dimensions — with no Feedback block and
+    // no peer comparison, because those are report-only aids.
     sections.push({
       id: "scoring",
       label: "Scoring",
-      content:
-        withReplay && (withReplay.fields.length > 0 || withReplay.promptFields.length > 0) ? (
-          <div className="space-y-6">
-            <FieldEvidenceGroups
-              outputFields={withReplay.fields}
-              promptFields={withReplay.promptFields}
-              conversation
-            />
-          </div>
-        ) : (
-          <p className="text-[12.5px] leading-relaxed text-muted">
-            No judged field evidence was stored for this replay.
-          </p>
-        ),
+      content: (
+        <div className="space-y-6">
+          {scorePresentation ? (
+            <ReportScorePlate presentation={scorePresentation} />
+          ) : (
+            <p className="text-[12.5px] leading-relaxed text-muted">
+              No weighted score was stored with this certificate, so no score is shown — run Validation
+              again to record one
+            </p>
+          )}
+          {withReplay !== null && storedFieldEvidence ? (
+            <>
+              {withReplay.fields.length > 0 ? (
+                <ReportFieldBreakdown
+                  title={reportBreakdownTitle("conversation", "output")}
+                  dimensionName={reportDimensionName("conversation", "output")}
+                  subtitle={REPORT_BREAKDOWN_SUBTITLE}
+                  fields={withReplay.fields}
+                  dimensionScore={dimensionScore("output")}
+                  variant="replay"
+                />
+              ) : (
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  No judged Deliverable field evidence was stored for this replay
+                </p>
+              )}
+              {withReplay.promptFields.length > 0 ? (
+                <ReportFieldBreakdown
+                  title={reportBreakdownTitle("conversation", "prompt")}
+                  dimensionName={reportDimensionName("conversation", "prompt")}
+                  subtitle={REPORT_BREAKDOWN_SUBTITLE}
+                  fields={withReplay.promptFields}
+                  dimensionScore={dimensionScore("prompt")}
+                  variant="replay"
+                />
+              ) : (
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  No judged Conversation field evidence was stored for this replay
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-[12.5px] leading-relaxed text-muted">
+              No judged field evidence was stored for this replay — run Validation again to record it
+            </p>
+          )}
+        </div>
+      ),
     });
   } else {
     sections.push({
@@ -383,11 +444,7 @@ export function ReplayLogDialog({
               <section key={`${result.testCaseId}-fields`} aria-label={`Field evidence for ${result.label}`}>
                 <h3 className="replay-section-title">Field evidence · {result.label}</h3>
                 <div className="mt-4">
-                  <FieldEvidenceGroups
-                    outputFields={result.fields}
-                    promptFields={result.promptFields}
-                    conversation={false}
-                  />
+                  <FieldEvidenceGroups outputFields={result.fields} promptFields={result.promptFields} />
                 </div>
               </section>
             ))}
@@ -410,8 +467,8 @@ export function ReplayLogDialog({
             Replay log
           </h2>
           <p className="replay-sub">
-            {isConversation ? "Reference conversation" : "Reference answer"} replay · issued {issueDate} ·
-            assessor {validation.modelId ?? "model not recorded"}
+            {isConversation ? "Reference conversation" : "Reference answer"} replay · issued {issueDate} ·{" "}
+            {validation.modelId ?? "model not recorded"}
           </p>
         </div>
         <div className="flex items-center gap-3">
