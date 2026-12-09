@@ -260,7 +260,7 @@ several replicas requires moving the bucket behind a shared store (the same
 `checkRateLimit` seam) before the limit means anything globally.
 
 > **Rotate the exposed key.** The legacy `LLM_API_KEY` in the pre-migration working
-> tree is considered exposed ([HANDOFF.md](../HANDOFF.md)). The exposed value has
+> tree is considered exposed. The exposed value has
 > been removed from this working tree, and `npm run doctor` fails if the known
 > exposed key fingerprint is still configured. To rotate:
 >

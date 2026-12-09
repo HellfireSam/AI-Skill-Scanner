@@ -72,7 +72,6 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 - **Vocabulary:** [CONTEXT.md](CONTEXT.md)
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
 - **Visual design system:** [DESIGN.md](DESIGN.md)
-- **Engineering hand-off:** [HANDOFF.md](HANDOFF.md)
 - **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. ADRs 0008–0043 define the current design; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036 is the designed Conversation assessment instrument, ADR-0037 governs network egress for Tools, ADR-0038 covers the reasoning budget and the bounded empty-reply retry (**superseded by ADR-0043**, the one Session token limit, an internal provider completion allowance and no Turn cap), ADR-0039 adds the opt-in off-task screening category, and ADR-0043 retires the separately authored Turn, per-Turn and scoring token budgets.)
 - Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
 
