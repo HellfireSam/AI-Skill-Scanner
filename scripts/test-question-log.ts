@@ -148,12 +148,12 @@ function testUrlContract(): void {
 }
 
 /**
- * The Session register's display rules (#184), pure: an Outcome cell is either a
+ * The Session register's display rules (#184), pure: a Score cell is either a
  * score alone or a plain, unmarked status word, and a Preview Run carries its
  * stable finish-order number.
  */
 function testRegisterDisplay(): void {
-  console.log("Session register Outcome");
+  console.log("Session register Score");
   equal(
     registerOutcome({ resultScore: 28.6, attemptStatus: "scored", judgeStatus: null }),
     { kind: "score", score: 28.6 },

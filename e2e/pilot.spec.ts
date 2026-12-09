@@ -561,9 +561,15 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // #169 seeds five scored demo Attempts for the pilot Conversation through the
       // normal engine path from committed protocol-v3 verdicts. The register is
       // newest-first and the live employee Attempt does not exist yet, so the last
-      // Employee row whose Outcome is a score is deterministically a seeded one:
+      // Employee row showing a score is deterministically a seeded one:
       // the offline fixture stack never scores the live Attempt (no judge).
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/sessions`);
+      // #196: both register tables read Score and Submission Time, and neither
+      // keeps the retired Outcome or Finished header.
+      await expect(admin.getByRole("columnheader", { name: "Score", exact: true })).toHaveCount(2);
+      await expect(admin.getByRole("columnheader", { name: "Submission Time", exact: true })).toHaveCount(2);
+      await expect(admin.getByRole("columnheader", { name: "Outcome", exact: true })).toHaveCount(0);
+      await expect(admin.getByRole("columnheader", { name: "Finished", exact: true })).toHaveCount(0);
       const employeeAttempts = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
       const seededScoredRow = employeeAttempts.filter({ hasText: "100" }).last();
       await expect(seededScoredRow).toBeVisible();

@@ -2096,8 +2096,9 @@
 
   /* registers and the question log (#184) -------------------------------- */
   /* Both Session register tables share one fixed 28 / 24 / 26 / 22 column grid
-     with centred headers and cells from the desktop breakpoint up; below it the
-     shared `.table-stack` pattern turns each row into labelled lines. */
+     and inherit the data tables' left-aligned headers, cells and Report action;
+     below the desktop breakpoint the shared `.table-stack` pattern turns each
+     row into labelled lines, which read left-aligned too. */
   @media (min-width: 1024px) {
     table.data.register-table {
       table-layout: fixed;
@@ -2113,10 +2114,6 @@
     }
     table.data.register-table col:nth-child(4) {
       width: 22%;
-    }
-    table.data.register-table th,
-    table.data.register-table td {
-      text-align: center;
     }
   }
   /* The first register table sits directly under the page's orange rule, so its

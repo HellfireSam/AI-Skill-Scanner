@@ -458,13 +458,13 @@ their configuration names, **Prompt injection** and **Relevance check**.
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
 - **Session register**: the per-Question list of terminal Sessions — **Employee Attempts** and **Preview
   Sessions** in two flush tables under one 2px rule each, sharing one fixed
-  Employee/Outcome/Finished/Report column grid with centred headers and cells, the preview table reading
-  **Preview run · Outcome · Finished · Report** with stable finish-order **Preview 1 / Preview 2**
-  values. Score-only Outcome rows for scored Attempts, a plain unmarked status word for a no-score row,
-  no Conversation stamp and no duplicate rule above the first table. The header is the Question title
-  with its type, readiness and attempt/preview counts; no statuses link or route is offered. Abandoned
-  work is excluded and no internal Session or Attempt number is printed. Every row links to the shared
-  Session report. The Evaluation result view's **Rubric evidence** grouping uses the same
+  Employee/Score/Submission Time/Report column grid with left-aligned headers and cells, the preview
+  table reading **Preview run · Score · Submission Time · Report** with stable finish-order **Preview 1
+  / Preview 2** values. Score-only rows for scored Attempts, a plain unmarked status word for a no-score
+  row, no Conversation stamp and no duplicate rule above the first table. The header is the Question
+  title with its type, readiness and attempt/preview counts; no statuses link or route is offered.
+  Abandoned work is excluded and no internal Session or Attempt number is printed. Every row links to
+  the shared Session report. The Evaluation result view's **Rubric evidence** grouping uses the same
   one-title-per-rule rule.
 
 ## 8. Session report
