@@ -57,10 +57,8 @@ interface Props {
   approvedModels: string[];
   /** Recorded Attempt count, so the archive / delete dialog can warn. */
   attempts: number;
-  /** Every field of the constant Conversation catalogue, for the Scoring default library. */
-  defaultConversationLibraryFields: EditableField[];
-  /** The constant catalogue's provenance label, shown in the default library. */
-  conversationInstrumentVersion: string;
+  /** The one global 4D rubric-field library, for the Scoring default library (#190). */
+  libraryFields: EditableField[];
   /** The Validation rail, rendered in the aside beside the workbench. */
   children?: ReactNode;
 }
@@ -75,8 +73,7 @@ export function ConfigEditor({
   functions,
   approvedModels,
   attempts,
-  defaultConversationLibraryFields,
-  conversationInstrumentVersion,
+  libraryFields,
   children,
 }: Props) {
   const question = workbench.question;
@@ -193,11 +190,7 @@ export function ConfigEditor({
             >
               {activeTab === "question" ? <QuestionTab draft={draft} functions={functions} /> : null}
               {activeTab === "assessment" ? (
-                <ScoringTabPanel
-                  draft={draft}
-                  defaultConversationLibraryFields={defaultConversationLibraryFields}
-                  conversationInstrumentVersion={conversationInstrumentVersion}
-                />
+                <ScoringTabPanel draft={draft} libraryFields={libraryFields} />
               ) : null}
               {activeTab === "agent" ? <AgentTab draft={draft} approvedModels={approvedModels} /> : null}
               {activeTab === "validation" ? <ReferenceTab draft={draft} /> : null}

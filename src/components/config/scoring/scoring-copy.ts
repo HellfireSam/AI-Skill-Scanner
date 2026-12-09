@@ -41,9 +41,7 @@ export const SCORING_COPY = {
   library: {
     title: "Default rubric fields",
     subtitle:
-      "Fields extracted from Anthropic's 4D Framework research. Click + to add a field to this question as a custom field",
-    openEndedSubtitle:
-      "The built-in default prompt elements. Click + to add a field to this question as a custom field",
+      "Anthropic's 4D AI Fluency behavioural indicators, adapted for this rubric. Click + to add a field to this question as a custom field",
     done: "Done",
   },
   tokenEfficiency: {

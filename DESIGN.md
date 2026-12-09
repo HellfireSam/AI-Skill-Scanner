@@ -356,7 +356,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **rubric editor card** opens under the row as a bordered white card with a 2px top rule and the
   fields Title, Assessment criteria, Scoring rule (Yes / No, Count at least, Count at most), Target
   Value (count rules only; hidden for Yes / No) and Weight. There is no Dimension control (the group
-  defines it) and no source-reference authoring; stored plain-word provenance is displayed only.
+  defines it) and no source-reference authoring; stored plain-word provenance is displayed only. The
+  **Browse defaults** dialog is one global library of the framework-derived fields, read as
+  **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
+  fields and self-designed composites are not offered there.
 - **No read-it-inline action** (Materials): the former `View text` / `Preview text` toggle is retired.
   Materials are always downloadable (the original file is the download for a file item), so download is
   not a stored choice and there is nothing to expand inline; an item carries only its two channel
@@ -424,18 +427,20 @@ their configuration names, **Prompt injection** and **Relevance check**.
   rubric section then holds the group switcher — **Deliverable {count}** / **Conversation {count}** /
   **Token Efficiency** on a Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended
   Prompt, the first group default — the rubric table and editor of §6, and one **Add field** action in
-  the section head beside **Browse defaults**. **Browse defaults** lists the constant documented
-  catalogue — the same **21 extracted Anthropic 4D fields (5 Deliverable, 16 Conversation)** for every
-  Conversation Question — grouped by dimension with descriptions and plain-word source references; each
-  **+** creates an independent custom field (no added state, no duplicate guard) and one **Done** closes
-  the dialog. The **Token Efficiency** group has no rubric fields: it authors the **Goal token usage**,
-  shows the read-only **Session token limit** ("set on the Agent tab") and states the rule that the goal
-  must not exceed it. The **Agent** tab holds Agent configuration and one always-visible **Limits**
-  section: the **Session token limit** (the hard cap, no Turn cap) with its one-line explanation, then
-  Output characters, Turn input characters, Submission characters, Max file bytes and Files per
-  Submission. The Goal token usage is **not** authored here any more; **Reset to defaults** restores the
-  numbers this section authors and leaves a recorded goal untouched rather than dropping or inventing
-  one (#183). Advanced sampling is retired from the console: Top-p and Reasoning effort stay stored
+  the section head beside **Browse defaults**. **Browse defaults** is one global library of the
+  **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
+  read as **Delegation** 3 / **Description** 6 / **Discernment** 4 / **Diligence** 2 tabs with
+  descriptions and plain-word source references; each **+** creates an independent custom field (no
+  added state, no duplicate guard) and one **Done** closes the dialog. Case-specific Deliverable fields
+  and the self-designed composite are not offered. The **Token Efficiency** group has no rubric fields:
+  it authors the **Goal token usage**, shows the read-only **Session token limit** ("set on the Agent
+  tab") and states the rule that the goal must not exceed it. The **Agent** tab holds Agent
+  configuration and one always-visible **Limits** section: the **Session token limit** (the hard cap, no
+  Turn cap) with its one-line explanation, then Output characters, Turn input characters, Submission
+  characters, Max file bytes and Files per Submission. The Goal token usage is **not** authored here any
+  more; **Reset to defaults** restores the numbers this section authors and leaves a recorded goal
+  untouched rather than dropping or inventing one (#183). Advanced sampling is retired from the
+  console: Top-p and Reasoning effort stay stored
   engine values. The one system-prompt preview is **Preview the final system prompt**, showing the
   rendered prompt with no explanatory line and no identifier blocks; the identifier chips insert at the
   caret and, on hover or keyboard focus, open a scrollable preview of exactly the content the identifier

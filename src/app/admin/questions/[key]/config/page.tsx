@@ -4,7 +4,7 @@ import { countAttempts, listFunctions } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
-import { conversationInstrumentCatalogue } from "@/lib/conversation-instrument";
+import { fourDLibraryFields } from "@/lib/conversation-instrument";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, TypeMark } from "@/components/ui";
@@ -38,13 +38,11 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
-  // The Scoring default library offers the constant documented catalogue's full
-  // field set (the template fields plus the opt-in ones), not only the
-  // type-change seed and never a per-Question seed revision (#165). Only
-  // Conversation Questions use it; a non-Conversation Question must not depend on
-  // a developer-material catalogue being readable.
-  const conversationCatalogue =
-    question.type === "conversation" ? conversationInstrumentCatalogue() : null;
+  // The Scoring default library is one global list of fields adapted from
+  // Anthropic's 4D AI Fluency Framework behavioural indicators (#190): every
+  // rubric-authoring Question Type offers the same list, and no per-Question
+  // authored revision or case-specific field enters it (#165).
+  const libraryFields = fourDLibraryFields();
 
   return (
     <div>
@@ -82,7 +80,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         approvedModels={approvedAgentModels()}
         attempts={attempts}
-        defaultConversationLibraryFields={conversationCatalogue?.fields.map((field) => ({
+        libraryFields={libraryFields.map((field) => ({
           key: field.key,
           label: field.label,
           description: field.description,
@@ -91,8 +89,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           weight: field.weight,
           dimension: field.dimension,
           sourceRef: field.sourceRef ?? "",
-        })) ?? []}
-        conversationInstrumentVersion={conversationCatalogue?.instrumentVersion ?? ""}
+        }))}
       >
         <ValidatePanel
           questionKey={question.key}

@@ -733,7 +733,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   const catalogue = conversationInstrumentCatalogue();
   assert(
     catalogue.instrumentVersion === "conversation-default@0.1" && catalogue.fields.length === 21,
-    "the Browse-defaults library is the one constant documented catalogue for every Conversation Question (#165)",
+    "the constant catalogue still ships all 21 documented fields for authoring, though Browse defaults now offers the 15-field global 4D library (#165, #188)",
   );
   const libraryField = catalogue.fields.find(
     (field) => field.template === false && field.dimension === "prompt",

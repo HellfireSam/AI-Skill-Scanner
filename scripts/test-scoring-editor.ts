@@ -1,6 +1,6 @@
 /**
  * Unit tests for the Scoring-tab authoring logic: the Dimension weight
- * allocation ruler and the documented instrument library, the Agent-tab
+ * allocation ruler and the global 4D rubric-field library, the Agent-tab
  * identifier chip preview (#159), plus the pure navigation behind the shared
  * section switcher (#139) that the rubric groups are read with.
  *
@@ -25,6 +25,12 @@ import {
   sectionAnnouncement,
   sectionFromHash,
 } from "../src/lib/section-switcher";
+import {
+  FOUR_D_COMPETENCIES,
+  fourDCompetencyOf,
+  groupFourDLibraryFields,
+} from "../src/lib/rubric-library";
+import { fourDLibraryFields } from "../src/lib/conversation-instrument";
 import {
   TEMPLATE_VARIABLE_NOTHING_TO_INSERT,
   templateVariablePreview,
@@ -164,6 +170,53 @@ equal(groupLibraryFields([{ dimension: "prompt" as const }]), [{ dimension: "pro
 equal(groupLibraryFields([]), [], "an empty catalogue renders no groups");
 
 // ---------------------------------------------------------------------------
+console.log("grouping the global 4D library by competency (#188)");
+const competencyCatalogue = [
+  { key: "conv_final_check", sourceRef: "Anthropic's 4D Framework · Diligence #23" },
+  { key: "conv_verification", sourceRef: "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23" },
+  { key: "conv_goal_before_work", sourceRef: "Anthropic's 4D Framework · Delegation #9" },
+  { key: "conv_split_work", sourceRef: "Anthropic's 4D Framework · Delegation #15" },
+  { key: "conv_consult_approach", sourceRef: "Anthropic's 4D Framework · Delegation #10" },
+  { key: "conv_sensitive_data", sourceRef: "Anthropic's 4D Framework · Diligence #21" },
+  { key: "conv_audience", sourceRef: "Anthropic's 4D Framework · Description #1" },
+  { key: "conv_format", sourceRef: "Anthropic's 4D Framework · Description #2" },
+  { key: "del_required_facts", sourceRef: "This case's brief" },
+];
+const competencyGroups = groupFourDLibraryFields(competencyCatalogue);
+equal(
+  FOUR_D_COMPETENCIES,
+  ["Delegation", "Description", "Discernment", "Diligence"],
+  "the framework's competency order leads Delegation, Description, Discernment, Diligence",
+);
+equal(
+  competencyGroups.map((group) => group.competency),
+  ["Delegation", "Description", "Discernment", "Diligence"],
+  "the tabs follow the framework order whatever the input order",
+);
+equal(
+  competencyGroups[0].fields.map((field) => field.key),
+  ["conv_goal_before_work", "conv_consult_approach", "conv_split_work"],
+  "within a competency the 4D indicator number drives the order (#9 before #10 before #15)",
+);
+equal(
+  competencyGroups[2].fields.map((field) => field.key),
+  ["conv_verification"],
+  "a composite provenance names its first competency, so it is never counted twice",
+);
+equal(
+  groupFourDLibraryFields([{ key: "del_required_facts", sourceRef: "This case's brief" }]),
+  [],
+  "a case-brief field names no competency and is dropped",
+);
+equal(groupFourDLibraryFields([]), [], "an empty library renders no tabs");
+equal(
+  fourDCompetencyOf("Anthropic's 4D Framework · Diligence #21"),
+  "Diligence",
+  "the competency is read from the plain-word provenance",
+);
+equal(fourDCompetencyOf("This case's brief"), null, "case-specific provenance names no 4D competency");
+
+// ---------------------------------------------------------------------------
 console.log("the constant Conversation catalogue is the 21-field library (#182)");
 type CatalogueRow = {
   label: string;
@@ -184,6 +237,64 @@ assert(
 assert(
   catalogueFields.every((field) => (field.sourceRef ?? "").trim() !== ""),
   "every default carries a plain-word source reference",
+);
+
+console.log("the Browse-defaults library is the global 15-field 4D set (#188)");
+// The library is one list for every rubric-authoring Question Type: the pure-4D
+// process fields, read through the same loader the workbench page calls.
+const libraryFields = fourDLibraryFields();
+const libraryRows = libraryFields.map((field) => ({
+  key: field.key,
+  dimension: field.dimension,
+  sourceRef: field.sourceRef ?? "",
+}));
+equal(libraryRows.length, 15, "the global library totals the 15 framework-derived process fields");
+const libraryGroups = groupFourDLibraryFields(libraryRows);
+equal(
+  libraryGroups.map((group) => group.competency),
+  ["Delegation", "Description", "Discernment", "Diligence"],
+  "Browse defaults reads the fields as the four 4D competency tabs",
+);
+equal(
+  libraryGroups.map((group) => group.fields.length),
+  [3, 6, 4, 2],
+  "the tabs count Delegation 3, Description 6, Discernment 4, Diligence 2",
+);
+assert(
+  libraryRows.every((field) => field.sourceRef.startsWith("Anthropic's 4D Framework")),
+  "every library field carries pure 4D provenance",
+);
+assert(
+  libraryRows.every((field) => field.dimension === "prompt"),
+  "no Deliverable (output-dimension) field enters the library",
+);
+assert(
+  !libraryRows.some((field) => field.key === "conv_corrects_error"),
+  "the self-designed conv_corrects_error composite stays out",
+);
+assert(
+  !libraryRows.some((field) => field.key.startsWith("del_")),
+  "no case-specific Deliverable field enters the library",
+);
+equal(
+  libraryGroups[0].fields.map((field) => field.key),
+  ["conv_goal_before_work", "conv_consult_approach", "conv_split_work"],
+  "Delegation lists its fields by indicator #9, #10, #15",
+);
+equal(
+  libraryGroups[1].fields.map((field) => field.key),
+  ["conv_audience", "conv_format", "conv_sequence", "conv_iterates", "conv_example", "conv_interaction_mode"],
+  "Description lists its fields by indicator, not by the catalogue's sort order",
+);
+equal(
+  libraryGroups[2].fields.map((field) => field.key),
+  ["conv_verification", "conv_questions_reasoning", "conv_missing_context", "conv_progress_check"],
+  "Discernment lists its fields by indicator #16, #17, #18, #19",
+);
+equal(
+  libraryGroups[3].fields.map((field) => field.key),
+  ["conv_sensitive_data", "conv_final_check"],
+  "Diligence lists its fields by indicator #21, #23",
 );
 
 console.log("every + adds an independent custom field (#182)");
@@ -748,9 +859,9 @@ equal(
 );
 equal(SCORING_COPY.rubric.addField, "Add field", "the section head offers Add field");
 equal(
-  SCORING_COPY.rubric.browseDefaults(21),
-  "Browse defaults (21)",
-  "Browse defaults shows the catalogue total, not the not-yet-added subset",
+  SCORING_COPY.rubric.browseDefaults(15),
+  "Browse defaults (15)",
+  "Browse defaults shows the global 4D library's 15-field total on every Question Type (#188)",
 );
 equal(
   [...SCORING_COPY.rubric.columns],
@@ -776,6 +887,12 @@ equal(
   "the Weight input carries the proportion hint",
 );
 equal(SCORING_COPY.library.title, "Default rubric fields", "the library dialog is titled Default rubric fields");
+equal(
+  SCORING_COPY.library.subtitle,
+  "Anthropic's 4D AI Fluency behavioural indicators, adapted for this rubric. Click + to add a field to this question as a custom field",
+  "one global subtitle introduces the 4D library on every Question Type (#188)",
+);
+assert(!("openEndedSubtitle" in SCORING_COPY.library), "the retired per-type Open-Ended subtitle is gone");
 equal(SCORING_COPY.library.done, "Done", "the library has one Done action");
 equal(
   SCORING_COPY.tokenEfficiency.note,

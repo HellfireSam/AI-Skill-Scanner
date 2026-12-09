@@ -12,8 +12,7 @@
 
 import { useMemo } from "react";
 import { applicableDimensions } from "@/lib/scoring";
-import { type QuestionType } from "@/lib/types";
-import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
+import { defaultWeights } from "@/lib/question-config";
 import { sourceRefText } from "@/lib/rubric-display";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
 import type { EditableField } from "@/components/config/scoring/types";
@@ -21,38 +20,18 @@ import type { ConfigurationDraft } from "@/components/config/useConfigurationDra
 
 interface Props {
   draft: ConfigurationDraft;
-  /** Every field of the constant Conversation catalogue, for the Scoring default library. */
-  defaultConversationLibraryFields: EditableField[];
-  /** The constant catalogue's provenance label, shown in the default library. */
-  conversationInstrumentVersion: string;
+  /** The one global 4D rubric-field library every Question Type offers (#190). */
+  libraryFields: EditableField[];
 }
 
-/**
- * The library a Question Type offers. Conversation Questions use the constant
- * documented 21-field catalogue; Open-Ended Prompts use the built-in prompt
- * elements; Multiple Choice has no rubric.
- */
-function instrumentLibraryFor(
-  type: QuestionType,
-  defaultConversationLibraryFields: EditableField[],
-): EditableField[] {
-  if (type === "conversation") {
-    // The library is the constant documented catalogue (#165); its provenance is
-    // recommended for storage in plain words (#166).
-    return defaultConversationLibraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) }));
-  }
-  if (type === "open_ended") {
-    return defaultPromptFields().map((field) => ({ ...field, sourceRef: "" }));
-  }
-  return [];
-}
-
-export function ScoringTabPanel({ draft, defaultConversationLibraryFields }: Props) {
+export function ScoringTabPanel({ draft, libraryFields }: Props) {
   const type = draft.question.type;
   const applicable = applicableDimensions(type);
+  // One library for every rubric-authoring Question Type: the framework-derived
+  // process fields, their provenance stored in plain words (#166, #190).
   const instrumentLibraryFields = useMemo<EditableField[]>(
-    () => instrumentLibraryFor(type, defaultConversationLibraryFields),
-    [type, defaultConversationLibraryFields],
+    () => libraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) })),
+    [libraryFields],
   );
   return (
     <ScoringTab

@@ -98,3 +98,19 @@ export function conversationInstrumentCatalogue(): ConversationInstrumentCatalog
     fields: [...catalogue.fields].sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
+
+/**
+ * The Scoring tab's one global library (#190): the fields adapted from Anthropic's
+ * 4D AI Fluency Framework behavioural indicators for this platform.
+ *
+ * It is deliberately not the whole catalogue: the case-specific Deliverable fields
+ * ("This case's brief") and the self-designed composite (`conv_corrects_error`)
+ * stay out, so the library offers framework-derived process fields only, in the
+ * same list for every Question Type. The field shape and plain-word provenance
+ * travel with the copy unchanged.
+ */
+export function fourDLibraryFields(): ConversationRubricCatalogueField[] {
+  return conversationInstrumentCatalogue().fields.filter(
+    (field) => field.dimension === "prompt" && (field.sourceRef ?? "").startsWith("Anthropic's 4D Framework"),
+  );
+}
