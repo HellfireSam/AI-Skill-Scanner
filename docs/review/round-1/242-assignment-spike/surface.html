@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>#242 — Assignment, assessment and report-granularity spike</title>
+<link rel="stylesheet" href="../assets/app.css" />
+<link rel="stylesheet" href="../assets/review.css" />
+</head>
+<body class="review">
+<div class="review-bar">
+  <span class="review-ticket">#242</span>
+  <span class="review-title">Assignment, assessment and report granularity</span>
+  <span class="review-kind">Alignment wireframes · design spike</span>
+  <span class="review-hint">Assignments · builder · audience pickers · shared policy · granularity</span>
+</div>
+
+<div class="review-stage"><div id="root"></div></div>
+
+<script>
+const QUESTIONS = [
+  { title: "JSON incident extraction prompt", type: "Multiple choice · single-select", fn: "IT", ready: true },
+  { title: "Vendor invoice discrepancy audit", type: "Single prompt", fn: "Business", ready: true },
+  { title: "Prioritisation of engineering fixes supported by evidence", type: "Conversation", fn: "Business", ready: false, reason: "Needs revalidation — the configured material changed" },
+  { title: "Lease classification prompt", type: "Single prompt", fn: "Business", ready: true },
+  { title: "Forecast handover audit", type: "Single prompt", fn: "Business", ready: false, reason: "No Validation certificate for the current configuration" },
+];
+
+const ASSIGNMENTS = [
+  { name: "Prompt foundations", audience: "Business and IT", reach: "66 employees", questions: "3", started: "52 of 66", status: "Published", tone: "ready" },
+  { name: "Vendor spend audit", audience: "Business", reach: "46 employees", questions: "2", started: "31 of 46", status: "Published", tone: "ready" },
+  { name: "Incident response essentials", audience: "IT", reach: "20 employees", questions: "1", started: "14 of 20", status: "Published", tone: "ready" },
+  { name: "Q3 customer insight", audience: "Business", reach: "46 employees", questions: "2", started: "—", status: "Draft", tone: "pending" },
+];
+
+const stamp = (tone, word) => `<span class="status status-${tone === "ready" ? "ready" : tone === "pending" ? "pending" : "idle"}">${word}</span>`;
+
+function assignmentRows() {
+  return ASSIGNMENTS.map((a) => `
+    <div class="assign-row">
+      <div class="min-w-0">
+        <span class="assign-title">${a.name}</span>
+        <span class="assign-sub">${a.audience}</span>
+      </div>
+      <span class="assign-cell">${a.reach}</span>
+      <span class="assign-cell">${a.questions}</span>
+      <span class="assign-cell">${a.started}</span>
+      <span class="assign-cell">${stamp(a.tone, a.status)}</span>
+      <span class="assign-actions"><a href="#">${a.status === "Draft" ? "Continue" : "Open"}</a>${a.status === "Draft" ? "" : '<a href="#">Reports</a>'}</span>
+    </div>`).join("");
+}
+
+function listView() {
+  return `
+  <div class="capture-root app">
+    <div data-app-header data-active="assignments" data-nav="assignments"></div>
+    <main class="r-page">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">Assignments</h1>
+          <p class="page-lede">Assessments assigned to employees and Functions</p>
+        </div>
+        <div class="page-actions"><button class="btn btn-primary" type="button">New assignment</button></div>
+      </div>
+      <hr class="rule-orange" />
+      <div class="filter-row">
+        <div class="filter-links" role="navigation" aria-label="Assignment status">
+          <a class="filter-link filter-link-active" href="#">All</a>
+          <a class="filter-link" href="#">Published</a>
+          <a class="filter-link" href="#">Draft</a>
+          <a class="filter-link" href="#">Closed</a>
+        </div>
+        <div class="filter-function">
+          <span class="filter-label">Function</span>
+          <a class="filter-link filter-link-active" href="#">All functions</a>
+          <a class="filter-link" href="#">Business</a>
+          <a class="filter-link" href="#">IT</a>
+        </div>
+      </div>
+      <div class="assign-list" style="margin-top:6px">
+        <div class="assign-row assign-row--head">
+          <span class="assign-cell">Assignment</span>
+          <span class="assign-cell">Reaches</span>
+          <span class="assign-cell">Questions</span>
+          <span class="assign-cell">Started</span>
+          <span class="assign-cell">Status</span>
+          <span class="assign-cell"></span>
+        </div>
+        ${assignmentRows()}
+      </div>
+    </main>
+  </div>`;
+}
+
+function rails() {
+  return `
+    <aside class="builder-rail">
+      <div class="rail-section" style="padding-top:14px">
+        <h2 class="rail-title">Publish</h2>
+        <div class="rail-publish">
+          <button class="btn btn-primary" type="button" disabled>Publish</button>
+          <button class="btn btn-secondary" type="button">Save draft</button>
+        </div>
+        <p class="rail-warning">Resolve 1 not-ready Question before publishing</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-row"><span>Reaches</span><b>43 employees</b></div>
+        <div class="reach-bar" aria-hidden="true"><span style="width:95%"></span><span style="width:5%"></span></div>
+        <div class="reach-legend">
+          <span><i class="reach-key"></i>Business <b>41</b></span>
+          <span><i class="reach-key reach-key--2"></i>IT <b>2</b></span>
+        </div>
+        <p class="rail-note">Business is a Function; two IT employees are added by name</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-row"><span>Questions</span><b>3</b></div>
+        <div class="rail-row"><span>Ready</span><b>2</b></div>
+        <div class="rail-row"><span>Not ready</span><b>1</b></div>
+      </div>
+      <div class="rail-section">
+        <div class="rail-row"><span>Attempts per employee</span><b>2</b></div>
+        <div class="rail-row"><span>Final score</span><b>Highest score</b></div>
+      </div>
+    </aside>`;
+}
+
+function assessmentSection() {
+  return `
+    <section class="plate">
+      <div class="plate-head plate-head-stacked">
+        <div class="plate-head-main">
+          <h2 class="section-title">Assessment</h2>
+          <p class="section-sub">The Questions this assignment publishes, in order</p>
+        </div>
+      </div>
+      <div class="plate-body">
+        <div class="field">
+          <label class="label" for="assessment-name">Name</label>
+          <input class="input" id="assessment-name" value="Q2 prompting foundations" readonly />
+        </div>
+      </div>
+    </section>`;
+}
+
+function questionsSection() {
+  return `
+    <section class="plate">
+      <div class="plate-head plate-head-stacked">
+        <div class="plate-head-main">
+          <h2 class="section-title">Questions</h2>
+          <p class="section-sub">The employee answers these in order. Only Ready Questions can be published</p>
+        </div>
+        <div class="plate-actions"><button class="btn btn-secondary btn-sm" type="button">Add question</button></div>
+      </div>
+      <div class="plate-body">
+        <div class="stack-list">
+          ${[
+            { n: "1", t: "JSON incident extraction prompt", s: "Multiple choice · single-select · IT", ok: true },
+            { n: "2", t: "Vendor invoice discrepancy audit", s: "Single prompt · Business", ok: true },
+            { n: "3", t: "Prioritisation of engineering fixes supported by evidence", s: "Conversation · Business", ok: false, reason: "Needs revalidation — the configured material changed" },
+          ].map((q) => `
+          <div class="stack-row ${q.ok ? "" : "stack-row--blocked"}">
+            <span class="stack-num">${q.n}</span>
+            <div class="stack-main">
+              <span class="stack-title">${q.t}</span>
+              <span class="stack-sub">${q.s}${q.ok ? "" : ` · ${stamp("pending", "Not ready")}`}</span>
+              ${q.ok ? "" : `<span class="stack-sub" style="color:var(--pending)">${q.reason}</span>`}
+            </div>
+            <span class="stack-actions">
+              <button class="icon-btn" type="button" aria-label="Move up"><span data-icon="chevronDown" data-icon-class="ri--sm" style="transform:rotate(180deg)"></span></button>
+              <button class="icon-btn" type="button" aria-label="Move down"><span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+              <button class="remove-icon" type="button" aria-label="Remove"><span data-icon="close" data-icon-class="ri--sm"></span></button>
+            </span>
+          </div>`).join("")}
+        </div>
+      </div>
+    </section>`;
+}
+
+function audienceSection() {
+  return `
+    <section class="plate">
+      <div class="plate-head plate-head-stacked">
+        <div class="plate-head-main">
+          <h2 class="section-title">Audience</h2>
+          <p class="section-sub">Who takes this assignment; Functions include their employees at publish</p>
+        </div>
+        <div class="plate-actions"><button class="btn btn-secondary btn-sm" type="button">Add audience</button></div>
+      </div>
+      <div class="plate-body">
+        <div class="selected-targets">
+          <span class="target-chip">Business <span data-icon="close" data-icon-class="ri--sm"></span></span>
+          <span class="target-chip">Keiko Duarte <span data-icon="close" data-icon-class="ri--sm"></span></span>
+          <span class="target-chip">Liam Haddad <span data-icon="close" data-icon-class="ri--sm"></span></span>
+        </div>
+      </div>
+    </section>`;
+}
+
+function policySection() {
+  return `
+    <section class="plate">
+      <div class="plate-head plate-head-stacked">
+        <div class="plate-head-main">
+          <h2 class="section-title">Attempt policy</h2>
+          <p class="section-sub">One policy applies to every Question in this assessment</p>
+        </div>
+      </div>
+      <div class="plate-body">
+        <div class="field-inline-two" style="max-width:720px">
+          <div class="field">
+            <label class="label" for="builder-max-attempts">Maximum attempts</label>
+            <input class="input" id="builder-max-attempts" value="2" readonly />
+            <label class="flex items-center gap-3 mt-2" style="font-size:var(--text-helper);color:var(--muted);cursor:pointer"><input type="checkbox" class="checkbox" /> Unlimited attempts</label>
+          </div>
+          <div class="field">
+            <label class="label" for="builder-aggregation">Final score resolves to</label>
+            <select class="select" id="builder-aggregation"><option>Highest score</option><option>First attempt</option><option>Latest attempt</option><option>Average score</option></select>
+          </div>
+        </div>
+      </div>
+    </section>`;
+}
+
+function levelGroup(area, column) {
+  const columnLabel = column === "assessment" ? "Assessment report" : "Question reports";
+  return `<div class="level-group"><span class="level-column-label">${columnLabel}</span>${area.levels.map((level) => `
+    <span class="level-option" data-selected="${level === area[column]}">
+      <span class="radio" aria-hidden="true"></span>
+      <span><span class="level-name">${level}</span>${area.hints && area.hints[level] ? `<span class="level-note">${area.hints[level]}</span>` : ""}</span>
+    </span>`).join("")}</div>`;
+}
+
+const GRANULARITY = [
+  {
+    name: "Score",
+    note: "The measured result",
+    levels: ["Overall score", "Scores by dimension", "Scores by rubric field"],
+    assessment: "Overall score",
+    question: "Scores by dimension",
+  },
+  {
+    name: "Assessor",
+    note: "Why the score is what it is",
+    levels: ["Rationale", "Scoring criteria", "Assessor instructions"],
+    assessment: "Rationale",
+    question: "Rationale",
+  },
+  {
+    name: "Tips",
+    note: "What to do differently",
+    levels: ["No tips", "Overall tip", "Tips per dimension", "Tips per field"],
+    assessment: "Overall tip",
+    question: "Tips per field",
+  },
+  {
+    name: "Courses",
+    note: "Where to learn it",
+    levels: ["No courses", "Course per rubric field", "One overall course"],
+    assessment: "No courses",
+    question: "No courses",
+  },
+  {
+    name: "Peer performance",
+    note: "How the cohort compares",
+    levels: ["No comparison", "Overall", "Per dimension", "Per field"],
+    assessment: "Overall",
+    question: "Overall",
+  },
+];
+
+function granularityMatrix(showNote = true) {
+  return `
+    <div class="granularity-layout">
+      <div class="granularity">
+        <div class="granularity-head">
+          <span>Report area</span>
+          <span>Assessment report</span>
+          <span>Question reports</span>
+        </div>
+        ${GRANULARITY.map((area) => `
+          <div class="granularity-row">
+            <div class="granularity-name">${area.name}<small>${area.note}</small></div>
+            ${levelGroup(area, "assessment")}
+            ${levelGroup(area, "question")}
+          </div>`).join("")}
+      </div>
+      <aside class="granularity-preview">
+        <div class="preview-label">Employee view · assessment report</div>
+        <div class="mini-report">
+          <div class="mini-report-title">Prompt foundations</div>
+          <div class="mini-report-sub">Finished 9 Dec 2026 · 3 Questions</div>
+          <div class="mini-row">
+            <div class="mini-eyebrow">Score</div>
+            <div class="mini-score"><b>78</b><span style="font-size:11px;color:var(--faint)">/ 100</span></div>
+          </div>
+          <div class="mini-row">
+            <div class="mini-eyebrow">Peer average</div>
+            <div class="mini-value">72 · +6 points above</div>
+          </div>
+          <div class="mini-row">
+            <div class="mini-eyebrow">Prompting tip</div>
+            <div style="font-size:11.5px;line-height:1.5;color:var(--text)">Start every prompt with the outcome you need, then the constraints.</div>
+          </div>
+          <div class="mini-row">
+            <div class="mini-eyebrow">Assessor's rationale</div>
+            <div style="font-size:11.5px;line-height:1.5;color:var(--text)">The deliverable met four of the five required elements; the account message was missing.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+    ${showNote ? '<p class="granularity-note">The admin view always shows every level; this setting changes only what the employee sees</p>' : ""}`;
+}
+
+function granularitySection() {
+  return `
+    <section class="plate">
+      <div class="plate-head plate-head-stacked">
+        <div class="plate-head-main">
+          <h2 class="section-title">Report granularity</h2>
+          <p class="section-sub">What the employee sees in their reports</p>
+        </div>
+      </div>
+      <div class="plate-body">${granularityMatrix()}</div>
+    </section>`;
+}
+
+function builderView(compact) {
+  return `
+  <div class="capture-root app frame-relative">
+    <div data-app-header data-active="assignments" data-nav="assignments"></div>
+    <main class="r-page">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#">Assignments</a><span>/</span><span>New assignment</span></nav>
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">New assignment</h1>
+          <div class="page-meta">${stamp("pending", "Draft")}<span class="support-line">Not visible to employees</span></div>
+        </div>
+      </div>
+      <hr class="rule-orange" />
+      <div class="builder" style="margin-top:24px">
+        <div class="builder-main">
+          <div class="config-body">
+            ${assessmentSection()}
+            ${compact === "audience" ? audienceSection() : questionsSection()}
+            ${compact === "audience" ? "" : audienceSection()}
+            ${compact ? "" : policySection()}
+            ${compact ? "" : granularitySection()}
+          </div>
+        </div>
+        ${rails()}
+      </div>
+      ${compact === "questions" ? questionPickerOverlay() : ""}
+      ${compact === "audience" ? audiencePickerOverlay("functions") : ""}
+      ${compact === "employees" ? audiencePickerOverlay("employees") : ""}
+    </main>
+  </div>`;
+}
+
+function questionPickerOverlay() {
+  return `
+  <div class="mock-backdrop">
+    <div class="dialog-panel" style="max-height:none">
+      <div class="mock-dialog-head">
+        <div><h2 class="mock-dialog-title">Add Questions</h2><p class="mock-dialog-sub">Only Ready Questions can be added; the rest show why</p></div>
+        <button class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div class="mock-dialog-body picker-dialog-inner">
+        <div class="picker-search-row">
+          <input class="input" placeholder="Search Questions" aria-label="Search Questions" />
+          <select class="select" aria-label="Function" style="height:38px"><option>All functions</option><option>Business</option><option>IT</option></select>
+        </div>
+        <div class="picker-list">
+          ${QUESTIONS.map((q) => `
+            <div class="picker-list-item">
+              <div style="min-width:0">
+                <span class="stack-title">${q.title}</span>
+                <span class="stack-sub">${q.type}${q.ready ? "" : ` · ${stamp("pending", "Not ready")}`}${q.ready ? "" : ` — ${q.reason}`}</span>
+              </div>
+              <span class="role">${q.fn}</span>
+              ${q.ready ? '<button class="btn btn-secondary btn-sm" type="button">Add</button>' : '<button class="btn btn-secondary btn-sm" type="button" disabled>Add</button>'}
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="mock-dialog-foot"><button class="btn btn-secondary" type="button">Close</button></div>
+    </div>
+  </div>`;
+}
+
+function audiencePickerOverlay(tab) {
+  const functions = [
+    { name: "Business", count: 46, checked: true },
+    { name: "IT", count: 20, checked: false },
+  ];
+  const employees = [
+    { name: "Amara Okafor", fn: "Business", checked: false },
+    { name: "Ben Rossi", fn: "Business", checked: false },
+    { name: "Chloe Nowak", fn: "Business", checked: false },
+    { name: "Keiko Duarte", fn: "IT", checked: true },
+    { name: "Liam Haddad", fn: "IT", checked: true },
+    { name: "Maya Kim", fn: "Business", checked: false },
+  ];
+  return `
+  <div class="mock-backdrop">
+    <div class="dialog-panel" style="max-height:none">
+      <div class="mock-dialog-head">
+        <div><h2 class="mock-dialog-title">Add audience</h2><p class="mock-dialog-sub">Functions include everyone at publish; named employees are added on top</p></div>
+        <button class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div class="mock-dialog-body picker-dialog-inner">
+        <div class="mode-strip" role="tablist" aria-label="Audience type" style="margin:0 0 4px">
+          <button class="mode-tab" type="button" role="tab" aria-selected="${tab === "functions"}">Functions</button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="${tab === "employees"}">Employees</button>
+        </div>
+        <div class="picker-search-row">
+          <input class="input" placeholder="${tab === "functions" ? "Search Functions" : "Search employees"}" aria-label="Search" />
+        </div>
+        <div class="picker-list">
+          ${tab === "functions"
+            ? functions.map((f) => `
+              <div class="picker-list-item">
+                <input type="checkbox" class="checkbox" ${f.checked ? "checked" : ""} aria-label="${f.name}" />
+                <span class="stack-title">${f.name}</span>
+                <span class="role">${f.count} employees</span>
+              </div>`).join("")
+            : employees.map((e) => `
+              <div class="picker-list-item">
+                <input type="checkbox" class="checkbox" ${e.checked ? "checked" : ""} aria-label="${e.name}" />
+                <span class="stack-title">${e.name}</span>
+                <span class="role">${e.fn}</span>
+              </div>`).join("")}
+        </div>
+      </div>
+      <div class="mock-dialog-foot" style="justify-content:space-between">
+        <span class="picker-foot-note">${tab === "functions" ? "46 employees will be reached" : "2 employees selected"}</span>
+        <span class="flex gap-3"><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-primary" type="button">Done</button></span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function granularityView() {
+  return `
+  <div class="capture-root app">
+    <div data-app-header data-active="assignments" data-nav="assignments"></div>
+    <main class="r-page">
+      <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#">Assignments</a><span>/</span><span>Q2 prompting foundations</span><span>/</span><span>Report granularity</span></nav>
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">Report granularity</h1>
+          <p class="page-lede">The admin view always shows every level; this setting changes only what the employee sees</p>
+        </div>
+      </div>
+      <hr class="rule-orange" />
+      <div class="config-body" style="padding-top:22px">
+        ${granularityMatrix(false)}
+      </div>
+    </main>
+  </div>`;
+}
+
+const VIEWS = {
+  list: () => listView(),
+  builder: () => builderView(null),
+  questions: () => builderView("questions"),
+  audience: () => builderView("audience"),
+  "audience-employees": () => builderView("employees"),
+  granularity: () => granularityView(),
+};
+
+document.getElementById("root").innerHTML = (VIEWS[new URLSearchParams(location.search).get("view")] || VIEWS.list)();
+</script>
+
+<script src="../assets/chrome.js"></script>
+<script src="../assets/review.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+# #263 — Consolidated Multiple Choice workbench
+
+**Ticket:** design the consolidated workbench; PNGs are the review artefact.
+**Files:** `surface.html` · `263-mcq-workbench-1440.png` · `263-mcq-workbench-390.png` ·
+`263-mcq-workbench-multi-select-1440.png` · `263-mcq-workbench-not-ready-1440.png`
+
+## What the PNGs show
+
+- `?view=desktop` — the whole workbench on one tab, ready and single-select, with the seeded
+  `it-json-incident-extraction` Question. Desktop (1440) and narrow (390).
+- `?view=multiselect` — two correct options marked; the multi-select control is on and locked, and
+  the option letters fill black for both correct options.
+- `?view=blocked` — not ready: one blank option text, no correct option, the ready line naming the
+  blocking reason and the inline error under the option.
+
+## Decisions in the design
+
+1. **One tab.** Question and Scoring are one reading surface. There is no tab strip at all (a
+   one-tab ARIA tab set is chrome for nothing). The page still reads as one column of section heads
+   with a 2px rule each: Question design → Materials → Answer options → Why this is correct.
+2. **The Validation rail is gone, replaced by a ready line.** A Multiple Choice Question has no
+   asynchronous scoring pipeline, so the rail's only useful information was the readiness word and
+   its reason. The page header meta now carries both: `Ready — deterministic answer key` with the
+   ready marker, or `Not ready — answer key incomplete; mark at least one correct option`. No
+   status is repeated elsewhere.
+3. **The Scoring dimensions plate is gone.** Multiple Choice carries Output Scoring at 100 and
+   nothing else, so the dimension boxes, the weight ruler and the dimension table were a control
+   that could only be wrong. The type is fixed at creation and the dimension is fixed by type.
+4. **Runs per evaluation is gone.** It is a repeat-count control for evaluated prompt work; on a
+   deterministic answer key it changes nothing an author can see.
+5. **The tick note is gone.** "Mark every option that is correct" now lives in the section
+   sub-line as one short sentence with what the scoring does, and the multi-select control states
+   its own state.
+6. **Options are a list, not four boxed forms.** The automatic letter is a fixed 28px square that
+   fills black when the option is correct — the correct-key read is visible before reading any
+   checkbox. Option text is a growing field. Remove is an icon action pinned to the row, disabled
+   at two options; `Add option` stays in the section head.
+7. **The multi-select control sits directly above the options list**, as a checkbox with a bold
+   label and a state line. With one correct option it reads `Off — one correct option` and the
+   author can turn it on (the #267 scoring semantics are separate). With two or more correct
+   options it is on and locked, reading `On — more than one option is correct`; the header changes
+   to `Multiple choice · multi-select`. The PNG shows both the auto-off and the locked-on state.
+8. **Materials are their own plate on a Multiple Choice Question**, with only the `Shown to
+   examinee` channel. There is no `Shared with agent` switch because Multiple Choice has no Agent
+   Under Test; the sub-line says where the materials appear.
+9. **The rationale replaces Expected output on Multiple Choice.** The seeded Multiple Choice
+   Question already authors its explanation in `desiredAnswer` ("Option B is correct because…"), and
+   #266 adds a rationale the examinee sees **after** answering. Keeping both fields would give the
+   author two overlapping explanations and the examinee two places to read the same thing. The
+   design therefore retires the generic Expected output field for Multiple Choice and authors one
+   optional **Why this is correct** field, shown after the answer. The review notes flag this as a
+   behaviour change to approve; the alternative is to keep Expected output as a pre-answer worked
+   example and label the rationale differently.
+10. **Blank input is refused at the field.** A blank option text shows the inline error under the
+    field and the ready line names the blocking reason; the statement and every option text are
+    required at save and Ready (#264).
+
+## Per the seed data
+
+The mock uses the real seeded Question (`it-json-incident-extraction`): the statement, the four
+option texts and the explanation. The second text material is a placeholder example of a file item
+(no seeded Multiple Choice Question has one yet, because Materials for Multiple Choice is #265).
+
+## Open questions for the client
+
+- The rationale replacement above.
+- Whether the `Allow examinee to select more than one` label is the final wording (#267 settles
+  the scoring semantics, not this label).
+- Whether the ready line belongs in the page-header meta (shown) or as a thin strip under the save
+  bar. The header placement keeps it beside the type; a strip would make it a third stacked bar.
