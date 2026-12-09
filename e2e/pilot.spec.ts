@@ -506,8 +506,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(replayDialog.getByRole("heading", { name: "Dimension scores" })).toBeVisible();
       await expect(replayDialog.getByRole("cell", { name: /Deliverable/ }).first()).toBeVisible();
       await expect(replayDialog.getByText(/^Assessed by /)).toBeVisible();
-      // #162: the reader does not need the judge protocol version.
+      // #162: the reader does not need the judge protocol version. #192: the
+      // sub-line names the model without the word "assessor".
       await expect(replayDialog.getByText(/protocol v/)).toHaveCount(0);
+      const replaySubLine = replayDialog.locator(".replay-sub");
+      await expect(replaySubLine).toContainText(/^Reference conversation replay · issued /);
+      await expect(replaySubLine).not.toContainText(/assessor/i);
       // The stored replay interleaves each examinee Turn with the Agent reply; the
       // final Agent reply is the judged deliverable (#145), so there is no declared
       // submission entry. Read in the Transcript section only.
@@ -523,7 +527,20 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await transcriptTab.focus();
       await admin.keyboard.press("End");
       await expect(scoringTab).toHaveAttribute("aria-selected", "true");
-      await expect(replayDialog.getByRole("heading", { name: "Deliverable field evidence" })).toBeVisible();
+      // #192: Scoring mirrors the Session report's Scoring tab — the Score plate
+      // with its Dimension · Weight · Weighted Score table and totals row, then the
+      // report-style Deliverable/Conversation breakdowns — with no report-only
+      // Feedback block or peer comparison anywhere in the replay log.
+      await expect(replayDialog.getByRole("heading", { name: "Score", exact: true })).toBeVisible();
+      for (const header of ["Dimension", "Weight", "Weighted Score"]) {
+        await expect(replayDialog.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
+      }
+      await expect(replayDialog.locator("tfoot").getByText("Total", { exact: true })).toBeVisible();
+      await expect(replayDialog.getByRole("heading", { name: "Breakdown of Deliverable score" })).toBeVisible();
+      await expect(replayDialog.getByRole("heading", { name: "Breakdown of Conversation score" })).toBeVisible();
+      await expect(replayDialog.getByText("Feedback", { exact: true })).toHaveCount(0);
+      await expect(replayDialog.getByText(/Related course/)).toHaveCount(0);
+      await expect(replayDialog.getByText(/peer comparison/i)).toHaveCount(0);
       await admin.keyboard.press("Home");
       await expect(overviewTab).toHaveAttribute("aria-selected", "true");
       await admin.keyboard.press("ArrowRight");

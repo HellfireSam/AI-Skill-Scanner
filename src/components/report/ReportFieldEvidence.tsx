@@ -43,6 +43,13 @@ import type { FieldDimension, FieldResult, QuestionType } from "@/lib/types";
 /** The one subtitle both breakdowns share (#180). */
 export const REPORT_BREAKDOWN_SUBTITLE = "Each rubric field scores the final output submitted by the employee";
 
+/**
+ * Which surface a breakdown serves. The Session report renders the report aids
+ * (Feedback and peer comparisons); the Validation replay log renders the same
+ * stored evidence presentation without them (#192).
+ */
+export type ReportFieldBreakdownVariant = "report" | "replay";
+
 /** The line a field without any stored evidence note shows, so the section is never empty. */
 const NO_EVIDENCE_LINE = "The judge recorded no evidence text for this field";
 
@@ -232,7 +239,15 @@ function FieldFeedback({ field, aids }: { field: FieldResult; aids: ReportFieldA
  * the approved expanded order. Production defaults to collapsed and the report
  * offers no expand-all control.
  */
-function ReportFieldRow({ field, aids }: { field: FieldResult; aids: ReportFieldAids }) {
+function ReportFieldRow({
+  field,
+  aids,
+  variant,
+}: {
+  field: FieldResult;
+  aids: ReportFieldAids;
+  variant: ReportFieldBreakdownVariant;
+}) {
   const scoreLabel = explainField(field).scoreLabel;
   const overview = trimmed(field.overview);
   const description = trimmed(field.description);
@@ -273,7 +288,7 @@ function ReportFieldRow({ field, aids }: { field: FieldResult; aids: ReportField
           </div>
         ) : null}
         <FieldEvidence field={field} />
-        <FieldFeedback field={field} aids={aids} />
+        {variant === "report" ? <FieldFeedback field={field} aids={aids} /> : null}
       </div>
     </details>
   );
@@ -283,7 +298,10 @@ function ReportFieldRow({ field, aids }: { field: FieldResult; aids: ReportField
  * One breakdown of a scored dimension: its title, the shared subtitle and the
  * percentage + field-count aside, the dimension-level peer track, then its
  * collapsed field rows. An answer-key dimension with no Rubric Fields renders no
- * breakdown at all.
+ * breakdown at all. The `replay` variant keeps the title, subtitle, aside and
+ * stored row body but renders no Feedback block and no peer comparison, because
+ * the Validation replay log shows the report's evidence presentation without the
+ * report-only aids (#192).
  */
 export function ReportFieldBreakdown({
   title,
@@ -291,8 +309,9 @@ export function ReportFieldBreakdown({
   subtitle,
   fields,
   dimensionScore,
-  peerTrack,
-  fieldAids,
+  peerTrack = null,
+  fieldAids = {},
+  variant = "report",
 }: {
   title: string;
   /** The dimension's short name, e.g. "Deliverable", for the peer track's label. */
@@ -300,9 +319,12 @@ export function ReportFieldBreakdown({
   subtitle: string;
   fields: FieldResult[];
   dimensionScore: number | null;
-  peerTrack: PeerTrackView | null;
+  /** The dimension-level peer track; rendered only by the report variant. */
+  peerTrack?: PeerTrackView | null;
   /** The peer track and source reference every row needs, keyed by field key. */
-  fieldAids: Record<string, ReportFieldAids | undefined>;
+  fieldAids?: Record<string, ReportFieldAids | undefined>;
+  /** The surface this breakdown serves; the replay variant omits Feedback and peer aids. */
+  variant?: ReportFieldBreakdownVariant;
 }) {
   if (fields.length === 0) return null;
   const count = `${fields.length.toLocaleString()} field${fields.length === 1 ? "" : "s"}`;
@@ -323,7 +345,7 @@ export function ReportFieldBreakdown({
         />
       </div>
       <div className="plate-body">
-        {peerTrack ? (
+        {variant === "report" && peerTrack ? (
           <PeerComparisonTrack label={`Peer comparison — ${dimensionName}`} view={peerTrack} variant="section" />
         ) : null}
         <div className="report-fields">
@@ -332,6 +354,7 @@ export function ReportFieldBreakdown({
               key={field.key}
               field={field}
               aids={fieldAids[field.key] ?? { peerTrack: null, sourceRef: null }}
+              variant={variant}
             />
           ))}
         </div>
