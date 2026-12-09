@@ -10,7 +10,7 @@ import { getSessionAccess, getSessionReport, getSessionEvents, getPeerComparison
 import { getQuestionAtConfigurationVersion, getQuestionByKey } from "@/lib/repository";
 import { turnEventSeqsFromEvents } from "@/lib/report-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
-import { ATTEMPT_STATUS_COPY, PREVIEW_NOT_ATTEMPT_LABEL, SESSION_STATUS_COPY } from "@/lib/vocabulary";
+import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Session report" };
@@ -166,7 +166,6 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
             <>
               <TypeMark type={report.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[report.status].tone}>{SESSION_STATUS_COPY[report.status].label}</Stamp>
-              {report.preview ? <Stamp tone="pending">{PREVIEW_NOT_ATTEMPT_LABEL}</Stamp> : null}
               {report.result === null ? (
                 report.judgeStatus === "pending" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.scoring.tone}>{ATTEMPT_STATUS_COPY.scoring.label}</Stamp>

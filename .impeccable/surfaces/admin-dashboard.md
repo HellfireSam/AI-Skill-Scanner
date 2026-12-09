@@ -34,7 +34,7 @@ Memorable moment: opening a Question as an examinee, seeing a chat that looks li
 
 ## Chat surface direction (Variant A, "case file")
 
-Focus mode: 2px orange rule and session header (back, Question title + harness/model line, one preview disclosure, time remaining, Turn count, Session details popover, Exit); 336px left rail holding the Question brief, Materials and the Submission editor; independently scrolling transcript (≈820px); sticky composer. Markdown GFM replies; agent copy/regenerate icons; edit icon on the examinee's own Turns; per-message attachments and deliverable cards; collapsible tool-activity timeline; live working state derived from Session events (no token streaming); inline system messages with no Turn number; silent reconnect with no connection UI; no branch navigation (active path only, branch explained by a system message). On mobile the rail becomes a full-screen sheet with a close control.
+Focus mode: 2px orange rule and session header (back, Question title + harness/model line, time remaining, Turn count, Session details popover, Exit); 336px left rail holding the Question brief, Materials and the Submission editor; independently scrolling transcript (≈820px); sticky composer. Markdown GFM replies; agent copy/regenerate icons; edit icon on the examinee's own Turns; per-message attachments and deliverable cards; collapsible tool-activity timeline; live working state derived from Session events (no token streaming); inline system messages with no Turn number; silent reconnect with no connection UI; no branch navigation (active path only, branch explained by a system message). On mobile the rail becomes a full-screen sheet with a close control.
 
 ## Config workbench direction
 

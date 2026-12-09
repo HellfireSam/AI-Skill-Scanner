@@ -44,7 +44,7 @@ interface UploadedTurnInput {
 interface Props {
   question: ClientConversationQuestion;
   materialItems: ExamineeMaterialItem[];
-  /** Preview runs are flagged in the header and never become Attempts. */
+  /** Admin Preview Run: preview Sessions never become Attempts. */
   preview?: boolean;
   /**
    * An active Session to resume instead of opening a new one: the Employee View
@@ -557,7 +557,6 @@ export function ConversationRunner({
         modelId={state.modelId}
         startedAt={state.startedAt}
         tokenUsage={tokenUsage}
-        preview={preview}
         status={state.status}
         remainingSeconds={remainingSeconds}
         backHref={backHref}

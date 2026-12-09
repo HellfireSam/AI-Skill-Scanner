@@ -21,8 +21,10 @@ export function MeasurementCertificate({
   result: EvaluationResult;
   subtitle?: string;
 }) {
+  // Preview Sessions never become Attempts (#194): the certificate never borrows
+  // the attempt framing or re-states the retired status marker.
   const defaultSubtitle = result.preview
-    ? "One attempt, scored across its applicable dimensions. This is a Preview Session: it is stored as evidence but never becomes an Attempt"
+    ? "Scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score"
     : "One attempt, scored across its applicable dimensions. Every dimension and field judgement below is the stored evidence behind the score";
   // A legacy five-dimension result is shown on the three-dimension model: its
   // retired axes are filtered out and the total is renormalised (ADR-0041).
@@ -31,9 +33,6 @@ export function MeasurementCertificate({
     <section className="plate-focus" id="result">
       <div className="plate-head">
         <SectionHeading title="Measurement certificate" subtitle={subtitle ?? defaultSubtitle} />
-        <div className="flex flex-wrap items-center gap-2">
-          {result.preview ? <Stamp tone="measure">Preview Session · not an Attempt</Stamp> : null}
-        </div>
       </div>
       <div className="plate-body">
         <div className="flex flex-wrap items-end gap-x-10 gap-y-6">

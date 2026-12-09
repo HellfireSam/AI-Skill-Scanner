@@ -282,7 +282,7 @@ A marker is allowed only for state that changes and drives a decision:
 | Marker | Meaning |
 | --- | --- |
 | green | Ready / passed / validated / active / executed / Finished / Scored |
-| orange | pending: in progress, resume only, awaiting assessment, preview-not-recorded, Archived, limit or budget warning, validation in flight |
+| orange | pending: in progress, resume only, awaiting assessment, Archived, limit or budget warning, validation in flight |
 | red | blocked, failed, error, guardrail block |
 | grey/idle | neutral: abandoned |
 
@@ -290,10 +290,11 @@ Everything else is **plain text**: question type, counts, programme versions, mo
 Material identifiers (`{{material_1}}`), text-format hints, "design claim", a directory's normal login
 states, and a **No score** Attempt. Fingerprints stay in the evidence and configuration version; admin copy
 prints no hash (#167). `Archived` is normalised to the pending tone wherever it appears. The same fact is
-stated once — Preview is explained once per screen, version/readiness/model once per workbench, and
-provenance goes into a **details disclosure**: Session details on the chat surface (its operational facts
-only) and on the Session report (its operational facts too), while the Config View no longer surfaces a
-provenance aside at all.
+stated once — version/readiness/model once per workbench — and provenance goes into a **details
+disclosure**: Session details on the chat surface (its operational facts only) and on the Session report
+(its operational facts too), while the Config View no longer surfaces a provenance aside at all. The
+Preview-not-an-Attempt status marker and its disclosure copy are retired (#194): a Preview Session stays
+structurally distinct without a stamp.
 
 The enum→copy mapping is centralised in `src/lib/vocabulary.ts` and is the only source of interface
 words for stored values (#174, ADR-0051):
@@ -496,9 +497,8 @@ own Attempt history both link to. It never offers an action, never recalculates 
 fabricates one.
 
 - The page header owns the Session's state (a finished Session reads **Finished** whether it finished
-  explicitly or hit its time limit; abandoned reads Abandoned; the single Preview disclosure and the
-  "Not calibrated — evidence attached" label). A Preview Session's disclosure reads **Preview, not an
-  Attempt**. The report does not restate its own read-only nature: the closing read-only sentence and the
+  explicitly or hit its time limit; abandoned reads Abandoned; the "Not calibrated — evidence attached"
+  label). The report does not restate its own read-only nature: the closing read-only sentence and the
   page footer are retired. The active-session screen keeps its own "Session report is frozen at finish"
   footer, which explains a different state.
 - The record is **sectioned, not one long scroll**: `ReportSections` renders **Scoring · Transcript ·
@@ -561,14 +561,12 @@ fabricates one.
   delivered image-materials row and the closing evidence sentence are retired. It prints no internal
   Session or Attempt number, and no configuration version, hashes, Harness Profile, effective prompt or
   Materials list.
-- A Preview Session reuses the same report, flagged once; when its pinned instrument has rubric fields it
-  is judged like an Attempt and shows its preview score in Scoring, while it still never becomes an
-  Attempt.
+- A Preview Session reuses the same report; when its pinned instrument has rubric fields it is judged like
+  an Attempt and shows its preview score in Scoring, while it still never becomes an Attempt.
 
 ## 9. Examinee View — the two runners and the chat surface
 
-The Examinee View is what an employee takes and what an admin previews: identical behaviour, one Preview
-disclosure for the admin.
+The Examinee View is what an employee takes and what an admin previews: identical behaviour.
 
 **Single-Turn runners** (Multiple Choice, Open-Ended) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
@@ -583,8 +581,8 @@ and progress, full-marks requirement, judge evidence), and the agent output, all
 has no app chrome:
 
 - **Session header**: 2px orange rule, back link, question title (serif) and the one sub-line
-  **Conversation · <model>** — there is no separate harness/version line. The one Preview disclosure, the
-  time remaining, **Session tokens** as a small circular ring whose filled arc is used/limit and whose
+  **Conversation · <model>** — there is no separate harness/version line. The time remaining,
+  **Session tokens** as a small circular ring whose filled arc is used/limit and whose
   centre is the percentage used, and the **Submit conversation** primary action sit in the header.
   Hovering or keyboard-focusing the ring opens a tooltip with the exact used, limit and remaining
   figures and the one-line explanation, and the ring's accessible name carries the same numbers. A

@@ -12,6 +12,7 @@
  * Run with: npm run test:vocabulary
  */
 
+import * as vocabulary from "../src/lib/vocabulary";
 import {
   ARCHIVED_STATE,
   ARTIFACT_KIND_COPY,
@@ -92,6 +93,26 @@ function main(): void {
   assert(
     Object.prototype.hasOwnProperty.call(ATTEMPT_STATUS_COPY, "unscored"),
     "the stored unscored token keeps its mapping (tokens stay frozen)",
+  );
+  // #194 retires the Preview-not-an-Attempt status marker, and the constant that
+  // owned its copy: a stale export or a renamed restatement would reopen it.
+  const retiredPreviewCopy = [
+    "Preview, not an Attempt",
+    "Preview Session · not an Attempt",
+    "Preview session — not recorded as an attempt",
+  ];
+  assert(
+    !("PREVIEW_NOT_ATTEMPT_LABEL" in vocabulary),
+    "the Preview, not an Attempt disclosure constant is retired",
+  );
+  // The module exports no bare strings today, so widen the values first: the
+  // guard must also catch a re-added string export, not just the old identifier.
+  const vocabularyStrings = (Object.values(vocabulary) as unknown[]).filter(
+    (value): value is string => typeof value === "string",
+  );
+  assert(
+    !vocabularyStrings.some((copy) => retiredPreviewCopy.some((retired) => copy.includes(retired))),
+    "no vocabulary copy restates a retired Preview-not-an-Attempt marker",
   );
 
   console.log("Tone policy");

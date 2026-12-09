@@ -1778,7 +1778,7 @@ async function partB(): Promise<void> {
   const scoredPreview = await getSession(organizationId, preview.id, { clock: clock.clock });
   equal(scoredPreview.attempt, null, "judging a Preview never creates an Attempt");
   equal(scoredPreview.judgeStatus, "completed", "the judged Preview records its completed judging");
-  assert(scoredPreview.result?.preview === true, "the Preview result is stored and flagged as not an Attempt");
+  assert(scoredPreview.result?.preview === true, "the Preview result is stored and flagged as a Preview");
   const previewReport = await getSessionReport(organizationId, preview.id);
   assert(previewReport.preview === true, "the Preview evidence stays flagged");
   assert(previewReport.attempt === null, "the Preview evidence carries no Attempt");
