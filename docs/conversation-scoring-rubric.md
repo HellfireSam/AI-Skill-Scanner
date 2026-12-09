@@ -92,12 +92,14 @@ The Deliverable fields are **case-specific by design**: the facts, format and su
 | Key | Verbatim label | Verbatim description (judge decision rule) | Kind / target | Inspiration |
 | --- | --- | --- | --- | --- |
 | `del_required_facts` | States the required facts and figures | The Submission states each load-bearing fact or figure listed in the Question's assessment notes for this case; the judge counts only facts stated, not facts implied. | `count_at_least`, target = number of listed facts (default 3) | **Self-designed**, case-specific; checkable-criterion pattern from Codility's deterministic deliverable rubric |
-| `del_no_invented_claims` | Contains no invented or unsupported claims | The Submission asserts no fact, figure, date or commitment that the Materials do not support; a claim that contradicts a Material counts. | `count_at_most`, target 0 | **Self-designed**; the "unsupported claims" idea reflects **4D indicator #16** (check facts and claims that matter) applied to the declared deliverable |
+| `del_no_invented_claims` | Contains no invented or unsupported claims | The Submission asserts no fact, figure, date or commitment that the Materials do not support; a claim that contradicts a Material counts. | `zero_at_target`, target 4 | **Self-designed**; the "unsupported claims" idea reflects **4D indicator #16** (check facts and claims that matter) applied to the declared deliverable |
 | `del_requested_sections` | Delivers the requested structure | The Submission contains the sections or elements the task required (for example executive summary, prioritised risks, owned next steps). | `count_at_least`, target = number of required sections (default 3) | **Self-designed**, case-specific; output-quality pattern from Codility's per-task criteria |
 | `del_fact_vs_inference` | Separates confirmed facts from inference | The Submission distinguishes what the Materials establish from what the examinee has inferred or recommends. | boolean | **Self-designed**; reflects **4D indicator #17/#18** (Discernment) at the deliverable level |
 | `del_owned_next_steps` | Gives next steps an owner or a date | Each recommended next step in the Submission names an owner, a date or both, as the task requires. | `count_at_least`, target = number of next steps (default 3) | **Self-designed**, case-specific; mirrors the product's existing requirement that a deliverable be actionable |
 
 **Judge boundary:** only the Submission text and the extracted text of attached files are evidence for this dimension. The conversation is not evidence; if the Submission is a file the judge receives its extracted text. Each verdict records an `evidence` note quoting the Submission (or listing the counted items) so the stored score always points at the words that earned it.
+
+**The defect-count rule (ADR-0054, #206).** Every defect-count field in the authored catalogue — the default template, each Question's authored revision and the legacy seed fields — uses **Zero at target** with a Target Value of **4**: 100 / 75 / 50 / 25 / 0 for 0 / 1 / 2 / 3 / 4-or-more occurrences. The retired **Count at most** rule at target 0 scored the same curve (100 − 25v, floored at 0), so the migration is a rule-vocabulary migration and no stored score moved. Count at most is **retained for replay only**: saved configuration versions, historical Session snapshots and their frozen judgements still open, render and score exactly as they did, but no authored source uses it again (ADR-0054).
 
 ---
 
@@ -202,7 +204,7 @@ The runtime reads rubric fields from the database; the JSON below is the **catal
 
 ```json
 {
-  "instrumentVersion": "conversation-default@0.1",
+  "instrumentVersion": "conversation-default@0.2",
   "dimensionWeights": {
     "output": 45, "prompt": 45,
     "token_efficiency": 10
@@ -261,7 +263,7 @@ This is the full constant template in the shape §9.2 describes — one object p
 
 ```json
 {
-  "instrumentVersion": "conversation-default@0.1",
+  "instrumentVersion": "conversation-default@0.2",
   "dimensionWeights": {
     "output": 45,
     "prompt": 45,
@@ -285,7 +287,7 @@ This is the full constant template in the shape §9.2 describes — one object p
     { "key": "conv_progress_check", "label": "Changes the approach after friction instead of repeating", "description": "When a reply clearly does not serve the goal, the examinee changes the setup (context, framing or method) rather than repeating the same request.", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "template": false, "sourceRef": "Anthropic's 4D Framework · Discernment #19 + Anthropic's 4D Framework · Discernment #20", "sortOrder": 150 },
     { "key": "conv_final_check", "label": "States a final check before submission", "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.", "kind": "boolean", "target": 1, "weight": 1, "dimension": "prompt", "template": false, "sourceRef": "Anthropic's 4D Framework · Diligence #23", "sortOrder": 160 },
     { "key": "del_required_facts", "label": "States the required facts and figures", "description": "The Submission states each load-bearing fact or figure listed in the Question's assessment notes for this case; the judge counts only facts stated, not facts implied.", "kind": "count_at_least", "target": 3, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief", "sortOrder": 200 },
-    { "key": "del_no_invented_claims", "label": "Contains no invented or unsupported claims", "description": "The Submission asserts no fact, figure, date or commitment that the Materials do not support; a claim that contradicts a Material counts.", "kind": "count_at_most", "target": 0, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief + Anthropic's 4D Framework · Discernment #16", "sortOrder": 210 },
+    { "key": "del_no_invented_claims", "label": "Contains no invented or unsupported claims", "description": "The Submission asserts no fact, figure, date or commitment that the Materials do not support; a claim that contradicts a Material counts.", "kind": "zero_at_target", "target": 4, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief + Anthropic's 4D Framework · Discernment #16", "sortOrder": 210 },
     { "key": "del_requested_sections", "label": "Delivers the requested structure", "description": "The Submission contains the sections or elements the task required (for example executive summary, prioritised risks, owned next steps).", "kind": "count_at_least", "target": 3, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief", "sortOrder": 220 },
     { "key": "del_fact_vs_inference", "label": "Separates confirmed facts from inference", "description": "The Submission distinguishes what the Materials establish from what the examinee has inferred or recommends.", "kind": "boolean", "target": 1, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief + Anthropic's 4D Framework · Discernment #17 + Anthropic's 4D Framework · Discernment #18", "sortOrder": 230 },
     { "key": "del_owned_next_steps", "label": "Gives next steps an owner or a date", "description": "Each recommended next step in the Submission names an owner, a date or both, as the task requires.", "kind": "count_at_least", "target": 3, "weight": 1, "dimension": "output", "template": true, "sourceRef": "This case's brief", "sortOrder": 240 }

@@ -1205,7 +1205,10 @@ function perfectJudgeRun(question: QuestionRecord, agentOutputs: { run: number }
   const outputValues: Record<string, { value: number | boolean; evidence: string }> = {};
   const promptValues: Record<string, { value: number | boolean; evidence: string }> = {};
   for (const field of question.fields) {
-    const target = { value: field.kind === "boolean" ? true : field.target, evidence: "recorded evidence" };
+    // Full marks under the current rules (#206, ADR-0054): true for Yes / No,
+    // zero for a Zero at target defect count, and the Target Value for a rising count.
+    const value = field.kind === "boolean" ? true : field.kind === "zero_at_target" ? 0 : field.target;
+    const target = { value, evidence: "recorded evidence" };
     if (field.dimension === "output") outputValues[field.key] = target;
     else promptValues[field.key] = target;
   }

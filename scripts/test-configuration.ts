@@ -762,7 +762,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   );
   const catalogue = conversationInstrumentCatalogue();
   assert(
-    catalogue.instrumentVersion === "conversation-default@0.1" && catalogue.fields.length === 21,
+    catalogue.instrumentVersion === "conversation-default@0.2" && catalogue.fields.length === 21,
     "the constant catalogue still ships all 21 documented fields for authoring, though Browse defaults now offers the 15-field global 4D library (#165, #188)",
   );
   const libraryField = catalogue.fields.find(
@@ -899,7 +899,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   console.log("conversation instrument authoring (ADR-0036, #59)");
   const catalogue = loadDefaultConversationRubricCatalogue();
   equal(catalogue.fields.length, 21, "the default catalogue ships 21 fields as data");
-  equal(catalogue.instrumentVersion, "conversation-default@0.1", "the catalogue carries its instrument version");
+  equal(catalogue.instrumentVersion, "conversation-default@0.2", "the catalogue carries its instrument version");
   assert(catalogue.templateDeclared, "the default catalogue declares its template explicitly (#164)");
   equal(
     catalogue.fields.filter((field) => field.template).length,

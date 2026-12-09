@@ -1,5 +1,5 @@
 {
-  "instrumentVersion": "conversation-default@0.1",
+  "instrumentVersion": "conversation-default@0.2",
   "dimensionWeights": {
     "output": 45,
     "prompt": 45,
@@ -214,8 +214,8 @@
       "key": "del_no_invented_claims",
       "label": "Contains no invented or unsupported claims",
       "description": "The Submission asserts no fact, figure, date or commitment that the Materials do not support; a claim that contradicts a Material counts.",
-      "kind": "count_at_most",
-      "target": 0,
+      "kind": "zero_at_target",
+      "target": 4,
       "weight": 1,
       "dimension": "output",
       "sourceRef": "This case's brief + Anthropic's 4D Framework · Discernment #16",

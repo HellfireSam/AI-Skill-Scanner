@@ -591,6 +591,54 @@ async function main(): Promise<void> {
     "the committed default template stores plain-word provenance (#166)",
   );
 
+  // #206: the authored catalogue migrated its defect-count fields from Count at
+  // most at target 0 to Zero at target at target 4 — the score-identical
+  // migration of ADR-0054. The retired token stays readable for replay evidence,
+  // but no authored source may author it again.
+  console.log("\nAuthored catalogue rule migration (#206, ADR-0054)");
+  equalBinary(
+    defaultCatalogue.instrumentVersion,
+    "conversation-default@0.2",
+    "the default catalogue's seed-provenance label reads conversation-default@0.2",
+  );
+  const defaultMigrated = defaultCatalogue.fields.find((field) => field.key === "del_no_invented_claims");
+  assert(
+    defaultMigrated?.kind === "zero_at_target" && defaultMigrated.target === 4,
+    "the default template's defect-count field is Zero at target at target 4",
+  );
+  let authoredRetiredRule = false;
+  let authoredZeroTargets = 0;
+  for (const authoredKey of authoredKeys) {
+    const doc = JSON.parse(
+      fs.readFileSync(path.join(repoQuestions, authoredKey, "rubric.json"), "utf8"),
+    ) as { fields: Array<{ kind: string; target: number }> };
+    for (const field of doc.fields) {
+      if (field.kind === "count_at_most") authoredRetiredRule = true;
+      if (field.kind === "zero_at_target") {
+        authoredZeroTargets += 1;
+        if (field.target !== 4) authoredRetiredRule = true;
+      }
+    }
+  }
+  assert(!authoredRetiredRule, "no committed authored revision uses the retired Count at most rule");
+  equalBinary(
+    authoredZeroTargets,
+    authoredKeys.length,
+    "every authored revision's former target-0 field is Zero at target at target 4",
+  );
+  const { SEED_QUESTIONS } = await import("../src/lib/seed-content");
+  const seedFields = SEED_QUESTIONS.flatMap((question) => question.fields);
+  assert(
+    !seedFields.some((field) => field.kind === "count_at_most"),
+    "no seeded Question definition uses the retired Count at most rule",
+  );
+  const zeroSeedFields = seedFields.filter((field) => field.kind === "zero_at_target");
+  equalBinary(zeroSeedFields.length, 9, "the nine legacy seed defect-count fields migrated");
+  assert(
+    zeroSeedFields.every((field) => field.target === 4),
+    "every legacy seed defect-count field is Zero at target at target 4",
+  );
+
   console.log("\nGoal token usage in the seed harness (ADR-0044)");
   const { resolveTokenGoals } = await import("../src/lib/session-limits");
   const goalDir = path.join(root, "conv-goal");

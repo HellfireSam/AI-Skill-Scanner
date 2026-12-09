@@ -1294,7 +1294,14 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
   const anchor = request.activePath[0]?.turnId ?? 1;
   const fields: NonNullable<ConversationJudgeResponse["fields"]> = {};
   for (const field of request.configuration.fields) {
-    const value = field.kind === "boolean" ? true : Math.max(1, Math.round(field.target));
+    // The full-marks value follows the rule (ADR-0054): a defect count is perfect
+    // at zero, a rising count at or above its target, a Yes/No field when true.
+    const value =
+      field.kind === "boolean"
+        ? true
+        : field.kind === "zero_at_target" || field.kind === "count_at_most"
+          ? 0
+          : Math.max(1, Math.round(field.target));
     const full = fieldMeetsTarget(field, value);
     // #176: every verdict carries the per-field commentary the Session report
     // renders. The performance signal follows the deterministic score curve.

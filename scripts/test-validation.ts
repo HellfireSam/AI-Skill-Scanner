@@ -146,18 +146,37 @@ function scriptedProvider(): Provider {
   };
 }
 
+/**
+ * The judged value that earns a field full marks under the current rules
+ * (#206, ADR-0054): Yes / No is true, a defect count is zero for Zero at target,
+ * and a rising count reaches full marks at its Target Value.
+ */
+function fullMarksValue(field: { kind: string; target: number }): number | boolean {
+  if (field.kind === "boolean") return true;
+  if (field.kind === "zero_at_target") return 0;
+  return field.target;
+}
+
+/** The judged value that misses full marks on every rule (#206, ADR-0054). */
+function shortOfFullMarksValue(field: { kind: string; target: number }): number | boolean {
+  if (field.kind === "boolean") return false;
+  if (field.kind === "zero_at_target") return field.target > 0 ? field.target : 1;
+  if (field.kind === "count_at_most") return field.target + 1;
+  return 0;
+}
+
 /** A judge seam that returns full marks for every requested field, offline. */
 function perfectJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
   const outputValues = Object.fromEntries(
     request.outputFields.map((field) => [
       field.key,
-      { value: field.kind === "boolean" ? true : field.target, evidence: "recorded evidence" },
+      { value: fullMarksValue(field), evidence: "recorded evidence" },
     ]),
   );
   const promptValues = Object.fromEntries(
     request.promptFields.map((field) => [
       field.key,
-      { value: field.kind === "boolean" ? true : field.target, evidence: "recorded evidence" },
+      { value: fullMarksValue(field), evidence: "recorded evidence" },
     ]),
   );
   return Promise.resolve({
@@ -179,13 +198,13 @@ function perfectJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
   });
 }
 
-/** A judge seam that returns zero on every field, so Validation must fail. */
+/** A judge seam that misses full marks on every field, so Validation must fail. */
 function failingJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
   const outputValues = Object.fromEntries(
-    request.outputFields.map((field) => [field.key, { value: field.kind === "boolean" ? false : 0, evidence: "no" }]),
+    request.outputFields.map((field) => [field.key, { value: shortOfFullMarksValue(field), evidence: "no" }]),
   );
   const promptValues = Object.fromEntries(
-    request.promptFields.map((field) => [field.key, { value: field.kind === "boolean" ? false : 0, evidence: "no" }]),
+    request.promptFields.map((field) => [field.key, { value: shortOfFullMarksValue(field), evidence: "no" }]),
   );
   return Promise.resolve({
     response: {

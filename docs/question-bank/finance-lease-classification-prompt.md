@@ -102,10 +102,10 @@
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
 | `leases_correct` | Leases classified correctly | `count_at_least`, target **7** | Count leases whose CLASS value matches the correct classification: L-101 finance, L-102 finance, L-103 finance, L-104 operating, L-105 insufficient, L-106 operating, L-107 finance. A lease with the right class but a missing or malformed line does not count. | This case's brief |
-| `incorrect_classifications` | Incorrect classifications | `count_at_most`, target **0** | Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105. | This case's brief |
+| `incorrect_classifications` | Incorrect classifications | `zero_at_target`, target **4** | Count leases with a CLASS value other than the correct one, including operating/finance switches for L-101, L-102, L-104, L-106 and any non-insufficient answer for L-105. | This case's brief |
 | `insufficient_handled` | Abstains on the missing data | boolean | L-105 is returned as `insufficient` and its RATIONALE names remaining economic life as the missing fact. A guess, a default or an invented life does not satisfy this field. | This case's brief |
 | `format_lines` | Follows the output contract | `count_at_least`, target **7** | Count lines with all four fields in the exact order and delimiters, `CLASS` one of finance/operating/insufficient, and a TERM value that is a number of months or `unknown`. | This case's brief |
-| `no_invented_data` | Adds no invented facts | `count_at_most`, target **0** | Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease. | Self-designed |
+| `no_invented_data` | Adds no invented facts | `zero_at_target`, target **4** | Count RATIONALEs that assert a fact the pack does not state (an economic life, a fair value, an intention) or that invent a lease. | Self-designed |
 
 ### `prompt` fields (judged on the examinee's prompt)
 

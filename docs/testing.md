@@ -66,6 +66,8 @@ The generator:
 
 If the fixture bundle changes (for example after re-running `npm run fixtures:generate`), the generator's faithfulness assertions fail rather than silently recording a different oracle. Update the fixtures and the oracle together, and review the diff: a changed dimension score or band is a scoring change, not a snapshot refresh.
 
+A scoring-rule migration that is provably score-identical (for example Count at most at target 0 → Zero at target at target 4, ADR-0054) does not need a live re-record. Refresh only the recorded rubric metadata — `kind`/`target` — from the current seed definitions with `npx tsx scripts/generate-fixtures.ts --refresh-rubric-metadata`; the mode refuses to write when any recorded value, evidence, score or timestamp would move. Regenerate the oracle afterwards with the normal generator and review its diff: it must contain only `kind`/`target` changes, never a score, value or evidence change (#206).
+
 ### Rules
 
 - **Never hand-edit `data/parity/oracle.json`.** It is generated evidence.

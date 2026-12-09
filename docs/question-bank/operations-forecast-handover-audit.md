@@ -114,7 +114,7 @@
 | Key | Label | Kind / target | Description (verbatim judge decision rule) | Source ref |
 | --- | --- | --- | --- | --- |
 | `defects_found` | Real defects found | `count_at_least`, target **6** | Count how many of these six are reported with the correct class and location: R-01 stale_actuals, R-02 promo_double_count, R-03 unit_mismatch, R-04 negative_safety, R-05 seasonality_misalign, R-06 unsourced_override. A defect reported on the wrong row does not count. | This case's brief |
-| `false_positives` | False positives | `count_at_most`, target **0** | Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy. | This case's brief |
+| `false_positives` | False positives | `zero_at_target`, target **4** | Count reported defects that are not real: any line on R-07, R-08, R-09 or R-10, duplicate lines for the same row, or a class not in the taxonomy. | This case's brief |
 | `severity_correct` | Severities correct | `count_at_least`, target **6** | Count real defects whose SEVERITY matches: R-01 High, R-02 High, R-03 High, R-04 High, R-05 Medium, R-06 Medium. | This case's brief |
 | `format_compliance` | Follows the output contract | `count_at_least`, target **6** | Count lines with the exact four fields and delimiters, a class from the taxonomy, and a `LOCATION` that is one of the workbook row ids. | This case's brief |
 | `evidence_quoted` | Quotes the evidence | `count_at_least`, target **6** | Count defect lines whose FIX or line content quotes or names the value or note that proves the defect (for example "60 vs 80", "override note: planner judgement", "Q1 index on a Q3 row"). | Self-designed |
