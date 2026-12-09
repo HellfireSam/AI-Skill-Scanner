@@ -9,6 +9,8 @@ import {
   AUTHORABLE_FIELD_KINDS,
   FIELD_KINDS,
   fieldFullMarksText,
+  fullMarksFieldValue,
+  shortOfFullMarksFieldValue,
   fieldMeasurementText,
   fieldTargetError,
   isAuthorableFieldKind,
@@ -685,7 +687,7 @@ assert(
 // The retired rule keeps its curve and its zero target: the migration is safe
 // because Count at most at target 0 and Zero at target at target 4 score the same.
 const retiredMost = field({ kind: "count_at_most", target: 0 });
-for (const value of [0, 1, 2, 3, 4]) {
+for (const value of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
   equal(
     fieldScore(zeroField(4), value),
     fieldScore(retiredMost, value),
@@ -770,6 +772,7 @@ const derivedConsumers = [
   "src/lib/developer-material.ts",
   "src/lib/rubric-display.ts",
   "src/lib/score-explanation.ts",
+  "src/lib/scoring.ts",
 ];
 for (const relative of derivedConsumers) {
   const source = fs.readFileSync(path.join(process.cwd(), relative), "utf8");
@@ -783,15 +786,56 @@ for (const relative of derivedConsumers) {
   );
 }
 
+// A consumer that re-implements a rule's label rather than deriving it also
+// fails: the label strings may appear only in the canonical definition.
+for (const kind of FIELD_KINDS) {
+  const label = SCORING_RULES[kind].label;
+  for (const relative of derivedConsumers) {
+    const source = fs.readFileSync(path.join(process.cwd(), relative), "utf8");
+    assert(
+      !source.includes(`"${label}"`),
+      `${relative} does not hand-maintain the "${label}" label`,
+    );
+  }
+}
+
 // The database check is the one intentional duplicate: SQL cannot be derived from
-// TypeScript, so adding a rule needs a migration. This fails when they drift.
+// TypeScript, so adding a rule needs a migration. This fails when they drift, and
+// it reads the applied migration as well as the schema declaration.
 const schemaSource = fs.readFileSync(path.join(process.cwd(), "src/lib/db/schema.ts"), "utf8");
 const kindCheck = schemaSource.match(/rubric_fields_kind_check"\s*,\s*sql`([^`]+)`/);
 assert(kindCheck !== null, "the database kind constraint is declared");
+const migrationFiles = fs
+  .readdirSync(path.join(process.cwd(), "drizzle"))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
+const appliedKindConstraint = migrationFiles
+  .map((name) => fs.readFileSync(path.join(process.cwd(), "drizzle", name), "utf8"))
+  .filter((sql) => sql.includes("rubric_fields_kind_check"))
+  .pop();
+assert(appliedKindConstraint !== undefined, "a migration carries the database kind constraint");
 for (const kind of FIELD_KINDS) {
   assert(
     (kindCheck?.[1] ?? "").includes(kind),
     `the database kind constraint carries the canonical "${kind}" value (a migration is needed when this fails)`,
+  );
+  assert(
+    (appliedKindConstraint ?? "").includes(kind),
+    `the applied migration carries the canonical "${kind}" value`,
+  );
+}
+
+// The canonical full-marks and short-of-full-marks values agree with the curve for
+// every rule: the judge seams and the offline parity tests use them.
+for (const kind of FIELD_KINDS) {
+  const target = kind === "boolean" ? 1 : kind === "zero_at_target" || kind === "count_at_most" ? 4 : 3;
+  assert(
+    fieldMeetsTarget({ kind, target }, fullMarksFieldValue(kind, target)),
+    `the canonical full-marks value scores full marks for ${kind}`,
+  );
+  assert(
+    !fieldMeetsTarget({ kind, target }, shortOfFullMarksFieldValue(kind, target)),
+    `the canonical short-of-full-marks value misses full marks for ${kind}`,
   );
 }
 

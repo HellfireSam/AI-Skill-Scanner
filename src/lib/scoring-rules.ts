@@ -63,10 +63,26 @@ export interface ScoringRule {
   authorable: boolean;
   /** True for a rule retained only to read and replay stored instruments. */
   retired: boolean;
+  /**
+   * The 0-100 score this rule gives a judged value against its target. The curve
+   * lives here with the rule so adding a rule is one edit (plus the database
+   * constraint), not a second switch in the scoring engine (#202).
+   */
+  score: (value: number | boolean, target: number) => number;
   /** The Session report's full-marks sentence for this rule and target. */
   fullMarksText: (target: number) => string;
   /** The Session report's measured-value sentence for this rule and target. */
   measurementText: (target: number, value: number | boolean | null) => string;
+}
+
+/** A judged count as a number; anything else counts as zero. */
+function countValue(value: number | boolean): number {
+  return typeof value === "number" ? value : Number(value) || 0;
+}
+
+/** Clamp a 0-1 ratio into its range. */
+function clampRatio(ratio: number): number {
+  return Math.min(1, Math.max(0, ratio));
 }
 
 /**
@@ -83,6 +99,7 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: false,
     authorable: true,
     retired: false,
+    score: (value) => (value === true || value === 1 ? 100 : 0),
     fullMarksText: () => "Full marks: the behaviour is present.",
     measurementText: (_target, value) => (value === true ? "Present" : "Absent"),
   },
@@ -95,8 +112,12 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: true,
     authorable: true,
     retired: false,
-    // A zero target is scored against an effective target of 1 (scoring.ts), so
-    // "any count" would be a lie: zero scores 0 and one scores full marks.
+    score: (value, target) => {
+      const effective = target > 0 ? target : 1;
+      return clampRatio(countValue(value) / effective) * 100;
+    },
+    // A zero target is scored against an effective target of 1, so "any count"
+    // would be a lie: zero scores 0 and one scores full marks.
     fullMarksText: (target) => (target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one."),
     measurementText: (target, value) => {
       const counted = typeof value === "number" ? value : 0;
@@ -117,6 +138,14 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: true,
     authorable: false,
     retired: true,
+    score: (value, target) => {
+      const limit = Math.max(target, 0);
+      const counted = countValue(value);
+      if (counted <= limit) return 100;
+      // Each occurrence above target costs 25 points, floored at 0 (the retired
+      // curve, kept exactly for replay).
+      return Math.max(0, 100 - 25 * (counted - limit));
+    },
     fullMarksText: (target) => (target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found."),
     measurementText: (target, value) => {
       const counted = typeof value === "number" ? value : 0;
@@ -134,6 +163,12 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: false,
     authorable: true,
     retired: false,
+    score: (value, target) => {
+      // Full marks at zero occurrences, linear fall to zero at the target, floored
+      // at 0 above it: target 4 scores 100/75/50/25/0 for 0/1/2/3/4-or-more.
+      const zeroAt = target > 0 ? target : 1;
+      return clampRatio(1 - countValue(value) / zeroAt) * 100;
+    },
     fullMarksText: () => "Full marks: none found.",
     measurementText: (target, value) => {
       const counted = typeof value === "number" ? value : 0;
@@ -165,10 +200,38 @@ export const DEFAULT_FIELD_KIND_BY_DIMENSION: { output: FieldKind; prompt: Field
   prompt: "boolean",
 };
 
-/** The Target Value a new field of this rule starts from. */
+/**
+ * The Target Value a new field of this rule starts from: the floor the rule
+ * allows. A defect-count field therefore starts at 1 — an authored target (the
+ * catalogue uses 4) is the admin's call, never a silent full-marks default.
+ */
 export function defaultFieldTarget(kind: FieldKind): number {
   if (!SCORING_RULES[kind].authorsTarget) return 1;
   return SCORING_RULES[kind].allowsZeroTarget ? 0 : 1;
+}
+
+/**
+ * The judged value that earns full marks under this rule (ADR-0054). One source
+ * for the report copy and for the offline judge seams, which otherwise each
+ * hand-code "boolean true / target / zero depending on the rule".
+ */
+export function fullMarksFieldValue(kind: FieldKind, target: number): number | boolean {
+  const rule = SCORING_RULES[kind];
+  if (rule.direction === "present") return true;
+  if (rule.direction === "rises") return Math.max(1, Math.round(target));
+  // Both falling rules are perfect at zero occurrences.
+  return 0;
+}
+
+/** A judged value that is short of full marks under this rule (never a false zero). */
+export function shortOfFullMarksFieldValue(kind: FieldKind, target: number): number | boolean {
+  const rule = SCORING_RULES[kind];
+  if (rule.direction === "present") return false;
+  if (rule.direction === "rises") return 0;
+  // Count at most has a tolerance band, so one above its limit is short; Zero at
+  // target is perfect only at zero, so any occurrence is short.
+  if (kind === "count_at_most") return Math.max(0, Math.floor(target)) + 1;
+  return Math.max(1, Math.round(target));
 }
 
 /** The user-facing name of a stored kind. */

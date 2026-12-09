@@ -25,6 +25,7 @@ import {
 import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
+import { RubricSection } from "../src/components/config/scoring/RubricSection";
 import {
   ReportFieldBreakdown,
   REPORT_BREAKDOWN_SUBTITLE,
@@ -148,6 +149,36 @@ const invalidEditorHtml = renderedHtml(
   createElement(RubricFieldEditor, { field: { ...editorField, target: 0 }, onChange: () => undefined }),
 );
 assert(invalidEditorHtml.includes('aria-invalid="true"'), "a zero Target Value on Zero at target is flagged invalid");
+assert(
+  invalidEditorHtml.includes("A Zero at target field needs a Target Value of at least 1."),
+  "the invalid Target Value carries its reason",
+);
+assert(
+  invalidEditorHtml.includes("aria-describedby="),
+  "the invalid Target Value is described by its reason",
+);
+
+// The Scoring tab's collapsed rows render the canonical labels: the current
+// "Full at target" and a stored field's historical "Count at most" (#205/#207).
+const rubricSectionText = renderedText(
+  createElement(RubricSection, {
+    type: "conversation",
+    fields: [
+      { label: "Facts found", description: "Count facts.", kind: "count_at_least", target: 3, weight: 1, dimension: "output", sourceRef: "" },
+      { label: "Legacy defects", description: "Count defects.", kind: "count_at_most", target: 0, weight: 1, dimension: "output", sourceRef: "" },
+    ],
+    updateField: () => undefined,
+    removeField: () => undefined,
+    addField: () => undefined,
+    libraryFields: [],
+    onAddLibraryFields: () => undefined,
+    goalTokens: 50_000,
+    sessionTokenLimit: 100_000,
+    onGoalChange: () => undefined,
+  }),
+);
+assert(rubricSectionText.includes("Full at target"), "the collapsed rubric row reads Full at target");
+assert(rubricSectionText.includes("Count at most"), "a stored retired row keeps its historical wording");
 
 // #207: a stored field carrying the retired rule still opens truthfully. Its
 // historical label, curve and target stay, the select shows the current value

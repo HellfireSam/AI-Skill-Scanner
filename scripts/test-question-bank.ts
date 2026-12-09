@@ -606,21 +606,42 @@ async function main(): Promise<void> {
     defaultMigrated?.kind === "zero_at_target" && defaultMigrated.target === 4,
     "the default template's defect-count field is Zero at target at target 4",
   );
-  let authoredRetiredRule = false;
+  let authoredUnmigratedRule = false;
   let authoredZeroTargets = 0;
+  // The former target-0 field of every committed revision, by Question (#206). A
+  // count alone would not catch a migration that moved the wrong field.
+  const expectedAuthoredZeroKeys: Record<string, string[]> = {
+    "finance-gross-margin-bridge-workbook": ["del_no_confidential"],
+    "finance-meridian-renewal-negotiation": ["del_no_invented_claims"],
+    "it-aurora-incident-postmortem": ["del_no_invented_claims"],
+    "it-saas-licence-rationalisation-workbook": ["del_no_pii"],
+    "operations-customer-fix-priority": ["del_no_invented_claims"],
+    "operations-depot-maintenance-schedule": ["del_no_medical"],
+    "operations-fix-prioritisation-evidence": ["del_no_invented_claims"],
+    "operations-harbor-supplier-replan": ["del_no_invented_claims"],
+    "sales-kestrel-save-plan": ["del_no_invented_claims"],
+    "sales-pipeline-commit-model-workbook": ["del_no_confidential"],
+  };
   for (const authoredKey of authoredKeys) {
     const doc = JSON.parse(
       fs.readFileSync(path.join(repoQuestions, authoredKey, "rubric.json"), "utf8"),
-    ) as { fields: Array<{ kind: string; target: number }> };
+    ) as { fields: Array<{ key: string; kind: string; target: number }> };
+    const zeroKeys: string[] = [];
     for (const field of doc.fields) {
-      if (field.kind === "count_at_most") authoredRetiredRule = true;
+      if (field.kind === "count_at_most") authoredUnmigratedRule = true;
       if (field.kind === "zero_at_target") {
         authoredZeroTargets += 1;
-        if (field.target !== 4) authoredRetiredRule = true;
+        zeroKeys.push(field.key);
+        if (field.target !== 4) authoredUnmigratedRule = true;
       }
     }
+    equalBinary(
+      JSON.stringify(zeroKeys.sort()),
+      JSON.stringify((expectedAuthoredZeroKeys[authoredKey] ?? []).sort()),
+      `${authoredKey}'s former target-0 field is the one migrated to Zero at target at target 4`,
+    );
   }
-  assert(!authoredRetiredRule, "no committed authored revision uses the retired Count at most rule");
+  assert(!authoredUnmigratedRule, "no committed authored revision uses the retired Count at most rule");
   equalBinary(
     authoredZeroTargets,
     authoredKeys.length,
@@ -633,7 +654,23 @@ async function main(): Promise<void> {
     "no seeded Question definition uses the retired Count at most rule",
   );
   const zeroSeedFields = seedFields.filter((field) => field.kind === "zero_at_target");
-  equalBinary(zeroSeedFields.length, 9, "the nine legacy seed defect-count fields migrated");
+  equalBinary(
+    JSON.stringify(zeroSeedFields.map((field) => field.key).sort()),
+    JSON.stringify(
+      [
+        "evidence_gaps",
+        "false_positives",
+        "false_positives",
+        "format_violations",
+        "incorrect_classifications",
+        "malformed_lines",
+        "no_invented_data",
+        "unsupported_claims",
+        "unsupported_claims",
+      ].sort(),
+    ),
+    "the nine legacy seed defect-count fields are exactly the former target-0 fields",
+  );
   assert(
     zeroSeedFields.every((field) => field.target === 4),
     "every legacy seed defect-count field is Zero at target at target 4",

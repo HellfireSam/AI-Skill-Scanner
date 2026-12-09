@@ -116,7 +116,7 @@ Each Attempt is normalised into 0–100 Dimension Scores and a Weighted Total.
 
 | Dimension | Open-Ended Prompt | Multiple Choice Selection | Measurement |
 |---|---|---|---|
-| Output Scoring | yes | yes (answer correctness) | Rubric-field judgements from an LLM judge; each field is `count_at_least`, `count_at_most`, or `boolean` |
+| Output Scoring | yes | yes (answer correctness) | Rubric-field judgements from an LLM judge; each field is a Yes / No, Full at target or Zero at target rule (`boolean`, `count_at_least`, `zero_at_target`; the retired `count_at_most` still reads and scores stored instruments) |
 | Prompt Scoring | yes | no | Prompt elements (Context, Task, Role, Output Format) judged 0/1 each |
 | Token Efficiency | yes | no | Agent tokens vs the Session token limit: `clamp(limit / actual, 0, 1) × 100` |
 

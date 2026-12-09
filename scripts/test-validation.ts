@@ -26,6 +26,8 @@
  * Run with: npm run test:validation
  */
 
+import { fullMarksFieldValue, shortOfFullMarksFieldValue } from "../src/lib/scoring-rules";
+import type { FieldKind } from "../src/lib/types";
 import { closeDb, getPool } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { GET as getValidationRoute, POST as postValidationRoute } from "../src/app/api/questions/[key]/validate/route";
@@ -146,23 +148,14 @@ function scriptedProvider(): Provider {
   };
 }
 
-/**
- * The judged value that earns a field full marks under the current rules
- * (#206, ADR-0054): Yes / No is true, a defect count is zero for Zero at target,
- * and a rising count reaches full marks at its Target Value.
- */
-function fullMarksValue(field: { kind: string; target: number }): number | boolean {
-  if (field.kind === "boolean") return true;
-  if (field.kind === "zero_at_target") return 0;
-  return field.target;
+// The judge seams for full marks / short of full marks derive from the canonical
+// rule definition instead of re-coding each curve here (#206, ADR-0054).
+function fullMarksValue(field: { kind: FieldKind; target: number }): number | boolean {
+  return fullMarksFieldValue(field.kind, field.target);
 }
 
-/** The judged value that misses full marks on every rule (#206, ADR-0054). */
-function shortOfFullMarksValue(field: { kind: string; target: number }): number | boolean {
-  if (field.kind === "boolean") return false;
-  if (field.kind === "zero_at_target") return field.target > 0 ? field.target : 1;
-  if (field.kind === "count_at_most") return field.target + 1;
-  return 0;
+function shortOfFullMarksValue(field: { kind: FieldKind; target: number }): number | boolean {
+  return shortOfFullMarksFieldValue(field.kind, field.target);
 }
 
 /** A judge seam that returns full marks for every requested field, offline. */

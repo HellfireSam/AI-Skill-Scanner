@@ -21,6 +21,7 @@
  * Run with: npm run test:engine
  */
 
+import { fullMarksFieldValue } from "../src/lib/scoring-rules";
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
@@ -1205,9 +1206,9 @@ function perfectJudgeRun(question: QuestionRecord, agentOutputs: { run: number }
   const outputValues: Record<string, { value: number | boolean; evidence: string }> = {};
   const promptValues: Record<string, { value: number | boolean; evidence: string }> = {};
   for (const field of question.fields) {
-    // Full marks under the current rules (#206, ADR-0054): true for Yes / No,
-    // zero for a Zero at target defect count, and the Target Value for a rising count.
-    const value = field.kind === "boolean" ? true : field.kind === "zero_at_target" ? 0 : field.target;
+    // Full marks under the current rules, derived from the canonical definition
+    // (#206, ADR-0054) rather than re-coding the curve here.
+    const value = fullMarksFieldValue(field.kind, field.target);
     const target = { value, evidence: "recorded evidence" };
     if (field.dimension === "output") outputValues[field.key] = target;
     else promptValues[field.key] = target;

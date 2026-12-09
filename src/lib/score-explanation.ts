@@ -114,19 +114,11 @@ function tokenEfficiencySentence(tokenGoal: number | null | undefined): string {
     : `Token Efficiency uses at most ${goal} target tokens.`;
 }
 
-function fieldFullMarks(kind: FieldKind, target: number): string {
-  return fieldFullMarksText(kind, target);
-}
-
-function fieldMeasurement(field: FieldResult): string {
-  return fieldMeasurementText(field.kind, field.target, field.value);
-}
-
 /** Explains one stored field result in the examinee's own terms. */
 export function explainField(field: FieldResult): FieldExplanation {
   const base = {
-    measurement: fieldMeasurement(field),
-    fullMarks: fieldFullMarks(field.kind, field.target),
+    measurement: fieldMeasurementText(field.kind, field.target, field.value),
+    fullMarks: fieldFullMarksText(field.kind, field.target),
   };
   if (field.elicited === false) {
     return {

@@ -190,18 +190,70 @@ assert(
   !zeroTargetRefused.ok && zeroTargetRefused.error.includes("at least 1"),
   "the refusal names the rule's Target Value floor",
 );
+const retiredMostField: RubricField = {
+  key: "unsupported_claims",
+  label: "Unsupported claims",
+  description: "Count unsupported claims.",
+  kind: "count_at_most",
+  target: 0,
+  weight: 1,
+  dimension: "output",
+  sortOrder: 0,
+};
 const retiredMost = parseQuestionBody(
   {
     type: "open_ended",
     dimensionWeights: openWeights,
-    fields: [{ label: "Unsupported claims", kind: "count_at_most", target: 0, dimension: "output" }],
+    fields: [{ ...retiredMostField }],
   },
-  openRecord,
+  { ...openRecord, fields: [retiredMostField] },
 );
 assert(
   retiredMost.ok && retiredMost.value.fields[0].kind === "count_at_most" && retiredMost.value.fields[0].target === 0,
-  "a stored Count at most field with a zero target still parses (#203 retention)",
+  "a stored Count at most field with a zero target still parses (#203/#207 retention)",
 );
+
+// #207: a stored Count at most field still saves unchanged, but a new field can
+// never be authored with the retired rule.
+const legacyMostField: RubricField = {
+  key: "legacy_unsupported_claims",
+  label: "Unsupported claims",
+  description: "Count unsupported claims.",
+  kind: "count_at_most",
+  target: 0,
+  weight: 1,
+  dimension: "output",
+  sortOrder: 0,
+};
+const legacyMostRecord: QuestionRecord = { ...conversationRecord, fields: [legacyMostField] };
+const resavedLegacy = parseQuestionBody(
+  {
+    type: "conversation",
+    fields: [{ ...legacyMostField }],
+  },
+  legacyMostRecord,
+);
+assert(resavedLegacy.ok, "a stored Count at most field still saves on the Question that owns it");
+const authoredRetired = parseQuestionBody(
+  {
+    type: "conversation",
+    fields: [{ key: "brand_new_defects", label: "Brand new defects", description: "x", kind: "count_at_most", target: 0, dimension: "output" }],
+  },
+  conversationRecord,
+);
+assert(!authoredRetired.ok, "a new field cannot be authored with the retired Count at most rule");
+assert(
+  !authoredRetired.ok && authoredRetired.error.includes("retired from authoring"),
+  "the refusal states that the rule is retired from authoring",
+);
+const migratedExisting = parseQuestionBody(
+  {
+    type: "conversation",
+    fields: [{ ...legacyMostField, kind: "zero_at_target", target: 4 }],
+  },
+  legacyMostRecord,
+);
+assert(migratedExisting.ok, "a stored retired field may be edited onto a current rule");
 
 const openField = parseQuestionBody(
   {

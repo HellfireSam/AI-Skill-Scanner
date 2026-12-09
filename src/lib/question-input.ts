@@ -13,7 +13,7 @@ import {
   type RubricField,
 } from "./types";
 import { validateWeights } from "./scoring";
-import { fieldTargetError, isFieldKind } from "./scoring-rules";
+import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
 
@@ -71,7 +71,11 @@ function isFieldDimension(value: unknown): value is FieldDimension {
   return value === "output" || value === "prompt";
 }
 
-function parseFields(raw: unknown, type: QuestionType): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
+function parseFields(
+  raw: unknown,
+  type: QuestionType,
+  existingFields: RubricField[] = [],
+): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
   // Multiple Choice is scored by an answer key and has no rubric fields. Open-Ended
   // and Conversation both author rubric fields; a Conversation field also carries
   // its provenance (`sourceRef`, ADR-0036).
@@ -94,6 +98,18 @@ function parseFields(raw: unknown, type: QuestionType): { ok: true; value: Parse
     }
     usedKeys.add(key);
     if (!isFieldKind(row.kind)) return { ok: false, error: `fields[${index}].kind is invalid.` };
+    // A retired rule stays readable on the stored field that carries it, but a new
+    // or renamed field cannot be authored with it (#207). The editor does not offer
+    // it; this is the save-path guard behind that.
+    if (SCORING_RULES[row.kind].retired) {
+      const retained = existingFields.some((field) => field.key === key && field.kind === row.kind);
+      if (!retained) {
+        return {
+          ok: false,
+          error: `fields[${index}].kind: ${SCORING_RULES[row.kind].label} is retired from authoring and cannot be used on a new field.`,
+        };
+      }
+    }
     if (!isFieldDimension(row.dimension)) return { ok: false, error: `fields[${index}].dimension is invalid.` };
     const target = asNumber(row.target) ?? (row.kind === "boolean" ? 1 : 0);
     // The canonical rule definition owns the Target Value contract (#202/#203).
@@ -196,6 +212,7 @@ export function parseQuestionBody(
   const fieldsResult = parseFields(
     body.fields !== undefined ? body.fields : existing ? fieldRowsFromExisting(existing.fields) : [],
     type,
+    existing?.fields ?? [],
   );
   if (!fieldsResult.ok) return { ok: false, error: fieldsResult.error };
 

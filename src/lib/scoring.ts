@@ -1,4 +1,4 @@
-import { fieldTargetError, isFieldKind } from "./scoring-rules";
+import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
@@ -37,32 +37,9 @@ export function fieldScore(
   rawValue: number | boolean | null | undefined,
 ): number {
   if (rawValue === null || rawValue === undefined) return 0;
-  switch (field.kind) {
-    case "boolean":
-      return rawValue === true || rawValue === 1 ? 100 : 0;
-    case "count_at_least": {
-      const target = field.target > 0 ? field.target : 1;
-      const value = Number(rawValue) || 0;
-      return clamp(value / target, 0, 1) * 100;
-    }
-    case "count_at_most": {
-      const target = Math.max(field.target, 0);
-      const value = Number(rawValue) || 0;
-      if (value <= target) return 100;
-      // Each occurrence above target costs 25 points, floored at 0.
-      return Math.max(0, 100 - 25 * (value - target));
-    }
-    case "zero_at_target": {
-      // Full marks at zero occurrences, linear fall to zero at the target, floored
-      // at 0 above it: target 4 scores 100/75/50/25/0 for 0/1/2/3/4-or-more
-      // (ADR-0054). The target is authored as at least 1.
-      const target = field.target > 0 ? field.target : 1;
-      const value = Number(rawValue) || 0;
-      return clamp(1 - value / target, 0, 1) * 100;
-    }
-    default:
-      return 0;
-  }
+  // The curve is part of the canonical rule definition (scoring-rules.ts, #202):
+  // adding a rule never needs a second switch here.
+  return SCORING_RULES[field.kind].score(rawValue, field.target);
 }
 
 /**

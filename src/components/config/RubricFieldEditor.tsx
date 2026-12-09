@@ -82,6 +82,8 @@ export function RubricFieldEditor({
   // Unique per mounted editor: the New Question form's editor and every expanded
   // workbench row can coexist, so the hint ids must not collide.
   const hintBaseId = useId();
+  const targetError = showTarget && field.kind !== "boolean" ? fieldTargetError(field.kind, field.target) : null;
+  const targetErrorId = `${hintBaseId}-target-error`;
   return (
     <div className="rubric-editor-fields">
       <div className="field">
@@ -156,7 +158,8 @@ export function RubricFieldEditor({
               step={1}
               className="input"
               aria-label={`${ariaPrefix} target value`}
-              aria-invalid={fieldTargetError(field.kind, field.target) !== null}
+              aria-invalid={targetError !== null}
+              aria-describedby={targetError === null ? undefined : targetErrorId}
               value={field.target}
               onChange={(event) =>
                 onChange({
@@ -167,6 +170,11 @@ export function RubricFieldEditor({
                 })
               }
             />
+            {targetError === null ? null : (
+              <p className="field-note" id={targetErrorId} role="alert">
+                {targetError}
+              </p>
+            )}
           </div>
         ) : null}
         {showWeight ? (

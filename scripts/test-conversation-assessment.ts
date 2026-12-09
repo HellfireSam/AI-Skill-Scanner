@@ -46,6 +46,7 @@ import {
 } from "../src/lib/judge";
 import { scoreConversationAttempt, type ConversationVerdict } from "../src/lib/engine/conversation-scoring";
 import { fieldMeetsTarget } from "../src/lib/scoring";
+import { fullMarksFieldValue } from "../src/lib/scoring-rules";
 import { closeDb } from "../src/lib/db/client";
 import { prepareConversationJudgePayload } from "../src/lib/judge/conversation-payload";
 import { buildPlatformRecord } from "../src/lib/platform-record";
@@ -884,6 +885,17 @@ async function testZeroAtTargetParity(): Promise<void> {
     // the field is not met in full.
     stub.setQueue([JSON.stringify({ fields: { ...fixture.response.fields, del_invented_figures: verdict(1, { tip: "Ask the agent to cite the source of every figure." }) } })]);
     const short = await runConversationJudgeWorker(request);
+    // The assessor prompt must tell the model how to count the new rule, not only
+    // that the field exists: it counts distinct occurrences and zero is the best.
+    const judgedPrompt = (stub.requests.at(-1)?.body.messages ?? []) as Array<{ role?: string; content?: string }>;
+    const userPrompt = judgedPrompt.find((message) => message.role === "user")?.content ?? "";
+    assert(
+      userPrompt.includes("zero_at_target") &&
+      userPrompt.includes("zero occurrences is full marks") &&
+      userPrompt.includes("counts distinct occurrences"),
+
+      "the judge prompt explains the Zero at target counting rule",
+    );
     equal(short.response.fields?.del_invented_figures.value, 1, "the new rule's count is judged");
     assert(
       (short.response.fields?.del_invented_figures.tip ?? "").length > 0,
@@ -1294,14 +1306,8 @@ function perfectConversationVerdicts(request: ConversationJudgeRequest): Convers
   const anchor = request.activePath[0]?.turnId ?? 1;
   const fields: NonNullable<ConversationJudgeResponse["fields"]> = {};
   for (const field of request.configuration.fields) {
-    // The full-marks value follows the rule (ADR-0054): a defect count is perfect
-    // at zero, a rising count at or above its target, a Yes/No field when true.
-    const value =
-      field.kind === "boolean"
-        ? true
-        : field.kind === "zero_at_target" || field.kind === "count_at_most"
-          ? 0
-          : Math.max(1, Math.round(field.target));
+    // The full-marks value follows the canonical rule definition (ADR-0054).
+    const value = fullMarksFieldValue(field.kind, field.target);
     const full = fieldMeetsTarget(field, value);
     // #176: every verdict carries the per-field commentary the Session report
     // renders. The performance signal follows the deterministic score curve.
@@ -1498,6 +1504,43 @@ async function testConversationScoringMath(): Promise<void> {
     missed.promptFieldResults.find((field) => field.key === "conv_final_check")?.score,
     null,
     "a missing verdict is never silently scored",
+  );
+
+  // A historical Session snapshot carrying the retired Count at most rule still
+  // scores by its original curve through the same scoring math (#207, ADR-0054).
+  const retiredQuestion = {
+    ...question,
+    fields: [
+      ...question.fields,
+      {
+        key: "del_legacy_defects",
+        label: "Legacy defects",
+        description: "The retired Count at most rule.",
+        kind: "count_at_most" as const,
+        target: 0,
+        weight: 1,
+        dimension: "output" as const,
+        sourceRef: null,
+        sortOrder: 3,
+      },
+    ],
+  };
+  const retiredResult = scoreConversationAttempt({
+    question: retiredQuestion,
+    session: { startedAt: new Date(1_700_000_000_000).toISOString(), modelId: null, origin: "examinee" },
+    turns: [{ id: 1, tokensTotal: 500, agentDurationMs: 2_000 }],
+    verdicts: {
+      del_required_facts: { value: 3, elicited: true, evidence: "Facts." },
+      del_legacy_defects: { value: 1, elicited: true, evidence: "One legacy defect." },
+    },
+    timeSpentMs: 300_000,
+    tokenBudget: 10_000,
+    now: new Date(1_700_000_400_000).toISOString(),
+  });
+  equal(
+    retiredResult.fieldResults.find((field) => field.key === "del_legacy_defects")?.score,
+    75,
+    "a stored Count at most field scores by the retired 25-point curve",
   );
 }
 
