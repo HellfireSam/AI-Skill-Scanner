@@ -20,7 +20,7 @@ import type { ConfigurationDraft } from "@/components/config/useConfigurationDra
 
 interface Props {
   draft: ConfigurationDraft;
-  /** The one global 4D rubric-field library every Question Type offers (#190). */
+  /** The one global 4D rubric-field library every Question Type offers (#188). */
   libraryFields: EditableField[];
 }
 
@@ -28,7 +28,7 @@ export function ScoringTabPanel({ draft, libraryFields }: Props) {
   const type = draft.question.type;
   const applicable = applicableDimensions(type);
   // One library for every rubric-authoring Question Type: the framework-derived
-  // process fields, their provenance stored in plain words (#166, #190).
+  // process fields, their provenance stored in plain words (#166, #188).
   const instrumentLibraryFields = useMemo<EditableField[]>(
     () => libraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) })),
     [libraryFields],

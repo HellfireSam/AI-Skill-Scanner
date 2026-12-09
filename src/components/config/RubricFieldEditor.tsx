@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The one Rubric Field editor (#181, refreshed by #182; info hints #190).
+ * The one Rubric Field editor (#181, refreshed by #182; info hints #191).
  *
  * Both surfaces that author a field use this component: the workbench's Scoring
  * tab (through RubricSection) and the New Question form. It owns only the editing

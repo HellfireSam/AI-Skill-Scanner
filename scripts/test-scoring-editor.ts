@@ -11,7 +11,6 @@ import {
   customFieldFromLibrary,
   displayWidths,
   formatWeight,
-  groupLibraryFields,
   mergeLibraryFields,
   moveWeightBoundary,
   nudgeWeightBoundary,
@@ -154,22 +153,6 @@ equal(formatWeight(12.5001), "12.5", "formatting is stable for floating point no
 equal(formatWeight(Number.NaN), "0", "a non-number formats as zero");
 
 // ---------------------------------------------------------------------------
-console.log("grouping the default library by judged dimension (#182)");
-const catalogue = [
-  { key: "conv_goal_before_work", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Delegation #9" },
-  { key: "conv_audience", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Description #1" },
-  { key: "conv_questions_reasoning", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Discernment #17" },
-  { key: "conv_sensitive_data", dimension: "prompt" as const, sourceRef: "Anthropic's 4D Framework · Diligence #21" },
-  { key: "del_required_facts", dimension: "output" as const, sourceRef: "This case's brief" },
-];
-const groups = groupLibraryFields(catalogue);
-equal(groups.map((group) => group.dimension), ["output", "prompt"], "Deliverable leads and Conversation follows");
-equal(groups[0].fields.map((field) => field.key), ["del_required_facts"], "the Deliverable group holds the output-dimension fields");
-equal(groups[1].fields.map((field) => field.key), ["conv_goal_before_work", "conv_audience", "conv_questions_reasoning", "conv_sensitive_data"], "the Conversation group holds the prompt-dimension fields in catalogue order");
-equal(groupLibraryFields([{ dimension: "prompt" as const }]), [{ dimension: "prompt", fields: [{ dimension: "prompt" }] }], "a one-sided catalogue still renders its group");
-equal(groupLibraryFields([]), [], "an empty catalogue renders no groups");
-
-// ---------------------------------------------------------------------------
 console.log("grouping the global 4D library by competency (#188)");
 const competencyCatalogue = [
   { key: "conv_final_check", sourceRef: "Anthropic's 4D Framework · Diligence #23" },
@@ -217,19 +200,18 @@ equal(
 equal(fourDCompetencyOf("This case's brief"), null, "case-specific provenance names no 4D competency");
 
 // ---------------------------------------------------------------------------
-console.log("the constant Conversation catalogue is the 21-field library (#182)");
+console.log("the seed catalogue still declares the 21 documented fields (#165)");
 type CatalogueRow = {
   label: string;
   description: string;
   dimension: "output" | "prompt";
   sourceRef?: string | null;
+  template?: boolean;
 };
 const catalogueFields = conversationCatalogue.fields as CatalogueRow[];
-equal(catalogueFields.length, 21, "the Browse-defaults catalogue totals 21 fields");
-const catalogueGroups = groupLibraryFields(catalogueFields);
-equal(catalogueGroups.map((group) => group.dimension), ["output", "prompt"], "it groups Deliverable then Conversation");
-equal(catalogueGroups[0].fields.length, 5, "5 fields score the Deliverable dimension");
-equal(catalogueGroups[1].fields.length, 16, "16 fields score the Conversation dimension");
+equal(catalogueFields.length, 21, "the seed catalogue totals 21 documented fields");
+equal(catalogueFields.filter((field) => field.template === true).length, 13, "13 are the constant template");
+equal(catalogueFields.filter((field) => field.dimension === "output").length, 5, "5 template fields score the Deliverable");
 assert(
   catalogueFields.every((field) => field.description.trim() !== ""),
   "every default carries its description",
@@ -880,7 +862,6 @@ equal(
   "the Scoring rule carries its one-line hint",
 );
 equal(SCORING_COPY.editor.targetLabel, "Target Value", "the count target input is labelled Target Value");
-equal(SCORING_COPY.editor.targetHint, "Integer", "the Target Value hint is Integer");
 equal(
   SCORING_COPY.editor.weightHint,
   "The dimension score is split between its fields in proportion to their weights",

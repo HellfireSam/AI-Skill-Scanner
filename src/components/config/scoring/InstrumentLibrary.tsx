@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The **Default rubric fields** library (#182, global 4D list #190).
+ * The **Default rubric fields** library (#182, global 4D list #188).
  *
  * The dialog reads the one global library one 4D competency at a time through the
  * shared section switcher — Delegation, Description, Discernment, Diligence — so

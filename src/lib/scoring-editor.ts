@@ -2,14 +2,15 @@
  * Pure logic behind the Scoring-tab authoring surface (#182).
  *
  * The workbench UI is a client component, so the allocation-ruler math and the
- * default-library grouping live here, free of React and of the database. They are
- * covered by `test:scoring-editor`.
+ * default-library copy/merge helpers live here, free of React and of the
+ * database. They are covered by `test:scoring-editor`; the global 4D library's
+ * competency grouping is in `rubric-library.ts`.
  *
  * Vocabulary: a **Dimension** is one of the three scoring envelope slots
  * (ADR-0041); the **applicable dimensions** of a Question Type are the ones it
  * scores. A **Rubric Field** belongs to the Deliverable (`output`) or Conversation
- * (`prompt`) dimension. The judged **default library** is grouped by those two
- * dimensions; each `+` appends an independent custom copy, never a linked default.
+ * (`prompt`) dimension. Each `+` in the default library appends an independent
+ * custom copy, never a linked default.
  */
 
 import type { Dimension, DimensionWeights, FieldDimension } from "./types";
@@ -104,29 +105,6 @@ export function formatWeight(value: number): string {
 
 /** The two judged dimensions, in the order the rubric groups and library render. */
 export const JUDGED_DIMENSIONS: readonly FieldDimension[] = ["output", "prompt"];
-
-export interface LibraryGroupableField {
-  dimension: FieldDimension;
-}
-
-export interface LibraryGroup<T extends LibraryGroupableField> {
-  dimension: FieldDimension;
-  fields: T[];
-}
-
-/**
- * Group the constant documented catalogue by the dimension each field scores, in
- * the reading order Deliverable → Conversation. An empty dimension renders no
- * group, so a one-sided catalogue is still one flat list.
- */
-export function groupLibraryFields<T extends LibraryGroupableField>(
-  fields: readonly T[],
-): LibraryGroup<T>[] {
-  return JUDGED_DIMENSIONS.map((dimension) => ({
-    dimension,
-    fields: fields.filter((field) => field.dimension === dimension),
-  })).filter((group) => group.fields.length > 0);
-}
 
 /**
  * One click on a default's `+` (#182): an independent custom copy with **no

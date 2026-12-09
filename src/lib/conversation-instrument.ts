@@ -100,7 +100,7 @@ export function conversationInstrumentCatalogue(): ConversationInstrumentCatalog
 }
 
 /**
- * The Scoring tab's one global library (#190): the fields adapted from Anthropic's
+ * The Scoring tab's one global library (#188): the fields adapted from Anthropic's
  * 4D AI Fluency Framework behavioural indicators for this platform.
  *
  * It is deliberately not the whole catalogue: the case-specific Deliverable fields

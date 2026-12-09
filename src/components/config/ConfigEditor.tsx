@@ -57,7 +57,7 @@ interface Props {
   approvedModels: string[];
   /** Recorded Attempt count, so the archive / delete dialog can warn. */
   attempts: number;
-  /** The one global 4D rubric-field library, for the Scoring default library (#190). */
+  /** The one global 4D rubric-field library, for the Scoring default library (#188). */
   libraryFields: EditableField[];
   /** The Validation rail, rendered in the aside beside the workbench. */
   children?: ReactNode;
