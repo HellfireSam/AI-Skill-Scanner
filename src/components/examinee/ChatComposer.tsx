@@ -18,8 +18,8 @@ export interface PendingTurnInputView {
  * Enter sends and Shift+Enter adds a line. Files attached for the next Turn and
  * Materials forwarded into it are visible, removable chips inside the composer;
  * they are recorded evidence once the Turn is sent, never before. While a Turn is
- * in flight the composer stays editable so the next message can be drafted, and
- * its placeholder says that sending resumes when the reply finishes (#140).
+ * in flight the composer stays editable so the next message can be drafted; its
+ * placeholder is the same plain prompt in every state (#140, #197).
  */
 export function ChatComposer({
   value,

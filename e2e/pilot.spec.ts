@@ -91,11 +91,8 @@ async function sendConversationTurn(
     // timeline; the reply itself arrives over the SSE Event tail (ADR-0020).
     await expect(page.getByText("Thinking…", { exact: true })).toBeVisible();
     await expect(page.getByText("Working through your request", { exact: true })).toBeVisible();
-    // #140: the composer stays editable and says that sending resumes.
-    await expect(composer).toHaveAttribute(
-      "placeholder",
-      "You can keep typing — sending resumes when this reply finishes…",
-    );
+    // #140/#197: the streaming composer keeps the one plain placeholder.
+    await expect(composer).toHaveAttribute("placeholder", "Message the agent…");
   }
   await expect(agentReplies(page)).toHaveCount(expected.repliesOnScreen, { timeout: 60_000 });
   await expect(agentReplies(page).last()).toContainText(recordedReplySnippet(expected.replyIndex), {
@@ -196,9 +193,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // matching the Config View and New Question form.
       await expect(admin.getByText("Expected output", { exact: true })).toHaveCount(1);
       await expect(admin.getByText(/Desired answer/)).toHaveCount(0);
-      // #140: the composer speaks the examinee's language. The seeded Conversation
-      // has no Turn-file capability, so the file-less placeholder renders, and the
-      // composer's accessible name is the plain word Message.
+      // #140/#197: the composer's accessible name is the plain word Message and
+      // its one plain placeholder renders in every state.
       const previewComposer = admin.getByLabel("Message", { exact: true });
       await expect(previewComposer).toBeEnabled();
       await expect(previewComposer).toHaveAttribute("placeholder", "Message the agent…");
@@ -615,8 +611,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // examinee's own Turn, and an inline system message explains the branch.
       await employee.getByRole("button", { name: "Edit Turn 1" }).click();
       const composer = employee.getByLabel("Message", { exact: true });
-      // #140: editing an earlier message states what sending will do.
-      await expect(composer).toHaveAttribute("placeholder", "Edit your message and resend…");
+      // #197: edit mode keeps the same plain placeholder; the tray explains the branch.
+      await expect(composer).toHaveAttribute("placeholder", "Message the agent…");
       await expect(composer).toHaveValue(EMPLOYEE_TURNS.first);
       await composer.fill(EMPLOYEE_TURNS.editedFirst);
       await employee.getByRole("button", { name: "Resend", exact: true }).click();
