@@ -1,21 +1,25 @@
 "use client";
 
 /**
- * The one Rubric Field editor (#181, refreshed by #182).
+ * The one Rubric Field editor (#181, refreshed by #182; info hints #190).
  *
  * Both surfaces that author a field use this component: the workbench's Scoring
  * tab (through RubricSection) and the New Question form. It owns only the editing
  * controls, never the surrounding row, so each caller keeps its own list, empty
  * state and add/remove actions while the field's shape is authored once.
  *
- * The card authors **Title**, **Assessment criteria**, **Scoring rule** (with its
- * one-line hint), **Target Value** (count types only, Integer hint) and **Weight**
- * (the proportion hint). Dimension is the group the field sits in, so it is not
- * authored here; a field's stored provenance survives for display and legacy rows
- * but is not authored here either (#182).
+ * The card authors **Title**, **Assessment criteria**, **Scoring rule**, **Target
+ * Value** (count types only) and **Weight**. The Scoring rule and Weight guidance
+ * sits behind a small info affordance that reveals its one-line hint on hover and
+ * keyboard focus, so the card reads as fields rather than a wall of helpers; the
+ * Target Value has no hint of its own. Dimension is the group the field sits in,
+ * so it is not authored here; a field's stored provenance survives for display
+ * and legacy rows but is not authored here either (#182).
  */
 
+import { useId } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
+import { InfoIcon } from "@/components/icons";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
 import { SCORING_TYPES, normaliseFieldTarget } from "@/lib/rubric-display";
 import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
@@ -42,6 +46,24 @@ interface Props {
   showWeight?: boolean;
 }
 
+/**
+ * A small `i` beside a field label whose hint appears on hover and focus. The
+ * hint stays in the accessibility tree through `aria-describedby`, so it is not
+ * a pointer-only affordance.
+ */
+function FieldInfo({ hintId, label, hint }: { hintId: string; label: string; hint: string }) {
+  return (
+    <span className="field-info">
+      <button type="button" className="field-info-btn" aria-label={`About ${label}`} aria-describedby={hintId}>
+        <InfoIcon className="icon-sm" />
+      </button>
+      <span role="tooltip" id={hintId} className="field-info-tip">
+        {hint}
+      </span>
+    </span>
+  );
+}
+
 export function RubricFieldEditor({
   field,
   onChange,
@@ -49,6 +71,9 @@ export function RubricFieldEditor({
   showTarget = true,
   showWeight = true,
 }: Props) {
+  // Unique per mounted editor: the New Question form's editor and every expanded
+  // workbench row can coexist, so the hint ids must not collide.
+  const hintBaseId = useId();
   return (
     <div className="rubric-editor-fields">
       <div className="field">
@@ -71,7 +96,14 @@ export function RubricFieldEditor({
       </div>
       <div className={showTarget && field.kind !== "boolean" ? "rubric-editor-row3" : "rubric-editor-row3 is-two"}>
         <div className="field">
-          <label className="label">{SCORING_COPY.editor.ruleLabel}</label>
+          <span className="label-row">
+            <label className="label">{SCORING_COPY.editor.ruleLabel}</label>
+            <FieldInfo
+              hintId={`${hintBaseId}-rule`}
+              label={SCORING_COPY.editor.ruleLabel}
+              hint={SCORING_COPY.editor.ruleHint}
+            />
+          </span>
           <select
             className="select"
             aria-label={`${ariaPrefix} scoring rule`}
@@ -87,7 +119,6 @@ export function RubricFieldEditor({
               </option>
             ))}
           </select>
-          <p className="hint">{SCORING_COPY.editor.ruleHint}</p>
         </div>
         {/* A Yes/No field has no meaningful target, so the input is hidden; the
             stored target stays normalised to 1. */}
@@ -103,12 +134,18 @@ export function RubricFieldEditor({
               value={field.target}
               onChange={(event) => onChange({ target: Math.max(0, Math.round(Number(event.target.value) || 0)) })}
             />
-            <p className="hint">{SCORING_COPY.editor.targetHint}</p>
           </div>
         ) : null}
         {showWeight ? (
           <div className="field">
-            <label className="label">{SCORING_COPY.editor.weightLabel}</label>
+            <span className="label-row">
+              <label className="label">{SCORING_COPY.editor.weightLabel}</label>
+              <FieldInfo
+                hintId={`${hintBaseId}-weight`}
+                label={SCORING_COPY.editor.weightLabel}
+                hint={SCORING_COPY.editor.weightHint}
+              />
+            </span>
             <input
               type="number"
               min={0.1}
@@ -118,7 +155,6 @@ export function RubricFieldEditor({
               value={field.weight}
               onChange={(event) => onChange({ weight: Number(event.target.value) || 1 })}
             />
-            <p className="hint">{SCORING_COPY.editor.weightHint}</p>
           </div>
         ) : null}
       </div>
