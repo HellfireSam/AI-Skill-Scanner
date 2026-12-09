@@ -957,33 +957,20 @@ function main(): void {
   equal(guardrailNoticeTitle("screening", "warn"), "Screening warning", "a screening warning is labelled as screening");
   equal(guardrailNoticeTitle("egress_relevance", "warn"), "Source notice", "a source warning keeps its own label");
 
-  console.log("The composer copy and the header's token measure (#140)");
+  console.log("The composer copy and the header's token measure (#140, #197)");
   equal(COMPOSER_ACCESSIBLE_NAME, "Message", "the composer's accessible name is the plain word Message");
-  equal(
-    composerPlaceholder({ streaming: false, editMode: false, filesIn: false }),
-    "Message the agent…",
-    "the default placeholder speaks the examinee's language",
-  );
-  equal(
-    composerPlaceholder({ streaming: false, editMode: false, filesIn: true }),
-    "Message the agent, or attach files…",
-    "the file-capable placeholder still advertises attaching files",
-  );
-  equal(
-    composerPlaceholder({ streaming: true, editMode: false, filesIn: false }),
-    "You can keep typing — sending resumes when this reply finishes…",
-    "the streaming placeholder explains that typing continues and sending resumes",
-  );
-  equal(
-    composerPlaceholder({ streaming: false, editMode: true, filesIn: false }),
-    "Edit your message and resend…",
-    "the edit placeholder says what sending will do",
-  );
-  equal(
-    composerPlaceholder({ streaming: true, editMode: true, filesIn: true }),
-    "You can keep typing — sending resumes when this reply finishes…",
-    "an in-flight reply states the sending pause before edit or file copy",
-  );
+  // #197: one plain placeholder in every state; the tray's hint line, edit strip
+  // and attachment control carry the state-specific copy instead.
+  const composerStates = [
+    ["the default state", { streaming: false, editMode: false, filesIn: false }],
+    ["the streaming state", { streaming: true, editMode: false, filesIn: false }],
+    ["edit mode", { streaming: false, editMode: true, filesIn: false }],
+    ["the file-capable state", { streaming: false, editMode: false, filesIn: true }],
+    ["all capabilities together", { streaming: true, editMode: true, filesIn: true }],
+  ] as const;
+  for (const [label, state] of composerStates) {
+    equal(composerPlaceholder(state), "Message the agent…", `${label} keeps the one plain placeholder`);
+  }
 
   console.log("The refreshed chat copy (#177)");
   equal(

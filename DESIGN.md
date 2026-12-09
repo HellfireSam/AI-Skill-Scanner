@@ -607,12 +607,11 @@ has no app chrome:
   returns after send, and it stays editable while a Turn is in flight so the examinee can draft the next
   message: Send/Enter are disabled with the stated reason, typed text, caret and focus survive, and a
   visible **Stop** control interrupts the running Turn (recorded as an interrupted attempt, not a Turn)
-  so the next Turn can be sent. Its accessible name is **Message** and its placeholder speaks the examinee's
-  language: **Message the agent…** by default, **Message the agent, or attach files…** when the Question
-  accepts Turn files, **You can keep typing — sending resumes when this reply finishes…** while a reply is
-  in flight, and **Edit your message and resend…** when editing an earlier message. The Send / Resend /
-  Stop labels and the Enter hint line are unchanged. Attachments, edit and regenerate stay gated with the
-  sending rule; removable attachment/Material chips sit before send; the composer closes after finish.
+  so the next Turn can be sent. Its accessible name is **Message** and its placeholder is the one plain
+  **Message the agent…** in every state — default, streaming, file-capable and edit mode; the rest of the
+  tray — hint line, edit strip, attachment control and Send / Resend / Stop labels — carries the
+  state-specific copy. The Enter hint line is unchanged. Attachments, edit and regenerate stay gated with
+  the sending rule; removable attachment/Material chips sit before send; the composer closes after finish.
 - **Terminal Session**: the composer closes with "This Session is closed. The conversation is read-only
   evidence." A finished or time-limit Session has already moved to its report; only an abandoned Session
   keeps an inline notice, because an abandoned Session has no frozen record to open.

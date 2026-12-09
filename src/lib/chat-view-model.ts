@@ -150,16 +150,14 @@ export interface ChatRenderContext {
 export const COMPOSER_ACCESSIBLE_NAME = "Message";
 
 /**
- * The composer placeholder for its current state (#140).
+ * The composer placeholder (#140, #197): one plain prompt in every state.
  *
- * Order matters: while a reply is in flight the one useful thing to say is that
- * sending will resume; then edit mode explains what sending will do; then the
- * file capability is advertised; otherwise the default states the plain action.
+ * Streaming, edit mode and the file capability no longer fork the placeholder;
+ * the tray's hint line, edit strip and attachment control carry that state's copy.
+ * The `state` argument stays part of the signature so the composer keeps passing
+ * its state to one helper.
  */
-export function composerPlaceholder(state: { streaming: boolean; editMode: boolean; filesIn: boolean }): string {
-  if (state.streaming) return "You can keep typing — sending resumes when this reply finishes…";
-  if (state.editMode) return "Edit your message and resend…";
-  if (state.filesIn) return "Message the agent, or attach files…";
+export function composerPlaceholder(_state: { streaming: boolean; editMode: boolean; filesIn: boolean }): string {
   return "Message the agent…";
 }
 
