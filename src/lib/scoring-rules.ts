@@ -21,7 +21,7 @@
  * The stored `kind` of a Rubric Field. The value is the wire/database token; the
  * label is the interface wording (`SCORING_RULES[kind].label`).
  */
-export type FieldKind = "count_at_least" | "count_at_most" | "boolean";
+export type FieldKind = "count_at_least" | "count_at_most" | "boolean" | "zero_at_target";
 
 /**
  * How a rule turns the judged value into a score:
@@ -52,6 +52,10 @@ export interface ScoringRule {
   authorable: boolean;
   /** True for a rule retained only to read and replay stored instruments. */
   retired: boolean;
+  /** The Session report's full-marks sentence for this rule and target. */
+  fullMarksText: (target: number) => string;
+  /** The Session report's measured-value sentence for this rule and target. */
+  measurementText: (target: number, value: number | boolean | null) => string;
 }
 
 /**
@@ -67,6 +71,8 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: false,
     authorable: true,
     retired: false,
+    fullMarksText: () => "Full marks: the behaviour is present.",
+    measurementText: (_target, value) => (value === true ? "Present" : "Absent"),
   },
   count_at_least: {
     kind: "count_at_least",
@@ -76,6 +82,13 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: true,
     authorable: true,
     retired: false,
+    // A zero target is scored against an effective target of 1 (scoring.ts), so
+    // "any count" would be a lie: zero scores 0 and one scores full marks.
+    fullMarksText: (target) => (target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one."),
+    measurementText: (target, value) => {
+      const counted = typeof value === "number" ? value : 0;
+      return target > 0 ? `${counted} of ${target} required` : `${counted} counted`;
+    },
   },
   count_at_most: {
     kind: "count_at_most",
@@ -85,6 +98,27 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
     allowsZeroTarget: true,
     authorable: true,
     retired: false,
+    fullMarksText: (target) => (target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found."),
+    measurementText: (target, value) => {
+      const counted = typeof value === "number" ? value : 0;
+      return target > 0 ? `${counted} found, limit ${target}` : `${counted} found (limit 0)`;
+    },
+  },
+  zero_at_target: {
+    kind: "zero_at_target",
+    label: "Zero at target",
+    direction: "falls",
+    authorsTarget: true,
+    // Zero tolerance is what Yes / No (or Count at most at target 0) is for: this
+    // rule's target is the count at which the score reaches zero, so it starts at 1.
+    allowsZeroTarget: false,
+    authorable: true,
+    retired: false,
+    fullMarksText: () => "Full marks: none found.",
+    measurementText: (target, value) => {
+      const counted = typeof value === "number" ? value : 0;
+      return `${counted} found; zero at ${target}`;
+    },
   },
 };
 
@@ -170,25 +204,14 @@ export function normaliseFieldTarget(kind: FieldKind, target: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * The full-marks sentence clause the Session report shows for one field, derived
- * from the rule's direction and the authored target.
+ * The full-marks sentence the Session report shows for one field, derived from the
+ * rule's own copy (a rule that counts defects has full marks at zero).
  */
 export function fieldFullMarksText(kind: FieldKind, target: number): string {
-  if (SCORING_RULES[kind].direction === "present") return "Full marks: the behaviour is present.";
-  if (SCORING_RULES[kind].direction === "rises") {
-    // A zero target is scored against an effective target of 1 (scoring.ts), so
-    // "any count" would be a lie: zero scores 0 and one scores full marks.
-    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one.";
-  }
-  return target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found.";
+  return SCORING_RULES[kind].fullMarksText(target);
 }
 
 /** The measured-value sentence the Session report shows for one field. */
 export function fieldMeasurementText(kind: FieldKind, target: number, value: number | boolean | null): string {
-  if (SCORING_RULES[kind].direction === "present") return value === true ? "Present" : "Absent";
-  const counted = typeof value === "number" ? value : 0;
-  if (SCORING_RULES[kind].direction === "rises") {
-    return target > 0 ? `${counted} of ${target} required` : `${counted} counted`;
-  }
-  return target > 0 ? `${counted} found, limit ${target}` : `${counted} found (limit 0)`;
+  return SCORING_RULES[kind].measurementText(target, value);
 }

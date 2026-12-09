@@ -626,11 +626,11 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
       template = row.elicitation !== "conditional";
     }
     if (typeof row.target !== "number") {
-      throw new Error(`rubric.fields[${index}].target must be a number.`);
+      throw new Error(`rubric.fields[${index}].target: The Target Value must be a number.`);
     }
     const targetError = fieldTargetError(row.kind, row.target);
     if (targetError !== null) {
-      throw new Error(`rubric.fields[${index}].target ${targetError.replace(/^The Target Value /, "")}.`);
+      throw new Error(`rubric.fields[${index}].target: ${targetError}`);
     }
     if (typeof row.weight !== "number" || !Number.isFinite(row.weight) || row.weight <= 0) {
       throw new Error(`rubric.fields[${index}].weight must be a positive number.`);

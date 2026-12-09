@@ -22,6 +22,7 @@ import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { InfoIcon } from "@/components/icons";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
 import { SCORING_TYPES, normaliseFieldTarget } from "@/lib/rubric-display";
+import { defaultFieldTarget, fieldTargetError, SCORING_RULES } from "@/lib/scoring-rules";
 import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
 
 /** The editable shape of one Rubric Field. `sourceRef` is display/legacy only. */
@@ -110,7 +111,11 @@ export function RubricFieldEditor({
             value={field.kind}
             onChange={(event) => {
               const kind = event.target.value as FieldKind;
-              onChange({ kind, target: normaliseFieldTarget(kind, field.target) });
+              const kept = normaliseFieldTarget(kind, field.target);
+              // A rule can carry a stricter Target Value contract than the old one:
+              // switching to Zero at target from a zero target starts at its
+              // minimum instead of silently saving an invalid pair.
+              onChange({ kind, target: fieldTargetError(kind, kept) === null ? kept : defaultFieldTarget(kind) });
             }}
           >
             {SCORING_TYPES.map((option) => (
@@ -127,12 +132,20 @@ export function RubricFieldEditor({
             <label className="label">{SCORING_COPY.editor.targetLabel}</label>
             <input
               type="number"
-              min={0}
+              min={SCORING_RULES[field.kind].allowsZeroTarget ? 0 : 1}
               step={1}
               className="input"
               aria-label={`${ariaPrefix} target value`}
+              aria-invalid={fieldTargetError(field.kind, field.target) !== null}
               value={field.target}
-              onChange={(event) => onChange({ target: Math.max(0, Math.round(Number(event.target.value) || 0)) })}
+              onChange={(event) =>
+                onChange({
+                  target: Math.max(
+                    SCORING_RULES[field.kind].allowsZeroTarget ? 0 : 1,
+                    Math.round(Number(event.target.value) || 0),
+                  ),
+                })
+              }
             />
           </div>
         ) : null}

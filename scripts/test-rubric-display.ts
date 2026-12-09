@@ -23,6 +23,7 @@ import {
   sourceRefText,
 } from "../src/lib/rubric-display";
 import { peerTrackFor } from "../src/lib/peer-comparison";
+import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
 import {
   ReportFieldBreakdown,
   REPORT_BREAKDOWN_SUBTITLE,
@@ -65,14 +66,40 @@ console.log("Scoring type wording");
 equal(SCORING_TYPE_LABELS.boolean, "Yes / No", "boolean reads Yes / No");
 equal(SCORING_TYPE_LABELS.count_at_least, "Count at least", "count_at_least reads Count at least");
 equal(SCORING_TYPE_LABELS.count_at_most, "Count at most", "count_at_most reads Count at most");
+equal(SCORING_TYPE_LABELS.zero_at_target, "Zero at target", "zero_at_target reads Zero at target");
 equal(
   SCORING_TYPES.map((entry) => entry.value),
-  ["boolean", "count_at_least", "count_at_most"],
-  "the select offers Yes / No first, then the two count types",
+  ["boolean", "count_at_least", "count_at_most", "zero_at_target"],
+  "the select offers Yes / No first, then the counted rules",
 );
 equal(normaliseFieldTarget("boolean", 7), 1, "a Yes/No target is normalised to 1");
 equal(normaliseFieldTarget("count_at_least", 7), 7, "a count target is preserved");
 equal(normaliseFieldTarget("count_at_most", 0), 0, "a zero count target is preserved");
+equal(normaliseFieldTarget("zero_at_target", 4), 4, "a Zero at target value is preserved");
+equal(fieldScoringRule("zero_at_target", 4), "Zero at target · target 4", "the report line spells out the new rule");
+
+// The editor rejects a Target Value of 0 for Zero at target: the input's floor is
+// the rule's, and an invalid stored pair is flagged.
+const editorField = {
+  label: "Invented figures",
+  description: "Count invented figures.",
+  kind: "zero_at_target" as const,
+  target: 4,
+  weight: 1,
+  dimension: "output" as const,
+};
+const editorHtml = renderedHtml(
+  createElement(RubricFieldEditor, { field: editorField, onChange: () => undefined }),
+);
+assert(editorHtml.includes('min="1"'), "the Zero at target input forbids a Target Value below 1");
+assert(
+  editorHtml.includes(">Zero at target<"),
+  "the Scoring rule select offers Zero at target",
+);
+const invalidEditorHtml = renderedHtml(
+  createElement(RubricFieldEditor, { field: { ...editorField, target: 0 }, onChange: () => undefined }),
+);
+assert(invalidEditorHtml.includes('aria-invalid="true"'), "a zero Target Value on Zero at target is flagged invalid");
 
 // ---------------------------------------------------------------------------
 console.log("4D source references at every group boundary");

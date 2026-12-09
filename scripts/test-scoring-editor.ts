@@ -858,7 +858,7 @@ equal(SCORING_COPY.editor.criteriaLabel, "Assessment criteria", "the instruction
 equal(SCORING_COPY.editor.ruleLabel, "Scoring rule", "the scoring shape select is labelled Scoring rule");
 equal(
   SCORING_COPY.editor.ruleHint,
-  "Yes/No for a behaviour that is present or absent; Count at least / Count at most for a targeted number of items",
+  "Yes/No for a behaviour that is present or absent; Count at least / Count at most / Zero at target for a targeted number of items",
   "the Scoring rule carries its one-line hint",
 );
 equal(SCORING_COPY.editor.targetLabel, "Target Value", "the count target input is labelled Target Value");

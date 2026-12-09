@@ -176,6 +176,13 @@
       "when": 1796750031845,
       "tag": "0024_collapse_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796796293342,
+      "tag": "0025_zero_at_target_rule",
+      "breakpoints": true
     }
   ]
 }

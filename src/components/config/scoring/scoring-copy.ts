@@ -32,7 +32,7 @@ export const SCORING_COPY = {
     criteriaLabel: "Assessment criteria",
     ruleLabel: "Scoring rule",
     ruleHint:
-      "Yes/No for a behaviour that is present or absent; Count at least / Count at most for a targeted number of items",
+      "Yes/No for a behaviour that is present or absent; Count at least / Count at most / Zero at target for a targeted number of items",
     targetLabel: "Target Value",
     weightLabel: "Weight",
     weightHint: "The dimension score is split between its fields in proportion to their weights",

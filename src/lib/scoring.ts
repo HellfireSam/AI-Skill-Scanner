@@ -1,4 +1,4 @@
-import { isFieldKind } from "./scoring-rules";
+import { fieldTargetError, isFieldKind } from "./scoring-rules";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
@@ -51,6 +51,14 @@ export function fieldScore(
       if (value <= target) return 100;
       // Each occurrence above target costs 25 points, floored at 0.
       return Math.max(0, 100 - 25 * (value - target));
+    }
+    case "zero_at_target": {
+      // Full marks at zero occurrences, linear fall to zero at the target, floored
+      // at 0 above it: target 4 scores 100/75/50/25/0 for 0/1/2/3/4-or-more
+      // (ADR-0054). The target is authored as at least 1.
+      const target = field.target > 0 ? field.target : 1;
+      const value = Number(rawValue) || 0;
+      return clamp(1 - value / target, 0, 1) * 100;
     }
     default:
       return 0;
@@ -313,10 +321,15 @@ export function conversationInstrumentError(
     if (field.key.trim() === "") return "A Conversation instrument field has no key — add a key before saving.";
     if (keys.has(field.key)) return `Two Conversation instrument fields share the key "${field.key}".`;
     keys.add(field.key);
-    // The canonical rule definition owns which kinds exist (#202); Ready
-    // re-checks it because a rollback or direct write can bypass the save parser.
+    // The canonical rule definition owns which kinds exist and what a valid Target
+    // Value is (#202/#203); Ready re-checks it because a rollback or direct write
+    // can bypass the save parser.
     if (!isFieldKind(field.kind)) {
       return `Conversation instrument field "${field.key}" has an unsupported kind.`;
+    }
+    const targetProblem = fieldTargetError(field.kind, field.target);
+    if (targetProblem !== null) {
+      return `Conversation instrument field "${field.key}" has an invalid Target Value: ${targetProblem}`;
     }
     if (field.dimension !== "output" && field.dimension !== "prompt") {
       return `Conversation instrument field "${field.key}" is not in an applicable dimension (output or prompt).`;

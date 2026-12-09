@@ -23,6 +23,7 @@ import {
   conversationInstrumentError,
   currentDimensions,
   displayWeightedTotal,
+  fieldMeetsTarget,
   fieldResultsFor,
   fieldScore,
   tokenEfficiencyScore,
@@ -649,6 +650,67 @@ assert(mcCorrectnessScore(multi, [1, 2]).score === 100, "multi-select all correc
 assert(close(mcCorrectnessScore(multi, [1]).score, 50), "multi-select partial scores partial credit");
 assert(mcCorrectnessScore(multi, [1, 3]).score === 0, "multi-select negative marking cancels a correct pick");
 assert(mcCorrectnessScore(multi, [1, 2, 3, 4]).score === 0, "selecting everything is penalised to zero");
+
+console.log("zero_at_target rule (#203, ADR-0054)");
+const zeroField = (target: number): RubricField => ({
+  key: "defects",
+  label: "Defects found",
+  description: "Count distinct defects.",
+  kind: "zero_at_target",
+  target,
+  weight: 1,
+  dimension: "output",
+  sortOrder: 0,
+});
+equal(fieldScore(zeroField(4), 0), 100, "zero occurrences score full marks");
+equal(fieldScore(zeroField(4), 1), 75, "one occurrence costs a quarter of the target");
+equal(fieldScore(zeroField(4), 2), 50, "two occurrences score half");
+equal(fieldScore(zeroField(4), 3), 25, "three occurrences score a quarter");
+equal(fieldScore(zeroField(4), 4), 0, "the target scores zero");
+equal(fieldScore(zeroField(4), 9), 0, "values above the target floor at zero");
+assert(Math.abs(fieldScore(zeroField(3), 1) - 100 * (1 - 1 / 3)) < 1e-9, "a non-square target keeps the linear curve");
+assert(fieldMeetsTarget(zeroField(4), 0), "zero finds is the full-marks outcome");
+assert(!fieldMeetsTarget(zeroField(4), 1), "a found defect is not full marks");
+assert(fieldTargetError("zero_at_target", 4) === null, "a Zero at target field accepts a Target Value of 4");
+assert(fieldTargetError("zero_at_target", 0) !== null, "a Zero at target field rejects a Target Value of 0");
+assert(fieldTargetError("zero_at_target", -1) !== null, "a Zero at target field rejects a negative Target Value");
+assert(
+  conversationInstrumentError([zeroField(4)], { output: 100, prompt: 0, token_efficiency: 0 }) === null,
+  "Ready accepts a well-formed Zero at target instrument",
+);
+assert(
+  conversationInstrumentError([zeroField(0)], { output: 100, prompt: 0, token_efficiency: 0 }) !== null,
+  "Ready refuses a Zero at target field with a zero Target Value",
+);
+// The retired rule keeps its curve and its zero target: the migration is safe
+// because Count at most at target 0 and Zero at target at target 4 score the same.
+const retiredMost = field({ kind: "count_at_most", target: 0 });
+for (const value of [0, 1, 2, 3, 4]) {
+  equal(
+    fieldScore(zeroField(4), value),
+    fieldScore(retiredMost, value),
+    `Count at most at target 0 and Zero at target at 4 agree at ${value}`,
+  );
+}
+assert(
+  conversationInstrumentError([retiredMost], { output: 100, prompt: 0, token_efficiency: 0 }) === null,
+  "a stored Count at most field still passes Ready",
+);
+const zeroExplanation = explainField({
+  key: "defects",
+  label: "Defects found",
+  description: "Count distinct defects.",
+  dimension: "output",
+  kind: "zero_at_target",
+  target: 4,
+  weight: 1,
+  value: 2,
+  evidence: "Two defects.",
+  score: 50,
+  elicited: true,
+});
+equal(zeroExplanation.measurement, "2 found; zero at 4", "the report measures a Zero at target field in plain words");
+equal(zeroExplanation.fullMarks, "Full marks: none found.", "the report states full marks as none found");
 
 console.log("canonical scoring rules (#202)");
 // One canonical definition owns the kinds, their labels and their validity: every

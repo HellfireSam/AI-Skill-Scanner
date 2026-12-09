@@ -248,7 +248,7 @@ export const rubricFields = pgTable(
     // from TypeScript, so adding a rule also needs a migration
     // (`npm run db:generate` + `npm run db:migrate`). `test:scoring` fails when
     // this list drifts from the canonical `FIELD_KINDS`.
-    check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean')`),
+    check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean', 'zero_at_target')`),
     check("rubric_fields_dimension_check", sql`${table.dimension} in ('output', 'prompt')`),
     check("rubric_fields_elicitation_check", sql`${table.elicitation} is null or ${table.elicitation} in ('required', 'conditional')`),
     uniqueIndex("rubric_fields_question_key_unique").on(table.questionId, table.key),

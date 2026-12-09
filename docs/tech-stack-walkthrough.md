@@ -1371,7 +1371,8 @@ Each rubric field becomes a 0–100 score via `fieldScore` (`:32-52`):
 
 - `boolean` → 100 or 0;
 - `count_at_least` → `clamp(value / target, 0, 1) * 100`;
-- `count_at_most` → 100 up to target, then −25 per extra occurrence, floored at 0.
+- `count_at_most` → 100 up to target, then −25 per extra occurrence, floored at 0 (retained for replay only, ADR-0054);
+- `zero_at_target` → `clamp(1 - value / target, 0, 1) * 100`: full marks at zero occurrences, zero at the target (target 4 scores 100/75/50/25/0).
 
 Fields are aggregated by weight (`aggregateFields`, `:80-95`), and the **Weighted Total**
 renormalises over dimensions that actually apply (`:166-173`):

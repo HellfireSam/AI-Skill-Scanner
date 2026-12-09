@@ -40,6 +40,7 @@ import {
   unelicitedFields,
   everyConversationFieldJudged,
   validateConversationJudgeResponse,
+  type ConversationJudgeFieldSpec,
   type ConversationJudgeRequest,
   type ConversationJudgeResponse,
 } from "../src/lib/judge";
@@ -840,6 +841,68 @@ async function testFieldCommentaryContract(): Promise<void> {
   );
 }
 
+async function testZeroAtTargetParity(): Promise<void> {
+  console.log("zero_at_target full-marks parity (TypeScript curve vs judge worker, ADR-0054)");
+  const fixture = loadFixture();
+  const stub = await startStubServer();
+  try {
+    const zeroField: ConversationJudgeFieldSpec = {
+      key: "del_invented_figures",
+      label: "States invented figures",
+      description: "Count distinct figures in the Submission that the task material does not state.",
+      kind: "zero_at_target",
+      target: 4,
+      weight: 1,
+      dimension: "output",
+      sourceRef: null,
+    };
+    const request = {
+      ...requestFor(fixture, {
+        llm: { ...requestFor(fixture).llm, baseUrl: stub.baseUrl, apiKey: "stub-key", cacheEnabled: false },
+        passes: 1,
+      }),
+    };
+    request.configuration = {
+      ...request.configuration,
+      fields: [...request.configuration.fields, zeroField],
+    };
+    const commentary = {
+      overview: "Counted the invented figures in the brief",
+      criteria: "The brief states figures the material does not support.",
+      evidenceItems: [{ item: "Invented revenue figure", description: "No material states it." }],
+      evidence: "Counted: the revenue figure in the brief.",
+    };
+    const verdict = (value: number, signal: Record<string, unknown>) => ({
+      value,
+      elicited: true,
+      ...commentary,
+      ...signal,
+    });
+
+    // One found defect is short of full marks: the worker must keep the tip (and
+    // not claim no action), which only agrees with the client if both curves say
+    // the field is not met in full.
+    stub.setQueue([JSON.stringify({ fields: { ...fixture.response.fields, del_invented_figures: verdict(1, { tip: "Ask the agent to cite the source of every figure." }) } })]);
+    const short = await runConversationJudgeWorker(request);
+    equal(short.response.fields?.del_invented_figures.value, 1, "the new rule's count is judged");
+    assert(
+      (short.response.fields?.del_invented_figures.tip ?? "").length > 0,
+      "one found defect is short of full marks in both languages",
+    );
+    equal(short.response.fields?.del_invented_figures.noAction, undefined, "a found defect carries no no-action signal");
+
+    // No defect is the full-marks outcome: the worker must state no action, which
+    // the client rejects if either curve disagreed.
+    stub.setQueue([JSON.stringify({ fields: { ...fixture.response.fields, del_invented_figures: verdict(0, { noAction: true }) } })]);
+    const clean = await runConversationJudgeWorker(request);
+    equal(clean.response.fields?.del_invented_figures.noAction, true, "zero defects is full marks in both languages");
+    assert(fieldMeetsTarget(zeroField, 0), "the TypeScript curve agrees zero defects is full marks");
+    assert(!fieldMeetsTarget(zeroField, 1), "the TypeScript curve agrees a found defect is not full marks");
+  } finally {
+    await stub.close();
+  }
+}
+
 async function testIndependentPasses(): Promise<void> {
   console.log("repeat-pass aggregation");
   const fixture = loadFixture();
@@ -1141,6 +1204,7 @@ async function main(): Promise<void> {
   await testWorkerAndInjection();
   await testMalformedReplies();
   await testFieldCommentaryContract();
+  await testZeroAtTargetParity();
   await testIndependentPasses();
   await testJudgeCallRetry();
   await testContractRepair();

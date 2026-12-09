@@ -96,9 +96,9 @@ function parseFields(raw: unknown, type: QuestionType): { ok: true; value: Parse
     if (!isFieldKind(row.kind)) return { ok: false, error: `fields[${index}].kind is invalid.` };
     if (!isFieldDimension(row.dimension)) return { ok: false, error: `fields[${index}].dimension is invalid.` };
     const target = asNumber(row.target) ?? (row.kind === "boolean" ? 1 : 0);
-    // The canonical rule definition owns the Target Value contract (#202).
+    // The canonical rule definition owns the Target Value contract (#202/#203).
     const targetError = fieldTargetError(row.kind, target);
-    if (targetError !== null) return { ok: false, error: `fields[${index}].target ${targetError.replace(/^The Target Value /, "")}` };
+    if (targetError !== null) return { ok: false, error: `fields[${index}].target: ${targetError}` };
     const weight = asNumber(row.weight) ?? 1;
     if (weight <= 0) return { ok: false, error: `fields[${index}].weight must be greater than zero.` };
     // The retired Applies-to value (#164) is tolerated on an old save payload and

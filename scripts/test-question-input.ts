@@ -160,6 +160,49 @@ const badConversationDimension = parseQuestionBody(
   conversationRecord,
 );
 assert(!badConversationDimension.ok, "a Conversation field in a non-judged dimension is rejected on save");
+const zeroAtTarget = parseQuestionBody(
+  {
+    type: "conversation",
+    dimensionWeights: conversationWeights,
+    fields: [
+      { key: "conv_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 4, dimension: "prompt" },
+    ],
+  },
+  conversationRecord,
+);
+assert(zeroAtTarget.ok, "a Zero at target rubric field parses on save");
+assert(
+  zeroAtTarget.ok && zeroAtTarget.value.fields[0].kind === "zero_at_target" && zeroAtTarget.value.fields[0].target === 4,
+  "the Zero at target rule and its Target Value survive parsing",
+);
+const zeroTargetRefused = parseQuestionBody(
+  {
+    type: "conversation",
+    dimensionWeights: conversationWeights,
+    fields: [
+      { key: "conv_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 0, dimension: "prompt" },
+    ],
+  },
+  conversationRecord,
+);
+assert(!zeroTargetRefused.ok, "a Zero at target field with a Target Value of 0 is refused on save");
+assert(
+  !zeroTargetRefused.ok && zeroTargetRefused.error.includes("at least 1"),
+  "the refusal names the rule's Target Value floor",
+);
+const retiredMost = parseQuestionBody(
+  {
+    type: "open_ended",
+    dimensionWeights: openWeights,
+    fields: [{ label: "Unsupported claims", kind: "count_at_most", target: 0, dimension: "output" }],
+  },
+  openRecord,
+);
+assert(
+  retiredMost.ok && retiredMost.value.fields[0].kind === "count_at_most" && retiredMost.value.fields[0].target === 0,
+  "a stored Count at most field with a zero target still parses (#203 retention)",
+);
+
 const openField = parseQuestionBody(
   {
     type: "open_ended",
