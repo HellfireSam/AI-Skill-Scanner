@@ -82,6 +82,20 @@ export function configuredJudgeModelIdFrom(env: NodeJS.ProcessEnv): string | nul
   return configured !== "" ? configured : null;
 }
 
+/**
+ * The Conversation assessor's per-call HTTP timeout (ADR-0053). A 17-18 field v4
+ * reply can take far longer than the single-turn harness call the shared
+ * `LLM_TIMEOUT_MS` was sized for, and a reasoning spike may pause before the
+ * first token. The judge therefore gets its own, longer bound; `llmConfig` takes
+ * the larger of it and the shared harness timeout so an operator who deliberately
+ * raised `LLM_TIMEOUT_MS` is never shortened.
+ */
+export function getJudgeLlmTimeoutMs(): number {
+  loadEnv();
+  const configured = Number(process.env.JUDGE_LLM_TIMEOUT_MS ?? "120000");
+  return Number.isFinite(configured) && configured > 0 ? configured : 120_000;
+}
+
 export function getRootDir(): string {
   return process.cwd();
 }

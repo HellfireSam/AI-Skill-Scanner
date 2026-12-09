@@ -1,4 +1,4 @@
-"""Deterministic LLM-as-judge helpers for protocol version 2.
+"""Deterministic LLM-as-judge helpers for protocol versions 2 and 4.
 
 The worker receives recorded agent outputs from the engine. For every requested
 rubric field it asks the model for a value plus short evidence, normalises and
@@ -6,8 +6,12 @@ clamps the value here, and returns one judged entry per agent output. The worker
 never executes the agent, so judging is the whole job.
 
 Values are normalised so the TypeScript scoring engine never sees malformed
-judgements. Because the provider is a reasoning model, a truncated or unparseable
-JSON response is retried once with a larger token budget and the cache bypassed.
+judgements. Because the provider is a reasoning model (and reasoning tokens count
+against the completion allowance), an empty, cut-off, transient or unparseable
+reply is retried once with a materially larger allowance and the cache bypassed
+(ADR-0053). Protocol v4 additionally validates the per-field commentary contract
+before returning and repairs a violation with a feedback round rather than
+failing the whole assessment.
 """
 
 from __future__ import annotations
@@ -16,6 +20,16 @@ import json
 import time
 
 from llm import LlmClient, LlmError
+
+# A reasoning model can spend most of its completion allowance thinking before it
+# writes any JSON. The retry therefore buys a materially larger allowance rather
+# than a token few, so a reply that was cut off at the first allowance can finish.
+# The v2 Open-Ended calls keep their original +2,500 allowance (parity-frozen
+# behaviour); the v4 Conversation assessor needs a materially larger bump because
+# its reply carries per-field commentary for up to 18 fields (ADR-0053).
+V4_RETRY_TOKEN_BUMP = 8_000
+V2_RETRY_TOKEN_BUMP = 2_500
+DEFAULT_ATTEMPTS = 2
 
 
 class JudgeProtocolError(Exception):
@@ -82,22 +96,55 @@ def _field_specs(fields: list[dict]) -> str:
     )
 
 
-def _call_with_retry(client: LlmClient, messages: list[dict], base_tokens: int, use_cache: bool = True) -> dict:
+def _call_with_retry(
+    client: LlmClient,
+    messages: list[dict],
+    base_tokens: int,
+    use_cache: bool = True,
+    attempts: int = DEFAULT_ATTEMPTS,
+    retry_bump: int = V2_RETRY_TOKEN_BUMP,
+) -> dict:
+    """One JSON judgement, retried once at a larger allowance.
+
+    Retries cover the three ways a reasoning model's reply is unusable without a
+    retry being wasted: a transient transport/provider failure (timeout, empty
+    reply, 429/5xx), a reply cut off at the completion allowance, and a reply that
+    is not a JSON object. A cached reply that was unusable is dropped so a queue
+    retry of the same request re-rolls instead of replaying it.
+    """
     last_error: Exception | None = None
-    for attempt in range(2):
-        max_tokens = base_tokens if attempt == 0 else base_tokens + 2500
-        result = client.chat(
-            messages,
-            max_tokens=max_tokens,
-            json_mode=True,
-            use_cache=use_cache and attempt == 0,
-        )
+    for attempt in range(max(1, attempts)):
+        max_tokens = base_tokens + retry_bump * attempt
+        use_this_cache = use_cache and attempt == 0
+        try:
+            result = client.chat(
+                messages,
+                max_tokens=max_tokens,
+                json_mode=True,
+                use_cache=use_this_cache,
+            )
+        except LlmError as error:
+            last_error = error
+            if use_this_cache:
+                client.drop_cache(messages, max_tokens)
+            if not getattr(error, "retryable", False) or attempt == attempts - 1:
+                raise
+            continue
+        if result.get("finishReason") == "length":
+            # Parsing a cut-off object usually fails anyway; naming the cause keeps
+            # the final error honest when it does not.
+            last_error = ValueError("Judge reply was cut off at the completion allowance.")
+            if use_this_cache:
+                client.drop_cache(messages, max_tokens)
+            continue
         try:
             return extract_json(result["content"])
         except (ValueError, json.JSONDecodeError) as error:
             last_error = error
+            if use_this_cache:
+                client.drop_cache(messages, max_tokens)
             continue
-    raise ValueError(f"Judge returned unusable JSON after a retry: {last_error}")
+    raise ValueError(f"Judge returned unusable JSON after {max(1, attempts)} attempt(s): {last_error}")
 
 
 def judge_output(
@@ -464,12 +511,11 @@ RUBRIC FIELDS to judge (JSON array):
 {field_specs}
 
 Judge every field above and return, for each field key, one object:
-- "value": a boolean for boolean fields, or a non-negative integer for count fields.
-- "elicited": false when the task gave no occasion to perform the behaviour; never score a missing occasion as 0. Include "elicitReason" with a short reason when false.
-- "turnId": for a positive prompt-dimension verdict, the id of the Active-Path Turn that evidences it.
-- "quote": for a positive prompt-dimension verdict, the examinee's exact words from that Turn (at most 40 words).
-- "evidence": the supporting note for the verdict (at most 40 words). For an output-dimension (Deliverable) field this is REQUIRED and must be a verbatim quote from the Submission or a compact list of the items you counted. For a negative prompt-dimension verdict, give a short reason. The report shows it as a hint under the counted items.
-- "elicitReason": a short reason when elicited is false.
+- "value": a boolean for boolean fields, or a non-negative integer for count fields. Always include it.
+- "elicited": true when the task occasioned the behaviour; false when the task gave no occasion to perform it. Never score a missing occasion as 0. Always include it, and include "elicitReason" with a short reason when it is false.
+- "turnId": REQUIRED whenever a prompt-dimension field's value is positive — a boolean true, or a count of 1 or more, not only a Yes/No field. Use the numeric id shown on the Active-Path <turn> in the transcript.
+- "quote": REQUIRED whenever a prompt-dimension field's value is positive: the examinee's exact words from that Turn (at most 40 words).
+- "evidence": the supporting note for the verdict (at most 40 words). For an output-dimension (Deliverable) field this is REQUIRED on every elicited verdict and must be a verbatim quote from the Submission or a compact list of the items you counted. For a negative prompt-dimension verdict, give a short reason. The report shows it as a hint under the counted items.
 - "overview": REQUIRED for every field: a plain one-line summary (at most 20 words) of how the field was judged, written for the employee, e.g. "Two of the three safety-critical jobs were planned first; J-15 was missed".
 - "criteria": REQUIRED for an elicited field: a short explanation (2-4 sentences) of why this answer earned that value against the field's rule, naming what the examinee did or omitted. Do not repeat the raw rubric text.
 - "evidenceItems": REQUIRED for an elicited field: the counted or found items, one object per item, at most 12 items:
@@ -491,6 +537,7 @@ Hard rules:
 - A "tip" is general prompting guidance the employee can reuse in any session, not a description of this field's deficiency or a list of what to add to this submission.
 - An elicited output-dimension verdict without "evidence" is invalid: quote the Submission that supports the value, or list the items you counted.
 - Return every requested field. Do not invent field keys.
+- Self-check before you answer: every requested field key appears exactly once; every field carries "value", "elicited" and "overview"; every elicited field carries "criteria" and at least one "evidenceItems" row; every elicited output-dimension field carries "evidence"; every positive prompt-dimension field carries both "turnId" and "quote"; and every elicited field carries exactly one of "tip" or "noAction".
 
 Respond exactly as:
 {{"fields": {{"<field_key>": {{"value": <boolean or integer>, "elicited": <true or false>, "elicitReason": "<short reason, only when not elicited>", "turnId": <turn id, only for a positive prompt verdict>, "quote": "<verbatim examinee quote, only for a positive prompt verdict>", "evidence": "<Submission quote or counted items for an output field; short reason for a negative prompt verdict>", "overview": "<one-line summary for the employee>", "criteria": "<why this answer earned the value>", "evidenceItems": [{{"item": "<short label>", "description": "<what was found and why it counts>", "quote": "<optional verbatim quote>", "note": "<optional caveat>"}}], "tip": "<general prompting guidance for any session, only when not met in full>", "noAction": <true, only when met in full>}}}}}}"""
@@ -597,6 +644,192 @@ def _aggregate_passes(passes: list[dict], fields: list[dict], active_path_ids: s
     return final, warnings
 
 
+# The first v4 call's completion allowance. Reasoning tokens count against it, so
+# it must fit a reasoning spike plus a full 17-18-field commentary reply.
+V4_INITIAL_ALLOWANCE = 24_000
+
+# How many feedback repair rounds a single judge pass may spend fixing its reply.
+MAX_CONTRACT_REPAIRS = 2
+
+# The shared violation message for an unanchored positive Conversation verdict.
+POSITIVE_PROMPT_ANCHOR_VIOLATION = (
+    'it is a positive prompt verdict but has no valid "turnId" from the Active Path '
+    'and no "quote" of the examinee\'s exact words'
+)
+
+
+def _is_positive_value(value) -> bool:
+    """True for a positive v4 verdict: a boolean true or a count of 1 or more."""
+    return value is True or (isinstance(value, int) and value >= 1)
+
+
+def _conversation_contract_violations(
+    fields: list[dict], raw_fields: dict, active_path_ids: set
+) -> list:
+    """Names every way one pass breaks the v4 live-reply contract.
+
+    Returns ``[(field_key, message)]``. The message is written for the model: the
+    repair round quotes it back. A field is checked exactly as the TypeScript
+    client will validate it, so the worker repairs the reply the client would
+    otherwise reject and records the failure only when the model cannot comply.
+    """
+    aggregated, _ = _aggregate_passes([raw_fields], fields, active_path_ids)
+    violations: list = []
+    for field in fields:
+        key = str(field.get("key"))
+        kind = str(field.get("kind") or "boolean")
+        dimension = field.get("dimension")
+        raw = raw_fields.get(key)
+        if not isinstance(raw, dict):
+            violations.append((key, "the field is missing entirely; return a verdict for it"))
+            continue
+        if raw.get("value") is None:
+            violations.append((key, 'it has no "value"'))
+        if not isinstance(raw.get("elicited"), bool):
+            violations.append((key, 'it must state "elicited": true or false'))
+        verdict = aggregated.get(key)
+        if verdict is None:
+            value = _normalise_value(kind, raw.get("value"))
+            if dimension == "prompt" and raw.get("elicited") is True and _is_positive_value(value):
+                violations.append((key, POSITIVE_PROMPT_ANCHOR_VIOLATION))
+            else:
+                violations.append((key, "it could not be judged into a complete verdict"))
+            continue
+        if not verdict.get("overview"):
+            violations.append((key, 'it has no "overview"'))
+        if not verdict.get("elicited"):
+            continue
+        if not verdict.get("criteria"):
+            violations.append((key, 'it has no "criteria" explanation of the value'))
+        if not verdict.get("evidenceItems"):
+            violations.append(
+                (
+                    key,
+                    'it has no "evidenceItems" rows; give at least one row, saying nothing qualified '
+                    "when the count is zero",
+                )
+            )
+        if dimension == "output" and not verdict.get("evidence"):
+            violations.append(
+                (
+                    key,
+                    'it is an elicited Deliverable field with no "evidence" note; quote the Submission '
+                    "or list the items you counted",
+                )
+            )
+        if dimension == "prompt":
+            if _is_positive_value(verdict.get("value")) and (
+                verdict.get("turnId") is None or not verdict.get("quote")
+            ):
+                violations.append((key, POSITIVE_PROMPT_ANCHOR_VIOLATION))
+        if not _meets_target(kind, field.get("target"), verdict.get("value")) and not verdict.get("tip"):
+            violations.append(
+                (
+                    key,
+                    'it is short of its target so it needs a general prompting "tip" the employee can '
+                    "apply in any session",
+                )
+            )
+    return violations
+
+
+def _conversation_repair_prompt(violations: list) -> str:
+    """The feedback message that asks the model to patch only the broken fields."""
+    keys: list = []
+    for key, _message in violations:
+        if key not in keys:
+            keys.append(key)
+    bullets = "\n".join(f'- "{key}": {message}.' for key, message in violations)
+    key_list = ", ".join(f'"{key}"' for key in keys)
+    return f"""Your previous reply does not satisfy the required response contract:
+{bullets}
+
+Return ONE JSON object with the same top-level shape ({{"fields": {{...}}}}) that contains ONLY these field keys: {key_list}.
+For each listed key return its COMPLETE verdict object. Keep every already-judged "value" and "elicited" exactly as in your previous reply: the judgement is decided and must not move.
+Each verdict needs "overview"; an elicited verdict also needs "criteria", at least one "evidenceItems" row, and a general prompting "tip" when the field is short of its target or "noAction": true when it is met in full. An elicited Deliverable (output-dimension) verdict also needs a non-empty "evidence" quote or counted-items note. Any positive prompt-dimension verdict (true, or a count of 1 or more) needs a numeric "turnId" from the Active Path and the examinee's exact "quote" from that Turn.
+Do not include any other field key and do not explain. Respond with JSON only."""
+
+
+def _merge_repair_patch(raw_fields: dict, patch: dict, fields: list[dict]) -> dict:
+    """Merges a repair patch into the pass under repair.
+
+    A repair may add the missing anchor/commentary, may fill a value or
+    ``elicited`` state the model never stated, and may introduce a field the model
+    omitted. It may never replace an already-judged ``value`` or ``elicited``
+    state: the report may not silently change the score.
+    """
+    merged = dict(raw_fields)
+    for field in fields:
+        key = field.get("key")
+        entry = patch.get(key) if isinstance(patch, dict) else None
+        if not isinstance(entry, dict):
+            continue
+        original = merged.get(key)
+        if not isinstance(original, dict):
+            merged[key] = dict(entry)
+            continue
+        repaired = dict(original)
+        for name, value in entry.items():
+            # Lock only a judgement that was actually stated: a missing value (or a
+            # missing elicited flag) is a gap the repair is allowed to fill.
+            if name == "value" and original.get("value") is not None:
+                continue
+            if name == "elicited" and isinstance(original.get("elicited"), bool):
+                continue
+            repaired[name] = value
+        merged[key] = repaired
+    return merged
+
+
+def _judge_conversation_pass(
+    client: LlmClient,
+    messages: list[dict],
+    fields: list[dict],
+    active_path_ids: set,
+    use_cache: bool,
+    pass_index: int,
+) -> tuple[dict, list, int]:
+    """One judge pass, repaired with feedback until it satisfies the v4 contract."""
+    warnings: list = []
+    current: dict = {}
+    violations: list = []
+    repairs = 0
+    for contract_round in range(MAX_CONTRACT_REPAIRS + 1):
+        if contract_round == 0:
+            parsed = _call_with_retry(
+                client, messages, V4_INITIAL_ALLOWANCE, use_cache=use_cache, retry_bump=V4_RETRY_TOKEN_BUMP
+            )
+            reply = parsed.get("fields")
+            if not isinstance(reply, dict):
+                reply = parsed
+            current = reply
+        else:
+            repair_messages = messages + [
+                {"role": "assistant", "content": json.dumps({"fields": current}, ensure_ascii=False)},
+                {"role": "user", "content": _conversation_repair_prompt(violations)},
+            ]
+            parsed = _call_with_retry(
+                client, repair_messages, V4_INITIAL_ALLOWANCE, use_cache=False, retry_bump=V4_RETRY_TOKEN_BUMP
+            )
+            patch = parsed.get("fields")
+            if not isinstance(patch, dict):
+                patch = parsed
+            current = _merge_repair_patch(current, patch, fields)
+            repairs += 1
+        violations = _conversation_contract_violations(fields, current, active_path_ids)
+        if not violations:
+            if repairs > 0:
+                warnings.append(f"judge pass {pass_index + 1}: repaired the reply after {repairs} contract violation round(s)")
+            return current, warnings, repairs
+    # The queue retries the same request: replaying a cached reply that already
+    # failed the contract would make the failure permanent, so forget it.
+    client.drop_cache(messages, V4_INITIAL_ALLOWANCE, json_mode=True)
+    detail = "; ".join(f'"{key}": {message}' for key, message in violations[:6])
+    raise JudgeProtocolError(
+        f"the assessor reply still breaks the response contract after {repairs} repair round(s): {detail}"
+    )
+
+
 def judge_conversation_request(request: dict) -> dict:
     """Protocol v4: judge the Active Path plus the declared Submission."""
     if not isinstance(request, dict):
@@ -621,7 +854,10 @@ def judge_conversation_request(request: dict) -> dict:
     passes_requested = request.get("passes")
     passes = 1 if not isinstance(passes_requested, int) else max(1, min(3, passes_requested))
     llm_config = dict(request.get("llm") or {})
-    llm_config["maxCalls"] = max(int(llm_config.get("maxCalls") or 4), passes)
+    # A pass may need its first call (plus one larger-allowance retry) and up to two
+    # repair calls (each of which may itself retry): never starve the repair loop.
+    calls_per_pass = (1 + MAX_CONTRACT_REPAIRS) * DEFAULT_ATTEMPTS
+    llm_config["maxCalls"] = max(int(llm_config.get("maxCalls") or 4), passes * calls_per_pass)
     client = LlmClient(llm_config)
     messages = [
         {"role": "system", "content": CONVERSATION_SYSTEM_PROMPT},
@@ -629,29 +865,35 @@ def judge_conversation_request(request: dict) -> dict:
     ]
     started = time.time()
     before = client.usage()
-    pass_results: list[dict] = []
-    warnings: list[str] = []
-    judge_model = str(llm_config.get("model") or "")
-    for pass_index in range(passes):
-        try:
-            parsed = _call_with_retry(
-                client,
-                messages,
-                7000,
-                # Repeated passes must be independent: do not replay the cache.
-                use_cache=passes == 1,
-            )
-        except LlmError as error:
-            raise JudgeProtocolError(f"judge pass {pass_index + 1}: {error}") from error
-        raw_fields = parsed.get("fields")
-        if not isinstance(raw_fields, dict):
-            raw_fields = parsed
-        pass_results.append(raw_fields)
-    after = client.usage()
-    judge_tokens = {key: max(0, int(after[key]) - int(before[key])) for key in ("input", "output", "total")}
     active_path_ids = {
         item.get("turnId") for item in active_path if isinstance(item, dict) and isinstance(item.get("turnId"), int)
     }
+    pass_results: list[dict] = []
+    warnings: list[str] = []
+    contract_repairs = 0
+    judge_model = str(llm_config.get("model") or "")
+    for pass_index in range(passes):
+        try:
+            raw_fields, pass_warnings, repairs = _judge_conversation_pass(
+                client,
+                messages,
+                fields,
+                active_path_ids,
+                # Repeated passes must be independent: do not replay the cache.
+                use_cache=passes == 1,
+                pass_index=pass_index,
+            )
+        except LlmError as error:
+            raise JudgeProtocolError(f"judge pass {pass_index + 1}: {error}") from error
+        except JudgeProtocolError as error:
+            raise JudgeProtocolError(f"judge pass {pass_index + 1}: {error}") from error
+        except ValueError as error:
+            raise JudgeProtocolError(f"judge pass {pass_index + 1}: {error}") from error
+        pass_results.append(raw_fields)
+        warnings.extend(pass_warnings)
+        contract_repairs += repairs
+    after = client.usage()
+    judge_tokens = {key: max(0, int(after[key]) - int(before[key])) for key in ("input", "output", "total")}
     final_fields, pass_warnings = _aggregate_passes(pass_results, fields, active_path_ids)
     warnings.extend(pass_warnings)
     for field in fields:
@@ -667,4 +909,6 @@ def judge_conversation_request(request: dict) -> dict:
         "judgeDurationMs": max(int((time.time() - started) * 1000), 1),
         "judgeModel": judge_model,
         "passes": passes,
+        "contractRepairs": contract_repairs,
+        "judgeCalls": client.calls,
     }

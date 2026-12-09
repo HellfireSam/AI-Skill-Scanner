@@ -23,7 +23,7 @@ import { validateEgressBootConfig } from "../src/lib/egress/config";
 import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
-import { JUDGE_JOB, registerJudgeHandler } from "../src/lib/queue/judge";
+import { JUDGE_JOB, registerJudgeHandler, syncJudgeQueueSettings } from "../src/lib/queue/judge";
 import {
   VALIDATION_EXPIRE_SECONDS,
   VALIDATION_JOB,
@@ -73,6 +73,10 @@ async function main(): Promise<void> {
 
   await boss.start();
   await registerDemoHandler(boss, logger.child({ queue: DEMO_JOB }));
+  // Apply the configured hard timeout/retry settings to a queue that may already
+  // exist (queue options only take effect at creation). The Conversation assessor
+  // needs the longer JUDGE_TIMEOUT_SECONDS allowance (ADR-0053).
+  await syncJudgeQueueSettings(boss);
   await registerJudgeHandler(boss, logger.child({ queue: JUDGE_JOB }), {
     // Judging is asynchronous: the worker applies the result through the engine's
     // scoring math and records judging Events; a terminal failure is recorded

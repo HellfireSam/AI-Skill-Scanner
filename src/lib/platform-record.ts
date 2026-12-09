@@ -218,7 +218,7 @@ export function buildPlatformRecord(env: NodeJS.ProcessEnv = process.env): Platf
     queue: {
       retryLimit: integerEnv(env.JUDGE_RETRY_LIMIT, 3),
       retryDelaySeconds: integerEnv(env.JUDGE_RETRY_DELAY_SECONDS, 2),
-      timeoutSeconds: integerEnv(env.JUDGE_TIMEOUT_SECONDS, 120),
+      timeoutSeconds: integerEnv(env.JUDGE_TIMEOUT_SECONDS, 300),
     },
     http: {
       rateLimitMutationsPerMinute: rateLimit.limit,

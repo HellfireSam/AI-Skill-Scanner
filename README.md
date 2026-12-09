@@ -259,6 +259,7 @@ npm run test:judge         # judge-only protocol v2 (real Python worker, local s
 npm run test:acceptance-fixtures # G5: the committed acceptance provider fixtures cover every journey Turn (offline)
 npm run test:e2e           # G5: Playwright acceptance journey against the fixture-mode stack (see below)
 npm run judge:replay -- --job <id>  # re-run a specific judging job from its recorded payload
+npm run judge:verify-conversation   # live Conversation assessor pass-rate check (needs Postgres + a key; not CI)
 ```
 
 The G2 evidence is committed at `data/parity/oracle.json` (12 Attempt fixtures, 2 Validation fixtures, 2 explicit warning cases — missing judgement and pipeline-warning ordering — and 9 explicit Repeat Count aggregation cases) and `data/parity/multiple-choice-cases.json` (10 frozen Multiple Choice answer-key cases); both are captured from the frozen pre-cutover scoring reference at `scripts/parity/legacy-scoring.ts`. `npm run test:parity` rebuilds them with no network, key, database or Python. Regenerate only deliberately with `npm run parity:generate` (requires Python for the legacy policy cross-check). See [docs/testing.md](docs/testing.md).

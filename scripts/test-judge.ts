@@ -34,6 +34,7 @@ import {
   replayJudgeJob,
   sendJudgeJob,
   sendJudgeJobInTransaction,
+  syncJudgeQueueSettings,
   type JudgeJobData,
   type JudgeRunner,
 } from "../src/lib/queue/judge";
@@ -80,12 +81,15 @@ interface StubServer {
   baseUrl: string;
   requests: Array<{ authorization: string | undefined; body: Record<string, unknown> }>;
   setContent(content: string | null): void;
+  /** Scripts the next replies; `null` serves the default valid judgement. */
+  setQueue(contents: Array<string | null>): void;
   close(): Promise<void>;
 }
 
 function startStubServer(): Promise<StubServer> {
   const requests: StubServer["requests"] = [];
   let overrideContent: string | null = null;
+  let queue: Array<string | null> = [];
 
   const server = http.createServer((request, response) => {
     let raw = "";
@@ -101,7 +105,8 @@ function startStubServer(): Promise<StubServer> {
         // empty body is fine; the test asserts where it matters
       }
       requests.push({ authorization: request.headers.authorization, body });
-      const content = overrideContent ?? stubJudgeContent(body);
+      const queued = queue.length > 0 ? queue.shift() : undefined;
+      const content = queued === undefined ? (overrideContent ?? stubJudgeContent(body)) : (queued ?? stubJudgeContent(body));
       response.writeHead(200, { "content-type": "application/json" });
       response.end(
         JSON.stringify({
@@ -122,6 +127,9 @@ function startStubServer(): Promise<StubServer> {
         requests,
         setContent(content: string | null) {
           overrideContent = content;
+        },
+        setQueue(contents: Array<string | null>) {
+          queue = [...contents];
         },
         close: () =>
           new Promise<void>((done) => {
@@ -241,6 +249,25 @@ async function partA(): Promise<void> {
       "the worker authenticates with the provider config from the request",
     );
     assert(run.wallMs > 0, "the client reports wall time");
+
+    // ADR-0053 adds the transient retry to v2 as well; the allowance bump stays
+    // at the parity-frozen +2,500 tokens.
+    stub.setQueue([""]);
+    const beforeRetry = stub.requests.length;
+    const retryBase = judgeRequest(stub.baseUrl);
+    const v2Retried = await runJudgeWorker({
+      ...retryBase,
+      llm: { ...retryBase.llm, maxCalls: 12 },
+    });
+    assert(v2Retried.response.ok === true, "an empty v2 reply is retried and judged");
+    assert(
+      stub.requests.length - beforeRetry === 5,
+      "the empty v2 output call is retried; the remaining calls are unchanged",
+    );
+    assert(
+      Number(stub.requests[beforeRetry + 1]?.body.max_tokens) === 7_500,
+      "the v2 retry keeps the original +2,500-token allowance",
+    );
 
     const generic = await runJudgeWorker(judgeRequest(stub.baseUrl, { questionKey: "missing-question" }));
     assert(generic.response.ok === true, "no custom Judging Pipeline falls back to the shared generic engine");
@@ -661,6 +688,20 @@ async function partB(): Promise<void> {
       20_000,
     );
     assert(terminalStored !== null, "the exhausted job is failed after its retries");
+
+    console.log("an existing judge queue picks up configured settings (ADR-0053)");
+    // createQueue options only apply at first creation, so a deployment that
+    // raises the Conversation assessor's hard timeout must re-apply it to the
+    // queue that already exists.
+    await syncJudgeQueueSettings(boss, { retryLimit: 2, retryDelaySeconds: 1, expireInSeconds: 333 });
+    const synced = await boss.getQueue(JUDGE_JOB);
+    assert(synced?.expireInSeconds === 333, "a changed judge timeout reaches an existing queue");
+    assert(synced?.retryLimit === 2, "the configured retry limit reaches an existing queue");
+    await syncJudgeQueueSettings(boss, { retryLimit: 2, retryDelaySeconds: 1, expireInSeconds: 60 });
+    assert(
+      (await boss.getQueue(JUDGE_JOB))?.expireInSeconds === 60,
+      "the judge queue timeout can be restored",
+    );
   } finally {
     await boss.stop({ graceful: false });
     await stub.close();

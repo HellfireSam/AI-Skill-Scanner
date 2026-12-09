@@ -84,7 +84,8 @@ of silently falling back to live network calls.
 | `SESSION_MAX_AGE_HOURS` | JWT session lifetime | `12` |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@hk.pwc.com` / `admin` |
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
-| `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
+| `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill); the worker re-applies it to an existing queue | `300` |
+| `JUDGE_LLM_TIMEOUT_MS` | Per-call HTTP bound for the Conversation assessor (ADR-0053); read with a safe clamp like `LLM_TIMEOUT_MS`, and the shared `LLM_TIMEOUT_MS` still wins when it is higher | `120000` |
 | `JUDGE_MODEL` | Dedicated Conversation (protocol v4) judge Model id; must be declared in the Provider/Model catalog. Unset falls back to `LLM_MODEL`; Open-Ended v2 always uses `LLM_MODEL` | unset |
 | `OBJECT_STORAGE` | `memory` (in-process; the code default for tests), `filesystem` (one-machine dev/demo, so the seed and the web/worker processes share bytes; `.env.example` uses this) or `s3` (durable pilot storage) | `memory` (code); `.env.example` ships `filesystem` |
 | `OBJECT_STORAGE_DIR` | Shared directory for `OBJECT_STORAGE=filesystem` (the demo compose stack mounts a named volume here) | `data/object-store` |

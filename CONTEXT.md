@@ -315,7 +315,9 @@ The number of independent model runs an evaluation executes for a Question. Qual
 _Avoid_: retries, attempts
 
 **Assessor**:
-The LLM that evaluates Rubric Fields for Output Scoring and Prompt Scoring, and that judges a Validation replay. Multiple Choice Selection Questions use their answer key instead. The refreshed interface copy says **assessor** — the Validation rail reads **Assessor model**, the replay log's footer **Assessed by** (#183) — while the implementation keeps the code and contract names `judge`, Judge Model and the judging pipeline, and a few older report lines still print "judge" (`Judge warnings`). The Conversation assessor protocol is currently v4 (ADR-0047).
+The LLM that evaluates Rubric Fields for Output Scoring and Prompt Scoring, and that judges a Validation replay. Multiple Choice Selection Questions use their answer key instead. The refreshed interface copy says **assessor** — the Validation rail reads **Assessor model**, the replay log's footer **Assessed by** (#183) — while the implementation keeps the code and contract names `judge`, Judge Model and the judging pipeline, and a few older report lines still print "judge" (`Judge warnings`). The Conversation assessor protocol is currently v4 (ADR-0047); its live reply is strict, but the worker retries a transient/incomplete reply and repairs a contract violation with feedback before the assessment fails (ADR-0053).
+**Assessor repair**
+A bounded feedback round inside the Conversation assessor: when a live v4 reply breaks the response contract (a missing overview/criteria/evidence item, an unanchored positive counted field, a missing Deliverable evidence note or an omitted field), the worker sends the model the named violation and asks for a patch containing only the offending fields, then re-validates. A repair may add the missing material but never moves a judged `value` or `elicited`; after the repair allowance the attempt records an honest failure and the cached reply is dropped so the queue retry re-rolls (ADR-0053).
 _Avoid_: scorer, evaluator
 
 **Assessor agreement**:
@@ -327,7 +329,7 @@ The judged result of a Conversation Attempt under its Question's instrument (ADR
 _Avoid_: grading, review, scoring tab
 
 **No score**:
-The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). It reads **No score** as plain text with no marker — never a fabricated score and never a promised assessment; **"Not assessed" is retired** (#174). No-score Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Awaiting assessment** while the v4 assessor runs, and as a failed result (never a zero) if judging fails.
+The display state of a finished Conversation Attempt whose Question has no configured instrument. The Attempt is stored with its frozen evidence and counted, but never scored, and its DB status stays `unscored` (the API contract does not change). It reads **No score** as plain text with no marker — never a fabricated score and never a promised assessment; **"Not assessed" is retired** (#174). No-score Attempts never enter score distributions, dimension averages or histograms. An instrumented Conversation is instead scored asynchronously — visible as **Awaiting assessment** while the v4 assessor runs (it retries a slow/incomplete call and repairs an inconsistent reply, ADR-0053), and as a failed result (never a zero) only if recovery is exhausted.
 _Avoid_: not assessed, pending score, ungraded, incomplete
 
 **Not elicited**:

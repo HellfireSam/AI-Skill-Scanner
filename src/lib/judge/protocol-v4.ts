@@ -152,6 +152,13 @@ export interface ConversationJudgeResponse {
   judgeModel?: string;
   /** Number of passes the worker actually ran. */
   passes?: number;
+  /**
+   * How many feedback repair rounds the worker spent fixing a reply that broke
+   * the live contract. Zero on a first-try pass; diagnostics, never a score input.
+   */
+  contractRepairs?: number;
+  /** Model calls the worker made, including cache hits, retries and repair rounds. */
+  judgeCalls?: number;
 }
 
 export interface ConversationJudgeValidationOptions {

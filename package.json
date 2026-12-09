@@ -78,6 +78,7 @@
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install --with-deps chromium",
     "judge:replay": "tsx scripts/replay-judge.ts",
+    "judge:verify-conversation": "tsx scripts/verify-conversation-judge.ts",
     "test:egress": "tsx scripts/test-egress.ts",
     "fixtures:egress": "tsx scripts/generate-egress-fixtures.ts",
     "test:conversation-assessment": "tsx scripts/test-conversation-assessment.ts",

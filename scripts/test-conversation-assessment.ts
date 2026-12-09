@@ -27,11 +27,13 @@
 
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { loadServerConfig } from "../src/lib/db/config";
 import {
   CONVERSATION_JUDGE_PROTOCOL_VERSION,
   buildConversationJudgeRequest,
+  type ConversationFieldVerdict,
   buildJudgeRequest,
   runConversationJudgeWorker,
   sanitizeJudgeRequest,
@@ -115,18 +117,21 @@ function requestFor(fixture: AssessmentFixture, overrides: Partial<ConversationJ
 // Local OpenAI-compatible stub (no network beyond loopback)
 // ---------------------------------------------------------------------------
 
+/** A scripted stub reply: plain text, or text with a status/finish_reason. */
+type StubReply = string | { content: string; status?: number; finishReason?: string; delayMs?: number };
+
 interface StubServer {
   baseUrl: string;
   requests: Array<{ authorization: string | undefined; body: Record<string, unknown> }>;
   setContent(content: string | null): void;
-  setQueue(contents: string[]): void;
+  setQueue(contents: StubReply[]): void;
   close(): Promise<void>;
 }
 
 function startStubServer(): Promise<StubServer> {
   const requests: StubServer["requests"] = [];
   let overrideContent: string | null = null;
-  let queue: string[] = [];
+  let queue: StubReply[] = [];
 
   const server = http.createServer((request, response) => {
     let raw = "";
@@ -142,15 +147,25 @@ function startStubServer(): Promise<StubServer> {
         // the tests assert request shape where it matters
       }
       requests.push({ authorization: request.headers.authorization, body });
-      const content = queue.length > 0 ? (queue.shift() as string) : (overrideContent ?? "");
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(
-        JSON.stringify({
-          model: "stub-judge-model",
-          choices: [{ index: 0, message: { role: "assistant", content } }],
-          usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
-        }),
-      );
+      const queued = queue.length > 0 ? queue.shift() : undefined;
+      const reply =
+        typeof queued === "string"
+          ? { content: queued }
+          : (queued ?? { content: overrideContent ?? "" });
+      const send = () => {
+        response.writeHead(reply.status ?? 200, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({
+            model: "stub-judge-model",
+            choices: [
+              { index: 0, message: { role: "assistant", content: reply.content }, finish_reason: reply.finishReason ?? null },
+            ],
+            usage: { prompt_tokens: 11, completion_tokens: 7, total_tokens: 18 },
+          }),
+        );
+      };
+      if (reply.delayMs !== undefined) setTimeout(send, reply.delayMs);
+      else send();
     });
   });
 
@@ -164,7 +179,7 @@ function startStubServer(): Promise<StubServer> {
         setContent(content: string | null) {
           overrideContent = content;
         },
-        setQueue(contents: string[]) {
+        setQueue(contents: StubReply[]) {
           queue = [...contents];
         },
         close: () =>
@@ -831,11 +846,19 @@ async function testIndependentPasses(): Promise<void> {
   const stub = await startStubServer();
   try {
     // Three passes with one divergent boolean vote: majority wins, agreement is 2/3.
+    // The divergent pass is still a contract-valid reply: a false boolean is short
+    // of its target, so it carries a tip instead of the no-action signal.
     const agreeing = JSON.stringify({ fields: fixture.response.fields });
+    const divergingGoal: ConversationFieldVerdict = {
+      ...fixture.response.fields!.conv_goal_before_work,
+      value: false,
+      tip: "State the goal and the audience before asking for work.",
+    };
+    delete divergingGoal.noAction;
     const diverging = JSON.stringify({
       fields: {
         ...fixture.response.fields,
-        conv_goal_before_work: { value: false, elicited: true },
+        conv_goal_before_work: divergingGoal,
       },
     });
     stub.setQueue([agreeing, agreeing, diverging]);
@@ -847,6 +870,214 @@ async function testIndependentPasses(): Promise<void> {
     equal(run.response.passes, 3, "the worker runs every requested pass");
     equal(run.response.fields?.conv_goal_before_work.value, true, "a majority vote decides the boolean value");
     equal(run.response.fields?.conv_goal_before_work.agreement, 0.67, "divergent passes report per-field agreement");
+  } finally {
+    await stub.close();
+  }
+}
+
+/** A recorded-shape reply with its v4 commentary stripped: the pre-#176 verdict shape. */
+function legacyFieldsOf(fixture: AssessmentFixture): NonNullable<ConversationJudgeResponse["fields"]> {
+  const fields: NonNullable<ConversationJudgeResponse["fields"]> = {};
+  for (const [key, verdict] of Object.entries(fixture.response.fields ?? {})) {
+    fields[key] = {
+      value: verdict.value,
+      elicited: verdict.elicited,
+      ...(verdict.elicitReason !== undefined ? { elicitReason: verdict.elicitReason } : {}),
+      ...(verdict.turnId !== undefined ? { turnId: verdict.turnId } : {}),
+      ...(verdict.quote !== undefined ? { quote: verdict.quote } : {}),
+      ...(verdict.evidence !== undefined ? { evidence: verdict.evidence } : {}),
+    };
+  }
+  return fields;
+}
+
+/** The stub LLM connection: live network remains loopback, the response is scripted. */
+function stubLlmFor(fixture: AssessmentFixture, baseUrl: string, overrides: Partial<ConversationJudgeRequest["llm"]> = {}) {
+  return { ...requestFor(fixture).llm, baseUrl, apiKey: "stub-key", cacheEnabled: false, ...overrides };
+}
+
+async function testJudgeCallRetry(): Promise<void> {
+  console.log("assessor resilience: transient and cut-off replies are retried (ADR-0053)");
+  const fixture = loadFixture();
+  const fieldCount = fixture.payload.configuration.fields.length;
+  const valid = () => JSON.stringify({ fields: fixture.response.fields });
+  const stub = await startStubServer();
+  try {
+    const stubLlm = stubLlmFor(fixture, stub.baseUrl);
+    const request = () => requestFor(fixture, { llm: stubLlm, passes: 1 });
+
+    // A transient empty reply is retried, never reported as the terminal failure.
+    stub.setQueue(["", valid()]);
+    let before = stub.requests.length;
+    const retried = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "an empty model reply is retried");
+    const allowances = stub.requests.slice(before).map((entry) => Number(entry.body.max_tokens));
+    equal(allowances[0], 24_000, "the first v4 call allowance fits reasoning plus commentary");
+    equal(allowances[1], 32_000, "the v4 retry asks for the larger allowance");
+    equal(Object.keys(retried.response.fields ?? {}).length, fieldCount, "the retried reply is judged");
+
+    // A reply cut off at the completion allowance is retried at the larger one.
+    stub.setQueue([{ content: valid(), finishReason: "length" }, valid()]);
+    before = stub.requests.length;
+    await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "a reply cut off at the allowance is retried");
+
+    // A truncated (unparseable) reply is retried at the larger allowance too.
+    stub.setQueue(['{"fields": {"conv_goal_before_work": {"value": true', valid()]);
+    before = stub.requests.length;
+    await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "truncated JSON is retried");
+    equal(
+      Number(stub.requests[before + 1]?.body.max_tokens),
+      32_000,
+      "the truncated-reply retry asks for the larger allowance",
+    );
+
+    // A provider timeout is retried rather than failing the assessment.
+    stub.setQueue([{ content: valid(), delayMs: 800 }, valid()]);
+    before = stub.requests.length;
+    await runConversationJudgeWorker(
+      requestFor(fixture, { llm: { ...stubLlm, timeoutMs: 250 }, passes: 1 }),
+    );
+    equal(stub.requests.length - before, 2, "a provider timeout is retried");
+
+    // A transient provider fault (503 with and without JSON mode) is retried.
+    stub.setQueue([{ content: "", status: 503 }, { content: "", status: 503 }, valid()]);
+    before = stub.requests.length;
+    await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 3, "a transient provider fault is retried");
+  } finally {
+    await stub.close();
+  }
+}
+
+async function testContractRepair(): Promise<void> {
+  console.log("assessor resilience: contract violations are repaired (ADR-0053)");
+  const fixture = loadFixture();
+  const valid = () => JSON.stringify({ fields: fixture.response.fields });
+  const stub = await startStubServer();
+  try {
+    const stubLlm = stubLlmFor(fixture, stub.baseUrl);
+    const request = () => requestFor(fixture, { llm: stubLlm, passes: 1 });
+
+    // A reply with no commentary is repaired with feedback, not failed.
+    stub.setQueue([JSON.stringify({ fields: legacyFieldsOf(fixture) }), valid()]);
+    let before = stub.requests.length;
+    const repaired = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "a reply with no commentary is repaired");
+    equal(repaired.response.contractRepairs, 1, "the worker reports the repair round");
+    const repairMessages = (stub.requests[before + 1]?.body.messages ?? []) as Array<{ content?: string }>;
+    equal(repairMessages.length, 4, "the repair call carries the reply and a feedback message");
+    const feedback = repairMessages[3]?.content ?? "";
+    assert(feedback.includes("overview"), "the feedback names the missing overview");
+    assert(feedback.includes("criteria"), "the feedback names the missing criteria");
+    assert(feedback.includes("evidence"), "the feedback names the missing Deliverable evidence");
+    assert(
+      Object.values(repaired.response.fields ?? {}).every((verdict) => (verdict.overview ?? "").length > 0),
+      "the repaired reply carries an overview on every field",
+    );
+    equal(
+      repaired.response.fields?.del_required_facts.value,
+      fixture.response.fields?.del_required_facts.value,
+      "a repair never moves a judged value",
+    );
+
+    // A positive counted prompt verdict without an anchor is repaired without moving the score.
+    const anchorless = structuredClone(fixture.response.fields)!;
+    anchorless.conv_iterates = { ...anchorless.conv_iterates, value: 2 };
+    delete anchorless.conv_iterates.turnId;
+    delete anchorless.conv_iterates.quote;
+    const anchorPatch = { fields: { conv_iterates: { turnId: 101, quote: "build on the last reply", value: 99 } } };
+    stub.setQueue([JSON.stringify({ fields: anchorless }), JSON.stringify(anchorPatch)]);
+    before = stub.requests.length;
+    const anchored = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "an unanchored positive counted verdict is repaired");
+    equal(anchored.response.fields?.conv_iterates.value, 2, "the repair cannot move the judged count");
+    equal(anchored.response.fields?.conv_iterates.turnId, 101, "the repaired verdict carries its Turn anchor");
+
+    // A missing "value" or "elicited" is a gap the repair may fill.
+    const unstated = structuredClone(fixture.response.fields)!;
+    unstated.conv_questions_reasoning = {
+      ...unstated.conv_questions_reasoning,
+      value: null as unknown as boolean,
+    };
+    delete (unstated.conv_questions_reasoning as { elicited?: boolean }).elicited;
+    stub.setQueue([
+      JSON.stringify({ fields: unstated }),
+      JSON.stringify({ fields: { conv_questions_reasoning: { value: true, elicited: true } } }),
+    ]);
+    before = stub.requests.length;
+    const filledState = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "an unstated value/elicited state is repaired");
+    equal(filledState.response.fields?.conv_questions_reasoning.value, true, "the repair fills the unstated value");
+    equal(filledState.response.fields?.conv_questions_reasoning.elicited, true, "the repair fills the unstated elicited state");
+
+    // A field the model omitted is repaired.
+    const missingField = structuredClone(fixture.response.fields)!;
+    delete missingField.conv_questions_reasoning;
+    stub.setQueue([JSON.stringify({ fields: missingField }), valid()]);
+    before = stub.requests.length;
+    const filled = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "an omitted field is repaired");
+    assert(
+      filled.response.fields?.conv_questions_reasoning !== undefined,
+      "the repaired reply returns the omitted field",
+    );
+  } finally {
+    await stub.close();
+  }
+}
+
+async function testRepairExhaustion(): Promise<void> {
+  console.log("assessor resilience: an unrepaired reply fails honestly and is not cached (ADR-0053)");
+  const fixture = loadFixture();
+  const valid = () => JSON.stringify({ fields: fixture.response.fields });
+  const legacy = () => JSON.stringify({ fields: legacyFieldsOf(fixture) });
+  const stub = await startStubServer();
+  try {
+    const exhaustedRequest = () =>
+      requestFor(fixture, { llm: stubLlmFor(fixture, stub.baseUrl), passes: 1 });
+
+    // A reply that cannot be repaired is an honest failure naming the violations.
+    stub.setContent(legacy());
+    let before = stub.requests.length;
+    let exhaustedError = "";
+    try {
+      await runConversationJudgeWorker(exhaustedRequest());
+    } catch (error) {
+      exhaustedError = (error as Error).message;
+    }
+    assert(exhaustedError.includes("contract"), "an unrepaired reply fails honestly and names the contract");
+    equal(
+      stub.requests.length - before,
+      3,
+      "the worker makes one call per allowed repair round plus the first call",
+    );
+
+    // A reply that failed the contract is not replayed from cache on the queue retry.
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-judge-cache-"));
+    try {
+      const cachedLlm = stubLlmFor(fixture, stub.baseUrl, { cacheEnabled: true, cacheDir });
+      stub.setContent(legacy());
+      try {
+        await runConversationJudgeWorker(requestFor(fixture, { llm: cachedLlm, passes: 1 }));
+      } catch {
+        // expected: the legacy shape cannot be repaired when the stub repeats it
+      }
+      stub.setContent(valid());
+      before = stub.requests.length;
+      const afterRetry = await runConversationJudgeWorker(requestFor(fixture, { llm: cachedLlm, passes: 1 }));
+      equal(
+        stub.requests.length - before,
+        1,
+        "a reply that failed the contract is not replayed from cache on retry",
+      );
+      const firstRetryMessages = (stub.requests[before]?.body.messages ?? []) as unknown[];
+      equal(firstRetryMessages.length, 2, "the retry starts with a fresh judge call, not a repair call");
+      equal(afterRetry.response.contractRepairs, 0, "the fresh reply needed no repair");
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
   } finally {
     await stub.close();
   }
@@ -911,6 +1142,9 @@ async function main(): Promise<void> {
   await testMalformedReplies();
   await testFieldCommentaryContract();
   await testIndependentPasses();
+  await testJudgeCallRetry();
+  await testContractRepair();
+  await testRepairExhaustion();
   testJudgeModelSeparation();
   testSanitisedQueuePayload();
   await testConversationScoringMath();

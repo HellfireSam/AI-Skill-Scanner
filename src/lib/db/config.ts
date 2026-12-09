@@ -78,7 +78,13 @@ const serverConfigSchema = z.object({
   ...authEnvShape,
   JUDGE_RETRY_LIMIT: z.coerce.number().int().min(0).max(10).default(3),
   JUDGE_RETRY_DELAY_SECONDS: z.coerce.number().int().min(1).max(300).default(2),
-  JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  /**
+   * The hard bound for one queued judging job. A Conversation v4 judge may make a
+   * large-allowance retry and spend up to two feedback repair rounds; a call can
+   * take a minute on a 17-18 field instrument, so this is the outer bound on the
+   * whole job (ADR-0053). It also bounds the Python subprocess and the sweep.
+   */
+  JUDGE_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(300),
   /**
    * The dedicated judge Model for Conversation protocol v4 (ADR-0036, #57). When
    * set it must be declared in the Provider/Model catalog; unset keeps the

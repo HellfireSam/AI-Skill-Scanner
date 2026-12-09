@@ -18,7 +18,16 @@ import urllib.request
 
 
 class LlmError(Exception):
-    """Raised when the model cannot be reached or returns an unusable response."""
+    """Raised when the model cannot be reached or returns an unusable response.
+
+    `retryable` distinguishes a transient transport/provider failure (a timeout, an
+    empty reply, a 429/5xx) that another call may recover from, from a configuration
+    failure (no key, a rejected request) that a retry cannot fix.
+    """
+
+    def __init__(self, message: str, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 def _sha256(text: str) -> str:
@@ -62,18 +71,7 @@ class LlmClient:
         self.output_tokens += int(usage.get("output") or 0)
 
     # ------------------------------------------------------------------- chat
-    def chat(
-        self,
-        messages: list[dict],
-        max_tokens: int = 1200,
-        temperature: float = 0.0,
-        json_mode: bool = False,
-        use_cache: bool = True,
-    ) -> dict:
-        """Return {"content", "usage", "model", "elapsedMs", "cached"}."""
-        if self.calls >= self.max_calls:
-            raise LlmError(f"Judging exceeded the {self.max_calls}-call model budget.")
-
+    def _payload(self, messages: list[dict], max_tokens: int, temperature: float, json_mode: bool) -> dict:
         payload: dict = {
             "model": self.model,
             "messages": messages,
@@ -83,9 +81,44 @@ class LlmClient:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        return payload
 
-        cache_key = _sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False))
-        cache_path = os.path.join(self.cache_dir, f"{cache_key}.json")
+    def _cache_path(self, payload: dict) -> str:
+        return os.path.join(self.cache_dir, f"{_sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False))}.json")
+
+    def drop_cache(
+        self,
+        messages: list[dict],
+        max_tokens: int = 1200,
+        temperature: float = 0.0,
+        json_mode: bool = False,
+    ) -> None:
+        """Forgets a cached reply so the next call re-rolls instead of replaying it.
+
+        The queue retries a failed judging job with the same request; replaying the
+        exact reply that failed the contract would make the failure permanent.
+        """
+        if not self.cache_enabled:
+            return
+        try:
+            os.remove(self._cache_path(self._payload(messages, max_tokens, temperature, json_mode)))
+        except OSError:
+            pass  # no entry to drop
+
+    def chat(
+        self,
+        messages: list[dict],
+        max_tokens: int = 1200,
+        temperature: float = 0.0,
+        json_mode: bool = False,
+        use_cache: bool = True,
+    ) -> dict:
+        """Return {"content", "usage", "model", "elapsedMs", "finishReason", "cached"}."""
+        if self.calls >= self.max_calls:
+            raise LlmError(f"Judging exceeded the {self.max_calls}-call model budget.")
+
+        payload = self._payload(messages, max_tokens, temperature, json_mode)
+        cache_path = self._cache_path(payload)
         if use_cache and self.cache_enabled and os.path.exists(cache_path):
             with open(cache_path, "r", encoding="utf-8") as handle:
                 cached = json.load(handle)
@@ -97,6 +130,7 @@ class LlmClient:
                     "usage": cached.get("usage") or {},
                     "model": cached.get("model") or self.model,
                     "elapsedMs": int(cached.get("elapsedMs") or 1),
+                    "finishReason": cached.get("finishReason"),
                     "cached": True,
                 }
 
@@ -112,12 +146,20 @@ class LlmClient:
         elapsed_ms = max(int((time.time() - started) * 1000), 1)
 
         try:
-            message = data["choices"][0]["message"]
+            choice = data["choices"][0]
+            message = choice["message"]
             content = message.get("content") or ""
         except (KeyError, IndexError, TypeError) as error:
             raise LlmError(f"Unexpected model response shape: {error}") from error
+        # A reasoning model can spend its whole completion allowance thinking and
+        # return no text. That is transient (`finish_reason: length`) and is worth
+        # one retry at a larger allowance, unlike a rejected request.
+        finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
         if not content.strip():
-            raise LlmError("The model returned an empty response.")
+            raise LlmError(
+                f"The model returned an empty response (finish_reason: {finish_reason or 'unknown'}).",
+                retryable=True,
+            )
 
         usage_raw = data.get("usage") or {}
         usage = {
@@ -130,6 +172,7 @@ class LlmClient:
             "usage": usage,
             "model": data.get("model") or self.model,
             "elapsedMs": elapsed_ms,
+            "finishReason": finish_reason,
         }
         if use_cache and self.cache_enabled:
             try:
@@ -157,6 +200,9 @@ class LlmClient:
                 fallback = dict(payload)
                 fallback.pop("response_format", None)
                 return self._post(fallback)
-            raise LlmError(f"Model HTTP {error.code}: {detail}") from error
+            # Rate limits and provider-side faults are transient; a rejected request
+            # (bad model, auth) is not worth burning the retry allowance on.
+            retryable = error.code in {408, 409, 425, 429, 500, 502, 503, 504}
+            raise LlmError(f"Model HTTP {error.code}: {detail}", retryable=retryable) from error
         except (urllib.error.URLError, socket.timeout, TimeoutError) as error:
-            raise LlmError(f"Model request failed: {error}") from error
+            raise LlmError(f"Model request failed: {error}", retryable=True) from error

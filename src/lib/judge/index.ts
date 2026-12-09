@@ -14,7 +14,7 @@
  *   carries the per-field commentary the Session report renders.
  */
 
-import { getJudgeModelId, getLlmConfig } from "../env";
+import { getJudgeLlmTimeoutMs, getJudgeModelId, getLlmConfig } from "../env";
 import { resolveModelConnection, resolveProviderCatalog } from "../provider/catalog";
 import type { RubricField } from "../types";
 import {
@@ -90,6 +90,7 @@ function llmConfig(
   calls: number,
   includeApiKey: boolean,
   modelId: string,
+  minTimeoutMs = 0,
 ): JudgeLlmConfig {
   const env = getLlmConfig();
   const connection = resolveModelConnection(resolveProviderCatalog(), modelId);
@@ -104,7 +105,9 @@ function llmConfig(
     cacheDir: env.cacheDir,
     // Every judged field/pass needs its own judge calls; scale the safety budget.
     maxCalls: Math.max(4, env.maxCallsPerEvaluation) * Math.max(1, calls),
-    timeoutMs: env.timeoutMs,
+    // The Conversation assessor sizes its own completion allowance and needs a
+    // longer per-call bound than the single-turn harness path (ADR-0053).
+    timeoutMs: Math.max(env.timeoutMs, minTimeoutMs),
     ...overrides,
   };
   if (!includeApiKey) config.apiKey = "";
@@ -231,7 +234,13 @@ export function buildConversationJudgeRequest(
     evidence: args.evidence,
     passes,
     // The separate judge Model (ADR-0036): the agent never grades itself.
-    llm: llmConfig(args.llm, args.configuration.fields.length * passes, args.includeApiKey !== false, getJudgeModelId()),
+    llm: llmConfig(
+      args.llm,
+      args.configuration.fields.length * passes,
+      args.includeApiKey !== false,
+      getJudgeModelId(),
+      getJudgeLlmTimeoutMs(),
+    ),
   };
 }
 

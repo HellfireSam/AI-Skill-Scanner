@@ -85,9 +85,28 @@ export interface JudgeQueueOptions {
   expireInSeconds?: number;
 }
 
+interface JudgeQueueSettings {
+  retryLimit: number;
+  retryDelay: number;
+  retryBackoff: boolean;
+  expireInSeconds: number;
+  deadLetter: string;
+}
+
+/** The bounded retry/backoff/timeout/dead-letter settings every judge job gets. */
+function judgeQueueSettings(bossOptions: JudgeQueueOptions): JudgeQueueSettings {
+  const config = loadServerConfig();
+  return {
+    retryLimit: bossOptions.retryLimit ?? config.judgeRetryLimit,
+    retryDelay: bossOptions.retryDelaySeconds ?? config.judgeRetryDelaySeconds,
+    retryBackoff: true,
+    expireInSeconds: bossOptions.expireInSeconds ?? config.judgeTimeoutSeconds,
+    deadLetter: JUDGE_DEAD_LETTER_QUEUE,
+  };
+}
+
 /** Creates the judge queue with bounded retries, backoff, timeout and dead letter. */
 export async function ensureJudgeQueue(boss: PgBoss, options: JudgeQueueOptions = {}): Promise<void> {
-  const config = loadServerConfig();
   await ensureQueue(boss, JUDGE_DEAD_LETTER_QUEUE);
   if ((await boss.getQueue(JUDGE_JOB)) === null) {
     await boss.createQueue(JUDGE_JOB, {
@@ -95,13 +114,24 @@ export async function ensureJudgeQueue(boss: PgBoss, options: JudgeQueueOptions 
       // Session/Turn cannot enqueue a duplicate while the first is queued or
       // running. A finished job no longer blocks a new one.
       policy: "stately",
-      retryLimit: options.retryLimit ?? config.judgeRetryLimit,
-      retryDelay: options.retryDelaySeconds ?? config.judgeRetryDelaySeconds,
-      retryBackoff: true,
-      expireInSeconds: options.expireInSeconds ?? config.judgeTimeoutSeconds,
-      deadLetter: JUDGE_DEAD_LETTER_QUEUE,
+      ...judgeQueueSettings(options),
     });
   }
+}
+
+/**
+ * Applies the configured retry/timeout settings to a judge queue that already
+ * exists. `createQueue` options only take effect the first time a queue is made,
+ * so without this a deployment that raised `JUDGE_TIMEOUT_SECONDS` for the
+ * Conversation assessor (ADR-0053) would keep enforcing the old hard timeout
+ * forever. The worker calls it once at startup; request paths do not need it.
+ */
+export async function syncJudgeQueueSettings(
+  boss: PgBoss,
+  options: JudgeQueueOptions = {},
+): Promise<void> {
+  await ensureJudgeQueue(boss, options);
+  await boss.updateQueue(JUDGE_JOB, judgeQueueSettings(options));
 }
 
 /**
