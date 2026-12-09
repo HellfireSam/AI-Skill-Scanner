@@ -43,6 +43,16 @@ const DIMENSION_TONE: Record<Dimension, DimensionTone> = {
 
 const TICKS = [0, 25, 50, 75, 100];
 
+/** Two vertical bars inside the draggable boundary handle. */
+function GripBars() {
+  return (
+    <span className="weight-grip-bars" aria-hidden="true">
+      <span />
+      <span />
+    </span>
+  );
+}
+
 export function WeightsSection({
   type,
   applicable,
@@ -165,10 +175,12 @@ export function WeightsSection({
                 <span
                   key={`boundary-${index}`}
                   className="weight-grip is-disabled"
-                  style={{ left: `calc(${offset}% - 7px)` }}
+                  style={{ left: `${offset}%` }}
                   title={`${labels[left]} and ${labels[right]} are both 0 — no weight to trade`}
                   aria-hidden="true"
-                />
+                >
+                  <GripBars />
+                </span>
               );
             }
             return (
@@ -176,7 +188,7 @@ export function WeightsSection({
                 key={`boundary-${index}`}
                 type="button"
                 className={`weight-grip ${dragging === index ? "is-dragging" : ""}`}
-                style={{ left: `calc(${offset}% - 7px)` }}
+                style={{ left: `${offset}%` }}
                 role="slider"
                 aria-orientation="horizontal"
                 aria-label={`Adjust the boundary between ${labels[left]} and ${labels[right]}`}
@@ -196,7 +208,9 @@ export function WeightsSection({
                     setWeights(nudgeWeightBoundary(weights, applicable, index, event.shiftKey ? 5 : 1));
                   }
                 }}
-              />
+              >
+                <GripBars />
+              </button>
             );
           })}
 
