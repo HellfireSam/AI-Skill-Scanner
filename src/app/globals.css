@@ -940,6 +940,71 @@
     flex-direction: column;
     gap: 6px;
   }
+  /* A field label with its info affordance (#190). */
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .label-row .label {
+    display: inline-block;
+  }
+  .field-info {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .field-info-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--muted);
+    cursor: help;
+  }
+  .field-info-btn:hover,
+  .field-info-btn:focus-visible {
+    border-color: var(--ink);
+    color: var(--ink);
+    outline: none;
+  }
+  .field-info-tip {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: -4px;
+    z-index: 6;
+    width: max-content;
+    max-width: 38ch;
+    padding: 8px 10px;
+    border: 1px solid var(--ink);
+    background: var(--white);
+    box-shadow: 0 2px 8px rgb(20 20 20 / 14%);
+    font-family: var(--sans);
+    font-size: var(--text-helper);
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--muted);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-2px);
+    transition:
+      opacity 120ms var(--ease),
+      transform 120ms var(--ease),
+      visibility 120ms;
+    pointer-events: none;
+  }
+  .field-info-btn:hover + .field-info-tip,
+  .field-info-btn:focus-visible + .field-info-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
   .input,
   .select,
   .textarea {
@@ -1445,11 +1510,19 @@
     display: block;
     margin-top: 3px;
     font-size: var(--text-helper);
-    line-height: 1.5;
+    line-height: 1.55;
     color: var(--muted);
     overflow-wrap: anywhere;
+    /* The author's line breaks are part of the decision rule (#190). */
+    white-space: pre-line;
   }
+  /* The cell stays a table cell so its row border runs the full row; the buttons
+     are laid out inside it. A flex `td` drops out of table layout, which left a
+     detached hairline under the icons (#190). */
   .rubric-actions {
+    text-align: right;
+  }
+  .rubric-actions-group {
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -1568,6 +1641,9 @@
     display: flex;
     flex-direction: column;
     width: min(820px, 100%);
+    /* One steady height across the four 4D tabs, so switching dimension does not
+       resize the dialog under the pointer (#190). */
+    height: min(720px, 86vh);
     max-height: 86vh;
     background: var(--white);
     border-top: 2px solid var(--ink);
@@ -1599,6 +1675,27 @@
     flex: 1;
     overflow: auto;
     padding: 4px 20px 16px;
+  }
+  .library-switcher {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .library-switcher .mode-strip {
+    flex: none;
+    padding: 0 20px;
+    background: transparent;
+  }
+  .library-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 20px 10px;
+  }
+  .library-field-list {
+    display: flex;
+    flex-direction: column;
   }
   .library-group-heading {
     display: flex;
@@ -1710,31 +1807,73 @@
   }
   .weight-grip {
     position: absolute;
-    top: -4px;
-    width: 14px;
-    height: 30px;
+    /* Centred on the 26px ruler bar inside the ruler's 4px top padding. */
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 34px;
     padding: 0;
-    border: 2px solid var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
     background: var(--white);
+    box-shadow:
+      0 1px 2px rgb(20 20 20 / 14%),
+      0 2px 6px rgb(20 20 20 / 8%);
     cursor: col-resize;
+    transform: translateX(-50%);
     z-index: 2;
     touch-action: none;
+    transition:
+      border-color 120ms var(--ease),
+      background 120ms var(--ease),
+      box-shadow 120ms var(--ease);
+  }
+  /* A comfortable pointer target without making the handle look heavy. */
+  .weight-grip::before {
+    content: "";
+    position: absolute;
+    inset: -6px -7px;
   }
   .weight-grip:hover,
-  .weight-grip.is-dragging {
+  .weight-grip:focus-visible {
+    border-color: var(--ink);
     background: var(--orange-tint);
   }
   .weight-grip.is-dragging {
+    border-color: var(--ink);
     background: var(--orange);
-  }
-  .weight-grip.is-disabled {
-    cursor: default;
-    border-color: var(--line-strong);
-    background: var(--grey-50);
+    box-shadow:
+      0 1px 2px rgb(20 20 20 / 16%),
+      0 4px 12px rgb(20 20 20 / 20%);
   }
   .weight-grip:focus-visible {
     outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    outline-offset: 3px;
+  }
+  .weight-grip.is-disabled {
+    cursor: default;
+    border-color: var(--line);
+    background: var(--grey-50);
+    box-shadow: none;
+  }
+  .weight-grip-bars {
+    display: flex;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .weight-grip-bars > span {
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--muted);
+  }
+  .weight-grip.is-dragging .weight-grip-bars > span {
+    background: var(--ink);
+  }
+  .weight-grip.is-disabled .weight-grip-bars > span {
+    background: var(--line-strong);
   }
   .weight-ticks {
     position: relative;
