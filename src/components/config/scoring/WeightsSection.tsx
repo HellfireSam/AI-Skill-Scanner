@@ -180,27 +180,20 @@ export function WeightsSection({
           {boundaries.map((offset, index) => {
             const left = applicable[index];
             const right = applicable[index + 1];
-            if (rulerLocked) {
-              return (
-                <span
-                  key={`boundary-${index}`}
-                  className="weight-grip is-disabled"
-                  style={{ left: `${offset}%` }}
-                  title={SCORING_COPY.dimensions.rulerLocked}
-                  aria-hidden="true"
-                >
-                  <GripBars />
-                </span>
-              );
-            }
             const pairSum = Math.round((Number(weights[left]) || 0) + (Number(weights[right]) || 0));
-            if (pairSum <= 0) {
+            // A boundary is inert while the split is unfunded (#221) and on a pair
+            // with no weight to trade; both states render the same disabled grip.
+            if (rulerLocked || pairSum <= 0) {
               return (
                 <span
                   key={`boundary-${index}`}
                   className="weight-grip is-disabled"
                   style={{ left: `${offset}%` }}
-                  title={`${labels[left]} and ${labels[right]} are both 0 — no weight to trade`}
+                  title={
+                    rulerLocked
+                      ? SCORING_COPY.dimensions.unbalanced(formatWeight(allocation.total))
+                      : `${labels[left]} and ${labels[right]} are both 0 — no weight to trade`
+                  }
                   aria-hidden="true"
                 >
                   <GripBars />

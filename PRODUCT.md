@@ -52,7 +52,7 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 
 - Product name: **AI Skill Scanner**. The PwC logo is used under the client's authorisation; the built visual world is unchanged. Admin framing stays ("Admin", "Admin View").
 - The vocabulary in [CONTEXT.md](CONTEXT.md) is the product's voice — including Organization, Session, Turn, Submission, Artifact, Event, Harness Profile, Reference Answer, Reference Conversation, Attempt Policy and Final Score.
-- Synthetic demo data is always labelled as synthetic; no real-client framing.
+- Seeded data is labelled where it is evidence: the interface presents the seeded catalogue as ordinary product data, while fixture and synthetic provenance is recorded in the developer docs, ADRs and committed fixtures; no real-client framing or invented customer claim is ever used.
 
 ## Evidence on Hand
 

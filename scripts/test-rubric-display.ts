@@ -25,6 +25,7 @@ import {
 import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
+import { WeightsSection } from "../src/components/config/scoring/WeightsSection";
 import { RubricSection } from "../src/components/config/scoring/RubricSection";
 import {
   ReportFieldBreakdown,
@@ -761,6 +762,31 @@ assert(
 assert(!replayText.includes("No action needed"), "no full-marks line is rendered in the replay log");
 assert(!replayText.includes("Related course"), "no Related course line is rendered in the replay log");
 assert(!replayText.includes("Peer comparison"), "no peer comparison is rendered in the replay log");
+
+// ---------------------------------------------------------------------------
+console.log("the weight ruler is inert until the split totals 100 (#221)");
+const unbalancedRuler = renderedHtml(
+  createElement(WeightsSection, {
+    type: "conversation",
+    applicable: ["output", "prompt", "token_efficiency"],
+    weights: { output: 46, prompt: 45, token_efficiency: 10 },
+    setWeights: () => undefined,
+    onResetWeights: () => undefined,
+  }),
+);
+assert(unbalancedRuler.includes("Weights total 101%"), "an unfunded split names its total");
+assert(unbalancedRuler.includes("weight-ruler is-unbalanced"), "an unfunded split greys the ruler");
+assert(!unbalancedRuler.includes('role="slider"'), "an unfunded split leaves no interactive drag boundary");
+const fundedRuler = renderedHtml(
+  createElement(WeightsSection, {
+    type: "conversation",
+    applicable: ["output", "prompt", "token_efficiency"],
+    weights: { output: 45, prompt: 45, token_efficiency: 10 },
+    setWeights: () => undefined,
+    onResetWeights: () => undefined,
+  }),
+);
+assert(fundedRuler.includes('role="slider"'), "a funded split restores the interactive drag boundaries");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

@@ -26,7 +26,7 @@ developer docs, the ADR set and the committed fixture files. What changes is whe
    carries "Prompting Fluency" any more.
 2. **The PwC logo brands the platform**, under the client's authorisation. The header and signed-out
    surfaces render the PwC lockup, a hairline divider and the **AI Skill Scanner** wordmark; the favicon
-   uses the PwC chevron. The logo is reproduced as an inline local asset so no network request is
+   crops the coloured PwC mark from the same lockup. The logo is reproduced as an inline local asset so no network request is
    needed and no third-party asset loader is introduced. The design system (palette, typography, flat
    hairlines, the four orange jobs) is unchanged.
 3. **The Demo framing leaves the interface.** The grey utility strip is retired (its dead CSS removed),

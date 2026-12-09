@@ -1012,9 +1012,9 @@ equal(
   "an unfunded split names its total and the 100 requirement (#221)",
 );
 equal(
-  SCORING_COPY.dimensions.rulerLocked,
-  "Weights must total 100% before the ruler can be adjusted",
-  "the inert ruler explains why it cannot be dragged (#221)",
+  SCORING_COPY.editor.currentRuleSuffix,
+  " (current)",
+  "the all-rules hint marks the field's current rule (#222)",
 );
 equal(
   SCORING_COPY.editor.ruleHints.length,

@@ -38,6 +38,7 @@ import {
   isAuthorableFieldKind,
   SCORING_RULES,
   SCORING_TYPES,
+  scoringRuleHint,
 } from "@/lib/scoring-rules";
 import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
 
@@ -183,11 +184,23 @@ export function RubricFieldEditor({
               label={SCORING_COPY.editor.ruleLabel}
               hint={
                 <span className="field-info-list">
-                  {SCORING_COPY.editor.ruleHints.map((rule) => (
-                    <span key={rule.label} className="field-info-item">
-                      <strong>{rule.label}</strong> — {rule.hint}
+                  {SCORING_COPY.editor.ruleHints.map((rule) => {
+                    const current = rule.label === SCORING_RULES[field.kind].label;
+                    return (
+                      <span key={rule.label} className={`field-info-item${current ? " is-current" : ""}`}>
+                        <strong>{rule.label}</strong>
+                        {current ? SCORING_COPY.editor.currentRuleSuffix : ""} — {rule.hint}
+                      </span>
+                    );
+                  })}
+                  {/* A stored, now-retired rule keeps its own historical wording
+                      in the list, marked like any other current rule (#222). */}
+                  {isAuthorableFieldKind(field.kind) ? null : (
+                    <span className="field-info-item is-current">
+                      <strong>{SCORING_RULES[field.kind].label}</strong>
+                      {SCORING_COPY.editor.currentRuleSuffix} — {scoringRuleHint(field.kind)}
                     </span>
-                  ))}
+                  )}
                 </span>
               }
             />

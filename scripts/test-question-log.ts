@@ -225,10 +225,10 @@ function testRegisterDisplay(): void {
   // -------------------------------------------------------------------------
   console.log("Session register filters (#225)");
   const filterRows = [
-    { sessionId: 1, employeeName: "Amara Okafor", employeeEmail: "amara@hk.pwc.com", endedAt: "2026-12-01T10:00:00.000Z", resultScore: 72, attemptStatus: "scored" as const, judgeStatus: null },
-    { sessionId: 2, employeeName: "Ben Chen", employeeEmail: "ben@hk.pwc.com", endedAt: "2026-12-03T09:00:00.000Z", resultScore: null, attemptStatus: "scoring" as const, judgeStatus: null },
-    { sessionId: 3, employeeName: null, employeeEmail: null, endedAt: "2026-12-04T09:00:00.000Z", resultScore: null, attemptStatus: null, judgeStatus: "pending" as const },
-    { sessionId: 4, employeeName: "Chloe Silva", employeeEmail: "chloe@hk.pwc.com", endedAt: "2026-12-05T09:00:00.000Z", resultScore: null, attemptStatus: "unscored" as const, judgeStatus: null },
+    { sessionId: 1, origin: "examinee" as const, employeeName: "Amara Okafor", employeeEmail: "amara@hk.pwc.com", endedAt: "2026-12-01T10:00:00.000Z", resultScore: 72, attemptStatus: "scored" as const, judgeStatus: null },
+    { sessionId: 2, origin: "examinee" as const, employeeName: "Ben Chen", employeeEmail: "ben@hk.pwc.com", endedAt: "2026-12-03T09:00:00.000Z", resultScore: null, attemptStatus: "scoring" as const, judgeStatus: null },
+    { sessionId: 3, origin: "preview" as const, employeeName: null, employeeEmail: null, endedAt: "2026-12-04T09:00:00.000Z", resultScore: null, attemptStatus: null, judgeStatus: "pending" as const },
+    { sessionId: 4, origin: "examinee" as const, employeeName: "Chloe Silva", employeeEmail: "chloe@hk.pwc.com", endedAt: "2026-12-05T09:00:00.000Z", resultScore: null, attemptStatus: "unscored" as const, judgeStatus: null },
   ];
   equal(filterRegisterRows(filterRows, parseRegisterFilters({})).length, 4, "no filter parameters keeps every row");
   equal(
@@ -272,13 +272,28 @@ function testRegisterDisplay(): void {
     "the filters compose and can narrow to nothing",
   );
   equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ origin: "preview" })).map((row) => row.sessionId),
+    [3],
+    "the origin facet keeps Preview Sessions",
+  );
+  equal(
+    filterRegisterRows(filterRows, parseRegisterFilters({ origin: "examinee" })).map((row) => row.sessionId),
+    [1, 2, 4],
+    "the origin facet keeps Employee Attempts",
+  );
+  equal(
+    parseRegisterFilters({ origin: "nonsense" }).origin,
+    "all",
+    "an unknown origin degrades to every Session",
+  );
+  equal(
     parseRegisterFilters({ score: "nonsense", employee: "  ", from: "not-a-date", to: "2026-13-40" }),
-    { employee: "", score: "all", from: null, to: null },
+    { employee: "", score: "all", origin: "all", from: null, to: null },
     "malformed filter values degrade to no constraint instead of throwing",
   );
   equal(
     parseRegisterFilters({ score: "failed", employee: "  Ben  ", from: "2026-12-01", to: "2026-12-31" }),
-    { employee: "Ben", score: "failed", from: "2026-12-01", to: "2026-12-31" },
+    { employee: "Ben", score: "failed", origin: "all", from: "2026-12-01", to: "2026-12-31" },
     "valid filter values are trimmed and kept",
   );
   equal(hasRegisterFilters(parseRegisterFilters({})), false, "an empty query string is the unfiltered register");

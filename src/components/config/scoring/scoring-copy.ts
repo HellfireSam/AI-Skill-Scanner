@@ -27,7 +27,6 @@ export const SCORING_COPY = {
     reset: "Reset to defaults",
     /** The ruler is inert while the typed weights are not exactly 100 (#221). */
     unbalanced: (total: string) => `Weights total ${total}% — they must total 100% before the ruler can be adjusted`,
-    rulerLocked: "Weights must total 100% before the ruler can be adjusted",
   },
   rubric: {
     title: "Rubric fields",
@@ -56,6 +55,8 @@ export const SCORING_COPY = {
       label: option.label,
       hint: scoringRuleHint(option.value),
     })),
+    /** Marks the rule the opened field currently stores in the all-rules hint (#222). */
+    currentRuleSuffix: " (current)",
     retiredRuleNote: (label: string) => `${label} is no longer available for new fields; this saved field keeps its rule`,
     targetLabel: "Target Value",
     weightLabel: "Weight",

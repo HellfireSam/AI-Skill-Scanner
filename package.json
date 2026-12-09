@@ -82,7 +82,9 @@
     "test:egress": "tsx scripts/test-egress.ts",
     "fixtures:egress": "tsx scripts/generate-egress-fixtures.ts",
     "test:conversation-assessment": "tsx scripts/test-conversation-assessment.ts",
-    "calibration:agreement": "tsx scripts/rejudge-agreement.ts"
+    "calibration:agreement": "tsx scripts/rejudge-agreement.ts",
+    "review:serve": "node scripts/review/serve.mjs",
+    "review:capture": "node scripts/review/capture.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

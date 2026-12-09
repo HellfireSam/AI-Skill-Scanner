@@ -215,7 +215,7 @@ Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). 
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
 changing the type scale. **The PwC logo is used under the client's authorisation** (#219, ADR-0056): the
 header and signed-out surfaces carry the PwC lockup followed by the quiet serif **AI Skill Scanner** wordmark
-and a hairline divider, and the favicon uses the PwC chevron.
+and a hairline divider, and the favicon crops the PwC colour mark from the same lockup.
 
 **Geometry and space**
 
@@ -223,8 +223,8 @@ and a hairline divider, and the favicon uses the PwC chevron.
   and flat colour blocks only. No cards, no pills, no floating panels. Two controls are deliberate,
   approved exceptions, each a small functional affordance rather than a surface: the dimension-weight
   boundary grip (#189) is a rounded white pill with two vertical grip lines, a hairline and a soft
-  shadow, and the Rubric Field editor's info chip (#191) is a circular ⓘ whose one-line hint floats
-  on hover/focus (the hint is not a panel and carries no border radius of its own).
+  shadow, and the Rubric Field editor's info chip (#191) is a circular ⓘ whose rule-hint list floats
+  on hover/focus (the list is not a panel and carries no border radius of its own).
 - A 2px black rule opens a panel or a table head; a 2px orange rule separates page sections; 1px
   hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
   group-label-plus-rule band sits above another rule and no titleless rule opens a page footer (a
@@ -371,8 +371,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   chips (reserved variables and Material titles) and hover/focus preview as the system prompt (#216),
   inserting at the criteria caret;
   a reference that no longer resolves (renamed title, item toggled out of the Agent's context, unknown
-  name) warns inline before Save with the save path's wording. The Scoring rule's info chip reveals the
-  selected rule's one-line hint — what its Target Value means (#205). There is no Dimension control (the
+  name) warns inline before Save with the save path's wording. The Scoring rule's info chip lists every
+  rule's one-line hint at once — what each Target Value means — and marks the field's current rule (#222);
+  a stored retired rule keeps its own historical wording in that list. There is no Dimension control (the
   group defines it) and no source-reference authoring; stored plain-word provenance is displayed only. The
   **Browse defaults** dialog is one global library of the framework-derived fields, read as
   **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
@@ -397,7 +398,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   evidence). The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
   course line) and no peer comparison at any level. A certificate that stored no dimension roll-up or no
   judged field evidence explains the gap instead of printing a fabricated score or field. There is no
-  declared-submission entry: Validation judges the replay's own final response (#145). An Single prompt
+  declared-submission entry: Validation judges the replay's own final response (#145). A Single prompt
   replay keeps **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
   evidence** unchanged. The failed-validation note and the "no replay log stored" state sit in the
   section they describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the
@@ -466,10 +467,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   or classifier choice and the required task-relevant statement. Attempt policy is a typed non-negative
   maximum with an explicit **Unlimited attempts** option. The **Scoring** tab opens with the three
   dimension definition boxes (name, in-box percentage weight input, one-line description) over the
-  draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
+  draggable weight ruler; when the typed weights do not total 100 the ruler greys out and one status
+  line names the current total until they do (#221), and **Reset to defaults** stays. The
   rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
-  **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt
-  Prompt, the first group default, with each count the live number of fields in that group and Token
+  **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt, the first
+  group default, with each count the live number of fields in that group and Token
   Efficiency uncounted — the rubric rule blocks and editor of §6, whose Assessment criteria offers the
   same template-identifier chips (reserved variables and Material titles) and preview as the system
   prompt (#216, one shared interaction),
@@ -524,8 +526,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   row, no Conversation stamp and no duplicate rule above the first table. The header is the Question
   title with its type, readiness and attempt/preview counts; no statuses link or route is offered.
   Abandoned work is excluded and no internal Session or Attempt number is printed. Every row links to
-  the shared Session report. The Evaluation result view's **Rubric evidence** grouping uses the same
-  one-title-per-rule rule.
+  the shared Session report. A URL-held filter bar above the tables narrows by employee name or email,
+  Session origin, score state and finished date (#225); a filtered view never renumbers the Preview runs.
+  The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
 
 ## 8. Session report
 
@@ -610,7 +613,8 @@ The Examinee View is what an employee takes and what an admin previews: identica
 ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
-restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. The result view
+restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. Expected
+output is hidden while the examinee is working and appears only once the run is finished (#226). The result view
 shows the weighted total, the dimension scores as a labelled flat strip, the answer key or the
 same explanatory field sections the Session report's Scoring section uses (measurement, formatted score
 and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
@@ -728,5 +732,6 @@ problem and the recovery; education prose is page copy, not a warning.
 
 ## 13. What is deliberately not here
 
-Dark mode, high-contrast theme, i18n, RTL, token-level streaming, branch-navigation UI, PwC brand assets
-and marketing layouts. Those are out of scope by spec #63, not omissions.
+Dark mode, high-contrast theme, i18n, RTL, token-level streaming, branch-navigation UI and marketing
+layouts. Those are out of scope by spec #63, not omissions. (The PwC logo itself is in the product under
+the client's authorisation; ADR-0056.)

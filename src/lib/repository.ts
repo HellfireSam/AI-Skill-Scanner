@@ -2134,15 +2134,25 @@ export interface TerminalSessionRow {
 
 /**
  * The Session register: terminal Sessions for one Question, one Employee or the
- * whole Organization, with their Attempt when one exists. Abandoned Sessions never
- * carry evidence and active Sessions are not yet frozen, so both are excluded.
+ * whole Organization, with their Attempt when one exists. The employee search and
+ * finished-date bounds are applied in SQL so the register never loads every
+ * terminal Session to filter it in memory (#225). Abandoned Sessions never carry
+ * evidence and active Sessions are not yet frozen, so both are excluded.
  * Preview Sessions stay in the list with a null employee and Attempt; the admin
  * page separates them from employee Attempts, and an employee's own list filters
  * to their terminal Sessions.
  */
 export async function listTerminalSessions(
   organizationId: number,
-  filters: { questionId?: number; employeeId?: number } = {},
+  filters: {
+    questionId?: number;
+    employeeId?: number;
+    /** Case-insensitive name/email fragment, matched in SQL (#225). */
+    employeeSearch?: string;
+    /** Inclusive finished-day bounds, matched in SQL (#225). */
+    finishedFrom?: string;
+    finishedTo?: string;
+  } = {},
 ): Promise<TerminalSessionRow[]> {
   const conditions = [
     eq(sessions.organizationId, organizationId),
@@ -2151,6 +2161,16 @@ export async function listTerminalSessions(
   ];
   if (filters.questionId !== undefined) conditions.push(eq(sessions.questionId, filters.questionId));
   if (filters.employeeId !== undefined) conditions.push(eq(sessions.employeeId, filters.employeeId));
+  if (filters.employeeSearch !== undefined && filters.employeeSearch.trim() !== "") {
+    const pattern = questionLogKeywordPattern(filters.employeeSearch);
+    conditions.push(sql`(${employees.name} ILIKE ${pattern} OR ${employees.email} ILIKE ${pattern})`);
+  }
+  if (filters.finishedFrom !== undefined) {
+    conditions.push(sql`${sessions.endedAt} >= ${`${filters.finishedFrom}T00:00:00.000Z`}`);
+  }
+  if (filters.finishedTo !== undefined) {
+    conditions.push(sql`${sessions.endedAt} <= ${`${filters.finishedTo}T23:59:59.999Z`}`);
+  }
   const rows = await getDb()
     .select({
       sessionId: sessions.id,

@@ -1009,6 +1009,13 @@
     color: var(--ink);
     font-weight: 700;
   }
+  .field-info-item.is-current {
+    color: var(--ink);
+  }
+  .field-info-item.is-current strong {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .field-info-btn:hover + .field-info-tip,
   .field-info-btn:focus-visible + .field-info-tip {
     opacity: 1;

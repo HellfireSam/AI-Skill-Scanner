@@ -176,9 +176,9 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
         activeSessionStartedAt: activeSession?.startedAt ?? null,
         finalScore: finalScore.finalScore,
         aggregation: question.attemptAggregation,
-        // "Scoring in progress" is the Conversation state (CONTEXT.md): unscored
-        // Attempts only — a `scoring` Open-Ended Attempt is awaiting its Judge, not
-        // the Assessment framework.
+        // **No score** is the uninstrumented-Conversation state (CONTEXT.md): the
+        // `unscored` token only — a `scoring` Open-Ended Attempt is Scoring in
+        // progress, not the Assessment framework.
         awaitingAssessment: facts.filter((fact) => fact.status === "unscored").length,
         resumeOnly: readiness.status !== "ready",
       };

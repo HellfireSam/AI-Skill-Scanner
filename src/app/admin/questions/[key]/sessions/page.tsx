@@ -6,6 +6,7 @@ import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/l
 import { checkReadiness } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
+import { ATTEMPT_STATUS_COPY } from "@/lib/vocabulary";
 import {
   filterRegisterRows,
   hasRegisterFilters,
@@ -48,7 +49,14 @@ export default async function SessionRegisterPage({
   if (!question) notFound();
 
   const [rows, validation] = await Promise.all([
-    listTerminalSessions(organizationId, { questionId: question.id }),
+    listTerminalSessions(organizationId, {
+      questionId: question.id,
+      // The employee search and finished bounds narrow the query itself (#225);
+      // the derived outcome and origin facets are applied to the bounded result.
+      employeeSearch: filters.employee === "" ? undefined : filters.employee,
+      finishedFrom: filters.from ?? undefined,
+      finishedTo: filters.to ?? undefined,
+    }),
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);
@@ -124,10 +132,18 @@ export default async function SessionRegisterPage({
           <span className="label">Score</span>
           <select className="select" name="score" defaultValue={filters.score}>
             <option value="all">All scores</option>
-            <option value="scored">Scored</option>
-            <option value="no_score">No score</option>
-            <option value="scoring">Scoring in progress</option>
-            <option value="failed">Assessment failed</option>
+            <option value="scored">{ATTEMPT_STATUS_COPY.scored.label}</option>
+            <option value="no_score">{ATTEMPT_STATUS_COPY.unscored.label}</option>
+            <option value="scoring">{ATTEMPT_STATUS_COPY.scoring.label}</option>
+            <option value="failed">{ATTEMPT_STATUS_COPY.failed.label}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="label">Sessions</span>
+          <select className="select" name="origin" defaultValue={filters.origin}>
+            <option value="all">All Sessions</option>
+            <option value="examinee">Employee Attempts</option>
+            <option value="preview">Preview Sessions</option>
           </select>
         </label>
         <label className="field">
@@ -149,6 +165,7 @@ export default async function SessionRegisterPage({
       </form>
 
       {/* The page's orange rule is the only line above the first table (#184). */}
+      {filters.origin !== "preview" ? (
       <section aria-label="Employee Attempts" className="mt-4">
         <div className="plate register-flush">
           <div className="plate-head">
@@ -208,6 +225,8 @@ export default async function SessionRegisterPage({
         </div>
       </section>
 
+      ) : null}
+      {filters.origin !== "examinee" ? (
       <section aria-label="Preview Sessions" className="mt-10">
         <div className="plate">
           <div className="plate-head">
@@ -268,6 +287,7 @@ export default async function SessionRegisterPage({
           </div>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

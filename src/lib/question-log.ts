@@ -199,21 +199,20 @@ export const REGISTER_SCORE_FILTERS: readonly RegisterScoreFilter[] = [
   "failed",
 ];
 
+/** The Session-origin facet: every terminal Session, or one origin. */
+export type RegisterOriginFilter = "all" | "examinee" | "preview";
+
+export const REGISTER_ORIGIN_FILTERS: readonly RegisterOriginFilter[] = ["all", "examinee", "preview"];
+
 export interface RegisterFilters {
   /** Trimmed employee name or email fragment; empty means every employee. */
   employee: string;
   score: RegisterScoreFilter;
+  origin: RegisterOriginFilter;
   /** Inclusive finished-day bounds as YYYY-MM-DD, or null for no bound. */
   from: string | null;
   to: string | null;
 }
-
-export const EMPTY_REGISTER_FILTERS: RegisterFilters = {
-  employee: "",
-  score: "all",
-  from: null,
-  to: null,
-};
 
 const REGISTER_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -238,9 +237,15 @@ export function parseRegisterFilters(
     rawScore !== undefined && (REGISTER_SCORE_FILTERS as readonly string[]).includes(rawScore)
       ? (rawScore as RegisterScoreFilter)
       : "all";
+  const rawOrigin = firstValue(params.origin);
+  const origin: RegisterOriginFilter =
+    rawOrigin !== undefined && (REGISTER_ORIGIN_FILTERS as readonly string[]).includes(rawOrigin)
+      ? (rawOrigin as RegisterOriginFilter)
+      : "all";
   return {
     employee: (firstValue(params.employee) ?? "").trim(),
     score,
+    origin,
     from: registerDate(firstValue(params.from)),
     to: registerDate(firstValue(params.to)),
   };
@@ -248,20 +253,21 @@ export function parseRegisterFilters(
 
 /** Whether any facet narrows the register. */
 export function hasRegisterFilters(filters: RegisterFilters): boolean {
-  return filters.employee !== "" || filters.score !== "all" || filters.from !== null || filters.to !== null;
+  return (
+    filters.employee !== "" ||
+    filters.score !== "all" ||
+    filters.origin !== "all" ||
+    filters.from !== null ||
+    filters.to !== null
+  );
 }
 
 export interface RegisterFilterRow extends RegisterOutcomeRow {
   employeeName: string | null;
   employeeEmail: string | null;
   endedAt: string | null;
+  origin: "examinee" | "preview";
 }
-
-const SCORE_FILTER_STATUS: Record<Exclude<RegisterScoreFilter, "all" | "scored">, AttemptStatus> = {
-  no_score: "unscored",
-  scoring: "scoring",
-  failed: "failed",
-};
 
 /**
  * Applies the register facets to already-loaded terminal Sessions. The date
@@ -281,15 +287,8 @@ export function filterRegisterRows<T extends RegisterFilterRow>(
       const haystack = `${row.employeeName ?? ""} ${row.employeeEmail ?? ""}`.toLowerCase();
       if (!haystack.includes(employee)) return false;
     }
-    if (filters.score !== "all") {
-      const outcome = registerOutcome(row);
-      if (filters.score === "scored") {
-        if (outcome.kind !== "score") return false;
-      } else {
-        if (outcome.kind !== "status") return false;
-        if (outcome.label !== ATTEMPT_STATUS_COPY[SCORE_FILTER_STATUS[filters.score]].label) return false;
-      }
-    }
+    if (filters.origin !== "all" && row.origin !== filters.origin) return false;
+    if (filters.score !== "all" && registerOutcomeCategory(row) !== filters.score) return false;
     if (filters.from !== null || filters.to !== null) {
       const day = row.endedAt === null ? null : row.endedAt.slice(0, 10);
       if (day === null) return false;
@@ -298,6 +297,24 @@ export function filterRegisterRows<T extends RegisterFilterRow>(
     }
     return true;
   });
+}
+
+/**
+ * The stored-token outcome family of a register row (#225). The filter facet is
+ * derived from the Attempt/Session status, never from the rendered word, so a
+ * copy change can never silently change which rows a filter keeps.
+ */
+export type RegisterOutcomeCategory = Exclude<RegisterScoreFilter, "all">;
+
+export function registerOutcomeCategory(row: RegisterOutcomeRow): RegisterOutcomeCategory {
+  if (row.resultScore !== null && isScoredRow(row)) return "scored";
+  if (row.attemptStatus !== null) {
+    if (row.attemptStatus === "unscored") return "no_score";
+    return row.attemptStatus;
+  }
+  if (row.judgeStatus === "pending") return "scoring";
+  if (row.judgeStatus === "failed") return "failed";
+  return "no_score";
 }
 
 /**
