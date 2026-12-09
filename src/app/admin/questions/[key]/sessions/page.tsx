@@ -11,8 +11,8 @@ import { previewRunOrdinals, registerOutcome, type RegisterOutcome } from "@/lib
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sessions" };
 
-/** One Outcome cell (#184): the score alone, or the plain, unmarked status word. */
-function OutcomeValue({ outcome }: { outcome: RegisterOutcome }) {
+/** One Score cell (#184): the score alone, or the plain, unmarked status word. */
+function ScoreValue({ outcome }: { outcome: RegisterOutcome }) {
   if (outcome.kind === "score") {
     return <span className="num font-bold text-ink">{formatScore(outcome.score)}</span>;
   }
@@ -95,8 +95,8 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
               <thead>
                 <tr>
                   <th>Employee</th>
-                  <th>Outcome</th>
-                  <th>Finished</th>
+                  <th>Score</th>
+                  <th>Submission Time</th>
                   <th>Report</th>
                 </tr>
               </thead>
@@ -115,10 +115,10 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                         <td data-label="Employee">
                           <span className="row-title">{row.employeeName ?? "Unknown employee"}</span>
                         </td>
-                        <td data-label="Outcome">
-                          <OutcomeValue outcome={outcome} />
+                        <td data-label="Score">
+                          <ScoreValue outcome={outcome} />
                         </td>
-                        <td data-label="Finished">
+                        <td data-label="Submission Time">
                           <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
                         </td>
                         <td data-label="">
@@ -152,8 +152,8 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
               <thead>
                 <tr>
                   <th>Preview run</th>
-                  <th>Outcome</th>
-                  <th>Finished</th>
+                  <th>Score</th>
+                  <th>Submission Time</th>
                   <th>Report</th>
                 </tr>
               </thead>
@@ -174,10 +174,10 @@ export default async function SessionRegisterPage({ params }: { params: Promise<
                             {row.previewOrdinal !== null ? `Preview ${row.previewOrdinal}` : "Preview"}
                           </span>
                         </td>
-                        <td data-label="Outcome">
-                          <OutcomeValue outcome={outcome} />
+                        <td data-label="Score">
+                          <ScoreValue outcome={outcome} />
                         </td>
-                        <td data-label="Finished">
+                        <td data-label="Submission Time">
                           <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
                         </td>
                         <td data-label="">
