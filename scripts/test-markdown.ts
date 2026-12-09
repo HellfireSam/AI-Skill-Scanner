@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMarkdown } from "../src/components/examinee/ChatMarkdown";
 import { ChatRail } from "../src/components/examinee/ChatRail";
 import { materialViews, type ExamineeMaterialItem } from "../src/lib/examinee-view";
+import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
 import type { MaterialItem, QuestionAssetRecord } from "../src/lib/types";
 
 let passed = 0;
@@ -225,6 +226,52 @@ function main(): void {
   assert(views[0]?.extractedText === "# Extracted markdown", "a clean Markdown file carries its extracted text");
   assert(views[1]?.extractedText === undefined, "a PDF file carries no rail extracted text");
   assert(views[2]?.extractedText === undefined, "a non-clean file carries no extracted text");
+
+  console.log("Assessment-criteria identifier chips and warning render (#216)");
+  const rubricField = {
+    label: "Uses the brief",
+    description: "The Submission must use the facts in {{Vendor policy}}.",
+    kind: "boolean" as const,
+    target: 1,
+    weight: 1,
+    dimension: "output" as const,
+  };
+  const criteriaAssist = {
+    chips: ["Vendor policy"],
+    values: { "Vendor policy": "--- Vendor policy ---\nQuarterly report." },
+    context: {
+      available: ["Vendor policy"],
+      known: ["Vendor policy", "Hidden notes"],
+      availableAliases: ["material_1"],
+    },
+  };
+  const withAssist = renderToStaticMarkup(
+    createElement(RubricFieldEditor, { field: rubricField, onChange: () => undefined, criteriaTemplate: criteriaAssist }),
+  );
+  assert(
+    withAssist.includes("Insert a template identifier into Rubric field assessment criteria"),
+    "a Conversation field's Assessment criteria renders the shared identifier chip row",
+  );
+  assert(withAssist.includes("{{Vendor policy}}"), "the criteria chip is labelled with the exact Material title");
+  assert(!withAssist.includes('role="alert"'), "a resolving criteria reference shows no warning");
+  const unresolved = renderToStaticMarkup(
+    createElement(RubricFieldEditor, {
+      field: { ...rubricField, description: "Uses {{Not a material}}." },
+      onChange: () => undefined,
+      criteriaTemplate: criteriaAssist,
+    }),
+  );
+  assert(
+    unresolved.includes("Unknown template variable {{Not a material}}"),
+    "an unresolvable criteria reference warns inline with the save path's wording",
+  );
+  const withoutAssist = renderToStaticMarkup(
+    createElement(RubricFieldEditor, { field: rubricField, onChange: () => undefined }),
+  );
+  assert(
+    !withoutAssist.includes("Insert a template identifier into Rubric field assessment criteria"),
+    "a field with no Material context (Open-Ended Prompt, Multiple Choice or the New Question form) renders no chips",
+  );
 
   console.log("Output is deterministic");
   assert(render(reply) === html, "the same reply renders the same markup every time");

@@ -10,10 +10,9 @@
  * Goal token usage, which lives on the Scoring tab's Token Efficiency group (#182).
  */
 
-import { useEffect } from "react";
-import { templateVariablePreview, templateVariableSnippet } from "@/lib/conversation-template";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
+import { TemplateVariableChips } from "@/components/config/TemplateVariableChips";
 import {
   positiveWholeInput,
   type ConfigurationDraft,
@@ -27,24 +26,6 @@ interface Props {
 export function AgentTab({ draft, approvedModels }: Props) {
   const { question } = draft;
   const type = question.type;
-  const { previewChip, chipWrappers, setPreviewChip } = draft;
-
-  // Escape closes the open identifier preview from anywhere, and a keyboard reader
-  // may have moved focus into the scrollable preview, so focus returns to the chip
-  // that opened it before the panel unmounts (#159).
-  useEffect(() => {
-    if (previewChip === null) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const wrapper = chipWrappers.current[previewChip];
-      if (wrapper?.contains(document.activeElement)) {
-        wrapper.querySelector("button")?.focus();
-      }
-      setPreviewChip(null);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [previewChip, chipWrappers, setPreviewChip]);
 
   return (
     <div className="space-y-6">
@@ -118,90 +99,12 @@ export function AgentTab({ draft, approvedModels }: Props) {
               <label className="label" htmlFor="agent-system-prompt">
                 System prompt
               </label>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[13px] text-faint">insert</span>
-                {draft.templateChips.map((name) => {
-                  const preview = templateVariablePreview(draft.previewTemplateValues, name);
-                  const open = draft.previewChip === name;
-                  const wrapperContainsFocus = (child: EventTarget | null): boolean => {
-                    const wrapper = draft.chipWrappers.current[name];
-                    return wrapper !== null && wrapper !== undefined && child instanceof Node && wrapper.contains(child);
-                  };
-                  return (
-                    <span
-                      key={name}
-                      ref={(element) => {
-                        draft.chipWrappers.current[name] = element;
-                      }}
-                      className="relative inline-flex"
-                      // Hover/focus opens the preview; the pop-up is a child of
-                      // this wrapper, so crossing into it keeps the preview open
-                      // and a long value can be scrolled (#159).
-                      onMouseEnter={() => draft.openChipPreview(name)}
-                      onMouseLeave={() => {
-                        if (wrapperContainsFocus(document.activeElement)) return;
-                        draft.setPreviewChip(null);
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm text-[13px]"
-                        // Keep focus (and therefore the caret) in the textarea when
-                        // the chip is clicked (#109).
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => draft.insertTemplateVariableAtCaret(name)}
-                        onFocus={() => draft.openChipPreview(name)}
-                        onBlur={(event) => {
-                          if (wrapperContainsFocus(event.relatedTarget)) return;
-                          draft.setPreviewChip(null);
-                        }}
-                        aria-describedby={open ? draft.chipPreviewId : undefined}
-                      >
-                        {templateVariableSnippet(name)}
-                      </button>
-                      {open ? (
-                        <div
-                          className={`absolute top-full z-30 w-[min(520px,calc(100vw-3rem))] pt-1.5 ${
-                            draft.previewAlign === "right" ? "right-0" : "left-0"
-                          }`}
-                        >
-                          <div
-                            id={draft.chipPreviewId}
-                            role="group"
-                            aria-label={`Preview of ${templateVariableSnippet(name)}`}
-                            onBlur={(event) => {
-                              if (wrapperContainsFocus(event.relatedTarget)) return;
-                              draft.setPreviewChip(null);
-                            }}
-                            className="border border-rule bg-paper p-2 text-left"
-                          >
-                            <p className="text-[11px] font-medium text-graphite">{templateVariableSnippet(name)}</p>
-                            {preview.empty ? (
-                              <p
-                                tabIndex={0}
-                                aria-label={`Content inserted by ${templateVariableSnippet(name)}`}
-                                className="mt-1 text-[11.5px] leading-relaxed text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                              >
-                                {preview.content}
-                              </p>
-                            ) : (
-                              <div
-                                tabIndex={0}
-                                aria-label={`Content inserted by ${templateVariableSnippet(name)}`}
-                                className="scroll-thin mt-1 max-h-64 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                              >
-                                <pre className="mono-block whitespace-pre-wrap break-words text-[11.5px]">
-                                  {preview.content}
-                                </pre>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ) : null}
-                    </span>
-                  );
-                })}
-              </div>
+              <TemplateVariableChips
+                names={draft.templateChips}
+                values={draft.templateValues}
+                onInsert={draft.insertTemplateVariableAtCaret}
+                ariaLabel="Insert a template identifier into the system prompt"
+              />
               <textarea
                 id="agent-system-prompt"
                 ref={draft.systemPromptRef}

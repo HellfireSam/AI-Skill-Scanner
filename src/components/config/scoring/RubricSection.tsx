@@ -86,6 +86,7 @@ export function RubricSection({
   addField,
   libraryFields,
   onAddLibraryFields,
+  criteriaTemplate,
   goalTokens,
   sessionTokenLimit,
   onGoalChange,
@@ -202,6 +203,7 @@ export function RubricSection({
                       field={field}
                       ariaPrefix={`Rubric field ${index + 1}`}
                       onChange={(patch) => updateField(index, patch)}
+                      criteriaTemplate={criteriaTemplate}
                     />
                   </div>
                 </div>

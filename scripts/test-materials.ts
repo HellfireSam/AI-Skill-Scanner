@@ -63,14 +63,18 @@ import {
   DEFAULT_MATERIAL_DISCLOSURE,
   agentMaterialBlock,
   agentMaterialText,
-  availableMaterialIdentifiers,
   conversationTemplateValues,
+  firstMaterialTitleError,
+  materialIdentifierContext,
   materialTemplateValues,
+  materialTitleError,
+  titledMaterialValue,
 } from "../src/lib/material-items";
 import { inAgentContextImageMaterials } from "../src/lib/material-images";
 import {
   conversationTemplateContract,
   conversationTemplateError,
+  conversationTemplateVariables,
   deriveTemplateVariables,
   materialVariable,
   renderConversationSystemPrompt,
@@ -182,7 +186,7 @@ function textItem(id: string, text: string, overrides: Partial<MaterialItem> = {
   return {
     id,
     kind: "text",
-    title: "Materials",
+    title: `Material ${id}`,
     text,
     disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
     ...overrides,
@@ -205,6 +209,15 @@ function workbenchShell(question: QuestionRecord): Record<string, unknown> {
     attemptAggregation: question.attemptAggregation,
     fields: question.fields,
     archived: question.archived,
+  };
+}
+
+/** The shell with a changed first Rubric Field description (Assessment criteria). */
+function shellWithFields(shell: Record<string, unknown>, description: string): Record<string, unknown> {
+  const fields = Array.isArray(shell.fields) ? (shell.fields as Record<string, unknown>[]) : [];
+  return {
+    ...shell,
+    fields: fields.map((field, index) => (index === 0 ? { ...field, description } : field)),
   };
 }
 
@@ -311,18 +324,43 @@ function testMaterialContract(): void {
     "an unresolvable file item contributes nothing rather than inventing text",
   );
 
-  console.log("Material identifiers and per-item values (#41, #42)");
+  console.log("Material title identifiers and per-item values (#215)");
   const threeItems: MaterialItem[] = [
-    textItem("one", "First body"),
-    { ...textItem("two", "Second body"), disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false } },
-    textItem("three", "Third body"),
+    textItem("one", "First body", { title: "Vendor policy" }),
+    {
+      ...textItem("two", "Second body", { title: "Renewal offer" }),
+      disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false },
+    },
+    textItem("three", "Third body", { title: "Account notes" }),
   ];
+  const identifierContext = materialIdentifierContext(threeItems);
   equal(
-    availableMaterialIdentifiers(threeItems),
-    ["material_1", "material_3"],
-    "identifiers follow authored position and skip items outside the Agent context",
+    identifierContext.available,
+    ["Vendor policy", "Account notes"],
+    "available identifiers are the in-context Material titles, in authored order",
   );
-  equal(materialVariable(2), "material_2", "a material variable is derived from its 1-based authored position");
+  equal(
+    identifierContext.known,
+    ["Vendor policy", "Renewal offer", "Account notes"],
+    "every Material title is known, so an out-of-context title can be reported as unavailable",
+  );
+  equal(
+    identifierContext.availableAliases,
+    ["material_1", "material_3"],
+    "the hidden legacy aliases follow authored position and skip out-of-context items",
+  );
+  equal(
+    identifierContext.available,
+    ["Vendor policy", "Account notes"],
+    "the exposed identifiers are titles, never the aliases",
+  );
+  equal(
+    conversationTemplateVariables(identifierContext),
+    ["questionContext", "materials", "Vendor policy", "Account notes"],
+    "the chips offer the reserved variables and the Material titles, never the hidden aliases",
+  );
+  equal(materialVariable(2), "material_2", "the hidden alias is derived from its 1-based authored position");
+
   const threeValues = materialTemplateValues(threeItems);
   equal(
     threeValues.materials,
@@ -330,17 +368,33 @@ function testMaterialContract(): void {
     "the template values' materials are byte-identical to the rendered Agent context",
   );
   equal(
-    threeValues.byIdentifier,
-    { material_1: "First body", material_3: "Third body" },
-    "one value exists per in-context item, keyed by its authored identifier",
+    threeValues.byTitle,
+    {
+      "Vendor policy": "--- Vendor policy ---\nFirst body",
+      "Account notes": "--- Account notes ---\nThird body",
+    },
+    "each title identifier resolves to a title header plus that item's content",
+  );
+  equal(
+    threeValues.byLegacyAlias,
+    {
+      material_1: "First body",
+      material_3: "Third body",
+    },
+    "the hidden legacy alias keeps the pre-#215 untitled contribution",
+  );
+  equal(
+    titledMaterialValue("Vendor policy", "First body"),
+    "--- Vendor policy ---\nFirst body",
+    "a titled value is the title header above the item's contribution",
   );
   equal(
     renderConversationSystemPrompt(
-      "A: {{material_1}}\nB: {{materials}}",
+      "A: {{Vendor policy}}\nB: {{materials}}\nC: {{material_3}}",
       conversationTemplateValues("Context", threeItems),
     ),
-    "A: First body\nB: First body\n\nThird body",
-    "a material reference substitutes exactly that item's contribution to {{materials}}",
+    "A: --- Vendor policy ---\nFirst body\nB: First body\n\nThird body\nC: Third body",
+    "a title identifier resolves titled, the hidden alias keeps the old contribution, and {{materials}} is byte-identical",
   );
   equal(
     agentMaterialBlock(threeItems[0]!, []),
@@ -348,26 +402,45 @@ function testMaterialContract(): void {
     "one item's contribution is the block the combined variable joins",
   );
 
-  console.log("Conversation template contract (#40)");
+  console.log("Conversation template contract with title identifiers (#40, #215)");
   equal(
     conversationTemplateContract("Use {{questionContext}} and {{materials}}").unknown,
     [],
     "the reserved template variables validate",
   );
   equal(
-    conversationTemplateError(conversationTemplateContract("Use {{nope}}")),
-    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}.",
-    "an unknown variable is refused with the supported-variable list",
+    conversationTemplateContract("Use {{ Vendor policy }}", identifierContext).unknown,
+    [],
+    "a title token tolerates surrounding whitespace",
   );
-  const materialContract = conversationTemplateContract("Use {{material_2}}", ["material_1"]);
   equal(
-    materialContract.unavailableMaterials,
-    ["material_2"],
-    "an out-of-range material reference is reported separately from an unknown variable",
+    conversationTemplateContract("Use {{Vendor policy}}", identifierContext).unknown,
+    [],
+    "an available title reference validates",
+  );
+  const outOfContextTitle = conversationTemplateContract("Use {{Renewal offer}}", identifierContext);
+  equal(
+    outOfContextTitle.unavailableMaterials,
+    ["Renewal offer"],
+    "a known title outside the Agent's context is an unavailable material, not an unknown variable",
   );
   assert(
-    (conversationTemplateError(materialContract) ?? "").includes("Available: {{material_1}}."),
-    "an unavailable material reference lists the identifiers the author can use",
+    (conversationTemplateError(outOfContextTitle) ?? "").includes(
+      "Available: {{Vendor policy}}, {{Account notes}}.",
+    ),
+    "an unavailable title lists the identifiers the author can use",
+  );
+  const legacyContract = conversationTemplateContract("Use {{material_1}}", identifierContext);
+  equal(legacyContract.unknown, [], "a saved legacy alias still validates");
+  equal(
+    legacyContract.availableMaterials,
+    ["Vendor policy", "Account notes"],
+    "a legacy alias is never listed as available",
+  );
+  equal(
+    conversationTemplateContract("Use {{material_2}}", identifierContext).unavailableMaterials,
+    ["material_2"],
+    "an out-of-context legacy alias is refused as an unavailable material",
   );
   assert(
     (conversationTemplateError(conversationTemplateContract("Use {{material_1}}")) ?? "").includes(
@@ -376,9 +449,14 @@ function testMaterialContract(): void {
     "a material reference with no in-context item says so explicitly",
   );
   equal(
-    conversationTemplateContract("Only {{material_1}}", ["material_1"]).unknown,
-    [],
-    "an available material reference validates",
+    conversationTemplateError(conversationTemplateContract("Use {{nope}}")),
+    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}.",
+    "a name that is neither reserved, a title nor an alias is an unknown variable",
+  );
+  equal(
+    conversationTemplateError(conversationTemplateContract("Use {{nope}}", identifierContext)),
+    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}, {{Account notes}}.",
+    "an unknown variable lists the reserved variables and the available titles",
   );
   equal(
     renderConversationSystemPrompt("{{unknown}}", {}),
@@ -386,9 +464,48 @@ function testMaterialContract(): void {
     "the renderer leaves an unsupported placeholder untouched",
   );
   equal(
-    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}}"),
-    ["questionContext", "materials"],
-    "derived variables keep first-seen order without duplicates",
+    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}} {{Vendor policy}}"),
+    ["questionContext", "materials", "Vendor policy"],
+    "derived variables keep first-seen order without duplicates, including titled identifiers",
+  );
+
+  console.log("Material title validation (#215)");
+  equal(
+    materialTitleError([textItem("a", "x", { title: "" })], 0),
+    "Material Item 1 needs a title so its identifier can be inserted.",
+    "a blank title is refused",
+  );
+  equal(
+    materialTitleError([textItem("a", "x", { title: "A {brace}" })], 0),
+    'Material Item 1\'s title cannot contain "{" or "}" because the title is a template identifier.',
+    "a brace-containing title is refused",
+  );
+  equal(
+    materialTitleError([textItem("a", "x", { title: "materials" })], 0),
+    'Material Item 1\'s title "materials" is reserved for a built-in template variable; choose a different title.',
+    "a reserved-variable title is refused",
+  );
+  equal(
+    materialTitleError([textItem("a", "x", { title: "material_1" })], 0),
+    'Material Item 1\'s title "material_1" is reserved for a built-in template variable; choose a different title.',
+    "a legacy-alias-shaped title is refused",
+  );
+  const duplicateTitles = [textItem("a", "x", { title: "Notes" }), textItem("b", "y", { title: "Notes" })];
+  equal(
+    materialTitleError(duplicateTitles, 0),
+    'Material Item 1 and Material Item 2 share the title "Notes"; Material titles must be unique because each is a template identifier.',
+    "a duplicate title is refused",
+  );
+  equal(materialTitleError([textItem("a", "x", { title: "Notes" })], 0), null, "a unique, brace-free, non-reserved title is usable");
+  equal(
+    materialTitleError([textItem("a", "x", { title: "Materials" })], 0),
+    null,
+    "the historical legacy title \"Materials\" is usable; only the lowercase runtime variable is reserved",
+  );
+  equal(
+    firstMaterialTitleError(duplicateTitles),
+    'Material Item 1 and Material Item 2 share the title "Notes"; Material titles must be unique because each is a template identifier.',
+    "save and Ready read the first title error with the editor's words",
   );
 
   console.log("Legacy Materials upgrade and the single source of truth");
@@ -854,10 +971,10 @@ async function testTemplateRequestCapture(): Promise<void> {
   const configuration = defaultQuestionConfiguration({ type: "conversation" });
   if (!configuration) throw new Error("A Conversation must have a default configuration.");
   configuration.materials = [
-    textItem("first", "First item body that must not reach the model."),
-    textItem("second", "Second item body."),
+    textItem("first", "First item body that must not reach the model.", { title: "Vendor policy" }),
+    textItem("second", "Second item body.", { title: "Renewal offer" }),
   ];
-  configuration.harness.systemPrompt = "Context: {{material_2}}";
+  configuration.harness.systemPrompt = "Context: {{Renewal offer}}";
   configuration.harness.templateVariables = deriveTemplateVariables(configuration.harness.systemPrompt);
   const material = buildDeveloperMaterial({
     questionKey: "capture-question",
@@ -919,12 +1036,38 @@ async function testTemplateRequestCapture(): Promise<void> {
   equal(captured.length, 1, "the Conversation Turn makes exactly one model call");
   equal(
     captured[0]?.systemPrompt,
-    "Context: Second item body.",
-    "the model call receives only the referenced item's block",
+    "Context: --- Renewal offer ---\nSecond item body.",
+    "the model call receives the referenced title's header plus its block",
   );
   assert(
     !(captured[0]?.systemPrompt ?? "").includes("First item body"),
     "the other Material Item's content never reaches the model",
+  );
+
+  // #215: a saved positional prompt keeps resolving through the hidden alias, to
+  // the same titled value, and the alias is never offered as an identifier.
+  configuration.harness.systemPrompt = "Context: {{material_2}}";
+  configuration.harness.templateVariables = deriveTemplateVariables(configuration.harness.systemPrompt);
+  const legacyMaterial = buildDeveloperMaterial({
+    questionKey: "capture-question",
+    type: "conversation",
+    fields: [],
+    configuration,
+    version: 2,
+    customJudge: null,
+  });
+  captured.length = 0;
+  await defaultConversationAgentRunner({
+    question: { ...question, material: legacyMaterial },
+    material: legacyMaterial,
+    messages: [{ role: "user", content: "Answer the question." }],
+    turnIndex: 0,
+    provider,
+  });
+  equal(
+    captured[0]?.systemPrompt,
+    "Context: Second item body.",
+    "a saved legacy {{material_N}} prompt renders exactly its pre-#215 contribution",
   );
 }
 
@@ -965,105 +1108,153 @@ async function testSeededFixtureRegression(organizationId: number): Promise<void
 }
 
 /**
- * Save, Ready and reversion semantics for per-Material references (#41): a save
- * accepts only identifiers of Material Items disclosed in the Agent's context,
- * lists the usable identifiers on refusal, and Ready enforces the same rule from
- * the stored prompt.
+ * Save and Ready semantics for Material-title identifiers (#215) and for the
+ * Assessment criteria that may reference them (#216): a title is the identifier,
+ * a save accepts only in-context titles (plus the hidden legacy alias), the
+ * criteria use the same contract, and a later title or Disclosure change refuses
+ * the save/Ready with the same words.
  */
 async function testMaterialReferences(organizationId: number): Promise<void> {
-  console.log("System-prompt Material references (#41)");
+  console.log("System-prompt and Assessment-criteria Material references (#41, #215, #216)");
   const key = "sales-northwind-client-brief";
   const actor = { userId: null, name: "template-test" };
   const question = await reload(organizationId, key);
   const shell = workbenchShell(question) as never;
-  const materials: MaterialItem[] = [
-    textItem("material-1", "Notes one", { title: "One" }),
-    textItem("material-2", "Notes two", { title: "Two" }),
-  ];
   const base = configurationOf(question);
-
-  const accepted = await saveQuestionConfiguration(organizationId, key, actor, {
-    shell,
-    configuration: {
-      ...base,
-      harness: { ...base.harness, systemPrompt: "Use {{material_2}} then {{materials}}." },
-      materials,
-    },
+  const materials: MaterialItem[] = [
+    textItem("material-1", "Notes one", { title: "Vendor policy" }),
+    textItem("material-2", "Notes two", { title: "Renewal offer" }),
+  ];
+  const save = (configuration: QuestionConfigurationDocument, shellOverride: unknown = shell) =>
+    saveQuestionConfiguration(organizationId, key, actor, {
+      shell: shellOverride as never,
+      configuration,
+    });
+  const saveError = async (configuration: QuestionConfigurationDocument, shellOverride: unknown = shell) => {
+    try {
+      await save(configuration, shellOverride);
+      return "";
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  const withPrompt = (systemPrompt: string, materialItems: MaterialItem[] = materials) => ({
+    ...base,
+    harness: { ...base.harness, systemPrompt },
+    materials: materialItems,
   });
+
+  const accepted = await save(withPrompt("Use {{Renewal offer}} then {{materials}}."));
   equal(
     accepted.configuration?.harness.templateVariables,
-    ["material_2", "materials"],
-    "a save accepts an in-range Material reference and derives the template variables",
+    ["Renewal offer", "materials"],
+    "a save accepts an in-context Material title and derives the template variables",
   );
 
-  const outOfRange = await saveQuestionConfiguration(organizationId, key, actor, {
-    shell,
-    configuration: {
-      ...base,
-      harness: { ...base.harness, systemPrompt: "Use {{material_3}}." },
-      materials,
-    },
-  }).then(
-    () => null,
-    (error: unknown) => error,
+  const legacyAccepted = await save(withPrompt("Use {{material_2}}."));
+  equal(
+    legacyAccepted.configuration?.harness.templateVariables,
+    ["material_2"],
+    "a saved legacy {{material_N}} alias still validates and derives",
   );
-  const outOfRangeMessage = (outOfRange as Error | null)?.message ?? "";
+
+  const outOfRange = await saveError(withPrompt("Use {{material_3}}."));
   assert(
-    outOfRangeMessage.includes("{{material_3}}") && outOfRangeMessage.includes("Available: {{material_1}}, {{material_2}}"),
-    "an out-of-range reference is refused with the available identifiers",
+    outOfRange.includes("{{material_3}}") &&
+      outOfRange.includes("Available: {{Vendor policy}}, {{Renewal offer}}."),
+    "an out-of-range alias is refused with the available title identifiers",
   );
 
   const hidden = [
     materials[0]!,
     { ...materials[1]!, disclosure: { ...materials[1]!.disclosure, inAgentContext: false } },
   ];
-  const unavailable = await saveQuestionConfiguration(organizationId, key, actor, {
-    shell,
-    configuration: {
-      ...base,
-      harness: { ...base.harness, systemPrompt: "Use {{material_2}}." },
-      materials: hidden,
-    },
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const unavailable = await saveError(withPrompt("Use {{Renewal offer}}.", hidden));
   assert(
-    ((unavailable as Error | null)?.message ?? "").includes("not available"),
-    "a reference to an item outside the Agent's context is refused",
+    unavailable.includes("{{Renewal offer}}") && unavailable.includes("Available: {{Vendor policy}}."),
+    "a title outside the Agent's context is refused as unavailable with the available titles",
   );
 
-  const unknownVariable = await saveQuestionConfiguration(organizationId, key, actor, {
-    shell,
-    configuration: {
-      ...base,
-      harness: { ...base.harness, systemPrompt: "Use {{nope}}." },
-      materials,
-    },
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const unknownVariable = await saveError(withPrompt("Use {{nope}}."));
   assert(
-    ((unknownVariable as Error | null)?.message ?? "").includes("Unknown template variable"),
+    unknownVariable.includes("Unknown template variable"),
     "an unknown non-material variable is still refused",
   );
 
-  // Ready enforces the same rule from the *stored* prompt: if an item is toggled
-  // out of the Agent's context, a stored reference to it cannot stay Ready.
+  // The Material title is an identifier (#215): the save path enforces the same
+  // rules the Materials editor shows inline.
+  const invalidTitleCases: [string, string][] = [
+    ["", "needs a title"],
+    ["Vendor {policy}", "cannot contain"],
+    ["materials", "reserved for a built-in template variable"],
+    ["material_1", "reserved for a built-in template variable"],
+    ["Renewal offer", "must be unique"],
+  ];
+  for (const [title, expected] of invalidTitleCases) {
+    const changed = [{ ...materials[0]!, title }, materials[1]!];
+    const message = await saveError(withPrompt("Use {{Renewal offer}}.", changed));
+    assert(message.includes(expected), `save refuses an invalid Material title (${title || "blank"}): ${message}`);
+  }
+
+  // Assessment criteria use the same template contract (#216): a valid reference
+  // saves, and the stored criteria keep the authored identifier text.
+  const criteriaDescription = "The Submission must use the facts in {{Renewal offer}}.";
+  const savedCriteria = await save(
+    withPrompt("Use {{Vendor policy}}.", materials),
+    shellWithFields(shell as unknown as Record<string, unknown>, criteriaDescription),
+  );
+  equal(
+    savedCriteria.fields[0]?.description,
+    criteriaDescription,
+    "the stored Assessment criteria keep the authored identifier text",
+  );
+
+  // A later title rename re-validates the criteria on the next save, listing the
+  // titles the author can use now.
+  const renamedMaterials = [materials[0]!, { ...materials[1]!, title: "Renewal terms" }];
+  const renameError = await saveError(
+    withPrompt("Use {{Vendor policy}}.", renamedMaterials),
+    shellWithFields(shell as unknown as Record<string, unknown>, criteriaDescription),
+  );
+  assert(
+    renameError.includes("Assessment criteria for Rubric field") &&
+      renameError.includes("{{Renewal terms}}"),
+    `a title rename invalidates a stored criteria reference with the available titles (${renameError})`,
+  );
+
+  // Ready runs the same checks from the stored configuration: a criteria reference
+  // that no longer resolves keeps the Question Not Ready, and an unusable title
+  // does too.
   const saved = await reload(organizationId, key);
-  const notReadyQuestion: QuestionRecord = {
+  const hiddenCriteriaQuestion: QuestionRecord = {
+    ...saved,
+    materials: hidden,
+    fields: saved.fields.map((field, index) =>
+      index === 0 ? { ...field, description: criteriaDescription } : field,
+    ),
+  };
+  const criteriaReadiness = checkReadiness(hiddenCriteriaQuestion, null);
+  assert(
+    criteriaReadiness.status === "not_ready" &&
+      criteriaReadiness.reason.includes("Assessment criteria") &&
+      criteriaReadiness.reason.includes("not available"),
+    `the Ready gate refuses an unresolvable criteria reference (${criteriaReadiness.reason})`,
+  );
+  const duplicateTitleQuestion: QuestionRecord = {
     ...saved,
     materials: [
-      saved.materials[0]!,
-      { ...saved.materials[1]!, disclosure: { ...saved.materials[1]!.disclosure, inAgentContext: false } },
+      { ...materials[0]!, title: "Notes" },
+      { ...materials[1]!, title: "Notes" },
     ],
   };
-  const readiness = checkReadiness(notReadyQuestion, null);
+  const titleReadiness = checkReadiness(duplicateTitleQuestion, null);
   assert(
-    readiness.status === "not_ready" && readiness.reason.includes("not available"),
-    `the Ready gate refuses a stored reference to an item outside the Agent context (${readiness.reason})`,
+    titleReadiness.status === "not_ready" && titleReadiness.reason.includes("share the title"),
+    `the Ready gate refuses an unusable Material title (${titleReadiness.reason})`,
   );
+
+  // Leave the shared seeded Question as the later suites expect it.
+  await save(base, shell);
 }
 
 /**

@@ -1623,15 +1623,46 @@ function testTemplateContract(): void {
     "Unknown template variable {{mystery}}. Supported: {{questionContext}}, {{materials}}.",
     "the refusal lists the supported variables",
   );
+  const titleContext = {
+    available: ["Vendor policy", "Renewal offer"],
+    known: ["Vendor policy", "Renewal offer", "Out of context"],
+    availableAliases: ["material_1", "material_2"],
+  };
   equal(
-    conversationTemplateContract("Ref {{material_1}}", ["material_1"]).unknown,
-    [],
-    "a disclosed Material identifier validates",
+    conversationTemplateVariables(titleContext),
+    ["questionContext", "materials", "Vendor policy", "Renewal offer"],
+    "the chips offer the reserved variables and the Material titles, never the hidden aliases (#215)",
   );
-  const unavailable = conversationTemplateContract("Ref {{material_2}}", ["material_1"]);
+  equal(
+    conversationTemplateContract("Ref {{Vendor policy}}", titleContext).unknown,
+    [],
+    "an in-context Material title validates",
+  );
+  equal(
+    conversationTemplateContract("Ref {{material_1}}", titleContext).unknown,
+    [],
+    "a saved legacy alias of an in-context item still validates",
+  );
+  const unavailable = conversationTemplateContract("Ref {{Out of context}}", titleContext);
+  equal(
+    unavailable.unavailableMaterials,
+    ["Out of context"],
+    "a known title outside the Agent's context is an unavailable material",
+  );
   assert(
-    (conversationTemplateError(unavailable) ?? "").includes("Available: {{material_1}}."),
-    "an unavailable Material identifier lists what is available",
+    (conversationTemplateError(unavailable) ?? "").includes(
+      "Available: {{Vendor policy}}, {{Renewal offer}}.",
+    ),
+    "an unavailable Material reference lists the title identifiers the author can use",
+  );
+  equal(
+    conversationTemplateError(conversationTemplateContract("Ref {{Nope}}", titleContext)),
+    "Unknown template variable {{Nope}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}, {{Renewal offer}}.",
+    "an unknown variable lists the reserved variables and the available titles",
+  );
+  assert(
+    !conversationTemplateVariables(titleContext).includes("material_1"),
+    "the hidden legacy alias is never offered or listed as available",
   );
   equal(
     renderConversationSystemPrompt("A {{materials}} B {{unknown}}", { materials: "notes" }),

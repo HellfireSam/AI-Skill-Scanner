@@ -58,23 +58,27 @@ A per-Organization operator capability (the deployment flag is the seam), a cust
 | Self-certification weakens governance | Execution certificate, drift flag, immutable versions, actor, rollback and the read-only Platform page carry the governance claim the full-marks gate used to carry |
 | Operator powers leak to future tenants | Console flag checked server-side on every operator route |
 
-## Material identifiers in the system prompt (tickets #41–#42)
+## Material-title identifiers (tickets #215–#216; ADR-0055)
 
-A Conversation system prompt may reference the reserved runtime variables (`{{questionContext}}`, `{{materials}}`) and one identifier per Material Item disclosed in the Agent's context, by authored 1-based position: `{{material_1}}`, `{{material_2}}`, … A `{{material_N}}` substitution is exactly that item's contribution to `{{materials}}` (a text body, or a file's extracted text under its filename header), so citing one item does not duplicate or reorder the combined context.
+A Conversation system prompt may reference the reserved runtime variables (`{{questionContext}}`, `{{materials}}`) and one identifier per Material Item disclosed in the Agent's context. The identifier is the Material's **exact title** — `{{Vendor policy}}`, `{{Renewal offer}}`. Substituting one renders the item's title header plus its content (a `--- <title> ---` line above the text or extracted-file contribution); the combined `{{materials}}` variable keeps its existing byte-identical rendering, so committed fixtures replay unchanged.
 
-The allowed set is one pure contract (`src/lib/conversation-template.ts`) consumed by save validation (`src/lib/question-configuration.ts`), the Ready gate (`src/lib/readiness.ts`), the workbench preview (`src/components/config/`) and the runtime harness (`src/lib/engine/defaults.ts`). Identifier availability follows the authored position: toggling an item out of the Agent's context removes its identifier without renaming later items. Save and Ready refuse an unknown, out-of-range or not-in-context reference and list the identifiers the author can use; an invalid prompt is therefore never stored as Ready.
+A title is a usable identifier only when it is non-empty, unique across the Question's Material Items, free of `{` and `}`, and not a reserved variable (`questionContext`, `materials`) or the hidden positional-alias form (`material_N`). The Materials editor flags a violating title inline; save and the Ready gate refuse it with the same words. The old positional `{{material_1}}` form is a **hidden legacy alias**: an already-saved prompt that uses it validates, stays Ready and resolves to the same titled value, but it is never offered as a chip or listed as available.
 
-The workbench surfaces the identifiers without memorising them: each Material row shows its `{{material_N}}`, the Agent tab offers click-to-insert chips at the textarea cursor, the live preview renders exactly what the Agent will receive, and a reference to an item outside the Agent's context is flagged before save (the backend rule still refuses it).
+A Conversation Rubric Field's **Assessment criteria** may reference the same identifiers (for example "the Submission must use the facts in `{{Vendor policy}}`"). The Scoring tab offers the same click-to-insert chips and preview, the stored criteria keep the authored identifier text, and save/Ready validate them with the same contract. When the Conversation assessor payload is assembled from the pinned configuration, each referenced identifier resolves to the same titled value the system prompt substitution produces; criteria without a reference render unchanged and an unresolvable token is left untouched rather than fabricated. The Open-Ended judge path and the judge payload shape are unchanged.
+
+The allowed set is one pure contract (`src/lib/conversation-template.ts`) consumed by save validation (`src/lib/question-configuration.ts` and `src/lib/configuration-service.ts`), the Ready gate (`src/lib/readiness.ts`), the workbench preview and the shared chip component (`src/components/config/`), the runtime harness (`src/lib/engine/defaults.ts`) and the assessor payload (`src/lib/judge/conversation-payload.ts`). Identifier availability follows the Disclosure: toggling an item out of the Agent's context removes its identifier without renaming later items. Save and Ready refuse an unknown, unavailable or not-in-context reference and list the titles the author can use; an invalid prompt or criterion is therefore never stored as Ready.
+
+The workbench surfaces the identifiers without memorising them: the Agent tab offers one click-to-insert chip per reserved variable and Material title at the textarea cursor, the Scoring tab's Assessment criteria offers the same chips, the live preview renders exactly what the Agent will receive, and a reference that no longer resolves is flagged before save (the backend rule still refuses it).
 
 ### Manual verification steps
 
-1. Open an Admin → Configuration → a Conversation Question → **Question** tab. Add two text Material Items.
-2. Confirm each row shows its identifier (`{{material_1}}`, `{{material_2}}`); reorder or delete items and confirm the labels renumber immediately.
-3. Toggle **In Agent context** off on the second item; confirm its row is marked *not in Agent context* and its chip disappears from the Agent tab.
-4. Open the **Agent** tab. Click `{{material_1}}` and confirm it inserts at the textarea cursor; move the cursor and click again. With the textarea unfocused, a chip click appends at the end.
-5. Open **Preview what the Agent receives** and confirm `{{materials}}` and `{{material_1}}` render with the item's exact text.
-6. Type `{{material_3}}` (or reference the item toggled out in step 3) and confirm the inline warning lists the available identifiers; press **Save** and confirm the backend refuses with the same list.
-7. Restore a valid prompt (`{{material_1}}`), press **Save & validate** and confirm the Question returns to Ready after the replay; `npm run test:materials` and `npm run test:configuration` cover the same rules offline.
+1. Open an Admin → Configuration → a Conversation Question → **Question** tab. Add two text Material Items with distinct titles, for example *Vendor policy* and *Renewal offer*.
+2. Confirm a title that is blank, duplicated, contains braces or uses a reserved/`material_N` name is flagged inline with the words save uses.
+3. Toggle **In Agent context** off on the second item; confirm its chip disappears from the Agent tab and the Scoring tab's criteria chips.
+4. Open the **Agent** tab. Click `{{Vendor policy}}` and confirm it inserts at the textarea cursor; move the cursor and click again. With the textarea unfocused, a chip click appends at the end.
+5. Open the Scoring tab, expand a rubric field, and click a Material-title chip in **Assessment criteria**; confirm it inserts at the criteria caret and its hover/focus preview shows the titled value.
+6. Type `{{material_3}}` (or reference the item toggled out in step 3) in the system prompt and in a criterion; confirm each inline warning lists the available titles; press **Save** and confirm the backend refuses with the same list.
+7. Restore valid references, press **Save & validate** and confirm the Question returns to Ready after the replay; rename a referenced Material title and confirm the next save (and the Ready gate) refuses until the reference is updated. `npm run test:materials`, `npm run test:configuration` and `npm run test:conversation-assessment` cover the same rules offline.
 
 ## Image Material Items (tickets #43–#44)
 
@@ -85,7 +89,7 @@ When **In Agent context** is on, the image is delivered to the Agent natively on
 ### Manual verification steps
 
 1. Open a Conversation Question → **Question** tab → **Upload file or image** and choose a PNG. Confirm the row shows a thumbnail, filename, MIME type and size, and that no "extracted text" disclosure is offered.
-2. Toggle **In Agent context** on, leave **Shown on screen** and **Downloadable** on, and save. Confirm the save succeeds on the vision-capable default Model; open **Preview the rendered system prompt** and confirm the **Rendered system prompt** box shows the image note inside `{{materials}}` (the **Material identifiers** chips are listed above it, and there is no separate Agent-context box).
+2. Toggle **In Agent context** on, leave **Shown on screen** and **Downloadable** on, and save. Confirm the save succeeds on the vision-capable default Model; open **Preview the rendered system prompt** and confirm the **Rendered system prompt** box shows the image note inside `{{materials}}` (the Material-title identifier chips are listed above it, and there is no separate Agent-context box).
 3. Switch the Model to a non-vision catalog entry and save. Confirm the save is refused with a message naming the vision requirement.
 4. In an Examinee View (admin preview), confirm the image appears on the problem screen and downloads through the signed link; send a Turn and confirm the transcript shows it was delivered.
 5. With **Files In** and **Images In** enabled, forward the downloadable image into the Turn and confirm the composer lists it before sending, the Agent replies, and the Session report prints the forwarded image's Asset/Material provenance. If the image is also **In Agent context**, confirm the request carries it once (the standing image delivery is suppressed for that Turn).

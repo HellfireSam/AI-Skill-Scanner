@@ -677,7 +677,7 @@ async function main(): Promise<void> {
         {
           id: "material-1",
           kind: "text",
-          title: "Materials",
+          title: "Case notes",
           text: "Northwind renewal notes supplied by the admin.",
           disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
         },

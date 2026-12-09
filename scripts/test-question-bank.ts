@@ -443,7 +443,10 @@ async function main(): Promise<void> {
   const legacy = loadDeveloperMaterial("conv-legacy");
   const legacyMigrated = configurationFromDeveloperMaterial({ type: "conversation", materials: "" }, legacy.material!);
   assert(legacyMigrated.materials.length === 1, "a manifest without a materials list keeps the legacy single text item");
-  assert(legacyMigrated.materials[0].title === "Materials", "the legacy item keeps its title and disclosure default");
+  assert(
+    legacyMigrated.materials[0].title === "Materials",
+    "the legacy item keeps its title and disclosure default (a usable title identifier, #215)",
+  );
 
   // #145: a Golden Script stored before the authored reference submission was
   // retired still carries `expectations.submission`. It must parse (tolerating and

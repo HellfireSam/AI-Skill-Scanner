@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Dimension, DimensionWeights, FieldDimension, FieldKind, QuestionType } from "@/lib/types";
+import type { MaterialIdentifierContext } from "@/lib/conversation-template";
 
 /** The editable shape of one Rubric Field in the workbench. */
 export interface EditableField {
@@ -34,6 +35,13 @@ export interface WeightsSectionProps {
   onResetWeights: () => void;
 }
 
+/** The Assessment-criteria identifier assist one Conversation field receives (#216). */
+export interface CriteriaTemplateAssist {
+  chips: string[];
+  values: Record<string, string>;
+  context: MaterialIdentifierContext;
+}
+
 /** The two authored token numbers the Token Efficiency group reads (#182). */
 export interface TokenEfficiencyProps {
   /** The resolved Goal token usage, in tokens. */
@@ -52,6 +60,8 @@ export interface RubricSectionProps extends TokenEfficiencyProps {
   addField: (dimension: FieldDimension) => void;
   /** The documented default instrument fields for this Question Type. */
   libraryFields: EditableField[];
+  /** The Material-title identifier assist for Assessment criteria (#216). */
+  criteriaTemplate?: CriteriaTemplateAssist;
   /** Appends the selected documented fields as independent custom copies. */
   onAddLibraryFields: (fields: EditableField[]) => void;
 }

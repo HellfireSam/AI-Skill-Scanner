@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import { applicableDimensions } from "@/lib/scoring";
 import { defaultWeights } from "@/lib/question-config";
 import { sourceRefText } from "@/lib/rubric-display";
+import { criteriaTemplateFor } from "@/components/config/scoring/criteria-template";
 import { ScoringTab } from "@/components/config/scoring/ScoringTab";
 import type { EditableField } from "@/components/config/scoring/types";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
@@ -33,6 +34,15 @@ export function ScoringTabPanel({ draft, libraryFields }: Props) {
     () => libraryFields.map((field) => ({ ...field, sourceRef: sourceRefText(field.sourceRef) })),
     [libraryFields],
   );
+  // A Conversation's Assessment criteria may reference the same Material-title
+  // identifiers the system prompt offers (#216); other Question Types have no
+  // Materials, so they get no chips and no reference warning.
+  const criteriaTemplate = criteriaTemplateFor(
+    type,
+    draft.templateChips,
+    draft.templateValues,
+    draft.materialContext,
+  );
   return (
     <ScoringTab
       type={type}
@@ -43,6 +53,7 @@ export function ScoringTabPanel({ draft, libraryFields }: Props) {
       fields={draft.fields}
       libraryFields={instrumentLibraryFields}
       onAddLibraryFields={draft.addLibraryFields}
+      criteriaTemplate={criteriaTemplate}
       updateField={draft.updateField}
       removeField={draft.removeField}
       addField={draft.addField}

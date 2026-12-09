@@ -25,6 +25,7 @@ export function ScoringTab(props: ScoringTabProps) {
     addField,
     libraryFields,
     onAddLibraryFields,
+    criteriaTemplate,
     goalTokens,
     sessionTokenLimit,
     onGoalChange,
@@ -50,6 +51,7 @@ export function ScoringTab(props: ScoringTabProps) {
           addField={addField}
           libraryFields={libraryFields}
           onAddLibraryFields={onAddLibraryFields}
+          criteriaTemplate={criteriaTemplate}
           goalTokens={goalTokens}
           sessionTokenLimit={sessionTokenLimit}
           onGoalChange={onGoalChange}

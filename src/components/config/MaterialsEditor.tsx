@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
-import { DEFAULT_MATERIAL_DISCLOSURE } from "@/lib/material-items";
+import { DEFAULT_MATERIAL_DISCLOSURE, materialTitleError } from "@/lib/material-items";
 import { isImageMimeType } from "@/lib/extraction/formats";
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
 import { Stamp } from "@/components/ui";
@@ -19,6 +19,15 @@ interface Props {
   onChange: (items: MaterialItem[]) => void;
   onAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
   onError: (message: string) => void;
+}
+
+/** A default title that is not already a Material title (titles are identifiers). */
+function uniqueDefaultTitle(existing: MaterialItem[], base: string): string {
+  const used = new Set(existing.map((item) => item.title.trim()));
+  if (!used.has(base)) return base;
+  let suffix = 2;
+  while (used.has(`${base} ${suffix}`)) suffix += 1;
+  return `${base} ${suffix}`;
 }
 
 function newId(prefix: string, existing: MaterialItem[]): string {
@@ -108,7 +117,7 @@ export function MaterialsEditor({
       {
         id: newId("text", items),
         kind: "text",
-        title: `Material item ${items.length + 1}`,
+        title: uniqueDefaultTitle(items, `Material item ${items.length + 1}`),
         text: "",
         disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
       },
@@ -140,7 +149,7 @@ export function MaterialsEditor({
         {
           id: newId("file", items),
           kind: "file",
-          title: body.asset.filename,
+          title: uniqueDefaultTitle(items, body.asset.filename),
           assetId: body.asset.id,
           disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
         },
@@ -201,6 +210,10 @@ export function MaterialsEditor({
         {items.map((item, index) => {
           const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
           const kindLabel = item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file";
+          // The title is the system-prompt identifier (#215): flag an unusable one
+          // inline, with the exact words Save and Ready refuse with.
+          const titleError = materialTitleError(items, index);
+          const titleErrorId = `material-title-error-${index}`;
           return (
             <div key={item.id} className="border border-rule bg-paper">
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
@@ -210,6 +223,8 @@ export function MaterialsEditor({
                 <input
                   className="input h-8 min-w-0 w-full text-[12.5px] sm:w-auto sm:flex-1"
                   aria-label={`Material item ${index + 1} title`}
+                  aria-invalid={titleError !== null}
+                  aria-describedby={titleError === null ? undefined : titleErrorId}
                   value={item.title}
                   onChange={(event) => update(index, { title: event.target.value })}
                 />
@@ -245,6 +260,15 @@ export function MaterialsEditor({
                   </button>
                 </div>
               </div>
+              {titleError === null ? null : (
+                <p
+                  id={titleErrorId}
+                  role="alert"
+                  className="note note-danger micro mx-0 border-x-0 border-t-0 px-3 py-2"
+                >
+                  {titleError}
+                </p>
+              )}
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
                   <textarea

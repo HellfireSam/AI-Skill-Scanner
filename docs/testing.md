@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library, the rubric group counts and the new-Question Temperature default, and the two-token-number Limits form helpers (#144/#183, #210, #212); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
+| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library, the rubric group counts, the new-Question Temperature default, the title-identifier chips and the Scoring-tab criteria warning, and the two-token-number Limits form helpers (#144/#183, #210, #212, #215/#216); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
@@ -574,6 +574,9 @@ proves, with no provider key, network or token spend:
 - the payload carries the **pinned** configuration, the Active Path with Turn ids, the composed
   final response and its generated-file text, the branch counts and the computed inputs — and
   never a displaced branch Turn, the Reference Conversation or another examinee's data;
+- an Assessment criterion that references a Material title carries that title's header plus content
+  in the field description, a criterion with no reference is byte-identical, and an unresolvable
+  token is left untouched rather than fabricated (#216);
 - the worker returns one validated verdict per field with value, `elicited` state/reason, Turn
   anchor and verbatim quote, a Submission evidence note for every Deliverable verdict, and judge
   agreement across repeat passes; missing fields are warned, malformed verdicts (including an
@@ -774,13 +777,16 @@ image download with its content type, the workbench thumbnail URL and the
 problem-screen preview URL, the `{{materials}}` image note without bytes, the
 save/Ready/start vision gate with the catalog override, and rollback to a
 configuration that predates the image. It also covers the shared Conversation
-template contract (#40–#41): the reserved variables plus one
-`{{material_N}}` per item disclosed in the Agent's context, authoring-position
-identifier availability, the request-capture proof that a `{{material_2}}`
-reference reaches the production Conversation runner as exactly that item's block
-(and no other item's content), the byte-identical seeded fixture regression, save
-refusals that list the available identifiers, and the Ready gate enforcing the same
-rule from a stored prompt after an item leaves the Agent's context.
+template contract (#40–#41, #215–#216): the reserved variables plus one
+`{{<title>}}` identifier per item disclosed in the Agent's context with a title
+header above its content, titled-value and hidden-legacy-alias resolution, the
+request-capture proof that a title reference reaches the production Conversation
+runner as that item's titled block (and no other item's content), the
+byte-identical seeded fixture regression, Material-title validation in the editor
+words at save and Ready, save/Ready refusals that list the available titles, the
+same rule enforced from a stored Assessment-criteria reference after a title or
+Disclosure change, and the title rules (blank, duplicate, braces, reserved,
+legacy-alias-shaped).
 
 ## Files In / Images In Turn inputs (G7 extension)
 

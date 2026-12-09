@@ -15,6 +15,8 @@
  */
 
 import { conversationFieldSpecs } from "./protocol-v4";
+import { renderConversationTemplate } from "../conversation-template";
+import { conversationTemplateValues } from "../material-items";
 import type {
   ConversationJudgeAttachment,
   ConversationJudgeEvidence,
@@ -162,6 +164,20 @@ export function prepareConversationJudgePayload(
   const endedMs = new Date(args.endedAt).getTime();
   const wallClockMs = Number.isFinite(startedMs) && Number.isFinite(endedMs) ? Math.max(0, endedMs - startedMs) : 0;
   const configuration = question.configuration;
+  // Assessment criteria may reference Material-title identifiers (#216): resolve
+  // them to the same titled value the system prompt substitution produces, from
+  // the **pinned** configuration, so the assessor reads the material the author
+  // pointed at. Criteria with no reference render byte-identically; an unknown or
+  // outdated token is left untouched rather than fabricated.
+  const templateValues = conversationTemplateValues(
+    question.statement,
+    configuration.materials,
+    question.materialAssets,
+  );
+  const judgedFields = question.fields.map((field) => ({
+    ...field,
+    description: renderConversationTemplate(field.description, templateValues),
+  }));
   const evidence: ConversationJudgeEvidence = {
     tokens,
     timeSpentMs: args.timeSpentMs ?? wallClockMs,
@@ -177,7 +193,7 @@ export function prepareConversationJudgePayload(
       materials: materialTexts(question),
       capabilities: question.capabilities,
       limits: configuration.harness.limits,
-      fields: conversationFieldSpecs(question.fields),
+      fields: conversationFieldSpecs(judgedFields),
     },
     activePath,
     submission: {

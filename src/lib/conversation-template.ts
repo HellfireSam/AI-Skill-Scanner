@@ -1,46 +1,84 @@
 /**
- * The one Conversation system-prompt template-variable contract (ticket #40).
+ * The one Conversation template-variable contract (ticket #40; title identifiers
+ * #215).
  *
- * A Conversation's Harness Profile carries a system prompt that may reference
- * variables the runtime supplies (`{{questionContext}}`, `{{materials}}`, and —
- * when Material Items are disclosed in the Agent's context — one
- * `{{material_N}}` per authored position, ticket #41). Before this module the
- * allowed set was maintained in three places — save-time validation, the Ready
- * gate and the runtime substitution — so adding a variable meant three edits
- * that could silently drift.
+ * A Conversation's Harness Profile carries a system prompt that may reference the
+ * reserved runtime variables (`{{questionContext}}`, `{{materials}}`) and one
+ * identifier per Material Item disclosed in the Agent's context. The identifier is
+ * the Material's **exact title** — `{{Vendor policy}}`, `{{Renewal offer}}` — so
+ * the author inserts the name they already see. A hidden `{{material_N}}` legacy
+ * alias keeps an already-saved positional prompt validating and resolving without
+ * ever being offered.
  *
- * This module is the single pure, derived contract those three consumers share:
- * the document normaliser validates against it, the Ready gate reports it and the
- * harness renders with it. It has no database, filesystem or Next.js dependency,
- * so the console's live preview uses the identical substitution.
+ * Before this module the allowed set was maintained in three places — save-time
+ * validation, the Ready gate and the runtime substitution — so adding a variable
+ * meant three edits that could silently drift. This module is the single pure,
+ * derived contract all consumers share: the document normaliser, the Ready gate,
+ * the live preview, the judge criteria substitution and the harness renderer. It
+ * has no database, filesystem or Next.js dependency.
  */
 
 /** The variables every Conversation runtime supplies, in canonical order. */
 export const CONVERSATION_RESERVED_VARIABLES = ["questionContext", "materials"] as const;
 
-/** Matches a `{{name}}` placeholder; the name is the first capture group. */
-export const TEMPLATE_VARIABLE_TOKEN = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
+/**
+ * Matches a `{{name}}` placeholder. The name is everything up to the closing
+ * braces, so a Material title may contain spaces and punctuation; surrounding
+ * whitespace is trimmed (`{{ Vendor policy }}` names `Vendor policy`). Braces are
+ * excluded so one token can never swallow another.
+ */
+export const TEMPLATE_VARIABLE_TOKEN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
-/** Matches the per-Material identifier a prompt may reference (`material_1`, …). */
-export const MATERIAL_VARIABLE_PATTERN = /^material_([1-9]\d*)$/;
+/**
+ * The hidden positional identifier form (`material_1`, `material_2`, …). It is the
+ * pre-#215 alias: a saved prompt that uses it still validates and resolves, but it
+ * is never offered as a chip or listed as available. A Material title may not use
+ * this form, so the two identifier namespaces stay disjoint.
+ */
+export const LEGACY_MATERIAL_VARIABLE_PATTERN = /^material_([1-9]\d*)$/;
 
-/** The `{{material_N}}` variable for an authored, 1-based Material position. */
+/** The `{{material_N}}` legacy alias for an authored, 1-based Material position. */
 export function materialVariable(position: number): string {
   return `material_${position}`;
 }
 
-/** Whether a variable name is a per-Material identifier (available or not). */
-export function isMaterialVariable(name: string): boolean {
-  return MATERIAL_VARIABLE_PATTERN.test(name);
+/** Whether a name is the hidden positional identifier form (available or not). */
+export function isLegacyMaterialVariable(name: string): boolean {
+  return LEGACY_MATERIAL_VARIABLE_PATTERN.test(name);
 }
 
 /**
- * Every variable a Conversation template may reference, in canonical order: the
- * reserved runtime variables followed by the identifiers of the Material Items
- * disclosed in the Agent's context, in authored order.
+ * The Material identifiers one Question exposes to its templates.
+ *
+ * `available` are the titles of the items disclosed in the Agent's context (the
+ * chips and the listed identifiers); `known` adds every other Material title so a
+ * reference to an item toggled out of the context is reported as an unavailable
+ * material rather than an unknown variable; `availableAliases` are the hidden
+ * `material_N` aliases that still resolve for already-saved prompts.
  */
-export function conversationTemplateVariables(availableMaterialIdentifiers: readonly string[] = []): string[] {
-  return [...CONVERSATION_RESERVED_VARIABLES, ...availableMaterialIdentifiers];
+export interface MaterialIdentifierContext {
+  available: readonly string[];
+  known: readonly string[];
+  /** The hidden positional aliases of in-context items; always present. */
+  availableAliases: readonly string[];
+}
+
+export const EMPTY_MATERIAL_IDENTIFIER_CONTEXT: MaterialIdentifierContext = {
+  available: [],
+  known: [],
+  availableAliases: [],
+};
+
+/**
+ * Every variable a Conversation may reference, in canonical order: the reserved
+ * runtime variables followed by the Material titles available in the Agent's
+ * context, in authored order. The legacy aliases are deliberately absent — they
+ * are accepted but never offered or listed.
+ */
+export function conversationTemplateVariables(
+  materialContext: MaterialIdentifierContext = EMPTY_MATERIAL_IDENTIFIER_CONTEXT,
+): string[] {
+  return [...CONVERSATION_RESERVED_VARIABLES, ...materialContext.available];
 }
 
 /** Derives the `{{template}}` names a prompt uses, in first-seen order. */
@@ -53,57 +91,71 @@ export function deriveTemplateVariables(template: string): string[] {
 }
 
 export interface ConversationTemplateContract {
-  /** The variables the runtime can supply, in canonical order. */
+  /** The variables the runtime can supply, in canonical order (aliases excluded). */
   allowed: string[];
   /** The variables the prompt references, in first-seen order. */
   used: string[];
-  /** Referenced variables the runtime cannot supply. */
+  /** Referenced variables that are neither reserved, a title, nor an alias. */
   unknown: string[];
-  /** The `{{material_N}}` identifiers available in the Agent's context. */
+  /** The Material titles available in the Agent's context. */
   availableMaterials: string[];
-  /** The referenced `{{material_N}}` identifiers that are not available. */
+  /** Known Material titles (or legacy aliases) the prompt references but cannot supply. */
   unavailableMaterials: string[];
 }
 
 /**
- * Derives the contract for one system prompt. `availableMaterialIdentifiers` are
- * the `{{material_N}}` names the current Material Items disclose to the Agent;
- * omitting them validates the reserved variables only (the pre-#41 behaviour).
+ * Derives the contract for one template. Omitting the Material context validates
+ * the reserved variables only (an Open-Ended/Multiple Choice path, or a document
+ * with no materials). The legacy aliases of in-context items are accepted but do
+ * not appear in `allowed` or `availableMaterials`, so nothing can offer them.
  */
 export function conversationTemplateContract(
-  systemPrompt: string,
-  availableMaterialIdentifiers: readonly string[] = [],
+  template: string,
+  materialContext: MaterialIdentifierContext = EMPTY_MATERIAL_IDENTIFIER_CONTEXT,
 ): ConversationTemplateContract {
-  const allowed = conversationTemplateVariables(availableMaterialIdentifiers);
-  const used = deriveTemplateVariables(systemPrompt);
-  const unknown = used.filter((name) => !allowed.includes(name));
+  const accepted = [
+    ...conversationTemplateVariables(materialContext),
+    ...materialContext.availableAliases,
+  ];
+  const used = deriveTemplateVariables(template);
+  const unknown: string[] = [];
+  const unavailableMaterials: string[] = [];
+  for (const name of used) {
+    if (accepted.includes(name)) continue;
+    if (materialContext.known.includes(name) || isLegacyMaterialVariable(name)) {
+      unavailableMaterials.push(name);
+      continue;
+    }
+    unknown.push(name);
+  }
   return {
-    allowed,
+    allowed: conversationTemplateVariables(materialContext),
     used,
     unknown,
-    availableMaterials: [...availableMaterialIdentifiers],
-    unavailableMaterials: unknown.filter((name) => isMaterialVariable(name)),
+    availableMaterials: [...materialContext.available],
+    unavailableMaterials,
   };
 }
 
 /**
  * The one refusal message for unsupported variables, or null when all are
- * supported. Unknown names and unavailable Material references stay distinct so
- * an author is told which identifier to use instead.
+ * supported. Unknown names and unavailable Material references stay distinct so an
+ * author is told which identifier to use instead; the available list names the
+ * exact titles, never the hidden aliases.
  */
 export function conversationTemplateError(contract: ConversationTemplateContract): string | null {
-  if (contract.unknown.length === 0) return null;
+  if (contract.unknown.length === 0 && contract.unavailableMaterials.length === 0) return null;
   const parts: string[] = [];
-  const genericUnknown = contract.unknown.filter((name) => !isMaterialVariable(name));
-  if (genericUnknown.length > 0) {
+  if (contract.unknown.length > 0) {
+    const unknown = contract.unknown;
     parts.push(
-      `Unknown template variable${genericUnknown.length === 1 ? "" : "s"} ${genericUnknown
+      `Unknown template variable${unknown.length === 1 ? "" : "s"} ${unknown
         .map((name) => `{{${name}}}`)
         .join(", ")}. Supported: ${contract.allowed.map((name) => `{{${name}}}`).join(", ")}.`,
     );
   }
-  const unavailable = contract.unavailableMaterials;
-  if (unavailable.length > 0) {
+  if (contract.unavailableMaterials.length > 0) {
+    const unavailable = contract.unavailableMaterials;
     const available =
       contract.availableMaterials.length > 0
         ? contract.availableMaterials.map((name) => `{{${name}}}`).join(", ")
@@ -186,11 +238,13 @@ export function insertTemplateVariable(
 }
 
 /**
- * Substitutes the supplied values into a template. An unsupported placeholder is
- * left untouched (validation refuses it before it reaches the runtime), so the
- * same function can render a draft prompt in the workbench without inventing text.
+ * Substitutes the supplied values into one Conversation template — a system
+ * prompt, or (with the same contract and values) a Rubric Field's Assessment
+ * criteria (#216). An unsupported placeholder is left untouched (validation
+ * refuses it before it reaches the runtime), so the same function can render a
+ * draft in the workbench without inventing text.
  */
-export function renderConversationSystemPrompt(
+export function renderConversationTemplate(
   template: string,
   variables: Readonly<Record<string, string>>,
 ): string {
@@ -198,4 +252,12 @@ export function renderConversationSystemPrompt(
     const value = variables[name];
     return value === undefined ? match : value;
   });
+}
+
+/** The system-prompt caller's name for {@link renderConversationTemplate}. */
+export function renderConversationSystemPrompt(
+  template: string,
+  variables: Readonly<Record<string, string>>,
+): string {
+  return renderConversationTemplate(template, variables);
 }

@@ -41,6 +41,8 @@ Materials apply to Conversation Questions only; Open-Ended and Multiple Choice d
 
 ## Addendum (#41–#42): per-Material prompt identifiers
 
+**Superseded by ADR-0055 (#215/#216) for the identifier form only.** Material titles are now the system-prompt and Assessment-criteria identifiers; the positional `{{material_N}}` form survives as a hidden read-only alias, and the combined `{{materials}}` rendering described here is unchanged. The rest of this addendum records the historical positional contract.
+
 This ADR is **additive**, not superseded. §"Disclosure" gives the Agent context as the combined `{{materials}}` variable; a system prompt may also reference a single disclosed item by authored 1-based position — `{{material_1}}`, `{{material_2}}`, … — and each substitution is that item's exact contribution to `{{materials}}` (a text body, or a file's extracted text under its filename header). The combined variable keeps its existing rendering byte-for-byte, so committed fixtures replay unchanged.
 
 Availability follows the authored position: an item toggled out of the Agent context loses its identifier without renaming later items. Save, the Ready gate and the runtime harness all consume one pure template contract (`src/lib/conversation-template.ts`), which refuses an unknown, out-of-range or not-in-context reference and lists the identifiers the author can use. The workbench labels each Material row with its identifier, offers click-to-insert chips at the textarea cursor and previews the exact rendered prompt; the backend rule remains the enforcement point. No schema or migration change is involved.

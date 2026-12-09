@@ -3,10 +3,18 @@
  *
  * These functions carry no database, filesystem or Next.js dependency, so the
  * console's Materials editor, the problem screen, the engine and the harness all
- * render the `{{materials}}` and `{{material_N}}` values from the same code.
+ * render the `{{materials}}` and `{{<title>}}` values from the same code. The
+ * positional `{{material_N}}` form survives only as a hidden legacy alias (#215).
  */
 
-import { materialVariable } from "./conversation-template";
+import {
+  CONVERSATION_RESERVED_VARIABLES,
+  conversationTemplateContract,
+  conversationTemplateError,
+  isLegacyMaterialVariable,
+  materialVariable,
+  type MaterialIdentifierContext,
+} from "./conversation-template";
 import { isImageQuestionAsset } from "./material-images";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, DeveloperMaterialItem } from "./types";
 
@@ -67,7 +75,9 @@ export function materialItemsFromDeveloperItems(
 /**
  * Converts a pre-ADR-0028 single Materials string into one text Material Item.
  * The text is preserved exactly (no trimming) so a migrated Question renders the
- * same `{{materials}}` value; the caller chooses the stable item id.
+ * same `{{materials}}` value; the caller chooses the stable item id. Its title is
+ * the historical "Materials", which is a usable title identifier: only the lowercase
+ * reserved runtime variable `materials` is unavailable (#215).
  */
 export function materialItemsFromLegacyText(text: string, id = "legacy-materials"): MaterialItem[] {
   if (text.trim() === "") return [];
@@ -115,47 +125,117 @@ export function agentMaterialText(
 }
 
 /**
- * The identifiers a Conversation system prompt may reference: one per Material
- * Item disclosed in the Agent's context, by authored 1-based position. An item
- * toggled out of the Agent's context loses its identifier (save and Ready refuse
- * a reference to it), while a later item keeps its position-based name.
+ * The titles a Material Item may not use: the reserved runtime variables and the
+ * hidden positional alias form (#215).
  */
-export function availableMaterialIdentifiers(materials: readonly MaterialItem[]): string[] {
-  return Object.keys(materialTemplateValues(materials).byIdentifier);
+export const RESERVED_MATERIAL_TITLES: readonly string[] = [...CONVERSATION_RESERVED_VARIABLES];
+
+/**
+ * One Material Item's title error, or null when the title is a usable identifier.
+ * The Materials editor shows this inline, and save/Ready refuse with the same
+ * words, so the authoring surface and the server cannot disagree (#215). A title
+ * must be non-empty, brace-free, unique across the Question's items, and must not
+ * collide with a reserved variable or the legacy alias form.
+ */
+export function materialTitleError(materials: readonly { title: string }[], index: number): string | null {
+  const item = materials[index];
+  if (!item) return null;
+  const label = `Material Item ${index + 1}`;
+  const title = item.title.trim();
+  if (title === "") {
+    return `${label} needs a title so its identifier can be inserted.`;
+  }
+  if (title.includes("{") || title.includes("}")) {
+    return `${label}'s title cannot contain "{" or "}" because the title is a template identifier.`;
+  }
+  if (RESERVED_MATERIAL_TITLES.includes(title) || isLegacyMaterialVariable(title)) {
+    return `${label}'s title "${title}" is reserved for a built-in template variable; choose a different title.`;
+  }
+  const clash = materials.findIndex((other, otherIndex) => otherIndex !== index && other.title.trim() === title);
+  if (clash !== -1) {
+    return `${label} and Material Item ${clash + 1} share the title "${title}"; Material titles must be unique because each is a template identifier.`;
+  }
+  return null;
+}
+
+/** The first title error across the list, or null; save and Ready use this. */
+export function firstMaterialTitleError(materials: readonly { title: string }[]): string | null {
+  for (let index = 0; index < materials.length; index += 1) {
+    const error = materialTitleError(materials, index);
+    if (error !== null) return error;
+  }
+  return null;
+}
+
+/**
+ * The identifier context one Question's Material Items expose to its templates:
+ * available titles, every known title (so an out-of-context title is reported as
+ * an unavailable material), and the hidden legacy aliases of in-context items.
+ */
+export function materialIdentifierContext(materials: readonly MaterialItem[]): MaterialIdentifierContext {
+  const known: string[] = [];
+  const available: string[] = [];
+  const availableAliases: string[] = [];
+  materials.forEach((item, index) => {
+    const title = item.title.trim();
+    if (title !== "") known.push(title);
+    if (!item.disclosure.inAgentContext) return;
+    if (title !== "") available.push(title);
+    availableAliases.push(materialVariable(index + 1));
+  });
+  return { available, known, availableAliases };
 }
 
 export interface MaterialTemplateValues {
   /** The `{{materials}}` value, byte-identical to `agentMaterialText`. */
   materials: string;
-  /** The `{{material_N}}` value for every item disclosed in the Agent's context. */
-  byIdentifier: Record<string, string>;
+  /** The `{{<title>}}` value: the title header plus the item's contribution. */
+  byTitle: Record<string, string>;
+  /** The hidden `{{material_N}}` alias value: the pre-#215 untitled contribution. */
+  byLegacyAlias: Record<string, string>;
+}
+
+/** The titled value one identifier substitutes: a title header plus its content. */
+export function titledMaterialValue(title: string, block: string): string {
+  return block === "" ? `--- ${title} ---` : `--- ${title} ---\n${block}`;
 }
 
 /**
  * The variable values a Conversation runtime supplies for its Material Items.
- * `materials` joins the in-context per-item blocks, so a `{{material_N}}`
- * substitution is exactly that item's contribution to `{{materials}}`.
+ * `materials` joins the in-context per-item contributions exactly as before (#215
+ * keeps it byte-identical for the fixtures); a title identifier substitutes the
+ * item's **title header plus content**, so a resolved prompt names which material
+ * it came from (a deliberate difference from ADR-0028's "identifier equals its
+ * contribution", ADR-0055). The hidden positional alias keeps the old untitled
+ * contribution, so an already-saved prompt renders exactly as it did.
  */
 export function materialTemplateValues(
   materials: readonly MaterialItem[],
   assets: readonly QuestionAssetRecord[] = [],
 ): MaterialTemplateValues {
-  const byIdentifier: Record<string, string> = {};
+  const byTitle: Record<string, string> = {};
+  const byLegacyAlias: Record<string, string> = {};
   const contributing: string[] = [];
   materials.forEach((item, index) => {
     if (!item.disclosure.inAgentContext) return;
     const block = agentMaterialBlock(item, assets);
-    byIdentifier[materialVariable(index + 1)] = block;
+    const title = item.title.trim();
+    // Save and Ready refuse a blank title, so this is only a mid-edit draft: the
+    // hidden alias resolves to the block alone rather than inventing a title.
+    if (title !== "") byTitle[title] = titledMaterialValue(title, block);
+    // The hidden alias resolves to the item's original contribution, exactly as
+    // ADR-0028's positional identifier did, so an already-saved prompt is unchanged.
+    byLegacyAlias[materialVariable(index + 1)] = block;
     if (block.trim() !== "") contributing.push(block);
   });
-  return { materials: contributing.join("\n\n"), byIdentifier };
+  return { materials: contributing.join("\n\n"), byTitle, byLegacyAlias };
 }
 
 /**
  * The complete template-value map for a Conversation call: `questionContext`,
- * the combined `materials` and every available per-Material identifier. This is
- * the one function save validation, Ready, the workbench preview and the runtime
- * harness share (tickets #40–#42).
+ * the combined `materials`, every available title identifier and the hidden legacy
+ * aliases. This is the one function save validation, Ready, the workbench preview,
+ * the judge criteria substitution and the runtime harness share (#40–#42, #215).
  */
 export function conversationTemplateValues(
   questionContext: string,
@@ -163,5 +243,29 @@ export function conversationTemplateValues(
   assets: readonly QuestionAssetRecord[] = [],
 ): Record<string, string> {
   const values = materialTemplateValues(materials, assets);
-  return { questionContext, materials: values.materials, ...values.byIdentifier };
+  return {
+    questionContext,
+    materials: values.materials,
+    ...values.byTitle,
+    ...values.byLegacyAlias,
+  };
+}
+
+/**
+ * The template error in any Conversation Rubric Field's Assessment criteria, or
+ * null. One shared check feeds the inline editor warning, save and the Ready gate
+ * (#216); the field label names which criterion is wrong.
+ */
+export function conversationFieldsTemplateError(
+  fields: readonly { label: string; description: string }[],
+  materials: readonly MaterialItem[],
+): string | null {
+  const context = materialIdentifierContext(materials);
+  for (const field of fields) {
+    const error = conversationTemplateError(conversationTemplateContract(field.description, context));
+    if (error !== null) {
+      return `Assessment criteria for Rubric field "${field.label.trim() || "Untitled field"}": ${error}`;
+    }
+  }
+  return null;
 }

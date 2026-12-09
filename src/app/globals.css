@@ -1937,6 +1937,14 @@
     line-height: 1.6;
     color: var(--text);
   }
+  /* Inline field error under an input/textarea: the canonical error-text colour
+     and the helper role (the class the field editors already referenced). */
+  .field-note {
+    margin-top: 6px;
+    font-size: var(--text-helper);
+    line-height: 1.5;
+    color: var(--error-text);
+  }
   .note-warn {
     border-color: var(--orange);
     background: var(--orange-wash);

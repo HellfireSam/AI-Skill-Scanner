@@ -16,11 +16,20 @@
  * means), while the Target Value has no hint of its own. Dimension is the group
  * the field sits in, so it is not authored here; a field's stored provenance
  * survives for display and legacy rows but is not authored here either (#182).
+ *
+ * A Conversation field's Assessment criteria may reference the same Material-title
+ * identifiers the system prompt offers (#216): the workbench passes the shared
+ * chips and the Material identifier context, the criteria editor inserts at its
+ * caret, and an unresolvable reference warns inline before Save.
  */
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { InfoIcon } from "@/components/icons";
+import { TemplateVariableChips } from "@/components/config/TemplateVariableChips";
+import { conversationTemplateContract, conversationTemplateError } from "@/lib/conversation-template";
+import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
+import type { CriteriaTemplateAssist } from "@/components/config/scoring/types";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
 import {
@@ -52,6 +61,8 @@ interface Props {
   showTarget?: boolean;
   /** Render the Weight input; default true. */
   showWeight?: boolean;
+  /** The Material-title identifier assist for the Assessment criteria (#216). */
+  criteriaTemplate?: CriteriaTemplateAssist;
 }
 
 /**
@@ -78,12 +89,39 @@ export function RubricFieldEditor({
   ariaPrefix = "Rubric field",
   showTarget = true,
   showWeight = true,
+  criteriaTemplate,
 }: Props) {
   // Unique per mounted editor: the New Question form's editor and every expanded
   // workbench row can coexist, so the hint ids must not collide.
   const hintBaseId = useId();
   const targetError = showTarget && field.kind !== "boolean" ? fieldTargetError(field.kind, field.target) : null;
   const targetErrorId = `${hintBaseId}-target-error`;
+  const criteriaErrorId = `${hintBaseId}-criteria-error`;
+  // The criteria' own caret, so a chip click inserts exactly where the author was
+  // writing (the checksum of the system-prompt interaction, #216).
+  const criteriaRef = useRef<HTMLTextAreaElement>(null);
+  const criteriaSelection = useRef<{ start: number; end: number } | null>(null);
+  const rememberCriteriaSelection = () => {
+    criteriaSelection.current = captureCaret(criteriaRef.current);
+  };
+  const insertCriteriaIdentifier = (name: string) => {
+    insertTemplateVariableIntoTextarea({
+      textarea: criteriaRef.current,
+      selection: criteriaSelection.current,
+      value: field.description,
+      name,
+      onChange: (value) => onChange({ description: value }),
+      onCaret: (selection) => {
+        criteriaSelection.current = selection;
+      },
+    });
+  };
+  // The same shared template contract save and Ready enforce: a title that has
+  // been renamed or hidden warns here before Save is pressed (#216).
+  const criteriaError =
+    criteriaTemplate === undefined
+      ? null
+      : conversationTemplateError(conversationTemplateContract(field.description, criteriaTemplate.context));
   return (
     <div className="rubric-editor-fields">
       <div className="field">
@@ -97,12 +135,35 @@ export function RubricFieldEditor({
       </div>
       <div className="field">
         <label className="label">{SCORING_COPY.editor.criteriaLabel}</label>
+        {criteriaTemplate === undefined ? null : (
+          <TemplateVariableChips
+            names={criteriaTemplate.chips}
+            values={criteriaTemplate.values}
+            onInsert={insertCriteriaIdentifier}
+            ariaLabel={`Insert a template identifier into ${ariaPrefix} assessment criteria`}
+          />
+        )}
         <AutoGrowTextarea
-          className="textarea min-h-[96px] resize-none"
+          ref={criteriaRef}
+          className="textarea mt-2 min-h-[96px] resize-none"
           aria-label={`${ariaPrefix} assessment criteria`}
+          aria-invalid={criteriaError !== null}
+          aria-describedby={criteriaError === null ? undefined : criteriaErrorId}
           value={field.description}
-          onValueChange={(value) => onChange({ description: value })}
+          onValueChange={(value) => {
+            onChange({ description: value });
+            rememberCriteriaSelection();
+          }}
+          onSelect={rememberCriteriaSelection}
+          onFocus={rememberCriteriaSelection}
+          onKeyUp={rememberCriteriaSelection}
+          onClick={rememberCriteriaSelection}
         />
+        {criteriaError === null ? null : (
+          <p className="field-note" id={criteriaErrorId} role="alert">
+            {criteriaError}
+          </p>
+        )}
       </div>
       <div className={showTarget && field.kind !== "boolean" ? "rubric-editor-row3" : "rubric-editor-row3 is-two"}>
         <div className="field">

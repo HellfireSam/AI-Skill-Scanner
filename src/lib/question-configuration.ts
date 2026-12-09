@@ -16,12 +16,14 @@ import {
   conversationTemplateContract,
   conversationTemplateError,
   conversationTemplateVariables,
+  type MaterialIdentifierContext,
 } from "./conversation-template";
 import { sha256, stableStringify } from "./hash";
 import {
   DEFAULT_MATERIAL_DISCLOSURE,
   agentMaterialText,
-  availableMaterialIdentifiers,
+  firstMaterialTitleError,
+  materialIdentifierContext,
   materialItemsFromLegacyText,
 } from "./material-items";
 import { approvedAgentModels, defaultAgentModel } from "./operator-console";
@@ -208,7 +210,7 @@ function normaliseHarness(
   raw: unknown,
   type: QuestionType,
   approvedModels: string[],
-  availableMaterials: readonly string[] = [],
+  materialContext: MaterialIdentifierContext,
   /**
    * A pre-change document carried a separate scoring "Token budget"; it is the
    * only honest source when the stored Harness Profile predates the one Session
@@ -277,10 +279,11 @@ function normaliseHarness(
   if (type === "conversation") {
     systemPrompt = stringValue(raw.systemPrompt, "System prompt");
     // One derived contract feeds save validation, Ready and runtime rendering.
-    // The available Material identifiers come from the same document's items
-    // (#40–#41), so a `{{material_N}}` reference is validated against the list
-    // the author can see.
-    const templateContract = conversationTemplateContract(systemPrompt, availableMaterials);
+    // The Material identifier context comes from the same document's items
+    // (#40–#41, #215), so a title reference is validated against the list the
+    // author can see, and a legacy `{{material_N}}` alias still validates while
+    // never being offered.
+    const templateContract = conversationTemplateContract(systemPrompt, materialContext);
     const templateError = conversationTemplateError(templateContract);
     if (templateError !== null) throw new Error(templateError);
     return {
@@ -557,7 +560,11 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
     const id = (typeof entry.id === "string" ? entry.id : "").trim() || `material-${index + 1}`;
     if (ids.has(id)) throw new Error(`Material Item ids must be unique ("${id}" is repeated).`);
     ids.add(id);
-    const title = stringValue(entry.title, `${label} title`).trim();
+    // A title is a template identifier (#215): a blank one is refused later by
+    // the shared `firstMaterialTitleError` so the save, Ready and the Materials
+    // editor use the same words.
+    if (typeof entry.title !== "string") throw new Error(`${label} title must be a string.`);
+    const title = entry.title.trim();
     if (entry.kind !== "text" && entry.kind !== "file") {
       throw new Error(`${label} kind must be "text" or "file".`);
     }
@@ -681,6 +688,10 @@ export function normaliseQuestionConfiguration(
     // their identifiers (`{{material_N}}`), so save validation checks one document
     // contract against the same items the author authored (#40–#41).
     const materials = context.type === "conversation" ? normaliseMaterialItems(raw.materials, context.type) : [];
+    // A Material title is the system-prompt identifier (#215): refuse an unusable
+    // one here, with the same words the Materials editor shows inline.
+    const titleError = firstMaterialTitleError(materials);
+    if (titleError !== null) throw new Error(titleError);
     // A pre-change document carried a `budgets` block: its legacy `tokenBudget`
     // is still read as the Harness Profile fallback (ADR-0043), and the retired
     // execution budget is ignored (ADR-0041).
@@ -689,7 +700,7 @@ export function normaliseQuestionConfiguration(
       raw.harness,
       context.type,
       approvedModels,
-      context.type === "conversation" ? availableMaterialIdentifiers(materials) : [],
+      materialIdentifierContext(materials),
       legacyBudgetsRaw.tokenBudget,
     );
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};

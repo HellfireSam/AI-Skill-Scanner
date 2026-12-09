@@ -65,7 +65,7 @@ The per-Material-Item choice of the two channels an item can reach people throug
 _Avoid_: visibility, permission, downloadable
 
 **Material identifier**:
-The per-Material-Item system-prompt variable `{{material_1}}`, `{{material_2}}`, … assigned by authored 1-based position and available only while that item's Disclosure includes the Agent Under Test's context. Substituting one equals that item's exact contribution to `{{materials}}`, so an author can place specific context precisely; an identifier is validated by the same template contract at save and Ready, and the workbench shows the available identifiers as insertable chips.
+The per-Material-Item template variable a Conversation system prompt or a Rubric Field's Assessment criteria may reference: `{{<exact title>}}`, available only while that item's Disclosure includes the Agent Under Test's context. Substituting one renders the item's **title header plus its content** (a `--- <title> ---` line above the text or extracted-file contribution), so the resolved prompt names which material it came from; the combined `{{materials}}` variable keeps its byte-identical rendering. A title usable as an identifier is non-empty, unique across the Question's items, brace-free and not a reserved variable (`questionContext`, `materials`) or the hidden positional-alias form; the Materials editor, save and Ready enforce that rule with the same words. A hidden `{{material_N}}` positional alias keeps an already-saved prompt validating, Ready and resolving, but it is never offered or listed (ADR-0055, which supersedes ADR-0028's positional-identifier contract).
 _Avoid_: visibility, permission
 
 **Question Asset**:

@@ -27,7 +27,12 @@ import { checkReadiness } from "./readiness";
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
 import { ProviderCatalogError, findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation } from "./validation-report";
-import { agentMaterialText, materialItemsFromDeveloperItems, materialItemsFromLegacyText } from "./material-items";
+import {
+  agentMaterialText,
+  conversationFieldsTemplateError,
+  materialItemsFromDeveloperItems,
+  materialItemsFromLegacyText,
+} from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
 import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
 import { listSkills, skillWhitelistError } from "./skills/registry";
@@ -80,6 +85,19 @@ export interface SaveConfigurationOptions {
  * policy can reference it; a save that names an unknown Model is refused instead
  * of failing closed on the first Turn.
  */
+/**
+ * The Assessment-criteria template gate (#216): a Conversation field's criteria may
+ * reference Material-title identifiers, and the save and rollback paths refuse an
+ * unresolvable one with the same words the editor warns with.
+ */
+function assertConversationCriteriaResolve(
+  fields: readonly { label: string; description: string }[],
+  materials: readonly MaterialItem[],
+): void {
+  const error = conversationFieldsTemplateError(fields, materials);
+  if (error !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", error);
+}
+
 function assertPolicyModelDeclared(modelId: string | null, label: string): void {
   if (modelId === null) return;
   const catalog = resolveProviderCatalog();
@@ -261,6 +279,13 @@ export async function saveQuestionConfiguration(
   }
   const skillError = skillWhitelistError(input.shell.capabilities?.skills ?? []);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
+  // Assessment criteria may reference Material identifiers (#216): validate them
+  // with the same template contract as the system prompt, against the Material
+  // Items this save stores, so a renamed or hidden title is refused before it can
+  // create a version.
+  if (configuration !== null && input.shell.type === "conversation") {
+    assertConversationCriteriaResolve(input.shell.fields, configuration.materials);
+  }
   if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
@@ -361,6 +386,11 @@ export async function rollbackQuestionConfiguration(
   // the deployment no longer declares instead of failing closed on the next Turn.
   assertScreeningModelDeclared(configuration);
   assertEgressModelDeclared(configuration);
+  // A restored snapshot's Assessment criteria must still resolve against the
+  // Material titles it restores (#216).
+  if (configuration !== null && snapshot.shell.type === "conversation") {
+    assertConversationCriteriaResolve(snapshot.shell.fields, configuration.materials);
+  }
   // A rollback may not drop a key a stored Attempt was scored under (ADR-0036).
   if (snapshot.shell.type === "conversation") {
     const usedKeys = await listRubricFieldKeysUsedByAttempts(organizationId, question.id);

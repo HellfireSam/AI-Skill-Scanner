@@ -387,6 +387,51 @@ async function testPayloadBuilder(): Promise<void> {
     "the attachment keeps its filename and MIME so the judge can name the deliverable",
   );
 
+  // #216: a criterion may reference a Material title; the assessor receives the
+  // same titled value the system-prompt substitution produces, from the pinned
+  // configuration. A criterion without a reference is byte-identical.
+  const pinnedMaterial = question.configuration?.materials[0];
+  if (!pinnedMaterial) throw new Error("The fixture Question needs a Material Item.");
+  const payloadForCriteria = (criteria: string) =>
+    prepareConversationJudgePayload({
+      question: {
+        ...question,
+        fields: question.fields.map((entry, index) =>
+          index === 0 ? { ...entry, description: criteria } : entry,
+        ),
+      },
+      turns: turnsForFixture(),
+      activePathTurnIds: fixture.payload.activePath.map((turn) => turn.turnId),
+      submission: { text: fixture.payload.submission.text, artifactIds: [] },
+      artifacts: [],
+      startedAt: new Date(Date.now() - 540_000).toISOString(),
+      endedAt: new Date().toISOString(),
+      timeSpentMs: 540_000,
+    });
+  const referencedCriteria = payloadForCriteria(`Use the facts in {{${pinnedMaterial.title}}}.`);
+  assert(referencedCriteria !== null, "a criteria reference still produces a judge payload");
+  equal(
+    referencedCriteria?.configuration.fields[0]?.description,
+    `Use the facts in --- ${pinnedMaterial.title} ---\n${pinnedMaterial.text}.`,
+    "a criteria reference resolves to the pinned Material's title header plus content",
+  );
+  equal(
+    referencedCriteria?.configuration.fields[1]?.description,
+    question.fields[1]?.description,
+    "a criteria without a reference is unchanged",
+  );
+  const unknownCriteria = payloadForCriteria("Use {{Not a material}}.");
+  equal(
+    unknownCriteria?.configuration.fields[0]?.description,
+    "Use {{Not a material}}.",
+    "an unresolvable criteria token is left untouched rather than fabricated",
+  );
+  equal(
+    referencedCriteria?.configuration.materials,
+    payload.configuration.materials,
+    "the judge payload shape and the Materials context are unchanged by criteria references",
+  );
+
   const noFields = prepareConversationJudgePayload({
     question: { ...question, fields: [] },
     turns: turnsForFixture(),

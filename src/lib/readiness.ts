@@ -2,7 +2,11 @@ import { conversationInstrumentError, validateWeights } from "./scoring";
 import { tokenGoalViolationOf } from "./session-limits";
 import { conversationJudgeIdentity } from "./question-configuration";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
-import { availableMaterialIdentifiers } from "./material-items";
+import {
+  conversationFieldsTemplateError,
+  firstMaterialTitleError,
+  materialIdentifierContext,
+} from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
 import { skillWhitelistError } from "./skills/registry";
 import {
@@ -105,18 +109,27 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
-    // The same pure template contract the save path and the runtime use (#40–#41):
-    // the reserved variables plus one identifier per Material Item disclosed in
-    // the Agent's context, so a stored reference that no longer resolves cannot
-    // stay Ready after an item is toggled out.
+    // A Material title is a template identifier (#215): a stored title that a save
+    // can no longer accept keeps the Question Not Ready with the same words.
+    const titleError = firstMaterialTitleError(question.materials);
+    if (titleError !== null) return { ok: false, reason: titleError, material };
+    // The same pure template contract the save path and the runtime use
+    // (#40–#41, #215): the reserved variables plus one title per Material Item
+    // disclosed in the Agent's context, so a stored reference that no longer
+    // resolves cannot stay Ready after an item is toggled out.
     const templateContract = conversationTemplateContract(
       material.harness.systemPrompt,
-      availableMaterialIdentifiers(question.materials),
+      materialIdentifierContext(question.materials),
     );
     const templateError = conversationTemplateError(templateContract);
     if (templateError !== null) {
       return { ok: false, reason: templateError, material };
     }
+    // Assessment criteria may reference the same Material identifiers (#216); a
+    // criterion that no longer resolves (a renamed or hidden title) fails Ready
+    // with the save path's wording.
+    const criteriaError = conversationFieldsTemplateError(question.fields, question.materials);
+    if (criteriaError !== null) return { ok: false, reason: criteriaError, material };
     // While Skills are hidden the stored whitelist is inert; it cannot make a
     // Question Not Ready (#120).
     const skillGate = skillWhitelistError(question.capabilities.skills);

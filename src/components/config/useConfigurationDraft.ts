@@ -14,7 +14,7 @@
  * that dialog used to swap in.
  */
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   alwaysOnGuardrailPolicy,
@@ -50,12 +50,16 @@ import {
   conversationTemplateError,
   conversationTemplateVariables,
   deriveTemplateVariables,
-  insertTemplateVariable,
   renderConversationSystemPrompt,
+  type MaterialIdentifierContext,
 } from "@/lib/conversation-template";
-import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
+import {
+  conversationTemplateValues,
+  materialIdentifierContext,
+} from "@/lib/material-items";
 import type { EditableField, EditableOption } from "@/components/config/scoring/types";
 import { editableFieldsFrom, importedConfigurationValues } from "@/components/config/imported-configuration";
+import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
 
 interface EditableTestCase {
   id: string;
@@ -149,18 +153,15 @@ export interface ConfigurationDraft {
   systemPromptRef: React.RefObject<HTMLTextAreaElement | null>;
   rememberSystemPromptSelection: () => void;
   insertTemplateVariableAtCaret: (name: string) => void;
-  materialIdentifiers: string[];
+  /** The title identifiers the Question's in-context Materials expose (#215). */
+  materialContext: MaterialIdentifierContext;
+  /** The reserved and title variables the chips offer; never the hidden aliases. */
   templateChips: string[];
   systemPromptContract: ReturnType<typeof conversationTemplateContract>;
   systemPromptError: string | null;
-  previewTemplateValues: Record<string, string>;
+  /** The exact values a chip preview or the judge criteria substitution uses. */
+  templateValues: Record<string, string>;
   renderedSystemPrompt: string;
-  previewChip: string | null;
-  setPreviewChip: (name: string | null) => void;
-  previewAlign: "left" | "right";
-  openChipPreview: (name: string) => void;
-  chipPreviewId: string;
-  chipWrappers: React.RefObject<Record<string, HTMLSpanElement | null>>;
   limits: HarnessLimits;
   setLimits: (updater: (current: HarnessLimits) => HarnessLimits) => void;
   resolvedGoalTokens: number;
@@ -344,50 +345,30 @@ export function useConfigurationDraft({
     (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ input: turn.input })),
   );
 
-  // The Agent tab's template-variable chips, live preview and pre-save warning all
-  // come from the same contract the backend validates with (#40–#42).
-  const materialIdentifiers = availableMaterialIdentifiers(materialItems);
-  const templateChips = conversationTemplateVariables(materialIdentifiers);
-  const systemPromptContract = conversationTemplateContract(systemPrompt, materialIdentifiers);
+  // The Agent tab's template-variable chips, live preview, the Scoring tab's
+  // Assessment-criteria chips (#216) and the pre-save warnings all come from the
+  // same contract the backend validates with (#40–#42, #215).
+  const materialContext = materialIdentifierContext(materialItems);
+  const templateChips = conversationTemplateVariables(materialContext);
+  const systemPromptContract = conversationTemplateContract(systemPrompt, materialContext);
   const systemPromptError = conversationTemplateError(systemPromptContract);
-  const previewTemplateValues = conversationTemplateValues(statement, materialItems, materialAssets);
-  const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, previewTemplateValues);
-  // The one chip whose hover/focus preview is open (#159), the side it opens on
-  // so a chip near the right edge never pushes the page sideways, and the id its
-  // chip points at while the preview is up. Escape closes it from anywhere.
-  const [previewChip, setPreviewChip] = useState<string | null>(null);
-  const [previewAlign, setPreviewAlign] = useState<"left" | "right">("left");
-  const chipPreviewId = useId();
-  const chipWrappers = useRef<Record<string, HTMLSpanElement | null>>({});
-  const openChipPreview = (name: string) => {
-    const wrapper = chipWrappers.current[name];
-    if (wrapper !== null && wrapper !== undefined) {
-      setPreviewAlign(wrapper.getBoundingClientRect().left > window.innerWidth / 2 ? "right" : "left");
-    }
-    setPreviewChip(name);
-  };
+  const templateValues = conversationTemplateValues(statement, materialItems, materialAssets);
+  const renderedSystemPrompt = renderConversationSystemPrompt(systemPrompt, templateValues);
   const rememberSystemPromptSelection = () => {
-    const textarea = systemPromptRef.current;
-    if (!textarea) return;
-    systemPromptSelectionRef.current = {
-      start: textarea.selectionStart,
-      end: textarea.selectionEnd,
-    };
+    systemPromptSelectionRef.current = captureCaret(systemPromptRef.current);
   };
   const insertTemplateVariableAtCaret = (name: string) => {
     // Append only when the field has never held a caret; once the author has
     // focused the prompt, a chip click inserts at their last cursor position.
-    const inserted = insertTemplateVariable(systemPrompt, name, systemPromptSelectionRef.current);
-    setSystemPrompt(inserted.text);
-    requestAnimationFrame(() => {
-      const textarea = systemPromptRef.current;
-      if (!textarea) return;
-      textarea.focus();
-      textarea.setSelectionRange(inserted.caret, inserted.caret);
-      // Record the caret *after* focus and the range are set: focus() fires the
-      // textarea's onFocus handler, which reads the stale selection and would
-      // otherwise clobber the advancing caret on repeated chip clicks.
-      systemPromptSelectionRef.current = { start: inserted.caret, end: inserted.caret };
+    insertTemplateVariableIntoTextarea({
+      textarea: systemPromptRef.current,
+      selection: systemPromptSelectionRef.current,
+      value: systemPrompt,
+      name,
+      onChange: setSystemPrompt,
+      onCaret: (selection) => {
+        systemPromptSelectionRef.current = selection;
+      },
     });
   };
 
@@ -523,7 +504,6 @@ export function useConfigurationDraft({
       setTestCases(values.agent.testCases.map((testCase) => ({ ...testCase })));
       setReferenceTurns(values.agent.referenceTurns.map((turn) => ({ ...turn })));
     }
-    setPreviewChip(null);
     setMessage({
       kind: "info",
       text: "Configuration imported as an unsaved draft. Review it, then Save to apply it.",
@@ -825,18 +805,12 @@ export function useConfigurationDraft({
     systemPromptRef,
     rememberSystemPromptSelection,
     insertTemplateVariableAtCaret,
-    materialIdentifiers,
+    materialContext,
     templateChips,
     systemPromptContract,
     systemPromptError,
-    previewTemplateValues,
+    templateValues,
     renderedSystemPrompt,
-    previewChip,
-    setPreviewChip,
-    previewAlign,
-    openChipPreview,
-    chipPreviewId,
-    chipWrappers,
     limits,
     setLimits,
     resolvedGoalTokens,

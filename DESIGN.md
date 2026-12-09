@@ -367,9 +367,13 @@ their configuration names, **Prompt injection** and **Relevance check**.
   for Yes / No) and Weight; Title and Assessment criteria span the panel while Scoring rule / Target
   Value / Weight keep their three-up row. At narrow widths the title line wraps — title first, then the
   metadata — while the actions stay top-right and the criteria stays full width, so nothing scrolls
-  sideways. The Scoring rule's info chip reveals the selected rule's one-line hint — what its Target
-  Value means (#205). There is no Dimension control (the group defines it) and no source-reference
-  authoring; stored plain-word provenance is displayed only. The
+  sideways. A Conversation field's Assessment criteria offers the same click-to-insert template-identifier
+  chips (reserved variables and Material titles) and hover/focus preview as the system prompt (#216),
+  inserting at the criteria caret;
+  a reference that no longer resolves (renamed title, item toggled out of the Agent's context, unknown
+  name) warns inline before Save with the save path's wording. The Scoring rule's info chip reveals the
+  selected rule's one-line hint — what its Target Value means (#205). There is no Dimension control (the
+  group defines it) and no source-reference authoring; stored plain-word provenance is displayed only. The
   **Browse defaults** dialog is one global library of the framework-derived fields, read as
   **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
   fields and self-designed composites are not offered there.
@@ -451,6 +455,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Add item** and **Upload file or image**, the supporting-materials sub-line, and only the two channel
   switches **Shown to examinee** and **Shared with agent** — download is always allowed and no longer a
   choice, and the per-item identifier chip and the `View text` / `Preview text` action are retired.
+  Each title is the Material's prompt identifier (#215), so the editor flags a blank, duplicate,
+  brace-containing, reserved or legacy-alias-shaped title inline with the exact words Save and Ready
+  refuse with; the hidden `{{material_N}}` alias is never shown or offered.
   **Capabilities** names the three file capabilities in plain words — **Attach documents**, **Attach
   images**, **Download files the agent creates** — with one-line descriptions; editing and retrying
   earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
@@ -462,7 +469,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
   **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on an Open-Ended
   Prompt, the first group default, with each count the live number of fields in that group and Token
-  Efficiency uncounted — the rubric rule blocks and editor of §6, and one icon-only **+** action
+  Efficiency uncounted — the rubric rule blocks and editor of §6, whose Assessment criteria offers the
+  same template-identifier chips (reserved variables and Material titles) and preview as the system
+  prompt (#216, one shared interaction),
+  and one icon-only **+** action
   (accessible name and title **Add field**) to the right of **Browse defaults** in the section head,
   still offered when the Question has no default catalogue. **Browse defaults** is one global library of the
   **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
@@ -482,9 +492,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   profile keeps its recorded temperature. Advanced sampling is retired from the console: Top-p and
   Reasoning effort stay stored engine values. The one system-prompt preview is **Preview the final
   system prompt**, showing the
-  rendered prompt with no explanatory line and no identifier blocks; the identifier chips insert at the
-  caret and, on hover or keyboard focus, open a scrollable preview of exactly the content the identifier
-  would insert. A goal larger than the Session token limit is refused with both numbers beside the save
+  rendered prompt with no explanatory line and no identifier blocks; one chip per reserved variable and
+  per Material title inserts at the caret and, on hover or keyboard focus, opens a scrollable preview of
+  exactly the titled value it would insert (#215). The hidden legacy `{{material_N}}` alias validates and
+  resolves for an already-saved prompt but is never offered as a chip. A goal larger than the Session token limit is refused with both numbers beside the save
   actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
   Answers on an Open-Ended Prompt or, on a Conversation, the ordered reference turns a Validation replay
   runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the

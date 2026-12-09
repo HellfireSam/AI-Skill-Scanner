@@ -32,6 +32,9 @@ import {
 import { fourDLibraryFields } from "../src/lib/conversation-instrument";
 import {
   TEMPLATE_VARIABLE_NOTHING_TO_INSERT,
+  conversationTemplateContract,
+  conversationTemplateError,
+  conversationTemplateVariables,
   templateVariablePreview,
 } from "../src/lib/conversation-template";
 import {
@@ -46,6 +49,8 @@ import {
 } from "../src/lib/question-config";
 import { CONFIG_COPY } from "../src/components/config/config-copy";
 import { rubricGroupLabel } from "../src/components/config/scoring/labels";
+import { criteriaTemplateFor } from "../src/components/config/scoring/criteria-template";
+import { insertTemplateVariableIntoTextarea } from "../src/components/config/template-caret";
 import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
 import { FIELD_KINDS, scoringRuleHint } from "../src/lib/scoring-rules";
 import { defaultQuestionConfiguration, normaliseQuestionConfiguration } from "../src/lib/question-configuration";
@@ -598,11 +603,17 @@ equal(
 );
 
 // ---------------------------------------------------------------------------
-console.log("identifier chip previews (#159)");
+console.log("identifier chip previews (#159, #215, #216)");
+const materialContext = {
+  available: ["Vendor policy"],
+  known: ["Vendor policy", "Hidden notes"],
+  availableAliases: ["material_1"],
+};
 const chipValues = {
   questionContext: "Explain how you would triage the incident.",
-  materials: "Material 1\n\nQuarterly report.",
-  material_1: "Material 1\n\nQuarterly report.",
+  materials: "Quarterly report.",
+  "Vendor policy": "--- Vendor policy ---\nQuarterly report.",
+  material_1: "--- Vendor policy ---\nQuarterly report.",
 };
 equal(
   templateVariablePreview(chipValues, "questionContext").content,
@@ -610,9 +621,30 @@ equal(
   "a known identifier returns exactly the content it would insert",
 );
 equal(
-  templateVariablePreview(chipValues, "material_1"),
-  { content: chipValues.material_1, empty: false },
-  "a Material identifier previews its own block, not the joined Material text",
+  templateVariablePreview(chipValues, "Vendor policy"),
+  { content: chipValues["Vendor policy"], empty: false },
+  "a Material title chip previews the titled value it inserts (#215)",
+);
+equal(
+  conversationTemplateVariables(materialContext),
+  ["questionContext", "materials", "Vendor policy"],
+  "the chips offer the reserved variables and Material titles, never the hidden alias",
+);
+equal(
+  conversationTemplateContract("Use {{Vendor policy}}", materialContext).unknown,
+  [],
+  "a title identifier validates against the shared contract",
+);
+assert(
+  (conversationTemplateError(conversationTemplateContract("Use {{Hidden notes}}", materialContext)) ?? "").includes(
+    "Available: {{Vendor policy}}.",
+  ),
+  "the Scoring tab's inline criteria warning names the available Material titles (#216)",
+);
+equal(
+  conversationTemplateError(conversationTemplateContract("Use {{Bogus}}", materialContext)),
+  "Unknown template variable {{Bogus}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}.",
+  "the inline criteria warning reports an unknown variable with the supported set",
 );
 equal(
   templateVariablePreview({ ...chipValues, materials: "  \n " }, "materials"),
@@ -624,6 +656,70 @@ equal(
   { content: TEMPLATE_VARIABLE_NOTHING_TO_INSERT, empty: true },
   "a missing identifier also says nothing would be inserted",
 );
+
+console.log("Assessment-criteria identifier assist (#216)");
+const criteriaValues = { "Vendor policy": "--- Vendor policy ---\nQuarterly report." };
+const conversationAssist = criteriaTemplateFor(
+  "conversation",
+  conversationTemplateVariables(materialContext),
+  criteriaValues,
+  materialContext,
+);
+assert(
+  conversationAssist !== undefined && conversationAssist.chips.includes("Vendor policy"),
+  "a Conversation field gets the Material-title chips in its Assessment criteria",
+);
+assert(
+  conversationAssist !== undefined && !conversationAssist.chips.includes("material_1"),
+  "the hidden legacy alias is never a criteria chip",
+);
+equal(
+  criteriaTemplateFor("open_ended", ["Vendor policy"], criteriaValues, materialContext),
+  undefined,
+  "an Open-Ended Prompt field gets no Material chips",
+);
+equal(
+  criteriaTemplateFor("multiple_choice", ["Vendor policy"], criteriaValues, materialContext),
+  undefined,
+  "a Multiple Choice field gets no Material chips",
+);
+
+console.log("Assessment-criteria chip insertion at the caret (#216)");
+const frames: Array<() => void> = [];
+const originalRaf = globalThis.requestAnimationFrame;
+globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => {
+  frames.push(() => callback(0));
+  return 0;
+}) as typeof requestAnimationFrame;
+try {
+  let value = "Facts: ";
+  let caret: { start: number; end: number } | null = { start: value.length, end: value.length };
+  const fakeTextarea = {
+    focus() {
+      /* focus is asserted through the caret that follows it */
+    },
+    setSelectionRange(start: number, end: number) {
+      caret = { start, end };
+    },
+  } as unknown as HTMLTextAreaElement;
+  insertTemplateVariableIntoTextarea({
+    textarea: fakeTextarea,
+    selection: caret,
+    value,
+    name: "Vendor policy",
+    onChange: (next) => {
+      value = next;
+    },
+    onCaret: (selection) => {
+      caret = selection;
+    },
+  });
+  equal(value, "Facts: {{Vendor policy}}", "the criteria chip inserts the exact identifier at the caret");
+  for (const run of frames) run();
+  equal(caret, { start: 24, end: 24 }, "the caret lands immediately after the inserted identifier");
+} finally {
+  globalThis.requestAnimationFrame = originalRaf;
+}
 
 // ---------------------------------------------------------------------------
 console.log("the Config View tab list is a pure Question-Type decision (#181)");
