@@ -159,6 +159,11 @@ export interface EnsureAdminInput {
   email: string;
   name: string;
   password: string;
+  /**
+   * Offline demo seed only: allow the short, published demo password. The
+   * normal password policy still applies to invites and every other account.
+   */
+  demoSeed?: boolean;
 }
 
 /**
@@ -169,7 +174,7 @@ export async function ensureAdminIdentity(input: EnsureAdminInput): Promise<Auth
   const db = getDb();
   const email = normaliseEmail(input.email);
   const now = new Date().toISOString();
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(input.password, { enforcePolicy: !input.demoSeed });
   const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
   let userId: number;
   if (existing[0]) {

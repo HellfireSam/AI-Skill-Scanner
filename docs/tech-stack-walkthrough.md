@@ -1785,7 +1785,7 @@ npm run worker
 ```
 
 The seeded admin login is printed by `npm run seed` (default
-`admin@northstar-demo.com` / `northstar-admin`; demo only). For production-like runs use
+`admin@hk.pwc.com` / `admin`; demo only). For production-like runs use
 `docker compose -f infra/compose.yml up -d --build`, which runs migrate → web + worker.
 
 Useful CLIs: `npm run doctor` (environment diagnostics), `npm run fixtures:generate`,

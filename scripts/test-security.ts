@@ -305,7 +305,7 @@ async function main(): Promise<void> {
     admin.userId,
     itFunctionId,
     "Security Employee",
-    "security.employee@northstar-demo.com",
+    "security.employee@hk.pwc.com",
   );
   const employeeCookie = (await createSessionCookie(employee)).header;
 
@@ -513,7 +513,7 @@ async function main(): Promise<void> {
     admin.userId,
     itFunctionId,
     "Colleague Employee",
-    "security.colleague@northstar-demo.com",
+    "security.colleague@hk.pwc.com",
   );
   const colleagueCookie = (await createSessionCookie(colleague)).header;
   const colleagueRead = await readSessionRoute(getRequest(colleagueCookie, `/api/sessions/${ownStartBody.session.id}`), {
@@ -684,14 +684,14 @@ async function main(): Promise<void> {
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Cross Tenant", email: "cross.tenant@northstar-demo.com", functionId: otherFunctionId },
+      jsonBody: { name: "Cross Tenant", email: "cross.tenant@hk.pwc.com", functionId: otherFunctionId },
     }),
   );
   const missingFunction = await createEmployeeRoute(
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Cross Tenant", email: "cross.tenant.2@northstar-demo.com", functionId: 999_999 },
+      jsonBody: { name: "Cross Tenant", email: "cross.tenant.2@hk.pwc.com", functionId: 999_999 },
     }),
   );
   const crossEmployeeBody = await body(crossEmployee);
@@ -813,7 +813,7 @@ async function main(): Promise<void> {
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Weak Password", email: "weak.security@northstar-demo.com", functionId: itFunctionId },
+      jsonBody: { name: "Weak Password", email: "weak.security@hk.pwc.com", functionId: itFunctionId },
     }),
   );
   const weakInviteBody = await body<{ invite: { url: string } }>(weakInvite);

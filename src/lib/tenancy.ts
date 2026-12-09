@@ -15,8 +15,10 @@ import { asc } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { organizations } from "./db/schema";
 
-export const DEMO_ORGANIZATION_SLUG = "northstar-demo";
-export const DEMO_ORGANIZATION_NAME = "Northstar Demo";
+export const DEMO_ORGANIZATION_SLUG = "pwc-demo";
+export const DEMO_ORGANIZATION_NAME = "PwC Demo";
+/** The retired demo slug, kept only so the seed can rename an existing demo Organization. */
+export const LEGACY_DEMO_ORGANIZATION_SLUG = "northstar-demo";
 
 export interface ActiveOrganization {
   id: number;

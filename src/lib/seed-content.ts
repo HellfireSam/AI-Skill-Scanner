@@ -123,7 +123,7 @@ export function buildEmployees(): SeedEmployee[] {
       const emailLocal = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
       employees.push({
         name,
-        email: `${emailLocal}@northstar-demo.com`,
+        email: `${emailLocal}@hk.pwc.com`,
         functionSlug: fn.slug,
         seniority: SENIORITIES[index % SENIORITIES.length],
       });

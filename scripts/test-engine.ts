@@ -167,7 +167,7 @@ async function main(): Promise<void> {
   const lifecycleEmployeeId = await insertEmployee(
     organizationId,
     "Engine Lifecycle Employee",
-    "engine-lifecycle@northstar-demo.com",
+    "engine-lifecycle@hk.pwc.com",
     itFunctionId,
     "Mid",
   );
@@ -671,7 +671,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     itFunctionId,
     "Engine Employee",
-    "engine.employee@northstar-demo.com",
+    "engine.employee@hk.pwc.com",
   );
   const employeeCookie = (await createSessionCookie(employeeIdentity)).header;
   const employeeStart = await startSessionRoute(jsonRequest(employeeCookie, { questionKey: itQuestion.key }));
@@ -713,7 +713,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     itFunctionId,
     "Other Employee",
-    "other.engine.employee@northstar-demo.com",
+    "other.engine.employee@hk.pwc.com",
   );
   const otherCookie = (await createSessionCookie(otherEmployee)).header;
   const foreignRead = await readSessionRoute(

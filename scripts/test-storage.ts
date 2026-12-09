@@ -537,7 +537,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Storage HTTP Examinee",
-    "storage-http@northstar-demo.com",
+    "storage-http@hk.pwc.com",
   );
   const httpCookie = (await createSessionCookie(httpEmployee)).header;
   const startResponse = await startSessionRoute(
@@ -617,7 +617,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Storage Foreign Examinee",
-    "storage-foreign@northstar-demo.com",
+    "storage-foreign@hk.pwc.com",
   );
   const foreignCookie = (await createSessionCookie(foreignEmployee)).header;
   const foreignUpload = await uploadRoute(uploadRequest(foreignCookie, httpSessionId, pdfFile("foreign")), {

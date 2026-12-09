@@ -66,8 +66,8 @@ x-app: &app
     APP_BASE_URL: ${APP_BASE_URL:-http://127.0.0.1:3100}
     # Demo seed credentials (demo data only). The offline acceptance stack reads the
     # same values in its Playwright journey.
-    SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@northstar-demo.com}
-    SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-northstar-admin}
+    SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@hk.pwc.com}
+    SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
     LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
     LLM_API_KEY: ${LLM_API_KEY:-}

@@ -140,7 +140,7 @@ export function EmployeeAccessManager({
             </label>
             <label className="field">
               <span className="label">Email</span>
-              <input className="input" name="email" type="email" placeholder="name@northstar-demo.com" required />
+              <input className="input" name="email" type="email" placeholder="name@hk.pwc.com" required />
             </label>
             <label className="field">
               <span className="label">Function</span>

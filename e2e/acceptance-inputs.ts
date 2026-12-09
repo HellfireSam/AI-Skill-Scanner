@@ -101,8 +101,8 @@ export function recordedReplySnippet(turnIndex: number, maxLength = 56): string 
 }
 
 /** Admin credentials for the seeded demo Organization (see `.env.example`). */
-export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@northstar-demo.com";
-export const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "northstar-admin";
+export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
+export const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
 /**
  * The employee created through the admin invite surface. The email is unique per
@@ -114,5 +114,5 @@ export const EMPLOYEE_FUNCTION = "Business";
 
 /** A fresh employee email per journey, so a run against a long-lived database re-invites cleanly. */
 export function acceptanceEmployeeEmail(): string {
-  return `acceptance.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@northstar-demo.com`;
+  return `acceptance.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@hk.pwc.com`;
 }

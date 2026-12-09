@@ -615,7 +615,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Concurrent Turn Employee",
-    "concurrent.turns@northstar-demo.com",
+    "concurrent.turns@hk.pwc.com",
   );
   const concurrent = await startSession(
     organizationId,
@@ -783,7 +783,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "No Turn Employee",
-    "no.turn@northstar-demo.com",
+    "no.turn@hk.pwc.com",
   );
   const noTurn = await startSession(
     organizationId,
@@ -948,7 +948,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Overflow Employee",
-    "overflow.spend@northstar-demo.com",
+    "overflow.spend@hk.pwc.com",
   );
   const overflowRunner = fakeRunner(() => "An expensive reply.", {
     input: 60_000,
@@ -1028,7 +1028,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Stop Reply Employee",
-    "stop.reply@northstar-demo.com",
+    "stop.reply@hk.pwc.com",
   );
   let stopStarted!: () => void;
   const stopStartedPromise = new Promise<void>((resolve) => {
@@ -1180,7 +1180,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Conversation HTTP Examinee",
-    "conversation-http@northstar-demo.com",
+    "conversation-http@hk.pwc.com",
   );
   const httpCookie = (await createSessionCookie(httpEmployee)).header;
   const clockHttp = makeClock("2026-02-04T09:00:00.000Z");
@@ -1386,7 +1386,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     salesFunctionId,
     "Ready Gate Employee",
-    "ready.gate@northstar-demo.com",
+    "ready.gate@hk.pwc.com",
   );
   await expectEngineError(
     "NOT_READY",
@@ -1441,7 +1441,7 @@ async function main(): Promise<void> {
     adminIdentity.userId,
     foreignFunctionId,
     "Foreign Function Examinee",
-    "conversation-foreign@northstar-demo.com",
+    "conversation-foreign@hk.pwc.com",
   );
   const foreignCookie = (await createSessionCookie(foreignEmployee)).header;
   const foreignTurn = await submitTurnRoute(

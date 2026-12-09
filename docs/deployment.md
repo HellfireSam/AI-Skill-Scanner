@@ -82,7 +82,7 @@ of silently falling back to live network calls.
 | `APP_BASE_URL` | Absolute base URL used in invite links | `AUTH_URL` |
 | `INVITE_TTL_HOURS` | One-time invite lifetime | `72` |
 | `SESSION_MAX_AGE_HOURS` | JWT session lifetime | `12` |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@northstar-demo.com` / `northstar-admin` |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Demo admin created by `npm run seed` (demo data only) | `admin@hk.pwc.com` / `admin` |
 | `JUDGE_RETRY_LIMIT` / `JUDGE_RETRY_DELAY_SECONDS` | Judging queue retries and initial backoff delay | `3` / `2` |
 | `JUDGE_TIMEOUT_SECONDS` | Judging job hard timeout (pg-boss expiry + subprocess kill) | `120` |
 | `JUDGE_MODEL` | Dedicated Conversation (protocol v4) judge Model id; must be declared in the Provider/Model catalog. Unset falls back to `LLM_MODEL`; Open-Ended v2 always uses `LLM_MODEL` | unset |

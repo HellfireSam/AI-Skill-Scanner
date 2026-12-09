@@ -173,7 +173,7 @@ async function main(): Promise<void> {
     admin.userId,
     itFunctionId,
     "Workspace Employee",
-    "workspace.employee@northstar-demo.com",
+    "workspace.employee@hk.pwc.com",
   );
   const itCookie = (await createSessionCookie(itEmployee)).header;
   const workspace = await buildEmployeeWorkspace(itEmployee);
@@ -302,7 +302,7 @@ async function main(): Promise<void> {
       admin.userId,
       itFunctionId,
       "Policy Employee",
-      "policy.employee@northstar-demo.com",
+      "policy.employee@hk.pwc.com",
     );
     const policyCookie = (await createSessionCookie(policyEmployee)).header;
     const runAttempt = async (): Promise<void> => {
@@ -339,7 +339,7 @@ async function main(): Promise<void> {
     admin.userId,
     businessFunctionId,
     "Conversation Employee",
-    "conversation.workspace@northstar-demo.com",
+    "conversation.workspace@hk.pwc.com",
   );
   const conversationClock = makeClock(new Date(Date.now() - 60_000).toISOString());
   const conversation = await startSession(
@@ -386,7 +386,7 @@ async function main(): Promise<void> {
     admin.userId,
     itFunctionId,
     "Resume Employee",
-    "resume.workspace@northstar-demo.com",
+    "resume.workspace@hk.pwc.com",
   );
   const resumeCookie = (await createSessionCookie(resumeEmployee)).header;
   const resumeBegin = await startSessionRoute(jsonRequest(resumeCookie, { questionKey: mcQuestion.key }));
@@ -437,7 +437,7 @@ async function main(): Promise<void> {
     admin.userId,
     businessFunctionId,
     "Revalidating Employee",
-    "revalidating.workspace@northstar-demo.com",
+    "revalidating.workspace@hk.pwc.com",
   );
   const revalidatingClock = makeClock(new Date(Date.now() - 60_000).toISOString());
   const revalidatingSession = await startSession(
@@ -508,7 +508,7 @@ async function main(): Promise<void> {
     admin.userId,
     itFunctionId,
     "Expiry Employee",
-    "expiry.workspace@northstar-demo.com",
+    "expiry.workspace@hk.pwc.com",
   );
   const expiryClock = makeClock(new Date(Date.now() - 60_000).toISOString());
   const abandoned = await startSession(

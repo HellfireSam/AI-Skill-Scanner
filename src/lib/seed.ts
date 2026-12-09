@@ -117,7 +117,7 @@ import {
   type SeedQuestion,
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
-import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG } from "./tenancy";
+import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG, LEGACY_DEMO_ORGANIZATION_SLUG } from "./tenancy";
 import { copyFieldCommentary } from "./types";
 import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 /**
@@ -169,8 +169,8 @@ const CONVERSATION_INPUTS = [
   "Give me three next steps with owners and dates before the renewal.",
 ];
 
-export const DEFAULT_SEED_ADMIN_EMAIL = "admin@northstar-demo.com";
-export const DEFAULT_SEED_ADMIN_PASSWORD = "northstar-admin";
+export const DEFAULT_SEED_ADMIN_EMAIL = "admin@hk.pwc.com";
+export const DEFAULT_SEED_ADMIN_PASSWORD = "admin";
 
 export interface SeedSummary {
   /** The profile this run seeded (the pilot bank or the full demo catalogue). */
@@ -205,6 +205,21 @@ async function ensureDemoOrganization(): Promise<ActiveOrganization> {
         .where(eq(organizations.id, existing[0].id));
     }
     return { id: existing[0].id, slug: existing[0].slug, name: DEMO_ORGANIZATION_NAME };
+  }
+  // The demo was branded PwC from the 2026 refresh: rename a pre-existing retired
+  // Organization in place (keeping its id and history) instead of creating a
+  // second demo tenant; resetDemoData() then rebuilds its demo content.
+  const legacy = await db
+    .select()
+    .from(organizations)
+    .where(eq(organizations.slug, LEGACY_DEMO_ORGANIZATION_SLUG))
+    .limit(1);
+  if (legacy[0]) {
+    await db
+      .update(organizations)
+      .set({ slug: DEMO_ORGANIZATION_SLUG, name: DEMO_ORGANIZATION_NAME })
+      .where(eq(organizations.id, legacy[0].id));
+    return { id: legacy[0].id, slug: DEMO_ORGANIZATION_SLUG, name: DEMO_ORGANIZATION_NAME };
   }
   const [row] = await db
     .insert(organizations)
@@ -722,7 +737,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   loadEnv();
   const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? DEFAULT_SEED_ADMIN_EMAIL).trim().toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? DEFAULT_SEED_ADMIN_PASSWORD;
-  await ensureAdminIdentity({ organizationId: organization.id, email: adminEmail, name: "Demo Admin", password: adminPassword });
+  await ensureAdminIdentity({ organizationId: organization.id, email: adminEmail, name: "Demo Admin", password: adminPassword, demoSeed: true });
 
   const functionIds = new Map<string, number>();
   for (const fn of SEED_FUNCTIONS) {

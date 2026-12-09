@@ -331,8 +331,8 @@ jobs:
       PFE_PROVIDER_MODE: fixture
       PROVIDER_FIXTURES_DIR: data/provider-fixtures
       # The seeded demo admin the acceptance journey signs in with.
-      SEED_ADMIN_EMAIL: admin@northstar-demo.com
-      SEED_ADMIN_PASSWORD: northstar-admin
+      SEED_ADMIN_EMAIL: admin@hk.pwc.com
+      SEED_ADMIN_PASSWORD: admin
 
     steps:
       - name: Check out

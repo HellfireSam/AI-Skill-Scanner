@@ -25,8 +25,15 @@ const SALT_BYTES = 16;
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 200;
 
-export async function hashPassword(password: string): Promise<string> {
-  assertPasswordPolicy(password);
+export async function hashPassword(
+  password: string,
+  options: { enforcePolicy?: boolean } = {},
+): Promise<string> {
+  // The offline demo seed sets a short, well-known demo admin password
+  // (`admin`); every real credential path keeps the policy. Only the seed's
+  // ensureAdminIdentity passes `enforcePolicy: false` and it is labelled
+  // demo-only at that call site.
+  if (options.enforcePolicy !== false) assertPasswordPolicy(password);
   const salt = randomBytes(SALT_BYTES);
   const derived = await scrypt(password, salt, KEY_LENGTH, PARAMS);
   return [

@@ -140,7 +140,7 @@ async function main(): Promise<void> {
   const createEmployee = await createEmployeeRoute(
     jsonRequest(admin, {
       name: "Test Employee",
-      email: "test.employee@northstar-demo.com",
+      email: "test.employee@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
     }),
   );
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
   assert(createEmployee.status === 200 && created.ok === true, "the admin creates an employee account");
   assert(created.invite.url.includes("/invite/"), "the response contains a one-time invite link");
   assert(
-    (await authenticateUser("test.employee@northstar-demo.com", "not-set-yet")) === null,
+    (await authenticateUser("test.employee@hk.pwc.com", "not-set-yet")) === null,
     "the invited employee cannot log in before setting a password",
   );
   const token = created.invite.url.split("/invite/")[1] ?? "";
@@ -169,7 +169,7 @@ async function main(): Promise<void> {
   const raced = await createEmployeeRoute(
     jsonRequest(admin, {
       name: "Raced Employee",
-      email: "raced.employee@northstar-demo.com",
+      email: "raced.employee@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
     }),
   );
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
   const weak = await createEmployeeRoute(
     jsonRequest(admin, {
       name: "Weak Password",
-      email: "weak@northstar-demo.com",
+      email: "weak@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
     }),
   );
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   });
   assert(weakExchange.status === 422, "a password below the policy minimum is rejected");
 
-  const employeeIdentity = await authenticateUser("test.employee@northstar-demo.com", "employee-password-1");
+  const employeeIdentity = await authenticateUser("test.employee@hk.pwc.com", "employee-password-1");
   assert(employeeIdentity?.role === "employee", "the employee logs in after setting the password");
   assert(employeeIdentity?.employeeId === created.invite.employeeId, "the employee session carries the Employee row");
   assert(employeeIdentity?.organizationId === organizationId, "the employee is scoped to the Organization");
