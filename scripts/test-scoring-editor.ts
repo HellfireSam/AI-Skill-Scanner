@@ -886,6 +886,11 @@ assert(
 );
 equal(SCORING_COPY.editor.targetLabel, "Target Value", "the count target input is labelled Target Value");
 equal(
+  SCORING_COPY.editor.retiredRuleNote("Count at most"),
+  "Count at most is no longer available for new fields; this saved field keeps its rule",
+  "a retired stored rule carries the no-longer-authorable note (#207)",
+);
+equal(
   SCORING_COPY.editor.weightHint,
   "The dimension score is split between its fields in proportion to their weights",
   "the Weight input carries the proportion hint",

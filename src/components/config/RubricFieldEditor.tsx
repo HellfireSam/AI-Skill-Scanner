@@ -22,8 +22,14 @@ import { useId } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { InfoIcon } from "@/components/icons";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
-import { SCORING_TYPES, normaliseFieldTarget } from "@/lib/rubric-display";
-import { defaultFieldTarget, fieldTargetError, SCORING_RULES } from "@/lib/scoring-rules";
+import { normaliseFieldTarget } from "@/lib/rubric-display";
+import {
+  defaultFieldTarget,
+  fieldTargetError,
+  isAuthorableFieldKind,
+  SCORING_RULES,
+  SCORING_TYPES,
+} from "@/lib/scoring-rules";
 import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
 
 /** The editable shape of one Rubric Field. `sourceRef` is display/legacy only. */
@@ -119,12 +125,25 @@ export function RubricFieldEditor({
               onChange({ kind, target: fieldTargetError(kind, kept) === null ? kept : defaultFieldTarget(kind) });
             }}
           >
+            {/* A stored field may carry a rule that is no longer authorable
+                (#207): keep its historical label selectable only as the current
+                value so the field opens truthfully, and never offer it anew. */}
+            {isAuthorableFieldKind(field.kind) ? null : (
+              <option value={field.kind} disabled>
+                {SCORING_RULES[field.kind].label}
+              </option>
+            )}
             {SCORING_TYPES.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </select>
+          {isAuthorableFieldKind(field.kind) ? null : (
+            <p className="field-note" role="note">
+              {SCORING_COPY.editor.retiredRuleNote(SCORING_RULES[field.kind].label)}
+            </p>
+          )}
         </div>
         {/* A Yes/No field has no meaningful target, so the input is hidden; the
             stored target stays normalised to 1. */}

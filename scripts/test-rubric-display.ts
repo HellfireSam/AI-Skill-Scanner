@@ -72,13 +72,13 @@ equal(SCORING_TYPE_LABELS.count_at_most, "Count at most", "the retired count_at_
 equal(SCORING_TYPE_LABELS.zero_at_target, "Zero at target", "zero_at_target reads Zero at target");
 equal(
   SCORING_TYPES.map((entry) => entry.value),
-  ["boolean", "count_at_least", "count_at_most", "zero_at_target"],
-  "the select offers Yes / No first, then the counted rules",
+  ["boolean", "count_at_least", "zero_at_target"],
+  "the select offers only the three current rules (#207)",
 );
 equal(
   SCORING_TYPES.map((entry) => entry.label),
-  ["Yes / No", "Full at target", "Count at most", "Zero at target"],
-  "the select offers the relabelled rules, historical wording included",
+  ["Yes / No", "Full at target", "Zero at target"],
+  "the current rules read as one set",
 );
 
 // Each rule carries the one-line hint the editor shows for it (#205).
@@ -111,7 +111,7 @@ const editorHtml = renderedHtml(
   createElement(RubricFieldEditor, { field: editorField, onChange: () => undefined }),
 );
 assert(editorHtml.includes('min="1"'), "the Zero at target input forbids a Target Value below 1");
-for (const label of ["Yes / No", "Full at target", "Count at most", "Zero at target"]) {
+for (const label of ["Yes / No", "Full at target", "Zero at target"]) {
   assert(editorHtml.includes(`>${label}<`), `the Scoring rule select offers ${label}`);
 }
 // The Scoring rule's hint follows the selected rule (#205): the editor shows the
@@ -148,6 +148,23 @@ const invalidEditorHtml = renderedHtml(
   createElement(RubricFieldEditor, { field: { ...editorField, target: 0 }, onChange: () => undefined }),
 );
 assert(invalidEditorHtml.includes('aria-invalid="true"'), "a zero Target Value on Zero at target is flagged invalid");
+
+// #207: a stored field carrying the retired rule still opens truthfully. Its
+// historical label, curve and target stay, the select shows the current value
+// but never offers the rule again, and the editor says so.
+equal(fieldScoringRule("count_at_most", 0), "Count at most · target 0", "a retired field keeps its historical report wording");
+const retiredEditorHtml = renderedHtml(
+  createElement(RubricFieldEditor, {
+    field: { ...editorField, kind: "count_at_most" as const, target: 0 },
+    onChange: () => undefined,
+  }),
+);
+assert(retiredEditorHtml.includes(">Count at most<"), "the editor shows the retired rule's historical label");
+assert(retiredEditorHtml.includes("disabled"), "the retired rule is not authorable again");
+assert(
+  retiredEditorHtml.includes("no longer available for new fields"),
+  "the editor notes that the retired rule cannot be authored",
+);
 
 // ---------------------------------------------------------------------------
 console.log("4D source references at every group boundary");

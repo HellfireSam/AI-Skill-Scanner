@@ -105,15 +105,18 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
   },
   count_at_most: {
     kind: "count_at_most",
-    // The historical wording is kept for replay only: retired by #207, it must
-    // still render truthfully wherever a stored field carries it (#205, ADR-0054).
+    // The historical wording is kept for replay only: the rule was retired from
+    // authoring by the catalogue migration (#206) and the authoring surface
+    // (#207). A stored field keeps its token, label, curve and target forever so
+    // saved configuration versions and historical Session snapshots still read
+    // and score exactly as they did (ADR-0054); it must not be removed.
     label: "Count at most",
     hint: "Full marks up to the Target Value; the score falls above it",
     direction: "falls",
     authorsTarget: true,
     allowsZeroTarget: true,
-    authorable: true,
-    retired: false,
+    authorable: false,
+    retired: true,
     fullMarksText: (target) => (target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found."),
     measurementText: (target, value) => {
       const counted = typeof value === "number" ? value : 0;
@@ -144,7 +147,11 @@ export const FIELD_KINDS: readonly FieldKind[] = Object.freeze(
   Object.keys(SCORING_RULES) as FieldKind[],
 );
 
-/** The rules the Scoring tab offers when authoring a new field. */
+/**
+ * The rules the Scoring tab offers when authoring a **new** field. A retired rule
+ * (`authorable: false`) stays readable for stored fields and historical snapshots
+ * but is never offered again (#207).
+ */
 export const AUTHORABLE_FIELD_KINDS: readonly FieldKind[] = Object.freeze(
   FIELD_KINDS.filter((kind) => SCORING_RULES[kind].authorable),
 );
@@ -197,8 +204,12 @@ export function isFieldKind(value: unknown): value is FieldKind {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(SCORING_RULES, value);
 }
 
-/** True when a stored kind may still be authored on a new save. */
-export function isAuthorableFieldKind(value: unknown): value is FieldKind {
+/**
+ * True when a stored kind may still be authored on a new save. Deliberately a
+ * plain boolean: the authorable set is a runtime subset of `FieldKind`, and a
+ * type predicate would wrongly narrow a known-retired `FieldKind` to `never`.
+ */
+export function isAuthorableFieldKind(value: unknown): boolean {
   return isFieldKind(value) && SCORING_RULES[value].authorable;
 }
 

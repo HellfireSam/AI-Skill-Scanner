@@ -239,7 +239,7 @@ Rules that keep tuning safe:
 - **Scale across Questions:** the default catalogue is copyable; each Question owns its fields, weights and budgets. Adding a tenth Conversation Question is configuration, not a code change.
 - **Scale across Functions:** the instrument is per Question, and Questions are per Function; a Finance variant and a Sales variant can differ in deliverable fields while sharing the process core.
 - **Scale across evidence:** new Materials and Files Out change what the conversation can produce; the process fields are unaffected because they judge the examinee's Turns, and deliverable fields can reference extracted file text without new code.
-- **Do not scale by growing the judge:** adding a field is preferred to adding a category, a persona or a holistic score. Keep the field kinds small (`boolean`, `count_at_least`, `zero_at_target`; `count_at_most` is retained for replay only — ADR-0054); if a construct needs graded credit, author two thresholds rather than asking for a new kind.
+- **Do not scale by growing the judge:** adding a field is preferred to adding a category, a persona or a holistic score. Keep the field kinds small (`boolean`, `count_at_least`, `zero_at_target`; `count_at_most` is retired from authoring (#207) and retained permanently for replay only — ADR-0054); if a construct needs graded credit, author two thresholds rather than asking for a new kind.
 - **Do not scale by editing code for wording.** If a change would require a developer to touch the field text, the boundary has been drawn in the wrong place.
 
 ---

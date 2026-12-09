@@ -40,6 +40,7 @@ export const SCORING_COPY = {
     ruleLabel: "Scoring rule",
     /** The selected rule's one-line hint (#205); the words live on the rule. */
     ruleHint: (kind: FieldKind) => scoringRuleHint(kind),
+    retiredRuleNote: (label: string) => `${label} is no longer available for new fields; this saved field keeps its rule`,
     targetLabel: "Target Value",
     weightLabel: "Weight",
     weightHint: "The dimension score is split between its fields in proportion to their weights",

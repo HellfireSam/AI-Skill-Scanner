@@ -735,6 +735,16 @@ assert(
   FIELD_KINDS.every((kind) => SCORING_TYPE_LABELS[kind] === SCORING_RULES[kind].label),
   "the label map derives from the canonical rules",
 );
+// #207: the retired rule stays readable and scorable forever but is never
+// offered for authoring again; removing it must fail these assertions.
+assert(!isAuthorableFieldKind("count_at_most"), "Count at most is retired from authoring");
+assert(
+  !AUTHORABLE_FIELD_KINDS.includes("count_at_most") &&
+    !SCORING_TYPES.some((option) => option.value === "count_at_most"),
+  "the Scoring tab no longer offers the retired rule",
+);
+assert(isFieldKind("count_at_most"), "a stored Count at most field is still a valid kind");
+assert(SCORING_RULES.count_at_most.retired, "the canonical rule records its retired status");
 assert(fieldTargetError("boolean", 999) === null, "a Yes/No field has no authored target to validate");
 assert(fieldTargetError("count_at_least", -1) !== null, "a negative Target Value is refused");
 assert(fieldTargetError("count_at_least", 0) === null, "a counted rule may currently author zero tolerance");

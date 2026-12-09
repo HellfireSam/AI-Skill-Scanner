@@ -39,3 +39,11 @@ The platform needs an explicit rule for the defect-count shape: each occurrence 
 - The Session report can explain the new rule without special-casing prose: the full-marks and measurement sentences are part of the canonical rule definition.
 - The protocol carries one more `kind` token; the Python worker's full-marks rule must stay in step with TypeScript, pinned by the conversation-assessment parity test.
 - Documentation records the curve and convention: `docs/pipeline-contract.md`, `docs/tech-stack-walkthrough.md`, `CONTEXT.md` and this record.
+
+## Amendment (#207, December 2026): Count at most is retired from authoring, not from the platform
+
+The catalogue migration (#206) left no authored source using Count at most, so new fields can no longer be authored with it: `SCORING_RULES.count_at_most` now declares `authorable: false` and `retired: true`, the Scoring tab's select offers only Yes / No, Full at target and Zero at target, and `isAuthorableFieldKind` is false for it.
+
+The rule itself stays **permanently** in the engine and in the read path. A stored configuration version or historical Session snapshot that carries `count_at_most` must keep opening, rendering its historical "Count at most" wording and scoring by the original curve; removing the token would either force a re-score (against ADR-0017/ADR-0023) or break a stored instrument. The database's `rubric_fields_kind_check` therefore still accepts the token. On an existing saved field the editor shows the historical label with a note that the rule is no longer authorable, but the select never offers it again for a new or changed field.
+
+This narrows decision 1's "three rules" phrasing: **three authorable rules, four readable kinds**. A regression test in `test:scoring` fails if the retired kind stops validating, loses its curve, or is offered for authoring again, and a rendered-editor test in `test:rubric-display` pins the legacy read path.
