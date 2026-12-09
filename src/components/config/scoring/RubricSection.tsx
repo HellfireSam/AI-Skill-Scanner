@@ -113,10 +113,10 @@ export function RubricSection({
       <div className="table-wrap">
         <table className="data table-stack rubric-table">
           <colgroup>
-            <col style={{ width: "57%" }} />
-            <col style={{ width: "20%" }} />
-            <col style={{ width: "10%" }} />
-            <col style={{ width: "13%" }} />
+            <col style={{ width: "64%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "9%" }} />
+            <col style={{ width: "11%" }} />
           </colgroup>
           <thead>
             <tr>
@@ -145,25 +145,27 @@ export function RubricSection({
                       {field.weight}
                     </td>
                     <td className="rubric-actions" data-label="Actions">
-                      <button
-                        type="button"
-                        className="pen-btn"
-                        aria-label={`Edit ${rowTitle}`}
-                        aria-expanded={isOpen}
-                        aria-controls={`rubric-field-${index}`}
-                        onClick={() => toggleExpanded(index)}
-                      >
-                        <EditIcon className="icon-sm" />
-                      </button>
-                      <button
-                        type="button"
-                        className="remove-icon"
-                        aria-label="Remove rubric field"
-                        title="Remove rubric field"
-                        onClick={() => remove(index)}
-                      >
-                        <CloseIcon className="icon-sm" />
-                      </button>
+                      <div className="rubric-actions-group">
+                        <button
+                          type="button"
+                          className="pen-btn"
+                          aria-label={`Edit ${rowTitle}`}
+                          aria-expanded={isOpen}
+                          aria-controls={`rubric-field-${index}`}
+                          onClick={() => toggleExpanded(index)}
+                        >
+                          <EditIcon className="icon-sm" />
+                        </button>
+                        <button
+                          type="button"
+                          className="remove-icon"
+                          aria-label="Remove rubric field"
+                          title="Remove rubric field"
+                          onClick={() => remove(index)}
+                        >
+                          <CloseIcon className="icon-sm" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   {isOpen ? (
@@ -250,12 +252,7 @@ export function RubricSection({
       </div>
 
       {libraryOpen ? (
-        <InstrumentLibrary
-          type={type === "open_ended" ? "open_ended" : "conversation"}
-          fields={libraryFields}
-          onClose={closeLibrary}
-          onAdd={addFromLibrary}
-        />
+        <InstrumentLibrary fields={libraryFields} onClose={closeLibrary} onAdd={addFromLibrary} />
       ) : null}
     </section>
   );
