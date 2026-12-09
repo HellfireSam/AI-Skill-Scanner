@@ -21,7 +21,7 @@ import {
   limitsFormState,
   limitsResetFormState,
   limitsSavePayload,
-  onTopicScopeError,
+  taskRelevanceScopeError,
 } from "@/lib/question-config";
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { mergeLibraryFields } from "@/lib/scoring-editor";
@@ -32,6 +32,7 @@ import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 import {
   DEFAULT_EGRESS_POLICY,
   DEFAULT_GUARDRAIL_POLICY,
+  DEFAULT_HARNESS_TEMPERATURE,
   clampMaxAttempts,
   normaliseCapabilities,
   type AttemptAggregation,
@@ -249,9 +250,9 @@ export function useConfigurationDraft({
   const [taskRelevanceThreshold, setTaskRelevanceThreshold] = useState(
     String(configuration?.guardrails.taskRelevance.threshold ?? DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
   );
-  // The authored on-topic statement is required (#181): the textarea is seeded
-  // with the authored value when present and with the derived Task Scope when
-  // blank, so the Admin always starts from a real statement.
+  // The authored task-relevance statement is required (#181): the textarea is
+  // seeded with the authored value when present and with the derived Task Scope
+  // when blank, so the Admin always starts from a real statement.
   const [taskRelevanceScope, setTaskRelevanceScope] = useState(
     configuration?.guardrails.taskRelevance.taskScope?.trim() || question.taskScope,
   );
@@ -449,6 +450,10 @@ export function useConfigurationDraft({
     if (type === "multiple_choice") return null;
     // The one derived contract the save path and the runtime share (#40).
     const templateVariables = deriveTemplateVariables(systemPrompt);
+    // A cleared (or unparsable) field saves the documented new-Question default
+    // rather than a silent zero: the Agent tab's hint says "Default 0.3", and zero
+    // remains a real authored value when the Admin types it (#212).
+    const parsedTemperature = Number(temperature);
     const model: {
       id: string;
       temperature: number;
@@ -456,7 +461,10 @@ export function useConfigurationDraft({
       reasoningEffort?: string;
     } = {
       id: modelId,
-      temperature: Number(temperature) || 0,
+      temperature:
+        temperature.trim() === "" || !Number.isFinite(parsedTemperature)
+          ? DEFAULT_HARNESS_TEMPERATURE
+          : parsedTemperature,
     };
     // Stored sampling values the Agent tab no longer authors (#158): written back
     // exactly as stored, so they round-trip unchanged instead of being dropped.
@@ -495,8 +503,8 @@ export function useConfigurationDraft({
                   1,
                   Math.max(0.05, Number(taskRelevanceThreshold) || DEFAULT_GUARDRAIL_POLICY.taskRelevance.threshold),
                 ),
-                // The on-topic statement is required (#181), so a blank one never
-                // reaches this build. When the Admin leaves it equal to the derived
+                // The task-relevance statement is required (#181), so a blank one
+                // never reaches this build. When the Admin leaves it equal to the derived
                 // Task Scope it saves as `null`, so a later statement or Material
                 // edit still updates the derived statement (ADR-0042 addendum).
                 taskScope:
@@ -576,9 +584,9 @@ export function useConfigurationDraft({
 
   /** One single save seam: shell + configuration, one atomic request. */
   const persist = async (): Promise<boolean> => {
-    // The authored on-topic statement is required (#181): refuse beside the save
-    // actions before anything is sent when it is blank.
-    const scopeError = type === "conversation" ? onTopicScopeError(taskRelevanceScope) : null;
+    // The authored task-relevance statement is required (#181): refuse beside the
+    // save actions before anything is sent when it is blank.
+    const scopeError = type === "conversation" ? taskRelevanceScopeError(taskRelevanceScope) : null;
     if (scopeError !== null) {
       setMessage({ kind: "error", text: scopeError });
       return false;

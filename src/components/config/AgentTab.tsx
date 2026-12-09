@@ -13,6 +13,7 @@
 import { useEffect } from "react";
 import { templateVariablePreview, templateVariableSnippet } from "@/lib/conversation-template";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { CONFIG_COPY } from "@/components/config/config-copy";
 import {
   positiveWholeInput,
   type ConfigurationDraft,
@@ -81,9 +82,13 @@ export function AgentTab({ draft, approvedModels }: Props) {
               max={2}
               step={0.1}
               className="input"
+              aria-describedby="agent-temperature-hint"
               value={draft.temperature}
               onChange={(event) => draft.setTemperature(event.target.value)}
             />
+            <p id="agent-temperature-hint" className="hint mt-1.5">
+              {CONFIG_COPY.agent.temperatureHint}
+            </p>
           </div>
           <div>
             <label className="label" htmlFor="agent-name">

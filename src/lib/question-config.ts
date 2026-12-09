@@ -100,8 +100,9 @@ export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] 
 // Guardrail authoring (#181)
 // ---------------------------------------------------------------------------
 
-/** The on-topic statement is required when a Conversation's guardrails save. */
-export const ON_TOPIC_SCOPE_REQUIRED = "Add what counts as on-topic for this question before saving.";
+/** The task-relevance statement is required when a Conversation's guardrails save. */
+export const TASK_RELEVANCE_SCOPE_REQUIRED =
+  "Add what counts as task-relevant for this question before saving.";
 
 /**
  * The save-side guardrail shape (#181): both guardrails are always enforced.
@@ -120,9 +121,9 @@ export function alwaysOnGuardrailPolicy(policy: GuardrailPolicy): GuardrailPolic
   };
 }
 
-/** The client-side required check for the authored on-topic statement. */
-export function onTopicScopeError(scope: string): string | null {
-  return scope.trim() === "" ? ON_TOPIC_SCOPE_REQUIRED : null;
+/** The client-side required check for the authored task-relevance statement. */
+export function taskRelevanceScopeError(scope: string): string | null {
+  return scope.trim() === "" ? TASK_RELEVANCE_SCOPE_REQUIRED : null;
 }
 
 /**

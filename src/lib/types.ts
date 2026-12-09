@@ -639,6 +639,13 @@ export interface HarnessLimits {
   maxFilesPerTurn: number;
 }
 
+/**
+ * The Temperature a newly created Question's Harness Profile starts at (#212).
+ * A saved Harness Profile keeps its recorded value; the seeded bank and recorded
+ * fixtures carry their own explicit temperatures.
+ */
+export const DEFAULT_HARNESS_TEMPERATURE = 0.3;
+
 /** Defaults used when a Harness Profile omits an optional limit. */
 export const HARNESS_LIMIT_DEFAULTS = {
   maxSessionTokens: 100000,
@@ -1185,9 +1192,8 @@ export interface SettledValidationResult extends ValidationFingerprint {
   expectations?: ConversationGoldenExpectations | null;
 }
 
-/** Shown while the worker owns a validation run. */
-export const VALIDATION_IN_PROGRESS_REASON =
-  "Validation is in progress — the worker is replaying the Reference Answer through the harness and Judging Pipeline.";
+/** Shown while the worker owns a validation run (#217: short in-flight reason). */
+export const VALIDATION_IN_PROGRESS_REASON = "Validation is in progress";
 
 export function isValidationInFlight(status: ValidationStatus | null | undefined): boolean {
   return status === "queued" || status === "running";

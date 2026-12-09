@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * Rubric Field authoring for Open-Ended and Conversation Questions (#182).
+ * Rubric Field authoring for Open-Ended and Conversation Questions (#182, #213).
  *
  * The fields are grouped by dimension — Deliverable and Conversation on a
  * Conversation Question, Output and Prompt on an Open-Ended one — and read one
- * group at a time through the shared section switcher (#139). Each group is a flat
- * table: **Title** (with the Assessment criteria as its second line), **Scoring
- * rule**, **Weight** and **Actions**, where every row carries a pencil that opens
- * the editor card beneath the row and a cross that removes it. The Token
- * Efficiency group is the third section: it has no rubric fields and instead
- * authors the Goal token usage beside the read-only Session token limit.
+ * group at a time through the shared section switcher (#139). Each group is a
+ * stacked list of full-width rule blocks: the title line carries the field Title
+ * on the left and the rule's **Scoring rule** (with its Target Value where the
+ * rule uses one) and **Weight** on the right, with the pencil and cross pinned to
+ * the top-right corner; the Assessment criteria renders multi-line underneath at
+ * the full panel width. The pencil opens the editor card beneath the rule at full
+ * width. The Token Efficiency group is the third section: it has no rubric fields
+ * and instead authors the Goal token usage beside the read-only Session token
+ * limit.
  *
  * An icon-only `+` (accessible name and title **Add field**) sits to the right of
  * Browse defaults in the section head and appends a blank field to the active
@@ -18,22 +21,41 @@
  * the head action cannot drift from what is read.
  */
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type QuestionType } from "@/lib/types";
 import { JUDGED_DIMENSIONS, customFieldFromLibrary } from "@/lib/scoring-editor";
+import { SCORING_RULES } from "@/lib/scoring-rules";
 import { SCORING_TYPE_LABELS } from "@/lib/rubric-display";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { InstrumentLibrary } from "./InstrumentLibrary";
 import { TokenEfficiencyPanel } from "./TokenEfficiencyPanel";
-import { fieldDimensionLabel } from "./labels";
+import { fieldDimensionLabel, rubricGroupLabel } from "./labels";
 import { SCORING_COPY } from "./scoring-copy";
 import { ScoringSectionHead } from "./ScoringSectionHead";
 import type { RubricSectionProps } from "./types";
 
 /** The section id of the third group; not a judged dimension. */
 const TOKEN_EFFICIENCY_SECTION = "token_efficiency";
+
+/**
+ * One labelled value in a rule block's title line (#213): the muted label and its
+ * bold value, with an optional quiet suffix (a counted rule's Target Value). It
+ * carries the label/value shape once instead of repeating it for each item.
+ */
+function RuleMeta({ label, value, suffix }: { label: string; value: ReactNode; suffix?: string }) {
+  return (
+    <span className="micro muted min-w-0">
+      {/* The label/value pair and the target note wrap as units, never inside a
+          word, so a narrow block breaks between them instead of overflowing. */}
+      <span className="whitespace-nowrap">
+        <span className="faint">{label}</span> <b className="text-ink">{value}</b>
+      </span>
+      {suffix === undefined ? null : <span className="faint whitespace-nowrap"> · {suffix}</span>}
+    </span>
+  );
+}
 
 /**
  * The section switcher mounts only the active section, so the mounted section is
@@ -111,97 +133,93 @@ export function RubricSection({
       return <p className="rubric-empty">{SCORING_COPY.rubric.empty(fieldDimensionLabel(type, dimension))}</p>;
     }
     return (
-      <div className="table-wrap">
-        <table className="data table-stack rubric-table">
-          <colgroup>
-            <col style={{ width: "64%" }} />
-            <col style={{ width: "16%" }} />
-            <col style={{ width: "9%" }} />
-            <col style={{ width: "11%" }} />
-          </colgroup>
-          <thead>
-            <tr>
-              {SCORING_COPY.rubric.columns.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ field, index }) => {
-              const isOpen = expanded.includes(index);
-              const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
-              return (
-                <Fragment key={`${field.key ?? "new"}-${index}`}>
-                  <tr className={isOpen ? "is-open" : undefined}>
-                    <td data-label="Title">
-                      <span className="rubric-field-title row-title">{rowTitle}</span>
-                      {field.description.trim() !== "" ? (
-                        <span className="rubric-field-criteria">{field.description}</span>
-                      ) : null}
-                    </td>
-                    <td data-label="Scoring rule">{SCORING_TYPE_LABELS[field.kind]}</td>
-                    <td className="right num" data-label="Weight">
-                      {field.weight}
-                    </td>
-                    <td className="rubric-actions" data-label="Actions">
-                      <div className="rubric-actions-group">
-                        <button
-                          type="button"
-                          className="pen-btn"
-                          aria-label={`Edit ${rowTitle}`}
-                          aria-expanded={isOpen}
-                          aria-controls={`rubric-field-${index}`}
-                          onClick={() => toggleExpanded(index)}
-                        >
-                          <EditIcon className="icon-sm" />
-                        </button>
-                        <button
-                          type="button"
-                          className="remove-icon"
-                          aria-label="Remove rubric field"
-                          title="Remove rubric field"
-                          onClick={() => remove(index)}
-                        >
-                          <CloseIcon className="icon-sm" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  {isOpen ? (
-                    <tr className="rubric-editor-row">
-                      <td colSpan={4} className="rubric-editor-cell" data-label="" id={`rubric-field-${index}`}>
-                        <div className="rubric-editor-card">
-                          <div className="rubric-editor-head">
-                            <h3 className="sub-title">{SCORING_COPY.editor.title}</h3>
-                          </div>
-                          {/* The one shared Rubric Field editor (#181), used here
-                              and by the New Question form. */}
-                          <RubricFieldEditor
-                            field={field}
-                            ariaPrefix={`Rubric field ${index + 1}`}
-                            onChange={(patch) => updateField(index, patch)}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="border border-rule bg-paper">
+        {rows.map(({ field, index }, rowIndex) => {
+          const isOpen = expanded.includes(index);
+          const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
+          const rule = SCORING_RULES[field.kind];
+          return (
+            <div
+              key={`${field.key ?? "new"}-${index}`}
+              className={rowIndex === 0 ? undefined : "border-t border-rule"}
+            >
+              <div className="px-3.5 pb-3.5 pt-3.5">
+                <div className="flex items-start gap-3">
+                  {/* The title line (#213): Title on the left, the rule's metadata
+                      on the right. The two wrap together at narrow widths while
+                      the actions stay pinned to the block's top-right corner. */}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h3 className="row-title min-w-0 break-words">{rowTitle}</h3>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <RuleMeta
+                        label={SCORING_COPY.rubric.ruleLabel}
+                        value={SCORING_TYPE_LABELS[field.kind]}
+                        {...(rule.authorsTarget
+                          ? { suffix: SCORING_COPY.rubric.targetValue(field.target) }
+                          : {})}
+                      />
+                      <RuleMeta
+                        label={SCORING_COPY.rubric.weightLabel}
+                        value={<span className="num">{field.weight}</span>}
+                      />
+                    </div>
+                  </div>
+                  <div className="rubric-actions-group flex-none">
+                    <button
+                      type="button"
+                      className="pen-btn"
+                      aria-label={`Edit ${rowTitle}`}
+                      aria-expanded={isOpen}
+                      aria-controls={`rubric-field-${index}`}
+                      onClick={() => toggleExpanded(index)}
+                    >
+                      <EditIcon className="icon-sm" />
+                    </button>
+                    <button
+                      type="button"
+                      className="remove-icon"
+                      aria-label="Remove rubric field"
+                      title="Remove rubric field"
+                      onClick={() => remove(index)}
+                    >
+                      <CloseIcon className="icon-sm" />
+                    </button>
+                  </div>
+                </div>
+                {field.description.trim() !== "" ? (
+                  <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
+                ) : null}
+              </div>
+              {isOpen ? (
+                <div id={`rubric-field-${index}`} className="border-t border-rule bg-band px-3.5 py-3.5">
+                  <div className="rubric-editor-card">
+                    <div className="rubric-editor-head">
+                      <h3 className="sub-title">{SCORING_COPY.editor.title}</h3>
+                    </div>
+                    {/* The one shared Rubric Field editor (#181), used here and by
+                        the New Question form. */}
+                    <RubricFieldEditor
+                      field={field}
+                      ariaPrefix={`Rubric field ${index + 1}`}
+                      onChange={(patch) => updateField(index, patch)}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
     );
   };
 
-  // Each tab label carries its group's field count, so the instrument's shape is
-  // readable before switching. The Token Efficiency tab carries no count.
+  // Each tab label carries its group's field count in parentheses, so the
+  // instrument's shape is readable before switching (#210). The Token Efficiency
+  // tab carries no count.
   const groupSections: SectionDefinition[] = [
     ...JUDGED_DIMENSIONS.map((dimension) => ({
       id: dimension,
-      label: `${fieldDimensionLabel(type, dimension)} ${rowsFor(dimension).length}`,
+      label: rubricGroupLabel(type, dimension, rowsFor(dimension).length),
       content: (
         <ActiveSectionReporter dimension={dimension} onActive={setActiveDimension}>
           {renderGroup(dimension)}

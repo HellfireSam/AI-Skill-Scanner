@@ -95,36 +95,9 @@ export function ConfigEditor({
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <div className="order-2 min-w-0 xl:order-1 xl:col-span-8">
           <div className="min-w-0 space-y-6">
-            <div
-              className="mode-strip"
-              role="tablist"
-              aria-label="Configuration sections"
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                event.preventDefault();
-                const index = tabs.findIndex((tab) => tab.id === activeTab);
-                const next =
-                  event.key === "ArrowRight" ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
-                navigateToConfigTab(tabs[next].id);
-                requestAnimationFrame(() => document.getElementById(`mode-tab-${tabs[next].id}`)?.focus());
-              }}
-            >
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  id={`mode-tab-${tab.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  tabIndex={activeTab === tab.id ? 0 : -1}
-                  className="mode-tab"
-                  onClick={() => navigateToConfigTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
+            {/* The save action bar leads the workbench (#218): actions, then the
+                result/refusal message beside them, then the tab strip, then the
+                active tab panel. */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -181,6 +154,36 @@ export function ConfigEditor({
                 {draft.message.text}
               </div>
             ) : null}
+
+            <div
+              className="mode-strip"
+              role="tablist"
+              aria-label="Configuration sections"
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                const index = tabs.findIndex((tab) => tab.id === activeTab);
+                const next =
+                  event.key === "ArrowRight" ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+                navigateToConfigTab(tabs[next].id);
+                requestAnimationFrame(() => document.getElementById(`mode-tab-${tabs[next].id}`)?.focus());
+              }}
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  id={`mode-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  tabIndex={activeTab === tab.id ? 0 : -1}
+                  className="mode-tab"
+                  onClick={() => navigateToConfigTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
             <div
               role="tabpanel"

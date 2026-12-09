@@ -1498,45 +1498,13 @@
     box-shadow: inset 0 0 0 1px var(--ink);
   }
 
-  /* Rubric Field table: one flat table per group (#182) -------------- */
-  .rubric-table {
-    table-layout: fixed;
-    min-width: 680px;
-  }
-  /* The Actions column reads right, both on the desktop table and in the stacked
-     row. Matching every last cell would also catch the expanded rubric editor
-     card's full-width row, right-aligning its labels and hints; the card is form
-     content, so it reads left like any other field and inherits the table's left
-     alignment (#187). */
-  .rubric-table th:last-child,
-  .rubric-table td.rubric-actions {
-    text-align: right;
-  }
-  .rubric-table td {
-    vertical-align: top;
-  }
-  .rubric-table tr.is-open > td {
-    background: var(--grey-50);
-    border-bottom-color: var(--line);
-  }
-  .rubric-field-title {
-    display: block;
-    color: var(--ink);
-    overflow-wrap: anywhere;
-  }
-  .rubric-field-criteria {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-helper);
-    line-height: 1.5;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-    /* The author's line breaks are part of the decision rule (#190). */
-    white-space: pre-line;
-  }
-  /* The cell stays a table cell so its row border runs the full row; the buttons
-     are laid out inside it. A flex `td` drops out of table layout, which left a
-     detached hairline under the icons (#190). */
+  /* Rubric Field rule blocks (#213) ---------------------------------------- */
+  /* The rule blocks themselves are composed from utilities in
+     `RubricSection.tsx`: one stacked, full-width block per field carrying its
+     title line, rule metadata and full-width Assessment criteria, with the
+     editor card expanding beneath. The classes kept here are the shared icon
+     actions (pinned to the block's top-right corner by its flex row) and the
+     editor card the block expands to. */
   .rubric-actions-group {
     display: flex;
     align-items: center;
@@ -1580,13 +1548,6 @@
     color: var(--error);
     background: var(--grey-50);
   }
-  .rubric-editor-row > td {
-    background: var(--grey-50);
-  }
-  .rubric-table .rubric-editor-cell {
-    padding: 0 0 18px;
-    background: transparent;
-  }
   .rubric-editor-card {
     border: 1px solid var(--line);
     border-top: 2px solid var(--ink);
@@ -1627,15 +1588,6 @@
     font-size: var(--text-helper);
     line-height: 1.6;
     color: var(--muted);
-  }
-  @media (max-width: 1023px) {
-    .rubric-table {
-      table-layout: auto;
-      min-width: 0;
-    }
-    .rubric-table .rubric-editor-row > td {
-      padding: 14px 0 16px;
-    }
   }
   @media (max-width: 900px) {
     .rubric-editor-row3,

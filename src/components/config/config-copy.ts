@@ -1,4 +1,4 @@
-import { DEFAULT_GUARDRAIL_POLICY } from "@/lib/types";
+import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_HARNESS_TEMPERATURE } from "@/lib/types";
 
 /**
  * The configuration workbench's interface copy (#181).
@@ -76,7 +76,11 @@ export const CONFIG_COPY = {
     thresholdLabel: "Confidence threshold",
     /** Both thresholds carry the same one-line range hint. */
     thresholdHint: `0 = lenient, 1 = strict · Default ${DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold}`,
-    scopeLabel: "What counts as on-topic for this question?",
+    scopeLabel: "What counts as task-relevant for this question?",
+  },
+  agent: {
+    /** The same one-line range hint the Guardrails threshold carries (#212). */
+    temperatureHint: `0 = deterministic, 2 = creative · Default ${DEFAULT_HARNESS_TEMPERATURE}`,
   },
   attemptPolicy: {
     title: "Attempt policy",

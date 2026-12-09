@@ -354,17 +354,22 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **Guardrail cards** (Guardrails): two flat cards, **Prompt injection** and **Relevance check**, always
   enforced so neither carries an enable checkbox or an "Always on" badge. Each card is its name, one
   line of what it does, only its controls, and (Relevance check) the threshold hint, the always-block
-  action stated in words and the required **What counts as on-topic for this question?** statement.
+  action stated in words and the required **What counts as task-relevant for this question?** statement.
   There is no classifier choice and no reset action.
-- **Rubric table and editor** (Rubric Fields): one flat table per group — the group plate head names
-  Title · Scoring rule · Weight · Actions; a row carries the field Title, the Assessment criteria as its
-  second line, the Scoring rule in plain words, the weight and a pencil + cross icon action. The
-  **rubric editor card** opens under the row as a bordered white card with a 2px top rule and the
-  fields Title, Assessment criteria, Scoring rule (Yes / No, Full at target, Zero at target; a
+- **Rubric rule blocks and editor** (Rubric Fields): one stacked list of full-width rule blocks per group.
+  A rule block's title line carries the field Title on the left and, on the right, the **Scoring rule**
+  in plain words (with its **Target Value** where the rule uses one) and the Weight, with the pencil and
+  cross actions pinned to the block's top-right corner. The Assessment criteria renders multi-line
+  underneath across the whole panel width, with the author's line breaks preserved. The
+  **rubric editor card** opens under the rule at full width as a bordered white card with a 2px top rule
+  and the fields Title, Assessment criteria, Scoring rule (Yes / No, Full at target, Zero at target; a
   retired Count at most field keeps its historical wording), Target Value (count rules only; hidden
-  for Yes / No) and Weight. The Scoring rule's info chip reveals the selected rule's one-line hint —
-  what its Target Value means (#205). There is no Dimension control (the group defines it) and no
-  source-reference authoring; stored plain-word provenance is displayed only. The
+  for Yes / No) and Weight; Title and Assessment criteria span the panel while Scoring rule / Target
+  Value / Weight keep their three-up row. At narrow widths the title line wraps — title first, then the
+  metadata — while the actions stay top-right and the criteria stays full width, so nothing scrolls
+  sideways. The Scoring rule's info chip reveals the selected rule's one-line hint — what its Target
+  Value means (#205). There is no Dimension control (the group defines it) and no source-reference
+  authoring; stored plain-word provenance is displayed only. The
   **Browse defaults** dialog is one global library of the framework-derived fields, read as
   **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
   fields and self-designed composites are not offered there.
@@ -424,8 +429,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **People**: one page with the **Employee access** invite form and the **Directory**, a plain table of
   the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
   and page title are People; `/admin/employees` permanently redirects to `/admin/people`.
-- **Config workbench (Config View)**: four task tabs under one save bar, with the **Validation** rail
-  fixed in the aside. The tabs are **Question · Scoring · Agent** and, on a Conversation, **Reference
+- **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
+  fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
+  delete**) and its **Saved** / **Not saved** message come first, then the tab strip, then the active
+  tab panel. The tabs are **Question · Scoring · Agent** and, on a Conversation, **Reference
   conversation** (an Open-Ended Prompt keeps **Validation** there because its tab stores Test cases, not
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
   the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
@@ -439,13 +446,14 @@ their configuration names, **Prompt injection** and **Relevance check**.
   images**, **Download files the agent creates** — with one-line descriptions; editing and retrying
   earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
   always-enforced cards described in §6 (Prompt injection, Relevance check) with no checkboxes, badges
-  or classifier choice and the required on-topic statement. Attempt policy is a typed non-negative
+  or classifier choice and the required task-relevant statement. Attempt policy is a typed non-negative
   maximum with an explicit **Unlimited attempts** option. The **Scoring** tab opens with the three
   dimension definition boxes (name, in-box percentage weight input, one-line description) over the
   draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
-  rubric section then holds the group switcher — **Deliverable {count}** / **Conversation {count}** /
-  **Token Efficiency** on a Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended
-  Prompt, the first group default — the rubric table and editor of §6, and one icon-only **+** action
+  rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
+  **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on an Open-Ended
+  Prompt, the first group default, with each count the live number of fields in that group and Token
+  Efficiency uncounted — the rubric rule blocks and editor of §6, and one icon-only **+** action
   (accessible name and title **Add field**) to the right of **Browse defaults** in the section head,
   still offered when the Question has no default catalogue. **Browse defaults** is one global library of the
   **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
@@ -459,9 +467,12 @@ their configuration names, **Prompt injection** and **Relevance check**.
   Turn cap) with its one-line explanation, then Output characters, Turn input characters, Submission
   characters, Max file bytes and Files per Submission. The Target token usage is **not** authored here any
   more; **Reset to defaults** restores the numbers this section authors and leaves a recorded target
-  untouched rather than dropping or inventing one (#183). Advanced sampling is retired from the
-  console: Top-p and Reasoning effort stay stored
-  engine values. The one system-prompt preview is **Preview the final system prompt**, showing the
+  untouched rather than dropping or inventing one (#183). **Temperature** carries the one-line range
+  hint `0 = deterministic, 2 = creative · Default 0.3`, associated with the input through
+  `aria-describedby`; a newly created Question's Harness Profile starts at that 0.3, while a saved
+  profile keeps its recorded temperature. Advanced sampling is retired from the console: Top-p and
+  Reasoning effort stay stored engine values. The one system-prompt preview is **Preview the final
+  system prompt**, showing the
   rendered prompt with no explanatory line and no identifier blocks; the identifier chips insert at the
   caret and, on hover or keyboard focus, open a scrollable preview of exactly the content the identifier
   would insert. A goal larger than the Session token limit is refused with both numbers beside the save

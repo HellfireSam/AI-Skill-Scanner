@@ -9,7 +9,7 @@
  * the section carries its approved subtitle and the two authoring hints sit under
  * their labels. Materials are their own plate with head actions, Capabilities
  * carry plain-language names and one-line descriptions, and Guardrails are always
- * enforced with the shared threshold hint and a required on-topic statement.
+ * enforced with the shared threshold hint and a required task-relevance statement.
  */
 
 import {
@@ -228,7 +228,7 @@ function CapabilitiesSection({ draft }: { draft: ConfigurationDraft }) {
 /**
  * Guardrails are always enforced (#181): no enable checkboxes, no action choice
  * and no classifier choice. Each card shows only its threshold, and the relevance
- * card carries the required on-topic statement with no reset to the derived
+ * card carries the required task-relevance statement with no reset to the derived
  * default.
  */
 function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {

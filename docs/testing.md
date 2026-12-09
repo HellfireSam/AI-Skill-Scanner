@@ -6,7 +6,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 
 | Gate | What it proves | Status |
 |---|---|---|
-| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library and the two-token-number Limits form helpers (#144/#183); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
+| **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library, the rubric group counts and the new-Question Temperature default, and the two-token-number Limits form helpers (#144/#183, #210, #212); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
 | **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
 | **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Open-Ended and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
 | **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
@@ -24,7 +24,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 ```bash
 npm run test:scoring         # deterministic scoring-engine and score-explanation tests
 npm run test:questions       # question-input tests
-npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic, and the two-token-number Limits form helpers (#144)
+npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic, rubric group counts, the new-Question Temperature default and the two-token-number Limits form helpers (#144, #210, #212)
 npm run test:split-pane      # resizable pane clamp/pointer/keyboard/persistence logic
 ```
 
@@ -1146,7 +1146,7 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   **Dashboard** closing with the totals table on a clean pilot bank — no "everything is fine"
   lines, no footer Question-log action and only the nav link plus page-header action to the log;
 - an **admin configuration edit** in the four-tab workbench that drops the Question out of
-  **Ready** — using the refreshed labels (Relevance check, on-topic wording, no reset, no
+  **Ready** — using the refreshed labels (Relevance check, task-relevant wording, no reset, no
   classifier) and the reworked **Reference conversation** tab; the Not-ready state survives a
   reload and the retired provenance aside is gone;
 - the replay log opened from the Validation rail and its **three edit links** (Edit scoring rubric /

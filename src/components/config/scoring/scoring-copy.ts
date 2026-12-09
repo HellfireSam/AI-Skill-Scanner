@@ -1,7 +1,7 @@
 /**
  * The Scoring tab's interface copy (#182).
  *
- * One module owns the words the dimension ruler, rubric table/editor, default
+ * One module owns the words the dimension ruler, rubric rule blocks/editor, default
  * library and Token Efficiency group share, so the approved comp's exact wording
  * lives in one place and the suites can assert it. Interface copy has no terminal
  * full stop; authored/assessment content keeps its own punctuation.
@@ -13,6 +13,7 @@
  */
 
 import { scoringRuleHint, type FieldKind } from "@/lib/scoring-rules";
+import { withCount } from "./labels";
 
 export const SCORING_COPY = {
   dimensions: {
@@ -29,8 +30,11 @@ export const SCORING_COPY = {
     title: "Rubric fields",
     subtitle: "Each field is a rule the AI assessor applies to the conversation or the final output",
     addField: "Add field",
-    browseDefaults: (count: number) => `Browse defaults (${count})`,
-    columns: ["Title", "Scoring rule", "Weight", "Actions"] as const,
+    browseDefaults: (count: number) => withCount("Browse defaults", count),
+    /** The rule block's metadata labels and target note (#213). */
+    ruleLabel: "Scoring rule",
+    weightLabel: "Weight",
+    targetValue: (target: number) => `Target ${target}`,
     empty: (dimensionLabel: string) => `No ${dimensionLabel} fields yet. Add one to score this dimension`,
   },
   editor: {

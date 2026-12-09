@@ -41,19 +41,25 @@ import {
   limitsFormState,
   limitsResetFormState,
   limitsSavePayload,
-  onTopicScopeError,
+  taskRelevanceScopeError,
   replayLogEditTargets,
 } from "../src/lib/question-config";
 import { CONFIG_COPY } from "../src/components/config/config-copy";
+import { rubricGroupLabel } from "../src/components/config/scoring/labels";
 import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
 import { FIELD_KINDS, scoringRuleHint } from "../src/lib/scoring-rules";
-import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
+import { defaultQuestionConfiguration, normaliseQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   GOAL_EXCEEDS_SESSION_LIMIT,
   resolveTokenGoals,
   tokenGoalViolationOf,
 } from "../src/lib/session-limits";
-import { HARNESS_LIMIT_DEFAULTS, type Dimension, type DimensionWeights } from "../src/lib/types";
+import {
+  DEFAULT_HARNESS_TEMPERATURE,
+  HARNESS_LIMIT_DEFAULTS,
+  type Dimension,
+  type DimensionWeights,
+} from "../src/lib/types";
 import conversationCatalogue from "../data/instruments/conversation-default.json";
 
 let passed = 0;
@@ -412,10 +418,16 @@ equal(
   "the change is announced with its position and label",
 );
 equal(
-  sectionAnnouncement(0, 1, "Deliverable 5"),
-  "Section 1 of 1: Deliverable 5",
+  sectionAnnouncement(0, 1, rubricGroupLabel("conversation", "output", 5)),
+  "Section 1 of 1: Deliverable (5)",
   "the count in a tab label is announced too",
 );
+
+console.log("rubric group tabs carry their live field counts (#210)");
+equal(rubricGroupLabel("conversation", "output", 5), "Deliverable (5)", "a Conversation's Deliverable tab shows its count in parentheses");
+equal(rubricGroupLabel("conversation", "prompt", 8), "Conversation (8)", "a Conversation's Conversation tab shows its count in parentheses");
+equal(rubricGroupLabel("open_ended", "output", 3), "Output (3)", "an Open-Ended Prompt's Output tab shows its count in parentheses");
+equal(rubricGroupLabel("open_ended", "prompt", 6), "Prompt (6)", "an Open-Ended Prompt's Prompt tab shows its count in parentheses");
 
 // ---------------------------------------------------------------------------
 console.log("Limits form state keeps keys the form does not render (#142)");
@@ -696,7 +708,7 @@ equal(
 equal(
   authoredGuardrails.taskRelevance,
   { enabled: true, action: "block", threshold: 0.8, taskScope: "Keep it about the brief." },
-  "a save turns relevance on, forces the block action and keeps the authored on-topic statement",
+  "a save turns relevance on, forces the block action and keeps the authored task-relevance statement",
 );
 equal(
   authoredGuardrails.modelId,
@@ -720,18 +732,56 @@ equal(
   "a new Conversation authors Relevance on, always blocking and derived until the Admin authors the statement",
 );
 
-console.log("the on-topic statement is required (#181)");
+console.log("the task-relevance statement is required (#181/#214)");
 equal(
-  onTopicScopeError(""),
-  "Add what counts as on-topic for this question before saving.",
-  "an empty on-topic statement is refused beside the save actions",
+  taskRelevanceScopeError(""),
+  "Add what counts as task-relevant for this question before saving.",
+  "an empty task-relevance statement is refused beside the save actions",
 );
 equal(
-  onTopicScopeError("   \n "),
-  "Add what counts as on-topic for this question before saving.",
-  "a whitespace-only on-topic statement is refused too",
+  taskRelevanceScopeError("   \n "),
+  "Add what counts as task-relevant for this question before saving.",
+  "a whitespace-only task-relevance statement is refused too",
 );
-equal(onTopicScopeError("Requests that help choose next quarter's fix."), null, "an authored statement saves");
+equal(taskRelevanceScopeError("Requests that help choose next quarter's fix."), null, "an authored statement saves");
+
+console.log("a new Question starts at the documented default Temperature (#212)");
+equal(DEFAULT_HARNESS_TEMPERATURE, 0.3, "the documented new-Question Temperature default is 0.3");
+equal(
+  freshConversation?.harness.model.temperature,
+  0.3,
+  "a new Conversation's Harness Profile starts at the default Temperature",
+);
+const freshOpenEnded = defaultQuestionConfiguration({ type: "open_ended", defaultModel: "deepseek-flash" });
+equal(
+  freshOpenEnded?.harness.model.temperature,
+  0.3,
+  "a new Open-Ended Prompt's Harness Profile starts at the default Temperature",
+);
+
+// The 0.3 applies to newly created Questions only: a stored document keeps the
+// Temperature it recorded, including a deliberate zero (#212).
+console.log("a stored Temperature survives normalisation (#212)");
+if (!freshConversation) throw new Error("A Conversation must have a default configuration.");
+const storedAt = (temperature: number | undefined) => {
+  const document = structuredClone(freshConversation) as unknown as {
+    harness: { model: Record<string, unknown> };
+  };
+  if (temperature === undefined) delete document.harness.model.temperature;
+  else document.harness.model.temperature = temperature;
+  const normalised = normaliseQuestionConfiguration(document, {
+    type: "conversation",
+    approvedModels: ["deepseek-flash"],
+  });
+  return normalised.ok ? normalised.value?.harness.model.temperature : null;
+};
+equal(storedAt(0), 0, "an existing configuration's recorded zero Temperature is preserved, not moved to 0.3");
+equal(storedAt(0.2), 0.2, "an existing configuration's recorded 0.2 Temperature is preserved");
+equal(
+  storedAt(undefined),
+  0,
+  "a legacy document that recorded no Temperature keeps the historical zero fallback",
+);
 
 // ---------------------------------------------------------------------------
 console.log("configuration copy matches the approved comp (#181)");
@@ -812,9 +862,14 @@ equal(
   "both thresholds share the one hint",
 );
 equal(
+  CONFIG_COPY.agent.temperatureHint,
+  "0 = deterministic, 2 = creative · Default 0.3",
+  "the Temperature hint states the range and the real new-Question default (#212)",
+);
+equal(
   CONFIG_COPY.guardrails.scopeLabel,
-  "What counts as on-topic for this question?",
-  "the on-topic field asks the plain question",
+  "What counts as task-relevant for this question?",
+  "the relevance field asks the task-relevance question (#214)",
 );
 
 // ---------------------------------------------------------------------------
@@ -846,11 +901,9 @@ equal(
   "Browse defaults (15)",
   "Browse defaults shows the global 4D library's 15-field total on every Question Type (#188)",
 );
-equal(
-  [...SCORING_COPY.rubric.columns],
-  ["Title", "Scoring rule", "Weight", "Actions"],
-  "the rubric table columns are the approved four",
-);
+equal(SCORING_COPY.rubric.ruleLabel, "Scoring rule", "a rule block labels its scoring rule (#213)");
+equal(SCORING_COPY.rubric.weightLabel, "Weight", "a rule block labels its weight (#213)");
+equal(SCORING_COPY.rubric.targetValue(3), "Target 3", "a counted rule shows its Target Value in the rule metadata");
 equal(SCORING_COPY.rubric.empty("Deliverable"), "No Deliverable fields yet. Add one to score this dimension", "the empty Deliverable state follows the copy punctuation rule");
 equal(SCORING_COPY.rubric.empty("Conversation"), "No Conversation fields yet. Add one to score this dimension", "the empty Conversation state follows the copy punctuation rule");
 equal(SCORING_COPY.editor.title, "Edit field", "the editor card is headed Edit field");

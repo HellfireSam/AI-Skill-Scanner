@@ -31,6 +31,7 @@ import { alwaysOnGuardrailPolicy } from "./question-config";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import {
   HARNESS_LIMIT_DEFAULTS,
+  DEFAULT_HARNESS_TEMPERATURE,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_EGRESS_POLICY,
@@ -79,8 +80,9 @@ export type ConfigurationResult =
 
 // The provider completion cap is internal (ADR-0043); only sampling is authored
 // on the model. A low starting reasoning effort keeps a new Question's first
-// Validation from spending the completion allowance on hidden thinking.
-const DEFAULT_HARNESS_MODEL = { temperature: 0, reasoningEffort: "low" };
+// Validation from spending the completion allowance on hidden thinking, and a new
+// Question starts at the documented default Temperature (#212).
+const DEFAULT_HARNESS_MODEL = { temperature: DEFAULT_HARNESS_TEMPERATURE, reasoningEffort: "low" };
 
 function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
   const model: HarnessModel = {
@@ -116,7 +118,7 @@ function defaultHarness(type: QuestionType, modelId: string): HarnessProfile {
 
 /**
  * A new Conversation Question's Guardrails (#181): both are always enforced and
- * the relevance guardrail always blocks. The on-topic statement stays absent
+ * the relevance guardrail always blocks. The task-relevance statement stays absent
  * (`null`) so it resolves to the derived Task Scope until the Admin authors one in
  * the workbench. Open-Ended Prompt documents carry no guardrails.
  */
@@ -226,6 +228,10 @@ function normaliseHarness(
   // parsing and are normalised away rather than silently mis-scoping the run.
   const model: HarnessModel = {
     id: modelId,
+    // A stored document keeps its recorded Temperature; only a document that never
+    // recorded one falls back to the historical zero, so a no-op save cannot
+    // silently move an existing configuration's sampling to the new-Question
+    // default (#212).
     temperature: optionalNumberInRange(modelRaw.temperature, "Temperature", 0, 2) ?? 0,
   };
   const topP = optionalNumberInRange(modelRaw.topP, "Top-p", 0, 1);
