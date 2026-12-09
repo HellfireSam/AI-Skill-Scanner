@@ -202,11 +202,14 @@ function RelatedCourseLine({ courses }: { courses: readonly string[] }) {
 }
 
 /**
- * Feedback: the tip when the field is short of its target, or the full-marks
- * no-action line; then the field's peer track and one Related course line. A
- * historical field with none of the stored commentary still gets the Related
- * course line (it maps from the pinned reference, not from judge output), but no
- * invented tip, no-action line or peer comparison.
+ * Feedback: the prompting tip when the field is short of its target, or the
+ * full-marks no-action line; then the field's peer track and one Related course
+ * line. The stored tip is general prompting guidance the employee can reuse in
+ * any session (#193), so it is labelled **Prompting tips:** rather than as a
+ * correction about this field. A historical field with none of the stored
+ * commentary still gets the Related course line (it maps from the pinned
+ * reference, not from judge output), but no invented tip, no-action line or peer
+ * comparison.
  */
 function FieldFeedback({ field, aids }: { field: FieldResult; aids: ReportFieldAids }) {
   const tip = trimmed(field.tip);
@@ -218,7 +221,7 @@ function FieldFeedback({ field, aids }: { field: FieldResult; aids: ReportFieldA
       <div className="report-field-feedback-title">Feedback</div>
       {tip ? (
         <p className="report-field-tips">
-          <strong>Tips:</strong> {tip}
+          <strong>Prompting tips:</strong> {tip}
         </p>
       ) : noAction ? (
         <p className="report-field-tips">

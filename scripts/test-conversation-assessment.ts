@@ -504,6 +504,26 @@ async function testWorkerAndInjection(): Promise<void> {
     // #176: the worker prompt asks for the report's per-field material.
     assert(user.includes('"overview"') && user.includes('"criteria"'), "the judge prompt asks for the overview and criteria");
     assert(user.includes('"evidenceItems"') && user.includes('"tip"') && user.includes('"noAction"'), "the judge prompt asks for structured items and the performance signal");
+    // #193: the tip is general prompting guidance, not a field-specific correction.
+    assert(
+      /general prompting guidance/i.test(user),
+      "the judge prompt asks for general prompting guidance rather than a correction",
+    );
+    assert(
+      /goal and target audience/i.test(user) &&
+        /constraints and the required format/i.test(user) &&
+        /verify a load-bearing fact/i.test(user),
+      "the judge prompt gives the transferable prompting examples",
+    );
+    assert(
+      user.includes("never a correction about this field") && !/what to do differently next time/i.test(user),
+      "the judge prompt does not ask for a field-specific correction",
+    );
+    assert(
+      /either a "tip" or "noAction"/i.test(user) &&
+        /not a description of this field's deficiency/i.test(user),
+      "the prompt keeps the one-of tip/noAction contract and forbids restating the deficiency",
+    );
 
     // #176: the client returns the contract's normalised verdicts, so the engine
     // stores bounded commentary rather than the model's raw (possibly verbose) text.

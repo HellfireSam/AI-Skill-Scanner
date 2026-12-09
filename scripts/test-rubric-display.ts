@@ -313,7 +313,7 @@ assert(historicalText.includes("Count each material risk the brief names."), "th
 assert(historicalText.includes("Two risks were counted: R-1 and R-2."), "the stored flat evidence is shown");
 assert(historicalText.includes("Related course: Working from the case brief (coming soon)"), "the placeholder course maps from the stored source reference");
 assert(!historicalText.includes("Scoring Criteria"), "no criteria heading is invented for a historical field");
-assert(!historicalText.includes("Tips:"), "no tip is invented for a historical field");
+assert(!historicalText.includes("Prompting tips:"), "no tip is invented for a historical field");
 assert(!historicalText.includes("No action needed"), "no full-marks line is invented for a historical field");
 assert(
   !historicalText.includes("peer attempt"),
@@ -366,9 +366,23 @@ assert(liveText.includes("# Item Description"), "the counted evidence is a # / I
 assert(liveText.includes("R-1 — supplier concentration"), "each counted item names its row");
 assert(liveText.includes("R-1 supplier concentration is the largest exposure."), "the item's verbatim quote renders");
 assert(liveText.includes("Two risks were counted: R-1 and R-2."), "the stored evidence note stays as the table's hint");
-assert(liveText.includes("Tips:"), "Feedback carries the tip");
+assert(liveText.includes("Prompting tips:"), "Feedback labels the tip as prompting guidance (#193)");
 assert(liveText.includes("Name the third material risk as well."), "the tip text renders");
 assert(liveText.includes("Related course:"), "Feedback ends with one Related course line");
+
+console.log("A recorded-shape stored tip keeps rendering as prompting guidance (#193)");
+const recordedShapeTip = renderedText(
+  breakdown([fieldResult({ tip: "State the goal and target audience at the start of the session." })]),
+);
+assert(
+  recordedShapeTip.includes("Prompting tips:") &&
+    recordedShapeTip.includes("State the goal and target audience at the start of the session."),
+  "a stored historical tip renders under the prompting-guidance label without a re-record",
+);
+assert(
+  !recordedShapeTip.includes("Scoring Criteria"),
+  "the recorded-shape tip does not invent the surrounding v4 commentary",
+);
 
 console.log("The full-marks feedback line and a Yes/No field (#180)");
 const fullMarksText = renderedText(
@@ -384,7 +398,7 @@ const fullMarksText = renderedText(
   ]),
 );
 assert(fullMarksText.includes("No action needed: you met this field in full."), "a fully met field reads the no-action line");
-assert(!fullMarksText.includes("Tips:"), "a fully met field does not also print a tip");
+assert(!fullMarksText.includes("Prompting tips:"), "a fully met field does not also print a tip");
 
 const yesNoText = renderedText(
   breakdown([

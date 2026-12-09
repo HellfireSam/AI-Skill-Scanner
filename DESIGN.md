@@ -517,14 +517,17 @@ fabricates one.
   description as sanitised markdown, full width, its own nested disclosure) → **Scoring Criteria** (the
   assessor's explanation) → the counted/found evidence (**# / Item / Description** with verbatim quotes
   for count rules; one description for Yes / No; a not-elicited field explains why) → **Feedback** with
-  the **Tips** or the full-marks no-action line, the field's peer track and one **Related course** line
-  (a documented placeholder marked "(coming soon)"). Breakdown sections are headed **Breakdown of
-  Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an Open-Ended Prompt)
-  with the shared subtitle and a percentage + field-count aside. A historical Attempt renders only the
-  content it stored; no overview, criteria, tip or peer figure is ever fabricated. The examinee result
-  view keeps its older `ScoreSummary` presentation; a Conversation replay log reuses this Scoring
-  presentation (the Score plate and the field breakdown rows) without the Feedback block or peer
-  comparisons (#192), and its Overview keeps the validation dimension roll-up and assessor model row.
+  the **Prompting tips** or the full-marks no-action line, the field's peer track and one **Related
+  course** line (a documented placeholder marked "(coming soon)"). The stored tip is general prompting
+  guidance the employee can apply in any session — not a correction about this field (#193, ADR-0047
+  amendment) — so the Feedback block labels it **Prompting tips:**. Breakdown sections are headed
+  **Breakdown of Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an
+  Open-Ended Prompt) with the shared subtitle and a percentage + field-count aside. A historical
+  Attempt renders only the content it stored; no overview, criteria, tip or peer figure is ever
+  fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
+  replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
+  Feedback block or peer comparisons (#192), and its Overview keeps the validation dimension roll-up and
+  assessor model row.
 - **Transcript** holds the Conversation active path with per-Turn tokens/latency/model and Turn
   Artifacts, labelled **Examinee · Turn n** / **Agent** with Agent replies through the sanitising
   markdown renderer. Guardrail facts are read **inline where they happened**, in the Session Event order:
