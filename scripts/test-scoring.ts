@@ -358,12 +358,12 @@ const goalExplained = explainScore(evaluationResult({
 }), { tokenGoal: 1_000 });
 const tokenExplanation = goalExplained.dimensions.find((entry) => entry.dimension === "token_efficiency");
 assert(
-  tokenExplanation?.fullMarks === "Use at most 1,000 goal tokens.",
-  "the Token Efficiency full-marks line states the goal",
+  tokenExplanation?.fullMarks === "Use at most 1,000 target tokens.",
+  "the Token Efficiency full-marks line states the target",
 );
 assert(
-  goalExplained.fullMarks.includes("1,000 goal tokens"),
-  "the overall full-marks sentence states the goal",
+  goalExplained.fullMarks.includes("1,000 target tokens"),
+  "the overall full-marks sentence states the target",
 );
 const noGoalExplained = explainScore(evaluationResult({
   dimensions: [
@@ -428,8 +428,8 @@ equal(
 );
 equal(
   reportScore.rows.map((row) => row.detail),
-  ["8 fields", "10 fields", "360 of 20,000 goal tokens"],
-  "the dimension cell's faint sub-line is the field count or the goal-token basis",
+  ["8 fields", "10 fields", "360 of 20,000 target tokens"],
+  "the dimension cell's faint sub-line is the field count or the target-token basis",
 );
 equal(
   reportScore.rows.map((row) => row.weightLabel),

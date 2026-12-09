@@ -521,7 +521,7 @@ assert(
     code: GOAL_EXCEEDS_SESSION_LIMIT,
     goalSessionTokens: 80_000,
     sessionTokenLimit: 64_000,
-    message: "Goal token usage (80,000) must not exceed the Session token limit (64,000).",
+    message: "Target token usage (80,000) must not exceed the Session token limit (64,000).",
   }),
   "the client refusal is the shared goalTokenLimitViolation result, not a re-derived comparison",
 );
@@ -829,7 +829,7 @@ equal(
   {
     output: "Assesses the agent's final output",
     prompt: "Assesses how the examinee prompted the agent",
-    token_efficiency: "Assesses token usage against the question's goal",
+    token_efficiency: "Assesses token usage against the target",
   },
   "each of the three Dimension boxes carries its one-line definition",
 );
@@ -877,21 +877,21 @@ assert(!("openEndedSubtitle" in SCORING_COPY.library), "the retired per-type Ope
 equal(SCORING_COPY.library.done, "Done", "the library has one Done action");
 equal(
   SCORING_COPY.tokenEfficiency.note,
-  "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the goal below",
+  "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the target below",
   "the Token Efficiency group explains that it has no rubric fields",
 );
-equal(SCORING_COPY.tokenEfficiency.goalLabel, "Goal token usage", "the token group authors Goal token usage");
+equal(SCORING_COPY.tokenEfficiency.goalLabel, "Target token usage", "the token group authors Target token usage");
 equal(
   SCORING_COPY.tokenEfficiency.goalHint,
   "Token Efficiency is scored against this target",
-  "the goal carries its own hint",
+  "the target carries its own hint",
 );
 equal(SCORING_COPY.tokenEfficiency.sessionLimitLabel, "Session token limit", "the group shows the read-only Session token limit");
 equal(SCORING_COPY.tokenEfficiency.sessionLimitNote, "set on the Agent tab", "the limit says where it is authored");
 equal(
   SCORING_COPY.tokenEfficiency.ruleHint,
-  "The goal must be less than or equal to the session token limit",
-  "the group states the goal ≤ limit rule",
+  "The target must be less than or equal to the session token limit",
+  "the group states the target ≤ limit rule",
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

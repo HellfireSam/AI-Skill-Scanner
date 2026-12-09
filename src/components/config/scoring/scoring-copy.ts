@@ -14,7 +14,7 @@ export const SCORING_COPY = {
     descriptions: {
       output: "Assesses the agent's final output",
       prompt: "Assesses how the examinee prompted the agent",
-      token_efficiency: "Assesses token usage against the question's goal",
+      token_efficiency: "Assesses token usage against the target",
     },
     reset: "Reset to defaults",
   },
@@ -44,11 +44,11 @@ export const SCORING_COPY = {
     done: "Done",
   },
   tokenEfficiency: {
-    note: "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the goal below",
-    goalLabel: "Goal token usage",
+    note: "Token Efficiency has no rubric fields: it compares the tokens the agent spends with the target below",
+    goalLabel: "Target token usage",
     goalHint: "Token Efficiency is scored against this target",
     sessionLimitLabel: "Session token limit",
     sessionLimitNote: "set on the Agent tab",
-    ruleHint: "The goal must be less than or equal to the session token limit",
+    ruleHint: "The target must be less than or equal to the session token limit",
   },
 } as const;

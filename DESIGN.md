@@ -152,7 +152,7 @@ demo. Nothing from it survives as a visual instruction. The evidence it carried 
 clothes: provenance sits in one **Session details** disclosure per report surface, and the words carry
 the meaning the annotations used to. On the chat surface the Session details popover keeps only the
 operational facts — Model, Session token limit, tokens used, Started — while the Session report keeps its
-audit facts (provider model, Goal token usage, Attempt status/policy, start/finish).
+audit facts (provider model, Target token usage, Attempt status/policy, start/finish).
 
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
 scale, geometry and component patterns, captured from served CSS and computed styles). Only the general
@@ -443,19 +443,20 @@ their configuration names, **Prompt injection** and **Relevance check**.
   draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
   rubric section then holds the group switcher — **Deliverable {count}** / **Conversation {count}** /
   **Token Efficiency** on a Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended
-  Prompt, the first group default — the rubric table and editor of §6, and one **Add field** action in
-  the section head beside **Browse defaults**. **Browse defaults** is one global library of the
+  Prompt, the first group default — the rubric table and editor of §6, and one icon-only **+** action
+  (accessible name and title **Add field**) to the right of **Browse defaults** in the section head,
+  still offered when the Question has no default catalogue. **Browse defaults** is one global library of the
   **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
   read as **Delegation** 3 / **Description** 6 / **Discernment** 4 / **Diligence** 2 tabs with
   descriptions and plain-word source references; each **+** creates an independent custom field (no
   added state, no duplicate guard) and one **Done** closes the dialog. Case-specific Deliverable fields
   and the self-designed composite are not offered. The **Token Efficiency** group has no rubric fields:
-  it authors the **Goal token usage**, shows the read-only **Session token limit** ("set on the Agent
-  tab") and states the rule that the goal must not exceed it. The **Agent** tab holds Agent
+  it authors the **Target token usage**, shows the read-only **Session token limit** ("set on the Agent
+  tab") and states the rule that the target must not exceed it. The **Agent** tab holds Agent
   configuration and one always-visible **Limits** section: the **Session token limit** (the hard cap, no
   Turn cap) with its one-line explanation, then Output characters, Turn input characters, Submission
-  characters, Max file bytes and Files per Submission. The Goal token usage is **not** authored here any
-  more; **Reset to defaults** restores the numbers this section authors and leaves a recorded goal
+  characters, Max file bytes and Files per Submission. The Target token usage is **not** authored here any
+  more; **Reset to defaults** restores the numbers this section authors and leaves a recorded target
   untouched rather than dropping or inventing one (#183). Advanced sampling is retired from the
   console: Top-p and Reasoning effort stay stored
   engine values. The one system-prompt preview is **Preview the final system prompt**, showing the
@@ -464,8 +465,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   would insert. A goal larger than the Session token limit is refused with both numbers beside the save
   actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
   Answers on an Open-Ended Prompt or, on a Conversation, the ordered reference turns a Validation replay
-  runs, with the one-line description **Validation replays this conversation**; Turn removal uses the
-  cross icon and the move-up/move-down controls stay. There is no authored submission field, because
+  runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the
+  section head (accessible name and title **Add turn**) appends a Turn; each Turn shows only its input
+  under a **Turn X input** heading — the optional per-Turn Label is retired (#198), a legacy stored label
+  is dropped on re-save and Validation's Turn cases read **Turn N** — while Turn removal uses the cross
+  icon and the move-up/move-down controls stay. There is no authored submission field, because
   Validation judges the replay's own final Agent reply and generated Artifacts (#145). The **Validation**
   rail keeps its name, shows readiness, **Run validation**, and the settled **Result** with the status on
   the left edge, Issued, **Assessor model**, Reference score and one **View replay log** button (§6).
@@ -556,7 +560,7 @@ fabricates one.
 - **Interrupted attempts** prints each Turn the examinee stopped mid-reply with its input verbatim and
   how long it ran, marked not counted.
 - **Session details** holds the operational facts as plain rows: Question, Function, Question type,
-  Examinee (or "Not attributed — Preview Session"), Started, Finished, provider model, **Goal token
+  Examinee (or "Not attributed — Preview Session"), Started, Finished, provider model, **Target token
   usage** when recorded, Score out of 100, and the Attempt policy in words. The Question key, the
   delivered image-materials row and the closing evidence sentence are retired. It prints no internal
   Session or Attempt number, and no configuration version, hashes, Harness Profile, effective prompt or

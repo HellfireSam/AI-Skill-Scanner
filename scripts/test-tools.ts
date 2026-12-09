@@ -404,6 +404,10 @@ async function testFilesOutValidationReplay(organizationId: number): Promise<voi
   assert(passed.passed, `a replay that produces its declared Artifact passes Validation (${passed.error ?? "no error"})`);
   equal(passed.results[0]?.artifacts, ["renewal-brief.docx"], "the certificate records the Artifact the Turn produced");
   assert(
+    passed.results[0]?.label === "Turn 1" && passed.results[1]?.label === "Turn 2",
+    "a developer-material Golden Script label names its Turn case while an unlabelled one falls back to Turn N (#198)",
+  );
+  assert(
     passed.results.every((result) => result.passed),
     "every replayed Turn completes within limits",
   );

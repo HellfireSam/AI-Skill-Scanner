@@ -231,7 +231,7 @@ export function AgentTab({ draft, approvedModels }: Props) {
 
       {/* One always-visible Limits section (#138): the Session token limit cap
           leads (#144), then the per-Turn/Submission character and file caps. The
-          Goal token usage moved to the Scoring tab's Token Efficiency group
+          Target token usage moved to the Scoring tab's Token Efficiency group
           (#182), so this section no longer authors it — and Reset to defaults
           leaves it untouched (#183). The retired hide/edit disclosure hid the
           very numbers an Admin comes here to read, and the stale read-only "Tool

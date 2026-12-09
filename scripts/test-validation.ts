@@ -271,7 +271,7 @@ function testTokenGoalRollup(): void {
   );
   equal(
     goalTokenDimension?.fullMarksRequires,
-    "Use at most 90 goal tokens across the replay.",
+    "Use at most 90 target tokens across the replay.",
     "full marks requires using at most the goal number of tokens",
   );
   equal(
@@ -298,7 +298,7 @@ function testTokenGoalRollup(): void {
   );
   equal(
     fallbackTokenDimension?.fullMarksRequires,
-    "Use at most 12,000 goal tokens across the replay.",
+    "Use at most 12,000 target tokens across the replay.",
     "the full-marks line still states the resolved goal when it equals the cap",
   );
 }
@@ -782,7 +782,7 @@ async function main(): Promise<void> {
     const expectedGoal = conversationMaterial.harness.limits.maxSessionTokens;
     equal(
       storedTokenRollup?.fullMarksRequires,
-      `Use at most ${expectedGoal.toLocaleString()} goal tokens across the replay.`,
+      `Use at most ${expectedGoal.toLocaleString()} target tokens across the replay.`,
       "the stored certificate states full marks requires at most the resolved goal number of tokens",
     );
     assert(

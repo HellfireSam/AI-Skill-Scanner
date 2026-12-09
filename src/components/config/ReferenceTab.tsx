@@ -9,9 +9,14 @@
  * replays this conversation`, its content starts on the same left edge as the
  * other tabs (no extra inner indent), and Turn removal uses the cross icon while
  * the ↑↓ reordering controls stay.
+ *
+ * Refreshed again in #198: the section head offers one icon-only `+` (accessible
+ * name and title **Add turn**), and a Turn carries only its input under a
+ * **Turn X input** heading — the optional per-Turn label is retired from the
+ * authored Reference Conversation (a legacy stored label is dropped on re-save).
  */
 
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from "@/components/icons";
 import { SectionHeading, Stamp } from "@/components/ui";
 import {
   REFERENCE_CONVERSATION_DESCRIPTION,
@@ -141,8 +146,14 @@ export function ReferenceTab({ draft }: Props) {
               title={REFERENCE_CONVERSATION_LABEL}
               subtitle={REFERENCE_CONVERSATION_DESCRIPTION}
             />
-            <button type="button" className="btn btn-secondary btn-sm" onClick={draft.addTurn}>
-              Add turn
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Add turn"
+              title="Add turn"
+              onClick={draft.addTurn}
+            >
+              <PlusIcon className="icon-sm" />
             </button>
           </div>
           <div className="plate-body space-y-3">
@@ -150,22 +161,13 @@ export function ReferenceTab({ draft }: Props) {
               <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
                 <div>
                   <label className="label" htmlFor={`turn-input-${index}`}>
-                    Turn {index + 1} examinee input
+                    Turn {index + 1} input
                   </label>
                   <textarea
                     id={`turn-input-${index}`}
                     className="textarea min-h-[90px] text-[12.5px]"
                     value={turn.input}
                     onChange={(event) => draft.updateTurn(index, { input: event.target.value })}
-                  />
-                  <label className="label mt-2" htmlFor={`turn-label-${index}`}>
-                    Label (optional)
-                  </label>
-                  <input
-                    id={`turn-label-${index}`}
-                    className="input"
-                    value={turn.label ?? ""}
-                    onChange={(event) => draft.updateTurn(index, { label: event.target.value })}
                   />
                 </div>
                 <div className="flex flex-row gap-1.5 sm:flex-col sm:self-start">

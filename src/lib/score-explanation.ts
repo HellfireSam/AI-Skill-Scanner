@@ -102,7 +102,7 @@ function resolvedGoalText(tokenGoal: number | null | undefined): string | null {
 
 function tokenEfficiencyFullMarks(tokenGoal: number | null | undefined): string {
   const goal = resolvedGoalText(tokenGoal);
-  return goal === null ? TOKEN_EFFICIENCY_FULL_MARKS : `Use at most ${goal} goal tokens.`;
+  return goal === null ? TOKEN_EFFICIENCY_FULL_MARKS : `Use at most ${goal} target tokens.`;
 }
 
 /** The full-marks sentence clause: states the goal when one is known. */
@@ -110,7 +110,7 @@ function tokenEfficiencySentence(tokenGoal: number | null | undefined): string {
   const goal = resolvedGoalText(tokenGoal);
   return goal === null
     ? "Token Efficiency stays inside the Session limit."
-    : `Token Efficiency uses at most ${goal} goal tokens.`;
+    : `Token Efficiency uses at most ${goal} target tokens.`;
 }
 
 function fieldFullMarks(kind: FieldKind, target: number): string {
@@ -334,7 +334,7 @@ function reportDetail(
     const goal = resolvedGoalText(options.tokenGoal);
     const used = result.tokens?.total;
     if (goal !== null && typeof used === "number" && Number.isFinite(used)) {
-      return `${used.toLocaleString()} of ${goal} goal tokens`;
+      return `${used.toLocaleString()} of ${goal} target tokens`;
     }
   }
   const basis = explanation.basis.trim();

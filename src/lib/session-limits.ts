@@ -156,7 +156,7 @@ export function goalTokenLimitViolation(
     code: GOAL_EXCEEDS_SESSION_LIMIT,
     goalSessionTokens: goal,
     sessionTokenLimit: limit,
-    message: `Goal token usage (${goal.toLocaleString()}) must not exceed the Session token limit (${limit.toLocaleString()}).`,
+    message: `Target token usage (${goal.toLocaleString()}) must not exceed the Session token limit (${limit.toLocaleString()}).`,
   };
 }
 

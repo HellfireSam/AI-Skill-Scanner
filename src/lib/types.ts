@@ -671,10 +671,17 @@ export interface ConfigurationTestCase {
   isLiveCase: boolean;
 }
 
-/** One Turn of the admin-authored Reference Conversation. */
+/**
+ * One Turn of the admin-authored Reference Conversation.
+ *
+ * The optional per-Turn `label` is retired (#198): a legacy stored label is
+ * tolerated by the parser and dropped, so a legacy document re-saves label-free.
+ * The replay's Turn cases label themselves `Turn N`. The developer-material
+ * Golden Script's own `ConversationGoldenTurn.label` is a different field and is
+ * untouched.
+ */
 export interface ConfigurationReferenceTurn {
   input: string;
-  label?: string;
 }
 
 /**

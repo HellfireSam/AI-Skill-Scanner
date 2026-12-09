@@ -154,10 +154,10 @@ export function configurationFromDeveloperMaterial(
   const referenceConversation: ConfigurationReferenceConversation | null =
     type === "conversation" && material.goldenScript
       ? {
-          turns: material.goldenScript.turns.map((turn) => ({
-            input: turn.input,
-            ...(turn.label ? { label: turn.label } : {}),
-          })),
+          // The authored Reference Turn is unlabelled since #198: the Golden
+          // Script's own `label` stays a developer-material field and is not
+          // migrated into the configured Turn.
+          turns: material.goldenScript.turns.map((turn) => ({ input: turn.input })),
           // The retired authored submission is not migrated (#145): the judged
           // deliverable is the replayed Active Path's own final reply.
           // Only present when declared, so existing migrated Questions keep their
