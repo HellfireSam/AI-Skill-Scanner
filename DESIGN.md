@@ -384,10 +384,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
 
 - **Dashboard**: the **Ledger** — serif page title and actions, an orange rule, then one Function table
   with the columns Function, Average (the Weighted Total with a proportional bar), Attempts, Assessed
-  and Questions ready, closed by an all-functions totals row. Plain lines below it state the Question that
-  is not ready to take, the Questions with no Attempts and the Attempts awaiting assessment, with one
-  action to the Question log. **There is no Overview band, tab or KPI-card grid**; the column count
-  reduces on narrow screens.
+  and Questions ready, closed by an all-functions totals row. Plain lines below it appear only
+  when something needs attention — a Question not ready to take, Questions with no Attempts, Attempts
+  awaiting assessment — and are absent entirely when nothing does; the page adds no second footer
+  action to the Question log beyond its page-header action. **There is no Overview band, tab or
+  KPI-card grid**; the column count reduces on narrow screens.
 - **Question log**: a flush table of Questions under the composable **Function**, **Question type** and
   **Keyword** filters, with no summary band and no attempts footnote. The columns are **Question ·
   Question type · Function · Status · Attempts · Avg score · Config · Report · Preview**; Question type

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { FUNCTION_COLORS, buildDashboard } from "@/lib/analytics";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, listQuestions } from "@/lib/repository";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The Dashboard is a Ledger: one Function table carrying every headline number,
- * an all-functions totals row, and three plain lines of what needs attention.
+ * an all-functions totals row, and plain lines for whatever needs attention.
  * It is a single-screen overview; depth lives in the Question log.
  */
 export default async function DashboardPage() {
@@ -55,6 +56,46 @@ export default async function DashboardPage() {
 
   const questionWord = (count: number) => (count === 1 ? "Question" : "Questions");
   const attemptWord = (count: number) => (count === 1 ? "Attempt" : "Attempts");
+
+  // One list drives both the block's presence and its lines: a new attention line
+  // cannot be added without the block appearing.
+  const attentionLines: ReactNode[] = [];
+  if (notReady.length > 0) {
+    attentionLines.push(
+      <li key="not-ready">
+        <b className="font-bold text-ink">
+          {notReady.length} {questionWord(notReady.length)}{" "}
+          {notReady.length === 1 ? "is" : "are"} not ready to take
+        </b>
+        {" — "}
+        {notReady
+          .map((entry) => `${entry.question.title} (${entry.question.functionName})`)
+          .join(", ")}
+      </li>,
+    );
+  }
+  if (questionsWithNoAttempts.length > 0) {
+    attentionLines.push(
+      <li key="no-attempts">
+        <b className="font-bold text-ink">
+          {questionsWithNoAttempts.length} {questionWord(questionsWithNoAttempts.length)}
+        </b>{" "}
+        {questionsWithNoAttempts.length === 1 ? "has" : "have"} no Attempts yet
+      </li>,
+    );
+  }
+  if (data.kpis.awaitingAssessment > 0) {
+    attentionLines.push(
+      <li key="awaiting-assessment">
+        <b className="font-bold text-ink">
+          {data.kpis.awaitingAssessment}{" "}
+          {awaitingFunctionNames.length === 1 ? `${awaitingFunctionNames[0]} ` : ""}
+          {attemptWord(data.kpis.awaitingAssessment)}
+        </b>{" "}
+        await assessment and are excluded from every average
+      </li>,
+    );
+  }
 
   return (
     <div>
@@ -169,55 +210,11 @@ export default async function DashboardPage() {
             </table>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-start justify-between gap-x-12 gap-y-4 border-t border-hairline pt-4">
-            <ul className="max-w-[84ch] space-y-1 body-copy muted">
-              <li>
-                {notReady.length === 0 ? (
-                  "Every active Question is ready to take"
-                ) : (
-                  <>
-                    <b className="font-bold text-ink">
-                      {notReady.length} {questionWord(notReady.length)}{" "}
-                      {notReady.length === 1 ? "is" : "are"} not ready to take
-                    </b>
-                    {" — "}
-                    {notReady
-                      .map((entry) => `${entry.question.title} (${entry.question.functionName})`)
-                      .join(", ")}
-                  </>
-                )}
-              </li>
-              <li>
-                {questionsWithNoAttempts.length === 0 ? (
-                  "Every Question has at least one Attempt"
-                ) : (
-                  <>
-                    <b className="font-bold text-ink">
-                      {questionsWithNoAttempts.length} {questionWord(questionsWithNoAttempts.length)}
-                    </b>{" "}
-                    {questionsWithNoAttempts.length === 1 ? "has" : "have"} no Attempts yet
-                  </>
-                )}
-              </li>
-              <li>
-                {data.kpis.awaitingAssessment === 0 ? (
-                  "Every finished Attempt is assessed"
-                ) : (
-                  <>
-                    <b className="font-bold text-ink">
-                      {data.kpis.awaitingAssessment}{" "}
-                      {awaitingFunctionNames.length === 1 ? `${awaitingFunctionNames[0]} ` : ""}
-                      {attemptWord(data.kpis.awaitingAssessment)}
-                    </b>{" "}
-                    await assessment and are excluded from every average
-                  </>
-                )}
-              </li>
-            </ul>
-            <Link href="/admin/questions" className="row-action shrink-0">
-              Open the question log
-            </Link>
-          </div>
+          {attentionLines.length > 0 ? (
+            <div className="mt-6 border-t border-hairline pt-4">
+              <ul className="max-w-[84ch] space-y-1 body-copy muted">{attentionLines}</ul>
+            </div>
+          ) : null}
         </section>
       )}
     </div>

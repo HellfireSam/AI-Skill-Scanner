@@ -160,8 +160,21 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("button", { name: "Settings" })).toHaveCount(0);
       // #168/#170: the pilot bank is exactly three Questions, one per Type, and
       // every one is Ready — the dashboard totals prove the seeded profile.
-      await expect(admin.getByText("Every active Question is ready to take")).toBeVisible();
       await expect(admin.getByRole("row", { name: /All functions/ }).getByText("3 of 3")).toBeVisible();
+      // The dashboard's closing block states only what needs attention, so a clean
+      // pilot bank renders no block at all — no retired "everything is fine"
+      // sentences and no footer Question-log action; the nav link and the page-header
+      // action remain the two ways to the log.
+      for (const retired of [
+        "Every active Question is ready to take",
+        "Every Question has at least one Attempt",
+        "Every finished Attempt is assessed",
+      ]) {
+        await expect(admin.getByText(retired)).toHaveCount(0);
+      }
+      await expect(admin.getByRole("link", { name: "Open the question log" })).toHaveCount(0);
+      await expect(admin.getByRole("list")).toHaveCount(0);
+      await expect(admin.getByRole("link", { name: "Question log" })).toHaveCount(2);
       // #168/#175: the pilot demo is 71 Attempts (20 IT Multiple Choice + 46
       // Business Open-Ended + 5 Business Conversation), all scored.
       await expect(

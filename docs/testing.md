@@ -1124,7 +1124,9 @@ The journey covers the retained pilot Conversation (`operations-fix-prioritisati
 to end. It is retargeted to the refreshed UI by #186 to assert:
 
 - **admin login** and a persisted **Preview Run** of the Conversation, confirmed and submitted
-  through the top-bar **Submit conversation** dialog and still never becoming an Attempt;
+  through the top-bar **Submit conversation** dialog and still never becoming an Attempt; the
+  **Dashboard** closing with the totals table on a clean pilot bank — no "everything is fine"
+  lines, no footer Question-log action and only the nav link plus page-header action to the log;
 - an **admin configuration edit** in the four-tab workbench that drops the Question out of
   **Ready** — using the refreshed labels (Relevance check, on-topic wording, no reset, no
   classifier) and the reworked **Reference conversation** tab; the Not-ready state survives a
