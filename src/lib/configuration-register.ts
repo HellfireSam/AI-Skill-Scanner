@@ -122,7 +122,7 @@ function describeHarness(harness: HarnessProfile): AgentDescription {
   return {
     model: harness.model.id,
     harnessVersion: harness.version,
-    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${goals.sessionTokenLimit.toLocaleString()} Session tokens · ${goals.goalSessionTokens.toLocaleString()} goal tokens`,
+    summary: `${harness.model.id} · temp ${harness.model.temperature} · ${goals.sessionTokenLimit.toLocaleString()} Session tokens · ${goals.goalSessionTokens.toLocaleString()} target tokens`,
     maxSessionTokens: goals.sessionTokenLimit,
     goalSessionTokens: goals.goalSessionTokens,
     testCaseCount: 0,

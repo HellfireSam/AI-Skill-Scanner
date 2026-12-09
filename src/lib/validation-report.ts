@@ -229,7 +229,7 @@ export function buildValidationDimensionRollup(args: {
       measurement = token.basis;
       // The Validation baseline reads against the same target live Attempts are
       // scored against: full marks means at most the goal number of tokens.
-      fullMarksRequires = `Use at most ${args.tokenBudget.toLocaleString()} goal tokens across the replay.`;
+      fullMarksRequires = `Use at most ${args.tokenBudget.toLocaleString()} target tokens across the replay.`;
     }
     dimensions.push({
       dimension,

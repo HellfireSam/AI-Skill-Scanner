@@ -116,7 +116,7 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
           </div>
           {report.tokenGoal !== null ? (
             <div className="kv-row">
-              <dt className="kv-key">Goal token usage</dt>
+              <dt className="kv-key">Target token usage</dt>
               <dd className="kv-val num">{report.tokenGoal.toLocaleString()}</dd>
             </div>
           ) : null}

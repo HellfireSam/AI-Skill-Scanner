@@ -1414,7 +1414,7 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
     badResponse.status === 422 &&
       badBody.code === "INVALID_INPUT" &&
       badBody.error.includes("must not exceed") &&
-      /goal token usage/i.test(badBody.error),
+      /target token usage/i.test(badBody.error),
     `the API refuses an unreachable goal with the machine-readable reason (got ${badResponse.status} ${badBody.code}: ${badBody.error})`,
   );
   const afterRefusal = await reload(organizationId, question.key);
@@ -1445,7 +1445,7 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
   const readyGate = checkReadiness(bypassed, await getLatestValidation(organizationId, bypassed.id));
   equal(readyGate.status, "not_ready", "a stored goal larger than the Session token limit keeps the Question Not Ready");
   assert(
-    readyGate.reason.includes("must not exceed") && /goal token usage/i.test(readyGate.reason),
+    readyGate.reason.includes("must not exceed") && /target token usage/i.test(readyGate.reason),
     `the Ready reason is the shared goal/limit refusal (got: ${readyGate.reason})`,
   );
 }
