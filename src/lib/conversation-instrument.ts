@@ -3,8 +3,9 @@
  *
  * The default instrument is **one constant documented template**, independent of
  * the Question: `data/instruments/conversation-default.json` declares its
- * `template: true` fields, and every new Question, type switch and Browse-defaults
- * library resolves that same catalogue whatever the Question key (#165).
+ * `template: true` fields, and every new Question and type switch resolves that
+ * same catalogue whatever the Question key (#165). Browse defaults is a narrower,
+ * global view of the catalogue: its pure-4D process fields only (#188, ADR-0052).
  *
  * A per-Question `questions/<key>/rubric.json` is a **seed-authored revision**
  * only: the seed applies it when it creates that Question
@@ -19,6 +20,7 @@ import {
   type ConversationRubricCatalogue,
   type ConversationRubricCatalogueField,
 } from "./developer-material";
+import { fourDCompetencyOf } from "./rubric-library";
 import { validateWeights } from "./scoring";
 import { DEFAULT_WEIGHTS, type DimensionWeights, type RubricField } from "./types";
 
@@ -76,8 +78,8 @@ export function conversationInstrumentFromCatalogue(
 }
 
 /**
- * The constant documented default instrument for every new Conversation Question,
- * every switch to Conversation and every Browse-defaults library (#165). It never
+ * The constant documented default instrument for every new Conversation Question
+ * and every switch to Conversation (#165). It never
  * depends on the Question key: a Question whose key collides with a seeded
  * authored revision still starts from this template.
  */
@@ -87,9 +89,9 @@ export function conversationInstrumentDefaults(): ConversationInstrumentDefaults
 
 /**
  * Every field in the constant documented default catalogue, including the opt-in
- * ones. The Scoring tab's default library offers these for every Conversation
- * Question; the runtime never reads the file, it scores from the pinned database
- * configuration.
+ * ones. This is the template/seed source, not the Browse-defaults library: the
+ * library filters it to the pure-4D process fields below (ADR-0052). The runtime
+ * never reads the file, it scores from the pinned database configuration.
  */
 export function conversationInstrumentCatalogue(): ConversationInstrumentCatalogue {
   const catalogue = loadDefaultConversationRubricCatalogue();
@@ -111,6 +113,6 @@ export function conversationInstrumentCatalogue(): ConversationInstrumentCatalog
  */
 export function fourDLibraryFields(): ConversationRubricCatalogueField[] {
   return conversationInstrumentCatalogue().fields.filter(
-    (field) => field.dimension === "prompt" && (field.sourceRef ?? "").startsWith("Anthropic's 4D Framework"),
+    (field) => field.dimension === "prompt" && fourDCompetencyOf(field.sourceRef ?? "") !== null,
   );
 }

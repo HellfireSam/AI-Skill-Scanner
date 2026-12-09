@@ -1,6 +1,6 @@
 # ADR-0052: Browse defaults is one global 4D rubric-field library
 
-**Status:** accepted (8 December 2026; ticket #188, part of the rubric-authoring refresh #188–#191). Replaces the per-Question-Type **Browse defaults** library with one framework-derived list for every rubric-authoring Question Type. The seeded template, a new Question's default fields and the runtime scoring path are unchanged.
+**Status:** accepted (9 December 2026; ticket #188, part of the rubric-authoring refresh #188–#191). Replaces the per-Question-Type **Browse defaults** library with one framework-derived list for every rubric-authoring Question Type. The seeded template, a new Question's default fields and the runtime scoring path are unchanged.
 
 ## Context
 
@@ -32,6 +32,6 @@ The library is not the instrument. The seeded template and a new Question's defa
 - Browse defaults reads the same 15-field total, and the same four competency tabs, on every Question Type. The dialog no longer needs the 21-field catalogue, and no case-specific or self-designed field is offered there.
 - A Question's template, stored fields, configuration version, validation and score are untouched: there is no migration, no re-seed and no revalidation.
 - The library's contents and grouping are unit-tested offline (`test:scoring-editor`), including the competency order, the 3/6/4/2 counts, the pure-4D provenance and the indicator-number ordering within a tab.
-- The authoring surfaces follow: the pipeline contract, the question-bank README, DESIGN.md and CONTEXT.md describe the one library instead of the per-type catalogue. ADR-0036 A2 points here for the superseded clause.
+- The authoring surfaces follow: the pipeline contract, the question-bank README, DESIGN.md, CONTEXT.md and ADR-0027 describe the one library instead of the per-type catalogue. ADR-0036 A2 points here for the superseded clause.
 
 **Complements:** ADR-0036 (the Conversation instrument, whose A2/A3 template and seed decisions are unchanged), ADR-0041 (the three scoring dimensions), [conversation-scoring-rubric.md](../conversation-scoring-rubric.md) (the verbatim fields and their provenance) and [the research note](../research/conversation-assessment.md) (the 4D indicator inventory).

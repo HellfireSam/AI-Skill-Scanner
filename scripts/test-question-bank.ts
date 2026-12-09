@@ -490,7 +490,7 @@ async function main(): Promise<void> {
   equalBinary(
     conversationInstrumentCatalogue().fields.length,
     defaultCatalogue.fields.length,
-    "the Browse-defaults library is the constant catalogue's full field set",
+    "the constant catalogue keeps its full documented field set",
   );
   // A seed revision for another key exists at the same time; the constant default
   // and library must not read it.

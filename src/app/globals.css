@@ -956,6 +956,7 @@
     align-items: center;
   }
   .field-info-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -968,11 +969,22 @@
     color: var(--muted);
     cursor: help;
   }
-  .field-info-btn:hover,
+  .field-info-btn:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
   .field-info-btn:focus-visible {
     border-color: var(--ink);
     color: var(--ink);
-    outline: none;
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  /* Icon actions keep a 32px target even at their 18px visual size (the 16px
+     padding box plus 8px each way). */
+  .field-info-btn::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
   }
   .field-info-tip {
     position: absolute;
@@ -998,6 +1010,12 @@
       transform 120ms var(--ease),
       visibility 120ms;
     pointer-events: none;
+  }
+  /* The Weight chip is the right edge of its row; opening its hint leftwards
+     keeps it inside the table's overflow container (#191). */
+  .rubric-editor-row3 .field:last-child .field-info-tip {
+    right: -4px;
+    left: auto;
   }
   .field-info-btn:hover + .field-info-tip,
   .field-info-btn:focus-visible + .field-info-tip {
@@ -1510,7 +1528,7 @@
     display: block;
     margin-top: 3px;
     font-size: var(--text-helper);
-    line-height: 1.55;
+    line-height: 1.5;
     color: var(--muted);
     overflow-wrap: anywhere;
     /* The author's line breaks are part of the decision rule (#190). */
@@ -1519,9 +1537,6 @@
   /* The cell stays a table cell so its row border runs the full row; the buttons
      are laid out inside it. A flex `td` drops out of table layout, which left a
      detached hairline under the icons (#190). */
-  .rubric-actions {
-    text-align: right;
-  }
   .rubric-actions-group {
     display: flex;
     align-items: center;
@@ -1601,10 +1616,6 @@
   .rubric-editor-row3.is-two {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr);
   }
-  .rubric-editor-row3 .hint {
-    margin-top: 4px;
-    max-width: 54ch;
-  }
   .rubric-editor-card .textarea {
     font-size: var(--text-table-row);
   }
@@ -1642,7 +1653,7 @@
     flex-direction: column;
     width: min(820px, 100%);
     /* One steady height across the four 4D tabs, so switching dimension does not
-       resize the dialog under the pointer (#188). */
+       resize the dialog while switching competency (#188). */
     height: min(720px, 86vh);
     max-height: 86vh;
     background: var(--white);
@@ -1671,11 +1682,6 @@
     line-height: 1.55;
     color: var(--muted);
   }
-  .library-body {
-    flex: 1;
-    overflow: auto;
-    padding: 4px 20px 16px;
-  }
   .library-switcher {
     display: flex;
     flex: 1;
@@ -1696,21 +1702,6 @@
   .library-field-list {
     display: flex;
     flex-direction: column;
-  }
-  .library-group-heading {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    padding: 16px 0 6px;
-    border-bottom: 1px solid var(--line);
-  }
-  .library-group-heading strong {
-    font-size: var(--text-row-title);
-    color: var(--ink);
-  }
-  .library-group-heading span {
-    font-size: var(--text-helper);
-    color: var(--faint);
   }
   .library-row {
     display: flex;
@@ -1850,7 +1841,7 @@
   }
   .weight-grip:focus-visible {
     outline: 2px solid var(--ink);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
   .weight-grip.is-disabled {
     cursor: default;

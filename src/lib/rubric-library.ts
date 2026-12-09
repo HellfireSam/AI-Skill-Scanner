@@ -26,11 +26,18 @@ export interface FourDLibraryGroup<T> {
   fields: T[];
 }
 
+const FOUR_D_PROVENANCE = "Anthropic's 4D Framework";
 const COMPETENCY_SOURCE = /Anthropic's 4D Framework · (Delegation|Description|Discernment|Diligence)/;
 const INDICATOR_SOURCE = /#(\d+)/;
 
-/** The competency a field's provenance names, or null when it is not 4D-derived. */
+/**
+ * The competency a field's provenance names, or null when the provenance is not
+ * purely 4D-derived. A composite whose provenance starts with another source
+ * (`Self-designed + Anthropic's 4D Framework …`) is not a framework indicator, so
+ * it names no competency and never enters the global library.
+ */
 export function fourDCompetencyOf(sourceRef: string): FourDCompetency | null {
+  if (!sourceRef.startsWith(FOUR_D_PROVENANCE)) return null;
   const match = COMPETENCY_SOURCE.exec(sourceRef);
   return match ? (match[1] as FourDCompetency) : null;
 }

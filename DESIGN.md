@@ -219,7 +219,11 @@ a quiet serif "Prompting Fluency" with the authored chevron mark.
 **Geometry and space**
 
 - `border-radius: 0` and `box-shadow: none` on every surface. Depth comes from 1px hairlines, 2px rules
-  and flat colour blocks only. No cards, no pills, no floating panels.
+  and flat colour blocks only. No cards, no pills, no floating panels. Two controls are deliberate,
+  approved exceptions, each a small functional affordance rather than a surface: the dimension-weight
+  boundary grip (#189) is a rounded white pill with two vertical grip lines, a hairline and a soft
+  shadow, and the Rubric Field editor's info chip (#191) is a circular ⓘ whose one-line hint floats
+  on hover/focus (the hint is not a panel and carries no border radius of its own).
 - A 2px black rule opens a panel or a table head; a 2px orange rule separates page sections; 1px
   hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
   group-label-plus-rule band sits above another rule and no titleless rule opens a page footer (a
@@ -319,6 +323,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   `aria-label`.
 - **Icon actions** (`icon-btn`): 32px square, hairline hover; message copy/edit/regenerate controls are
   icon buttons visible on hover and focus on pointer devices and always visible on touch viewports.
+  The field info chip is the one smaller visual (18px) that keeps the 32px pointer target (#191).
 - **Fields**: 1px hairline, 46px height, focus is a 2px black inset ring. Textareas grow. Labels are
   sentence-case bold 13px (`field-label`); hints are 13px muted. Errors sit beside the action that
   produced them.
