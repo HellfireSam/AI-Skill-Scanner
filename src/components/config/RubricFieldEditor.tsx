@@ -12,9 +12,10 @@
  * Value** (count types only) and **Weight**. The Scoring rule and Weight guidance
  * sits behind a small info affordance that reveals its one-line hint on hover and
  * keyboard focus, so the card reads as fields rather than a wall of helpers; the
- * Target Value has no hint of its own. Dimension is the group the field sits in,
- * so it is not authored here; a field's stored provenance survives for display
- * and legacy rows but is not authored here either (#182).
+ * Scoring rule's hint is the selected rule's own (#205 — what its Target Value
+ * means), while the Target Value has no hint of its own. Dimension is the group
+ * the field sits in, so it is not authored here; a field's stored provenance
+ * survives for display and legacy rows but is not authored here either (#182).
  */
 
 import { useId } from "react";
@@ -102,7 +103,7 @@ export function RubricFieldEditor({
             <FieldInfo
               hintId={`${hintBaseId}-rule`}
               label={SCORING_COPY.editor.ruleLabel}
-              hint={SCORING_COPY.editor.ruleHint}
+              hint={SCORING_COPY.editor.ruleHint(field.kind)}
             />
           </span>
           <select

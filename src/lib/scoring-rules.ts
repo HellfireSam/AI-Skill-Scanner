@@ -3,7 +3,8 @@
  *
  * Every consumer derives from this module: the API payload parser, the save-time
  * and Ready validators, the developer-material check, the Scoring tab's option
- * list, and the Session report's labels, full-marks sentence and measurement.
+ * list and per-rule hint, and the Session report's labels, full-marks sentence
+ * and measurement.
  * Adding a rule means adding it here once; a consumer that hand-maintains its own
  * kind list, label map or validity check is caught by `test:scoring`.
  *
@@ -33,8 +34,18 @@ export type ScoringRuleDirection = "present" | "rises" | "falls";
 
 export interface ScoringRule {
   kind: FieldKind;
-  /** Reader-facing name in the authoring select, the collapsed row and the report. */
+  /**
+   * Reader-facing name in the authoring select, the collapsed row and the report.
+   * The three current rules read as one set, each label naming what its Target
+   * Value means: Full at target / Zero at target (#205).
+   */
   label: string;
+  /**
+   * The authoring select's one-line hint (#205): what this rule's Target Value
+   * means, i.e. which way the score moves at it. A rule that authors no target
+   * says so instead. Interface copy, so it carries no terminal full stop.
+   */
+  hint: string;
   /** How the rule turns the value into a score. */
   direction: ScoringRuleDirection;
   /**
@@ -66,6 +77,7 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
   boolean: {
     kind: "boolean",
     label: "Yes / No",
+    hint: "A Yes / No field needs no Target Value",
     direction: "present",
     authorsTarget: false,
     allowsZeroTarget: false,
@@ -76,7 +88,8 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
   },
   count_at_least: {
     kind: "count_at_least",
-    label: "Count at least",
+    label: "Full at target",
+    hint: "The score rises to full at the Target Value",
     direction: "rises",
     authorsTarget: true,
     allowsZeroTarget: true,
@@ -92,7 +105,10 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
   },
   count_at_most: {
     kind: "count_at_most",
+    // The historical wording is kept for replay only: retired by #207, it must
+    // still render truthfully wherever a stored field carries it (#205, ADR-0054).
     label: "Count at most",
+    hint: "Full marks up to the Target Value; the score falls above it",
     direction: "falls",
     authorsTarget: true,
     allowsZeroTarget: true,
@@ -107,6 +123,7 @@ export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
   zero_at_target: {
     kind: "zero_at_target",
     label: "Zero at target",
+    hint: "The score falls to zero at the Target Value",
     direction: "falls",
     authorsTarget: true,
     // Zero tolerance is what Yes / No (or Count at most at target 0) is for: this
@@ -150,6 +167,15 @@ export function defaultFieldTarget(kind: FieldKind): number {
 /** The user-facing name of a stored kind. */
 export function scoringRuleLabel(kind: FieldKind): string {
   return SCORING_RULES[kind].label;
+}
+
+/**
+ * The authoring select's one-line hint for a stored kind: what that rule's Target
+ * Value means (#205). Derived here so the wording cannot drift from the rule it
+ * describes; `SCORING_COPY.editor.ruleHint` only carries it to the surface.
+ */
+export function scoringRuleHint(kind: FieldKind): string {
+  return SCORING_RULES[kind].hint;
 }
 
 /** Labels keyed by kind, for table and select rendering. */

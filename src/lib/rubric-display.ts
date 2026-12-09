@@ -20,11 +20,11 @@ import {
 export { normaliseFieldTarget, SCORING_TYPE_LABELS, SCORING_TYPES };
 
 /**
- * The Session report's collapsed-row scoring rule (#180): the stored kind in
- * words followed by the authored target, e.g. "Count at least · target 3".
- * The report prints the rule the assessor followed, so it spells the kind out
- * and keeps the target beside it; a Yes/No field has no target. This is the
- * report's wording, distinct from the workbench's compact "Count ≥ 3".
+ * The Session report's collapsed-row scoring rule (#180, relabelled by #205): the
+ * stored kind in words followed by the authored target, e.g. "Full at target ·
+ * target 3". The report prints the rule the assessor followed, so it spells the
+ * kind out and keeps the target beside it; a Yes/No field has no target. This is
+ * the report's wording, distinct from the workbench's compact "Count ≥ 3".
  */
 export function fieldScoringRule(kind: FieldKind, target: number): string {
   if (kind === "boolean") return scoringRuleLabel(kind);

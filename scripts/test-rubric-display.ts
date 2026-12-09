@@ -22,6 +22,7 @@ import {
   relatedCourses,
   sourceRefText,
 } from "../src/lib/rubric-display";
+import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
 import {
@@ -63,15 +64,33 @@ function equal(actual: unknown, expected: unknown, message: string): void {
 
 // ---------------------------------------------------------------------------
 console.log("Scoring type wording");
+// The three current rules read as one set, each label naming what its Target
+// Value means (#205); Count at most keeps its historical wording for replay.
 equal(SCORING_TYPE_LABELS.boolean, "Yes / No", "boolean reads Yes / No");
-equal(SCORING_TYPE_LABELS.count_at_least, "Count at least", "count_at_least reads Count at least");
-equal(SCORING_TYPE_LABELS.count_at_most, "Count at most", "count_at_most reads Count at most");
+equal(SCORING_TYPE_LABELS.count_at_least, "Full at target", "count_at_least reads Full at target");
+equal(SCORING_TYPE_LABELS.count_at_most, "Count at most", "the retired count_at_most keeps its historical wording");
 equal(SCORING_TYPE_LABELS.zero_at_target, "Zero at target", "zero_at_target reads Zero at target");
 equal(
   SCORING_TYPES.map((entry) => entry.value),
   ["boolean", "count_at_least", "count_at_most", "zero_at_target"],
   "the select offers Yes / No first, then the counted rules",
 );
+equal(
+  SCORING_TYPES.map((entry) => entry.label),
+  ["Yes / No", "Full at target", "Count at most", "Zero at target"],
+  "the select offers the relabelled rules, historical wording included",
+);
+
+// Each rule carries the one-line hint the editor shows for it (#205).
+equal(scoringRuleHint("boolean"), "A Yes / No field needs no Target Value", "Yes / No says it needs no target");
+equal(scoringRuleHint("count_at_least"), "The score rises to full at the Target Value", "Full at target states the rise");
+equal(
+  scoringRuleHint("count_at_most"),
+  "Full marks up to the Target Value; the score falls above it",
+  "Count at most states the historical tolerance direction",
+);
+equal(scoringRuleHint("zero_at_target"), "The score falls to zero at the Target Value", "Zero at target states the fall");
+
 equal(normaliseFieldTarget("boolean", 7), 1, "a Yes/No target is normalised to 1");
 equal(normaliseFieldTarget("count_at_least", 7), 7, "a count target is preserved");
 equal(normaliseFieldTarget("count_at_most", 0), 0, "a zero count target is preserved");
@@ -92,9 +111,38 @@ const editorHtml = renderedHtml(
   createElement(RubricFieldEditor, { field: editorField, onChange: () => undefined }),
 );
 assert(editorHtml.includes('min="1"'), "the Zero at target input forbids a Target Value below 1");
+for (const label of ["Yes / No", "Full at target", "Count at most", "Zero at target"]) {
+  assert(editorHtml.includes(`>${label}<`), `the Scoring rule select offers ${label}`);
+}
+// The Scoring rule's hint follows the selected rule (#205): the editor shows the
+// selected rule's own line, not one static paragraph naming every rule.
 assert(
-  editorHtml.includes(">Zero at target<"),
-  "the Scoring rule select offers Zero at target",
+  editorHtml.includes("The score falls to zero at the Target Value"),
+  "the Zero at target editor shows the score falling to zero at the target",
+);
+assert(
+  !editorHtml.includes("The score rises to full at the Target Value"),
+  "the Zero at target editor does not show another rule's hint",
+);
+const fullAtTargetHtml = renderedHtml(
+  createElement(RubricFieldEditor, {
+    field: { ...editorField, kind: "count_at_least" as const, target: 3 },
+    onChange: () => undefined,
+  }),
+);
+assert(
+  fullAtTargetHtml.includes("The score rises to full at the Target Value"),
+  "the Full at target editor shows the score rising to full at the target",
+);
+const yesNoHtml = renderedHtml(
+  createElement(RubricFieldEditor, {
+    field: { ...editorField, kind: "boolean" as const, target: 1 },
+    onChange: () => undefined,
+  }),
+);
+assert(
+  yesNoHtml.includes("A Yes / No field needs no Target Value"),
+  "the Yes / No editor says the field needs no Target Value",
 );
 const invalidEditorHtml = renderedHtml(
   createElement(RubricFieldEditor, { field: { ...editorField, target: 0 }, onChange: () => undefined }),
@@ -193,9 +241,9 @@ equal(
 // ---------------------------------------------------------------------------
 console.log("The report's scoring-rule words (#180)");
 equal(fieldScoringRule("boolean", 1), "Yes / No", "a Yes/No field reads without a target");
-equal(fieldScoringRule("count_at_least", 3), "Count at least · target 3", "Count at least reads with its authored target");
+equal(fieldScoringRule("count_at_least", 3), "Full at target · target 3", "Full at target reads with its authored target");
 equal(fieldScoringRule("count_at_most", 0), "Count at most · target 0", "Count at most keeps a zero target");
-equal(fieldScoringRule("count_at_least", 1), "Count at least · target 1", "a one-item target reads in words");
+equal(fieldScoringRule("count_at_least", 1), "Full at target · target 1", "a one-item target reads in words");
 
 // ---------------------------------------------------------------------------
 console.log("The Related course placeholder mapping (#180)");
@@ -325,7 +373,7 @@ const collapsed = renderedText(
 );
 assert(collapsed.includes("Counts every material risk in the brief"), "the row keeps the field title");
 assert(collapsed.includes("Two of the three material risks were counted"), "the row keeps the judge's one-line overview");
-assert(collapsed.includes("Count at least · target 3"), "the scoring rule sits in the row");
+assert(collapsed.includes("Full at target · target 3"), "the scoring rule sits in the row, relabelled");
 assert(collapsed.includes("66.7%"), "the field percentage is shown");
 for (const removed of ["Full marks", "Partial", "Missed", "Not elicited", "Not scored", "weight", "2 of 3 required"]) {
   assert(!collapsed.includes(removed), `the row renders no retried state, measurement or weight line: "${removed}"`);
@@ -387,7 +435,7 @@ assert(
   instructionsAt >= 0 && criteriaAt > instructionsAt && evidenceAt > criteriaAt && feedbackAt > evidenceAt,
   "the expanded order is Instructions → Scoring Criteria → counted evidence → Feedback",
 );
-assert(liveText.includes("Count at least · target 3"), "the collapsed summary still carries the scoring rule");
+assert(liveText.includes("Full at target · target 3"), "the collapsed summary still carries the scoring rule");
 assert(liveText.includes("The brief names three material risks; the reply names two of them."), "the answer-specific criteria renders");
 assert(liveText.includes("# Item Description"), "the counted evidence is a # / Item / Description table");
 assert(liveText.includes("R-1 — supplier concentration"), "each counted item names its row");
@@ -652,7 +700,7 @@ assert(
   replayInstructionsAt >= 0 && replayCriteriaAt > replayInstructionsAt && replayEvidenceAt > replayCriteriaAt,
   "the replay variant keeps the approved Instructions → Scoring Criteria → evidence order",
 );
-assert(replayText.includes("Count at least · target 3"), "the collapsed row keeps the scoring rule");
+assert(replayText.includes("Full at target · target 3"), "the collapsed row keeps the scoring rule");
 assert(replayText.includes("Two of the three material risks were counted"), "the stored overview renders");
 assert(replayText.includes("Breakdown of Deliverable score"), "the breakdown keeps the report's title");
 assert(replayText.includes(REPORT_BREAKDOWN_SUBTITLE), "the breakdown keeps the report's shared subtitle");

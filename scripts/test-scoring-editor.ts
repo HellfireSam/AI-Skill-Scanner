@@ -46,6 +46,7 @@ import {
 } from "../src/lib/question-config";
 import { CONFIG_COPY } from "../src/components/config/config-copy";
 import { SCORING_COPY } from "../src/components/config/scoring/scoring-copy";
+import { FIELD_KINDS, scoringRuleHint } from "../src/lib/scoring-rules";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
 import {
   GOAL_EXCEEDS_SESSION_LIMIT,
@@ -856,10 +857,32 @@ equal(SCORING_COPY.editor.title, "Edit field", "the editor card is headed Edit f
 equal(SCORING_COPY.editor.titleLabel, "Title", "the field title input is labelled Title");
 equal(SCORING_COPY.editor.criteriaLabel, "Assessment criteria", "the instruction input is labelled Assessment criteria");
 equal(SCORING_COPY.editor.ruleLabel, "Scoring rule", "the scoring shape select is labelled Scoring rule");
+// The Scoring rule's hint is the selected rule's own (#205): the editor takes it
+// from the canonical rule definition, not from one static string naming every rule.
 equal(
-  SCORING_COPY.editor.ruleHint,
-  "Yes/No for a behaviour that is present or absent; Count at least / Count at most / Zero at target for a targeted number of items",
-  "the Scoring rule carries its one-line hint",
+  SCORING_COPY.editor.ruleHint("boolean"),
+  "A Yes / No field needs no Target Value",
+  "the Yes / No hint says the field needs no Target Value",
+);
+equal(
+  SCORING_COPY.editor.ruleHint("count_at_least"),
+  "The score rises to full at the Target Value",
+  "the Full at target hint states the score rises to full at the target",
+);
+equal(
+  SCORING_COPY.editor.ruleHint("zero_at_target"),
+  "The score falls to zero at the Target Value",
+  "the Zero at target hint states the score falls to zero at the target",
+);
+assert(
+  FIELD_KINDS.every((kind) => SCORING_COPY.editor.ruleHint(kind) === scoringRuleHint(kind)),
+  "every rule's hint is the canonical rule's own wording, not a second copy",
+);
+assert(
+  !Object.values(SCORING_COPY.editor).some(
+    (value) => typeof value === "string" && value.startsWith("Yes/No for a behaviour"),
+  ),
+  "the retired static Scoring rule paragraph is gone",
 );
 equal(SCORING_COPY.editor.targetLabel, "Target Value", "the count target input is labelled Target Value");
 equal(

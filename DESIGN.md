@@ -360,9 +360,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   Title · Scoring rule · Weight · Actions; a row carries the field Title, the Assessment criteria as its
   second line, the Scoring rule in plain words, the weight and a pencil + cross icon action. The
   **rubric editor card** opens under the row as a bordered white card with a 2px top rule and the
-  fields Title, Assessment criteria, Scoring rule (Yes / No, Count at least, Count at most), Target
-  Value (count rules only; hidden for Yes / No) and Weight. There is no Dimension control (the group
-  defines it) and no source-reference authoring; stored plain-word provenance is displayed only. The
+  fields Title, Assessment criteria, Scoring rule (Yes / No, Full at target, Zero at target; a
+  retired Count at most field keeps its historical wording), Target Value (count rules only; hidden
+  for Yes / No) and Weight. The Scoring rule's info chip reveals the selected rule's one-line hint —
+  what its Target Value means (#205). There is no Dimension control (the group defines it) and no
+  source-reference authoring; stored plain-word provenance is displayed only. The
   **Browse defaults** dialog is one global library of the framework-derived fields, read as
   **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
   fields and self-designed composites are not offered there.
@@ -684,7 +686,8 @@ Expected output, Criteria, stored evidence) and reference pages keep their own p
 config and chat copy say **examinee** for the person in the interaction and **assessor** for the LLM that
 judges a replay (the Validation rail reads Assessor model, the replay log Assessed by); a few older report
 lines still use judge/employee and the code contracts keep the `judge` name. A Rubric Field's rule reads
-**Scoring rule** — Yes / No | Count at least | Count at most — never "Scoring type". Avoid "employee tab", "candidate", raw database tokens, and any word that
+**Scoring rule** — Yes / No | Full at target | Zero at target — never "Scoring type"; a retired Count
+at most field keeps its historical wording (#205). Avoid "employee tab", "candidate", raw database tokens, and any word that
 reads as a marketing claim. Empty states say what happened and what to do next. A warning names the
 problem and the recovery; education prose is page copy, not a warning.
 

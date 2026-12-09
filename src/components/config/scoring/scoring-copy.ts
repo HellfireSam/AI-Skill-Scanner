@@ -5,7 +5,14 @@
  * library and Token Efficiency group share, so the approved comp's exact wording
  * lives in one place and the suites can assert it. Interface copy has no terminal
  * full stop; authored/assessment content keeps its own punctuation.
+ *
+ * The Scoring rule's labels and hints are the exception: they are per-rule words,
+ * so each canonical rule owns them (`src/lib/scoring-rules.ts`, #202/#205) and
+ * `editor.ruleHint` only carries the selected rule's hint to the surface. The
+ * single static hint this module used to own is gone (#205).
  */
+
+import { scoringRuleHint, type FieldKind } from "@/lib/scoring-rules";
 
 export const SCORING_COPY = {
   dimensions: {
@@ -31,8 +38,8 @@ export const SCORING_COPY = {
     titleLabel: "Title",
     criteriaLabel: "Assessment criteria",
     ruleLabel: "Scoring rule",
-    ruleHint:
-      "Yes/No for a behaviour that is present or absent; Count at least / Count at most / Zero at target for a targeted number of items",
+    /** The selected rule's one-line hint (#205); the words live on the rule. */
+    ruleHint: (kind: FieldKind) => scoringRuleHint(kind),
     targetLabel: "Target Value",
     weightLabel: "Weight",
     weightHint: "The dimension score is split between its fields in proportion to their weights",
