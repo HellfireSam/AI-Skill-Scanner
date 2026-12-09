@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Rough wireframe — full-width rubric rules (direction B)</title>
+<style>
+  :root{
+    --ink:#000;--text:#2d2d2d;--muted:#4c5056;--faint:#6b7280;
+    --line:#dfe3e6;--line-strong:#cbd1d6;--grey-50:#f5f7f8;
+    --orange:#fd5108;--orange-deep:#c52b09;--orange-tint:#ffe8d4;--orange-wash:#fff5ed;
+    --serif:Georgia,"Times New Roman",serif;--sans:Arial,Helvetica,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;padding:28px 32px 40px;background:#fff;color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;}
+  .note{font-size:12px;color:var(--faint);margin:0 0 18px;}
+  .note strong{color:var(--orange-deep);}
+  .frame{border:1px solid var(--line-strong);background:#fff;}
+  .plate-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 22px;border-bottom:2px solid var(--ink);}
+  h1{font-family:var(--serif);font-size:20px;line-height:1.2;margin:0;color:var(--ink);font-weight:400;}
+  .sub{font-size:12.5px;color:var(--muted);margin:4px 0 0;}
+  .head-actions{display:flex;gap:8px;}
+  .btn{border:1px solid var(--line-strong);background:#fff;padding:7px 12px;font:600 12px var(--sans);color:var(--ink);white-space:nowrap;}
+  .btn.icon{width:34px;padding:0;display:grid;place-items:center;font-size:15px;}
+  .tabs{display:flex;gap:4px;padding:0 22px;border-bottom:1px solid var(--line);background:#fff;}
+  .tab{padding:11px 14px;font-size:12.5px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;}
+  .tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--orange);}
+  .tab .n{color:var(--faint);font-weight:400;}
+  .body{padding:20px 22px 26px;}
+
+  /* the proposed full-width rule block */
+  .rule{border:1px solid var(--line);border-bottom:0;background:#fff;}
+  .rule:last-of-type{border-bottom:1px solid var(--line);}
+  .rule-head{display:flex;align-items:flex-start;gap:16px;padding:14px 16px 0;}
+  .rule-title{margin:0;flex:1;min-width:0;font:700 14.5px/1.35 var(--sans);color:var(--ink);}
+  .rule-meta{flex:none;display:flex;align-items:center;gap:14px;padding-top:2px;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .rule-meta b{color:var(--ink);font-weight:700;}
+  .rule-meta .t{color:var(--faint);font-weight:400;}
+  .acts{flex:none;display:flex;gap:3px;margin-top:-2px;}
+  .act{width:30px;height:30px;border:1px solid var(--line-strong);background:#fff;display:grid;place-items:center;font-size:13px;color:var(--ink);}
+  .act.x{border:0;color:var(--faint);}
+  .criteria{margin:5px 0 14px;padding:0 16px;color:var(--muted);font-size:13px;line-height:1.6;}
+
+  /* expanded editor */
+  .editor-wrap{background:var(--grey-50);border-top:1px solid var(--line);padding:0 16px 16px;}
+  .editor{border:1px solid var(--line);border-top:2px solid var(--ink);background:#fff;padding:16px 18px;}
+  .editor h4{margin:0 0 12px;font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink);}
+  .flabel{font-size:11px;color:var(--muted);margin:0 0 4px;font-weight:700;}
+  .field{border:1px solid var(--line-strong);background:#fff;height:34px;margin:0;}
+  .field.area{height:82px;}
+  .grid3{display:grid;grid-template-columns:1.3fr .8fr 1.1fr;gap:16px;margin-top:14px;}
+
+  .callout{border-left:2px solid var(--orange);background:var(--orange-wash);padding:7px 10px;font-size:11.5px;color:var(--orange-deep);margin:10px 0 0;}
+  .callout b{color:var(--ink);}
+  .spacer{height:18px;}
+  .stack-note{font-size:11.5px;color:var(--muted);border:1px dashed var(--line-strong);padding:10px 12px;margin-top:16px;background:#fafbfb;}
+</style>
+</head>
+<body>
+
+<p class="note"><strong>ROUGH WIREFRAME — DIRECTION B</strong> &nbsp;·&nbsp; structure only, not visual design &nbsp;·&nbsp; Scoring tab › Rubric fields &nbsp;·&nbsp; annotations in orange</p>
+
+<div class="frame">
+  <div class="plate-head">
+    <div>
+      <h1>Rubric fields</h1>
+      <p class="sub">Each field is a rule the AI assessor applies to the conversation or the final output</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn">Browse defaults (15)</button>
+      <button class="btn icon">+</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on">Deliverable <span class="n">(5)</span></div>
+    <div class="tab">Conversation <span class="n">(8)</span></div>
+    <div class="tab">Token Efficiency</div>
+  </div>
+
+  <div class="body">
+
+    <div class="rule">
+      <div class="rule-head">
+        <h3 class="rule-title">Brings a structured, complete deliverable</h3>
+        <div class="rule-meta"><span>Scoring rule&nbsp; <b>Yes / No</b></span><span>Weight&nbsp; <b>2</b></span></div>
+        <div class="acts"><button class="act">✎</button><button class="act x">✕</button></div>
+      </div>
+      <p class="criteria">The Submission is a complete, well-structured document a colleague could act on: it states the recommendation up front, groups the reasons underneath it, and separates assumptions from verified figures. It is not a chat reply.</p>
+    </div>
+
+    <div class="rule">
+      <div class="rule-head">
+        <h3 class="rule-title">Cites the source documents it relies on</h3>
+        <div class="rule-meta"><span>Scoring rule&nbsp; <b>Zero at target</b> <span class="t">· Target 4</span></span><span>Weight&nbsp; <b>1</b></span></div>
+        <div class="acts"><button class="act">✎</button><button class="act x">✕</button></div>
+      </div>
+      <p class="criteria">Each figure, date or quote in the deliverable is traceable to a document in the pack. Unverifiable claims are flagged as assumptions rather than presented as fact.</p>
+    </div>
+
+    <div class="rule">
+      <div class="rule-head">
+        <h3 class="rule-title">Flags risks the examinee surfaced</h3>
+        <div class="rule-meta"><span>Scoring rule&nbsp; <b>Full at target</b> <span class="t">· Target 3</span></span><span>Weight&nbsp; <b>1</b></span></div>
+        <div class="acts"><button class="act">✎</button><button class="act x">✕</button></div>
+      </div>
+      <p class="criteria">Count the distinct material risks the examinee explicitly raises before the agent produces the deliverable, and that the Submission then accounts for.</p>
+    </div>
+
+    <div class="callout"><b>Direction:</b> the four table columns (Title 64% · Scoring rule 16% · Weight 9% · Actions 11%) are discarded. Each rule is a full-width block: its title line carries the rule's metadata (Scoring rule, Target Value, Weight) and the pencil/remove actions at the top-right corner; the Assessment criteria renders multi-line across the whole panel width underneath.</div>
+
+    <div class="spacer"></div>
+
+    <!-- expanded state -->
+    <div class="rule" style="border-bottom:1px solid var(--line);">
+      <div class="rule-head">
+        <h3 class="rule-title">Brings a structured, complete deliverable</h3>
+        <div class="rule-meta"><span>Scoring rule&nbsp; <b>Yes / No</b></span><span>Weight&nbsp; <b>2</b></span></div>
+        <div class="acts"><button class="act" style="border-color:var(--ink)">✎</button><button class="act x">✕</button></div>
+      </div>
+      <p class="criteria">The Submission is a complete, well-structured document a colleague could act on: it states the recommendation up front, groups the reasons underneath it, and separates assumptions from verified figures. It is not a chat reply.</p>
+      <div class="editor-wrap">
+        <div class="editor">
+          <h4>Edit field</h4>
+          <p class="flabel">Title</p>
+          <p class="field"></p>
+          <p class="flabel" style="margin-top:12px;">Assessment criteria</p>
+          <p class="field area"></p>
+          <div class="grid3">
+            <div><p class="flabel">Scoring rule</p><p class="field"></p></div>
+            <div><p class="flabel">Target Value</p><p class="field"></p></div>
+            <div><p class="flabel">Weight</p><p class="field"></p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Expanded rule:</b> the editor drops in beneath the rule at full width; Title and Assessment criteria get the whole panel, while Scoring rule / Target Value / Weight keep their three-up row (they stay in the editor, not the collapsed rule).</div>
+
+    <div class="stack-note"><b>Narrow / stacked view:</b> the title line wraps — title first, then the meta line, with the pencil/remove actions staying pinned top-right; Assessment criteria stays full width. No column headers remain to reflow, so nothing collapses into a label/value stack.</div>
+
+  </div>
+</div>
+
+</body>
+</html>
