@@ -3,6 +3,20 @@
  * Run with: npm run test:scoring
  */
 
+import fs from "node:fs";
+import path from "node:path";
+import {
+  AUTHORABLE_FIELD_KINDS,
+  FIELD_KINDS,
+  fieldFullMarksText,
+  fieldMeasurementText,
+  fieldTargetError,
+  isAuthorableFieldKind,
+  isFieldKind,
+  SCORING_RULES,
+  SCORING_TYPE_LABELS,
+  SCORING_TYPES,
+} from "../src/lib/scoring-rules";
 import {
   aggregateFields,
   applicableDimensions,
@@ -635,6 +649,79 @@ assert(mcCorrectnessScore(multi, [1, 2]).score === 100, "multi-select all correc
 assert(close(mcCorrectnessScore(multi, [1]).score, 50), "multi-select partial scores partial credit");
 assert(mcCorrectnessScore(multi, [1, 3]).score === 0, "multi-select negative marking cancels a correct pick");
 assert(mcCorrectnessScore(multi, [1, 2, 3, 4]).score === 0, "selecting everything is penalised to zero");
+
+console.log("canonical scoring rules (#202)");
+// One canonical definition owns the kinds, their labels and their validity: every
+// consumer derives from it, and a consumer that goes back to hand-maintaining a
+// list is caught here.
+assert(FIELD_KINDS.length === Object.keys(SCORING_RULES).length, "every canonical rule is enumerated once");
+assert(FIELD_KINDS.every((kind) => SCORING_RULES[kind].kind === kind), "each rule declares its own kind");
+assert(FIELD_KINDS.every((kind) => isFieldKind(kind)), "each canonical kind validates");
+assert(!isFieldKind("not_a_rule"), "an unknown kind is refused");
+assert(
+  AUTHORABLE_FIELD_KINDS.every((kind) => isAuthorableFieldKind(kind)),
+  "every authorable kind validates for authoring",
+);
+assert(
+  SCORING_TYPES.every(
+    (option, index) =>
+      option.value === AUTHORABLE_FIELD_KINDS[index] && option.label === SCORING_RULES[option.value].label,
+  ),
+  "the Scoring tab's options derive from the canonical rules",
+);
+assert(
+  FIELD_KINDS.every((kind) => SCORING_TYPE_LABELS[kind] === SCORING_RULES[kind].label),
+  "the label map derives from the canonical rules",
+);
+assert(fieldTargetError("boolean", 999) === null, "a Yes/No field has no authored target to validate");
+assert(fieldTargetError("count_at_least", -1) !== null, "a negative Target Value is refused");
+assert(fieldTargetError("count_at_least", 0) === null, "a counted rule may currently author zero tolerance");
+assert(
+  fieldFullMarksText("boolean", 1) === "Full marks: the behaviour is present." &&
+    fieldFullMarksText("count_at_least", 3) === "Full marks: 3 or more." &&
+    fieldFullMarksText("count_at_most", 0) === "Full marks: none found.",
+  "the report's full-marks sentence derives from the rule",
+);
+assert(
+  fieldMeasurementText("boolean", 1, true) === "Present" &&
+    fieldMeasurementText("count_at_least", 3, 2) === "2 of 3 required" &&
+    fieldMeasurementText("count_at_most", 0, 1) === "1 found (limit 0)",
+  "the report's measurement sentence derives from the rule",
+);
+
+// A consumer that hand-maintains its own kind list, labels or validity list
+// fails this scan: the files below must derive from the canonical module.
+const derivedConsumers = [
+  "src/lib/types.ts",
+  "src/lib/question-input.ts",
+  "src/lib/question-config.ts",
+  "src/lib/developer-material.ts",
+  "src/lib/rubric-display.ts",
+  "src/lib/score-explanation.ts",
+];
+for (const relative of derivedConsumers) {
+  const source = fs.readFileSync(path.join(process.cwd(), relative), "utf8");
+  assert(
+    source.includes('from "./scoring-rules"'),
+    `${relative} derives its scoring rules from the canonical module`,
+  );
+  assert(
+    !/"count_at_least"|"count_at_most"/.test(source),
+    `${relative} does not hand-maintain a kind list`,
+  );
+}
+
+// The database check is the one intentional duplicate: SQL cannot be derived from
+// TypeScript, so adding a rule needs a migration. This fails when they drift.
+const schemaSource = fs.readFileSync(path.join(process.cwd(), "src/lib/db/schema.ts"), "utf8");
+const kindCheck = schemaSource.match(/rubric_fields_kind_check"\s*,\s*sql`([^`]+)`/);
+assert(kindCheck !== null, "the database kind constraint is declared");
+for (const kind of FIELD_KINDS) {
+  assert(
+    (kindCheck?.[1] ?? "").includes(kind),
+    `the database kind constraint carries the canonical "${kind}" value (a migration is needed when this fails)`,
+  );
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

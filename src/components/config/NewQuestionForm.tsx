@@ -17,6 +17,7 @@ import {
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
+import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
@@ -260,8 +261,8 @@ export function NewQuestionForm({
                       {
                         label: "New output metric",
                         description: "",
-                        kind: "count_at_least",
-                        target: 0,
+                        kind: DEFAULT_FIELD_KIND_BY_DIMENSION.output,
+                        target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION.output),
                         weight: 1,
                         dimension: "output",
                       },
@@ -279,8 +280,8 @@ export function NewQuestionForm({
                       {
                         label: "New prompt element",
                         description: "",
-                        kind: "boolean",
-                        target: 1,
+                        kind: DEFAULT_FIELD_KIND_BY_DIMENSION.prompt,
+                        target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION.prompt),
                         weight: 1,
                         dimension: "prompt",
                       },

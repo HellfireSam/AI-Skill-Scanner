@@ -117,7 +117,7 @@ A named, quantifiable attribute declared on an Open-Ended Prompt or Conversation
 _Avoid_: metric, criterion, KPI
 
 **Scoring rule**:
-The shape of the value a Rubric Field's assessor returns: **Yes / No**, **Count at least** or **Count at most**. It determines the score curve and whether a **Target Value** applies; a Yes / No field has no target. (The legacy code name `kind` refers to this value; the earlier interface name "Scoring type" is retired, #182.)
+The shape of the value a Rubric Field's assessor returns: **Yes / No**, **Count at least** or **Count at most**. It determines the score curve and whether a **Target Value** applies; a Yes / No field has no target. (The legacy code name `kind` refers to this value; the earlier interface name "Scoring type" is retired, #182.) The rules, their labels and their validity are defined **once** in the canonical scoring-rule definition (`src/lib/scoring-rules.ts`, #202); every parser, validator, select option and report label derives from it. The database's `rubric_fields_kind_check` is the one intentional duplicate: SQL cannot be derived from TypeScript, so adding a rule also needs a migration (`test:scoring` fails when the two drift).
 _Avoid_: kind, field type, scoring type
 
 ### Sessions and reports

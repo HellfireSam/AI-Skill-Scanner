@@ -26,6 +26,7 @@ import {
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { mergeLibraryFields } from "@/lib/scoring-editor";
 import { normaliseFieldTarget, normaliseSourceRef, sourceRefText } from "@/lib/rubric-display";
+import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
 import { triggerValidation } from "@/lib/validation-trigger";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 import {
@@ -404,8 +405,8 @@ export function useConfigurationDraft({
       {
         label: dimension === "prompt" ? "New prompt element" : "New output metric",
         description: "",
-        kind: dimension === "prompt" ? "boolean" : "count_at_least",
-        target: dimension === "prompt" ? 1 : 0,
+        kind: DEFAULT_FIELD_KIND_BY_DIMENSION[dimension],
+        target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION[dimension]),
         weight: 1,
         dimension,
         sourceRef: "",

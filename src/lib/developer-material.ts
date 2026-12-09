@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
+import { FIELD_KINDS, fieldTargetError, isFieldKind } from "./scoring-rules";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
 import { sha256, sha256Bytes } from "./hash";
 import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
@@ -556,7 +557,6 @@ export interface ConversationRubricCatalogueField extends RubricField {
   template: boolean;
 }
 
-const RUBRIC_KINDS = new Set(["count_at_least", "count_at_most", "boolean"]);
 const RUBRIC_DIMENSIONS = new Set(["output", "prompt"]);
 
 function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
@@ -600,8 +600,9 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     if (!/^[a-z0-9_]+$/.test(key)) throw new Error(`rubric.fields[${index}].key must be lowercase snake_case.`);
     if (keys.has(key)) throw new Error(`rubric.fields[${index}].key "${key}" is duplicated.`);
     keys.add(key);
-    if (typeof row.kind !== "string" || !RUBRIC_KINDS.has(row.kind)) {
-      throw new Error(`rubric.fields[${index}].kind must be boolean, count_at_least or count_at_most.`);
+    // The canonical scoring-rule definition owns which kinds exist (#202).
+    if (!isFieldKind(row.kind)) {
+      throw new Error(`rubric.fields[${index}].kind must be one of ${FIELD_KINDS.join(", ")}.`);
     }
     if (typeof row.dimension !== "string" || !RUBRIC_DIMENSIONS.has(row.dimension)) {
       throw new Error(`rubric.fields[${index}].dimension must be output or prompt.`);
@@ -624,8 +625,12 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
       // silently fall back to this shape.
       template = row.elicitation !== "conditional";
     }
-    if (typeof row.target !== "number" || !Number.isFinite(row.target) || row.target < 0) {
-      throw new Error(`rubric.fields[${index}].target must be a non-negative number.`);
+    if (typeof row.target !== "number") {
+      throw new Error(`rubric.fields[${index}].target must be a number.`);
+    }
+    const targetError = fieldTargetError(row.kind, row.target);
+    if (targetError !== null) {
+      throw new Error(`rubric.fields[${index}].target ${targetError.replace(/^The Target Value /, "")}.`);
     }
     if (typeof row.weight !== "number" || !Number.isFinite(row.weight) || row.weight <= 0) {
       throw new Error(`rubric.fields[${index}].weight must be a positive number.`);

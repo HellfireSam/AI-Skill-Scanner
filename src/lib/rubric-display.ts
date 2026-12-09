@@ -8,28 +8,16 @@
  */
 
 import type { FieldKind } from "./types";
+import {
+  normaliseFieldTarget,
+  SCORING_TYPE_LABELS,
+  SCORING_TYPES,
+  scoringRuleLabel,
+} from "./scoring-rules";
 
-/** Reader-facing names for the stored `kind` values (#121). */
-export const SCORING_TYPE_LABELS: Record<FieldKind, string> = {
-  boolean: "Yes / No",
-  count_at_least: "Count at least",
-  count_at_most: "Count at most",
-};
-
-/** The Scoring type select, in the order the table offers it. */
-export const SCORING_TYPES: readonly { value: FieldKind; label: string }[] = [
-  { value: "boolean", label: SCORING_TYPE_LABELS.boolean },
-  { value: "count_at_least", label: SCORING_TYPE_LABELS.count_at_least },
-  { value: "count_at_most", label: SCORING_TYPE_LABELS.count_at_most },
-];
-
-/**
- * A Yes/No field has no meaningful numeric target: it is always stored as 1 so
- * the judge and every consumer keep the same shape. Count fields keep theirs.
- */
-export function normaliseFieldTarget(kind: FieldKind, target: number): number {
-  return kind === "boolean" ? 1 : target;
-}
+// Re-exported for the workbench surfaces that already import them from here; the
+// canonical definition and the option list live in `scoring-rules.ts` (#202).
+export { normaliseFieldTarget, SCORING_TYPE_LABELS, SCORING_TYPES };
 
 /**
  * The Session report's collapsed-row scoring rule (#180): the stored kind in
@@ -39,8 +27,8 @@ export function normaliseFieldTarget(kind: FieldKind, target: number): number {
  * report's wording, distinct from the workbench's compact "Count ≥ 3".
  */
 export function fieldScoringRule(kind: FieldKind, target: number): string {
-  if (kind === "boolean") return SCORING_TYPE_LABELS.boolean;
-  return `${SCORING_TYPE_LABELS[kind]} · target ${normaliseFieldTarget(kind, target)}`;
+  if (kind === "boolean") return scoringRuleLabel(kind);
+  return `${scoringRuleLabel(kind)} · target ${normaliseFieldTarget(kind, target)}`;
 }
 
 // ---------------------------------------------------------------------------

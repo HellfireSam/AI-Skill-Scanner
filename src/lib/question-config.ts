@@ -8,6 +8,7 @@ import {
   type QuestionType,
   type RubricField,
 } from "./types";
+import { DEFAULT_FIELD_KIND, isFieldKind } from "./scoring-rules";
 import { resolveTokenGoals } from "./session-limits";
 
 // ---------------------------------------------------------------------------
@@ -251,8 +252,7 @@ export function defaultWeights(type: QuestionType): DimensionWeights {
 }
 
 export function fieldKindFromInput(value: string): FieldKind {
-  if (value === "count_at_least" || value === "count_at_most" || value === "boolean") return value;
-  return "count_at_least";
+  return isFieldKind(value) ? value : DEFAULT_FIELD_KIND;
 }
 
 export function normalizeFieldKey(label: string, existing: string[]): string {

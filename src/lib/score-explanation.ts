@@ -15,6 +15,7 @@
 
 import { formatScore } from "./format";
 import { currentDimensions, displayWeightedTotal, round } from "./scoring";
+import { fieldFullMarksText, fieldMeasurementText } from "./scoring-rules";
 import {
   type Dimension,
   type DimensionScore,
@@ -114,23 +115,11 @@ function tokenEfficiencySentence(tokenGoal: number | null | undefined): string {
 }
 
 function fieldFullMarks(kind: FieldKind, target: number): string {
-  if (kind === "boolean") return "Full marks: the behaviour is present.";
-  if (kind === "count_at_least") {
-    // A zero target is scored against an effective target of 1 (scoring.ts), so
-    // "any count" would be a lie: zero scores 0 and one scores full marks.
-    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one.";
-  }
-  return target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found.";
+  return fieldFullMarksText(kind, target);
 }
 
 function fieldMeasurement(field: FieldResult): string {
-  const target = field.target;
-  if (field.kind === "boolean") return field.value === true ? "Present" : "Absent";
-  const value = typeof field.value === "number" ? field.value : 0;
-  if (field.kind === "count_at_least") {
-    return target > 0 ? `${value} of ${target} required` : `${value} counted`;
-  }
-  return target > 0 ? `${value} found, limit ${target}` : `${value} found (limit 0)`;
+  return fieldMeasurementText(field.kind, field.target, field.value);
 }
 
 /** Explains one stored field result in the examinee's own terms. */

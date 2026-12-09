@@ -1,3 +1,4 @@
+import { isFieldKind } from "./scoring-rules";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
@@ -312,7 +313,9 @@ export function conversationInstrumentError(
     if (field.key.trim() === "") return "A Conversation instrument field has no key — add a key before saving.";
     if (keys.has(field.key)) return `Two Conversation instrument fields share the key "${field.key}".`;
     keys.add(field.key);
-    if (field.kind !== "boolean" && field.kind !== "count_at_least" && field.kind !== "count_at_most") {
+    // The canonical rule definition owns which kinds exist (#202); Ready
+    // re-checks it because a rollback or direct write can bypass the save parser.
+    if (!isFieldKind(field.kind)) {
       return `Conversation instrument field "${field.key}" has an unsupported kind.`;
     }
     if (field.dimension !== "output" && field.dimension !== "prompt") {

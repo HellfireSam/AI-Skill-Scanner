@@ -13,6 +13,7 @@ import {
   type RubricField,
 } from "./types";
 import { validateWeights } from "./scoring";
+import { fieldTargetError, isFieldKind } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
 
@@ -66,10 +67,6 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
-function isFieldKind(value: unknown): value is FieldKind {
-  return value === "count_at_least" || value === "count_at_most" || value === "boolean";
-}
-
 function isFieldDimension(value: unknown): value is FieldDimension {
   return value === "output" || value === "prompt";
 }
@@ -99,7 +96,9 @@ function parseFields(raw: unknown, type: QuestionType): { ok: true; value: Parse
     if (!isFieldKind(row.kind)) return { ok: false, error: `fields[${index}].kind is invalid.` };
     if (!isFieldDimension(row.dimension)) return { ok: false, error: `fields[${index}].dimension is invalid.` };
     const target = asNumber(row.target) ?? (row.kind === "boolean" ? 1 : 0);
-    if (target < 0) return { ok: false, error: `fields[${index}].target cannot be negative.` };
+    // The canonical rule definition owns the Target Value contract (#202).
+    const targetError = fieldTargetError(row.kind, target);
+    if (targetError !== null) return { ok: false, error: `fields[${index}].target ${targetError.replace(/^The Target Value /, "")}` };
     const weight = asNumber(row.weight) ?? 1;
     if (weight <= 0) return { ok: false, error: `fields[${index}].weight must be greater than zero.` };
     // The retired Applies-to value (#164) is tolerated on an old save payload and

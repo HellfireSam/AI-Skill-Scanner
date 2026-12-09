@@ -1,3 +1,5 @@
+import type { FieldKind } from "./scoring-rules";
+
 export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
 
 /** How a Question resolves its Final Score across an employee's Attempts (ADR-0017). */
@@ -380,14 +382,15 @@ export const DIMENSION_SHORT: Record<Dimension, string> = {
   token_efficiency: "Tokens",
 };
 
-export type FieldKind = "count_at_least" | "count_at_most" | "boolean";
 export type FieldDimension = "output" | "prompt";
 
-export const FIELD_KIND_LABELS: Record<FieldKind, string> = {
-  count_at_least: "Count, higher is better",
-  count_at_most: "Count, lower is better",
-  boolean: "Yes / no",
-};
+/**
+ * The stored field kinds are defined once in `scoring-rules.ts` (the canonical
+ * scoring-rule definition, #202) and re-exported here for the type surface every
+ * module already imports from. New code should prefer importing `FieldKind` from
+ * `./scoring-rules` directly.
+ */
+export type { FieldKind };
 
 /**
  * The retired **Applies to** declaration (#164): `required` / `conditional`.

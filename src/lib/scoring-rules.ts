@@ -1,0 +1,194 @@
+/**
+ * The one canonical definition of the Rubric Field scoring rules (#202).
+ *
+ * Every consumer derives from this module: the API payload parser, the save-time
+ * and Ready validators, the developer-material check, the Scoring tab's option
+ * list, and the Session report's labels, full-marks sentence and measurement.
+ * Adding a rule means adding it here once; a consumer that hand-maintains its own
+ * kind list, label map or validity check is caught by `test:scoring`.
+ *
+ * The database's `rubric_fields_kind_check` is the **one intentional duplicate**
+ * that cannot be derived from this module: it is a SQL check constraint and only
+ * changes with a migration (`npm run db:generate` + `npm run db:migrate`). Keep it
+ * in step with `FIELD_KINDS`; the `test:scoring` consistency check reads the
+ * schema and fails when a canonical rule has no database value.
+ *
+ * This module deliberately imports nothing: it is the root the other modules
+ * depend on, never the reverse.
+ */
+
+/**
+ * The stored `kind` of a Rubric Field. The value is the wire/database token; the
+ * label is the interface wording (`SCORING_RULES[kind].label`).
+ */
+export type FieldKind = "count_at_least" | "count_at_most" | "boolean";
+
+/**
+ * How a rule turns the judged value into a score:
+ * - `present`: a Yes/No behaviour; true is full marks, false is zero.
+ * - `rises`: a count that earns more the higher it goes (full marks at/above the target).
+ * - `falls`: a count of defects that costs more the higher it goes (zero at the target).
+ */
+export type ScoringRuleDirection = "present" | "rises" | "falls";
+
+export interface ScoringRule {
+  kind: FieldKind;
+  /** Reader-facing name in the authoring select, the collapsed row and the report. */
+  label: string;
+  /** How the rule turns the value into a score. */
+  direction: ScoringRuleDirection;
+  /**
+   * Whether the Target Value is authored for this rule. A Yes/No field is always
+   * stored at target 1 and never asks for one; a counted rule always does.
+   */
+  authorsTarget: boolean;
+  /**
+   * Whether a Target Value of zero is meaningful for this rule. A counted rule
+   * reserved for tolerances (zero defects) allows it; a rule whose target is the
+   * point of full marks does not.
+   */
+  allowsZeroTarget: boolean;
+  /** Whether new fields may still be authored with this rule. */
+  authorable: boolean;
+  /** True for a rule retained only to read and replay stored instruments. */
+  retired: boolean;
+}
+
+/**
+ * The canonical rules, in the order the authoring select offers them. The `kind`
+ * keys are the stored tokens; nothing else may enumerate them.
+ */
+export const SCORING_RULES: Record<FieldKind, ScoringRule> = {
+  boolean: {
+    kind: "boolean",
+    label: "Yes / No",
+    direction: "present",
+    authorsTarget: false,
+    allowsZeroTarget: false,
+    authorable: true,
+    retired: false,
+  },
+  count_at_least: {
+    kind: "count_at_least",
+    label: "Count at least",
+    direction: "rises",
+    authorsTarget: true,
+    allowsZeroTarget: true,
+    authorable: true,
+    retired: false,
+  },
+  count_at_most: {
+    kind: "count_at_most",
+    label: "Count at most",
+    direction: "falls",
+    authorsTarget: true,
+    allowsZeroTarget: true,
+    authorable: true,
+    retired: false,
+  },
+};
+
+/** Every stored kind, in the canonical order. */
+export const FIELD_KINDS: readonly FieldKind[] = Object.freeze(
+  Object.keys(SCORING_RULES) as FieldKind[],
+);
+
+/** The rules the Scoring tab offers when authoring a new field. */
+export const AUTHORABLE_FIELD_KINDS: readonly FieldKind[] = Object.freeze(
+  FIELD_KINDS.filter((kind) => SCORING_RULES[kind].authorable),
+);
+
+/** The kind a new field starts from when no dimension is known. */
+export const DEFAULT_FIELD_KIND: FieldKind = "count_at_least";
+
+/** The kind a new field starts from, by dimension: a process field is Yes/No. */
+export const DEFAULT_FIELD_KIND_BY_DIMENSION: { output: FieldKind; prompt: FieldKind } = {
+  output: "count_at_least",
+  prompt: "boolean",
+};
+
+/** The Target Value a new field of this rule starts from. */
+export function defaultFieldTarget(kind: FieldKind): number {
+  if (!SCORING_RULES[kind].authorsTarget) return 1;
+  return SCORING_RULES[kind].allowsZeroTarget ? 0 : 1;
+}
+
+/** The user-facing name of a stored kind. */
+export function scoringRuleLabel(kind: FieldKind): string {
+  return SCORING_RULES[kind].label;
+}
+
+/** Labels keyed by kind, for table and select rendering. */
+export const SCORING_TYPE_LABELS: Record<FieldKind, string> = Object.fromEntries(
+  FIELD_KINDS.map((kind) => [kind, SCORING_RULES[kind].label]),
+) as Record<FieldKind, string>;
+
+/** The Scoring rule select: the authorable rules, in canonical order. */
+export const SCORING_TYPES: readonly { value: FieldKind; label: string }[] = Object.freeze(
+  AUTHORABLE_FIELD_KINDS.map((kind) => ({ value: kind, label: scoringRuleLabel(kind) })),
+);
+
+/**
+ * True when a value is a stored kind this build understands. This is the validity
+ * check every parser uses; a new rule becomes valid everywhere by being declared
+ * in `SCORING_RULES`.
+ */
+export function isFieldKind(value: unknown): value is FieldKind {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(SCORING_RULES, value);
+}
+
+/** True when a stored kind may still be authored on a new save. */
+export function isAuthorableFieldKind(value: unknown): value is FieldKind {
+  return isFieldKind(value) && SCORING_RULES[value].authorable;
+}
+
+/**
+ * The validity of one field's Target Value under its rule, or null when valid.
+ * A Yes/No field has no authored target; a counted rule needs a non-negative
+ * integer, and a rule that does not allow zero tolerance rejects zero.
+ */
+export function fieldTargetError(kind: FieldKind, target: number): string | null {
+  if (SCORING_RULES[kind].authorsTarget === false) return null;
+  if (!Number.isFinite(target)) return "The Target Value must be a number.";
+  if (target < 0) return "The Target Value cannot be negative.";
+  if (target === 0 && !SCORING_RULES[kind].allowsZeroTarget) {
+    return `A ${scoringRuleLabel(kind)} field needs a Target Value of at least 1.`;
+  }
+  return null;
+}
+
+/**
+ * A Yes/No field has no meaningful numeric target: it is always stored as 1 so
+ * the judge and every consumer keep the same shape. Counted fields keep theirs.
+ */
+export function normaliseFieldTarget(kind: FieldKind, target: number): number {
+  return SCORING_RULES[kind].authorsTarget ? target : 1;
+}
+
+// ---------------------------------------------------------------------------
+// Report copy derived from the rule
+// ---------------------------------------------------------------------------
+
+/**
+ * The full-marks sentence clause the Session report shows for one field, derived
+ * from the rule's direction and the authored target.
+ */
+export function fieldFullMarksText(kind: FieldKind, target: number): string {
+  if (SCORING_RULES[kind].direction === "present") return "Full marks: the behaviour is present.";
+  if (SCORING_RULES[kind].direction === "rises") {
+    // A zero target is scored against an effective target of 1 (scoring.ts), so
+    // "any count" would be a lie: zero scores 0 and one scores full marks.
+    return target > 0 ? `Full marks: ${target} or more.` : "Full marks: at least one.";
+  }
+  return target > 0 ? `Full marks: ${target} or fewer.` : "Full marks: none found.";
+}
+
+/** The measured-value sentence the Session report shows for one field. */
+export function fieldMeasurementText(kind: FieldKind, target: number, value: number | boolean | null): string {
+  if (SCORING_RULES[kind].direction === "present") return value === true ? "Present" : "Absent";
+  const counted = typeof value === "number" ? value : 0;
+  if (SCORING_RULES[kind].direction === "rises") {
+    return target > 0 ? `${counted} of ${target} required` : `${counted} counted`;
+  }
+  return target > 0 ? `${counted} found, limit ${target}` : `${counted} found (limit 0)`;
+}
