@@ -10,11 +10,12 @@ import { formatBytes } from "@/lib/format";
  * The case-file rail (spec #63, W2.2, Variant A).
  *
  * The Problem statement and its Materials stay available beside the chat on
- * desktop and become a full-screen sheet on narrow screens. The Problem
- * statement and Expected output render through the sanitising markdown pipeline
- * (#177); Materials stay plain disclosures.
- * Forwarding a file Material into a Turn is the only action here besides reading
- * and downloading.
+ * desktop and become a full-screen sheet on narrow screens. Every authored text
+ * pane — the Problem statement, Expected output, text Material Items and a
+ * Markdown/plain-text file Material's extracted content — renders through the one
+ * sanitising markdown pipeline (#177, #211); file Material Items keep their
+ * filename/MIME/size row and download action. Forwarding a file Material into a
+ * Turn is the only action here besides reading and downloading.
  */
 export function ChatRail({
   statement,
@@ -75,25 +76,29 @@ export function ChatRail({
           <p className="micro muted">No Materials are disclosed to the agent for this Question.</p>
         ) : (
           <div className="materials">
-            {materials.map((material) =>
-              material.kind === "text" ? (
-                material.title === "Materials" ? (
+            {materials.map((material) => {
+              if (material.kind === "text") {
+                const text = material.text ?? "";
+                return material.title === "Materials" ? (
                   // The single fallback material the developer notes provide has no
                   // own name: show its text under the section instead of a second
                   // "Materials" disclosure.
-                  <p key={material.id} className="rail-material-text whitespace-pre-wrap">
-                    {material.text}
-                  </p>
+                  <div key={material.id} className="rail-material-text">
+                    <ChatMarkdown>{text}</ChatMarkdown>
+                  </div>
                 ) : (
                   <details key={material.id} className="rail-material">
                     <summary className="disclosure">
                       {material.title}
                       <ChevronDownIcon aria-hidden="true" />
                     </summary>
-                    <div className="disclosure-body whitespace-pre-wrap">{material.text}</div>
+                    <div className="disclosure-body">
+                      <ChatMarkdown>{text}</ChatMarkdown>
+                    </div>
                   </details>
-                )
-              ) : (
+                );
+              }
+              return (
                 <div key={material.id} className="material-item">
                   {material.previewUrl && (material.mimeType ?? "").startsWith("image/") ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL
@@ -108,6 +113,19 @@ export function ChatRail({
                         .filter(Boolean)
                         .join(" · ")}
                     </div>
+                    {/* A Markdown/plain-text file is readable in place; the filename
+                        row and download action above/beside stay unchanged (#211). */}
+                    {material.extractedText ? (
+                      <details className="rail-disclosure">
+                        <summary className="disclosure">
+                          View extracted text
+                          <ChevronDownIcon aria-hidden="true" />
+                        </summary>
+                        <div className="disclosure-body">
+                          <ChatMarkdown>{material.extractedText}</ChatMarkdown>
+                        </div>
+                      </details>
+                    ) : null}
                     {forwardable && material.downloadUrl ? (
                       <button
                         type="button"
@@ -130,8 +148,8 @@ export function ChatRail({
                     </a>
                   ) : null}
                 </div>
-              ),
-            )}
+              );
+            })}
           </div>
         )}
       </section>

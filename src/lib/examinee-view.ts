@@ -8,11 +8,22 @@
  */
 
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
-import { isImageMimeType } from "./extraction/formats";
+import { formatForMimeType, isImageMimeType } from "./extraction/formats";
 import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** One Material Item as the problem screen renders it. */
 export type ExamineeMaterialItem = MaterialView;
+
+/**
+ * Whether a file item's extracted content is Markdown-compatible and reads as
+ * rich text in the rail (#211). Only the plain-text formats qualify;
+ * PDF/DOCX/XLSX/CSV/JSON keep their filename-row presentation even though they
+ * also carry extracted text.
+ */
+function isMarkdownCompatibleFormat(mimeType: string): boolean {
+  const format = formatForMimeType(mimeType);
+  return format === "markdown" || format === "text";
+}
 
 /** The examinee-visible Material views for a set of Material Items and Assets. */
 export function materialViews(
@@ -46,6 +57,11 @@ export function materialViews(
                 : {}),
               ...(item.disclosure.downloadable && clean
                 ? { downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId) ?? undefined }
+                : {}),
+              // A shown Markdown/plain-text file keeps its extracted content for
+              // the rail's rich reading pane; richer formats stay filename rows.
+              ...(clean && isMarkdownCompatibleFormat(asset.mimeType) && asset.extractedText
+                ? { extractedText: asset.extractedText }
                 : {}),
             }
           : {}),

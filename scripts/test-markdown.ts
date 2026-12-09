@@ -13,6 +13,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMarkdown } from "../src/components/examinee/ChatMarkdown";
+import { ChatRail } from "../src/components/examinee/ChatRail";
+import { materialViews, type ExamineeMaterialItem } from "../src/lib/examinee-view";
+import type { MaterialItem, QuestionAssetRecord } from "../src/lib/types";
 
 let passed = 0;
 let failed = 0;
@@ -87,6 +90,141 @@ function main(): void {
 
   const htmlAnchor = render('<a href="javascript:alert(1)">raw anchor</a>');
   assert(!htmlAnchor.includes("javascript:"), "raw HTML anchors cannot smuggle a javascript: URL");
+
+  console.log("The Conversation case-file rail renders Materials as sanitised Markdown (#211)");
+  const renderRail = (materials: ExamineeMaterialItem[]): string =>
+    renderToStaticMarkup(
+      createElement(ChatRail, {
+        statement: "Read the case file.",
+        desiredAnswer: "",
+        materials,
+        forwardable: false,
+        forwardedIds: [],
+        onToggleForward: () => undefined,
+      }),
+    );
+
+  const textRail = renderRail([
+    {
+      id: "material-1",
+      title: "Vendor policy",
+      kind: "text",
+      text: [
+        "## Renewal terms",
+        "",
+        "The **registration** must be filed this week.",
+        "",
+        "| Step | Owner |",
+        "| --- | --- |",
+        "| Register | Account owner |",
+        "",
+        "Use `create_document` to prepare it.",
+      ].join("\n"),
+    },
+  ]);
+  assert(textRail.includes("<h2>Renewal terms</h2>"), "a text Material Item renders markdown headings, not raw source");
+  assert(textRail.includes("<strong>registration</strong>"), "a text Material Item renders markdown emphasis");
+  assert(textRail.includes("<table>") && textRail.includes("<th>Step</th>"), "a text Material Item renders GFM tables");
+  assert(textRail.includes("<code>create_document</code>"), "a text Material Item renders inline code");
+  assert(!textRail.includes("## Renewal terms"), "the markdown source does not leak through");
+
+  const untrustedMaterial = renderRail([
+    {
+      id: "material-2",
+      title: "Untrusted notes",
+      kind: "text",
+      text: '<script>window.__pwned = true;</script>\n\nSee [the brief](javascript:alert(1)).\n\n### Safe heading',
+    },
+  ]);
+  assert(!untrustedMaterial.includes("<script"), "raw HTML in Material content never reaches the DOM");
+  assert(!untrustedMaterial.includes("window.__pwned"), "a Material script body never reaches the document");
+  assert(!untrustedMaterial.includes("javascript:"), "an unsafe URL in Material content is dropped");
+  assert(untrustedMaterial.includes("<h3>Safe heading</h3>"), "the safe markdown around raw HTML still renders");
+
+  const markdownFileRail = renderRail([
+    {
+      id: "material-3",
+      title: "Policy pack",
+      kind: "file",
+      filename: "policy.md",
+      mimeType: "text/markdown",
+      sizeBytes: 2048,
+      downloadUrl: "https://example.com/policy.md",
+      extractedText: "# Policy pack\n\n- **Register** the renewal\n- Cite the source",
+    },
+  ]);
+  assert(markdownFileRail.includes("View extracted text"), "a Markdown file Material offers its extracted content");
+  assert(markdownFileRail.includes("<h1>Policy pack</h1>"), "the extracted content renders as markdown headings");
+  assert(markdownFileRail.includes("<strong>Register</strong>"), "the extracted content renders markdown emphasis");
+  assert(markdownFileRail.includes("policy.md"), "the filename row stays unchanged");
+  assert(markdownFileRail.includes("Download policy.md"), "the download action stays unchanged");
+
+  const pdfRail = renderRail([
+    {
+      id: "material-4",
+      title: "Signed contract",
+      kind: "file",
+      filename: "contract.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 4096,
+      downloadUrl: "https://example.com/contract.pdf",
+    },
+  ]);
+  assert(!pdfRail.includes("View extracted text"), "a PDF Material keeps its filename-row presentation");
+  assert(pdfRail.includes("contract.pdf"), "the PDF filename row is unchanged");
+
+  const imageRail = renderRail([
+    {
+      id: "material-5",
+      title: "Floor plan",
+      kind: "file",
+      filename: "floor.png",
+      mimeType: "image/png",
+      sizeBytes: 1024,
+      previewUrl: "https://example.com/floor.png",
+    },
+  ]);
+  assert(imageRail.includes("<img") && imageRail.includes('alt="floor.png"'), "an image Material keeps its thumbnail");
+  assert(!imageRail.includes("View extracted text"), "an image Material gains no extracted-text disclosure");
+
+  console.log("The examinee view carries only Markdown/plain-text extracted content (#211)");
+  const asset = (overrides: Partial<QuestionAssetRecord>): QuestionAssetRecord =>
+    ({
+      id: 1,
+      organizationId: 1,
+      questionId: 1,
+      storageKey: "org/1/assets/1",
+      filename: "file.md",
+      mimeType: "text/markdown",
+      sizeBytes: 10,
+      contentHash: "hash",
+      scanStatus: "clean",
+      extractedText: "# Extracted",
+      extraction: null,
+      createdByUserId: null,
+      createdByName: null,
+      createdAt: "2026-12-09T00:00:00.000Z",
+      ...overrides,
+    }) as QuestionAssetRecord;
+  const fileMaterial = (id: string, assetId: number): MaterialItem => ({
+    id,
+    kind: "file",
+    title: "Material",
+    assetId,
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+  });
+  const views = materialViews(
+    [fileMaterial("markdown", 1), fileMaterial("pdf", 2), fileMaterial("infected", 3)],
+    [
+      asset({ id: 1, mimeType: "text/markdown", extractedText: "# Extracted markdown" }),
+      asset({ id: 2, mimeType: "application/pdf", extractedText: "PDF text" }),
+      asset({ id: 3, mimeType: "text/plain", extractedText: "Infected text", scanStatus: "infected" }),
+    ],
+    1,
+  );
+  assert(views[0]?.extractedText === "# Extracted markdown", "a clean Markdown file carries its extracted text");
+  assert(views[1]?.extractedText === undefined, "a PDF file carries no rail extracted text");
+  assert(views[2]?.extractedText === undefined, "a non-clean file carries no extracted text");
 
   console.log("Output is deterministic");
   assert(render(reply) === html, "the same reply renders the same markup every time");

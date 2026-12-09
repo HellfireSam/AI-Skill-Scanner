@@ -6,12 +6,13 @@ import remarkGfm from "remark-gfm";
 import rehypeSanitize from "rehype-sanitize";
 
 /**
- * The one renderer for model output in the Examinee View (spec #63, Wave 2).
+ * The one sanitising markdown renderer on the Examinee View (spec #63, Wave 2).
  *
- * Agent replies are untrusted input: they come from a model, not from the
- * platform. The pipeline is sanitising — raw HTML is not rendered and unsafe
- * URLs are dropped — and GFM supplies the tables, lists, code and quotes a long
- * answer needs. Styling lives in the `.md` component in `globals.css`, so the
+ * It renders model replies, the Problem statement and Expected output, and
+ * Material text (including a Markdown/plain-text file's extracted content, #211).
+ * All of it is untrusted input. The pipeline is sanitising — raw HTML is not
+ * rendered and unsafe URLs are dropped — and GFM supplies the tables, lists, code
+ * and quotes a long answer needs. Styling lives in the `.md` component in `globals.css`, so the
  * rendered structure is the contract and this component stays presentational.
  *
  * Kept as its own module so the sanitiser is testable without a browser

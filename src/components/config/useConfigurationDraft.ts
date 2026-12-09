@@ -25,7 +25,7 @@ import {
 } from "@/lib/question-config";
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { mergeLibraryFields } from "@/lib/scoring-editor";
-import { normaliseFieldTarget, normaliseSourceRef, sourceRefText } from "@/lib/rubric-display";
+import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
 import { triggerValidation } from "@/lib/validation-trigger";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
@@ -42,6 +42,8 @@ import {
   type MaterialItem,
   type QuestionAssetRecord,
   type QuestionCapabilities,
+  type QuestionConfigurationSnapshot,
+  type QuestionRecord,
 } from "@/lib/types";
 import {
   conversationTemplateContract,
@@ -53,6 +55,7 @@ import {
 } from "@/lib/conversation-template";
 import { availableMaterialIdentifiers, conversationTemplateValues } from "@/lib/material-items";
 import type { EditableField, EditableOption } from "@/components/config/scoring/types";
+import { editableFieldsFrom, importedConfigurationValues } from "@/components/config/imported-configuration";
 
 interface EditableTestCase {
   id: string;
@@ -82,6 +85,10 @@ export function positiveWholeInput(value: string): number {
 function withAlwaysDownloadable(items: MaterialItem[]): MaterialItem[] {
   return items.map((item) => ({ ...item, disclosure: { ...item.disclosure, downloadable: true } }));
 }
+
+
+/** The save-bar message: a saved result, a refusal, or an imported draft note. */
+export type DraftMessage = { kind: "ok" | "error" | "info"; text: string };
 
 export interface ConfigurationDraft {
   question: ConfigurationWorkbench["question"];
@@ -187,10 +194,17 @@ export interface ConfigurationDraft {
 
   // Save seam
   saving: boolean;
-  message: { kind: "ok" | "error"; text: string } | null;
-  setMessage: (message: { kind: "ok" | "error"; text: string } | null) => void;
+  message: DraftMessage | null;
+  setMessage: (message: DraftMessage | null) => void;
   save: () => Promise<void>;
   saveAndValidate: () => Promise<void>;
+  /** True once any authored value differs from the loaded saved version (#209). */
+  hasUnsavedEdits: boolean;
+  /**
+   * Replace the editor with an imported saved snapshot as an unsaved draft (#209):
+   * no request is made and the normal Save remains the only writer.
+   */
+  loadImportedConfiguration: (snapshot: QuestionConfigurationSnapshot) => void;
   dangerOpen: boolean;
   openDanger: () => void;
   closeDanger: () => void;
@@ -243,7 +257,9 @@ export function useConfigurationDraft({
   // The two confidence thresholds survive a save untouched (#181). The guardrails
   // are always enforced, so there is no enable state, no action choice and no
   // classifier choice to author; the stored classification Model round-trips.
-  const guardrailModelId = configuration?.guardrails.modelId ?? null;
+  // The stored classification Model is not authored on the surface but an
+  // imported configuration carries it, so it round-trips through state (#209).
+  const [guardrailModelId, setGuardrailModelId] = useState(configuration?.guardrails.modelId ?? null);
   const [promptInjectionThreshold, setPromptInjectionThreshold] = useState(
     String(configuration?.guardrails.promptInjection.threshold ?? DEFAULT_GUARDRAIL_POLICY.promptInjection.threshold),
   );
@@ -256,35 +272,26 @@ export function useConfigurationDraft({
   const [taskRelevanceScope, setTaskRelevanceScope] = useState(
     configuration?.guardrails.taskRelevance.taskScope?.trim() || question.taskScope,
   );
-  const [fields, setFields] = useState<EditableField[]>(
-    question.fields.map((field) => ({
-      key: field.key,
-      label: field.label,
-      description: field.description,
-      kind: field.kind,
-      target: field.target,
-      weight: field.weight,
-      dimension: field.dimension,
-      // A stored machine tag (#166 legacy) reads and saves as plain words: the
-      // editable field is a display surface and must never show a raw tag.
-      sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
-    })),
-  );
+  const [fields, setFields] = useState<EditableField[]>(() => editableFieldsFrom(question.fields));
   const [options, setOptions] = useState<EditableOption[]>(
     question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
   );
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<DraftMessage | null>(null);
   const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
   const [temperature, setTemperature] = useState(String(configuration?.harness.model.temperature ?? 0));
-  // These two stored sampling values are engine behaviour this tab no longer
-  // authors (#158): both are read from the stored configuration and written back
-  // unchanged on Save, so a Question that already stores them round-trips. (topP
-  // is only part of the stored Conversation model shape, so it is written back
-  // for Conversation Questions only.)
-  const topP =
-    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP);
-  const reasoningEffort = configuration?.harness.model.reasoningEffort ?? "";
+  // These stored sampling values are engine behaviour this tab no longer authors
+  // (#158): they are written back exactly as loaded on Save, so a Question that
+  // already stores them round-trips — and an imported file restores them (#209).
+  // They are state rather than props-derived so the loader can replace them; the
+  // workbench remounts on every revision change, so a rollback or refresh reloads
+  // the stored values instead of resurrecting pre-rollback ones. (topP is only part
+  // of the stored Conversation model shape, so it is written back for Conversation
+  // Questions only.)
+  const [topP, setTopP] = useState(
+    configuration?.harness.model.topP === undefined ? "" : String(configuration.harness.model.topP),
+  );
+  const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
   const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
   const systemPromptRef = useRef<HTMLTextAreaElement>(null);
   // The last known caret/selection. Chip buttons keep the textarea focused (their
@@ -439,6 +446,88 @@ export function useConfigurationDraft({
     if (downloadUrl) {
       setMaterialAssetUrls((current) => ({ ...current, [asset.id]: downloadUrl }));
     }
+  };
+
+  // One signature of every authored value, so Import config can tell whether the
+  // editor holds unsaved edits it would discard (#209). The baseline is the loaded
+  // saved version and moves forward after a successful save.
+  const authoredSignature = JSON.stringify({
+    title,
+    functionId,
+    statement,
+    desiredAnswer,
+    timeMinutes,
+    nRuns,
+    materialItems,
+    weights,
+    capabilities,
+    maxAttempts,
+    unlimitedAttempts,
+    attemptAggregation,
+    promptInjectionThreshold,
+    taskRelevanceThreshold,
+    taskRelevanceScope,
+    guardrailModelId,
+    fields,
+    options,
+    modelId,
+    temperature,
+    topP,
+    reasoningEffort,
+    systemPrompt,
+    agentName,
+    agentDescription,
+    limits,
+    goalTouched,
+    testCases,
+    referenceTurns,
+  });
+  const savedAuthoredSignature = useRef<string | null>(null);
+  if (savedAuthoredSignature.current === null) savedAuthoredSignature.current = authoredSignature;
+  const hasUnsavedEdits = authoredSignature !== savedAuthoredSignature.current;
+
+  /**
+   * Replace the editor with an imported configuration file's saved snapshot as an
+   * **unsaved draft** (#209): every value the snapshot carries is seeded, no
+   * request is made, and the normal Save is the only writer. Display metadata the
+   * snapshot does not carry (Title, Function, Expected output) stays as it is.
+   */
+  const loadImportedConfiguration = (snapshot: QuestionConfigurationSnapshot) => {
+    const values = importedConfigurationValues(snapshot, { taskScopeFallback: question.taskScope });
+    setStatement(values.statement);
+    setTimeMinutes(values.timeMinutes);
+    setNRuns(values.nRuns);
+    setWeights(values.weights);
+    setCapabilitiesState(values.capabilities);
+    setMaxAttempts(values.maxAttempts);
+    setUnlimitedAttempts(values.unlimitedAttempts);
+    setAttemptAggregation(values.attemptAggregation);
+    setFields(values.fields);
+    setOptions(values.options);
+    if (values.agent !== null) {
+      setModelId(values.agent.modelId);
+      setTemperature(values.agent.temperature);
+      setTopP(values.agent.topP);
+      setReasoningEffort(values.agent.reasoningEffort);
+      setSystemPrompt(values.agent.systemPrompt);
+      setAgentName(values.agent.agentName);
+      setAgentDescription(values.agent.agentDescription);
+      setLimitsState(values.agent.limits);
+      setGoalTouched(values.agent.goalTouched);
+      setGuardrailModelId(values.agent.guardrailModelId);
+      setPromptInjectionThreshold(values.agent.promptInjectionThreshold);
+      setTaskRelevanceThreshold(values.agent.taskRelevanceThreshold);
+      setTaskRelevanceScope(values.agent.taskRelevanceScope);
+      // Raw, not re-normalised: the draft must match the file the Admin imported.
+      setMaterialItems(values.agent.materials);
+      setTestCases(values.agent.testCases.map((testCase) => ({ ...testCase })));
+      setReferenceTurns(values.agent.referenceTurns.map((turn) => ({ ...turn })));
+    }
+    setPreviewChip(null);
+    setMessage({
+      kind: "info",
+      text: "Configuration imported as an unsaved draft. Review it, then Save to apply it.",
+    });
   };
 
   /**
@@ -616,6 +705,7 @@ export function useConfigurationDraft({
         setMessage({ kind: "error", text: data.error ?? "Could not save." });
         return false;
       }
+      savedAuthoredSignature.current = authoredSignature;
       setMessage({ kind: "ok", text: "A configuration version was appended; no validation was queued." });
       return true;
     } catch (error) {
@@ -776,6 +866,8 @@ export function useConfigurationDraft({
     saving,
     message,
     setMessage,
+    hasUnsavedEdits,
+    loadImportedConfiguration,
     save,
     saveAndValidate,
     dangerOpen,

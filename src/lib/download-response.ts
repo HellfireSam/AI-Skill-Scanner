@@ -1,11 +1,11 @@
 /**
- * Shared signed-download response helpers (ADR-0021/ADR-0028).
+ * Shared attachment-response conventions (ADR-0021/ADR-0028, #208).
  *
- * Artifacts and Question Assets are two resource types with the same streaming
- * contract: verify a short-lived signed URL, look the row up Organization-scoped,
- * enforce the clean-scan rule, read the object through the storage port and stream
- * it with a safe content disposition and anti-sniffing headers. Only the resource
- * lookup and the disposition label differ, so the response shape lives here.
+ * Stored files and generated bodies (a downloaded Question configuration file)
+ * share one response contract: a safe content disposition built from the filename
+ * — ASCII fallback plus an encoded UTF-8 name, so a hostile filename cannot break
+ * the header — and the `nosniff` anti-sniffing header. Artifacts and Question
+ * Assets add the signed-link verification and storage read around it.
  */
 
 import { NextResponse } from "next/server";
@@ -26,8 +26,36 @@ export function downloadStorageFailureResponse(code: string, message: string): N
   return NextResponse.json({ ok: false, code, error: message }, { status: 502 });
 }
 
+/**
+ * One download response for an already-authorised body. The filename's ASCII
+ * fallback drops quotes, backslashes and line breaks, and the `filename*` name is
+ * percent-encoded, so any Question key stays a valid header value.
+ */
+export function attachmentResponse(args: {
+  body: BodyInit;
+  filename: string;
+  contentType: string;
+  contentLength?: number;
+  cacheControl?: string;
+  /** `artifact` keeps the historical stored-download disposition (#202-era code). */
+  disposition?: "attachment" | "artifact";
+}): Response {
+  const headers: Record<string, string> = {
+    "content-type": args.contentType,
+    "content-disposition": contentDisposition(args.filename, args.disposition ?? "attachment"),
+    "cache-control": args.cacheControl ?? "private, max-age=300, no-transform",
+    "x-content-type-options": "nosniff",
+  };
+  if (args.contentLength !== undefined) headers["content-length"] = String(args.contentLength);
+  return new Response(args.body, { status: 200, headers });
+}
+
 function contentDisposition(filename: string, disposition: "attachment" | "artifact"): string {
-  const fallback = filename.replace(/["\\\r\n]/g, "_").slice(0, 200);
+  // The plain `filename=` part must be a valid latin-1 header value: keep it to
+  // printable ASCII and drop quotes/backslashes, so a non-ASCII Question key can
+  // never make the Response constructor throw. The encoded `filename*` carries the
+  // real UTF-8 name.
+  const fallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_").slice(0, 200);
   return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
@@ -47,15 +75,11 @@ export async function streamStoredObject(args: {
     return args.storageFailure;
   }
   if (!object) return args.notFound;
-  const body = new Uint8Array(object.body) as unknown as BodyInit;
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "content-type": args.mimeType,
-      "content-length": String(object.body.byteLength),
-      "content-disposition": contentDisposition(args.filename, args.disposition),
-      "cache-control": "private, max-age=300, no-transform",
-      "x-content-type-options": "nosniff",
-    },
+  return attachmentResponse({
+    body: new Uint8Array(object.body) as unknown as BodyInit,
+    filename: args.filename,
+    contentType: args.mimeType,
+    contentLength: object.body.byteLength,
+    disposition: args.disposition,
   });
 }

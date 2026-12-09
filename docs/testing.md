@@ -231,8 +231,11 @@ Renders the shipping `ChatMarkdown` component through `react-dom/server` and ass
 behaviour: GFM headings, strong text, ordered lists, blockquotes, tables, inline and fenced code and
 safe external links (with `rel="noopener noreferrer nofollow"`) render; raw `<script>`/`<img>` HTML
 and inline event handlers never reach the DOM; `javascript:` and `data:` links and images are
-dropped; output is deterministic for the same reply. This is the untrusted-model-output seam and is
-the only markdown renderer on the surface.
+dropped; output is deterministic for the same reply. The same run also renders the Conversation
+case-file rail's Materials (#211): text Material Items and a Markdown/plain-text file's extracted
+content render through that one sanitiser (raw HTML and unsafe URLs still stripped), the file's
+filename row and download action stay unchanged, image or richer formats keep their current
+presentation, and the examinee view only carries extracted text for the Markdown/plain-text formats. This is the untrusted-model-output seam and is the only markdown renderer on the surface.
 
 ## State vocabulary (spec #63, W2.3)
 
@@ -1117,7 +1120,13 @@ change clears incompatible configuration; a new Question can be created, given a
 and Reference Answer, and configured with no `questions/<key>/` directory; rollback restores
 a snapshot as a **new** version and requires revalidation, keeping history linear; and the
 HTTP workbench read/save/rollback routes enforce the flag, Admin role and Organization
-scope.
+scope. It also pins the exported configuration file contract (#208/#209): the
+`pfe-question-config/1` shape with its provenance and fingerprints, deterministic bytes for
+the same saved version, the filename and attachment headers (including a hostile Question
+key), the same-Question/same-type/format/shape/size refusals, the round trip of an exported
+file back through the unchanged save path (appending no version when nothing changed), and
+the export route's flag-before-role, Admin and Organization-scope behaviour, the disabled
+Export action's stated reason, and the hostile-key header hardening.
 
 ## G5 — Playwright acceptance journey
 

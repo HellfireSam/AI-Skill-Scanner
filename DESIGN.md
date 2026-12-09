@@ -432,7 +432,16 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
   delete**) and its **Saved** / **Not saved** message come first, then the tab strip, then the active
-  tab panel. The tabs are **Question · Scoring · Agent** and, on a Conversation, **Reference
+  tab panel. An imported configuration adds a neutral **Imported** draft note in that same slot (it is
+  not a save result), and import refusals render as an alert beside the config-file actions. A right-aligned config-file cluster holds **Import config** immediately left of
+  **Export config**: Export downloads the last saved version as `<key>-config-v<version>.json`, a
+  `pfe-question-config/1` file carrying the immutable snapshot plus provenance (Question key and
+  type, version, saved-at, actor and the three fingerprints), and is disabled with its reason
+  until a version exists; Import validates the picked file against the same contract, asks before
+  discarding unsaved edits and loads it as an **unsaved draft**, so Save remains the only writer
+  and import never appends a version by itself. The file is same-Question only because file
+  Material Items reference immutable Question Assets by id. The tabs are **Question · Scoring ·
+  Agent** and, on a Conversation, **Reference
   conversation** (an Open-Ended Prompt keeps **Validation** there because its tab stores Test cases, not
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
   the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
@@ -611,8 +620,11 @@ has no app chrome:
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
   the keyboard; double-click restores the default): the **Problem statement** and **Expected output**
   (through the sanitising markdown renderer) and the Materials, with download and forward-into-a-Turn.
-  The former materials rail note is removed. On narrow screens the rail becomes a full-screen dialog
-  sheet opened from **Brief** and closed from inside.
+  Text Material Items render as sanitised Markdown too, and a Markdown or plain-text file Material shows
+  its extracted content under a disclosure through the same renderer while its filename/MIME/size row
+  and **Download original** action stay unchanged; image and richer file formats keep their current
+  presentation (#211). The former materials rail note is removed. On narrow screens the rail becomes a
+  full-screen dialog sheet opened from **Brief** and closed from inside.
 - **Submit conversation** lives in the top bar as the primary action while the Session is active. It is
   blocked only until a Turn exists, with the stated reason beside it. The action opens the unchanged
   shared Dialog — a read-only excerpt of the final Agent reply, the generated files that will be

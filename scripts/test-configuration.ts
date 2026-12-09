@@ -29,8 +29,14 @@
 import { closeDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
-import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
+import {
+  authenticateUser,
+  createEmployeeAccount,
+  exchangeInvite,
+  type AuthIdentity,
+} from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import {
   conversationTemplateContract,
@@ -45,6 +51,7 @@ import {
   canonicalConfigurationDocument,
   computeConfigurationHash,
   defaultQuestionConfiguration,
+  deriveTaskScope,
   normaliseQuestionConfiguration,
   referenceConversationToScript,
 } from "../src/lib/question-configuration";
@@ -68,7 +75,18 @@ import {
   conversationInstrumentDefaults,
   conversationInstrumentFromCatalogue,
 } from "../src/lib/conversation-instrument";
-import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
+import { defaultPromptFields, defaultWeights, limitsFormState } from "../src/lib/question-config";
+import { importedConfigurationValues } from "../src/components/config/imported-configuration";
+import { attachmentResponse } from "../src/lib/download-response";
+import {
+  QUESTION_CONFIG_FILE_FORMAT,
+  QUESTION_CONFIG_FILE_MAX_BYTES,
+  buildQuestionConfigFile,
+  exportConfigUnavailableReason,
+  parseQuestionConfigFile,
+  questionConfigFileName,
+  serialiseQuestionConfigFile,
+} from "../src/lib/question-config-file";
 import { checkReadiness } from "../src/lib/readiness";
 import {
   createQuestion,
@@ -377,6 +395,384 @@ async function testHttpBoundary(organizationId: number, admin: AuthIdentity): Pr
   );
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   assert(disabled.status === 404, "the workbench read 404s when the operator flag is off");
+}
+
+async function testConfigurationFileContract(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("exported configuration file contract and round trip (#208/#209)");
+  const actor = { userId: admin.userId, name: admin.name };
+  const question = await reload(organizationId, "sales-northwind-client-brief");
+  const [latest] = await configurationHistory(organizationId, question.id);
+  if (!latest) throw new Error("The seeded Conversation needs a configuration version.");
+  const taskScopeFallback = deriveTaskScope(
+    question.statement,
+    latest.snapshot.configuration?.materials ?? [],
+    question.materialAssets,
+  );
+  const build = () =>
+    buildQuestionConfigFile({
+      questionKey: question.key,
+      questionType: question.type,
+      version: latest.version,
+      createdAt: latest.createdAt,
+      actor: { userId: latest.actorUserId, name: latest.actorName },
+      hashes: {
+        configHash: latest.configHash,
+        harnessHash: latest.harnessHash,
+        materialHash: latest.materialHash,
+      },
+      snapshot: latest.snapshot,
+    });
+  const text = serialiseQuestionConfigFile(build());
+  equal(serialiseQuestionConfigFile(build()), text, "the same saved version exports byte-identically");
+
+  const parsed = parseQuestionConfigFile(text, {
+    questionKey: question.key,
+    questionType: question.type,
+  });
+  assert(parsed.ok, "an exported file re-imports cleanly");
+  if (!parsed.ok) return;
+  equal(parsed.file.format, QUESTION_CONFIG_FILE_FORMAT, "the file declares its format version");
+  equal(parsed.file.questionKey, question.key, "the file names its Question");
+  equal(parsed.file.questionType, question.type, "the file declares the fixed Question type");
+  equal(parsed.file.version, latest.version, "the file carries the saved version number");
+  equal(parsed.file.createdAt, latest.createdAt, "the file carries the saved-at time");
+  equal(parsed.file.actor, { userId: latest.actorUserId, name: latest.actorName }, "the file carries its actor");
+  equal(
+    parsed.file.hashes,
+    {
+      configHash: latest.configHash,
+      harnessHash: latest.harnessHash,
+      materialHash: latest.materialHash,
+    },
+    "the file carries the three fingerprints",
+  );
+  equal(parsed.file.snapshot, latest.snapshot, "the file carries the immutable snapshot unchanged");
+  equal(
+    Object.keys(parsed.file).sort(),
+    ["actor", "createdAt", "format", "hashes", "questionKey", "questionType", "snapshot", "version"],
+    "the file declares only its contract fields",
+  );
+  equal(
+    questionConfigFileName(question.key, latest.version),
+    `${question.key}-config-v${latest.version}.json`,
+    "the download filename is <key>-config-v<version>.json",
+  );
+
+  // The round trip through the real save contract: every authored value the file
+  // carries is one the save path would write back unchanged.
+  const snapshot = parsed.file.snapshot;
+  const reimported = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: {
+      functionId: question.functionId,
+      title: question.title,
+      type: snapshot.shell.type,
+      statement: snapshot.shell.statement,
+      desiredAnswer: question.desiredAnswer,
+      timeLimitSeconds: snapshot.shell.timeLimitSeconds,
+      nRuns: snapshot.shell.nRuns,
+      dimensionWeights: snapshot.shell.dimensionWeights,
+      capabilities: snapshot.shell.capabilities,
+      maxAttempts: snapshot.shell.maxAttempts,
+      unlimitedAttempts: snapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: snapshot.shell.attemptAggregation,
+      fields: snapshot.shell.fields,
+      options: snapshot.shell.options.map((option) => ({
+        label: option.label,
+        text: option.text,
+        isCorrect: option.isCorrect,
+      })),
+      archived: question.archived,
+    },
+    configuration: snapshot.configuration,
+  });
+  assert(
+    reimported.configurationVersion === question.configurationVersion &&
+      reimported.configHash === question.configHash,
+    "importing an exported file and saving it unchanged appends no version: every authored value round-trips",
+  );
+
+  // The editor mapping is the file→draft seam: every value the file carries must
+  // arrive in the draft unchanged (the server-side round trip above proves the
+  // save path agrees). This is the acceptance's editor round trip (#209).
+  const mapped = importedConfigurationValues(parsed.file.snapshot, {
+    taskScopeFallback,
+  });
+  equal(mapped.statement, latest.snapshot.shell.statement, "the imported statement reaches the editor");
+  equal(
+    mapped.timeMinutes,
+    String(latest.snapshot.shell.timeLimitSeconds / 60),
+    "the imported time limit reaches the editor",
+  );
+  equal(mapped.weights, latest.snapshot.shell.dimensionWeights, "the imported weights reach the editor");
+  equal(mapped.capabilities, latest.snapshot.shell.capabilities, "the imported capabilities reach the editor");
+  equal(mapped.maxAttempts, String(latest.snapshot.shell.maxAttempts), "the imported attempt maximum reaches the editor");
+  equal(
+    mapped.unlimitedAttempts,
+    latest.snapshot.shell.unlimitedAttempts === true,
+    "the imported Unlimited attempts value reaches the editor",
+  );
+  equal(mapped.attemptAggregation, latest.snapshot.shell.attemptAggregation, "the imported aggregation reaches the editor");
+  equal(mapped.fields.length, latest.snapshot.shell.fields.length, "every imported rubric field reaches the editor");
+  equal(
+    mapped.fields.map((field) => [field.key, field.label, field.kind, field.target, field.weight]),
+    latest.snapshot.shell.fields.map((field) => [field.key, field.label, field.kind, field.target, field.weight]),
+    "the imported rubric field values match the file",
+  );
+  equal(
+    mapped.options.map((option) => [option.label, option.text, option.isCorrect]),
+    latest.snapshot.shell.options.map((option) => [option.label, option.text, option.isCorrect]),
+    "the imported answer options match the file",
+  );
+  const storedConfiguration = latest.snapshot.configuration;
+  if (storedConfiguration === null || mapped.agent === null) throw new Error("The Conversation needs an agent configuration.");
+  equal(mapped.agent.modelId, storedConfiguration.harness.model.id, "the imported model reaches the editor");
+  equal(
+    mapped.agent.temperature,
+    String(storedConfiguration.harness.model.temperature),
+    "the imported Temperature reaches the editor",
+  );
+  equal(
+    mapped.agent.topP,
+    storedConfiguration.harness.model.topP === undefined ? "" : String(storedConfiguration.harness.model.topP),
+    "the stored Top-p round-trips through import",
+  );
+  equal(
+    mapped.agent.reasoningEffort,
+    storedConfiguration.harness.model.reasoningEffort ?? "",
+    "the stored reasoning effort round-trips through import",
+  );
+  equal(mapped.agent.systemPrompt, storedConfiguration.harness.systemPrompt ?? "", "the imported system prompt reaches the editor");
+  equal(mapped.agent.agentName, storedConfiguration.agent.name, "the imported agent name reaches the editor");
+  equal(
+    mapped.agent.agentDescription,
+    storedConfiguration.agent.description,
+    "the imported agent description reaches the editor",
+  );
+  equal(
+    mapped.agent.limits,
+    limitsFormState(storedConfiguration.harness.limits),
+    "the imported Limits form state matches the stored limits",
+  );
+  equal(
+    mapped.agent.goalTouched,
+    storedConfiguration.harness.limits.goalSessionTokens !== undefined,
+    "an imported recorded Target token usage counts as authored",
+  );
+  equal(
+    mapped.agent.guardrailModelId,
+    storedConfiguration.guardrails.modelId ?? null,
+    "the stored classification Model round-trips through import",
+  );
+  equal(
+    mapped.agent.promptInjectionThreshold,
+    String(storedConfiguration.guardrails.promptInjection.threshold),
+    "the imported prompt-injection threshold reaches the editor",
+  );
+  equal(
+    mapped.agent.taskRelevanceThreshold,
+    String(storedConfiguration.guardrails.taskRelevance.threshold),
+    "the imported relevance threshold reaches the editor",
+  );
+  equal(
+    mapped.agent.taskRelevanceScope,
+    storedConfiguration.guardrails.taskRelevance.taskScope?.trim() || taskScopeFallback,
+    "the imported task-relevance statement (or the derived fallback) reaches the editor",
+  );
+  equal(mapped.agent.materials, storedConfiguration.materials, "the imported Materials match the file");
+  equal(mapped.agent.testCases, storedConfiguration.testCases, "the imported Test Cases match the file");
+  equal(
+    mapped.agent.referenceTurns,
+    (storedConfiguration.referenceConversation?.turns ?? []).map((turn) => ({ input: turn.input })),
+    "the imported Reference conversation turns match the file",
+  );
+
+  const refuse = (candidate: unknown, pattern: RegExp, message: string, byteLength?: number): void => {
+    const result = parseQuestionConfigFile(typeof candidate === "string" ? candidate : JSON.stringify(candidate), {
+      questionKey: question.key,
+      questionType: question.type,
+      ...(byteLength === undefined ? {} : { byteLength }),
+    });
+    assert(!result.ok && pattern.test(result.error), message);
+  };
+  const file = JSON.parse(text) as Record<string, unknown>;
+  refuse("this is not json", /not valid JSON/, "a non-JSON file is refused as unreadable JSON");
+  refuse([], /not a PFE question configuration/, "a JSON array is refused as not a configuration file");
+  refuse({ ...file, format: "pfe-question-config/2" }, /format version is not supported/, "a wrong format version is refused");
+  refuse({ ...file, questionKey: "another-question" }, /belongs to Question "another-question"/, "a file from another Question is refused");
+  refuse(
+    { ...file, questionType: "open_ended" },
+    /a Question's type is fixed at creation/,
+    "a file of a different Question type is refused",
+  );
+  refuse({ ...file, version: 0 }, /valid configuration version/, "a missing version is refused");
+  refuse({ ...file, actor: null }, /name the actor/, "a missing actor is refused");
+  refuse({ ...file, hashes: {} }, /configuration fingerprints/, "missing fingerprints are refused");
+  refuse(
+    { ...file, snapshot: { ...(file.snapshot as Record<string, unknown>), shell: "nope" } },
+    /question shell is not valid/,
+    "a malformed question shell is refused",
+  );
+  refuse(
+    { ...file, snapshot: { ...(file.snapshot as Record<string, unknown>), configuration: { harness: {} } } },
+    /configuration document is not valid/,
+    "a malformed configuration document is refused",
+  );
+  refuse(
+    text,
+    /larger than the 1 MB configuration-file limit/,
+    "a file over the size limit is refused before parsing",
+    QUESTION_CONFIG_FILE_MAX_BYTES + 1,
+  );
+  const withConfiguration = (configuration: unknown) => ({
+    ...file,
+    snapshot: {
+      ...(file.snapshot as Record<string, unknown>),
+      configuration,
+    },
+  });
+  const validConfiguration = (storedConfiguration ??
+    (file.snapshot as { configuration: unknown }).configuration) as unknown as Record<string, unknown>;
+  refuse(
+    withConfiguration({ ...validConfiguration, guardrails: {} }),
+    /configuration document is not valid/,
+    "a malformed guardrail policy is refused instead of crashing the editor",
+  );
+  refuse(
+    withConfiguration({ ...validConfiguration, testCases: [1] }),
+    /configuration document is not valid/,
+    "a malformed Test Case is refused instead of crashing the editor",
+  );
+  refuse(
+    withConfiguration({ ...validConfiguration, referenceConversation: { turns: "x" } }),
+    /configuration document is not valid/,
+    "a malformed Reference conversation is refused instead of crashing the editor",
+  );
+  refuse(
+    withConfiguration({ ...validConfiguration, materials: [{}] }),
+    /configuration document is not valid/,
+    "a malformed Material Item is refused instead of crashing the editor",
+  );
+
+  equal(
+    exportConfigUnavailableReason(null),
+    "Save an instrument change once so the Question has a configuration version to export.",
+    "Export config states why it is disabled when there is no saved version",
+  );
+  equal(exportConfigUnavailableReason(1), null, "Export config is available once a version exists");
+
+  // The shared attachment convention sanitises the filename and sets nosniff.
+  const hostile = attachmentResponse({
+    body: "{}",
+    filename: 'we"ird\nkey-café-config-v1.json',
+    contentType: "application/json; charset=utf-8",
+  });
+  const disposition = hostile.headers.get("content-disposition") ?? "";
+  assert(disposition.startsWith('attachment; filename="'), "a hostile filename is written as a quoted attachment name");
+  assert(!/[\r\n]/.test(disposition), "a newline in the Question key cannot break the Content-Disposition header");
+  assert(!disposition.includes('we"ird'), "a quote in the Question key cannot break the quoted filename");
+  assert(disposition.includes("filename*=UTF-8''"), "the UTF-8 filename is percent-encoded");
+  equal(
+    hostile.headers.get("x-content-type-options"),
+    "nosniff",
+    "a JSON download carries the anti-sniffing header",
+  );
+  const cjk = attachmentResponse({
+    body: "{}",
+    filename: questionConfigFileName("問題-質問", 2),
+    contentType: "application/json; charset=utf-8",
+  });
+  const cjkDisposition = cjk.headers.get("content-disposition") ?? "";
+  assert(/^[\x20-\x7e]+$/.test(cjkDisposition), "a non-Latin-1 Question key still yields a valid latin-1 header value");
+  assert(
+    cjkDisposition.includes("filename*=UTF-8''%E5%95%8F%E9%A1%8C"),
+    "the non-Latin-1 key is carried percent-encoded in filename*",
+  );
+}
+
+async function testConfigurationFileExportRoute(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("config export route (#208)");
+  const question = await reload(organizationId, "sales-northwind-client-brief");
+  const cookie = (await createSessionCookie(admin)).header;
+  const invoke = async (sessionCookie: string | null, key: string): Promise<Response> =>
+    exportConfigurationRoute(request("GET", `/api/admin/questions/${key}/configuration/export`, sessionCookie), {
+      params: Promise.resolve({ key }),
+    });
+
+  const response = await invoke(cookie, question.key);
+  assert(response.status === 200, "an admin downloads the saved configuration version");
+  equal(
+    response.headers.get("content-type"),
+    "application/json; charset=utf-8",
+    "the download carries a JSON content type",
+  );
+  equal(response.headers.get("x-content-type-options"), "nosniff", "the download carries nosniff");
+  const savedVersion = question.configurationVersion;
+  if (savedVersion === null) throw new Error("The exported Question must have a saved configuration version.");
+  const disposition = response.headers.get("content-disposition") ?? "";
+  assert(
+    disposition.includes(`filename="${questionConfigFileName(question.key, savedVersion)}"`),
+    "the attachment filename is <key>-config-v<version>.json",
+  );
+  const bodyText = await response.text();
+  const parsed = parseQuestionConfigFile(bodyText, {
+    questionKey: question.key,
+    questionType: question.type,
+  });
+  assert(parsed.ok, "the downloaded body is the versioned configuration file");
+  if (parsed.ok) {
+    equal(parsed.file.version, question.configurationVersion, "the export carries the current saved version");
+    equal(parsed.file.hashes.configHash, question.configHash, "the export carries the saved config hash");
+  }
+  const second = await (await invoke(cookie, question.key)).text();
+  equal(second, bodyText, "two exports of the same version are byte-identical");
+
+  const anonymous = await invoke(null, question.key);
+  assert(anonymous.status === 401, "the export is 401 without a session");
+
+  const functions = await listFunctions(organizationId);
+  const account = await createEmployeeAccount(
+    {
+      organizationId,
+      createdByUserId: admin.userId,
+      name: "Configuration File Employee",
+      email: "config.file.employee@hk.pwc.com",
+      functionId: functions[0].id,
+    },
+    BASE,
+    72,
+  );
+  const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
+  if (!exchanged.ok) throw new Error(`Could not exchange the employee invite: ${exchanged.code}`);
+  const employeeCookie = (await createSessionCookie(exchanged.identity)).header;
+  const nonAdmin = await invoke(employeeCookie, question.key);
+  assert(nonAdmin.status === 403, "the export is refused for a non-Admin");
+
+  process.env.OPERATOR_CONSOLE_ENABLED = "false";
+  const flagOff = await invoke(cookie, question.key);
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  assert(flagOff.status === 404, "the operator flag is checked before the Admin role: flag off is a 404");
+
+  const unknown = await invoke(cookie, "not-a-question-in-this-organization");
+  assert(unknown.status === 404, "a key outside the Organization is a 404");
+  // A Multiple Choice Question also has a saved version (its configuration
+  // document is null), so its answer key and options export too; the no-version
+  // branch is defensive and its disabled state is covered by the contract test.
+  const multipleChoice = await reload(organizationId, "it-json-incident-extraction");
+  const answerKey = await invoke(cookie, multipleChoice.key);
+  const answerKeyText = await answerKey.text();
+  const answerKeyFile = parseQuestionConfigFile(answerKeyText, {
+    questionKey: multipleChoice.key,
+    questionType: multipleChoice.type,
+  });
+  assert(answerKey.status === 200, "an answer-key Question exports a configuration file");
+  assert(
+    answerKeyFile.ok,
+    `the answer-key file parses (${answerKeyFile.ok ? "ok" : answerKeyFile.error})`,
+  );
+  assert(
+    answerKeyFile.ok && answerKeyFile.file.snapshot.configuration === null,
+    "an answer-key Question exports its versioned shell with a null configuration document",
+  );
 }
 
 async function testSaveSemantics(organizationId: number, admin: AuthIdentity): Promise<void> {
@@ -1535,6 +1931,8 @@ async function main(): Promise<void> {
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   await testSeedMigration(organizationId);
   await testHttpBoundary(organizationId, admin);
+  await testConfigurationFileContract(organizationId, admin);
+  await testConfigurationFileExportRoute(organizationId, admin);
   await testSaveSemantics(organizationId, admin);
   await testTokenGoals(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);

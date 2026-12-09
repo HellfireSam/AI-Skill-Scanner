@@ -769,6 +769,13 @@ export interface MaterialView {
   previewUrl?: string;
   /** A short-lived signed URL, present only when the item is flagged downloadable. */
   downloadUrl?: string;
+  /**
+   * A file item's extracted text, carried only when it is Markdown or plain text
+   * so the Conversation rail can render it as sanitised Markdown (#211). The
+   * Agent's context and the judge payload keep reading the Asset directly, so
+   * this presentation field never changes what the model receives.
+   */
+  extractedText?: string;
 }
 
 /** Extraction provenance stored with a Question Asset (ADR-0029). */

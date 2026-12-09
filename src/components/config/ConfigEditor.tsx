@@ -15,7 +15,15 @@
  * or warning: the tab list is the pure, type-dependent `configTabsFor` helper.
  */
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import {
   configTabsFor,
   initialConfigTab,
@@ -28,6 +36,11 @@ import { QuestionTab } from "@/components/config/QuestionTab";
 import { ReferenceTab } from "@/components/config/ReferenceTab";
 import { ScoringTabPanel } from "@/components/config/ScoringTabPanel";
 import { useConfigurationDraft } from "@/components/config/useConfigurationDraft";
+import {
+  exportConfigUnavailableReason,
+  parseQuestionConfigFile,
+  questionConfigFileName,
+} from "@/lib/question-config-file";
 import type { EditableField } from "@/components/config/scoring/types";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 
@@ -81,6 +94,42 @@ export function ConfigEditor({
   const draft = useConfigurationDraft({ workbench, approvedModels });
   const [tabRequest, setTabRequest] = useState<TabRequest>(() => ({ tab: initialConfigTab(question.type) }));
   const activeTab = tabs.some((tab) => tab.id === tabRequest.tab) ? tabRequest.tab : tabs[0].id;
+  // Export config (#208) reads the saved version server-side; Import config
+  // (#209) parses the picked file against the same contract and loads it as an
+  // unsaved draft, so Save stays the only writer.
+  const configurationVersion = question.configurationVersion;
+  const exportReason = exportConfigUnavailableReason(configurationVersion);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importConfigurationFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Clearing the value lets the Admin pick the same file again after a refusal.
+    event.target.value = "";
+    if (!file) return;
+    setImportError(null);
+    if (draft.hasUnsavedEdits) {
+      const discard = window.confirm(
+        "Importing this file replaces the unsaved changes in the editor. Continue?",
+      );
+      if (!discard) return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setImportError("The configuration file could not be read.");
+      return;
+    }
+    const parsed = parseQuestionConfigFile(text, {
+      questionKey: question.key,
+      questionType: question.type,
+      byteLength: file.size,
+    });
+    if (!parsed.ok) {
+      setImportError(parsed.error);
+      return;
+    }
+    draft.loadImportedConfiguration(parsed.file.snapshot);
+  };
 
   const navigateToConfigTab = (tab: ConfigTab, sectionId?: string) => setTabRequest({ tab, sectionId });
   // Scrolling happens after the tab panel has mounted, so the section exists.
@@ -125,7 +174,60 @@ export function ConfigEditor({
                   Archive / delete
                 </button>
               </div>
+              {/* The config-file cluster (#208/#209): Import sits immediately left of
+                  Export, and both wrap under the left cluster at narrow widths. */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* A label-wrapped input keeps the picker keyboard-reachable (the
+                    input is focusable and the focus ring is drawn on the label). */}
+                <label className="btn btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
+                  Import config
+                  <input
+                    type="file"
+                    accept=".json"
+                    className="sr-only"
+                    aria-label="Configuration file to import"
+                    onChange={(event) => void importConfigurationFile(event)}
+                  />
+                </label>
+                {exportReason === null && configurationVersion !== null ? (
+                  <a
+                    className="btn btn-secondary"
+                    href={`/api/admin/questions/${encodeURIComponent(question.key)}/configuration/export`}
+                    download={questionConfigFileName(question.key, configurationVersion)}
+                  >
+                    Export config
+                  </a>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled
+                      aria-describedby="export-config-reason"
+                    >
+                      Export config
+                    </button>
+                    {/* The reason is visible beside the disabled action, not only
+                        in a hover tooltip (#208). */}
+                    <span id="export-config-reason" className="text-[12px] leading-snug text-muted">
+                      {exportReason}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
+
+            {importError === null ? null : (
+              // The refusal sits directly under the config-file actions, readable
+              // inline at the control rather than only in a transient toast (#209).
+              <div
+                role="alert"
+                className="border border-signal bg-signal-tint px-3.5 py-3 text-[12px] leading-relaxed text-ink"
+              >
+                <span className="note-title">Import failed</span>
+                {importError}
+              </div>
+            )}
 
             {draft.dangerOpen ? (
               <Dialog labelledBy="lifecycle-title" onClose={draft.closeDanger}>
@@ -142,15 +244,19 @@ export function ConfigEditor({
               <div
                 // The save-bar cluster: a refusal (including the goal/limit rule,
                 // #144) is announced as an alert beside the save actions; a success
-                // is status.
-                role={draft.message.kind === "ok" ? "status" : "alert"}
+                // is status and an imported draft is a neutral note (#209).
+                role={draft.message.kind === "error" ? "alert" : "status"}
                 className={`border px-3.5 py-3 text-[12px] leading-relaxed ${
                   draft.message.kind === "ok"
                     ? "border-ready bg-ready-tint text-ink"
-                    : "border-signal bg-signal-tint text-ink"
+                    : draft.message.kind === "info"
+                      ? "border-rule bg-band text-ink"
+                      : "border-signal bg-signal-tint text-ink"
                 }`}
               >
-                <span className="note-title">{draft.message.kind === "ok" ? "Saved" : "Not saved"}</span>
+                <span className="note-title">
+                  {draft.message.kind === "ok" ? "Saved" : draft.message.kind === "info" ? "Imported" : "Not saved"}
+                </span>
                 {draft.message.text}
               </div>
             ) : null}
