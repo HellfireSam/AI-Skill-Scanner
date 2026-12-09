@@ -629,9 +629,11 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
   const turns = raw.turns.map((turn, index) => {
     if (!isPlainObject(turn)) throw new Error(`Reference Conversation Turn ${index + 1} must be an object.`);
     const input = stringValue(turn.input, `Reference Conversation Turn ${index + 1} input`);
-    const result: { input: string; label?: string } = { input };
-    if (typeof turn.label === "string" && turn.label.trim() !== "") result.label = turn.label.trim();
-    return result;
+    // The optional per-Turn `label` is retired (#198). A legacy stored document
+    // that still carries one parses cleanly: the value is tolerated and dropped
+    // here, so the normalised document, the canonical fingerprint and the next
+    // save are all label-free.
+    return { input };
   });
   // The retired `submission` field (#145) is tolerated and ignored: a legacy stored
   // document that still carries the authored reference submission parses cleanly
@@ -813,10 +815,9 @@ export function canonicalConfigurationDocument(
     })),
     referenceConversation: configuration.referenceConversation
       ? {
-          turns: configuration.referenceConversation.turns.map((turn) => ({
-            input: turn.input,
-            ...(turn.label ? { label: turn.label } : {}),
-          })),
+          // The retired per-Turn `label` (#198) is outside the fingerprint, so a
+          // legacy document and a label-free one normalise and hash identically.
+          turns: configuration.referenceConversation.turns.map((turn) => ({ input: turn.input })),
         }
       : null,
   };
@@ -883,7 +884,10 @@ export function referenceConversationToScript(
   if (!referenceConversation) return null;
   return {
     version,
-    turns: referenceConversation.turns.map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
+    // The authored Turn is unlabelled since #198; Validation's Turn cases fall
+    // back to `Turn N`. The Golden Script `label` itself is untouched (a
+    // developer-material replay can still author one).
+    turns: referenceConversation.turns.map((turn) => ({ input: turn.input })),
     expectations: {
       // Derived, never hand-edited (user story 17): the replay completes within
       // limits, records no guardrail block, and checks the Files Out Tool

@@ -62,7 +62,6 @@ interface EditableTestCase {
 
 interface EditableTurn {
   input: string;
-  label?: string;
 }
 
 /** A Limits number input holds a whole positive count; blank becomes the minimum. */
@@ -330,8 +329,10 @@ export function useConfigurationDraft({
   const [testCases, setTestCases] = useState<EditableTestCase[]>(
     (configuration?.testCases ?? []).map((testCase) => ({ ...testCase })),
   );
+  // A legacy stored per-Turn `label` is dropped on load (#198), so the next save
+  // is label-free.
   const [referenceTurns, setReferenceTurns] = useState<EditableTurn[]>(
-    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ ...turn })),
+    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ input: turn.input })),
   );
 
   // The Agent tab's template-variable chips, live preview and pre-save warning all
@@ -527,7 +528,7 @@ export function useConfigurationDraft({
           ? {
               turns: referenceTurns
                 .filter((turn) => turn.input.trim() !== "")
-                .map((turn) => ({ input: turn.input, ...(turn.label ? { label: turn.label } : {}) })),
+                .map((turn) => ({ input: turn.input })),
             }
           : null,
     };

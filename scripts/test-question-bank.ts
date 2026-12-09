@@ -415,6 +415,16 @@ async function main(): Promise<void> {
       JSON.stringify(binaryMigrated.referenceConversation?.requiredArtifacts) === JSON.stringify(["margin-bridge.xlsx"]),
     "the declared Files Out replay expectations migrate into the Reference Conversation",
   );
+  // #198: the authored Reference Turn carries no label; the Golden Script's own
+  // label is a different developer-material field and is untouched.
+  assert(
+    JSON.stringify(binaryMigrated.referenceConversation?.turns) === JSON.stringify([{ input: "What should we do first?" }]),
+    "the authored Reference Turn migrates label-free (#198)",
+  );
+  assert(
+    binary.material?.goldenScript?.turns[0]?.label === "Open",
+    "the developer-material Golden Script label stays untouched (#198)",
+  );
 
   // The content hash pins the bytes: changing them changes the material hash.
   fs.writeFileSync(path.join(binaryDir, "cases", "gl-extract.xlsx"), "different bytes");

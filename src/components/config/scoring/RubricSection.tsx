@@ -12,13 +12,14 @@
  * Efficiency group is the third section: it has no rubric fields and instead
  * authors the Goal token usage beside the read-only Session token limit.
  *
- * **Add field** sits in the section head beside Browse defaults and appends a
- * blank field to the active rubric group's dimension; the mounted group reports
- * which section is active, so the head action cannot drift from what is read.
+ * An icon-only `+` (accessible name and title **Add field**) sits to the right of
+ * Browse defaults in the section head and appends a blank field to the active
+ * rubric group's dimension; the mounted group reports which section is active, so
+ * the head action cannot drift from what is read.
  */
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { CloseIcon, EditIcon } from "@/components/icons";
+import { CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type QuestionType } from "@/lib/types";
 import { JUDGED_DIMENSIONS, customFieldFromLibrary } from "@/lib/scoring-editor";
@@ -225,11 +226,6 @@ export function RubricSection({
   return (
     <section className="plate scroll-mt-20" id="rubric">
       <ScoringSectionHead title={SCORING_COPY.rubric.title} subtitle={SCORING_COPY.rubric.subtitle}>
-        {activeDimension !== null ? (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => addBlank(activeDimension)}>
-            {SCORING_COPY.rubric.addField}
-          </button>
-        ) : null}
         {libraryFields.length > 0 ? (
           <button
             ref={libraryTriggerRef}
@@ -238,6 +234,19 @@ export function RubricSection({
             onClick={() => setLibraryOpen(true)}
           >
             {SCORING_COPY.rubric.browseDefaults(libraryFields.length)}
+          </button>
+        ) : null}
+        {/* Icon-only + (#198) to the right of Browse defaults; still offered when
+            the Question has no default catalogue. */}
+        {activeDimension !== null ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-label={SCORING_COPY.rubric.addField}
+            title={SCORING_COPY.rubric.addField}
+            onClick={() => addBlank(activeDimension)}
+          >
+            <PlusIcon className="icon-sm" />
           </button>
         ) : null}
       </ScoringSectionHead>

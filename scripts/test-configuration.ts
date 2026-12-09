@@ -46,6 +46,7 @@ import {
   computeConfigurationHash,
   defaultQuestionConfiguration,
   normaliseQuestionConfiguration,
+  referenceConversationToScript,
 } from "../src/lib/question-configuration";
 import {
   defaultEnabledInstrumentFields,
@@ -200,6 +201,10 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     !("submission" in (conversation.material?.goldenScript?.expectations ?? {})),
     "the retired authored submission is not derived into the replay script (#145)",
   );
+  assert(
+    conversation.material?.goldenScript?.turns.every((turn) => !("label" in turn)) === true,
+    "the derived replay carries no authored Turn label (#198)",
+  );
   // A stored document from before #145 still carries `referenceConversation.submission`.
   // It must parse (ignoring the field), and the field must stay outside the
   // fingerprint so a legacy document and a new one normalise identically.
@@ -225,6 +230,31 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     canonicalConfigurationDocument(legacyDocument),
     canonicalConfigurationDocument(legacyConversation),
     "the retired submission is outside the configuration fingerprint",
+  );
+  // #198: a legacy stored document can still carry the retired per-Turn `label`.
+  // It parses (the label is tolerated and dropped) and stays outside the
+  // fingerprint, so a legacy document normalises and hashes as a label-free one.
+  const legacyLabelDocument = {
+    ...legacyConversation,
+    referenceConversation: {
+      ...legacyConversation.referenceConversation,
+      turns: legacyConversation.referenceConversation.turns.map((turn, index) =>
+        index === 0 ? { ...turn, label: "Legacy Turn label" } : turn,
+      ),
+    },
+  } as unknown as QuestionConfigurationDocument;
+  const normalisedLegacyLabel = normaliseQuestionConfiguration(legacyLabelDocument, { type: "conversation" });
+  assert(normalisedLegacyLabel.ok, "a legacy configuration document that still carries a per-Turn label parses");
+  assert(
+    normalisedLegacyLabel.ok &&
+      normalisedLegacyLabel.value !== null &&
+      normalisedLegacyLabel.value.referenceConversation?.turns.every((turn) => !("label" in turn)) === true,
+    "the retired per-Turn label is tolerated and dropped, never retained",
+  );
+  equal(
+    canonicalConfigurationDocument(legacyLabelDocument),
+    canonicalConfigurationDocument(legacyConversation),
+    "the retired per-Turn label is outside the configuration fingerprint",
   );
   // The Conversation instrument (ADR-0036, #59; #164): the template fields are
   // migrated as data with their provenance and the three-dimension weights
@@ -1300,6 +1330,49 @@ async function testReferenceConversationAuthoring(organizationId: number, admin:
     reloaded.material?.goldenScript?.turns.map((turn) => turn.input),
     [...originalInputs.slice(1), originalInputs[0]],
     "the derived replay and its expectations follow the saved Turn order",
+  );
+  assert(
+    reloaded.configuration?.referenceConversation?.turns.every((turn) => !("label" in turn)) === true,
+    "a new save stores no per-Turn label (#198)",
+  );
+  assert(
+    reloaded.material?.goldenScript?.turns.every((turn) => !("label" in turn)) === true,
+    "the derived replay carries no authored Turn label, so Validation cases fall back to Turn N (#198)",
+  );
+  const derivedReplay = referenceConversationToScript(reloaded.configuration?.referenceConversation ?? null, 1);
+  equal(
+    derivedReplay?.turns.map((turn) => turn.input),
+    [...originalInputs.slice(1), originalInputs[0]],
+    "the derived replay follows the saved Turn inputs",
+  );
+  // A legacy stored label injected into the save payload is tolerated by the
+  // parser and dropped, so the stored document re-saves label-free without a new
+  // configuration version (the label is outside the fingerprint).
+  const labelled = {
+    ...configuration,
+    referenceConversation: configuration.referenceConversation
+      ? {
+          ...configuration.referenceConversation,
+          turns: configuration.referenceConversation.turns.map((turn, index) =>
+            index === 0 ? { ...turn, label: "Legacy Turn label" } : turn,
+          ),
+        }
+      : null,
+  } as unknown as QuestionConfigurationDocument;
+  const savedLabelled = await saveQuestionConfiguration(organizationId, before.key, actor, {
+    shell: shellOf(reloaded),
+    configuration: labelled,
+  });
+  equal(savedLabelled.configHash, saved.configHash, "the retired Turn label is outside the fingerprint");
+  equal(
+    savedLabelled.configurationVersion,
+    saved.configurationVersion,
+    "re-saving a legacy Turn label appends no configuration version",
+  );
+  const reloadedLabelled = await reload(organizationId, before.key);
+  assert(
+    reloadedLabelled.configuration?.referenceConversation?.turns.every((turn) => !("label" in turn)) === true,
+    "a legacy stored Turn label is dropped on re-save",
   );
   const ready = checkReadiness(saved, await getLatestValidation(organizationId, saved.id));
   equal(ready.status, "not_ready", "a Turn reorder drops the Question out of Ready for revalidation");

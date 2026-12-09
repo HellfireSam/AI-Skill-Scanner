@@ -431,8 +431,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   draggable weight ruler, with no sum indicator and no long helper; **Reset to defaults** stays. The
   rubric section then holds the group switcher — **Deliverable {count}** / **Conversation {count}** /
   **Token Efficiency** on a Conversation, **Output {count}** / **Prompt {count}** on an Open-Ended
-  Prompt, the first group default — the rubric table and editor of §6, and one **Add field** action in
-  the section head beside **Browse defaults**. **Browse defaults** is one global library of the
+  Prompt, the first group default — the rubric table and editor of §6, and one icon-only **+** action
+  (accessible name and title **Add field**) to the right of **Browse defaults** in the section head,
+  still offered when the Question has no default catalogue. **Browse defaults** is one global library of the
   **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
   read as **Delegation** 3 / **Description** 6 / **Discernment** 4 / **Diligence** 2 tabs with
   descriptions and plain-word source references; each **+** creates an independent custom field (no
@@ -452,8 +453,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   would insert. A goal larger than the Session token limit is refused with both numbers beside the save
   actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
   Answers on an Open-Ended Prompt or, on a Conversation, the ordered reference turns a Validation replay
-  runs, with the one-line description **Validation replays this conversation**; Turn removal uses the
-  cross icon and the move-up/move-down controls stay. There is no authored submission field, because
+  runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the
+  section head (accessible name and title **Add turn**) appends a Turn; each Turn shows only its input
+  under a **Turn X input** heading — the optional per-Turn Label is retired (#198), a legacy stored label
+  is dropped on re-save and Validation's Turn cases read **Turn N** — while Turn removal uses the cross
+  icon and the move-up/move-down controls stay. There is no authored submission field, because
   Validation judges the replay's own final Agent reply and generated Artifacts (#145). The **Validation**
   rail keeps its name, shows readiness, **Run validation**, and the settled **Result** with the status on
   the left edge, Issued, **Assessor model**, Reference score and one **View replay log** button (§6).
