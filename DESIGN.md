@@ -399,9 +399,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   The filter state lives in the query string: every facet link and the search form rewrite it, a copied
   URL restores the view, and clear-filters returns to the unfiltered log. The Function filter is
   **All functions / Business / IT**.
-- **People**: one page with the **Employee access** invite form and the **Directory**. Login status is
-  plain text — Active / Invited / Not set up — with a marker only on exceptions. The tab and page title are
-  People; `/admin/employees` permanently redirects to `/admin/people`.
+- **People**: one page with the **Employee access** invite form and the **Directory**, a plain table of
+  the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
+  and page title are People; `/admin/employees` permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: four task tabs under one save bar, with the **Validation** rail
   fixed in the aside. The tabs are **Question · Scoring · Agent** and, on a Conversation, **Reference
   conversation** (an Open-Ended Prompt keeps **Validation** there because its tab stores Test cases, not
