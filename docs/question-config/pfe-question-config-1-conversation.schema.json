@@ -1,0 +1,709 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/HellfireSam/Prompting-Fluency-Evaluation/blob/main/docs/question-config/pfe-question-config-1-conversation.schema.json",
+  "title": "PFE question configuration file — Conversation (pfe-question-config/1)",
+  "description": "The JSON contract of an exported Question configuration file for a Conversation-type Question. A file is an immutable snapshot of one saved configuration version: the instrument shell plus the Conversation configuration document (Harness Profile, agent identity, Materials, Reference Conversation, guardrails, egress policy), wrapped in provenance (Question key, type, version, save time, actor and three fingerprints). Export config produces this file; Import config validates it and seeds the workbench with an unsaved draft. The file is deliberately same-Question only (the imported Question must already exist with the same key and type), and it carries no display metadata: Title, Function and Expected output are never read from or written by a file. Field descriptions here are the authoritative explanation of every value; docs/question-config/conversation-question-config.md adds the cross-field rules, the Ready gate and the authoring workflow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "questionKey", "questionType", "version", "createdAt", "actor", "hashes", "snapshot"],
+  "properties": {
+    "format": {
+      "const": "pfe-question-config/1",
+      "description": "File-format id. A different value is refused rather than guessed at. This schema documents format version 1, Conversation Question type."
+    },
+    "questionKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "The immutable Question Key of the Question this snapshot belongs to. Import refuses a file whose key does not equal the key of the Question the import is running inside: a Question's key is fixed at creation and a file for another Question is a clone/ copy operation, not an import."
+    },
+    "questionType": {
+      "const": "conversation",
+      "description": "The Question Type this file configures: `conversation` (multi-turn agent work). Import refuses a file whose type differs from the target Question's type because a Question's type is fixed at creation; switching type is an action in the workbench, not an import."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The saved configuration version this snapshot was exported from. Configuration versions are immutable and append-only; Import never trusts this number — the workbench loads the snapshot as a draft, and Save appends a new version if any instrument input changed."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp of when the exported version was saved. Provenance only: Import seeds a draft and Save records a new timestamp."
+    },
+    "actor": {
+      "$ref": "#/definitions/actor"
+    },
+    "hashes": {
+      "$ref": "#/definitions/hashes"
+    },
+    "snapshot": {
+      "$ref": "#/definitions/snapshot"
+    }
+  },
+  "definitions": {
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "name"],
+      "description": "Who saved the exported configuration version.",
+      "properties": {
+        "userId": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "The saving Admin's database user id, or null for a system actor (the demo seed uses null)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The actor's display name, recorded with the version and the Validation certificate."
+        }
+      }
+    },
+    "hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configHash", "harnessHash", "materialHash"],
+      "description": "Server-computed SHA-256 fingerprints of the exported version, in lowercase hex. They are provenance, not authoring input: Import does not verify them (it seeds a reviewable draft) and Save recomputes every fingerprint from the normalised document. An AI-authored file may therefore carry 64-hex placeholders (for example sixty-four `0` characters); a real export carries the real values.",
+      "properties": {
+        "configHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Fingerprint over the canonical instrument: the shell (statement, time limits, dimension weights, capabilities, rubric fields) plus the canonical configuration document. Display metadata and the mutable policy blocks (Attempt Policy, guardrails, egress relevance) are deliberately outside it, so changing them does not invalidate a Validation certificate."
+        },
+        "harnessHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Fingerprint over the Harness Profile content alone (its derived `version` field is excluded), so a real harness change is visible separately from a rubric change."
+        },
+        "materialHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Fingerprint over the material the certificate covers: the canonical configuration document, the judging seam and (at Validation time) the Conversation judge identity. A change to any of them returns the Question to Not Ready until it is revalidated."
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shell", "configuration"],
+      "description": "One saved version: the instrument shell and the Conversation configuration document. A Conversation file always carries a non-null `configuration`.",
+      "properties": {
+        "shell": {
+          "$ref": "#/definitions/shell"
+        },
+        "configuration": {
+          "$ref": "#/definitions/configuration"
+        }
+      }
+    },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "statement",
+        "timeLimitSeconds",
+        "nRuns",
+        "dimensionWeights",
+        "capabilities",
+        "maxAttempts",
+        "attemptAggregation",
+        "fields",
+        "options",
+        "unlimitedAttempts"
+      ],
+      "description": "The instrument shell: every Question-level value that applies to the Session as a whole. The shell participates in the configuration fingerprint except the Attempt Policy fields (`maxAttempts`, `unlimitedAttempts`, `attemptAggregation`), which stay mutable so changing them never invalidates a certificate.",
+      "properties": {
+        "type": {
+          "const": "conversation",
+          "description": "Question Type. Must equal the file's `questionType`."
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 10,
+          "description": "The examinee-facing problem statement: the situation, the decision, the deadline, the deliverable and the constraints the examinee can see. At least 10 characters (Save trims first). Design rule for an assessment item: state the situation, never the findings, and never enumerate the rubric or its traps."
+        },
+        "timeLimitSeconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600,
+          "description": "The Session's time limit in seconds (Save clamps to 30–3600). A Conversation is normally 900–1800."
+        },
+        "nRuns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How many agent runs each Turn makes (Save clamps to 1–5). Conversations use 1."
+        },
+        "dimensionWeights": {
+          "$ref": "#/definitions/dimensionWeights"
+        },
+        "capabilities": {
+          "$ref": "#/definitions/capabilities"
+        },
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many finished Attempts an Employee may take (ADR-0017). Only finished Attempts count. 0 permits none; the usual value is 1. Inert while `unlimitedAttempts` is true."
+        },
+        "unlimitedAttempts": {
+          "type": "boolean",
+          "description": "The explicit Unlimited Attempts policy value. When true, `maxAttempts` is inert. Recorded in the snapshot and stored on the Question row."
+        },
+        "attemptAggregation": {
+          "type": "string",
+          "enum": ["first", "latest", "highest", "average"],
+          "description": "How an Employee's Final Score is resolved from their Attempts: `first`, `latest`, `highest` or `average`."
+        },
+        "fields": {
+          "type": "array",
+          "description": "The scoring rubric: one entry per judged behaviour (dimension `prompt` = the examinee's Conversation conduct on the Active Path) or deliverable property (dimension `output` = the Deliverable, i.e. the confirmed final Agent reply plus generated Artifacts). A Conversation with no fields is structurally valid but scores nothing; a scored Conversation needs at least one field, and the shipped default instrument has 13 (8 prompt + 5 output). Every configured field must be elicited by the Reference Conversation before the Question can be Ready.",
+          "items": {
+            "$ref": "#/definitions/field"
+          }
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 0,
+          "description": "Always an empty array for a Conversation. Answer options belong to a Multiple Choice Selection Question; an Open-Ended Prompt has none either."
+        }
+      }
+    },
+    "dimensionWeights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["output", "prompt", "token_efficiency"],
+      "description": "Percentage weights of the three Scoring Dimensions, each 0–100. JSON Schema cannot assert the sum, but Save/Ready require the applicable weights to sum to exactly 100: for a Conversation all three apply, so output + prompt + token_efficiency = 100. Seed default and shipped bank: 45 / 45 / 10. On a Conversation, `output` is displayed as Deliverable, `prompt` as Conversation, and `token_efficiency` is computed from the Session token usage against the Goal token usage — it never has rubric fields.",
+      "properties": {
+        "output": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Weight of the Deliverable dimension: rubric fields with dimension `output` score the final confirmed Agent reply (and generated Artifacts)."
+        },
+        "prompt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Weight of the Conversation dimension: rubric fields with dimension `prompt` score the examinee's Turn inputs on the Active Path."
+        },
+        "token_efficiency": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Weight of the engine-computed Token Efficiency measurement. It has no rubric fields and no authored score."
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filesIn", "imagesIn", "filesOut", "skills", "branching"],
+      "description": "Optional interaction features enabled for this Question. Capabilities are enforced by the engine and the upload path, not just hidden in the UI, and they must be supportable by the configured Model (Save/Ready refuse a mismatch). Uploads, the Tool loop and the catalog checks still apply.",
+      "properties": {
+        "filesIn": {
+          "type": "boolean",
+          "description": "The examinee may attach documents to a Turn as model input (extracted to text)."
+        },
+        "imagesIn": {
+          "type": "boolean",
+          "description": "The examinee may attach images to a Turn as native model input. Requires a vision-capable catalog Model."
+        },
+        "filesOut": {
+          "type": "boolean",
+          "description": "The Agent Under Test may generate files through the built-in document Tool. Requires a tool-capable catalog Model; Files Out Questions also declare `requiredToolCalls`/`requiredArtifacts` on the Reference Conversation when those must be checked."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Whitelist of registered Skill package names the agent may invoke. Must be [] while Skills are hidden at the pilot: a non-empty list is only enforced (and checked against the registry) in a deployment with Skill execution enabled. Requires a tool-capable Model. The Harness Profile's `harness.skills` is a legacy mirror and is normally []."
+        },
+        "branching": {
+          "type": "boolean",
+          "description": "Whether the examinee may edit an earlier Turn input or regenerate an earlier Agent reply, with only the Active Path assessed. Branching is always available for a Conversation (#181): a saved configuration normalises this to true, and only a historical pinned Session may still read false."
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "description", "kind", "target", "weight", "dimension", "sortOrder"],
+      "description": "One Rubric Field: a single judged behaviour or deliverable property with its scoring rule, target and weight.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_]+$",
+          "description": "Stable identifier. It keys stored judgements, evidence rows and the judge payload, so a key must stay unique within this file and must never be renamed or removed once an Attempt has been scored under it (Save refuses; add a new field for a new behaviour instead). Save rewrites any character outside A–Z, a–z, 0–9 and `_` to `_`; the seed convention is lowercase snake_case with a `conv_` prefix for prompt fields and a `del_` prefix for output fields."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Reader-facing field name, shown on the Config View and the Session report."
+        },
+        "description": {
+          "type": "string",
+          "description": "The assessment criterion the judge applies: what counts, what does not count, and any case-specific facts it must check. This is admin-side text and is never shown to the examinee. It may reference Material title identifiers in the same `{{Title}}` form as the system prompt; an unresolvable reference fails Save and Ready. A field with an empty description is structurally legal but gives the judge no criterion."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["boolean", "count_at_least", "zero_at_target", "count_at_most"],
+          "description": "Scoring rule. `boolean` (Yes/No, direction present): true = 100, false = 0; target is always 1. `count_at_least` (Full at target, direction rises): score rises linearly to 100 at/above the Target Value; target 0 behaves as 1. `zero_at_target` (Zero at target, direction falls): 100 at 0 occurrences, linear fall to 0 at the Target Value; target must be at least 1. `count_at_most` is retired from authoring (#207): it stays readable for historical snapshots but must not be used in a new configuration."
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The Target Value for a counted rule. For `count_at_least` it is the count at which full marks start (0 = at least one). For `zero_at_target` it is the count at which the score reaches zero (must be at least 1). For `boolean` it is always 1 and carries no meaning. For retired `count_at_most` it is the tolerated limit."
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Relative weight of the field within its dimension; must be greater than 0 (no upper bound and no required sum — all-1 is common)."
+        },
+        "dimension": {
+          "type": "string",
+          "enum": ["output", "prompt"],
+          "description": "Which fitted dimension the field scores: `output` = the Deliverable (the confirmed final Agent reply and its generated Artifacts); `prompt` = the Conversation (the examinee's Turn inputs on the Active Path). `token_efficiency` is computed by the engine and can never carry a field."
+        },
+        "sourceRef": {
+          "type": ["string", "null"],
+          "description": "Optional plain-words provenance for display only, e.g. \"Anthropic's 4D Framework · Discernment #17\", \"This case's brief\" or \"Self-designed\". Legacy machine tags are normalised for display; this value never affects scoring."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Display order of the field within the rubric (0-based)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "boolean"
+              }
+            },
+            "required": ["kind"]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "const": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "zero_at_target"
+              }
+            },
+            "required": ["kind"]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["harness", "agent", "guardrails", "egress", "materials", "testCases", "referenceConversation"],
+      "description": "The Conversation configuration document: how the Agent Under Test runs, what the examinee's case file contains and what Validation replays. It is the only place these values are stored — there is no separate repository configuration read at runtime.",
+      "properties": {
+        "harness": {
+          "$ref": "#/definitions/harness"
+        },
+        "agent": {
+          "$ref": "#/definitions/agent"
+        },
+        "guardrails": {
+          "$ref": "#/definitions/guardrails"
+        },
+        "egress": {
+          "$ref": "#/definitions/egress"
+        },
+        "materials": {
+          "type": "array",
+          "description": "The ordered case file: the Material Items the examinee reads and/or the Agent Under Test receives. Authored order is significant — it is the examinee's reading order, the order contributions join `{{materials}}`, and part of the fingerprint, so reordering is a real configuration change. There is no maximum count.",
+          "items": {
+            "$ref": "#/definitions/materialItem"
+          }
+        },
+        "testCases": {
+          "type": "array",
+          "maxItems": 0,
+          "description": "Always an empty array for a Conversation. Test Cases (scenario input + Reference Answer) are Open-Ended Prompt material; a Conversation's replay material is `referenceConversation` and its Materials."
+        },
+        "referenceConversation": {
+          "$ref": "#/definitions/referenceConversation"
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "systemPrompt", "templateVariables", "model", "skills", "limits"],
+      "description": "The Harness Profile: the fixed configuration every examinee gets for this Question version. It is identical for every examinee and every run of this version.",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Recorded Harness Profile version (usually 1). Informational: the effective harness version is the file's `version`, which the runtime copies into the harness; neither value enters the configuration or harness fingerprint."
+        },
+        "systemPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required for a Conversation: a non-blank template for the Agent Under Test's system prompt. It is sent at the start of every model call, ahead of the Active Path history. Supported placeholders: `{{questionContext}}` (the Question statement), `{{materials}}` (every Material Item disclosed in the Agent's context, in authored order, joined by a blank line), and one identifier per in-context Material Item written as that item's exact title — `{{Supplier policy}}`. A hidden legacy alias `{{material_N}}` (1-based authored position) still resolves for an already-saved prompt but is not offered; a Material titled with that form is refused. Every placeholder must resolve or Save/Ready refuses with the available list. If the prompt omits `{{materials}}`, the in-context Materials are stored and shown to the examinee but never reach the model — a silent authoring trap."
+        },
+        "templateVariables": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The placeholder names the prompt uses, in first-seen order. Exported for information and recomputed from `systemPrompt` on every save, so a hand-edited list is never trusted."
+        },
+        "model": {
+          "$ref": "#/definitions/harnessModel"
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Legacy mirror of the Skill whitelist. The real whitelist is `shell.capabilities.skills`; the workbench never authors this copy, and a current configuration normally has []."
+        },
+        "limits": {
+          "$ref": "#/definitions/limits"
+        }
+      }
+    },
+    "harnessModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "temperature"],
+      "description": "The catalog Model that runs the Agent Under Test, plus its authored sampling. The deployment's Provider/Model catalog resolves the catalog id to a Provider connection and a wire model id; the model declared capabilities (vision, tools, reasoning) must cover the enabled Question Capabilities.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Provider/Model catalog id and deployment allowlist member (APPROVED_AGENT_MODELS). The default deployment catalog offers `deepseek-flash` (vision, tools and reasoning capable) and `deepseek-chat` (tools and reasoning, no vision), and `deepseek-flash` is the default. A model not declared in the catalog is refused at Save and at Session start."
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Sampling temperature, 0–2. New Questions default to 0.3; a stored configuration keeps its recorded value. For consistency of a fixed instrument, keep it low (0–0.4)."
+        },
+        "topP": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional nucleus-sampling threshold, 0–1. The workbench does not author it but round-trips a stored value; omit for a new configuration."
+        },
+        "reasoningEffort": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional provider reasoning effort, e.g. `low`, `medium`, `high` or `none` (deployment/provider specific). Requires a Model that declares `reasoning`. New Questions start at `low`; the hidden reasoning tokens count against the Session token limit."
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxSessionTokens",
+        "maxFileBytes",
+        "maxSteps",
+        "maxOutputChars",
+        "maxTurnInputChars",
+        "maxSubmissionChars",
+        "maxFilesPerSubmission",
+        "maxFilesPerTurn"
+      ],
+      "description": "The Session's hard budgets, enforced by the engine's guardrail chain and the provider adapter. All values are positive whole numbers. The seven values other than the token pair are optional in a stored document and fall back to the defaults given in each description; an exported snapshot writes all of them.",
+      "properties": {
+        "maxSessionTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The Session token limit: a hard cap on the whole Session — every Turn, every model call and all hidden reasoning count against it. It also drives the examinee's remaining-token ring, warning and exhausted state, and refuses the next Turn once spent. There is no per-Turn token cap and no Turn cap. New Questions default to 100000; a Conversation bank item is typically 16000–120000. Default when omitted: 100000."
+        },
+        "goalSessionTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional Goal token usage: the target Token Efficiency is scored against. It never blocks, warns or truncates anything and must not exceed `maxSessionTokens` (Save and Ready refuse that pair with the same reason). Omit it to score Token Efficiency against the Session token limit, which is the legacy and default behaviour."
+        },
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Largest file (in bytes) accepted for a Material upload or a Turn-input attachment. Default when omitted: 10485760 (10 MiB)."
+        },
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum Tool steps in one Agent reply. Default when omitted: 8."
+        },
+        "maxOutputChars": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum characters in one Agent reply. An oversized reply is discarded and the Turn is blocked with a recorded verdict. Default when omitted: 16000; Conversation bank items typically use 4000–6000."
+        },
+        "maxTurnInputChars": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum characters in one examinee Turn input. Default when omitted: 8000."
+        },
+        "maxSubmissionChars": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum characters in a Submission. For a Conversation the judged deliverable is the confirmed final Agent reply plus generated Artifacts; this cap still bounds the submission text. Default when omitted: 20000."
+        },
+        "maxFilesPerSubmission": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum files a Submission may carry. Default when omitted: 3."
+        },
+        "maxFilesPerTurn": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum files one examinee Turn may carry (Files In / Images In). Default when omitted: 3."
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description"],
+      "description": "The Agent Under Test's display identity on the instrument: who the examinee is told they are working with.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Agent display name, e.g. \"Renewal analyst\" or \"Customer-insight analyst\"."
+        },
+        "description": {
+          "type": "string",
+          "description": "One or two sentences describing what the agent does, shown to the examinee. Plain prose; no rubric content."
+        }
+      }
+    },
+    "guardrails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelId", "promptInjection", "taskRelevance"],
+      "description": "The Conversation-only Guardrail Policies: two independent, fail-closed checks on the examinee's typed Turns. They belong to the Question but are deliberately excluded from the configuration and material fingerprints, so tuning them never invalidates a Validation certificate; a Session snapshots them at start. The Config View no longer offers enable toggles: a workbench save always stores both enabled and the relevance guardrail blocking (a historical snapshot may still record other values, and the engine keeps honouring them for that pinned Session).",
+      "properties": {
+        "modelId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Catalog Model id the shared classifier runs, or null to follow the Harness Profile's model. A model no longer in the catalog fails closed."
+        },
+        "promptInjection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "threshold"],
+          "description": "The Prompt-Injection Guardrail: deterministic rules plus the classifier judge prompt injection, jailbreaks, data exfiltration and unsafe content. It always blocks and has no warn option; a classifier outage fails closed.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether the guardrail runs. Always true on a current save."
+            },
+            "threshold": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "Confidence (0–1, greater than 0) a classifier hit must reach to be actioned. Deterministic rules ignore it. Default 0.7; the workbench UI clamps a typed value to 0.05–1."
+            }
+          }
+        },
+        "taskRelevance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "action", "threshold", "taskScope"],
+          "description": "The Task-Relevance Guardrail: the classifier judges whether the examinee's typed Turn is unrelated to the Question's task scope, and can block or warn. Fails closed for either action.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether the guardrail runs. Always true on a current save."
+            },
+            "action": {
+              "type": "string",
+              "enum": ["block", "warn"],
+              "description": "What a high-confidence off-task hit does: `block` refuses the Turn, `warn` records a warning. Current saves always store `block`."
+            },
+            "threshold": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "Confidence (0–1, greater than 0) a classifier hit must reach to be actioned. Default 0.7; the workbench UI clamps a typed value to 0.05–1."
+            },
+            "taskScope": {
+              "type": ["string", "null"],
+              "description": "The Admin-authored statement of what counts as on-task for this Question (e.g. \"Deciding whether to accept or renegotiate the supplier renewal, using the proposal, the policy and the account note\"). null means the derived Task Scope: the Question statement plus each Material Item's title and leading text at the pinned configuration version. Blank becomes null on save. This value is outside the fingerprints."
+            }
+          }
+        }
+      }
+    },
+    "egress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "scope", "threshold", "modelId"],
+      "description": "The Conversation-only advisory relevance policy for governed network egress: it can record a warning about a searched or fetched source that does not match the task's source material but can never block a source or a Turn. It is hidden and forced off at the pilot; it is excluded from the fingerprints and snapshotted at Session start.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the advisory relevance classifier runs on networked Tool sources. Opt-in; false in the pilot."
+        },
+        "scope": {
+          "type": "string",
+          "description": "The task's source-material statement, e.g. \"Q3 2025 financial results, industry benchmarks and the attached board pack\". The workbench normally derives it from the Question statement and Materials; an empty scope on an enabled policy is filled with that derived text at save."
+        },
+        "threshold": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "Relevance (0–1, greater than 0) a source must reach to count as on-task; below it the source is recorded as a warning. Default 0.7."
+        },
+        "modelId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Catalog Model id the relevance classifier runs, or null to follow the Harness Profile's model."
+        }
+      }
+    },
+    "materialItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title", "disclosure"],
+      "description": "One unit of the case file: a text block or an uploaded Question Asset, with its own Disclosure. A text item carries its body; a file item references an immutable, Question-scoped Question Asset by id.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id, unique within the file; keys the editor and participates in the material fingerprint. Save falls back to `material-N` (authored 1-based position) for a blank id. The seed convention is lower-case kebab-case (e.g. `customer-feedback`)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["text", "file"],
+          "description": "`text` = the body is authored in `text`; `file` = the body is an uploaded Question Asset referenced by `assetId`."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!.*[{}])(?!materials$)(?!questionContext$)(?!material_[1-9][0-9]*$).*\\S.*$",
+          "description": "Required title. It is also the item's system-prompt identifier when the item is in the Agent's context: the author inserts it as `{{Title}}`, and the substitution carries a `--- Title ---` header plus the item's content. Constraints: non-blank; no `{` or `}`; unique across the file's items; must not be the reserved variable `materials` or `questionContext`; must not look like the legacy `material_N` alias. Titles are trimmed for the identifier, and renaming a title that a prompt or criterion references fails Save/Ready until the reference is updated."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Required for `kind: \"text\"`: the authored body, kept byte-for-byte. Rejected only when blank. This is the exact text the examinee sees and (when in the agent context) part of what the Agent Under Test receives."
+        },
+        "assetId": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Required for `kind: \"file\"`: the id of an immutable Question Asset owned by this Question (uploaded in the Materials editor or by the seed). Asset ids are Question-scoped, which is why a file with file Materials is only usable against the Question that owns those assets; an AI authoring a new configuration should use text items unless the assets already exist. A document asset contributes its extracted text under a filename header; an image asset is delivered to a vision-capable model as a native image part."
+        },
+        "disclosure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shownToExaminee", "downloadable", "inAgentContext"],
+          "description": "The item's two independent delivery channels. An item may use either or both; an item with neither is invisible and should not be authored.",
+          "properties": {
+            "shownToExaminee": {
+              "type": "boolean",
+              "description": "Render the item as text (or an image thumbnail) on the examinee's problem screen."
+            },
+            "downloadable": {
+              "type": "boolean",
+              "description": "Expose the original file through a signed download link. Download is always allowed and no longer an authored choice (#181): Save normalises this to true and the field is stored only so a historical pinned Session keeps the channels it snapshotted."
+            },
+            "inAgentContext": {
+              "type": "boolean",
+              "description": "Contribute this item to the rendered `{{materials}}` variable and expose its title identifier to the system prompt and rubric descriptions. An item with this false is examinee-only: the agent never sees it, which is how a Question forces the examinee to decide what context to convey. Delivering an image item this way additionally requires a vision-capable Model."
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "text"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "required": ["assetId"]
+      }
+    },
+    "referenceConversation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["turns"],
+      "description": "The Reference Conversation: the ordered examinee Turn inputs Validation replays against the pinned Harness Profile and judges with the Conversation instrument. It is required for Ready (null is legal only on an unfinished draft) and is the replay baseline, not a model answer: it is a competent minimum that must elicit every configured Rubric Field. The judged deliverable is the replay's own confirmed final Agent reply plus any generated Artifacts — there is deliberately no authored submission, and a retired per-Turn `label` is tolerated then dropped on save.",
+      "properties": {
+        "turns": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ordered examinee Turn inputs. Each is replayed through the same agent call path and Harness limits as a live Turn. Author enough Turns to occasion every rubric field: a prompt field that the reference never gives the examinee an opportunity to show makes Validation fail (\"The Reference Conversation does not elicit field(s) …\"). A typical reference is 4–6 Turns.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input"],
+            "properties": {
+              "input": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "description": "One examinee Turn input, non-blank."
+              }
+            }
+          }
+        },
+        "requiredToolCalls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "description": "Files Out only: Tool names the replay must invoke at least once. Omit when empty (an empty array is normalised away)."
+        },
+        "requiredArtifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "description": "Files Out only: generated Artifact filenames (extension included) the replay must produce. Checked against the files the replay actually creates. Omit when empty."
+        }
+      }
+    }
+  }
+}

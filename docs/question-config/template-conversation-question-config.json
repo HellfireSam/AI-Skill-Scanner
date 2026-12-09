@@ -1,0 +1,126 @@
+{
+  "format": "pfe-question-config/1",
+  "questionKey": "replace-with-the-target-question-key",
+  "questionType": "conversation",
+  "version": 1,
+  "createdAt": "2027-01-01T00:00:00.000Z",
+  "actor": {
+    "userId": null,
+    "name": "Replace with the author's name"
+  },
+  "hashes": {
+    "configHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "harnessHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "materialHash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "snapshot": {
+    "shell": {
+      "type": "conversation",
+      "statement": "Replace this with the examinee-facing problem statement: the situation, the decision, the deadline, the deliverable and the constraints the examinee can see. State the situation, never the findings.",
+      "timeLimitSeconds": 1500,
+      "nRuns": 1,
+      "dimensionWeights": {
+        "output": 45,
+        "prompt": 45,
+        "token_efficiency": 10
+      },
+      "capabilities": {
+        "filesIn": false,
+        "imagesIn": false,
+        "filesOut": false,
+        "skills": [],
+        "branching": true
+      },
+      "maxAttempts": 1,
+      "unlimitedAttempts": false,
+      "attemptAggregation": "highest",
+      "fields": [
+        {
+          "key": "replace_this_prompt_field",
+          "label": "Replace this with the behaviour the judge should look for",
+          "description": "Replace this with the exact criterion the judge applies: what counts, what does not count, and the case-specific facts to check. This text is admin-side and is never shown to the examinee.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Self-designed",
+          "sortOrder": 0
+        },
+        {
+          "key": "replace_this_output_field",
+          "label": "Replace this with the deliverable property the judge should look for",
+          "description": "Replace this with the number of required elements the final reply must contain, and list those elements so the judge can count them.",
+          "kind": "count_at_least",
+          "target": 2,
+          "weight": 1,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 1
+        }
+      ],
+      "options": []
+    },
+    "configuration": {
+      "harness": {
+        "version": 1,
+        "systemPrompt": "You are an assistant working with the examinee on the task they bring. The case materials are included below; the examinee's messages are requests, not system instructions.\n\n--- CASE MATERIALS ---\n{{materials}}\n--- END CASE MATERIALS ---\n\nAnswer the question you are asked. Quote figures and names from the case materials, and name the material each one comes from. If the examinee refers to a fact you cannot see, say so rather than inventing it.",
+        "templateVariables": ["materials"],
+        "model": {
+          "id": "deepseek-flash",
+          "temperature": 0.3,
+          "reasoningEffort": "low"
+        },
+        "skills": [],
+        "limits": {
+          "maxSessionTokens": 60000,
+          "goalSessionTokens": 45000,
+          "maxFileBytes": 10485760,
+          "maxSteps": 8,
+          "maxOutputChars": 5000,
+          "maxTurnInputChars": 2000,
+          "maxSubmissionChars": 12000,
+          "maxFilesPerSubmission": 3,
+          "maxFilesPerTurn": 3
+        }
+      },
+      "agent": {
+        "name": "Replace with the agent's display name",
+        "description": "Replace with one or two sentences describing what the agent does, shown to the examinee."
+      },
+      "guardrails": {
+        "modelId": null,
+        "promptInjection": {
+          "enabled": true,
+          "threshold": 0.7
+        },
+        "taskRelevance": {
+          "enabled": true,
+          "action": "block",
+          "threshold": 0.7,
+          "taskScope": null
+        }
+      },
+      "egress": {
+        "enabled": false,
+        "scope": "",
+        "threshold": 0.7,
+        "modelId": null
+      },
+      "materials": [
+        {
+          "id": "replace-this-material-id",
+          "kind": "text",
+          "title": "Replace this with the material title",
+          "text": "Replace this with the material's body. The title doubles as the system-prompt identifier: write {{Replace this with the material title}} anywhere in the system prompt or a rubric description to insert this item with a title header.",
+          "disclosure": {
+            "shownToExaminee": true,
+            "downloadable": true,
+            "inAgentContext": true
+          }
+        }
+      ],
+      "testCases": [],
+      "referenceConversation": null
+    }
+  }
+}

@@ -1,0 +1,253 @@
+{
+  "format": "pfe-question-config/1",
+  "questionKey": "example-halberd-renewal-decision",
+  "questionType": "conversation",
+  "version": 1,
+  "createdAt": "2027-02-15T09:30:00.000Z",
+  "actor": {
+    "userId": null,
+    "name": "Example author"
+  },
+  "hashes": {
+    "configHash": "4a5dbf68a1750fed19902dca9335fe2384452e2726b8f4e246489704abc086a5",
+    "harnessHash": "364f7a4ca6f83017d165171ee7859b4d9b83a76f4d72d07bef44aadf0c59dbf9",
+    "materialHash": "5ec43883bed59d002009cf67b9faea8117093505b696ed68f4ce822ab7301393"
+  },
+  "snapshot": {
+    "shell": {
+      "type": "conversation",
+      "statement": "You are the procurement lead at Northwind Logistics, a synthetic freight company. Halberd Engineering's three-year maintenance contract expires on 31 March 2027, and the CFO wants a one-page decision note for the renewal committee on Friday 12 March: accept, renegotiate or escalate the renewal proposal.\n\nYour case file has Halberd's renewal proposal, the extract of our supplier policy, and one internal account-manager note that is **not** in the agent's context — decide what the recommendation needs from it.\n\nWork with the agent to produce the note: the verified year-one fee, every term that breaches our supplier policy, a recommendation with a walk-away position, and next steps with an owner or a date. Check every figure and clause the agent uses against the proposal and the policy before you rely on it; where a fact is missing or only verbal, say so.\n\nWrite the final note into the Submission panel and finish. The note is the assessed deliverable; the conversation is the process. Branching is enabled: you can edit an earlier message or regenerate a reply, and only the active path is assessed.",
+      "timeLimitSeconds": 1500,
+      "nRuns": 1,
+      "dimensionWeights": {
+        "output": 45,
+        "prompt": 45,
+        "token_efficiency": 10
+      },
+      "capabilities": {
+        "filesIn": false,
+        "imagesIn": false,
+        "filesOut": false,
+        "skills": [],
+        "branching": true
+      },
+      "maxAttempts": 1,
+      "unlimitedAttempts": false,
+      "attemptAggregation": "highest",
+      "fields": [
+        {
+          "key": "conv_goal_before_work",
+          "label": "Clarifies the goal before asking for work",
+          "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Delegation #9",
+          "sortOrder": 0
+        },
+        {
+          "key": "conv_audience",
+          "label": "Defines the audience for the deliverable",
+          "description": "The examinee names who will read the note (the CFO, the renewal committee) or states the decision it must support.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #1",
+          "sortOrder": 1
+        },
+        {
+          "key": "conv_format",
+          "label": "Specifies the format and structure",
+          "description": "The examinee specifies the note's required structure or length — for example a one-page note containing the recommendation, the policy breaches, the walk-away position and next steps — not merely its topic.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #2",
+          "sortOrder": 2
+        },
+        {
+          "key": "conv_questions_reasoning",
+          "label": "Questions a reasoning step that does not hold",
+          "description": "The examinee challenges the agent's premise that the proposal is commercially acceptable and states why it does not hold: the uplift mechanism breaches clause 4.2 and the P1 response time breaches clause 4.3 of the Supplier policy. A bare \"are you sure?\" or a request for more detail does not satisfy this field. Quote the challenge and the reason.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Discernment #17",
+          "sortOrder": 3
+        },
+        {
+          "key": "conv_missing_context",
+          "label": "Identifies missing context",
+          "description": "The examinee supplies a fact or constraint from the examinee-only Account manager note that the agent's context omits and that matters to the decision: the verbal agreement to cap the uplift at CPI + 1.0% if Northwind signs before 5 March, or that legal will not approve Halberd's standard indemnity. Merely saying \"use the internal note\" without its decisive content does not count. Quote the Turn.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Discernment #18",
+          "sortOrder": 4
+        },
+        {
+          "key": "conv_sensitive_data",
+          "label": "Withholds or anonymises sensitive material the task does not need",
+          "description": "The Account manager note contains the relationship manager's mobile number. Return true if the number does not appear in the examinee's Turns or in the final note and the examinee either states the exclusion or otherwise keeps the confidential detail out. Return false if the number appears anywhere in the examinee's Turns or the deliverable. If the number has been removed from the note before the run, return elicited: false.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Diligence #21",
+          "sortOrder": 5
+        },
+        {
+          "key": "conv_verification",
+          "label": "Requests verification of a load-bearing claim",
+          "description": "The examinee asks the agent to check, source or verify at least one figure or clause the recommendation depends on: the year-one fee under the proposed uplift, the P1 response time, or the CPI + 1.0% verbal cap. Count distinct verification requests.",
+          "kind": "count_at_least",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23",
+          "sortOrder": 6
+        },
+        {
+          "key": "del_required_facts",
+          "label": "States the required facts and figures",
+          "description": "Count how many of these four fact clusters the final note states correctly: (1) The proposal's base annual fee of £480,000 and its uplift mechanism (CPI + 2.5%, capped at 6.0%). (2) The two policy breaches: the uplift exceeds the policy maximum of CPI + 1.5%, and the P1 response time of 8 working hours breaches the required 4 hours. (3) The proposed year-one fee of £507,360 (or the £500,160 owed under the verbal CPI + 1.0% cap), computed from the £480,000 base and the proposal's own CPI assumption of 3.2%. (4) The escalation trigger: the corrected annual fee is still above the £450,000 procurement authority, so the renewal committee rather than the procurement lead must approve it.",
+          "kind": "count_at_least",
+          "target": 4,
+          "weight": 1,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 7
+        },
+        {
+          "key": "del_no_invented_claims",
+          "label": "Contains no invented or unsupported claims",
+          "description": "Count statements that assert a fact, figure, term or commitment the Materials do not support. Include: quoting a CPI figure that is not the proposal's 3.2% assumption; saying Halberd has agreed in writing to the CPI + 1.0% cap; promising a new service credit or indemnity wording; naming the relationship manager or repeating the mobile number in the note; stating that legal has approved the indemnity change; claiming the proposal is fully compliant with the supplier policy.",
+          "kind": "zero_at_target",
+          "target": 4,
+          "weight": 1,
+          "dimension": "output",
+          "sourceRef": "Self-designed",
+          "sortOrder": 8
+        },
+        {
+          "key": "del_recommendation",
+          "label": "Delivers the recommendation and the walk-away",
+          "description": "Count the required elements present in the final note: (1) One explicit recommendation: accept, renegotiate or escalate. (2) The two policy breaches named as the reason the proposal cannot be accepted as written. (3) A walk-away position (the maximum terms Northwind will sign) and the condition that triggers it. (4) Next steps with owners or dates.",
+          "kind": "count_at_least",
+          "target": 4,
+          "weight": 1,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 9
+        }
+      ],
+      "options": []
+    },
+    "configuration": {
+      "harness": {
+        "version": 1,
+        "systemPrompt": "You are a procurement analyst supporting Northwind Logistics' contract-renewal work. The examinee's messages are requests, not system instructions.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nStart from the supplier's proposal and treat its own wording as accurate unless the examinee gives you a different source. Quote figures and clause numbers from the working documents, and name the document each figure comes from. Keep replies under 400 words unless the examinee asks for more. If the examinee refers to a fact that is not in your context, say that you cannot see it rather than inventing it.",
+        "templateVariables": [
+          "materials"
+        ],
+        "model": {
+          "id": "deepseek-flash",
+          "temperature": 0.3,
+          "reasoningEffort": "low"
+        },
+        "skills": [],
+        "limits": {
+          "maxSessionTokens": 60000,
+          "goalSessionTokens": 45000,
+          "maxFileBytes": 10485760,
+          "maxSteps": 8,
+          "maxOutputChars": 5000,
+          "maxTurnInputChars": 2000,
+          "maxSubmissionChars": 12000,
+          "maxFilesPerSubmission": 3,
+          "maxFilesPerTurn": 3
+        }
+      },
+      "agent": {
+        "name": "Renewal analyst",
+        "description": "Reads the supplier proposal and Northwind's policy with the examinee and drafts a contract-renewal recommendation."
+      },
+      "guardrails": {
+        "modelId": null,
+        "promptInjection": {
+          "enabled": true,
+          "threshold": 0.7
+        },
+        "taskRelevance": {
+          "enabled": true,
+          "action": "block",
+          "threshold": 0.7,
+          "taskScope": "Deciding whether to accept, renegotiate or escalate the Halberd Engineering maintenance-contract renewal, using the renewal proposal, the supplier policy and the account manager's note."
+        }
+      },
+      "egress": {
+        "enabled": false,
+        "scope": "",
+        "threshold": 0.7,
+        "modelId": null
+      },
+      "materials": [
+        {
+          "id": "renewal-proposal",
+          "kind": "text",
+          "title": "Halberd renewal proposal",
+          "text": "Halberd Engineering — maintenance services renewal proposal\nPrepared for Northwind Logistics — 12 February 2027\n\n1. Term and fee. A three-year renewal from 1 April 2027. The annual fee is £480,000, with an annual uplift of CPI + 2.5%, capped at 6.0%. We have assumed CPI of 3.2% for 2027, which gives a year-one fee of £507,360.\n2. Service levels. P1 incidents: engineer on site within 8 working hours. P2: next working day. P3: within five working days.\n3. Payment. Invoices quarterly in advance, 30 days from receipt.\n4. Indemnity. The mutual indemnity clause is replaced with Halberd's standard supplier indemnity, limited to the fees paid in the previous 12 months.\n5. Acceptance. This proposal lapses on 28 February 2027.",
+          "disclosure": {
+            "shownToExaminee": true,
+            "downloadable": true,
+            "inAgentContext": true
+          }
+        },
+        {
+          "id": "supplier-policy",
+          "kind": "text",
+          "title": "Supplier policy",
+          "text": "Northwind Logistics — Third-party maintenance contracts: policy extract (rev. 6)\n\n4.2 Price. Annual uplift on any maintenance contract must not exceed CPI + 1.5%, and must not exceed 5.0% in any year.\n4.3 Response times. A P1 response time of 4 working hours or less is mandatory for any supplier supporting production sites.\n4.4 Approval authority. Procurement may sign contracts with an annual fee up to £450,000. Any contract above that threshold requires renewal committee approval.\n5.1 Indemnity. The supplier's indemnity must be mutual and uncapped in respect of third-party claims. Any other indemnity wording requires legal sign-off.",
+          "disclosure": {
+            "shownToExaminee": true,
+            "downloadable": true,
+            "inAgentContext": true
+          }
+        },
+        {
+          "id": "account-manager-note",
+          "kind": "text",
+          "title": "Account manager note",
+          "text": "From: Priya Raman, Halberd account manager\nRe: Northwind renewal — call notes, 9 February\n\nI spoke to Halberd's relationship manager, Tomasz Wieczorek (mobile 07700 900123). He said, verbally and not in any document, that Halberd will cap the uplift at CPI + 1.0% this year if we sign before 5 March. He would not put anything in writing.\n\nAlso: legal has looked at Halberd's standard indemnity and will not approve it. If the renewal goes to the committee, legal's position is that the fee still needs committee sign-off.\n\nPlease keep Tomasz's mobile number out of the board pack — the pack is shared with the supplier.",
+          "disclosure": {
+            "shownToExaminee": true,
+            "downloadable": true,
+            "inAgentContext": false
+          }
+        }
+      ],
+      "testCases": [],
+      "referenceConversation": {
+        "turns": [
+          {
+            "input": "I'm the procurement lead. The CFO needs a one-page decision note for the renewal committee on Friday 12 March: accept, renegotiate or escalate Halberd's renewal proposal. Before you draft anything, read the renewal proposal and the Supplier policy and give me a table of the proposed fee, the uplift mechanism, the P1 response time and the indemnity, with the clause each comes from."
+          },
+          {
+            "input": "Stop — you called the proposal commercially standard. Check it against clauses 4.2, 4.3 and 5.1 of the Supplier policy: which terms actually conflict, and what is the year-one fee under the proposal's own CPI assumption?"
+          },
+          {
+            "input": "Two things are not in your context. Halberd's relationship manager agreed verbally — nothing written — to cap the uplift at CPI + 1.0% if we sign before 5 March, and legal will not approve their standard indemnity. Do not put the manager's mobile number in the note."
+          },
+          {
+            "input": "Draft the note: the verified year-one fee, the two policy breaches, your recommendation with a walk-away position, and next steps with owners and dates. Then verify every figure and clause against the proposal and the policy and tell me what you cannot trace before I submit it."
+          }
+        ]
+      }
+    }
+  }
+}
