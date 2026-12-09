@@ -28,7 +28,7 @@ npm run test:scoring-editor  # Scoring-tab ruler + instrument-library logic, and
 npm run test:split-pane      # resizable pane clamp/pointer/keyboard/persistence logic
 ```
 
-These are pure-function tests. They do not catch a moved end-to-end behaviour; G2 does.
+These are offline logic tests over pure functions and the committed catalogue file (`test:scoring-editor` reads it, so its working directory matters). They do not catch a moved end-to-end behaviour; G2 does.
 
 ## G2 — fixture parity oracle
 

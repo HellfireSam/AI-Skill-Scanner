@@ -41,8 +41,10 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   // The Scoring default library is one global list of fields adapted from
   // Anthropic's 4D AI Fluency Framework behavioural indicators (#188): every
   // rubric-authoring Question Type offers the same list, and no per-Question
-  // authored revision or case-specific field enters it (#165).
-  const libraryFields = fourDLibraryFields();
+  // authored revision or case-specific field enters it (#165). Multiple Choice
+  // has no rubric, so it must not depend on the developer-material catalogue
+  // being readable.
+  const libraryFields = question.type === "multiple_choice" ? [] : fourDLibraryFields();
 
   return (
     <div>

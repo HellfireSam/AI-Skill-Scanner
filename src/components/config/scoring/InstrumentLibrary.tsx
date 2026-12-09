@@ -79,7 +79,7 @@ export function InstrumentLibrary({
 
       <SectionSwitcher
         sections={sections}
-        ariaLabel="4D dimensions"
+        ariaLabel="4D competencies"
         idPrefix="library"
         className="library-switcher"
         panelClassName="library-panel"

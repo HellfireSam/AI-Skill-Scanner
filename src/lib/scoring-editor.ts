@@ -103,7 +103,7 @@ export function formatWeight(value: number): string {
 // Default library (#182)
 // ---------------------------------------------------------------------------
 
-/** The two judged dimensions, in the order the rubric groups and library render. */
+/** The two judged dimensions, in the order the rubric groups render. */
 export const JUDGED_DIMENSIONS: readonly FieldDimension[] = ["output", "prompt"];
 
 /**

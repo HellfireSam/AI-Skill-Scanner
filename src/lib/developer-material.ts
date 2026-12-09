@@ -674,9 +674,10 @@ export function loadQuestionRubricCatalogue(questionKey: string): ConversationRu
 
 /**
  * The catalogue's enabled default: the fields that declare `template: true` — the
- * one documented set a new Conversation Question starts from and the Scoring tab's
- * Browse defaults offers (#164, #165). A field that omits the declaration in an
- * explicit-template catalogue is opt-in (#166). The retired `elicitation` fallback
+ * one documented set a new Conversation Question starts from (#164, #165). The
+ * Browse-defaults library is the narrower global view of the catalogue's pure-4D
+ * process fields (#188, ADR-0052), not the template set. A field that omits the
+ * declaration in an explicit-template catalogue is opt-in (#166). The retired `elicitation` fallback
  * exists only for a seed-authored revision that predates the declaration.
  */
 export function defaultEnabledInstrumentFields(
