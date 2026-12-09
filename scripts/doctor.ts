@@ -51,7 +51,7 @@ async function serverRunning(): Promise<{ running: boolean; detail: string }> {
 async function main(): Promise<void> {
   loadEnv();
   const cwd = process.cwd();
-  console.log(`Prompting Fluency Evaluation — readiness check\nWorking directory: ${cwd}\n`);
+  console.log(`AI Skill Scanner — readiness check\nWorking directory: ${cwd}\n`);
 
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   add({

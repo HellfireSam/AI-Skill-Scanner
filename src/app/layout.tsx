@@ -3,10 +3,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Prompting Fluency",
-    template: "%s · Prompting Fluency",
+    default: "AI Skill Scanner",
+    template: "%s · AI Skill Scanner",
   },
-  description: "Measured assessment of employee AI-prompting fluency across business functions.",
+  description: "Measured assessment of employee AI skills across business functions.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

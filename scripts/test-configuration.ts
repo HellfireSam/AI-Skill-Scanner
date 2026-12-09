@@ -4,7 +4,7 @@
  * Proves against real Postgres and the offline seed:
  *
  * - the seeded developer material is migrated into configuration **version 1**
- *   with the Demo seed actor, and the runtime resolves the same harness, Test
+ *   with the seed actor, and the runtime resolves the same harness, Test
  *   Cases, Reference Answers and Reference Conversation from the database;
  * - the config workbench read model and its HTTP GET return the version, actor,
  *   readiness and certificate;
@@ -201,7 +201,7 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   assert(question.material?.harness.model.id === "deepseek-flash", "the Harness Profile migrated");
   assert(question.material?.judgePath.endsWith("judge.py") === true, "a custom judging directory is still the optional override");
   const versions = await listQuestionConfigurations(organizationId, question.id);
-  assert(versions.length === 1 && versions[0].actorName === "Demo seed", "version 1 records the migration actor");
+  assert(versions.length === 1 && versions[0].actorName === "Initial setup", "version 1 records the migration actor");
   const ready = checkReadiness(question, await getLatestValidation(organizationId, question.id));
   assert(ready.status === "ready", "the seeded certificate still makes the migrated Question Ready");
 

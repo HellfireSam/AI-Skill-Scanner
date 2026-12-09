@@ -1,5 +1,5 @@
 ---
-name: Prompting Fluency
+name: AI Skill Scanner
 description: A quiet PwC-HK-corresponding enterprise assessment product — white ground, serif headings, flat hairline surfaces, one meaningful orange, and state as a word plus a small square.
 colors:
   white: "#FFFFFF"
@@ -124,7 +124,7 @@ components:
     rounded: "{rounded.every-surface}"
 ---
 
-# Prompting Fluency — design record
+# AI Skill Scanner — design record
 
 **Status:** the built world, refreshed for the 2026 UI-refresh review set (spec #63 Waves 1–2, the
 #114/#124 direction, the #131 Impeccable pass, then tickets #173–#184). This document describes what
@@ -135,7 +135,7 @@ ADRs 0047–0051.
 ## 1. The world
 
 The product is a measured assessment platform an enterprise would put in front of executives: a PwC Hong
-Kong–corresponding visual system without PwC trademarks. The direction is **pinned**, not rolled: white
+Kong–corresponding visual system, used under the client's authorisation of the PwC brand. The direction is **pinned**, not rolled: white
 ground, charcoal type, a serif display voice, flat hairline surfaces, generous white space, and one
 orange used sparingly enough to stay meaningful.
 
@@ -213,8 +213,9 @@ code blocks, the examinee's authored prompt and stored replay content, never for
 
 Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). They are free stand-ins
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
-changing the type scale. **No PwC logo, wordmark or trademark is used.** The product wordmark is its own:
-a quiet serif "Prompting Fluency" with the authored chevron mark.
+changing the type scale. **The PwC logo is used under the client's authorisation** (#219, ADR-0056): the
+header and signed-out surfaces carry the PwC lockup followed by the quiet serif **AI Skill Scanner** wordmark
+and a hairline divider, and the favicon uses the PwC chevron.
 
 **Geometry and space**
 
@@ -254,9 +255,8 @@ content of a control carries an explicit `aria-label` and the decorative ones ar
 
 `src/components/AppTopbar.tsx`, `NavLinks.tsx`, `Menu.tsx`, `AccountMenu.tsx`, `PublicShell.tsx`.
 
-- **Utility strip** (grey, 34px): the synthetic-data disclosure on the left; Organization and "Pilot" on
-  the right. It states the demo fact once, quietly, on every page.
-- **Header** (72px white): the wordmark only on the left — no role, no page title; primary navigation
+- **Header** (72px white): the PwC logo and the AI Skill Scanner wordmark on the left — no role, no page
+  title; primary navigation
   **Dashboard · Question log · People**; a **Settings** menu (operator console only: Usage & cost,
   Configuration register, Platform record) and an **account avatar menu** (name, email, role,
   Organization, Sign out) on the right. Role appears **only** in the account menu.

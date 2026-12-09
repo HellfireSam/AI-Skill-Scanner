@@ -205,7 +205,7 @@ const openRouterOverlay = {
       kind: "openai-compatible",
       baseUrl: "https://openrouter.ai/api/v1",
       apiKeyEnv: "OPENROUTER_API_KEY",
-      extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" },
+      extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "AI Skill Scanner" },
     },
   ],
   models: [
@@ -288,14 +288,14 @@ withEnv(
     LLM_MODEL: "deepseek-flash",
     APPROVED_AGENT_MODELS: "deepseek-flash",
     PROVIDER_CATALOG_JSON: JSON.stringify({
-      providers: [{ id: "deepseek", extraHeaders: { "X-Title": "Prompting Fluency" } }],
+      providers: [{ id: "deepseek", extraHeaders: { "X-Title": "AI Skill Scanner" } }],
     }),
   },
   () => {
     const catalog = resolveProviderCatalog();
     const connection = resolveModelConnection(catalog, "deepseek-flash");
     assert(
-      connection.extraHeaders["X-Title"] === "Prompting Fluency",
+      connection.extraHeaders["X-Title"] === "AI Skill Scanner",
       "a providers-only overlay can add attribution headers to the declared Provider",
     );
     assert(connection.baseUrl.length > 0, "the declared Provider's inherited fields survive a partial overlay");

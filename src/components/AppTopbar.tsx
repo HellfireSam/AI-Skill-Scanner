@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AccountMenu } from "@/components/AccountMenu";
-import { BrandMark } from "@/components/icons";
+import { PwCLogo } from "@/components/icons";
 import type { AuthIdentity } from "@/lib/auth/identity";
 
 /**
@@ -26,9 +26,10 @@ export function AppTopbar({
     <>
       <header className="site-header">
         <div className="site-header-inner">
-          <Link href={homeHref} className="brand" aria-label="Prompting Fluency home">
-            <BrandMark />
-            <span className="brand-word">Prompting Fluency</span>
+          <Link href={homeHref} className="brand">
+            <PwCLogo />
+            <span className="brand-divider" aria-hidden="true" />
+            <span className="brand-word">AI Skill Scanner</span>
           </Link>
           {nav}
           <div className="header-utils">

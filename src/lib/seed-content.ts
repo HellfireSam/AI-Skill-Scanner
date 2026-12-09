@@ -613,7 +613,7 @@ Write the prompt that makes the agent classify the pack reliably. Do not write t
     title: "Halcyon Q3 margin bridge: sign-off from the GL workbook",
     type: "conversation",
     timeLimitSeconds: 1800,
-    statement: `You are the FP&A analyst at Halcyon Instruments, a synthetic industrial group. The board meets on Thursday and the CFO needs a signed-off Q3 gross-margin bridge: why group gross margin moved from Q2 to Q3, on the net-revenue basis the board pack requires, split into the drivers the variance policy lists.
+    statement: `You are the FP&A analyst at Halcyon Instruments, an industrial group. The board meets on Thursday and the CFO needs a signed-off Q3 gross-margin bridge: why group gross margin moved from Q2 to Q3, on the net-revenue basis the board pack requires, split into the drivers the variance policy lists.
 
 Your case file holds the Q3 general-ledger extract, the finance variance policy, and the board-pack margin commentary that was produced by a previous assistant and has not been checked. One internal note is in your case file but **not** in the agent's context — decide what the work needs from it.
 
@@ -631,7 +631,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
     title: "Aurelia Q1 commit model: forecast-call number from the pipeline workbook",
     type: "conversation",
     timeLimitSeconds: 1500,
-    statement: `You are the sales operations lead at Aurelia Labs, a synthetic software company. Thursday's forecast call needs the number you will commit for Q1 FY26. Your case file has the CRM pipeline export, the FY26 forecast policy, and an AI forecast draft that has not been checked. One deal-desk note is in your case file but **not** in the agent's context — decide what the work needs from it.
+    statement: `You are the sales operations lead at Aurelia Labs, a software company. Thursday's forecast call needs the number you will commit for Q1 FY26. Your case file has the CRM pipeline export, the FY26 forecast policy, and an AI forecast draft that has not been checked. One deal-desk note is in your case file but **not** in the agent's context — decide what the work needs from it.
 
 Work with the agent to produce the commit model workbook: the Commit, BestCase, Excluded and Assumptions sheets in the policy's format, reconciled to the export and the deal-desk constraints, with the weights and rounding the policy requires. Treat the AI draft as working paper, not as evidence; correct anything the export or the policy proves wrong.
 
@@ -647,7 +647,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
     title: "Brightline SaaS rationalisation: seats, floors and the notice window",
     type: "conversation",
     timeLimitSeconds: 1800,
-    statement: `You are the IT asset manager at Brightline Freight, a synthetic logistics company. The renewal committee meets tomorrow and needs a decision on how many SaaS seats to terminate and by when. Your case file has the master services agreement, the seat inventory export, and an AI savings draft that has not been checked. One procurement/legal note is in your case file but **not** in the agent's context — decide what the work needs from it.
+    statement: `You are the IT asset manager at Brightline Freight, a logistics company. The renewal committee meets tomorrow and needs a decision on how many SaaS seats to terminate and by when. Your case file has the master services agreement, the seat inventory export, and an AI savings draft that has not been checked. One procurement/legal note is in your case file but **not** in the agent's context — decide what the work needs from it.
 
 Work with the agent to produce the rationalisation workbook: the Baseline, Reclaimable, Savings, Notice and Risks sheets in the template's format, reconciled to the agreement and the usage export, with the contractual floors, the notice deadline and the held mailboxes respected. Treat the AI draft as working paper, not as evidence; correct anything the agreement or the export proves wrong.
 
@@ -663,7 +663,7 @@ Declare the final workbook as your Submission and finish. The workbook is the as
     title: "Ridgeway depot maintenance plan: a feasible week inside real capacity",
     type: "conversation",
     timeLimitSeconds: 1800,
-    statement: `You are the depot planner at Ridgeway Freight, a synthetic logistics company. Next week's maintenance plan has to be published, and the depot has the capacity it has. Your case file has the job backlog, the depot capacity policy, the depot whiteboard photo from Friday's handover, and an AI schedule draft that has not been checked. One depot-manager note is in your case file but **not** in the agent's context — decide what the plan needs from it.
+    statement: `You are the depot planner at Ridgeway Freight, a logistics company. Next week's maintenance plan has to be published, and the depot has the capacity it has. Your case file has the job backlog, the depot capacity policy, the depot whiteboard photo from Friday's handover, and an AI schedule draft that has not been checked. One depot-manager note is in your case file but **not** in the agent's context — decide what the plan needs from it.
 
 Work with the agent to produce the plan workbook: the Schedule and Shortfalls sheets in the template's format, fitting the real bay-hours, respecting parts, priorities and holds, and reporting what cannot be done. Treat the AI draft as working paper, not as evidence. Where a job cannot fit in the week, report it with the reason rather than forcing it into the plan.
 
@@ -789,11 +789,11 @@ export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {
   "operations-forecast-handover-audit": [
-    { id: "handover-1", label: "Demo attempt 1", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 300_000 },
-    { id: "handover-2", label: "Demo attempt 2", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 330_000 },
-    { id: "handover-3", label: "Demo attempt 3", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 360_000 },
-    { id: "handover-4", label: "Demo attempt 4", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 390_000 },
-    { id: "handover-5", label: "Demo attempt 5", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 420_000 },
+    { id: "handover-1", label: "Assessment attempt 1", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 300_000 },
+    { id: "handover-2", label: "Assessment attempt 2", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 330_000 },
+    { id: "handover-3", label: "Assessment attempt 3", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 360_000 },
+    { id: "handover-4", label: "Assessment attempt 4", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 390_000 },
+    { id: "handover-5", label: "Assessment attempt 5", prompt: "You are a demand-forecast auditor. Audit the handover pack and report every real defect.", baseTimeSpentMs: 420_000 },
   ],
   "sales-northwind-risk-register": [
     {

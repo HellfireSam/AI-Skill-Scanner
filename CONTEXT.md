@@ -1,4 +1,4 @@
-# Prompting Fluency Evaluation Platform
+# AI Skill Scanner
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Administrators author and monitor Questions; employees answer them in Sessions that are single-turn or multi-turn.
 

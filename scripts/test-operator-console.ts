@@ -91,7 +91,7 @@ function testPlatformRecord(): void {
         kind: "openai-compatible",
         baseUrl: "https://ai.example.com/v1",
         apiKeyEnv: "LLM_API_KEY",
-        extraHeaders: { "X-Title": "Prompting Fluency Pilot" },
+        extraHeaders: { "X-Title": "AI Skill Scanner" },
       },
     ],
     models: [
@@ -208,13 +208,13 @@ async function testRegister(): Promise<void> {
   assert(riskRegister?.certificate.status === "passed", "the row prints the certificate state");
   assert(riskRegister?.certificate.referenceScore !== null, "the row prints the Reference Score");
   assert(
-    riskRegister?.configuration.version === 1 && riskRegister.configuration.actor === "Demo seed",
+    riskRegister?.configuration.version === 1 && riskRegister.configuration.actor === "Initial setup",
     "the seeded Question shows its immutable configuration version and actor",
   );
   const mc = byKey.get("it-json-incident-extraction");
   assert(mc?.agent.model === null && mc.readiness.status === "ready", "the Multiple Choice row has no agent and is Ready by answer key");
   assert(
-    mc?.configuration.version === 1 && mc.configuration.actor === "Demo seed",
+    mc?.configuration.version === 1 && mc.configuration.actor === "Initial setup",
     "the Multiple Choice row versions its answer key too, with the migration actor",
   );
   const conversation = byKey.get("sales-northwind-client-brief");

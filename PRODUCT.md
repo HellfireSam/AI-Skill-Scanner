@@ -46,11 +46,11 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 - **Network access, where an operator enables it, is one governed port.** A Skill package that declares network use (currently the `web-research` search/fetch package) receives only the governed egress port: HTTPS-only transport, private/loopback/metadata address denial with pinned resolution, re-validated redirects, timeouts, size/content-type caps and per-Turn/per-Session call budgets, with every call recorded and every result framed as untrusted external data. `NETWORK_EGRESS_ENABLED` is off by default and is snapshotted at Session start. A per-Question **relevance policy** records an advisory, examinee-visible warning when a source looks off-task and can never block; **untrusted-content screening** runs the deterministic rules on every search batch and fetched page always, and the Question's Screening Policy classifier when enabled, refusing a hostile page as a failed Tool result while the Turn and Session continue. Relevance warnings and refusals are recorded in evidence.
 - **No arbitrary code execution, no sandbox, no workspace agent type** in the pilot; generated documents are produced by deterministic builders and a networked Tool reaches the web only through the governed egress port.
 - **Out of scope for the pilot:** SSO, per-customer deployments, data residency, Test/cohort assignment groupings, retention controls, calibrated Conversation scoring (the instrument ships labelled not calibrated; the two-rater study follows the pilot).
-- **Explicit user decision:** keep the product name **Prompting Fluency**; no invented customers, benchmarks, pricing or deployment claims.
+- **Explicit user decision:** the product name is **AI Skill Scanner**, and the PwC logo is authorised for the interface; no invented customers, benchmarks, pricing or deployment claims.
 
 ## Brand Commitments
 
-- Product name: **Prompting Fluency**. Admin framing stays ("Admin", "Admin View").
+- Product name: **AI Skill Scanner**. The PwC logo is used under the client's authorisation; the built visual world is unchanged. Admin framing stays ("Admin", "Admin View").
 - The vocabulary in [CONTEXT.md](CONTEXT.md) is the product's voice — including Organization, Session, Turn, Submission, Artifact, Event, Harness Profile, Reference Answer, Reference Conversation, Attempt Policy and Final Score.
 - Synthetic demo data is always labelled as synthetic; no real-client framing.
 
@@ -69,5 +69,5 @@ Assess employees' AI prompting fluency across business functions. Admins author 
 2. **Evidence over assertion.** A number without its rubric evidence and configuration is a claim, not a measurement; a Conversation without a score still shows its full evidence.
 3. **Identical harness, identical measurement.** Every examinee on a Question version runs exactly the same harness; that is what makes a score comparable.
 4. **Executive-legible in ten seconds, expert-deep on demand.**
-5. **Synthetic is labelled.** Demo data never masquerades as customer evidence.
+5. **Fixtures are labelled where they are evidence.** The interface presents the seeded catalogue as ordinary product data of a mature platform; fixture and synthetic provenance lives in developer docs, ADRs and committed fixture files, and no real customer, benchmark or client claim is ever invented or implied.
 6. **The instrument, not the game.** Serious assessment software; no gamification, no hype, no mascots.

@@ -143,7 +143,7 @@ OpenRouter-compatible Provider needs no code:
       "kind": "openai-compatible",
       "baseUrl": "https://openrouter.ai/api/v1",
       "apiKeyEnv": "OPENROUTER_API_KEY",
-      "extraHeaders": { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" }
+      "extraHeaders": { "HTTP-Referer": "https://pilot.example.com", "X-Title": "AI Skill Scanner" }
     }
   ],
   "models": [

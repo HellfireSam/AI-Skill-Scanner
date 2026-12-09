@@ -872,7 +872,7 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
         kind: "openai-compatible",
         baseUrl: stub.baseUrl,
         apiKeyEnv: "OPENROUTER_API_KEY",
-        extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "Prompting Fluency" },
+        extraHeaders: { "HTTP-Referer": "https://pilot.example.com", "X-Title": "AI Skill Scanner" },
       },
     ],
     models: [
@@ -913,7 +913,7 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
         kind: "openai-compatible",
         baseUrl: stub.baseUrl,
         apiKeyEnv: "OPENROUTER_API_KEY",
-        extraHeaders: { "X-Title": "Prompting Fluency" },
+        extraHeaders: { "X-Title": "AI Skill Scanner" },
       },
     ],
     models: [
@@ -955,7 +955,7 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
     "the Agent Under Test sends the catalog Model's wire id, not the catalog id",
   );
   assert(
-    agentRequest.headers["x-title"] === "Prompting Fluency",
+    agentRequest.headers["x-title"] === "AI Skill Scanner",
     "the Agent path sends the catalog Provider's headers",
   );
   assert(agent.agentOutput === "agent reply", "the Agent Under Test consumes the resolved Provider's reply");
@@ -982,7 +982,7 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
   assert(judgeRequest.llm.baseUrl === stub.baseUrl, "the judge calls the resolved Provider base URL");
   assert(judgeRequest.llm.modelId === "alias-model", "the queued judge request names the catalog Model, not a secret");
   assert(
-    judgeRequest.llm.headers?.["X-Title"] === "Prompting Fluency",
+    judgeRequest.llm.headers?.["X-Title"] === "AI Skill Scanner",
     "the judge path carries the Provider's headers",
   );
   assert(

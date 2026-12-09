@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   Prompting Fluency — PwC-HK-inspired visual world
+   AI Skill Scanner — PwC-HK-inspired visual world
    White ground, grey bands, flat hairline surfaces, Charis SIL display and
    Arimo UI. Orange does exactly four jobs: primary CTA, 2px section rules,
    the active-nav underline and link/action hover. Legacy class names from the
@@ -442,33 +442,6 @@
     background: var(--white);
   }
 
-  .utility {
-    background: var(--grey-50);
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-  .utility-inner {
-    max-width: var(--container);
-    margin: 0 auto;
-    padding: 0 var(--pad);
-    min-height: 34px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-  }
-  .utility strong {
-    color: var(--ink);
-  }
-  .utility-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-  }
-
   .site-header {
     background: var(--white);
     border-bottom: 1px solid var(--line);
@@ -490,10 +463,15 @@
     flex: none;
     color: var(--ink);
   }
-  .brand-mark {
-    width: 26px;
-    height: 22px;
-    color: var(--orange);
+  .brand-logo {
+    width: auto;
+    height: 34px;
+    flex: none;
+  }
+  .brand-divider {
+    width: 1px;
+    height: 24px;
+    background: var(--line-strong);
     flex: none;
   }
   .brand-word {
@@ -2552,12 +2530,8 @@
   }
 
   @media (max-width: 639px) {
-    .utility-inner {
-      min-height: 30px;
-      font-size: 12px;
-    }
-    .utility-inner .util-long {
-      display: none;
+    .brand-logo {
+      height: 27px;
     }
     .site-header-inner {
       gap: 0 16px;

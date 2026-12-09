@@ -206,9 +206,9 @@ async function ensureDemoOrganization(): Promise<ActiveOrganization> {
     }
     return { id: existing[0].id, slug: existing[0].slug, name: DEMO_ORGANIZATION_NAME };
   }
-  // The demo was branded PwC from the 2026 refresh: rename a pre-existing retired
+  // The seed was branded PwC from the 2026 refresh: rename a pre-existing retired
   // Organization in place (keeping its id and history) instead of creating a
-  // second demo tenant; resetDemoData() then rebuilds its demo content.
+  // second seeded tenant; resetDemoData() then rebuilds its seeded content.
   const legacy = await db
     .select()
     .from(organizations)
@@ -737,7 +737,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   loadEnv();
   const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? DEFAULT_SEED_ADMIN_EMAIL).trim().toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? DEFAULT_SEED_ADMIN_PASSWORD;
-  await ensureAdminIdentity({ organizationId: organization.id, email: adminEmail, name: "Demo Admin", password: adminPassword, demoSeed: true });
+  await ensureAdminIdentity({ organizationId: organization.id, email: adminEmail, name: "Practice Admin", password: adminPassword, demoSeed: true });
 
   const functionIds = new Map<string, number>();
   for (const fn of SEED_FUNCTIONS) {

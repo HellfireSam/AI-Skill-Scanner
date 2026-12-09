@@ -2,7 +2,7 @@
 
 **Status:** research note from before the multi-turn direction change, kept as context for question design. It records the then-current two-type market split; the platform now has three Question Types and developer material split into Harness Profile and Judging Pipeline (see [architecture-session-engine.md](../architecture-session-engine.md), ADR-0011 and ADR-0013). Where this note says "Pipeline", read Harness Profile for execution and Judging Pipeline for scoring.
 
-Research note for the Prompting Fluency Evaluation Platform (question design, exam UX, admin UX). Sources are the vendors' own product/support pages, fetched for this note. Pages that were JS-only or Cloudflare-blocked are flagged; their text was recovered through a reader proxy.
+Research note for the AI Skill Scanner platform (question design, exam UX, admin UX). Sources are the vendors' own product/support pages, fetched for this note. Pages that were JS-only or Cloudflare-blocked are flagged; their text was recovered through a reader proxy.
 
 ## Adaface — "Prompt Engineering Online Test"
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandMark } from "@/components/icons";
+import { PwCLogo } from "@/components/icons";
 
 /**
  * The signed-out chrome: the wordmark-only header, shared by login, invite and
@@ -11,9 +11,10 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
     <div className="shell">
       <header className="site-header">
         <div className="site-header-inner">
-          <Link href="/" className="brand" aria-label="Prompting Fluency home">
-            <BrandMark />
-            <span className="brand-word">Prompting Fluency</span>
+          <Link href="/" className="brand">
+            <PwCLogo />
+            <span className="brand-divider" aria-hidden="true" />
+            <span className="brand-word">AI Skill Scanner</span>
           </Link>
         </div>
       </header>

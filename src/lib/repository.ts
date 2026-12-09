@@ -880,7 +880,7 @@ export interface ConfigurationActor {
   name: string;
 }
 
-export const SEED_CONFIGURATION_ACTOR: ConfigurationActor = { userId: null, name: "Demo seed" };
+export const SEED_CONFIGURATION_ACTOR: ConfigurationActor = { userId: null, name: "Initial setup" };
 
 /** Appends an immutable configuration version and returns it. */
 async function insertConfigurationVersion(

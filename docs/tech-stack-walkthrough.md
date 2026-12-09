@@ -75,7 +75,7 @@ flowchart LR
     E["Employee<br/>(takes assessments)"]
   end
 
-  subgraph "Prompting Fluency Evaluation"
+  subgraph "AI Skill Scanner"
     WEB["Next.js web process<br/>UI + JSON/SSE routes"]
     WORKER["Node worker process<br/>pg-boss consumers"]
     PY["Python judge worker<br/>(spawned per job)"]

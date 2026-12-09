@@ -1114,7 +1114,7 @@ Admin role, Organization scope (cross-tenant 404s), CSRF and rate-limit contract
 
 `npm run test:configuration` (real Postgres) proves the database is the source of truth:
 the seeded repository material migrates byte-identically into configuration version 1 with
-the Demo seed actor; the runtime resolves the harness, Test Cases, Reference Answers and
+the Initial setup actor; the runtime resolves the harness, Test Cases, Reference Answers and
 Reference Conversation from the database; a legacy stored configuration document that still
 carries the retired `referenceConversation.submission` parses with the field ignored, and the
 field is not part of the fingerprint going forward (#145); an instrument save

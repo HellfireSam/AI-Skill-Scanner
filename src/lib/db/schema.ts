@@ -266,7 +266,7 @@ export const validations = pgTable(
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id, { onDelete: "cascade" }),
-    /** The Admin who triggered this run; the Demo seed for offline certificates. */
+    /** The Admin who triggered this run; the Initial setup actor for offline certificates. */
     actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
     actorName: text("actor_name"),
     configHash: text("config_hash").notNull(),

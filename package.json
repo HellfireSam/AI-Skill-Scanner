@@ -1,8 +1,8 @@
 {
-  "name": "prompting-fluency-evaluation",
+  "name": "ai-skill-scanner",
   "version": "0.1.0",
   "private": true,
-  "description": "MVP for an enterprise Prompting Fluency Evaluation Platform",
+  "description": "Measured assessment of employee AI skills across business functions",
   "scripts": {
     "dev": "next dev -p 3100",
     "prototype:scoring": "next dev -p 3200",
