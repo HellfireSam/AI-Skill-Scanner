@@ -7,7 +7,7 @@
  */
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { extname, join, normalize, resolve } from "node:path";
+import { basename, extname, join, normalize, resolve } from "node:path";
 
 const ROOT = resolve(process.cwd());
 const PORT = Number(process.env.REVIEW_PORT || 4175);
@@ -36,6 +36,15 @@ const server = createServer((request, response) => {
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.endsWith("/")) pathname += "index.html";
     const filePath = normalize(join(ROOT, pathname));
+    // A directory without its trailing slash must redirect before the browser
+    // resolves relative review links against the wrong parent. The Location is
+    // deliberately relative so it survives the code-server path proxy prefix.
+    if (existsSync(filePath) && statSync(filePath).isDirectory()) {
+      const location = `${basename(pathname)}/${url.search}`;
+      response.writeHead(302, { location });
+      response.end();
+      return;
+    }
     if (!filePath.startsWith(ROOT) || !existsSync(filePath) || !statSync(filePath).isFile()) {
       // Convenience: the artifact root redirects to the review home.
       if (pathname === "/" || pathname === "/index.html") {
