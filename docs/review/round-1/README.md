@@ -15,6 +15,12 @@ npm run review:capture    # regenerate every PNG (playwright/chromium must be in
 npm run review:capture 228 263   # regenerate one ticket's PNGs
 ```
 
+Through the code-server / VS Code web proxy (the server binds every interface for this):
+
+```
+http://<the-host-you-use-for-vscode-web>:8080/proxy/4175/docs/review/round-1/
+```
+
 Open an artefact's `surface.html?view=…` in the browser at the width it ships at; the review bar
 at the top of the page names the ticket and the view. Each folder's PNGs are the rendered product
 surface only (the review chrome is cropped off).

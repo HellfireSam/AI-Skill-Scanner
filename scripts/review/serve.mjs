@@ -11,6 +11,9 @@ import { extname, join, normalize, resolve } from "node:path";
 
 const ROOT = resolve(process.cwd());
 const PORT = Number(process.env.REVIEW_PORT || 4175);
+// Binds every interface (dual-stack) so code-server's path proxy can reach it
+// whether it dials 127.0.0.1 or ::1. `REVIEW_HOST` narrows it if needed.
+const HOST = process.env.REVIEW_HOST;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -36,7 +39,7 @@ const server = createServer((request, response) => {
     if (!filePath.startsWith(ROOT) || !existsSync(filePath) || !statSync(filePath).isFile()) {
       // Convenience: the artifact root redirects to the round index.
       if (pathname === "/" || pathname === "/index.html") {
-        response.writeHead(302, { location: "/docs/review/round-1/" });
+        response.writeHead(302, { location: "docs/review/round-1/" });
         response.end();
         return;
       }
@@ -55,6 +58,7 @@ const server = createServer((request, response) => {
   }
 });
 
-server.listen(PORT, "127.0.0.1", () => {
+server.listen(PORT, HOST, () => {
   console.log(`Review artifacts: http://127.0.0.1:${PORT}/docs/review/round-1/`);
+  console.log(`Under the code-server proxy: http://127.0.0.1:8080/proxy/${PORT}/docs/review/round-1/`);
 });
