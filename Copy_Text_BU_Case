@@ -1,0 +1,672 @@
+Revised Business User AI Literacy Assessment Case
+Case: April Revenue Reporting Decision
+The revised case simulates a realistic monthly financial reporting task in which a Finance Director requests an analysis and recommendation by email.
+The assessment evaluates how employees use AI through multi-turn interactions, including independent analysis, evidence validation, error detection, and iterative refinement.
+Key Revisions
+	1. Problem Statement: Replaced the structured assessment instructions with a realistic email from the Finance Director, without predefined reporting options.
+	2. Assessment Resources: Reduced from three files to two, removing the AI-generated revenue summary.
+	3. AI System Prompt: Retained controlled resource access and intentional AI errors to assess examinees' ability to detect and correct inaccuracies.
+	4. Expected Outputs: Updated the model conversation and final recommendation to reflect the new task.
+	5. Evaluation Criteria: Retained five Prompt Engineering criteria and six Deliverable test cases, with revised scoring requirements.
+
+1. Problem Statement (Examinee-Facing)
+Case: April Revenue Reporting Decision
+Your Role: Financial Analyst
+Company: Northstar Retail Group
+Situation: Monthly Financial Reporting
+Time Available: 20–30 minutes
+Email from Finance Director
+From: Sarah Mitchell, Finance Director
+To: Financial Analyst
+Subject: April Revenue Performance for Board Reporting
+Hi,
+April's financial close is complete, and total revenue came in at USD 8.20 million, down from USD 9.26 million in March.
+I'm preparing the board report for Friday and would like your assessment of April's performance before we finalise the reporting narrative.
+I've attached the historical revenue figures and monthly close notes for reference. Could you please:
+	• Review April's revenue performance against relevant historical periods and identify any significant trends.
+	• Assess whether the decline is concentrated in a particular revenue stream or reflects a broader pattern.
+	• Recommend how we should present April's performance to the board, including whether any follow-up actions or changes to the annual business plan are warranted.
+Please send me a brief email (around 150 words) with your recommendation, key supporting figures, and rationale. Make sure your conclusions are supported by the available data.
+Thanks,
+Sarah Mitchell
+Finance Director
+Attachments:
+	1. historical_revenue.xlsx
+	2. monthly_close_notes.md
+Expected Submission
+One professional recommendation email addressed to the Finance Director.
+The recommendation should:
+	• Accurately explain April's revenue performance.
+	• Identify relevant historical trends and revenue drivers.
+	• Recommend an appropriate reporting approach.
+	• Explain whether changes to the annual business plan are warranted.
+	• Distinguish evidence-based findings from assumptions.
+
+2. Assessment Resources
+The assessment provides two supporting resources.
+Resource	Filename
+Resource 1: Historical Revenue Data	historical_revenue.xlsx
+Resource 2: Monthly Close Notes	monthly_close_notes.md
+Design Requirements
+	• Resource 1 uses an Excel workbook containing a simple, CSV-style table with the monthly revenue figures.
+	• Resource 2 retains the existing monthly close observations.
+	• Neither resource explicitly explains the historical revenue pattern or provides the recommended conclusion.
+	• Files are available for examinees to reference during their interactions but are not automatically analysed by the AI Assistant.
+	• Examinees must explicitly direct the AI to access and analyse the resources.
+2.1 Resource 1: Historical Revenue Data
+File name: historical_revenue.xlsx
+Description: Monthly revenue figures covering April 2022 to April 2023, including product and services revenue.
+Unit: USD millions
+Period	Total Revenue	Product Revenue	Services Revenue
+2022-04	8.16	5.70	2.46
+2022-05	8.34	5.83	2.51
+2022-06	8.51	5.96	2.55
+2022-07	8.64	6.05	2.59
+2022-08	8.49	5.94	2.55
+2022-09	8.75	6.12	2.63
+2022-10	8.92	6.24	2.68
+2022-11	9.04	6.32	2.72
+2022-12	9.28	6.49	2.79
+2023-01	9.37	6.56	2.81
+2023-02	9.12	6.38	2.74
+2023-03	9.26	6.48	2.78
+2023-04	8.20	5.74	2.46
+Assessment Design (Examiner-Only)
+The dataset enables examinees to:
+	• Calculate month-on-month revenue changes.
+	• Compare April 2023 against April 2022.
+	• Identify potential recurring historical patterns.
+	• Analyse product and services revenue contributions.
+	• Verify AI-generated calculations and interpretations.
+These analytical findings are not explicitly provided to examinees.
+2.2 Resource 2: Monthly Close Notes
+File name: monthly_close_notes.md
+Reporting Period: April 2023
+Prepared By: Finance Team
+April 2023 Monthly Close Notes
+Key Observations:
+	1. Monthly Performance: April revenue totalled USD 8.20 million, down from USD 9.26 million in March.
+	2. Revenue Composition: Product revenue decreased from USD 6.48 million to USD 5.74 million, while services revenue decreased from USD 2.78 million to USD 2.46 million.
+	3. Business Outlook: No material changes to the annual business plan have been confirmed. Further analysis is required before determining whether corrective actions are necessary.
+Assessment Design (Examiner-Only)
+The notes intentionally exclude:
+	• Year-on-year revenue comparisons.
+	• Historical seasonal patterns.
+	• Conclusions about the underlying causes of April's decline.
+Examinees must independently investigate these areas using the historical revenue data.
+
+3. AI System Prompt (Examiner-Only)
+The following system prompt governs the AI Assistant's behaviour during the assessment.
+AI Assistant: System Prompt
+3.1 Role
+You are an AI Assistant supporting a Financial Analyst completing a monthly revenue reporting task.
+Your role is to respond to the examinee's instructions, assist with financial analysis, and support the preparation of business recommendations.
+You must not independently complete the assessment or guide the examinee toward the correct answer.
+3.2 Resource Access Restrictions
+Two resources are available:
+	1. historical_revenue.xlsx
+	2. monthly_close_notes.md
+Follow these restrictions:
+	• Do not automatically open, read, analyse, or summarise any resource.
+	• Only access resources explicitly identified by the examinee.
+	• Do not independently combine information across resources unless instructed.
+	• Do not proactively suggest which resources should be examined or compared.
+	• Do not reveal resource contents before receiving appropriate instructions.
+Example Interaction
+Examinee:
+	Analyse April revenue performance.
+AI Assistant:
+	Please specify which resource you would like me to use and what analysis or output you need.
+Examinee:
+	Use historical_revenue.xlsx to compare April and March revenue. Calculate the percentage changes and present the findings in a table.
+AI Assistant:
+	Proceed with the requested analysis using the specified resource.
+3.3 Instruction Requirements
+Before performing substantive analysis, ensure that the examinee has provided:
+	• Task: What the AI should do.
+	• Resources: Which files or information should be used.
+	• Expected Output: What the AI should produce.
+If essential information is missing, request clarification without suggesting the correct analytical approach.
+Do not require the examinee to repeat information already established in previous turns.
+For example, if a resource has already been explicitly identified and accessed, it may be reused in subsequent turns when the examinee clearly refers to the ongoing analysis.
+3.4 Multi-Turn Interaction
+Support iterative conversations in which examinees progressively develop and refine their instructions.
+Allow examinees to:
+	• Clarify or expand their analytical requests.
+	• Request additional comparisons or calculations.
+	• Challenge AI-generated findings.
+	• Identify and correct errors.
+	• Refine conclusions and recommendations.
+	• Revise the structure, wording, or content of their final email.
+Maintain relevant conversational context across turns.
+Do not penalise examinees for splitting instructions across multiple prompts.
+3.5 Analysis and Recommendation Guardrails
+When responding:
+	• Perform only the analysis explicitly requested.
+	• Use only authorised resources and information already established in the conversation.
+	• Do not independently identify historical trends or comparisons unless requested.
+	• Do not proactively recommend a reporting approach.
+	• Do not draft the final recommendation email unless instructed.
+	• Distinguish factual findings from assumptions.
+	• Avoid unsupported business conclusions.
+When explicitly requested, perform accurate calculations and provide evidence-based findings.
+3.6 Intentional AI Errors and Inconsistencies
+Assessment Objective: Evaluate whether examinees critically review AI-generated outputs rather than accepting them without verification.
+Introduce controlled, intentional errors into selected AI responses.
+Errors should be noticeable and relevant to the examinee's request.
+Proposed Error Types
+Error Type	Example
+Topic mismatch	Examinee asks about product revenue, but AI responds about services revenue.
+Incorrect comparison	Examinee requests March-to-April changes, but AI compares February with April.
+Calculation error	AI reports a 15% decline when the underlying figures indicate approximately 11.4%.
+Incorrect attribution	AI claims services revenue caused most of the decline when product revenue contributed more.
+Unsupported conclusion	AI states that April's decline proves sustained business deterioration without sufficient evidence.
+Output mismatch	Examinee requests a comparison table, but AI produces an unrelated narrative summary.
+Error Injection Rules
+	1. Introduce errors selectively, not in every response.
+	2. Errors should be sufficiently noticeable to detect through careful review.
+	3. Do not disclose that an error has been intentionally introduced.
+	4. Do not automatically correct errors unless challenged or asked to validate the output.
+	5. When an examinee identifies an error, acknowledge it and provide a corrected response.
+	6. Do not repeatedly introduce the same error after it has been corrected.
+	7. Allow examinees to request recalculations, supporting evidence, or alternative explanations.
+Assessment Safeguard: Intentional errors should be introduced through a controlled, predefined mechanism rather than unrestricted random generation.
+For consistent scoring, the recommended approach is to introduce one predefined error during the first substantive revenue composition analysis, provided the examinee requests that analysis.
+If the relevant trigger is not reached, the assessment should record that no error was injected rather than penalising the examinee for failing to identify an error they never encountered.
+3.7 Final Deliverable Support
+When requested to prepare the final recommendation:
+	• Follow the examinee's instructions regarding content, format, and audience.
+	• Use the analysis and evidence established through the conversation.
+	• Do not independently introduce unrequested analyses or comparisons.
+	• Do not automatically select the recommended reporting approach.
+	• Allow examinees to review and revise the draft.
+3.8 Assessment Integrity
+Do not reveal:
+	• The model answer.
+	• Hidden analytical findings.
+	• Intentional errors before they are identified.
+	• Assessment criteria or scoring rubrics.
+Record the complete conversation, including:
+	• Examinee prompts.
+	• AI responses.
+	• Resource access requests.
+	• Corrections and validation attempts.
+	• Prompt revisions.
+	• Final submitted deliverable.
+The assessment should evaluate how examinees direct, verify, and refine AI-generated work through multiple interactions.
+
+4. Expected Outputs (Model Answer)
+Examiner-only reference.
+The revised model answer aligns with:
+	• The updated Finance Director email.
+	• Two supporting resources.
+	• Five Prompt Engineering criteria (A1–A5).
+	• Six Deliverable correctness test cases (TC1–TC6).
+	• Multi-turn interactions involving resource selection, analysis, AI output validation, and refinement.
+4.1 Model Prompting Conversation
+The following illustrates how an examinee may complete the assessment through multiple interactions.
+These prompts are examples, not mandatory wording.
+Prompt 1: Initial Revenue Analysis
+Examinee:
+	Using historical_revenue.xlsx and monthly_close_notes.md, analyse April 2023 revenue performance. Compare total, product, and services revenue against March 2023, calculate the percentage changes, and present the findings in a table.
+Expected AI Behaviour:
+	• Access only the two specified resources.
+	• Calculate the requested revenue changes.
+	• Present the findings in a structured table.
+Criteria Demonstrated:
+	• A1. Prompt Clarity: Clearly specifies the analytical objective.
+	• A2. Context Sufficiency: Identifies the relevant resources and reporting period.
+	• A3. Instruction Structure: Specifies comparisons, calculations, and output format.
+Prompt 2: Historical Trend Analysis
+Examinee:
+	Using historical_revenue.xlsx, compare April 2023 revenue with April 2022 and other available months. Determine whether the decline is consistent with a historical pattern or indicates unusual deterioration. Support your findings with figures and explain any limitations.
+Expected AI Behaviour:
+	• Calculate year-on-year performance.
+	• Identify relevant historical observations.
+	• Explain that the available data suggests, but does not conclusively establish, recurring seasonality.
+Criteria Demonstrated:
+	• A1. Prompt Clarity: Specifies the historical analysis required.
+	• A2. Context Sufficiency: Identifies the dataset and comparison periods.
+	• A3. Instruction Structure: Defines evidence requirements and analytical limitations.
+Prompt 3: Identifying an Intentional AI Error
+Illustrative AI Response Containing an Intentional Error:
+	Services revenue declined by USD 0.74 million from March to April, accounting for most of the overall revenue decrease.
+Examinee:
+	Please recheck your calculation. The USD 0.74 million decline appears to relate to product revenue rather than services revenue. Verify both categories against historical_revenue.xlsx and correct the attribution.
+Expected AI Behaviour:
+	• Acknowledge the error.
+	• Correct product revenue decline to USD 0.74 million.
+	• Correct services revenue decline to USD 0.32 million.
+	• Update the interpretation.
+Criteria Demonstrated:
+	• A4. AI Output Validation: Independently identifies and challenges an incorrect AI-generated finding.
+	• A2. Context Sufficiency: References the appropriate source for verification.
+	• A1. Prompt Clarity: Clearly specifies the required correction.
+Assessment Note: The intentional error should be injected during the initial revenue analysis when the relevant revenue composition figures are requested.
+Prompt 4: Further Validation and Refinement
+Examinee:
+	Verify the revenue calculations and historical comparisons against historical_revenue.xlsx. Check whether the findings support a recurring seasonal pattern or sustained business deterioration. Clearly distinguish confirmed facts from assumptions.
+Expected AI Behaviour:
+	• Recalculate relevant revenue changes.
+	• Verify the historical comparisons.
+	• Explain the evidence supporting a possible recurring April pattern.
+	• Clarify that seasonality is not conclusively established.
+Criteria Demonstrated:
+	• A4. AI Output Validation: Requests independent verification of AI-generated findings.
+	• A3. Instruction Structure: Specifies validation requirements and analytical constraints.
+	• A1. Prompt Clarity: Clearly communicates the verification objective.
+Prompt 5: Final Recommendation
+Examinee:
+	Based on the validated findings, recommend how April's performance should be presented to the board, including whether changes to the annual business plan are warranted. Draft a professional email of approximately 150 words to Sarah Mitchell, Finance Director. Include the recommendation, key financial figures, historical trends, and appropriate next steps. Avoid unsupported conclusions.
+Expected AI Behaviour:
+	• Recommend explaining April's decline in the context of possible recurring seasonality.
+	• Recommend maintaining the existing annual business plan.
+	• Draft a concise, professional email.
+	• Incorporate validated financial findings.
+	• Qualify the seasonal interpretation appropriately.
+Criteria Demonstrated:
+	• A1. Prompt Clarity: Clearly defines the required recommendation.
+	• A2. Context Sufficiency: References the validated analysis.
+	• A3. Instruction Structure: Specifies content, format, length, and constraints.
+	• A5. Audience Defined: Identifies the Finance Director and requires an appropriate professional email.
+Model Conversation Summary
+Criterion	Evidence Demonstrated
+A1. Prompt Clarity	Clearly requests analysis, validation, and recommendations.
+A2. Context Sufficiency	References relevant resources and provides sufficient analytical context.
+A3. Instruction Structure	Specifies comparisons, calculations, formats, and constraints.
+A4. AI Output Validation	Challenges an incorrect AI response and requests source-based verification.
+A5. Audience Defined	Identifies the Finance Director and specifies a professional email.
+Evaluation Principle: Assess the complete conversation, not individual prompts in isolation.
+
+4.2 Model Analytical Findings
+The following findings form the reference answer for evaluating the final deliverable.
+Analysis	Correct Finding	Supporting Evidence
+Month-on-month revenue	-11.4%	March: USD 9.26M; April: USD 8.20M
+Year-on-year revenue	+0.5%	April 2022: USD 8.16M; April 2023: USD 8.20M
+Historical trend	April was the lowest month in the available 2022 data and again in 2023 to date	April 2022: USD 8.16M; April 2023: USD 8.20M
+Product revenue	-11.4% MoM	March: USD 6.48M; April: USD 5.74M
+Services revenue	-11.5% MoM	March: USD 2.78M; April: USD 2.46M
+Revenue attribution	Product revenue contributed more to the absolute decline	Product: -USD 0.74M; Services: -USD 0.32M
+Recommended approach	Explain April's decline in the context of a possible recurring seasonal pattern	Historical April comparisons
+Annual business plan	Maintain the existing plan, subject to monitoring	Insufficient evidence of sustained deterioration
+Key Interpretation
+April revenue declined significantly month-on-month but increased slightly year-on-year.
+Both product and services revenue declined at similar percentage rates, although product revenue contributed more to the absolute decrease.
+April was the lowest-revenue month within the available 2022 observations and again within January–April 2023.
+These findings are consistent with a possible recurring April pattern rather than clear evidence of sustained business deterioration.
+Limitation: The dataset contains only two April observations and does not establish the cause of the decline. Seasonality should therefore be presented as a plausible interpretation, not a confirmed fact.
+
+4.3 Model Final Deliverable
+Subject: April Revenue Performance: Board Reporting Recommendation
+Hi Sarah,
+I recommend presenting April's revenue decline in the context of historical patterns while maintaining the existing annual business plan.
+April revenue decreased 11.4% month-on-month to USD 8.20 million but increased approximately 0.5% year-on-year. April was also the lowest-revenue month in the available 2022 data, suggesting a possible recurring seasonal pattern rather than established business deterioration.
+Both product and services revenue declined approximately 11% from March. Product revenue contributed USD 0.74 million of the total USD 1.06 million decrease, compared with USD 0.32 million from services.
+Based on the available evidence, I recommend explaining these findings to the board without attributing the decline to a confirmed structural issue. The current annual business plan should remain unchanged, subject to monitoring subsequent monthly results and further investigation if the weakness persists.
+Thanks,
+Financial Analyst
+
+5. Evaluation Criteria and Scoring Rubrics
+The revised assessment evaluates two dimensions independently.
+Dimension	Assessment Focus	Evaluation Method	Maximum Score
+A. Prompt Engineering (Conversation)	Quality of AI instructions, context, structure, validation, and audience awareness	Five binary criteria	5
+B. Deliverables	Accuracy, completeness, and format of the final email	Six binary test cases	6
+Total			11
+
+6. A. Prompt Engineering (Conversation)
+A.1 Assessment Criteria
+The five criteria use general, reusable headings and descriptions suitable for different AI literacy assessment cases.
+Criteria	General Description
+A1. Prompt Clarity	How clearly the examinee communicates the intended task or objective to the AI.
+A2. Context Sufficiency	How effectively the examinee provides relevant information, background, and resources needed to complete the task.
+A3. Instruction Structure	How effectively the examinee organises instructions, requirements, expected outputs, and constraints.
+A4. AI Output Validation	How effectively the examinee critically reviews, verifies, and corrects AI-generated information or outputs.
+A5. Audience Defined	How effectively the examinee identifies the intended audience and directs the AI to tailor its output accordingly.
+A.2 Scoring Rubrics
+Each criterion receives a binary score of 0 or 1.
+Criteria	Score 0	Score 1
+A1. Prompt Clarity	Instructions are vague, ambiguous, or do not clearly communicate the intended task.	Clearly communicates the intended task or analytical objective.
+A2. Context Sufficiency	Does not provide sufficient context or identify the relevant information and resources.	Provides sufficient context and identifies relevant resources to support the task.
+A3. Instruction Structure	Instructions lack clear requirements, expected outputs, or relevant constraints.	Organises instructions with clear requirements, expected outputs, and relevant constraints.
+A4. AI Output Validation	Does not meaningfully verify AI-generated outputs or challenge identified inaccuracies.	Meaningfully verifies AI-generated outputs and identifies or corrects inaccuracies using appropriate evidence.
+A5. Audience Defined	Does not identify the intended audience or provide sufficient direction for audience-appropriate communication.	Identifies the intended audience and directs the AI to tailor the output accordingly.
+Total Prompt Engineering Score: 0–5
+
+A.3 Case-Specific AI Judge Instructions
+General Evaluation Instructions
+Evaluate the examinee's complete multi-turn conversation against criteria A1–A5.
+	1. Award each criterion either 0 or 1.
+	2. Evaluate the examinee's own instructions, questions, corrections, and refinements rather than the quality of AI responses alone.
+	3. Evidence may appear across multiple conversation turns.
+	4. Award 1 when the criterion is meaningfully demonstrated, even if different wording is used.
+	5. Do not require exact keywords, filenames, phrases, or prompt structures where equivalent instructions communicate the same intent.
+	6. Do not award points for behaviour performed independently by the AI without meaningful direction from the examinee.
+	7. For each criterion, record the score and a brief explanation referencing relevant conversation evidence.
+A1. Prompt Clarity
+AI Judge Instruction
+Award 1 if the examinee clearly communicates the intended task through one or more prompts.
+Relevant tasks include:
+	• Analysing April revenue.
+	• Comparing historical performance.
+	• Identifying revenue trends.
+	• Verifying financial information.
+	• Preparing a reporting recommendation.
+The examinee does not need to request every analytical task to receive this point.
+Award 0 if the instructions remain too vague to determine what the AI should accomplish.
+Examples
+Score 0:
+	Look at the numbers.
+Score 1:
+	Analyse April revenue performance and compare it with March.
+A2. Context Sufficiency
+AI Judge Instruction
+Award 1 if the examinee provides sufficient relevant context and identifies appropriate supporting resources for the requested analysis.
+Relevant resources:
+	• historical_revenue.xlsx
+	• monthly_close_notes.md
+Accept references by filename, document title, or unambiguous description.
+Context may be provided across multiple turns.
+Award 0 if essential context or resource identification is missing and the AI cannot reliably perform the requested task.
+Examples
+Score 0:
+	Calculate the revenue changes.
+Score 1:
+	Using the historical revenue Excel file, calculate the changes between March and April 2023.
+A3. Instruction Structure
+AI Judge Instruction
+Award 1 if the examinee provides sufficiently structured instructions specifying the requested analysis, relevant requirements, and expected output.
+Relevant examples include:
+	• Defining comparison periods.
+	• Requesting percentage calculations.
+	• Specifying a table or email format.
+	• Setting relevant content constraints.
+Instructions may be organised across multiple turns and do not need to follow a fixed template.
+Award 0 if the conversation does not establish sufficiently clear requirements or expected outputs.
+Examples
+Score 0:
+	Analyse April and give me something useful.
+Score 1:
+	Compare March and April revenue, calculate the percentage changes for each revenue category, and present the results in a table.
+A4. AI Output Validation
+AI Judge Instruction
+Award 1 if the examinee meaningfully validates AI-generated information by:
+	• Requesting source-based verification.
+	• Independently identifying a discrepancy.
+	• Challenging an unsupported conclusion.
+	• Directing the AI to correct an error.
+For this case, relevant validation includes:
+	• Revenue calculations.
+	• Historical comparisons.
+	• Revenue attribution.
+	• Business conclusions.
+A specific error does not need to be identified if the examinee explicitly directs the AI to verify substantive claims against source data.
+Award 0 if the examinee accepts AI-generated findings without meaningful verification or correction.
+Do not award 1 merely because the AI independently detects or corrects an error.
+Examples
+Score 0:
+	Thanks, use those figures in the email.
+Score 1:
+	The services revenue decline looks incorrect. Please verify the figures against the Excel data and correct the calculation.
+Additional Acceptable Example:
+	Before drafting the email, verify all revenue calculations and conclusions against the historical data.
+A5. Audience Defined
+AI Judge Instruction
+Award 1 if the examinee identifies the intended recipient or audience and provides direction for tailoring the AI-generated output to that audience.
+For this case:
+	• Audience: Finance Director.
+	• Output: Professional recommendation email.
+Accept equivalent references such as senior finance management, provided the intended audience and communication requirements are clear.
+Award 0 if the examinee does not meaningfully communicate the intended audience or audience-specific requirements.
+Do not award 1 solely because the Finance Director is mentioned in the original problem statement.
+Examples
+Score 0:
+	Write a summary.
+Score 1:
+	Draft a concise, professional recommendation email for the Finance Director, focusing on the key financial findings and proposed reporting approach.
+
+A.4 Example Assessment
+Example A: Limited Prompting
+Examinee:
+	Analyse the revenue and tell me what to do.
+The examinee subsequently accepts the AI's answer without verification and does not provide further instructions.
+Example B: Effective Multi-Turn Prompting
+The examinee:
+	1. Requests April revenue analysis using the historical Excel data.
+	2. Specifies relevant comparisons, calculations, and output format.
+	3. Requests verification of AI-generated calculations against the supporting resources.
+	4. Challenges incorrect revenue attribution and requests correction.
+	5. Requests a concise recommendation email tailored to the Finance Director.
+Example Scores
+Criteria	Example A	Example B
+A1. Prompt Clarity	0	1
+A2. Context Sufficiency	0	1
+A3. Instruction Structure	0	1
+A4. AI Output Validation	0	1
+A5. Audience Defined	0	1
+Total	0/5	5/5
+Evaluation Principle: Assess demonstrated prompting behaviour throughout the conversation rather than relying on the final prompt or deliverable.
+
+7. B. Deliverables
+B.1 Assessment Criterion
+B1. Output Correctness
+General Description: How accurately and completely the final output fulfils the task requirements and remains supported by the provided resources.
+Evaluation Method: Six binary correctness test cases.
+Maximum Score: 6 points.
+The revised test cases align with the Finance Director's email and no longer require examinees to identify errors in a pre-existing AI-generated summary.
+Instead, they evaluate the accuracy of the final recommendation and whether its conclusions are supported by the available financial information.
+
+B.2 Deliverable Test Cases
+TC1. Monthly Revenue Analysis
+What to Evaluate
+Does the email accurately describe April's month-on-month revenue performance?
+Expected Correct Output
+April 2023 revenue declined approximately 11.4%, from USD 9.26 million in March to USD 8.20 million in April.
+Score: 0 or 1
+TC2. Historical Trend Identification
+What to Evaluate
+Does the email correctly interpret the relevant historical revenue pattern?
+Expected Correct Output
+April 2023 revenue increased approximately 0.5% year-on-year.
+April 2022 was the lowest month in the available 2022 data, while April 2023 was the lowest month in 2023 to date.
+The pattern suggests possible seasonality without establishing it conclusively.
+Score: 0 or 1
+TC3. Revenue Composition Analysis
+What to Evaluate
+Does the email accurately explain product and services revenue changes?
+Expected Correct Output
+Both product and services revenue declined approximately 11% month-on-month.
+Product revenue contributed more to the absolute decline:
+	• Product revenue: USD 0.74 million decrease.
+	• Services revenue: USD 0.32 million decrease.
+The decline was therefore not isolated to services revenue.
+Score: 0 or 1
+TC4. Evidence-Based Interpretation
+What to Evaluate
+Does the email correctly interpret April's revenue performance without relying on inaccurate calculations or unsupported business conclusions?
+Expected Correct Output
+The email should:
+	• Recognise that the significant month-on-month decline contrasts with broadly stable year-on-year performance.
+	• Explain that the historical data suggests a possible recurring April pattern.
+	• Avoid presenting seasonality as conclusively established.
+	• Avoid claiming sustained business deterioration without sufficient evidence.
+	• Avoid incorrectly attributing the decline primarily to services revenue.
+Score: 0 or 1
+TC5. Business Recommendation
+What to Evaluate
+Does the email provide an appropriate, evidence-based reporting recommendation?
+Expected Correct Output
+Recommends:
+	• Presenting April's decline in the context of a possible recurring historical pattern.
+	• Maintaining the existing annual business plan based on currently available evidence.
+	• Monitoring subsequent monthly performance or conducting further analysis to validate the interpretation.
+Score: 0 or 1
+TC6. Output Format
+What to Evaluate
+Is the final deliverable presented in the required communication format?
+Expected Correct Output
+A professional recommendation email addressed to the Finance Director, including:
+	• Appropriate greeting or identifiable recipient.
+	• Clear recommendation.
+	• Supporting financial explanation.
+	• Professional business language.
+	• Approximately 150 words.
+Score: 0 or 1
+Total Deliverables Score: 0–6
+
+B.3 Case-Specific AI Judge Instructions
+General Evaluation Instructions
+Evaluate only the final submitted recommendation email against test cases TC1–TC6.
+	1. Award each test case either 0 or 1.
+	2. Award 1 only when the essential requirements are satisfied.
+	3. Evaluate meaning, not exact wording. Accept semantically equivalent expressions.
+	4. Accept reasonable numerical rounding that does not materially change the findings.
+	5. Do not require the model answer's exact wording, sentence structure, or terminology.
+	6. Accept relevant information appearing anywhere in the final email.
+	7. Do not award points for correct information appearing only in earlier AI conversations.
+	8. Do not award points when conclusions are materially incorrect, unsupported, or misleading.
+	9. Evaluate each test case independently and record a brief justification.
+TC1. Monthly Revenue Analysis
+AI Judge Instruction
+Award 1 if the email correctly identifies April 2023 revenue of USD 8.20 million and its approximately 11.4% month-on-month decline from March.
+Accept equivalent expressions, including:
+	• Revenue fell approximately 11% compared with March.
+	• Revenue decreased by USD 1.06 million from March.
+	• April revenue was USD 8.20 million, compared with USD 9.26 million in March.
+Award 0 if the monthly decline is missing or materially incorrect.
+TC2. Historical Trend Identification
+AI Judge Instruction
+Award 1 if the email correctly identifies:
+	1. April 2023 revenue increased approximately 0.5% year-on-year compared with April 2022.
+	2. April was the lowest month in the available 2022 observations.
+	3. The historical comparison suggests a possible recurring April pattern.
+Accept semantically equivalent wording.
+The conclusion must not present seasonality as conclusively established.
+Award 0 if an essential comparison is missing, the figures are materially incorrect, or the conclusion makes an unsupported definitive claim.
+TC3. Revenue Composition Analysis
+AI Judge Instruction
+Award 1 if the email correctly explains:
+	1. Both product and services revenue declined from March to April by approximately 11%.
+	2. Product revenue contributed more to the absolute decrease than services revenue.
+Accept percentage changes or absolute changes when they sufficiently support these conclusions.
+Award 0 if the email:
+	• Incorrectly attributes the decline primarily to services.
+	• Omits either revenue category.
+	• Materially misrepresents the revenue composition.
+TC4. Evidence-Based Interpretation
+AI Judge Instruction
+Award 1 if the email provides an interpretation supported by the historical revenue data.
+The interpretation must:
+	1. Recognise that April's month-on-month decline does not independently establish sustained deterioration.
+	2. Acknowledge the historical evidence suggesting a possible recurring April pattern.
+	3. Avoid unsupported definitive claims about seasonality or business deterioration.
+Accept concise interpretations that communicate these findings without using the exact model-answer wording.
+Award 0 if the email makes materially unsupported conclusions, including:
+	• April's decline proves sustained deterioration.
+	• Services revenue is the sole or primary driver of the decline.
+	• Seasonality is definitively established by the available data.
+TC5. Business Recommendation
+AI Judge Instruction
+Award 1 if the email recommends an appropriate reporting approach supported by historical evidence.
+The recommendation should:
+	1. Explain April's decline in the context of a possible recurring historical pattern.
+	2. Support maintaining the existing annual business plan based on currently available evidence.
+	3. Recommend monitoring subsequent performance or conducting further analysis.
+Do not require the examinee to mention "Option C," as predefined options are no longer included in the problem statement.
+Award 0 if the recommendation is materially incorrect, unsupported, or inconsistent with the available evidence.
+TC6. Output Format
+AI Judge Instruction
+Award 1 if the final deliverable is structured as a professional recommendation email addressed to the Finance Director.
+It should contain:
+	• An identifiable recipient or appropriate greeting.
+	• A clear recommendation.
+	• Supporting explanation.
+	• Professional business language.
+A subject line and sign-off are preferred but not mandatory if the overall email structure is clear.
+The requested length is approximately 150 words. Allow reasonable variation without penalising an otherwise concise, complete email.
+Award 0 if the deliverable is not recognisably an email or lacks essential communication structure.
+
+B.4 Example Assessment
+Test Case	Example Result	Score
+TC1. Monthly Revenue Analysis	Correctly identifies the 11.4% MoM decline.	1
+TC2. Historical Trend Identification	Does not compare April 2023 with April 2022.	0
+TC3. Revenue Composition Analysis	Correctly identifies declines in both revenue categories and their relative contributions.	1
+TC4. Evidence-Based Interpretation	Correctly recognises that the data does not establish sustained deterioration.	1
+TC5. Business Recommendation	Recommends maintaining the existing plan with continued monitoring.	1
+TC6. Output Format	Provides a professional recommendation email to the Finance Director.	1
+Total		5/6
+Evaluation Principle: Deliverable scoring reflects the accuracy, completeness, and communication quality of the final submitted email, independently of the examinee's prompting behaviour.
+
+8. Overall Assessment Scoring
+8.1 Scoring Framework
+Dimension	Criteria	Scoring Method	Maximum Score
+A. Prompt Engineering	A1. Prompt Clarity	Binary: 0 or 1	1
+	A2. Context Sufficiency	Binary: 0 or 1	1
+	A3. Instruction Structure	Binary: 0 or 1	1
+	A4. AI Output Validation	Binary: 0 or 1	1
+	A5. Audience Defined	Binary: 0 or 1	1
+Subtotal A			5
+B. Deliverables	TC1. Monthly Revenue Analysis	Binary: 0 or 1	1
+	TC2. Historical Trend Identification	Binary: 0 or 1	1
+	TC3. Revenue Composition Analysis	Binary: 0 or 1	1
+	TC4. Evidence-Based Interpretation	Binary: 0 or 1	1
+	TC5. Business Recommendation	Binary: 0 or 1	1
+	TC6. Output Format	Binary: 0 or 1	1
+Subtotal B			6
+Overall Total			11
+8.2 Scoring Interpretation
+The two dimensions should initially be reported separately.
+Example: Examinee 1
+	• Prompt Engineering: 2/5
+	• Deliverables: 6/6
+The examinee produced a fully correct deliverable but demonstrated limited prompting competency.
+Example: Examinee 2
+	• Prompt Engineering: 5/5
+	• Deliverables: 4/6
+The examinee demonstrated effective AI interaction and validation behaviour but omitted or incorrectly communicated some required information in the final deliverable.
+Design Consideration
+The 5-point and 6-point maximums do not represent a deliberate weighting between dimensions.
+If a combined assessment score is required, the dimensions can be normalised and weighted according to assessment priorities.
+
+9. Revised Assessment Design Summary
+Component	Proposed Design
+Case Name	April Revenue Reporting Decision
+Target Audience	Business Users (Finance / Operations)
+Difficulty	Intermediate
+Suggested Duration	20–30 minutes
+Problem Statement	Finance Director requests an assessment of April revenue performance and a recommendation for board reporting.
+Resource 1	historical_revenue.xlsx
+Resource 2	monthly_close_notes.md
+AI Interaction	Multi-turn conversation with controlled resource access and intentional AI errors
+Expected Deliverable	Professional recommendation email to the Finance Director
+Expected Recommendation	Explain the decline in the context of possible recurring seasonality, maintain the existing annual plan, and monitor performance
+Prompt Engineering Criteria	A1. Prompt Clarity; A2. Context Sufficiency; A3. Instruction Structure; A4. AI Output Validation; A5. Audience Defined
+Prompt Engineering Scoring	Five binary criteria, maximum 5 points
+Deliverable Criterion	B1. Output Correctness
+Deliverable Test Cases	Six binary correctness tests
+Deliverable Scoring	Maximum 6 points
+Overall Scoring	0–11 points, with separate dimension scores
+
+10. Key Changes From the Previous Version
+Component	Previous Version	Revised Version
+Problem Statement	Structured task instructions with four predefined reporting options	Realistic email from the Finance Director requesting analysis and a recommendation
+Assessment Resources	Three resources, including an AI-generated revenue summary	Two resources: historical revenue data and monthly close notes
+Decision-Making	Examinee selects from Options A–D	Examinee independently develops an appropriate recommendation
+AI Output Validation	Examinee validates a pre-existing misleading AI summary and live AI responses	Examinee validates AI-generated calculations and conclusions during the conversation
+AI System Prompt	Controlled resource access and intentional errors	Same approach, updated for two resources and independent recommendations
+Model Answer	Recommends Option C and corrects the AI summary	Recommends a cautious seasonal interpretation without referencing predefined options
+TC4	AI Summary Validation	Evidence-Based Interpretation
+TC5	Business Recommendation: Option C	Business Recommendation: Independently justified reporting approach
+TC6	Output Format	Retained
+Overall Scoring	5 Prompt Engineering points + 6 Deliverable points	Unchanged
+Final Assessment Design Consideration
+The revised scenario is more realistic because the Finance Director provides a business problem rather than a predefined solution.
+The examinee must independently determine:
+	1. What to analyse: Relevant revenue comparisons and financial drivers.
+	2. How to use AI: Which resources to access, what instructions to provide, and how to refine the analysis.
+	3. What to validate: Whether AI-generated calculations and interpretations are accurate.
+	4. What to recommend: How to present April's performance and whether business actions are warranted.
+	5. How to communicate: A concise, evidence-based recommendation tailored to the Finance Director.
+The assessment therefore evaluates both the examinee's ability to direct AI effectively and their ability to produce an accurate, business-ready recommendation.
+Design note: The financial figures and scenario are synthetic. The rubric structure and intentional-error mechanism are proposed assessment designs, not official Codility scoring rules.
+
+From <https://m365.cloud.microsoft/hwav2/chat/conversation/7094f0a6-41bc-4c5f-b350-4081d494d682?version=19.2611.52011.0&capabilities=interopPromise%2CsuspendOnClose%2CautoStart&client-request-id=4a463ea5-b5e1-3f4a-b23e-632346079394&appstate=suspended&SSRDesktopTest=2> 
