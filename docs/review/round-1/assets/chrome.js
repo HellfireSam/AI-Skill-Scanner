@@ -55,9 +55,10 @@
       );
     };
     var assetBase = window.__REVIEW_ASSET_BASE || "../assets/";
+    var settingsFlow = { defaults: "platform-defaults", cost: "usage-cost", register: "configuration-register", platform: "platform-record" };
     var settingsItem = function (id, label) {
       return (
-        '<a href="#" role="menuitem"' + (settingsActive === id ? ' aria-current="page"' : "") + ">" + label +
+        '<a href="#" role="menuitem" data-flow="' + (settingsFlow[id] || id) + '"' + (settingsActive === id ? ' aria-current="page"' : "") + ">" + label +
         '<svg class="ri ri--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>'
       );
     };
@@ -95,6 +96,26 @@
       "</header>";
   });
   }
+  document.addEventListener("click", function (event) {
+    var trigger = event.target.closest(".menu-trigger");
+    if (trigger) {
+      var wrap = trigger.closest(".menu-wrap");
+      var popover = wrap && wrap.querySelector(".popover");
+      if (!popover) return;
+      popover.hidden = !popover.hidden;
+      trigger.setAttribute("aria-expanded", String(!popover.hidden));
+      return;
+    }
+    document.querySelectorAll(".menu-wrap .popover").forEach(function (popover) {
+      var wrap = popover.closest(".menu-wrap");
+      var button = wrap && wrap.querySelector(".menu-trigger");
+      if (button && !wrap.contains(event.target)) {
+        popover.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+      }
+    });
+  });
+
   window.__applyChrome = applyChrome;
   applyChrome();
 })();

@@ -1,5 +1,9 @@
 # #242 — CONTEXT vocabulary proposal: assessments and assignments
 
+**Naming revision (review):** the interface now uses **Assessment** for the delivered item. This
+draft retains **Assignment** as the internal delivery entity pending the vocabulary rewrite; the
+user-facing noun is Assessment only.
+
 Proposed additions and amendments to `CONTEXT.md` for the ticket's "container name is decided and
 used by all later tickets" and "CONTEXT vocabulary" acceptance criteria.
 

@@ -2534,3 +2534,149 @@
   }
   .insert-wrap .material-picker-preview-body { max-height: 230px; }
 }
+
+/* ---- #228 revision — criteria aligns under the title; two bold metadata directions */
+.rule-criteria { padding-left: 40px; }
+.rule-block--current .rule-criteria { padding-left: 0; }
+
+.meta-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.meta-inline-pair { display: inline-flex; align-items: baseline; gap: 6px; }
+.meta-inline-sep { width: 1px; height: 14px; background: var(--line-strong); align-self: center; }
+.meta-inline-label { font-size: 11px; line-height: 1.4; color: var(--faint); }
+.meta-inline-value { font-size: 13px; line-height: 1.4; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.meta-metric {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  flex: none;
+  margin-left: auto;
+  padding-top: 8px;
+  border-top: 2px solid var(--ink);
+}
+.meta-metric-col { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.meta-metric-value { font-size: 20px; line-height: 1.1; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.meta-metric-value--text { font-size: 14px; line-height: 1.4; font-weight: 700; max-width: 20ch; text-align: right; white-space: normal; }
+.meta-metric-label { font-size: 10.5px; line-height: 1.4; color: var(--faint); }
+@media (max-width: 760px) {
+  .rule-criteria { padding-left: 0; }
+  .meta-inline { flex-wrap: wrap; white-space: normal; }
+  .meta-metric { gap: 16px; }
+  .meta-metric-value { font-size: 17px; }
+}
+
+/* ---- #236 revision 5 — alphabetical, no drag, full-width template rows ---- */
+.template-type-tabs { border-bottom: 1px solid var(--line); padding-top: 4px; }
+.template-search-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0 10px;
+}
+.template-search-row .ledger-search { width: 320px; }
+.template-default-line {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 12px;
+  color: var(--muted);
+}
+.template-default-line strong { color: var(--ink); font-weight: 700; }
+.state-square { width: 9px; height: 9px; background: var(--orange); flex: none; align-self: center; }
+.tpl-list { border-top: 1px solid var(--line-strong); }
+.tpl-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tpl-row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tpl-row-main .ledger-name { font-size: 17px; }
+.tpl-row-main .ledger-desc { font-size: 14px; line-height: 1.55; color: var(--muted); max-width: 82ch; }
+.tpl-row-sections { font-size: 12px; line-height: 1.5; color: var(--faint); }
+.tpl-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; flex: none; padding-top: 2px; }
+.tpl-text-action {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tpl-text-action:hover { color: var(--orange-deep); }
+.tpl-row-actions .remove-icon { margin-top: 0; }
+@media (max-width: 720px) {
+  .template-search-row { flex-wrap: wrap; }
+  .template-search-row .ledger-search { width: 100%; }
+  .tpl-row { flex-direction: column; gap: 10px; }
+  .tpl-row-actions { justify-content: flex-start; }
+}
+
+/* ---- #273 revision 2 — one Insert control with grouped content ---- */
+.picker-group-label {
+  padding: 10px 16px 5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--faint);
+}
+.picker-group-label + .picker-row { border-top: 0; }
+.picker-row--variable .picker-row-title { font-size: 13px; font-family: var(--mono, ui-monospace); }
+.picker-row--variable .picker-row-meta { color: var(--faint); }
+
+/* ---- #242 revision 3 — assessment labels, list search, light navigator variants */
+.assessment-search { flex: 1 1 260px; max-width: 340px; margin-right: auto; }
+.assessment-search .input { height: 38px; }
+.builder-nav--serif { background: var(--grey-50); border-right: 1px solid var(--line); }
+.builder-nav--serif .builder-nav-head { background: var(--white); border-bottom: 2px solid var(--line-strong); }
+.builder-nav--serif .builder-nav-title { font-size: 20px; }
+.builder-nav--serif .builder-nav-group-label {
+  margin: 20px 8px 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 400;
+  color: var(--ink);
+}
+.builder-nav--serif .builder-nav-group-label:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
+.builder-nav--light .builder-nav-head { border-bottom: 2px solid var(--line-strong); }
+.builder-nav--light .builder-nav-group-label {
+  margin: 20px 8px 6px;
+  padding-top: 12px;
+  border-top: 2px solid var(--line-strong);
+  font-size: 11px;
+  letter-spacing: .02em;
+}
+.builder-nav--light .builder-nav-group-label:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
+
+/* Persistent review navigation on every review surface. Hidden in captures. */
+.review-bar .review-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-left: auto;
+  font-size: 12px;
+}
+.review-bar .review-nav a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+.review-bar .review-nav .rv-sep { color: rgba(255,255,255,.35); }
+.review-bar .review-hint { margin-left: 18px; }

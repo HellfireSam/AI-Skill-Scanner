@@ -20,10 +20,9 @@ UI:
    block.
 5. **State** (right) names the current state, so every action is legible.
 
-The product surfaces shown are: the current Single prompt Config View Question tab (with the new
-Guardrails section and the Validation rail), the current Single-turn Examinee View shell (the
-session shell is deliberately the shipped one — #271 owns the shell change), and the Session
-report.
+The product surfaces shown are: the Single prompt Config View Question tab (with the new
+Materials and Guardrails sections and the Validation rail), the full-screen conversation-style Take
+screen (Question and Materials on the left, prompt on the right), and the Session report.
 
 ## The flow to review
 
@@ -74,6 +73,9 @@ report.
 - **The asterisk is removed** from `What counts as task-relevant for this question?`.
 - **Attempt policy is removed from the Question config**: it is authored on the Assignment
   (#242/#245), not on the Question.
+- **The Take screen is synced to the conversation-question taking UI**: full-screen focus shell,
+  Question at the top of the left panel with Materials below it, and the prompt/answer pane on the
+  right. The old in-page title block and nested run-page are gone.
 
 ## The wording that needs a signature
 

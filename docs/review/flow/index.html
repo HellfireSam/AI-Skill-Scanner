@@ -91,6 +91,8 @@
   .flow-stage-head a { color: var(--ink); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   .flow-frame { flex: 1; width: 100%; border: 0; background: #fff; }
 
+  .tree-filter { display: block; margin: 0 0 10px; }
+  .tree-filter .input { height: 34px; width: 100%; }
   @media (max-width: 860px) {
     body.flow { grid-template-columns: 232px minmax(0, 1fr); }
     .flow-top { padding: 0 12px; }
@@ -117,7 +119,10 @@
     </div>
   </header>
 
-  <nav class="flow-tree" aria-label="Application flow tree"></nav>
+  <nav class="flow-tree" aria-label="Application flow tree">
+    <label class="tree-filter"><span class="sr-only">Filter pages</span><input class="input" id="tree-filter" placeholder="Filter pages" /></label>
+    <div id="tree-body"></div>
+  </nav>
 
   <main class="flow-stage">
     <div class="flow-stage-head">
@@ -129,77 +134,32 @@
 
 <script>
 const NODES = {
-  dashboard: {
-    label: "Dashboard",
-    group: "Overview",
-    src: "screens/dashboard.html",
-    review: null,
-  },
-  "question-log": {
-    label: "Question log",
-    group: "Content",
-    src: "screens/question-log.html",
-    review: null,
-  },
-  "question-config": {
-    label: "Question config",
-    group: "Content",
-    parent: "question-log",
-    src: "../round-1/228-rubric-rule-row/surface.html?view=scoring&chrome=0",
-    review: "../round-1/228-rubric-rule-row/notes.md",
-    reviewLabel: "Review #228 rubric row",
-  },
-  templates: {
-    label: "Configuration templates",
-    group: "Content",
-    parent: "question-log",
-    src: "../round-1/236-platform-defaults/surface.html?style=radio&search=inline&chrome=0&controls=0",
-    review: "../round-1/236-platform-defaults/notes.md",
-    reviewLabel: "Review #236 configuration templates",
-  },
-  assessments: {
-    label: "Assessments",
-    group: "Assessments",
-    src: "screens/assessments.html",
-    review: null,
-  },
-  assignments: {
-    label: "Assignments",
-    group: "Assessments",
-    parent: "assessments",
-    src: "../round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0",
-    review: "../round-1/242-assignment-spike/notes.md",
-    reviewLabel: "Review #242 assignments",
-  },
-  "assignment-builder": {
-    label: "New assignment",
-    group: "Assessments",
-    parent: "assignments",
-    src: "../round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0",
-    review: "../round-1/242-assignment-spike/notes.md",
-    reviewLabel: "Review #242 assignment builder",
-  },
-  "report-preview": {
-    label: "Report preview",
-    group: "Assessments",
-    parent: "assignments",
-    src: "../round-1/242-assignment-spike/surface.html?view=preview&nav=light&chrome=0&controls=0",
-    review: "../round-1/242-assignment-spike/notes.md",
-    reviewLabel: "Review #242 report preview",
-  },
-  accounts: {
-    label: "Manage accounts",
-    group: "People",
-    src: "screens/accounts.html",
-    review: null,
-  },
+  dashboard: { label: "Dashboard", group: "Overview", src: "screens/dashboard.html", review: null },
+  "question-log": { label: "Question log", group: "Content", src: "screens/question-log.html", review: null },
+  "question-config": { label: "Question config", group: "Content", parent: "question-log", src: "../round-1/228-rubric-rule-row/surface.html?view=scoring&chrome=0", review: "../round-1/228-rubric-rule-row/notes.md", reviewLabel: "Review #228 rubric row" },
+  templates: { label: "Configuration templates", group: "Content", parent: "question-log", src: "../round-1/236-platform-defaults/surface.html?chrome=0&controls=0", review: "../round-1/236-platform-defaults/notes.md", reviewLabel: "Review #236 configuration templates" },
+  assessments: { label: "Assessments", group: "Assessments", src: "../round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessments" },
+  "assessment-builder": { label: "New assessment", group: "Assessments", parent: "assessments", src: "../round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessment builder" },
+  "report-preview": { label: "Assessment report preview", group: "Assessments", parent: "assessments", src: "../round-1/242-assignment-spike/surface.html?view=preview&nav=light&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 report preview" },
+  sessions: { label: "Sessions", group: "Assessments", src: "screens/sessions.html", review: null },
+  reports: { label: "Reports", group: "Assessments", src: "screens/reports.html", review: null },
+  "examinee-home": { label: "Examinee home", group: "Examinee", src: "screens/examinee-home.html", review: null },
+  session: { label: "Session · Multiple choice", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 session" },
+  "session-report": { label: "Session report", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=report&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 report" },
+  accounts: { label: "Manage accounts", group: "People", src: "screens/accounts.html", review: null },
+  "platform-defaults": { label: "Platform defaults", group: "Operator console", src: "screens/operator-console.html?panel=defaults", review: null },
+  "usage-cost": { label: "Usage & cost", group: "Operator console", src: "screens/operator-console.html?panel=cost", review: null },
+  "configuration-register": { label: "Configuration register", group: "Operator console", src: "screens/operator-console.html?panel=register", review: null },
+  "platform-record": { label: "Platform record", group: "Operator console", src: "screens/operator-console.html?panel=platform", review: null },
 };
 
 const GROUPS = [
   { label: "Overview", nodes: ["dashboard"] },
   { label: "Content", nodes: ["question-log", "question-config", "templates"] },
-  { label: "Assessments", nodes: ["assessments", "assignments", "assignment-builder", "report-preview"] },
+  { label: "Assessments", nodes: ["assessments", "assessment-builder", "report-preview", "sessions", "reports"] },
+  { label: "Examinee", nodes: ["examinee-home", "session", "session-report"] },
   { label: "People", nodes: ["accounts"] },
+  { label: "Operator console", nodes: ["platform-defaults", "usage-cost", "configuration-register", "platform-record"] },
 ];
 
 const tree = document.querySelector(".flow-tree");
@@ -232,7 +192,7 @@ function renderTree() {
       '<span>Select a node to render the screen. Buttons inside the screen follow the same flow.</span>' +
     "</div>"
   );
-  tree.innerHTML = parts.join("");
+  document.getElementById("tree-body").innerHTML = parts.join("");
 }
 
 function resolveNode() {
@@ -244,7 +204,7 @@ function setNode(id, updateHash = true) {
   const node = NODES[id] || NODES.dashboard;
   const nodeId = NODES[id] ? id : "dashboard";
   if (updateHash && location.hash !== "#/" + nodeId) history.pushState(null, "", "#/" + nodeId);
-  tree.querySelectorAll("[data-node]").forEach((link) => {
+  document.querySelectorAll("#tree-body [data-node]").forEach((link) => {
     if (link.dataset.node === nodeId) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
@@ -262,6 +222,20 @@ function setNode(id, updateHash = true) {
 
 renderTree();
 setNode(resolveNode(), false);
+
+document.getElementById("tree-filter").addEventListener("input", (event) => {
+  const query = event.target.value.trim().toLowerCase();
+  document.querySelectorAll("#tree-body .tree-section").forEach((section) => {
+    let visible = 0;
+    section.querySelectorAll(".tree-node").forEach((link) => {
+      const node = NODES[link.dataset.node];
+      const match = !query || node.label.toLowerCase().includes(query);
+      link.parentElement.hidden = !match;
+      if (match) visible += 1;
+    });
+    section.hidden = visible === 0;
+  });
+});
 
 window.addEventListener("hashchange", () => setNode(resolveNode(), false));
 window.addEventListener("message", (event) => {

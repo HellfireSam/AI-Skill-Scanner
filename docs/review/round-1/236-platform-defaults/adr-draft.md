@@ -62,27 +62,22 @@ The exact navigation placement is a review point; the hierarchy is not.
 
 ### 3. The default is the selected, first template
 
-The first template in the ordered list is the **Default template** for new Questions of that
-Assessment and Question Type. Exactly one template is selected:
+Templates are ordered **alphabetically by name**; drag reordering is disabled in this library.
+The **Default template** for new Questions of that Assessment and Question Type is selected with the
+**Make default** action on any non-default row:
 
-- selecting another template makes it the default and moves it to the top;
-- the default is always the top row; dragging a template to the top is the same action, so the
-  control follows the position, and the selected row cannot be dragged below the top while selected;
-- the remaining templates can be reordered below the default with the drag grip (keyboard
-  alternative: arrow keys on the grip);
-- a selected template is edited like any other template; editing it does not change its default
+- exactly one template is the default; the row does not move when it becomes the default;
+- a quiet default line above the list names the default; there is no per-row tag and no Default
+  column or right-hand inspector;
+- the default template is edited like any other template; editing it does not change its default
   status;
-- the order and default are per Assessment + Question Type. The selection writes the position; there
-  is no independent "default flag" that can disagree with the first row.
+- the default is per Assessment + Question Type. Make default writes the selection; there is no
+  independent "default flag" beyond that state.
 
-The **control that expresses the selection** is a UI choice: a single-select **radio column** or a
-**Default tag with a Make default action** (two alternatives in the review artefact). The model is
-the same either way.
-
-The app-wide reorder convention changes with this record: ordered lists use a **drag grip** with a
-keyboard alternative, not up/down arrow buttons. The template order, Materials, reference turns,
-Question order and rubric field order adopt it. Keyboard operation is required: focus the grip and
-use the arrow keys (or the equivalent menu action) so drag is never the only path.
+The app-wide reorder convention changes with this record: other ordered lists use a **drag grip**
+with a keyboard alternative, not up/down arrow buttons; Materials, reference turns, Question order
+and rubric field order adopt it. The **template library is the exception**: it is ordered
+alphabetically and has no drag reordering.
 
 ### 4. Consumption is copy-on-apply
 
@@ -171,13 +166,12 @@ from a template receives its attempt rules from the Assignment it belongs to. Th
 
 ## Review points for the client
 
-1. **The chosen layout direction** is **Bold 2 · The Ledger**; the remaining visual choices are the
-   default control (radio or Make default action) and the search placement (inline or full-width) —
-   see [notes.md](notes.md).
+1. **The chosen layout direction** is **Bold 2 · The Ledger**, final: alphabetical ordering, no drag,
+   Make default action with a single default line, pull search under the type tabs, full-width rows
+   with Edit/Export/Remove — see [notes.md](notes.md).
 2. **Ownership:** Organization Admin (recommended) rather than the operator.
-3. **Default by selection + top position** (selecting moves the template to the top; dragging to the
-   top selects it) rather than a separate default toggle, with the radio or Make default action as
-   the expression.
+3. **Default by the Make default action** with a single named default line; alphabetical ordering,
+   no drag, no default tag/column/inspector.
 4. **Import/export shape:** one template file and one collection for the current scope; no
    versioning or author in the file.
 5. **Navigation placement:** the mock reaches the portal from the **Question log**; confirm that

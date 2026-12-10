@@ -14,12 +14,12 @@ history and no displayed author, and saving overwrites it.
 _Avoid_: default config, preset, template version, config profile, pack
 
 **Default template**:
-The selected, first Configuration template in the ordered list for one Assessment and Question Type.
-New Questions of that Type start from it unless the Admin picks another template or starts fresh.
-Exactly one template is selected; selecting another moves it to the top. Dragging a template to the
-top is the same action and selects it. The control may be a single-select radio column or a Default
-tag with a Make default action; the model is the same. There is no independent default flag that can
-disagree with the first row.
+The Configuration template selected as the default for new Questions of one Assessment and Question
+Type. New Questions of that Type start from it unless the Admin picks another template or starts
+fresh. Exactly one template is the default; the **Make default** action selects it without moving the
+row, and a single default line names it. Templates are ordered alphabetically by name; drag
+reordering is not part of this library. There is no per-row Default tag, Default column or right-hand
+inspector.
 _Avoid_: primary config, master template, default settings
 
 **Template library**:
@@ -81,12 +81,13 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
   "preset", "master template" or "version".
 - Say **start from** a template, and **copy** it into the Question; never "link", "inherit" or
   "sync".
-- The **selected, top** template is the default; selecting another moves it to the top. The control
-  (radio or Make default action) and the position are one state, not two.
+- The **Make default** template is the default; the default line names it. The action does not reorder
+  the alphabetical library.
 - Templates are **partial** and may be incomplete; never call an incomplete template invalid.
 - Say **Description (Optional)** for both a template's description and a rubric field's provenance
   line; the old rubric-field **Source** label is retired.
 - Say **Attempt policy**, singular, for the Assignment's shared policy only. It is never a Question
   config section, a template section or "Attempt policies".
 - Ordered lists use a **drag grip** with a keyboard alternative; never describe up/down arrow
-  buttons as the reorder control.
+  buttons as the reorder control. The **template library** is the exception: alphabetical order, no
+  drag.

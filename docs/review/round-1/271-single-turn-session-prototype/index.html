@@ -155,9 +155,10 @@ function sessionHeader(question) {
 
 function materialsPane(question) {
   return `
-    <section class="focus-materials" aria-labelledby="materials-title">
-      <div class="focus-pane-head"><h2 id="materials-title">Materials</h2><span class="focus-pane-meta">Supporting material</span></div>
-      <p class="focus-pane-sub">Shown beside the question while you work</p>
+    <section class="focus-materials" aria-labelledby="question-title">
+      <div class="focus-pane-head"><h2 id="question-title">Question</h2><span class="focus-pane-meta">${question.sub}</span></div>
+      <div class="focus-question-statement">${escapeHtml(question.statement)}</div>
+      <div class="focus-subhead">Materials</div>
       <div class="focus-material-list">
         ${question.materials.map((material) => `<div class="focus-material">
           <h3>${escapeHtml(material.title)}</h3>
@@ -180,12 +181,8 @@ function responsePane(question) {
   }
   return `
     <section class="focus-response" aria-labelledby="response-title">
-      <div class="focus-pane-head"><h2 id="response-title">Question</h2><span class="focus-pane-meta">${question.sub}</span></div>
-      <div class="focus-question-statement">${escapeHtml(question.statement)}</div>
-      <div class="focus-answer-head">
-        <h3>${question.responseTitle}</h3>
-        <span>${question.responseHint}</span>
-      </div>
+      <div class="focus-pane-head"><h2 id="response-title">${question.responseTitle}</h2><span class="focus-pane-meta">${state.type === "mcq" ? "Single-select" : "One submission"}</span></div>
+      <p class="focus-pane-sub">${question.responseHint}</p>
       ${body}
       <div class="response-foot">
         <span data-count>${state.type === "mcq" ? (state.selection === null ? "No option selected" : "Option " + question.options[state.selection].letter + " selected") : `${state.prompt.length} characters · ≈${Math.ceil(state.prompt.length / 4)} tokens`}</span>
@@ -223,7 +220,7 @@ function runningScreen() {
     <div class="capture-root focus-shell">
       ${sessionHeader(question)}
       <main class="focus-content">
-        <div class="split-pane" style="--split-fraction: 0.34">
+        <div class="split-pane" style="--split-fraction: 0.42">
           ${materialsPane(question)}
           <div class="split-pane-handle" aria-hidden="true"><button class="split-handle" type="button" aria-label="Resize the materials panel"></button></div>
           ${responsePane(question)}

@@ -43,17 +43,16 @@ the same insertion interaction).
    focusing a row shows the full material; the preview is the picker's, not the token's. (A textarea
    cannot carry a hover target on a substring, and inventing a token-highlighting editor is out of
    scope for #274.)
-7. **Reserved variables keep one explicit control.** `{{questionContext}}` and `{{materials}}` are
-   not Materials and never appear in the material list; the **Question variables** control on the
-   same toolbar keeps them one click away without re-introducing the chip row. This is the decision
-   to approve; the alternative is putting the two variables in a footer group of the material
-   picker, which makes a button labelled "Insert material" insert a variable.
+7. **One Insert control, with the two kinds grouped inside the floating window.** The toolbar has a
+   single **Insert** button. Its window has a **Materials** group and a **Question variables** group
+   (`{{questionContext}}` and `{{materials}}`), each row labelled so the difference is visible
+   before inserting. There is no second Question variables button.
 8. **No insertable material is a state, not an empty dialog.** When no Material is shared with the
-   agent, the button is disabled and the line beside it says **No materials are shared with the
-   agent — add one on the Question tab**. The variables control remains usable.
-9. **Keyboard.** The toolbar buttons are ordinary buttons; the picker rows are buttons with a
-   selected state; Enter inserts and Esc closes (the footer names both). The picker preview is
-   focusable and scrollable, as the chip preview is today.
+   agent, Insert still opens the window with the empty Materials group and the Question variables
+   group; the line under the toolbar names the empty state.
+9. **Click to insert.** There is no Enter/Esc instruction; every row in the floating window is a
+   plain button, and clicking it inserts at the caret. The picker preview is still focusable and
+   scrollable.
 
 ## Revision after the #236 review
 
@@ -67,8 +66,8 @@ the same insertion interaction).
 
 ## Open questions for the client
 
-- The **Question variables** control: keep it as a separate control (shown) or fold the two
-  variables into the material picker as a secondary group?
+- The group treatment inside the one Insert window (shown) — Materials first, then Question
+  variables; confirm the order.
 - Search inside the picker: not shown. The seeded Question has two insertable Materials; the
   library could grow, in which case a search field should be added when the list exceeds a screen.
 - Whether the picker should open on the last-used material.

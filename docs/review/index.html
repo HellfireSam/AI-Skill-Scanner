@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="round-1/assets/app.css" />
 <link rel="stylesheet" href="round-1/assets/review.css" />
 <style>
-  .hub { max-width: 1040px; margin: 0 auto; padding: 56px 32px 80px; }
+  .hub { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+  .hub-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-bottom: 24px; border-bottom: 1px solid var(--line); margin-bottom: 34px; font-size: 12px; }
+  .hub-nav a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .hub-nav .current { font-weight: 700; color: var(--muted); text-decoration: none; }
   .hub-kicker { font-size: 12px; font-weight: 700; color: var(--muted); }
   .hub h1 { font-family: var(--serif); font-size: 48px; font-weight: 400; line-height: 1.08; margin: 8px 0 12px; color: var(--ink); }
   .hub .lede { max-width: 68ch; margin: 0 0 34px; font-size: 15px; line-height: 1.7; color: var(--text); }
@@ -24,6 +27,12 @@
 </head>
 <body class="review">
 <main class="hub">
+  <nav class="hub-nav" aria-label="Review navigation">
+    <span class="current">Review home</span>
+    <a href="flow/">Application flow</a>
+    <a href="round-1/">Design revisions</a>
+    <a href="README.md">Workflow</a>
+  </nav>
   <p class="hub-kicker">Design review · review round 1</p>
   <h1>Review the application, node by node.</h1>
   <p class="lede">Two ways to review the work: walk the whole application as a clickable flow with dummy data, or look at the design revision for the screens currently under focus. Both run on the same static proxy server; nothing here is a backend or production code.</p>

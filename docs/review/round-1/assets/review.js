@@ -18,6 +18,17 @@
       view.hidden = view.dataset.view !== chosen;
     });
   }
+  var reviewBar = document.querySelector(".review-bar");
+  if (reviewBar && !reviewBar.querySelector(".review-nav")) {
+    var reviewNav = document.createElement("span");
+    reviewNav.className = "review-nav";
+    reviewNav.innerHTML =
+      '<a href="../../">Review home</a><span class="rv-sep">·</span>' +
+      '<a href="../">Design revisions</a><span class="rv-sep">·</span>' +
+      '<a href="../../flow/">Flow</a><span class="rv-sep">·</span>' +
+      '<a href="../../README.md">Workflow</a>';
+    reviewBar.appendChild(reviewNav);
+  }
   if (params.get("chrome") === "0") {
     var bar = document.querySelector(".review-bar");
     if (bar) bar.hidden = true;

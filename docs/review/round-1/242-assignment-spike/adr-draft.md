@@ -4,6 +4,11 @@
 number after ADR-0056). Amends ADR-0017 (Attempt Policy ownership) and ADR-0036's use of the noun
 "Assessment"; it does not change any stored score, Session or Attempt.
 
+**Naming revision (review):** the interface now uses **Assessment** for the delivered item — the
+list, builder, breadcrumbs and report no longer say Assignment. This draft's **Assignment** noun is
+retained as the internal delivery entity; the vocabulary rewrite to reconcile the two is a
+follow-up. Do not present both words in the UI.
+
 **Decision in one line:** the multi-Question container is an **Assessment**; an **Assignment**
 publishes it to Examinees with one shared Attempt Policy; the report-granularity taxonomy is the
 five areas and their ordered levels below, configured per report and snapshotted onto Attempts.

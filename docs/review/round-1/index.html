@@ -45,10 +45,12 @@
 
   <section>
     <h2><span class="ticket">#228</span>Rubric rule metadata row</h2>
-    <p class="sub">One row: title left, quiet metadata right-aligned beside the buttons, criteria beneath. Drag grips reorder the rubric fields (keyboard alternative required); Browse defaults is removed from the Scoring tab.</p>
+    <p class="sub">One row: title left, quiet metadata right-aligned beside the buttons, criteria aligned under the title (after the grip). Two bold metadata directions are proposed for choice; drag grips reorder the rubric fields; Browse defaults is removed from the Scoring tab.</p>
     <div class="links">
       <a href="228-rubric-rule-row/surface.html?view=scoring">Desktop &amp; narrow surface <span class="kind">scoring</span></a>
       <a href="228-rubric-rule-row/surface.html?view=anatomy">Comparison <span class="kind">current vs proposed</span></a>
+      <a href="228-rubric-rule-row/surface.html?view=directions">Metadata directions <span class="kind">two bold options</span></a>
+      <a href="228-rubric-rule-row/228-metadata-directions-1440.png">Metadata directions PNG</a>
       <a href="228-rubric-rule-row/228-rubric-rule-row-1440.png">Desktop PNG</a>
       <a href="228-rubric-rule-row/228-rubric-rule-row-390.png">Narrow PNG</a>
       <a href="228-rubric-rule-row/notes.md">Notes</a>
@@ -56,41 +58,36 @@
   </section>
 
   <section>
-    <h2><span class="ticket">#236</span>Configuration templates — chosen direction: Bold 2 · The Ledger</h2>
-    <p class="sub">The chosen direction, refined. Reached from the <b>Question log</b>, not Assessments. The Contents column and the helper sentence are gone. Two choices each for the two points that felt wrong: <b>how the default is selected</b> (single-select radio, or a “Make default” action) and <b>where search sits</b> (beside the filters, or a full-width bar). The default is still one template and checking it moves it to the top; no oversized default block; no Attempt policy; no history/versions/authors.</p>
+    <h2><span class="ticket">#236</span>Configuration templates — the chosen Ledger library</h2>
+    <p class="sub">Final direction. Reached from the <b>Question log</b>. Templates are ordered <b>alphabetically</b>; drag reorder is disabled. The default is changed with the <b>Make default</b> action and named in a single line, not a tag or column. Each row spans the full width with <b>Edit</b>, <b>Export</b> and <b>Remove</b> actions; the right-hand inspector and Default column are gone. Search sits directly under the Question-type tabs. No helper sentence, no Attempt policy, no versions/history/authors.</p>
     <div class="links">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Default selection</strong>
-      <a href="236-platform-defaults/surface.html?style=radio&search=inline">Radio column</a>
-      <a href="236-platform-defaults/surface.html?style=radio&search=inline&default=2">Radio — promoted</a>
-      <a href="236-platform-defaults/surface.html?style=action&search=inline">Make default action</a>
-    </div>
-    <div class="links" style="margin-top:8px">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Search placement</strong>
-      <a href="236-platform-defaults/surface.html?style=radio&search=inline">Beside the filters</a>
-      <a href="236-platform-defaults/surface.html?style=radio&search=full">Full-width bar</a>
-      <a href="236-platform-defaults/surface.html?view=editor&style=radio&search=inline">Editor</a>
-      <a href="236-platform-defaults/236-templates-radio-390.png">Narrow PNG</a>
+      <a href="236-platform-defaults/surface.html">Template library</a>
+      <a href="236-platform-defaults/surface.html?default=2">Promoted default</a>
+      <a href="236-platform-defaults/surface.html?view=editor">Editor</a>
+      <a href="236-platform-defaults/236-templates-list-390.png">Narrow PNG</a>
+      <a href="236-platform-defaults/236-templates-list-1440.png">Library PNG</a>
+      <a href="236-platform-defaults/236-templates-default-promoted-1440.png">Promoted default PNG</a>
     </div>
     <div class="links" style="margin-top:8px">
       <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
       <a href="236-platform-defaults/adr-draft.md">ADR draft rev. 2</a>
       <a href="236-platform-defaults/vocabulary.md">Vocabulary</a>
-      <a href="236-platform-defaults/notes.md">Notes &amp; the two choices</a>
+      <a href="236-platform-defaults/notes.md">Notes</a>
     </div>
   </section>
 
   <section>
-    <h2><span class="ticket">#242</span>Assignments, Examinees and the report preview</h2>
-    <p class="sub">Renamed <b>Audience → Examinee</b> throughout. One builder page with a sticky left navigator (two treatments: light / ink), compact Examinee rows with title, Function, email and state, an assignment-level Attempt policy, the granularity matrix with a full <b>Preview report</b>, and Assessment import/export. The standalone Report granularity page and the miniature Employee view box are removed.</p>
+    <h2><span class="ticket">#242</span>Assessments, Examinees and the report preview</h2>
+    <p class="sub">The user-facing noun is now <b>Assessment</b> (no Assignments page): one searchable Assessments list, then a builder with a light left navigator in two treatments — <b>ruled sections</b> (recommended) or <b>serif chapter heads</b>. Compact Examinee rows, assessment-level Attempt policy, a full Preview report, and Assessment import/export. The preview is a static representative report and is not yet driven by the granularity matrix; that is future work.</p>
     <div class="links">
       <strong style="align-self:center;font-size:13px;color:var(--muted)">Navigator</strong>
-      <a href="242-assignment-spike/surface.html?view=builder&nav=light">Light builder</a>
-      <a href="242-assignment-spike/surface.html?view=builder&nav=ink">Ink builder</a>
+      <a href="242-assignment-spike/surface.html?view=list">Assessments + search</a>
+      <a href="242-assignment-spike/surface.html?view=builder&nav=light">Light · ruled sections</a>
+      <a href="242-assignment-spike/surface.html?view=builder&nav=serif">Light · serif chapter heads</a>
       <a href="242-assignment-spike/surface.html?view=preview&nav=light">Report preview</a>
     </div>
     <div class="links" style="margin-top:8px">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Flow</strong>
-      <a href="242-assignment-spike/surface.html?view=list">Assignment list</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
       <a href="242-assignment-spike/adr-draft.md">ADR draft</a>
       <a href="242-assignment-spike/taxonomy.md">Taxonomy</a>
       <a href="242-assignment-spike/vocabulary.md">Vocabulary</a>
@@ -113,7 +110,7 @@
 
   <section>
     <h2><span class="ticket">#269</span>Guardrails on Single prompt Questions</h2>
-    <p class="sub">Clickable prototype: authoring with Materials (Shown to examinee / Shared with agent) and the guardrail cards → blocked submission → safe submission → report evidence. No Function config and no asterisk on the task-relevant statement.</p>
+    <p class="sub">Clickable prototype: authoring with Materials (Shown to examinee / Shared with agent) and the guardrail cards → blocked submission → safe submission → report evidence. The Take screen uses the full-screen conversation-question layout: Question and Materials on the left, the prompt on the right.</p>
     <div class="links">
       <a href="269-guardrails-prototype/index.html">Open the prototype</a>
       <a href="269-guardrails-prototype/adr-amendment-draft.md">ADR amendment draft</a>
@@ -123,7 +120,7 @@
 
   <section>
     <h2><span class="ticket">#271</span>Unified single-turn session experience</h2>
-    <p class="sub">Clickable prototype on the full screen: Materials on the left, the Question (statement + MCQ options / prompt) on the right, the focus-mode header with the timer and one submit action, and finishing directly to the Session report.</p>
+    <p class="sub">Clickable prototype on the full screen: Question with Materials below it on the left, the answer surface on the right, the focus-mode header with the timer and one submit action, and finishing directly to the Session report.</p>
     <div class="links">
       <a href="271-single-turn-session-prototype/index.html">Open the prototype</a>
       <a href="271-single-turn-session-prototype/notes.md">Notes</a>
@@ -132,7 +129,7 @@
 
   <section>
     <h2><span class="ticket">#273</span>Material picker for template insertion</h2>
-    <p class="sub">Insert material replaces the chip row with a floating picker: it overlays the editor instead of taking space, and moving over a Material opens a floating content window. Insertion returns the caret to the editor; the same control serves Assessment criteria.</p>
+    <p class="sub">One Insert button replaces the chip row and the separate Question variables control. Its floating window groups Materials and Question variables, overlays the editor, and opens a content window on hover; clicking a row inserts at the caret. The same control serves Assessment criteria.</p>
     <div class="links">
       <a href="273-material-picker/surface.html?view=prompt-closed">Closed toolbar</a>
       <a href="273-material-picker/surface.html?view=prompt-picker">Picker open</a>

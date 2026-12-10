@@ -8,18 +8,16 @@
 <link rel="stylesheet" href="../assets/review.css" />
 <style>
   .proto-stage { padding: 0; background: #ffffff; }
-  .design-variants .dv-sep { color: var(--line-strong); }
 </style>
 </head>
 <body class="review">
 <div class="review-bar">
   <span class="review-ticket">#236</span>
   <span class="review-title">Configuration templates — chosen direction: Bold 2 · The Ledger</span>
-  <span class="review-kind">Two choices each for the default selection and the search placement</span>
-  <span class="review-hint" id="review-hint">Ledger · radio · inline search</span>
+  <span class="review-kind">Alphabetical library · Make default action · row actions</span>
+  <span class="review-hint" id="review-hint">Ledger · template library</span>
 </div>
 
-<div class="design-variants" id="design-variants"></div>
 <div class="proto-stage"><div id="root"></div></div>
 
 <script>
@@ -65,8 +63,6 @@ const TYPES = [
 ];
 
 const params = new URLSearchParams(location.search);
-const defaultStyle = params.get("style") === "action" ? "action" : "radio";
-const search = params.get("search") === "full" ? "full" : "inline";
 const view = params.get("view") === "editor" ? "editor" : "list";
 let defaultIndex = Number.parseInt(params.get("default") || "0", 10);
 if (!Number.isInteger(defaultIndex) || defaultIndex < 0 || defaultIndex >= TEMPLATES.length) defaultIndex = 0;
@@ -86,10 +82,9 @@ function breadcrumb(trailing) {
   </nav>`;
 }
 
-function ordered() {
-  const chosen = TEMPLATES[defaultIndex];
-  const rest = TEMPLATES.filter((_, index) => index !== defaultIndex);
-  return [chosen, ...rest].map((template) => ({ ...template, originalIndex: TEMPLATES.indexOf(template) }));
+function sortedTemplates() {
+  return TEMPLATES.map((template, index) => ({ ...template, originalIndex: index }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function pageActions() {
@@ -110,56 +105,22 @@ function typeSwitch() {
   </div>`;
 }
 
-function defaultControl(template, position) {
-  if (defaultStyle === "radio") {
-    return `<label class="tpl-check" title="Make ${template.name} the default template">
-      <input type="radio" class="tpl-radio" name="default-template" ${position === 0 ? "checked" : ""} data-default-index="${template.originalIndex}" aria-label="Make ${template.name} the default template" />
-    </label>`;
-  }
-  return "";
-}
-
-function rowEnd(template, position) {
-  if (defaultStyle === "action" && position !== 0) {
-    return `<div class="ledger-row-end"><button class="make-default" type="button" data-default-index="${template.originalIndex}" aria-label="Make ${template.name} the default template">Make default</button>${icon("chevronRight", "ri--sm")}</div>`;
-  }
-  return `<div class="ledger-row-end">${icon("chevronRight", "ri--sm")}</div>`;
-}
-
-function inspector(rows) {
-  return `<aside class="ledger-inspector">
-    <span class="ledger-inspector-label">Default template</span>
-    <h2 class="ledger-inspector-name">${rows[0].name}</h2>
-    <p class="ledger-inspector-desc">${rows[0].description}</p>
-    <div class="ledger-inspector-sections">
-      ${rows[0].sections.map(([name, status]) => `<div class="ledger-inspector-row"><span>${name}</span><b>${status}</b></div>`).join("")}
-    </div>
-    <div class="ledger-inspector-actions">
-      <button class="btn btn-secondary btn-sm" type="button">Export</button>
-      <a class="btn btn-primary btn-sm" href="?view=editor&style=${defaultStyle}&search=${search}">Open editor</a>
-    </div>
-  </aside>`;
-}
-
 function listPage() {
-  const rows = ordered();
-  const tableClass = defaultStyle === "radio" ? "ledger-table--radio" : "ledger-table--action";
-  const head = defaultStyle === "radio"
-    ? `<div class="ledger-head">
-        <span></span><span class="tpl-col-head">Default</span><span class="tpl-col-head">Template</span><span class="tpl-col-head">Description</span><span></span>
-      </div>`
-    : `<div class="ledger-head">
-        <span></span><span class="tpl-col-head">Template</span><span class="tpl-col-head">Description</span><span class="tpl-col-head ledger-action-head">Default</span>
-      </div>`;
-  const bodyRows = rows.map((template, position) => `
-    <div class="ledger-row tpl-row-static">
-      <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder ${template.name}">${icon("grip", "ri--sm")}</span>
-      ${defaultStyle === "radio" ? defaultControl(template, position) : ""}
-      <div>
-        <span class="ledger-name">${template.name}${defaultStyle === "action" && position === 0 ? '<span class="default-tag">Default</span>' : ""}</span>
+  const rows = sortedTemplates();
+  const defaultTemplate = TEMPLATES[defaultIndex];
+  const bodyRows = rows.map((template) => `
+    <div class="tpl-row">
+      <div class="tpl-row-main">
+        <span class="ledger-name">${template.name}</span>
+        <span class="ledger-desc">${template.description}</span>
+        <span class="tpl-row-sections">${template.sections.filter(([, status]) => status !== "Not set").length} of ${template.sections.length} sections set</span>
       </div>
-      <span class="ledger-desc">${template.description}</span>
-      ${rowEnd(template, position)}
+      <div class="tpl-row-actions">
+        ${template.originalIndex !== defaultIndex ? `<button class="make-default" type="button" data-default-index="${template.originalIndex}" aria-label="Make ${template.name} the default template">Make default</button>` : ""}
+        <a class="tpl-text-action" href="?view=editor">Edit</a>
+        <button class="tpl-text-action" type="button">Export</button>
+        <button class="tpl-text-action" type="button" aria-label="Remove ${template.name}">Remove</button>
+      </div>
     </div>`).join("");
   return `
   <div class="capture-root app">
@@ -174,16 +135,10 @@ function listPage() {
         ${pageActions()}
       </div>
       <hr class="rule-orange" />
-      ${search === "full"
-        ? `<div class="ledger-search-full">${searchBox()}<span class="ledger-count">4 templates</span></div>
-           <div class="ledger-tools">${typeSwitch()}</div>`
-        : `<div class="ledger-tools ledger-tools--inline">${typeSwitch()}${searchBox()}<span class="ledger-count">4 templates</span></div>`}
-      <div class="ledger-layout">
-        <div class="ledger-list">
-          <div class="ledger-table ${tableClass}">${head}${bodyRows}</div>
-        </div>
-        ${inspector(rows)}
-      </div>
+      <div class="template-type-tabs">${typeSwitch()}</div>
+      <div class="template-search-row">${searchBox()}<span class="ledger-count">4 templates</span></div>
+      <div class="template-default-line"><span class="state-square" aria-hidden="true"></span><span>Default template</span><strong>${defaultTemplate.name}</strong></div>
+      <div class="tpl-list">${bodyRows}</div>
     </main>
   </div>`;
 }
@@ -295,7 +250,7 @@ function editorPage() {
             <textarea class="textarea" id="template-description" style="min-height:64px">Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.</textarea>
           </div>
           <p class="tmpl-contract">Only the name is required; anything unset can be completed on the Question</p>
-          <div class="tpl-editor-default-line"><span class="default-tag">Default</span><b>Default template</b> · New Conversation Questions start with this template</div>
+          <div class="tpl-editor-default-line"><span class="state-square" aria-hidden="true"></span><b>Default template</b><span> · New Conversation Questions start with this template</span></div>
         </div>
         <div class="tmpl-editor-actions">
           <span class="tmpl-save-state">Saved</span>
@@ -323,32 +278,13 @@ function editorPage() {
   </div>`;
 }
 
-function variants() {
-  if (params.get("controls") === "0") return;
-  const base = new URLSearchParams({ view, search });
-  const link = (nextStyle, nextSearch, label, active) => {
-    const q = new URLSearchParams(base);
-    q.set("style", nextStyle);
-    q.set("search", nextSearch);
-    return `<a href="?${q.toString()}" aria-current="${active ? "true" : "false"}">${label}</a>`;
-  };
-  const bar = document.getElementById("design-variants");
-  bar.innerHTML =
-    `<span class="dv-group"><span class="dv-label">Default selection</span>${link("radio", search, "Radio", defaultStyle === "radio")}${link("action", search, "Make default action", defaultStyle === "action")}</span>` +
-    `<span class="dv-sep">|</span>` +
-    `<span class="dv-group"><span class="dv-label">Search placement</span>${link(defaultStyle, "inline", "Beside the filters", search === "inline")}${link(defaultStyle, "full", "Full-width bar", search === "full")}</span>` +
-    `<span class="dv-sep">|</span>` +
-    `<span class="dv-group"><a href="?view=list&style=${defaultStyle}&search=${search}&default=2">Show a promoted template</a></span>`;
-}
-
 function render() {
   const page = view === "editor" ? editorPage() : listPage();
-  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor" : defaultStyle + " default · " + search + " search"}`;
+  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor" : "template library"}`;
   document.getElementById("root").innerHTML = page;
   if (window.__applyChrome) window.__applyChrome();
 }
 
-variants();
 render();
 
 document.getElementById("root").addEventListener("change", (event) => {

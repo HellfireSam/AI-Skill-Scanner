@@ -18,8 +18,8 @@ Open `index.html` at `http://127.0.0.1:4175/docs/review/round-1/271-single-turn-
 4. **Time is up** simulates the timer expiring: the same scoring state, then the report.
 5. **State** (right) names the type, mode and phase.
 
-The product surfaces are the proposed unified runner (focus-mode session header + Materials |
-Response split) and the existing Session report shell.
+The product surfaces are the proposed unified runner (focus-mode session header, Question with
+Materials below it on the left, answer surface on the right) and the existing Session report shell.
 
 ## Inconsistencies found and how the prototype resolves them
 
@@ -38,10 +38,10 @@ Response split) and the existing Session report shell.
 
 - **The session uses the entire screen.** The runner is no longer a centred 1280px block; the
   split panes run edge to edge under the session header.
-- **The split now follows the conversation-question reading model directly**: the left pane is
-  **Materials** only; the right pane is the **Question** — problem statement first, then **Your
-  selection** (Multiple choice) or **Your prompt** (Single prompt). The right-hand chat is replaced
-  by the question and answer surface.
+- **The split follows the conversation-question reading model directly**: the **left pane is the
+  Question, with the question statement on top and Materials below it**; the **right pane is the
+  answer surface** — **Your selection** (Multiple choice options) or **Your prompt** (Single prompt).
+  The right-hand chat is replaced by the answer surface, not by the question.
 - The header, timer, submit confirmation and report flow are unchanged.
 
 ## Why the focus-mode shell
@@ -51,9 +51,9 @@ I finish — in one persistent header. The single-turn runner asks the same ques
 pane, under two titles and an app chrome, so its finish action moves as the content flows. Adopting
 the focused shell gives every Question Type one place for the timer and the one irreversible action,
 removes a header row and a duplicated page title, and means a Preview Run and an employee Session
-look the same. The body is a full-screen Materials | Question split: Materials on the left and the
-question statement plus the MCQ/single-prompt answer control on the right, with the resizable
-divider on desktop and the same stack on narrow.
+look the same. The body is a full-screen split: the Question with Materials below it on the left,
+and the MCQ/single-prompt answer surface on the right, with the resizable divider on desktop and
+the same stack on narrow.
 
 ## What the report resolution means
 
@@ -76,9 +76,10 @@ divider on desktop and the same stack on narrow.
   origin list (Question log for preview, Home for employee) and **Exit** leaves the run. For a
   preview, Exit should return to the Question config; for an employee, to Home. Confirm the two
   destinations or drop Exit from the employee shell (the back link already leaves).
-- **The materials rail.** The prototype keeps the current split. The Conversation's case-file rail
-  (with **Brief** opening a full-screen sheet on narrow) is a candidate for one shared shell later;
-  it is not adopted here because the split is the single-turn reading model.
+- **The materials rail.** The prototype now adopts the conversation reading order exactly: Question
+  first, Materials below it on the left. A future shared rail (with **Brief** opening a full-screen
+  sheet on narrow) can replace the panel once the Conversation surface lands; the ordering is the
+  part that must stay coherent.
 - **Expected output.** #226 already hides Expected output until the run finishes. The prototype
   therefore shows no Expected output in the take screen; confirm where it appears after finishing
   (the report, or not at all for Multiple Choice).

@@ -16,6 +16,10 @@ The review server has two features, both under `docs/review/`:
 2. **Design revisions — `docs/review/round-N/`.** The individual designs under focus for this round:
    the surface HTML, the rendered PNGs and the notes/ADR that say what to approve.
 
+Both surfaces always show the review navigation: **Review home · Design revisions · Flow ·
+Workflow**. The flow shell carries it in its top bar; every review surface adds it to the sticky
+review bar (it is hidden only in captured PNGs, where `chrome=0` hides the review chrome).
+
 `docs/review/index.html` is the home for both. Through the proxy, open
 `/proxy/4175/docs/review/` and choose either feature.
 
@@ -29,6 +33,13 @@ The review server has two features, both under `docs/review/`:
   header links; `review.js` catches `data-flow` clicks inside the frame and posts
   `{ type: "flow:navigate", node }` to the shell. The shell changes the node and the active tree
   item.
+- The tree currently covers the page types the application can render in this review: Dashboard;
+  Question log, Question config and Configuration templates; the searchable Assessments list, New
+  assessment and the assessment report preview; Examinee home, a Session and a Session report; Manage
+  accounts; and the operator pages (Platform defaults, Usage & cost, Configuration register, Platform
+  record). Similar detail pages are represented by one dummy listed page rather than every row.
+- The tree has its own **Filter pages** field. The Settings menu items in the product header are
+  wired to the operator nodes; the primary-nav buttons are wired to their pages.
 - To add a node: add it to `NODES`/`GROUPS`, add or point to its screen, and give its buttons the
   matching `data-flow` value. New screen pages must set
   `window.__REVIEW_ASSET_BASE = "../../round-1/assets/"` before loading `chrome.js`.

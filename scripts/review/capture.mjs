@@ -26,20 +26,19 @@ const JOBS = [
   // #228 — rubric rule metadata row
   { ticket: "228", path: "/228-rubric-rule-row/surface.html", view: "scoring", width: 1440, height: 1200, out: "228-rubric-rule-row/228-rubric-rule-row-1440.png" },
   { ticket: "228", path: "/228-rubric-rule-row/surface.html", view: "anatomy", width: 1440, height: 700, out: "228-rubric-rule-row/228-rubric-rule-row-comparison-1440.png" },
+  { ticket: "228", path: "/228-rubric-rule-row/surface.html", view: "directions", width: 1440, height: 900, out: "228-rubric-rule-row/228-metadata-directions-1440.png" },
   { ticket: "228", path: "/228-rubric-rule-row/surface.html", view: "scoring", width: 390, height: 844, out: "228-rubric-rule-row/228-rubric-rule-row-390.png" },
 
-  // #236 — chosen Ledger direction, with two default-selection and search variants
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", style: "radio", search: "inline", width: 1440, height: 900, out: "236-platform-defaults/236-templates-radio.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", style: "radio", search: "inline", defaultIndex: "2", width: 1440, height: 900, out: "236-platform-defaults/236-templates-radio-moved.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", style: "action", search: "inline", width: 1440, height: 900, out: "236-platform-defaults/236-templates-action.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", style: "radio", search: "full", width: 1440, height: 930, out: "236-platform-defaults/236-templates-search-full.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", style: "radio", search: "inline", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", style: "radio", search: "inline", width: 390, height: 844, out: "236-platform-defaults/236-templates-radio-390.png" },
+  // #236 — chosen Ledger direction, final alphabetical library
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 1440, height: 900, out: "236-platform-defaults/236-templates-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", defaultIndex: "2", width: 1440, height: 900, out: "236-platform-defaults/236-templates-default-promoted-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 390, height: 844, out: "236-platform-defaults/236-templates-list-390.png" },
 
   // #242 — assignment list, vertical-navigator builder and examinee report preview
-  { ticket: "242", path: "/242-assignment-spike/surface.html", view: "list", width: 1440, height: 1000, out: "242-assignment-spike/242-assignments-list-1440.png" },
+  { ticket: "242", path: "/242-assignment-spike/surface.html", view: "list", width: 1440, height: 1000, out: "242-assignment-spike/242-assessments-list-1440.png" },
   { ticket: "242", path: "/242-assignment-spike/surface.html", view: "builder", nav: "light", width: 1440, height: 1000, out: "242-assignment-spike/242-builder-light-1440.png" },
-  { ticket: "242", path: "/242-assignment-spike/surface.html", view: "builder", nav: "ink", width: 1440, height: 1000, out: "242-assignment-spike/242-builder-ink-1440.png" },
+  { ticket: "242", path: "/242-assignment-spike/surface.html", view: "builder", nav: "serif", width: 1440, height: 1000, out: "242-assignment-spike/242-builder-serif-1440.png" },
   { ticket: "242", path: "/242-assignment-spike/surface.html", view: "preview", nav: "light", width: 1440, height: 1200, out: "242-assignment-spike/242-report-preview-1440.png" },
 
   // #263 — consolidated Multiple Choice workbench

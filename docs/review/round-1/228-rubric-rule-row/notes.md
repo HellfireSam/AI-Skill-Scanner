@@ -2,7 +2,7 @@
 
 **Ticket:** design the row hierarchy; a PNG is the review artefact.
 **Files:** `surface.html` · `228-rubric-rule-row-1440.png` · `228-rubric-rule-row-390.png` ·
-`228-rubric-rule-row-comparison-1440.png`
+`228-rubric-rule-row-comparison-1440.png` · `228-metadata-directions-1440.png`
 
 ## What the PNGs show
 
@@ -23,6 +23,27 @@ with the values bold. Three consequences:
 3. The 12px micro type and the bold values put the metadata row below the 13px helper role while the
    separate `.faint` label and `.ink` value split reads unevenly.
 
+## Alignment correction
+
+The Assessment criteria is indented to the title's left edge — it starts after the drag grip
+(40px), not on the block's left border. The comparison's "Current" block keeps the old edge so the
+difference is visible.
+
+## Metadata directions to choose from
+
+The current label-above-value group still reads oddly. Two bolder presentations are proposed in
+`?view=directions` (PNG: `228-metadata-directions-1440.png`):
+
+- **Direction A · the inline ledger.** One baseline at the right: `Scoring rule Full at target |
+  Target 4 | Weight 1`; inline labels, bold tabular values, hairline separators. The quietest and
+  most compact; the row reads as one piece of data.
+- **Direction B · the metric stack.** Values first, labels underneath, sitting under a 2px ink rule
+  at the right edge. More emphatic and easier to scan as a scorecard; the rule and larger numbers
+  give the metadata a distinct block.
+
+Recommendation: **A** for a calmer rule list, **B** if the metadata should be the visual anchor of
+the row. Neither changes the data or the row's one-line title/metadata/buttons structure.
+
 ## Proposed treatment (revision 3)
 
 - **The head is one row: title, metadata, buttons.** The title is at the left; the metadata is a
@@ -38,6 +59,9 @@ with the values bold. Three consequences:
   keyboard alternative on the grip is required in implementation). The group tabs and the field
   order share the app-wide drag convention.
 - **The Assessment criteria uses the same full width**, beneath the head.
+
+The Assessment criteria is aligned to the title's left edge (after the drag grip), not to the
+block's left border.
 
 **Browse defaults is removed from this Scoring tab** per the #236 review: rubric fields are now added
 directly (the `+` remains), and configuration templates are the future default-selection path. The
