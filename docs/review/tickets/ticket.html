@@ -51,9 +51,9 @@
   }
   function render() {
     if (!ticket) { root.innerHTML = '<p class="ticket-message" data-tone="error">Ticket not found.</p>'; return; }
-    var screens = ticket.proposal && ticket.proposal.screens ? Object.keys(ticket.proposal.screens) : [];
-    var proposal = screens.length
-      ? '<div class="ticket-proposal"><div class="ticket-proposal-head"><span>Proposal · ' + escapeHtml(screens[0]) + '</span><a href="' + escapeHtml(ticket.id + "/" + screens[0]) + '" target="_blank" rel="noopener">Open screen</a></div><iframe title="Ticket proposal" src="' + escapeHtml(ticket.id + "/" + screens[0]) + '"></iframe></div>'
+    var screenEntries = ticket.proposal && ticket.proposal.screens ? Object.entries(ticket.proposal.screens) : [];
+    var proposal = screenEntries.length
+      ? '<div class="ticket-proposal"><div class="ticket-proposal-head"><span>Proposal · ' + escapeHtml(screenEntries[0][0]) + '</span><a href="' + escapeHtml(ticket.id + "/" + screenEntries[0][1]) + '" target="_blank" rel="noopener">Open screen</a></div><iframe title="Ticket proposal" src="' + escapeHtml(ticket.id + "/" + screenEntries[0][1]) + '"></iframe></div>'
       : '<div class="ticket-proposal"><div class="ticket-proposal-head">Proposal</div><div class="ticket-empty" style="padding:40px 20px">No proposal screen yet. The AI updates this ticket under <code>docs/review/tickets/' + escapeHtml(ticket.id) + '/</code>.</div></div>';
     var actionButtons = '';
     if (ticket.status === "consideration") actionButtons = '<button class="btn btn-primary" data-action="confirmed">Confirm ticket</button><button class="btn btn-secondary" data-action="rejected">Reject</button>';
