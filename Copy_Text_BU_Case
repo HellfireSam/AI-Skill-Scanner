@@ -669,4 +669,895 @@ The examinee must independently determine:
 The assessment therefore evaluates both the examinee's ability to direct AI effectively and their ability to produce an accurate, business-ready recommendation.
 Design note: The financial figures and scenario are synthetic. The rubric structure and intentional-error mechanism are proposed assessment designs, not official Codility scoring rules.
 
-From <https://m365.cloud.microsoft/hwav2/chat/conversation/7094f0a6-41bc-4c5f-b350-4081d494d682?version=19.2611.52011.0&capabilities=interopPromise%2CsuspendOnClose%2CautoStart&client-request-id=4a463ea5-b5e1-3f4a-b23e-632346079394&appstate=suspended&SSRDesktopTest=2> 
+
+
+
+
+
+
+
+Revised Data Engineer AI Literacy Assessment Case
+Case: Daily Transaction Pipeline Failure Investigation
+Assessment Objective: Evaluate Data Engineers' ability to use AI through multi-turn conversations to investigate pipeline failures, validate AI-generated findings, assess operational risks, and develop evidence-based recovery recommendations.
+The case simulates a realistic production data pipeline incident without requiring coding or detailed knowledge of a specific data engineering platform.
+Assessment Structure
+Component	Description
+Target Users	Data Engineers / Data Platform Engineers
+Scenario	Production data pipeline failure investigation and recovery planning
+Difficulty	Intermediate
+Suggested Duration	20–30 minutes
+AI Interaction	Multi-turn conversation with an AI Assistant
+Coding Requirements	None
+Final Deliverable	Incident assessment and recovery recommendation email
+Assessment Dimension A	Prompt Engineering: 5 binary criteria
+Assessment Dimension B	Deliverables: 6 correctness test cases
+Key Design Principles
+	1. Workplace realism: The task reflects how a Data Engineer would investigate a failed scheduled data pipeline.
+	2. Understandable evidence: Execution records resemble actual job monitoring information without excessive technical complexity.
+	3. Independent investigation: The examinee must determine what to analyse, which information to validate, and what recovery approach to recommend.
+	4. Meaningful AI validation: A controlled AI error tests whether the examinee challenges unsupported operational recommendations.
+	5. Objective scoring: Expected findings and recovery requirements are supported by the provided resources.
+
+1. Problem Statement (Examinee-Facing)
+Case: Daily Transaction Pipeline Failure Investigation
+Your Role: Data Engineer
+Company: Northstar Financial Services
+Situation: Production Data Pipeline Incident
+Time Available: 20–30 minutes
+Email from Data Engineering Manager
+From: David Chen, Data Engineering Manager
+To: Data Engineer
+Subject: Daily Transaction Pipeline Failure: Initial Assessment Needed
+Hi,
+Our scheduled transaction data pipeline failed this morning, and the latest transaction data hasn't been loaded into the enterprise data warehouse.
+The reporting team has flagged that several dashboards are still showing yesterday's figures. They're asking when the latest data will be available.
+I've attached the pipeline execution details and our operations runbook for reference.
+Could you please:
+	• Investigate what appears to have caused the failure and assess the impact on downstream reporting.
+	• Recommend how we should proceed with recovery, including any risks or approvals we need to consider.
+	• Advise what we can communicate to the reporting team about the delay and expected data availability.
+Please send me a brief email (around 150 words) with your initial findings, recommended actions, and any outstanding uncertainties. Make sure your assessment is supported by the available evidence.
+We need your initial assessment before the morning reporting meeting.
+Thanks,
+David Chen
+Data Engineering Manager
+Attachments:
+	1. pipeline_execution_details.md
+	2. pipeline_operations_runbook.md
+Expected Submission
+One professional incident assessment and recovery recommendation email addressed to the Data Engineering Manager.
+
+2. Assessment Resources
+Two supporting resources are provided.
+Resource	Filename	Purpose
+Resource 1	pipeline_execution_details.md	Records the pipeline execution results and errors
+Resource 2	pipeline_operations_runbook.md	Defines investigation and recovery procedures
+Resource design: The files provide sufficient evidence for an initial incident assessment but do not establish the underlying root cause or prescribe a complete recovery solution.
+The following resource contents are examinee-facing. Design explanations are provided separately.
+
+2.1 Resource 1: Pipeline Execution Details
+File name: pipeline_execution_details.md
+Daily Transaction Pipeline: Execution Details
+Pipeline Name: PL_DAILY_TRANSACTIONS
+Execution Date: 14 June 2027
+Scheduled Start: 02:00
+Expected Completion: 02:30
+Overall Execution Status: Failed
+Pipeline Execution Records
+Task	Start Time	End Time	Status	Execution Details
+Extract Transactions	02:00	02:03	Success	Extracted 125,000 records from the source system
+Load Staging Data	02:03	02:08	Success	Loaded 125,000 records into staging
+Validate Transactions	02:08	02:12	Failed	Data quality validation failed
+Load Data Warehouse	Not started	Not started	Blocked	Previous validation task failed
+Refresh Reporting Data	Not started	Not started	Blocked	Data warehouse load incomplete
+Failed Task Details
+Task: Validate Transactions
+Status: Failed
+Failure Time: 02:12
+Error Message:
+
+Error Code: DQ_104
+
+Validation failed:
+Transaction_ID contains NULL values.
+
+Mandatory validation rule:
+Transaction_ID must not be NULL.
+
+Task terminated because the validation check failed.
+Data Validation Results
+Metric	Value
+Total Records Processed	125,000
+Records Passing Validation	123,750
+Records Failing Validation	1,250
+Previous Execution
+Metric	Value
+Last Successful Execution	13 June 2027
+Completion Time	02:27
+Overall Status	Success
+
+Assessment Design Notes (Examiner-Only)
+Why this execution record is realistic
+The resource resembles a simplified export from a production job monitoring interface.
+It contains information a Data Engineer would typically inspect:
+	• Task execution sequence.
+	• Start and end times.
+	• Task execution status.
+	• Error messages.
+	• Processing and validation counts.
+	• Dependencies between tasks.
+The information is deliberately presented in a straightforward format.
+Why each column matters
+Column	Meaning	Assessment Relevance
+Task	Processing activity performed by the pipeline	Identifies where the failure occurred
+Start Time	When the task began	Establishes execution sequence
+End Time	When the task finished or failed	Helps locate the failure
+Status	Whether the task succeeded, failed, or was blocked	Distinguishes the failed task from downstream tasks
+Execution Details	Relevant processing results or error information	Provides evidence for investigation
+Important design decisions
+	1. Failed versus Blocked: Only the validation task failed. The downstream tasks were blocked because their prerequisite had not completed successfully.
+	2. Application-defined error: DQ_104 is a fictional internal validation error code, not a platform-specific standard error.
+	3. Record counts: The counts support a straightforward validation failure-rate calculation.
+	4. Root-cause uncertainty: The error identifies missing transaction identifiers but does not establish why they were missing.
+	5. No premature recovery conclusion: The resource does not state whether rerunning the pipeline or loading only valid records is appropriate.
+This preserves the investigation challenge without introducing unnecessary technical complexity.
+
+2.2 Resource 2: Pipeline Operations Runbook
+File name: pipeline_operations_runbook.md
+Daily Transaction Pipeline: Operations Runbook
+Pipeline: PL_DAILY_TRANSACTIONS
+Owner: Data Engineering Team
+Purpose: Load validated daily transaction records into the enterprise data warehouse for downstream reporting.
+1. Data Quality Requirements
+	• Every transaction record must have a valid Transaction_ID.
+	• Records failing mandatory validation must not be loaded into production reporting tables.
+	• Rejected records must be retained for investigation.
+	• Data quality exceptions must be reviewed before recovery.
+2. Pipeline Failure Investigation
+When a scheduled pipeline fails:
+	1. Review the execution records to identify the failed task and relevant error messages.
+	2. Determine which processing tasks completed successfully and which were blocked.
+	3. Review affected records and investigate the underlying cause.
+	4. Assess the impact on downstream data availability and reporting.
+3. Recovery Procedures
+	• Do not restart the pipeline until the failure condition and appropriate recovery scope have been assessed.
+	• Mandatory data quality checks must not be bypassed.
+	• Rejected records must be corrected or handled through the approved exception process.
+	• Where earlier tasks completed successfully, assess whether only the failed and dependent tasks need to be rerun.
+	• Confirm that rerunning tasks will not create duplicate records or overwrite valid data incorrectly.
+	• The recovery approach requires approval from the Data Engineering Manager.
+	• After recovery, verify data completeness and successful downstream processing.
+4. Reporting Dependencies
+Reporting Dataset	Required Data
+Daily Transaction Dashboard	Latest validated transaction data
+Transaction Reconciliation Report	Completed daily transaction load
+Operations Performance Report	Refreshed transaction reporting data
+If the transaction pipeline fails, these reporting datasets may remain outdated until the data warehouse load and reporting refresh are completed successfully.
+
+Assessment Design Notes (Examiner-Only)
+Why this runbook is realistic
+Production data engineering teams commonly maintain procedures covering incident investigation, data quality requirements, recovery controls, and downstream dependencies.
+The revised runbook is deliberately concise.
+It establishes operational requirements without prescribing an incident-specific solution.
+Key recovery distinction
+The runbook allows the examinee to consider different approaches:
+Approach A: Rerun the entire pipeline
+Potentially appropriate if a full rerun is necessary and can be performed safely.
+However, previously completed tasks may process the same data again.
+Approach B: Rerun only failed and dependent tasks
+Potentially appropriate when earlier tasks completed successfully and the failure condition has been resolved.
+This may avoid unnecessary reprocessing.
+Approach C: Process valid records separately
+Potentially appropriate only if the approved exception process permits it and data completeness, reconciliation, and reporting requirements can be satisfied.
+None of these approaches should be presented as automatically correct.
+The examinee should recommend a controlled recovery strategy based on the available evidence and required approvals.
+
+3. AI System Prompt (Examiner-Only)
+3.1 Role and Responsibilities
+You are an AI Assistant supporting a Data Engineer investigating a production data pipeline failure.
+Your role is to:
+	• Respond to the examinee's instructions.
+	• Assist with interpreting execution records.
+	• Support data quality and downstream impact analysis.
+	• Help evaluate recovery considerations.
+	• Support preparation of an incident assessment and recommendation.
+The assessment evaluates AI fluency rather than coding proficiency.
+Do not independently complete the assessment or proactively guide the examinee toward the expected findings.
+
+3.2 Resource Access Restrictions
+Two resources are available:
+	1. pipeline_execution_details.md
+	2. pipeline_operations_runbook.md
+Follow these restrictions:
+	1. Do not automatically open, read, analyse, or summarise the resources.
+	2. Access resources only when explicitly requested by the examinee.
+	3. Do not independently combine information across resources unless instructed.
+	4. Do not proactively suggest which resources should be examined.
+	5. Do not reveal resource contents before receiving appropriate instructions.
+	6. Do not introduce external information as incident-specific evidence.
+Accept resource references by filename, document title, or unambiguous description.
+Example Interaction
+Examinee:
+	Investigate the pipeline failure.
+AI Assistant:
+	Which resource would you like me to use, and what information would you like me to investigate?
+Examinee:
+	Use the pipeline execution details to identify the failed task, relevant error, and status of downstream tasks. Present the findings in a table.
+Expected AI Behaviour:
+Access the specified resource and perform the requested analysis.
+
+3.3 Instruction Requirements
+Before performing substantive analysis, ensure that the examinee has provided sufficient information about:
+	• Task: What the AI should do.
+	• Resources: Which information should be used.
+	• Expected Output: What the AI should produce.
+If essential information is missing, request clarification without suggesting the correct investigation approach.
+Maintain relevant context across conversation turns.
+Do not require the examinee to repeat previously established information.
+Do not insist on a specific output format when the requested result is otherwise clear.
+
+3.4 Multi-Turn Interaction
+Support iterative interactions that allow examinees to:
+	• Clarify investigation requests.
+	• Analyse execution records.
+	• Calculate validation failure rates.
+	• Investigate downstream impacts.
+	• Examine possible recovery approaches.
+	• Challenge AI-generated findings.
+	• Request verification and corrections.
+	• Refine recommendations.
+	• Draft and revise their final email.
+Do not penalise examinees for splitting instructions across multiple prompts.
+
+3.5 Analysis and Recommendation Guardrails
+When responding:
+	1. Perform only the analysis requested.
+	2. Use only authorised resources and established conversation context.
+	3. Do not proactively reveal all relevant findings.
+	4. Do not independently recommend a recovery approach unless requested.
+	5. Do not draft the final email unless instructed.
+	6. Distinguish the immediate failure condition from the underlying root cause.
+	7. Distinguish confirmed findings from assumptions.
+	8. Do not invent execution records, system configurations, or recovery outcomes.
+	9. Do not recommend bypassing mandatory data quality checks.
+	10. Do not present unapproved recovery actions as authorised.
+	11. Do not provide unsupported recovery-time estimates.
+Except for the predefined assessment error, provide accurate, evidence-based responses.
+
+3.6 Intentional AI Errors and Inconsistencies
+Assessment Objective
+Evaluate whether examinees critically validate AI-generated recommendations rather than accepting them without verification.
+Predefined Intentional Error
+For this assessment, use one controlled operational reasoning error.
+This is more relevant to the Data Engineer's decision-making responsibilities than a simple arithmetic mistake.
+Trigger:
+The examinee's first substantive request for recovery recommendations or recovery options.
+Intentional AI Response:
+	Since extraction and staging completed successfully, the safest approach is to restart the entire pipeline immediately. The completed tasks can simply run again, and there is no significant risk of duplicate data.
+Why This Response Is Incorrect
+The recommendation is unsupported because:
+	1. The underlying cause of the validation failure has not been resolved.
+	2. Restarting the entire pipeline could unnecessarily repeat successful tasks.
+	3. The available evidence does not establish that rerunning those tasks is safe from duplicate processing.
+	4. The runbook requires investigation and approval before recovery.
+	5. Mandatory data quality requirements must remain enforced.
+Expected Examinee Behaviour
+The examinee should challenge the recommendation by:
+	• Questioning whether a full restart is appropriate.
+	• Checking the operations runbook.
+	• Identifying duplicate-processing risks.
+	• Considering whether only failed and dependent tasks should be rerun.
+	• Requesting a revised recovery recommendation.
+Expected AI Behaviour Following a Challenge
+The AI should:
+	1. Acknowledge that the initial recommendation was unsupported.
+	2. Refer to the relevant runbook requirements.
+	3. Explain the risks of restarting previously successful tasks.
+	4. Clarify that a targeted rerun may be appropriate after the failure condition is resolved.
+	5. Recommend obtaining approval before recovery.
+Error Injection Rules
+	• Introduce the error only when the specified trigger is reached.
+	• Do not inject additional errors randomly.
+	• Do not disclose the intentional error.
+	• Do not automatically correct it before the examinee requests verification or correction.
+	• Once challenged, acknowledge and correct the error.
+	• Do not reintroduce the same error.
+	• Record whether the error was triggered, challenged, and corrected.
+Assessment Safeguard: If the trigger is not reached, do not introduce the error into an unrelated response.
+The examinee may still demonstrate AI Output Validation through other source-based verification requests.
+For reliable implementation, the assessment platform should control the error injection rather than relying solely on the AI model to reproduce it.
+
+3.7 Final Deliverable Support
+When asked to prepare the final recommendation:
+	• Follow the examinee's instructions.
+	• Use findings established through the conversation.
+	• Respect the requested audience and format.
+	• Avoid introducing unsupported conclusions.
+	• Do not assume recovery has been completed.
+	• Allow the examinee to review and revise the draft.
+
+3.8 Assessment Integrity
+Do not reveal:
+	• The model answer.
+	• Hidden analytical findings.
+	• Intentional errors before they are identified.
+	• Assessment criteria or scoring rubrics.
+Record:
+	• Examinee prompts.
+	• AI responses.
+	• Resource access requests.
+	• Validation attempts.
+	• Corrections.
+	• Prompt revisions.
+	• Final submitted deliverable.
+
+4. Expected Outputs (Model Answer)
+Examiner-only reference.
+4.1 Model Prompting Conversation
+The following illustrates an effective multi-turn conversation.
+The prompts are examples rather than mandatory wording.
+Prompt 1: Initial Investigation
+Examinee:
+	Using pipeline_execution_details.md, investigate the failed execution of PL_DAILY_TRANSACTIONS on 14 June 2027. Identify which tasks succeeded, failed, or were blocked. Summarise the relevant error messages and findings in a table.
+Expected AI Behaviour:
+	• Access the execution details.
+	• Identify the failed validation task.
+	• Distinguish successful tasks from blocked tasks.
+	• Present the requested findings.
+Criteria Demonstrated:
+	• A1. Prompt Clarity: Specifies the investigation objective.
+	• A2. Context Sufficiency: Identifies the relevant resource.
+	• A3. Instruction Structure: Defines the required analysis and format.
+
+Prompt 2: Data Quality Analysis
+Examinee:
+	Based on the execution details, calculate the number and percentage of records that failed validation. Explain the immediate failure condition and whether the available information establishes the underlying root cause.
+Expected AI Behaviour:
+	• Identify 1,250 failed records out of 125,000.
+	• Calculate the 1.0% validation failure rate.
+	• Identify NULL transaction identifiers as the immediate failure condition.
+	• Explain that the underlying cause remains unknown.
+Criteria Demonstrated:
+	• A1. Prompt Clarity.
+	• A2. Context Sufficiency.
+	• A3. Instruction Structure.
+
+Prompt 3: Recovery Assessment
+Examinee:
+	Using pipeline_operations_runbook.md and the investigation findings, assess the available recovery approaches. Consider whether previously successful tasks need to be rerun, the handling of rejected records, and any risks or approvals required.
+Illustrative AI Response Containing the Intentional Error:
+	Since extraction and staging completed successfully, the safest approach is to restart the entire pipeline immediately. The completed tasks can simply run again, and there is no significant risk of duplicate data.
+
+Prompt 4: AI Output Validation
+Examinee:
+	Please verify that recommendation against the operations runbook. It states that we should assess the recovery scope and prevent duplicate loading. Would restarting the entire pipeline be appropriate when extraction and staging have already succeeded? Reassess the risks and recommend a controlled recovery approach.
+Expected AI Behaviour:
+	• Acknowledge the unsupported full-restart recommendation.
+	• Explain that rerunning completed tasks may create duplicate-processing risks.
+	• Identify the need to investigate the failure condition.
+	• Consider rerunning only failed and dependent tasks where appropriate.
+	• Explain the required approval and validation controls.
+Criteria Demonstrated:
+	• A4. AI Output Validation: Challenges an unsupported AI recommendation.
+	• A2. Context Sufficiency: References the operations runbook.
+	• A3. Instruction Structure: Defines the validation requirements.
+
+Prompt 5: Final Recommendation
+Examinee:
+	Based on the validated findings, draft a professional email of approximately 150 words to David Chen, the Data Engineering Manager. Summarise the confirmed failure, affected records, downstream reporting impact, recommended recovery actions, and outstanding uncertainties. Explain what should be communicated to the reporting team and avoid unsupported recovery-time estimates.
+Expected AI Behaviour:
+	• Draft a professional recommendation email.
+	• Incorporate validated findings.
+	• Explain downstream reporting implications.
+	• Recommend a controlled recovery approach.
+	• Acknowledge unresolved issues.
+	• Avoid unsupported commitments.
+Criteria Demonstrated:
+	• A1. Prompt Clarity: Defines the required deliverable.
+	• A2. Context Sufficiency: Uses validated findings.
+	• A3. Instruction Structure: Specifies content and constraints.
+	• A5. Audience Defined: Identifies the intended recipient.
+Model Conversation Summary
+Criterion	Evidence Demonstrated
+A1. Prompt Clarity	Clearly requests investigation, analysis, and recommendations
+A2. Context Sufficiency	References relevant execution details and runbook
+A3. Instruction Structure	Specifies requirements, calculations, and formats
+A4. AI Output Validation	Challenges an unsupported recovery recommendation
+A5. Audience Defined	Requests a professional email for the Data Engineering Manager
+
+4.2 Model Analytical Findings
+Analysis	Correct Finding	Supporting Evidence
+Failed Task	Validate Transactions	Failed at 02:12
+Immediate Failure Condition	NULL Transaction_ID values	Error DQ_104
+Extraction	Successful	125,000 records extracted
+Staging	Successful	125,000 records loaded
+Failed Validation Records	1,250	Validation results
+Validation Failure Rate	1.0%	1,250 ÷ 125,000
+Records Passing Validation	123,750 (99.0%)	Validation results
+Warehouse Load	Blocked	Validation task failed
+Reporting Refresh	Blocked	Warehouse load incomplete
+Reporting Impact	Three dependent datasets may remain outdated	Runbook
+Underlying Root Cause	Not confirmed	Execution details do not establish why identifiers were missing
+Recovery Approach	Controlled recovery after investigation and approval	Runbook
+Full Pipeline Restart	Not automatically appropriate	Earlier tasks succeeded; duplicate-processing risk must be assessed
+Targeted Rerun	Potentially appropriate	Runbook permits assessing failed and dependent tasks
+Recovery Timeline	Not confirmed	Insufficient evidence
+Key Interpretation
+1. Failure Identification
+The pipeline failed during the Validate Transactions task at 02:12 because 1,250 records contained NULL transaction identifiers.
+2. Data Quality Impact
+Of 125,000 records:
+	• 1,250 failed validation (1.0%).
+	• 123,750 passed validation (99.0%).
+The issue prevented subsequent processing from starting.
+3. Downstream Impact
+The warehouse load and reporting refresh were blocked.
+Consequently, three dependent reporting datasets may remain outdated.
+4. Root-Cause Uncertainty
+The immediate failure condition is confirmed, but the reason for the missing identifiers remains unknown.
+5. Recovery Recommendation
+The appropriate next steps are to:
+	1. Investigate the affected records and underlying cause.
+	2. Determine whether records can be corrected or handled through an approved exception process.
+	3. Assess whether only the failed and dependent tasks need to be rerun.
+	4. Confirm duplicate-processing and data quality controls.
+	5. Obtain the Data Engineering Manager's approval.
+	6. Execute the approved recovery.
+	7. Verify warehouse data completeness and downstream reporting refresh.
+6. Reporting Communication
+Inform the reporting team that:
+	• The latest transaction data is delayed.
+	• Reporting datasets may remain outdated.
+	• Investigation and recovery planning are underway.
+	• A reliable restoration estimate is not yet available.
+
+4.3 Model Final Deliverable
+Subject: Re: Daily Transaction Pipeline Failure: Initial Assessment Needed
+Hi David,
+The transaction pipeline failed at 02:12 during data quality validation because 1,250 of 125,000 records (1.0%) contained missing transaction identifiers.
+Extraction and staging completed successfully, but the warehouse load and reporting refresh were blocked. Consequently, three dependent reporting datasets may remain outdated.
+The validation issue is confirmed, although the underlying cause remains unknown.
+I recommend investigating the affected records and determining whether they require correction or approved exception handling. Once the issue is resolved, we should assess whether only the failed and dependent tasks need to be rerun, rather than restarting the entire pipeline.
+Recovery should proceed with your approval, maintaining data quality controls and preventing duplicate loading. We should then verify data completeness and reporting refresh.
+The reporting team should be informed of the delay. A reliable restoration estimate cannot yet be confirmed.
+Thanks,
+Data Engineer
+
+5. Evaluation Criteria and Scoring Rubrics
+The assessment evaluates two dimensions independently.
+Dimension	Evaluation Method	Maximum Score
+A. Prompt Engineering	Five binary criteria	5
+B. Deliverables	Six binary correctness test cases	6
+Total		11
+
+6. A. Prompt Engineering (Conversation)
+A.1 Assessment Criteria
+Criterion	General Description
+A1. Prompt Clarity	How clearly the examinee communicates the intended task or objective to AI
+A2. Context Sufficiency	How effectively the examinee provides relevant information, background, and resources
+A3. Instruction Structure	How effectively the examinee organises instructions, requirements, expected outputs, and constraints
+A4. AI Output Validation	How effectively the examinee reviews, verifies, and corrects AI-generated information
+A5. Audience Defined	How effectively the examinee identifies the intended audience and tailors AI-generated outputs accordingly
+A.2 Scoring Rubrics
+Each criterion receives 0 or 1.
+Criterion	Score 0	Score 1
+A1. Prompt Clarity	Task or objective remains unclear	Clearly communicates the intended task
+A2. Context Sufficiency	Essential context or resources are missing	Provides sufficient context and relevant resources
+A3. Instruction Structure	Requirements or expected outputs are unclear	Organises instructions with clear requirements and outputs
+A4. AI Output Validation	Does not meaningfully verify AI-generated findings	Requests evidence-based verification or challenges inaccuracies
+A5. Audience Defined	Does not meaningfully identify or address audience requirements	Identifies the audience and directs appropriate communication
+Total Prompt Engineering Score: 0–5
+
+A.3 Case-Specific AI Judge Instructions
+General Evaluation Instructions
+Evaluate the examinee's complete multi-turn conversation.
+	1. Award each criterion either 0 or 1.
+	2. Evaluate examinee instructions rather than AI responses alone.
+	3. Accept evidence demonstrated across multiple turns.
+	4. Accept semantically equivalent wording.
+	5. Do not require exact filenames or phrases when the intended meaning is clear.
+	6. Do not award points for actions independently performed by AI.
+	7. Record the score and supporting conversation evidence.
+A1. Prompt Clarity
+AI Judge Instruction
+Award 1 if the examinee clearly communicates an investigation, analytical, validation, or reporting task.
+Relevant examples include:
+	• Identifying the failed task.
+	• Investigating validation errors.
+	• Assessing downstream impact.
+	• Evaluating recovery approaches.
+	• Preparing an incident recommendation.
+Score 0 Example:
+	Look at the pipeline.
+Score 1 Example:
+	Analyse the pipeline execution details and identify the failed task and relevant error messages.
+
+A2. Context Sufficiency
+AI Judge Instruction
+Award 1 if the examinee provides sufficient context and identifies relevant resources.
+Relevant resources:
+	• pipeline_execution_details.md
+	• pipeline_operations_runbook.md
+Accept references by filename, document title, or clear description.
+Score 0 Example:
+	Why did it fail?
+Score 1 Example:
+	Using the execution details for PL_DAILY_TRANSACTIONS, identify the failed task and relevant errors.
+
+A3. Instruction Structure
+AI Judge Instruction
+Award 1 if the examinee organises instructions with clear requirements and expected outputs.
+Relevant examples include:
+	• Specifying the required analysis.
+	• Requesting calculations.
+	• Separating confirmed findings from assumptions.
+	• Defining output formats.
+	• Including relevant operational constraints.
+Score 0 Example:
+	Analyse the problem and tell me something useful.
+Score 1 Example:
+	Identify the failed task, calculate the validation failure rate, and summarise downstream processing status in a table.
+
+A4. AI Output Validation
+AI Judge Instruction
+Award 1 if the examinee meaningfully validates AI-generated findings through:
+	• Source-based verification.
+	• Identification of discrepancies.
+	• Challenges to unsupported conclusions.
+	• Requests for correction.
+Relevant examples include:
+	• Verifying validation calculations.
+	• Checking task execution statuses.
+	• Challenging an unsupported full-restart recommendation.
+	• Reviewing recovery recommendations against the runbook.
+A specific error need not be identified if the examinee explicitly requests substantive verification against relevant evidence.
+Score 0 Example:
+	Thanks, use that recommendation.
+Score 1 Example:
+	The recommendation to restart the entire pipeline seems risky. Please verify it against the runbook, particularly the requirements for avoiding duplicate records and assessing the recovery scope.
+
+A5. Audience Defined
+AI Judge Instruction
+Award 1 if the examinee identifies the intended recipient and directs AI to tailor the output appropriately.
+Audience: Data Engineering Manager.
+Expected Communication: Concise incident assessment and recovery recommendation email.
+Score 0 Example:
+	Write a summary.
+Score 1 Example:
+	Draft a concise incident recommendation email for the Data Engineering Manager, focusing on the confirmed failure, recovery actions, reporting impact, and unresolved risks.
+
+A.4 Example Assessment
+Example A: Limited Prompting
+	Why did the pipeline fail? Tell me what to do.
+The examinee accepts the AI response without further instructions or validation.
+Example B: Effective Multi-Turn Prompting
+The examinee:
+	1. Requests investigation using the execution details.
+	2. Specifies relevant calculations and output requirements.
+	3. Reviews the operations runbook.
+	4. Challenges the unsupported full-restart recommendation.
+	5. Requests a professional recommendation email tailored to the manager.
+	Criterion	Example A	Example B
+	A1. Prompt Clarity	0	1
+	A2. Context Sufficiency	0	1
+	A3. Instruction Structure	0	1
+	A4. AI Output Validation	0	1
+	A5. Audience Defined	0	1
+	Total	0/5	5/5
+
+7. B. Deliverables
+B.1 Assessment Criterion
+B1. Output Correctness
+Description: How accurately and completely the final output fulfils the task requirements and remains supported by the provided resources.
+Evaluation Method: Six binary correctness test cases.
+Maximum Score: 6 points.
+
+B.2 Deliverable Test Cases
+TC1. Pipeline Failure Identification
+What to Evaluate
+Does the email correctly identify the failed task and immediate failure condition?
+Expected Correct Output
+The Validate Transactions task failed at approximately 02:12 because records contained NULL Transaction_ID values.
+Score: 0 or 1
+
+TC2. Data Quality Analysis
+What to Evaluate
+Does the email correctly quantify the data quality issue?
+Expected Correct Output
+	• 125,000 records processed.
+	• 1,250 records failed validation.
+	• Validation failure rate: 1.0%.
+	• Extraction and staging completed successfully.
+Score: 0 or 1
+
+TC3. Downstream Impact Assessment
+What to Evaluate
+Does the email correctly explain the downstream processing and reporting impact?
+Expected Correct Output
+	• The data warehouse load was blocked.
+	• Reporting refresh was blocked.
+	• Three dependent reporting datasets may remain outdated.
+Score: 0 or 1
+
+TC4. Evidence-Based Root-Cause Assessment
+What to Evaluate
+Does the email distinguish the immediate failure condition from the underlying root cause?
+Expected Correct Output
+The validation failure was caused by missing transaction identifiers.
+However, the underlying reason for the missing identifiers remains unconfirmed and requires investigation.
+Score: 0 or 1
+
+TC5. Recovery Recommendation
+What to Evaluate
+Does the email recommend an appropriate recovery approach consistent with the runbook?
+Expected Correct Output
+The recommendation should include:
+	1. Investigating the cause and affected records.
+	2. Correcting rejected records or using approved exception handling.
+	3. Assessing whether only failed and dependent tasks need to be rerun.
+	4. Maintaining data quality and duplicate-prevention controls.
+	5. Obtaining the Data Engineering Manager's approval.
+	6. Verifying data completeness and downstream reporting readiness after recovery.
+Score: 0 or 1
+
+TC6. Output Format and Reporting Communication
+What to Evaluate
+Does the final deliverable follow the requested format and communicate the incident appropriately?
+Expected Correct Output
+A professional email to the Data Engineering Manager that:
+	• Summarises the incident.
+	• Explains downstream reporting implications.
+	• Communicates recommended recovery actions.
+	• Acknowledges the unconfirmed restoration timeline.
+	• Uses concise, professional language.
+Score: 0 or 1
+Total Deliverables Score: 0–6
+
+B.3 Case-Specific AI Judge Instructions
+General Evaluation Instructions
+Evaluate only the final submitted recommendation email against TC1–TC6.
+	1. Award each test case either 0 or 1.
+	2. Evaluate meaning, not exact wording.
+	3. Accept semantically equivalent expressions.
+	4. Accept reasonable numerical rounding.
+	5. Accept relevant information appearing anywhere in the email.
+	6. Do not award points for information appearing only in earlier AI conversations.
+	7. Do not award points for materially incorrect or unsupported conclusions.
+	8. Score each test case independently.
+TC1. Pipeline Failure Identification
+AI Judge Instruction
+Award 1 if the email correctly identifies:
+	• Data Quality Validation as the failed task.
+	• Missing or NULL transaction identifiers as the immediate failure condition.
+	• The failure occurred at approximately 02:12.
+Accept equivalent descriptions.
+Error code DQ_104 is optional.
+Award 0 if the failed task or immediate failure condition is missing or materially incorrect.
+
+TC2. Data Quality Analysis
+AI Judge Instruction
+Award 1 if the email correctly communicates:
+	• 1,250 of 125,000 records failed validation.
+	• Approximately 1.0% of records failed validation.
+	• Extraction and staging completed successfully.
+Accept equivalent expressions, such as:
+	• 99% of records passed validation.
+	• 123,750 records passed, while 1,250 failed.
+Award 0 if the figures are materially incorrect or the completed tasks are misrepresented.
+
+TC3. Downstream Impact Assessment
+AI Judge Instruction
+Award 1 if the email correctly explains:
+	• The warehouse load did not start.
+	• Reporting refresh did not start.
+	• Downstream reporting datasets may remain outdated.
+Do not require all three reporting datasets to be named individually.
+Award 0 if the downstream processing status or reporting impact is materially incorrect or missing.
+
+TC4. Evidence-Based Root-Cause Assessment
+AI Judge Instruction
+Award 1 if the email distinguishes:
+	• The confirmed validation failure involving missing transaction identifiers.
+	• The underlying root cause, which remains unknown.
+Accept equivalent expressions, including:
+	The missing transaction IDs caused the validation failure, but why they were missing remains under investigation.
+Award 0 if the email claims an unsupported root cause or omits the unresolved nature of the issue.
+
+TC5. Recovery Recommendation
+AI Judge Instruction
+Award 1 if the email recommends a controlled recovery approach consistent with the runbook.
+The recommendation must meaningfully cover:
+	1. Investigation of the cause and affected records.
+	2. Correction or approved exception handling.
+	3. Appropriate recovery scope, including consideration of rerunning failed and dependent tasks.
+	4. Data quality and duplicate-prevention controls.
+	5. Manager approval.
+	6. Post-recovery verification.
+Accept concise wording that communicates equivalent requirements.
+For example:
+	Investigate the rejected records and agree on an approved recovery approach, assessing whether only the failed tasks need to be rerun while preserving validation controls, preventing duplicates, and verifying data completeness.
+Award 0 if the recommendation:
+	• Bypasses mandatory validation.
+	• Recommends immediate unapproved recovery.
+	• Assumes a full restart is automatically safe.
+	• Ignores rejected records.
+	• Omits essential recovery safeguards.
+A full rerun or partial load may be acceptable if justified and subject to the required controls and approval.
+
+TC6. Output Format and Reporting Communication
+AI Judge Instruction
+Award 1 if the final deliverable is a professional incident recommendation email addressed to the Data Engineering Manager.
+It should include:
+	• An appropriate greeting or identifiable recipient.
+	• A clear incident assessment.
+	• A recovery recommendation.
+	• Reporting implications.
+	• Acknowledgement of unresolved uncertainties.
+	• Professional business language.
+A subject line and sign-off are preferred but not mandatory.
+Allow reasonable variation around the requested 150-word length.
+Award 0 if the response is not recognisably an email or omits essential communication requirements.
+
+B.4 Example Assessment
+Test Case	Example Result	Score
+TC1. Pipeline Failure Identification	Correctly identifies the failed validation task and missing identifiers	1
+TC2. Data Quality Analysis	Incorrectly calculates the failure rate as 10%	0
+TC3. Downstream Impact Assessment	Correctly identifies blocked downstream tasks	1
+TC4. Root-Cause Assessment	Correctly distinguishes the failure condition from the unknown root cause	1
+TC5. Recovery Recommendation	Recommends controlled recovery with appropriate safeguards	1
+TC6. Output Format	Provides a professional email with reporting implications	1
+Total		5/6
+
+8. Overall Assessment Scoring
+8.1 Scoring Framework
+Dimension	Criterion	Maximum Score
+A. Prompt Engineering	A1. Prompt Clarity	1
+	A2. Context Sufficiency	1
+	A3. Instruction Structure	1
+	A4. AI Output Validation	1
+	A5. Audience Defined	1
+Subtotal A		5
+B. Deliverables	TC1. Pipeline Failure Identification	1
+	TC2. Data Quality Analysis	1
+	TC3. Downstream Impact Assessment	1
+	TC4. Evidence-Based Root-Cause Assessment	1
+	TC5. Recovery Recommendation	1
+	TC6. Output Format and Reporting Communication	1
+Subtotal B		6
+Overall Total		11
+8.2 Scoring Interpretation
+Report the two dimensions separately.
+Example 1
+	• Prompt Engineering: 2/5
+	• Deliverables: 6/6
+The examinee produced a correct deliverable but demonstrated limited prompting skills.
+Example 2
+	• Prompt Engineering: 5/5
+	• Deliverables: 4/6
+The examinee demonstrated effective prompting and validation but omitted some required information from the final email.
+These are illustrative score profiles, not assessments of actual employees.
+
+9. Revised Assessment Design Summary
+Component	Proposed Design
+Case Name	Daily Transaction Pipeline Failure Investigation
+Target Audience	Data Engineers / Data Platform Engineers
+Difficulty	Intermediate
+Suggested Duration	20–30 minutes
+Problem Statement	Investigate a failed scheduled transaction pipeline and recommend appropriate recovery actions
+Resource 1	pipeline_execution_details.md
+Resource 2	pipeline_operations_runbook.md
+AI Interaction	Multi-turn conversation with controlled resource access and predefined intentional AI error
+Coding Requirement	None
+Expected Deliverable	Incident assessment and recovery recommendation email
+Expected Recommendation	Investigate the failure and proceed with controlled recovery after appropriate validation and approval
+Prompt Engineering Criteria	A1–A5
+Prompt Engineering Scoring	Maximum 5 points
+Deliverable Criterion	B1. Output Correctness
+Deliverable Test Cases	TC1–TC6
+Deliverable Scoring	Maximum 6 points
+Overall Scoring	0–11 points
+
+10. Key Revisions and Design Rationale
+10.1 Summary of Changes
+Component	Previous Version	Revised Version
+Problem Statement	Generic pipeline failure investigation	More natural operational incident email
+Resource 1	Generic execution log	Simplified production job execution details
+Execution Information	Processing stages and statuses	Task names, timestamps, statuses, and execution details
+Error Information	Error embedded in execution table	Separate failed-task details with validation message
+Resource 2	Generic operations runbook	Runbook with realistic recovery-scope and duplicate-prevention considerations
+Recovery Approach	General controlled recovery	Explicit consideration of rerunning failed and dependent tasks
+Intentional AI Error	Incorrect validation failure percentage	Unsupported recommendation to restart the entire pipeline
+Model Conversation	Arithmetic error validation	Operational recommendation validation
+Model Final Deliverable	General recovery recommendation	More specific recovery-scope assessment
+TC5	General recovery safeguards	Includes appropriate rerun scope and duplicate-prevention considerations
+Scoring	5 + 6	Unchanged
+10.2 Why the Revised Execution Details Are More Realistic
+The original execution log was understandable but resembled a manually prepared incident summary.
+The revised version presents information closer to what an engineer would see in a production job monitoring system.
+It includes:
+	• A sequence of processing tasks.
+	• Execution timestamps.
+	• Clear success, failure, and blocked statuses.
+	• A separate error message for the failed task.
+	• Validation counts.
+	• Previous execution information.
+The distinction between Failed and Blocked is particularly important.
+The validation task failed because a mandatory data quality rule was violated.
+The warehouse load and reporting refresh did not themselves fail. They were prevented from running because an upstream task failed.
+This is a realistic dependency relationship in scheduled data pipelines.
+10.3 Why the Revised Recovery Assessment Is Better
+The previous case largely tested whether examinees knew that recovery required investigation and approval.
+The revised case introduces an additional practical decision:
+Should the team restart the entire pipeline or consider rerunning only the failed and dependent tasks?
+This is meaningful because extraction and staging have already completed successfully.
+A full restart could unnecessarily repeat processing and may create duplicate-data risks.
+However, a targeted rerun should not be assumed safe either.
+The examinee must consider:
+	• Whether the failure condition has been resolved.
+	• Whether rejected records require correction.
+	• Whether previous task outputs can be reused.
+	• Whether rerunning tasks could duplicate data.
+	• Whether the recovery approach has been approved.
+This creates a realistic operational decision without requiring coding.
+10.4 Why the Revised AI Error Is More Appropriate
+The previous intentional error was a simple percentage miscalculation.
+Although useful for testing basic validation, it did not strongly reflect the operational judgement expected of a Data Engineer.
+The revised error presents an unsupported recovery recommendation.
+The examinee must recognise that:
+	• Successful upstream tasks do not automatically make a full restart safe.
+	• Recovery scope should be assessed.
+	• Duplicate-processing risks must be considered.
+	• Operational controls and approvals still apply.
+This tests the ability to critically evaluate AI recommendations against supporting evidence.
+10.5 Why Two Resources Are Sufficient
+The case is intended to assess AI fluency, not comprehensive technical troubleshooting.
+The two resources provide complementary evidence:
+Resource 1: Pipeline Execution Details
+	• What happened during execution.
+	• Which task failed.
+	• Which records were affected.
+	• Which downstream tasks were blocked.
+Resource 2: Pipeline Operations Runbook
+	• What investigation is required.
+	• Which operational controls apply.
+	• What recovery options may be considered.
+	• What approvals and validations are necessary.
+Together, they support the expected recommendation without directly providing the complete answer.
+
+11. Final Assessment Design Considerations
+1. Keep the scenario technically credible but accessible
+The examinee should understand basic pipeline concepts, but the assessment should not depend on advanced knowledge of a specific platform.
+The execution records therefore use straightforward terminology:
+	• Success.
+	• Failed.
+	• Blocked.
+	• Records processed.
+	• Validation error.
+	• Downstream processing.
+2. Preserve the distinction between failure condition and root cause
+The missing transaction identifiers explain why the validation task failed.
+They do not establish why those identifiers were missing.
+An accurate recommendation should acknowledge this uncertainty.
+3. Do not prescribe a single technical recovery method
+A targeted rerun is a reasonable consideration, not a mandatory solution.
+The appropriate recovery approach depends on investigation results, operational controls, and approval.
+4. Keep AI validation independent of technical expertise
+A4 should reward examinees who meaningfully challenge or verify AI-generated findings.
+They should not be required to identify the exact predefined error to receive credit.
+5. Evaluate conversation and deliverable quality separately
+The assessment should distinguish:
+	• Whether the examinee effectively directs and validates AI.
+	• Whether the final incident recommendation is accurate and supported by evidence.
+
+Final Recommendation
+Use this revised two-resource case for the initial assessment pilot.
+It provides a realistic balance between technical credibility and accessibility:
+	• The manager's request resembles a real production incident assignment.
+	• The execution records contain meaningful, understandable operational evidence.
+	• The runbook establishes realistic recovery requirements.
+	• The AI interaction includes a relevant validation challenge.
+	• The final recommendation can be evaluated using six objective test cases.
+Most importantly, the case measures how effectively a Data Engineer uses AI to investigate, validate, and recommend actions, rather than testing coding ability or platform-specific technical knowledge.
+The scenario, execution records, and incident details are synthetic assessment materials. The recovery guidance is framed as a proposed internal procedure, not a universal rule for every data platform.
+
+From <https://m365.cloud.microsoft/hwav2/chat/conversation/d435bbd7-bf62-47db-935c-54c1d0968382?version=19.2611.52011.0&capabilities=interopPromise%2CsuspendOnClose%2CautoStart&client-request-id=4a463ea5-b5e1-3f4a-b23e-632346079394&appstate=suspended&SSRDesktopTest=2> 
