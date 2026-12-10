@@ -171,8 +171,9 @@ from a template receives its attempt rules from the Assignment it belongs to. Th
 
 ## Review points for the client
 
-1. **A layout direction** for the same model — one safe direction and two bold directions
-   (Safe · The Register; Bold 1 · The Studio; Bold 2 · The Ledger) — see [notes.md](notes.md).
+1. **The chosen layout direction** is **Bold 2 · The Ledger**; the remaining visual choices are the
+   default control (radio or Make default action) and the search placement (inline or full-width) —
+   see [notes.md](notes.md).
 2. **Ownership:** Organization Admin (recommended) rather than the operator.
 3. **Default by selection + top position** (selecting moves the template to the top; dragging to the
    top selects it) rather than a separate default toggle, with the radio or Make default action as
