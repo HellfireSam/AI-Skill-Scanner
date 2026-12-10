@@ -47,7 +47,7 @@ introducing a second display voice into a utility rail.
 One page with a sticky navigator and scrollspy. Sections: **Details · Questions · Examinees ·
 Attempt policy · Report granularity · Publish**. Details is the assessment Name + Description; the
 previous Assessment select is gone because the builder is the assessment. Questions reorder by drag;
-Examinees are compact rows; Attempt policy is assignment-level (one policy for the assessment);
+Examinees are compact rows; Attempt policy is assessment-level (one policy for the assessment);
 Report granularity carries the full Preview action; Publish is disabled while a Question is not
 ready.
 
