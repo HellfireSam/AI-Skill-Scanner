@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rework space — AI Skill Scanner</title>
+<link rel="stylesheet" href="../round-1/assets/app.css" />
+<link rel="stylesheet" href="../assets/tree-shell.css" />
+<link rel="stylesheet" href="../assets/tickets.css" />
+</head>
+<body class="ts-body">
+  <header class="ts-top">
+    <div class="ts-top-left">
+      <span class="ts-brand">AI Skill Scanner</span>
+      <span class="ts-mode">Rework space · confirmed changes only</span>
+    </div>
+    <div class="ts-links">
+      <button class="ts-button" id="panel-toggle" type="button" aria-expanded="true" aria-controls="tree">Hide panel</button>
+      <a href="../">Review home</a>
+      <a href="../src/">Source tree</a>
+      <a href="../tickets/">Ticket board</a>
+      <a href="../WORKFLOW.md">Workflow</a>
+      <button class="ts-button" id="open-brief" type="button">New rework brief</button>
+    </div>
+  </header>
+  <nav class="ts-tree" id="tree" aria-label="Rework tree">
+    <label class="ts-filter"><span class="sr-only">Filter pages</span><input class="input" id="tree-filter" placeholder="Filter rework pages" /></label>
+    <div id="tree-body"></div>
+  </nav>
+  <main class="ts-stage">
+    <div class="ts-stage-head"><div><h1 id="stage-title">Rework space</h1><span class="ts-stage-meta" id="stage-meta"></span></div><a id="stage-review" href="#" hidden>Review this screen</a></div>
+    <iframe class="ts-frame" id="stage-frame" title="Rework screen"></iframe>
+  </main>
+
+  <aside class="ticket-drawer" id="brief-drawer" hidden aria-labelledby="brief-title">
+    <button class="ts-button ticket-close" id="close-brief" type="button">Close</button>
+    <h2 id="brief-title">New rework brief</h2>
+    <p>Create a ticket for an AI. The ticket starts in <strong>consideration</strong>; nothing appears in the rework tree until you confirm it on the ticket board.</p>
+    <form id="brief-form">
+      <div class="field"><label for="brief-title-input">Title</label><input class="input" id="brief-title-input" name="title" required placeholder="Short name for the rework" /></div>
+      <div class="field"><label for="brief-target">Target</label><select class="select" id="brief-target" name="target"><option value="uiux">UI/UX elements &amp; interactions</option><option value="tree-flow">Tree / flow</option><option value="both">Both</option></select></div>
+      <div class="field"><label for="brief-nodes">Affected pages or nodes</label><input class="input" id="brief-nodes" name="nodes" placeholder="e.g. question-log, session-conversation" /></div>
+      <div class="field"><label for="brief-text">Brief</label><textarea id="brief-text" name="brief" required placeholder="What should change, and what must stay the same?"></textarea></div>
+      <div class="ticket-drawer-actions"><button class="btn btn-primary" type="submit">Create ticket &amp; copy AI prompt</button><button class="btn btn-secondary" id="cancel-brief" type="button">Cancel</button></div>
+      <p class="ticket-message" id="brief-message" role="status" aria-live="polite"></p>
+    </form>
+    <div id="brief-result" hidden>
+      <p class="ticket-message">Ticket <strong id="created-ticket-id"></strong> created. Paste this prompt into the AI working on the rework:</p>
+      <div class="ticket-brief"><textarea id="created-prompt" readonly></textarea></div>
+      <div class="ticket-drawer-actions"><button class="btn btn-primary" id="copy-prompt" type="button">Copy prompt</button><a class="btn btn-secondary" id="open-ticket" href="../tickets/">Open ticket board</a></div>
+    </div>
+  </aside>
+
+  <script src="../assets/tree-shell.js"></script>
+  <script>
+    ReviewTree.mount({ manifestUrl: "manifest.json", mode: "rework", footer: "Only confirmed tickets are reflected here. Unconfirmed proposals live on the ticket board." });
+
+    function apiPath(path) {
+      var marker = "/docs/review/";
+      var markerIndex = location.pathname.indexOf(marker);
+      var prefix = markerIndex >= 0 ? location.pathname.slice(0, markerIndex) : "";
+      return prefix + "/api/review/" + path;
+    }
+
+    var drawer = document.getElementById("brief-drawer");
+    var form = document.getElementById("brief-form");
+    var message = document.getElementById("brief-message");
+    var result = document.getElementById("brief-result");
+    function openDrawer(open) {
+      drawer.hidden = !open;
+      if (open) document.getElementById("brief-title-input").focus();
+    }
+    document.getElementById("open-brief").addEventListener("click", function () { openDrawer(true); });
+    document.getElementById("close-brief").addEventListener("click", function () { openDrawer(false); });
+    document.getElementById("cancel-brief").addEventListener("click", function () { openDrawer(false); });
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      message.textContent = "Creating ticket…";
+      message.removeAttribute("data-tone");
+      var body = {
+        title: document.getElementById("brief-title-input").value.trim(),
+        target: document.getElementById("brief-target").value,
+        nodes: document.getElementById("brief-nodes").value.split(",").map(function (value) { return value.trim(); }).filter(Boolean),
+        brief: document.getElementById("brief-text").value.trim()
+      };
+      try {
+        var response = await fetch(apiPath("tickets"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        var payload = await response.json().catch(function () { return {}; });
+        if (!response.ok || !payload.ok) throw new Error(payload.error || "The ticket could not be created");
+        document.getElementById("created-ticket-id").textContent = payload.ticket.id;
+        document.getElementById("open-ticket").href = "../tickets/ticket.html?id=" + encodeURIComponent(payload.ticket.id);
+        document.getElementById("created-prompt").value = payload.prompt;
+        form.hidden = true;
+        result.hidden = false;
+        message.textContent = "";
+      } catch (error) {
+        message.textContent = String(error.message || error);
+        message.setAttribute("data-tone", "error");
+      }
+    });
+    document.getElementById("copy-prompt").addEventListener("click", async function () {
+      var text = document.getElementById("created-prompt").value;
+      try { await navigator.clipboard.writeText(text); message.textContent = "Prompt copied"; }
+      catch (error) { document.getElementById("created-prompt").select(); message.textContent = "Select and copy the prompt manually"; }
+    });
+  </script>
+</body>
+</html>

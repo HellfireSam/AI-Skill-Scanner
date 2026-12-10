@@ -5,6 +5,19 @@ tickets. Nothing in `docs/review/` ships. The artefacts are throwaway: the PNGs 
 evidence, the HTML is the source they were rendered from, and the notes record what each round asks
 the client to decide. Implementation tickets consume the approved decision, not these files.
 
+## Current workflow: source tree → ticket → rework → source
+
+The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-readable contract is
+[`WORKFLOW.md`](WORKFLOW.md); read it before touching anything under `docs/review/`.
+
+- **Source tree** (`docs/review/src/`) — current shipped implementation truth only.
+- **Rework space** (`docs/review/rework/`) — source truth plus **confirmed** tickets only.
+- **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones.
+
+Unconfirmed tickets never enter rework. Confirmed tickets do not enter the source tree until the src
+change is implemented and the source snapshot is refreshed. The old `flow/` and `round-1/` pages are
+kept as legacy review material.
+
 ## Running locally without the proxy (macOS, Windows, Linux)
 
 The review server is a plain Node static server; the VS Code proxy is only one way to reach it.
@@ -66,9 +79,9 @@ Rules that keep the two branches mergeable:
 - **Before requesting review**, run `npm run review:check-css`; path/line-ending issues are already
   normalised by `.gitattributes` (`eol=lf`).
 
-## The two review surfaces
+## Legacy review surfaces (round 1)
 
-The review server has two features, both under `docs/review/`:
+The legacy round-1 review server has two features. They are kept for history; the current workflow above is the source/rework/ticket workflow.
 
 1. **Flow — `docs/review/flow/`.** A tree of application nodes with dummy data and no backend. The
    tree selects a screen; buttons and links inside the screen follow the same flow, so the platform

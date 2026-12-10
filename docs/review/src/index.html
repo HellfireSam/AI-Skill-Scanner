@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Source tree — AI Skill Scanner</title>
+<link rel="stylesheet" href="../round-1/assets/app.css" />
+<link rel="stylesheet" href="../assets/tree-shell.css" />
+</head>
+<body class="ts-body">
+  <header class="ts-top">
+    <div class="ts-top-left">
+      <span class="ts-brand">AI Skill Scanner</span>
+      <span class="ts-mode">Source tree · current implementation only</span>
+    </div>
+    <div class="ts-links">
+      <button class="ts-button" id="panel-toggle" type="button" aria-expanded="true" aria-controls="tree">Hide panel</button>
+      <a href="../">Review home</a>
+      <a href="./" aria-current="page">Source tree</a>
+      <a href="../rework/">Rework space</a>
+      <a href="../tickets/">Ticket board</a>
+      <a href="../WORKFLOW.md">Workflow</a>
+    </div>
+  </header>
+  <nav class="ts-tree" id="tree" aria-label="Source page tree">
+    <label class="ts-filter"><span class="sr-only">Filter pages</span><input class="input" id="tree-filter" placeholder="Filter source pages" /></label>
+    <div id="tree-body"></div>
+  </nav>
+  <main class="ts-stage">
+    <div class="ts-stage-head"><div><h1 id="stage-title">Source</h1><span class="ts-stage-meta" id="stage-meta"></span></div><a id="stage-review" href="#" hidden>Open implementation reference</a></div>
+    <iframe class="ts-frame" id="stage-frame" title="Source screen"></iframe>
+  </main>
+  <script src="../assets/tree-shell.js"></script>
+  <script>ReviewTree.mount({ manifestUrl: "manifest.json", mode: "src", footer: "Current shipped screen only. Refresh this tree after implementation lands." });</script>
+</body>
+</html>

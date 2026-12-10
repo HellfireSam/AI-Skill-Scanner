@@ -8,6 +8,7 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { basename, extname, join, normalize, resolve } from "node:path";
+import { buildTickets, createTicket, setTicketStatus } from "./build-tickets.mjs";
 
 const ROOT = resolve(process.cwd());
 const PORT = Number(process.env.REVIEW_PORT || 4175);
@@ -30,9 +31,82 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-const server = createServer((request, response) => {
+function sendJson(response, status, payload) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  response.end(JSON.stringify(payload));
+}
+
+function readJsonBody(request) {
+  return new Promise((resolveBody, rejectBody) => {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 200_000) {
+        rejectBody(new Error("Request body is too large"));
+        request.destroy();
+      }
+    });
+    request.on("end", () => {
+      try {
+        resolveBody(body ? JSON.parse(body) : {});
+      } catch {
+        rejectBody(new Error("Request body must be JSON"));
+      }
+    });
+    request.on("error", rejectBody);
+  });
+}
+
+async function handleApi(request, response) {
+  const url = new URL(request.url ?? "/", `http://127.0.0.1:${PORT}`);
+  const pathname = url.pathname;
+  if (request.method === "GET" && pathname === "/health") {
+    sendJson(response, 200, { ok: true });
+    return true;
+  }
+  if (request.method === "POST" && pathname === "/api/review/tickets") {
+    try {
+      const input = await readJsonBody(request);
+      const created = await createTicket(ROOT, input);
+      sendJson(response, 201, { ok: true, ...created });
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: String(error.message || error) });
+    }
+    return true;
+  }
+  const statusMatch = pathname.match(/^\/api\/review\/tickets\/([A-Za-z0-9._-]+)\/status$/);
+  if (request.method === "POST" && statusMatch) {
+    try {
+      const input = await readJsonBody(request);
+      const ticket = await setTicketStatus(ROOT, statusMatch[1], input.status);
+      sendJson(response, 200, { ok: true, ticket });
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: String(error.message || error) });
+    }
+    return true;
+  }
+  if (request.method === "POST" && pathname === "/api/review/build") {
+    try {
+      const result = await buildTickets(ROOT);
+      sendJson(response, 200, { ok: true, ticketCount: result.tickets.length, confirmedTickets: result.rework.confirmedTickets, warnings: result.warnings });
+    } catch (error) {
+      sendJson(response, 500, { ok: false, error: String(error.message || error) });
+    }
+    return true;
+  }
+  if (pathname.startsWith("/api/review/")) {
+    sendJson(response, 404, { ok: false, error: "Unknown review API endpoint" });
+    return true;
+  }
+  return false;
+}
+
+const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? "/", `http://127.0.0.1:${PORT}`);
+    if (url.pathname === "/health" || url.pathname.startsWith("/api/review/")) {
+      if (await handleApi(request, response)) return;
+    }
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.endsWith("/")) pathname += "index.html";
     const filePath = normalize(join(ROOT, pathname));

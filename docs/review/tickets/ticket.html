@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ticket — AI Skill Scanner</title>
+<link rel="stylesheet" href="../round-1/assets/app.css" />
+<link rel="stylesheet" href="../assets/tickets.css" />
+</head>
+<body class="ticket-body">
+<header class="ticket-top">
+  <div class="ticket-top-links"><span class="ticket-brand">AI Skill Scanner</span><span class="ticket-status ticket-status--consideration">Ticket</span></div>
+  <nav class="ticket-top-links" aria-label="Review navigation">
+    <a href="./">Ticket board</a><a href="../src/">Source tree</a><a href="../rework/">Rework space</a><a href="../WORKFLOW.md">Workflow</a>
+  </nav>
+</header>
+<main class="ticket-shell" id="ticket-root"><p class="ticket-message">Loading ticket…</p></main>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get("id") || "";
+  var root = document.getElementById("ticket-root");
+  var ticket = null;
+  function apiPath(path) {
+    var marker = "/docs/review/";
+    var markerIndex = location.pathname.indexOf(marker);
+    var prefix = markerIndex >= 0 ? location.pathname.slice(0, markerIndex) : "";
+    return prefix + "/api/review/" + path;
+  }
+  var statusLabels = { consideration: "In consideration", confirmed: "Confirmed", implemented: "Implemented", rejected: "Rejected" };
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+  function promptFor(item) {
+    return [
+      "Read docs/review/WORKFLOW.md before doing anything else.",
+      "",
+      "Ticket: " + item.id,
+      "Title: " + item.title,
+      "Target: " + item.target,
+      "Affected nodes: " + ((item.nodes || []).join(", ") || "to be identified"),
+      "Brief: " + item.brief,
+      "",
+      "Work only in docs/review/tickets/" + item.id + "/.",
+      "Put proposal screens under that ticket directory and register them in ticket.json under proposal.screens keyed by rework node id.",
+      "Use proposal.nodes/proposal.groups only when the tree or flow itself changes.",
+      "Use relative asset paths that work from docs/review/tickets/" + item.id + "/proposal/ and from docs/review/rework/.",
+      "Do not edit docs/review/src/**, docs/review/rework/** or src/**.",
+      "Do not confirm the ticket yourself; the user confirms it on this board.",
+      "Run npm run review:build-tickets when the proposal is ready.",
+    ].join("\n");
+  }
+  function render() {
+    if (!ticket) { root.innerHTML = '<p class="ticket-message" data-tone="error">Ticket not found.</p>'; return; }
+    var screens = ticket.proposal && ticket.proposal.screens ? Object.keys(ticket.proposal.screens) : [];
+    var proposal = screens.length
+      ? '<div class="ticket-proposal"><div class="ticket-proposal-head"><span>Proposal · ' + escapeHtml(screens[0]) + '</span><a href="' + escapeHtml(ticket.id + "/" + screens[0]) + '" target="_blank" rel="noopener">Open screen</a></div><iframe title="Ticket proposal" src="' + escapeHtml(ticket.id + "/" + screens[0]) + '"></iframe></div>'
+      : '<div class="ticket-proposal"><div class="ticket-proposal-head">Proposal</div><div class="ticket-empty" style="padding:40px 20px">No proposal screen yet. The AI updates this ticket under <code>docs/review/tickets/' + escapeHtml(ticket.id) + '/</code>.</div></div>';
+    var actionButtons = '';
+    if (ticket.status === "consideration") actionButtons = '<button class="btn btn-primary" data-action="confirmed">Confirm ticket</button><button class="btn btn-secondary" data-action="rejected">Reject</button>';
+    else if (ticket.status === "confirmed") actionButtons = '<button class="btn btn-primary" data-action="implemented">Mark implemented in src</button><button class="btn btn-secondary" data-action="consideration">Reopen</button>';
+    else if (ticket.status === "implemented") actionButtons = '<span class="ticket-status ticket-status--implemented">Implemented in source</span>';
+    else if (ticket.status === "rejected") actionButtons = '<button class="btn btn-secondary" data-action="consideration">Reopen for consideration</button>';
+    root.innerHTML = '<div class="ticket-head"><div><h1>' + escapeHtml(ticket.title) + '</h1><p class="ticket-sub">' + escapeHtml(ticket.brief) + '</p><p class="ticket-meta" style="margin-top:10px">' + escapeHtml(ticket.id) + ' · ' + escapeHtml(statusLabels[ticket.status] || ticket.status) + ' · updated ' + escapeHtml(ticket.updatedAt || "—") + '</p></div><span class="ticket-status ticket-status--' + escapeHtml(ticket.status) + '">' + escapeHtml(statusLabels[ticket.status] || ticket.status) + '</span></div>' +
+      '<div class="ticket-detail-grid"><div>' + proposal +
+        '<div class="ticket-card-panel" style="margin-top:20px"><h2>AI brief</h2><div class="ticket-brief"><textarea id="ai-prompt" readonly></textarea></div><div class="ticket-actions" style="margin-top:8px"><button class="btn btn-secondary" id="copy-ai-prompt" type="button">Copy AI prompt</button></div></div>' +
+      '</div><aside><div class="ticket-card-panel"><h2>Details</h2><dl class="ticket-kv"><div><dt>Target</dt><dd>' + escapeHtml(ticket.target) + '</dd></div><div><dt>Nodes</dt><dd>' + escapeHtml((ticket.nodes || []).join(", ") || "—") + '</dd></div><div><dt>Created</dt><dd>' + escapeHtml(ticket.createdAt || "—") + '</dd></div><div><dt>Confirmed</dt><dd>' + escapeHtml(ticket.confirmedAt || "—") + '</dd></div></dl></div>' +
+        '<div class="ticket-card-panel"><h2>Review action</h2><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
+        '<div class="ticket-card-panel"><h2>Rules</h2><p class="ticket-sub" style="margin:0">Confirming moves the proposal into rework. Marking implemented is only for a rework already merged into src; then refresh the source tree snapshot.</p></div>' +
+      '</aside></div>';
+    var prompt = document.getElementById("ai-prompt");
+    prompt.value = promptFor(ticket);
+    document.getElementById("copy-ai-prompt").addEventListener("click", async function () {
+      try { await navigator.clipboard.writeText(prompt.value); document.getElementById("ticket-action-message").textContent = "AI prompt copied"; }
+      catch (error) { prompt.select(); document.getElementById("ticket-action-message").textContent = "Select the prompt and copy manually"; }
+    });
+    root.querySelectorAll("[data-action]").forEach(function (button) {
+      button.addEventListener("click", async function () {
+        var action = button.dataset.action;
+        var confirmed = action === "implemented" ? "Mark this ticket implemented? Only do this after the src change is merged and the source tree snapshot is refreshed." : action === "rejected" ? "Reject this ticket? It will stay off the rework tree." : action === "consideration" ? "Move this ticket back to consideration?" : "Confirm this ticket and reflect it in the rework space?";
+        if (!window.confirm(confirmed)) return;
+        button.disabled = true;
+        try {
+          var response = await fetch(apiPath("tickets/" + encodeURIComponent(ticket.id) + "/status"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: action }) });
+          var payload = await response.json().catch(function () { return {}; });
+          if (!response.ok || !payload.ok) throw new Error(payload.error || "The ticket could not be updated");
+          ticket = payload.ticket;
+          render();
+        } catch (error) {
+          document.getElementById("ticket-action-message").textContent = String(error.message || error);
+          button.disabled = false;
+        }
+      });
+    });
+  }
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) { root.innerHTML = '<p class="ticket-message" data-tone="error">Invalid ticket id.</p>'; return; }
+  fetch(id + "/ticket.json", { cache: "no-store" })
+    .then(function (response) { if (!response.ok) throw new Error("Ticket not found"); return response.json(); })
+    .then(function (payload) { ticket = payload; render(); })
+    .catch(function (error) { root.innerHTML = '<p class="ticket-message" data-tone="error">' + escapeHtml(error.message || error) + '</p>'; });
+})();
+</script>
+</body>
+</html>

@@ -16,10 +16,13 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/
 
 ### Design review rounds
 
-Design brainstorming lives under `docs/review/` and does not ship. The review server has two
-features: an **application flow** tree (`docs/review/flow/`) for walking every screen with dummy
-data, and the **design revisions** for the current round (`docs/review/round-N/`). Every round offers
-one safe direction and two bold directions for the same model, is served through the code-server
-proxy (`npm run review:serve`, port 4175, home `/docs/review/`), and is reviewed in the GitHub issue.
-After the client approves a direction, post the implementation tickets; never merge the review HTML
-into product code. See `docs/review/README.md` for the workflow.
+Design rework lives under `docs/review/` and does not ship. The authoritative workflow is
+`docs/review/WORKFLOW.md`; read it before creating, editing or confirming a review artefact. The
+current surfaces are the **source tree** (`docs/review/src/`, shipped truth only), the **rework
+space** (`docs/review/rework/`, confirmed tickets only) and the **ticket board**
+(`docs/review/tickets/`, every proposal). A proposal is a ticket; unconfirmed tickets never enter
+rework, and a confirmed rework enters the source tree only after the src change ships. AI agents work
+only inside `docs/review/tickets/<id>/` and never change ticket status. The legacy flow
+(`docs/review/flow/`) and round revisions (`docs/review/round-N/`) are kept for history. Serve with
+`npm run review:serve` (port 4175, home `/docs/review/`); the code-server proxy is optional. Never
+merge review HTML into product code.

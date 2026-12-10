@@ -29,34 +29,50 @@
 <main class="hub">
   <nav class="hub-nav" aria-label="Review navigation">
     <span class="current">Review home</span>
-    <a href="flow/">Application flow</a>
-    <a href="round-1/">Design revisions</a>
-    <a href="README.md">Workflow</a>
+    <a href="src/">Source tree</a>
+    <a href="rework/">Rework space</a>
+    <a href="tickets/">Ticket board</a>
+    <a href="WORKFLOW.md">Workflow</a>
   </nav>
-  <p class="hub-kicker">Design review · review round 1</p>
-  <h1>Review the application, node by node.</h1>
-  <p class="lede">Two ways to review the work: walk the whole application as a clickable flow with dummy data, or look at the design revision for the screens currently under focus. Both run on the same static proxy server; nothing here is a backend or production code.</p>
+  <p class="hub-kicker">UI rework · source → ticket → rework → source</p>
+  <h1>Review what ships, rework what should change.</h1>
+  <p class="lede">The source tree is the current implementation truth: read-only snapshots with no proposed edits. The rework space is the same tree plus only the changes you have confirmed through tickets. The ticket board is where every proposal waits — unconfirmed tickets never enter rework, and a rework only enters the source tree after the src change ships.</p>
 
   <div class="features">
     <section class="feature">
-      <span class="feature-label">Feature 1 · Flow</span>
-      <h2>Application flow</h2>
-      <p>Select a node in the tree to open the corresponding screen with dummy data. Redirect buttons inside the screen move you to the matching node, so the platform's flow can be walked and annotated end to end. The tree is grouped by area; the review link for the current screen sits above the frame.</p>
-      <a class="btn btn-primary" href="flow/">Open the application flow →</a>
+      <span class="feature-label">Source truth</span>
+      <h2>Source tree</h2>
+      <p>Current shipped screens and flow, node by node. This tree changes only after an implemented src rework lands; it is the reference the rework starts from.</p>
+      <a class="btn btn-primary" href="src/">Open the source tree →</a>
     </section>
 
     <section class="feature">
-      <span class="feature-label">Feature 2 · Design revisions</span>
-      <h2>Design revisions for the nodes under focus</h2>
-      <p>The current design round: #228 rubric row, #236 configuration templates (chosen Bold 2 direction), #242 assignment builder, #263 MCQ workbench, #269 guardrails, #271 single-turn session and #273 material picker. Each folder holds the surface, the PNGs and the notes that say what to approve.</p>
-      <a class="btn btn-primary" href="round-1/">Open the design revisions →</a>
+      <span class="feature-label">Confirmed only</span>
+      <h2>Rework space</h2>
+      <p>The source tree plus confirmed tickets. Create a brief here for an AI to work on tree flow or UI/UX; unconfirmed proposals stay on the ticket board, not here.</p>
+      <a class="btn btn-primary" href="rework/">Open the rework space →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Proposals &amp; review</span>
+      <h2>Ticket board</h2>
+      <p>Every edit enters as a ticket with a proposal screen. Open an iteration, request changes, confirm it to move it into rework, and mark it implemented only after src ships.</p>
+      <a class="btn btn-primary" href="tickets/">Open the ticket board →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Hand-off</span>
+      <h2>Workflow</h2>
+      <p>The AI-readable contract: source tree, rework space, ticket lifecycle, file layout and confirmation rules. Read this before any agent touches a review artefact.</p>
+      <a class="btn btn-primary" href="WORKFLOW.md">Read the workflow →</a>
     </section>
   </div>
 
   <div class="secondary">
-    <a href="README.md">Design-review workflow</a>
-    <a href="round-1/README.md">Round 1 index</a>
-    <span>Serve with <code>npm run review:serve</code>; proxy path <code>/proxy/4175/docs/review/</code>.</span>
+    <a href="flow/">Legacy application flow</a>
+    <a href="round-1/">Legacy design revisions (round 1)</a>
+    <a href="README.md">Developer notes</a>
+    <span>Serve locally with <code>npm run review:serve</code>; no proxy required.</span>
   </div>
 </main>
 </body>

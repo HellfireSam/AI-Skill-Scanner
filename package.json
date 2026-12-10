@@ -84,6 +84,7 @@
     "test:conversation-assessment": "tsx scripts/test-conversation-assessment.ts",
     "calibration:agreement": "tsx scripts/rejudge-agreement.ts",
     "review:serve": "node scripts/review/serve.mjs",
+    "review:build-tickets": "node scripts/review/build-tickets.mjs",
     "review:sync-css": "node scripts/review/sync-css.mjs",
     "review:check-css": "node scripts/review/sync-css.mjs --check",
     "review:capture": "node scripts/review/capture.mjs"

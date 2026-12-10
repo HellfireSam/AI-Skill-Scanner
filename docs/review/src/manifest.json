@@ -1,0 +1,28 @@
+{
+  "title": "Source tree",
+  "description": "Current implementation truth. These screens are snapshots of what is shipped; no proposed edits belong here.",
+  "updatedAt": "2026-12-10",
+  "sourceCommit": "3c0b64f",
+  "defaultNode": "dashboard",
+  "groups": [
+    { "label": "Overview", "nodes": ["dashboard"] },
+    { "label": "Content", "nodes": ["question-log"] },
+    { "label": "Assessments", "nodes": ["sessions", "reports"] },
+    { "label": "Examinee", "nodes": ["examinee-home", "session-conversation"] },
+    { "label": "People", "nodes": ["accounts"] },
+    { "label": "Operator console", "nodes": ["platform-defaults", "usage-cost", "configuration-register", "platform-record"] }
+  ],
+  "nodes": {
+    "dashboard": { "label": "Dashboard", "group": "Overview", "src": "../flow/screens/dashboard.html" },
+    "question-log": { "label": "Question log", "group": "Content", "src": "../flow/screens/question-log.html" },
+    "sessions": { "label": "Sessions", "group": "Assessments", "src": "../flow/screens/sessions.html" },
+    "reports": { "label": "Reports", "group": "Assessments", "src": "../flow/screens/reports.html" },
+    "examinee-home": { "label": "Examinee home", "group": "Examinee", "src": "../flow/screens/examinee-home.html" },
+    "session-conversation": { "label": "Session · Conversation", "group": "Examinee", "src": "../flow/screens/session-conversation.html" },
+    "accounts": { "label": "Manage accounts", "group": "People", "src": "../flow/screens/accounts.html" },
+    "platform-defaults": { "label": "Platform defaults", "group": "Operator console", "src": "../flow/screens/operator-console.html?panel=defaults" },
+    "usage-cost": { "label": "Usage & cost", "group": "Operator console", "src": "../flow/screens/operator-console.html?panel=cost" },
+    "configuration-register": { "label": "Configuration register", "group": "Operator console", "src": "../flow/screens/operator-console.html?panel=register" },
+    "platform-record": { "label": "Platform record", "group": "Operator console", "src": "../flow/screens/operator-console.html?panel=platform" }
+  }
+}
