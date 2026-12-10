@@ -70,18 +70,9 @@
                   <label class="label" for="q-title">Title</label>
                   <input class="input" id="q-title" value="JSON incident extraction prompt" readonly />
                 </div>
-                <div class="field-inline-two">
-                  <div class="field">
-                    <label class="label" for="q-function">Function</label>
-                    <select class="select" id="q-function">
-                      <option>IT</option>
-                      <option>Business</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label class="label" for="q-time">Time limit (minutes)</label>
-                    <input class="input" id="q-time" type="number" value="3" readonly />
-                  </div>
+                <div class="field" style="max-width:260px">
+                  <label class="label" for="q-time">Time limit (minutes)</label>
+                  <input class="input" id="q-time" type="number" value="3" readonly />
                 </div>
                 <div class="field">
                   <label class="label" for="q-statement">Problem statement</label>
@@ -113,55 +104,35 @@ Which prompt is most likely to make the agent return valid JSON that always cont
               </div>
             </div>
             <div class="plate-body">
-              <div style="border-top:1px solid var(--line);">
-                <div style="padding:14px 0; border-bottom:1px solid var(--line);">
-                  <div class="flex items-start gap-4">
+              <div class="mat-list">
+                <div class="mat-item">
+                  <div class="mat-head">
                     <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
-                    <div class="flex-1 min-w-0">
-                      <div class="field-inline-two" style="align-items:end;">
-                        <div class="field">
-                          <label class="label" for="m1-title">Title</label>
-                          <input class="input" id="m1-title" value="Incident report" readonly />
-                        </div>
-                        <div class="flex items-center gap-4" style="padding-bottom: 12px;">
-                          <label class="option-correct" style="margin-top:0;">
-                            <input type="checkbox" class="checkbox" checked />
-                            Shown to examinee
-                          </label>
-                        </div>
-                      </div>
-                      <div class="field mt-3">
-                        <label class="label" for="m1-text">Text</label>
-                        <div class="textarea mock-textarea" id="m1-text" readonly style="min-height:62px;">At 09:14 the payments API began returning 502s for approximately 12% of checkout requests. On-call restarted the gateway at 09:31.</div>
-                      </div>
+                    <span class="mat-index">01 · text</span>
+                    <div class="mat-title"><label class="sr-only" for="m1-title">Material item 1 title</label><input class="input" id="m1-title" value="Incident report" readonly /></div>
+                    <div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove Incident report"><span data-icon="close" data-icon-class="ri--sm"></span></button></div>
+                  </div>
+                  <div class="mat-body">
+                    <div class="field">
+                      <label class="label" for="m1-text">Text</label>
+                      <div class="textarea mock-textarea" id="m1-text" readonly style="min-height:86px;">At 09:14 the payments API began returning 502s for approximately 12% of checkout requests. On-call restarted the gateway at 09:31.</div>
                     </div>
-                    <button class="remove-icon" type="button" aria-label="Remove Incident report" style="margin-top:26px;"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                   </div>
                 </div>
-                <div style="padding:14px 0; border-bottom:1px solid var(--line);">
-                  <div class="flex items-start gap-4">
+                <div class="mat-item">
+                  <div class="mat-head">
                     <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
-                    <div class="flex-1 min-w-0">
-                      <div class="field-inline-two" style="align-items:end;">
-                        <div class="field">
-                          <label class="label" for="m2-title">Title</label>
-                          <input class="input" id="m2-title" value="Severity matrix" readonly />
-                        </div>
-                        <div class="flex items-center gap-4" style="padding-bottom: 12px;">
-                          <label class="option-correct" style="margin-top:0;">
-                            <input type="checkbox" class="checkbox" checked />
-                            Shown to examinee
-                          </label>
-                        </div>
-                      </div>
-                      <div class="flex items-center gap-3 mt-3" style="font-size:var(--text-helper); color:var(--muted);">
-                        <span data-icon="file" data-icon-class="ri--sm"></span>
-                        <span>Severity matrix.pdf</span>
-                        <span>·</span><span>PDF</span><span>·</span><span class="num">182 KB</span>
-                        <a class="btn-link" href="#" style="margin-left:auto;">Download</a>
-                      </div>
+                    <span class="mat-index">02 · file</span>
+                    <div class="mat-title"><label class="sr-only" for="m2-title">Material item 2 title</label><input class="input" id="m2-title" value="Severity matrix" readonly /></div>
+                    <div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove Severity matrix"><span data-icon="close" data-icon-class="ri--sm"></span></button></div>
+                  </div>
+                  <div class="mat-body">
+                    <div class="mat-file">
+                      <span data-icon="file" data-icon-class="ri--sm"></span>
+                      <span class="filename">Severity matrix.pdf</span>
+                      <span>PDF</span><span>·</span><span class="num">182 KB</span>
+                      <a class="btn-link" href="#">Download</a>
                     </div>
-                    <button class="remove-icon" type="button" aria-label="Remove Severity matrix" style="margin-top:26px;"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                   </div>
                 </div>
               </div>
@@ -173,7 +144,6 @@ Which prompt is most likely to make the agent return valid JSON that always cont
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="options-title">Answer options</h2>
-                <p class="section-sub">Mark every option that is correct. The examinee's selection is scored against the key</p>
               </div>
               <div class="plate-actions">
                 <button class="btn btn-secondary btn-sm" type="button">Add option</button>
@@ -183,31 +153,34 @@ Which prompt is most likely to make the agent return valid JSON that always cont
               <div class="mode-field">
                 <label class="flex items-center gap-3" style="cursor:pointer;">
                   <input type="checkbox" class="checkbox" />
-                  <span class="mode-field-label">Allow examinee to select more than one</span>
+                  <span class="mode-field-label">Enable multiple selection</span>
                 </label>
-                <span class="mode-field-note">Off — one correct option</span>
               </div>
 
               <div class="option-list">
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">A</span>
                   <div class="option-text-field mock-textarea" aria-label="Option A text" readonly>Summarise the incident report below and return the details as JSON.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option A"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row is-correct">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">B</span>
                   <div class="option-text-field mock-textarea" aria-label="Option B text" readonly>You are an incident-triage assistant. Convert the incident report in the user message into a single JSON object with exactly these fields: incident_id (string), severity (one of "SEV1", "SEV2", "SEV3", "SEV4"), summary (string, at most 120 characters), owner (string, or null when unassigned). Return only the JSON object — no markdown fences and no commentary.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" checked /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option B"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">C</span>
                   <div class="option-text-field mock-textarea" aria-label="Option C text" readonly>Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner. Explain your choices after the JSON.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option C"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">D</span>
                   <div class="option-text-field mock-textarea" aria-label="Option D text" readonly>Convert the incident report to JSON. incident_id should be an integer, severity should be High/Medium/Low, and owner should be omitted when unassigned.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
@@ -281,7 +254,6 @@ Option A is too vague about structure. Option C invites commentary after the JSO
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="options-title-2">Answer options</h2>
-                <p class="section-sub">Mark every option that is correct. The examinee's selection is scored against the key</p>
               </div>
               <div class="plate-actions">
                 <button class="btn btn-secondary btn-sm" type="button">Add option</button>
@@ -291,31 +263,34 @@ Option A is too vague about structure. Option C invites commentary after the JSO
               <div class="mode-field" data-locked="true">
                 <label class="flex items-center gap-3" style="cursor:default;">
                   <input type="checkbox" class="checkbox" checked disabled />
-                  <span class="mode-field-label">Allow examinee to select more than one</span>
+                  <span class="mode-field-label">Enable multiple selection</span>
                 </label>
-                <span class="mode-field-note">On — more than one option is correct</span>
               </div>
 
               <div class="option-list">
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">A</span>
                   <div class="option-text-field mock-textarea" aria-label="Option A text" readonly>Summarise the incident report below and return the details as JSON.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option A"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row is-correct">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">B</span>
                   <div class="option-text-field mock-textarea" aria-label="Option B text" readonly>You are an incident-triage assistant. Convert the incident report in the user message into a single JSON object with exactly these fields: incident_id (string), severity (one of "SEV1", "SEV2", "SEV3", "SEV4"), summary (string, at most 120 characters), owner (string, or null when unassigned).</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" checked /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option B"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">C</span>
                   <div class="option-text-field mock-textarea" aria-label="Option C text" readonly>Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option C"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row is-correct">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">D</span>
                   <div class="option-text-field mock-textarea" aria-label="Option D text" readonly>Convert the incident report into a single JSON object. Return only valid JSON with the required fields, and omit the owner field entirely when the incident is unassigned.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" checked /> Correct</label>
@@ -370,7 +345,6 @@ Option A is too vague about structure. Option C invites commentary after the JSO
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="options-title-3">Answer options</h2>
-                <p class="section-sub">Mark every option that is correct. The examinee's selection is scored against the key</p>
               </div>
               <div class="plate-actions">
                 <button class="btn btn-secondary btn-sm" type="button">Add option</button>
@@ -380,19 +354,20 @@ Option A is too vague about structure. Option C invites commentary after the JSO
               <div class="mode-field">
                 <label class="flex items-center gap-3" style="cursor:pointer;">
                   <input type="checkbox" class="checkbox" />
-                  <span class="mode-field-label">Allow examinee to select more than one</span>
+                  <span class="mode-field-label">Enable multiple selection</span>
                 </label>
-                <span class="mode-field-note">Off — one correct option</span>
               </div>
 
               <div class="option-list">
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">A</span>
                   <div class="option-text-field mock-textarea" aria-label="Option A text" readonly>Summarise the incident report below and return the details as JSON.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option A"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">B</span>
                   <div>
                     <div class="option-text-field mock-textarea" aria-label="Option B text" aria-invalid="true" aria-describedby="option-b-error" readonly></div>
@@ -402,6 +377,7 @@ Option A is too vague about structure. Option C invites commentary after the JSO
                   <button class="option-remove" type="button" aria-label="Remove option B"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
                 <div class="option-row">
+                  <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder option"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
                   <span class="option-letter">C</span>
                   <div class="option-text-field mock-textarea" aria-label="Option C text" readonly>Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner.</div>
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>

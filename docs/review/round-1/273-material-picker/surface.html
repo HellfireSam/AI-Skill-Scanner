@@ -208,7 +208,7 @@ You are quick, confident and useful. When asked about themes or priorities, clus
                     <div class="field"><label class="label" for="b-desc">Agent description</label><input class="input" id="b-desc" value="Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix." readonly /></div>
                     <div class="field" style="margin-top:8px;">
                       <span class="label">System prompt</span>
-                      <div class="insert-toolbar">
+                      <div class="insert-wrap"><div class="insert-toolbar">
                         <button class="btn-insert" type="button" aria-expanded="true"><span data-icon="plus" data-icon-class="ri--sm"></span>Insert material<span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
                         <button class="btn-insert" type="button">Question variables<span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
                       </div>
@@ -257,7 +257,7 @@ Segments: Self-serve / Mid-market / Enterprise.
                           <span>The identifier inserts this title and content where the caret is</span>
                           <span>Enter inserts · Esc closes</span>
                         </div>
-                      </div>
+                      </div></div>
 
                       <div class="text-edit" aria-label="System prompt">You are a customer-insight analyst supporting Rivermark's customer operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.
 
@@ -478,7 +478,7 @@ You are quick, confident and useful. When asked about themes or priorities, clus
                       </div>
                       <div class="field">
                         <label class="label">Assessment criteria</label>
-                        <div class="insert-toolbar">
+                        <div class="insert-wrap"><div class="insert-toolbar">
                           <button class="btn-insert" type="button" aria-expanded="true"><span data-icon="plus" data-icon-class="ri--sm"></span>Insert material<span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
                           <button class="btn-insert" type="button">Question variables<span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
                         </div>
@@ -529,7 +529,7 @@ Four accounts churned in Q2. The reasons recorded on the churn calls were:
                             <span>The identifier inserts this title and content where the caret is</span>
                             <span>Enter inserts · Esc closes</span>
                           </div>
-                        </div>
+                        </div></div>
                         <div class="text-edit" style="min-height:140px;">Count how many of the four fact clusters the final reply states correctly. The revenue split in {{Q2 2027 revenue and churn summary}} is the evidence for the priority.</div>
                       </div>
                       <div class="rubric-editor-row3">
@@ -641,6 +641,33 @@ You are quick, confident and useful. Answer the question you were asked, and giv
   </section>
 
 </div>
+
+
+<script>
+// Review prototype behaviour: moving over a material swaps the floating content
+// window to that material's text. The picker itself is positioned; it never
+// takes layout space away from the editor.
+(function () {
+  var previews = {};
+  document.querySelectorAll(".material-picker-preview").forEach(function (preview) {
+    var title = preview.querySelector(".material-picker-preview-title");
+    if (title) previews[title.textContent.trim()] = preview.innerHTML;
+  });
+  document.querySelectorAll(".material-picker").forEach(function (picker) {
+    var preview = picker.querySelector(".material-picker-preview");
+    if (!preview) return;
+    picker.querySelectorAll(".picker-row").forEach(function (row) {
+      var show = function () {
+        var title = row.querySelector(".picker-row-title");
+        var source = title && previews[title.textContent.trim()];
+        if (source) preview.innerHTML = source;
+      };
+      row.addEventListener("mouseenter", show);
+      row.addEventListener("focus", show);
+    });
+  });
+})();
+</script>
 
 <script src="../assets/chrome.js"></script>
 <script src="../assets/review.js"></script>

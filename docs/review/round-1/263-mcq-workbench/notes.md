@@ -28,21 +28,21 @@
    that could only be wrong. The type is fixed at creation and the dimension is fixed by type.
 4. **Runs per evaluation is gone.** It is a repeat-count control for evaluated prompt work; on a
    deterministic answer key it changes nothing an author can see.
-5. **The tick note is gone.** "Mark every option that is correct" now lives in the section
-   sub-line as one short sentence with what the scoring does, and the multi-select control states
-   its own state.
+5. **The answer-options sub-line is gone.** The author does not need the old "Mark every option
+   that is correct. The examinee's selection is scored against the key" sentence; the Correct
+   checkbox and the header carry the behaviour.
 6. **Options are a list, not four boxed forms.** The automatic letter is a fixed 28px square that
    fills black when the option is correct — the correct-key read is visible before reading any
    checkbox. Option text is a growing field. Remove is an icon action pinned to the row, disabled
    at two options; `Add option` stays in the section head.
-7. **The multi-select control sits directly above the options list**, as a checkbox with a bold
-   label and a state line. With one correct option it reads `Off — one correct option` and the
-   author can turn it on (the #267 scoring semantics are separate). With two or more correct
-   options it is on and locked, reading `On — more than one option is correct`; the header changes
-   to `Multiple choice · multi-select`. The PNG shows both the auto-off and the locked-on state.
-8. **Materials are their own plate on a Multiple Choice Question**, with only the `Shown to
-   examinee` channel. There is no `Shared with agent` switch because Multiple Choice has no Agent
-   Under Test; the sub-line says where the materials appear.
+7. **The multi-select control is one checkbox labelled `Enable multiple selection`**, directly
+   above the options list. The old two-part "Allow examinee to select more than one" label and the
+   `Off — one correct option` state line are gone. The control is checked and locked in the
+   multiselect view.
+8. **Materials use the conversation-question configuration card design.** Each item is a bordered
+   block with a header (drag grip, `01 · text` / `02 · file`, editable title, remove) and a body
+   (text or file details). There is no `Shown to examinee` control: Multiple Choice Materials are
+   always shown to the Examinee. `Add item` and `Upload file or image` sit in the plate head.
 9. **The rationale replaces Expected output on Multiple Choice.** The seeded Multiple Choice
    Question already authors its explanation in `desiredAnswer` ("Option B is correct because…"), and
    #266 adds a rationale the examinee sees **after** answering. Keeping both fields would give the
@@ -69,14 +69,18 @@ option texts and the explanation. The second text material is a placeholder exam
   carry one either.
 
 
-- **Materials use a drag grip, not up/down arrows.** The two material items in the workbench carry
-  the drag affordance used by the template library; the app-wide reorder convention is a drag grip
-  with a keyboard alternative. The move buttons are retired from the design.
+- **Materials and answer options can be reordered by dragging.** Both lists carry the drag grip;
+  the keyboard alternative on the grip is required. The move buttons are retired.
+- **The individual `Function` config is removed** from Question design. Function belongs to the
+  Assignment/Examinee context, not to the Question.
+- **`Shown to examinee` is removed** from the Multiple Choice Materials: they are always shown.
+- **`Enable multiple selection`** replaces the old two-part label and state line.
+- **The answer-options explanatory line is removed.**
 
 ## Open questions for the client
 
 - The rationale replacement above.
-- Whether the `Allow examinee to select more than one` label is the final wording (#267 settles
-  the scoring semantics, not this label).
+- Confirm that the material-card header title is the only required material field and that the
+  order shown is the disclosure order on the Examinee's problem screen.
 - Whether the ready line belongs in the page-header meta (shown) or as a thin strip under the save
   bar. The header placement keeps it beside the type; a strip would make it a third stacked bar.

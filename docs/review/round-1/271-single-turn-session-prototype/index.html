@@ -57,9 +57,10 @@ Which prompt is most likely to make the agent return valid JSON that always cont
       { letter: "C", text: "Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner. Explain your choices after the JSON." },
       { letter: "D", text: "Convert the incident report to JSON. incident_id should be an integer, severity should be High/Medium/Low, and owner should be omitted when unassigned." },
     ],
-    statementTitle: "Materials",
-    statementMeta: "Multiple choice",
-    liveCase: "",
+    materials: [
+      { title: "Incident report", kind: "text", body: "At 09:14 the payments API began returning 502s for approximately 12% of checkout requests. On-call restarted the gateway at 09:31." },
+      { title: "Severity matrix", kind: "file", body: "Severity matrix.pdf · PDF · 182 KB · Download" },
+    ],
     responseTitle: "Your selection",
     responseHint: "Select one option · auto-submits at 0:00",
   },
@@ -77,9 +78,10 @@ DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice lines> | FOUND:
 
 If there are no discrepancies the agent must output: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A`,
     time: "9:58",
-    statementTitle: "Materials",
-    statementMeta: "Single prompt",
-    liveCase: "AI summary to audit\nVendor: Meridian Cloud Services\nTotal invoiced: $84,000\nOnboarding fee: $6,000 (one-off)\nAnnual discount applied: 12%",
+    materials: [
+      { title: "Vendor summary to audit", kind: "text", body: "Vendor: Meridian Cloud Services\nTotal invoiced: $84,000\nOnboarding fee: $6,000 (one-off)\nAnnual discount applied: 12%" },
+      { title: "Invoice line items", kind: "file", body: "Meridian invoice lines.pdf · PDF · 214 KB · Download" },
+    ],
     responseTitle: "Your prompt",
     responseHint: "One submission · auto-submits at 0:00",
   },
@@ -154,9 +156,14 @@ function sessionHeader(question) {
 function materialsPane(question) {
   return `
     <section class="focus-materials" aria-labelledby="materials-title">
-      <div class="focus-pane-head"><h2 id="materials-title">Materials</h2><span class="focus-pane-meta">${question.statementMeta}</span></div>
-      <div class="focus-statement">${escapeHtml(question.statement)}</div>
-      ${question.liveCase ? `<div class="focus-subhead">${escapeHtml(question.liveCase.split("\n")[0])}</div><p class="support-line" style="white-space:pre-line">${escapeHtml(question.liveCase.split("\n").slice(1).join("\n"))}</p>` : ""}
+      <div class="focus-pane-head"><h2 id="materials-title">Materials</h2><span class="focus-pane-meta">Supporting material</span></div>
+      <p class="focus-pane-sub">Shown beside the question while you work</p>
+      <div class="focus-material-list">
+        ${question.materials.map((material) => `<div class="focus-material">
+          <h3>${escapeHtml(material.title)}</h3>
+          ${material.kind === "file" ? `<p class="focus-material-file">${icon("file", "ri--sm")}${escapeHtml(material.body)}</p>` : `<p class="focus-material-text">${escapeHtml(material.body)}</p>`}
+        </div>`).join("")}
+      </div>
     </section>`;
 }
 
@@ -173,8 +180,12 @@ function responsePane(question) {
   }
   return `
     <section class="focus-response" aria-labelledby="response-title">
-      <div class="focus-pane-head"><h2 id="response-title">${question.responseTitle}</h2><span class="focus-pane-meta">${state.type === "mcq" ? "Single-select" : "One submission"}</span></div>
-      <p class="focus-pane-sub">${question.responseHint}</p>
+      <div class="focus-pane-head"><h2 id="response-title">Question</h2><span class="focus-pane-meta">${question.sub}</span></div>
+      <div class="focus-question-statement">${escapeHtml(question.statement)}</div>
+      <div class="focus-answer-head">
+        <h3>${question.responseTitle}</h3>
+        <span>${question.responseHint}</span>
+      </div>
       ${body}
       <div class="response-foot">
         <span data-count>${state.type === "mcq" ? (state.selection === null ? "No option selected" : "Option " + question.options[state.selection].letter + " selected") : `${state.prompt.length} characters · ≈${Math.ceil(state.prompt.length / 4)} tokens`}</span>
@@ -212,7 +223,7 @@ function runningScreen() {
     <div class="capture-root focus-shell">
       ${sessionHeader(question)}
       <main class="focus-content">
-        <div class="split-pane" style="--split-fraction: 0.4167">
+        <div class="split-pane" style="--split-fraction: 0.34">
           ${materialsPane(question)}
           <div class="split-pane-handle" aria-hidden="true"><button class="split-handle" type="button" aria-label="Resize the materials panel"></button></div>
           ${responsePane(question)}

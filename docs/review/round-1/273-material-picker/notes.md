@@ -19,25 +19,22 @@ the same insertion interaction).
   editor (the one shared component).
 - `?view=empty` — no material is shared with the agent: **Insert material** is disabled and says
   why on the same line.
-- narrow (390) — the toolbar wraps, the picker stacks list over preview.
+- narrow (390) — the picker stays floating, with the content window below the list.
 
 ## Decisions in the design
 
 1. **The always-listed chip row is retired.** Above the field there is a compact insertion toolbar:
    **Insert material** (plus chevron) and **Question variables** (plus chevron). The toolbar only
    exists while an identifier can be inserted; there is no permanent row of tokens.
-2. **The picker is an inline panel, not a popover or a modal.** It opens between the toolbar and
-   the field, with a 2px black top rule and the same flat language as the rest of the workbench.
-   This keeps the caret and the fixed copy visible while choosing, keeps the keyboard path simple,
-   and avoids a floating surface in a design world with no floating panels.
+2. **The picker is a floating popover anchored to the insertion toolbar.** It overlays the editor
+   and does not take layout space; opening and closing it never moves the prompt or the caret.
+   It keeps the flat language (1px hairline, 2px ink top rule) and no shadow.
 3. **The list offers only insertable Materials.** It shows each title, its kind and a one-line lead;
    a Material toggled out of the agent's context is not offered. The count line reads **2 materials
-   shared with the agent**, which explains the absence of the third, examinee-only Material without
-   a second note.
-4. **The preview shows the exact value that will be inserted**, in the same mono voice as the
-   prompt editor: the title header plus the material's stored content. Hover and keyboard focus both
-   open the preview, exactly as the retired chip preview did (#215/#216); a long value scrolls and
-   is capped so the panel does not jump.
+   shared with the agent**.
+4. **Moving over a material opens a floating content window.** The picker itself stays a compact
+   list; hovering or focusing a row shows the exact value that will be inserted in a second floating
+   panel beside the list (below it on narrow screens). The value scrolls inside a capped panel.
 5. **The insertion state is the caret, not a toast.** Selecting inserts the identifier at the saved
    caret, closes the picker, returns focus to the field and leaves the caret after the token. The
    PNG draws the caret so the review can check the placement. There is no confirmation line — the
@@ -75,3 +72,5 @@ the same insertion interaction).
 - Search inside the picker: not shown. The seeded Question has two insertable Materials; the
   library could grow, in which case a search field should be added when the list exceeds a screen.
 - Whether the picker should open on the last-used material.
+- Whether the content window should follow the pointer or stay anchored beside the picker (the
+  prototype anchors it beside the list).

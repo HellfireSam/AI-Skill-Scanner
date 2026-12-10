@@ -189,11 +189,66 @@ function authorScreen() {
               </div>
               <div class="plate-body">
                 <div class="field-stack">
-                  <div class="field-inline-two">
-                    <div class="field"><label class="label">Function</label><select class="select"><option>Business</option></select></div>
-                    <div class="field"><label class="label">Time limit (minutes)</label><input class="input" value="10" readonly /></div>
-                  </div>
+                  <div class="field" style="max-width:260px"><label class="label">Time limit (minutes)</label><input class="input" value="10" readonly /></div>
                   <div class="field"><label class="label">Problem statement</label><div class="mock-textarea textarea" style="min-height:120px">You are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant. Write a prompt that makes the agent report every discrepancy between the summary and the invoice line items.</div></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="plate" aria-labelledby="materials-title">
+              <div class="plate-head plate-head-stacked">
+                <div class="plate-head-main">
+                  <h2 class="section-title" id="materials-title">Materials</h2>
+                  <p class="section-sub">Supporting materials that examinees and the agent can access while working on this question</p>
+                </div>
+                <div class="plate-actions">
+                  <button class="btn btn-secondary btn-sm" type="button">Add item</button>
+                  <button class="btn btn-secondary btn-sm" type="button">Upload file or image</button>
+                </div>
+              </div>
+              <div class="plate-body">
+                <div class="mat-list">
+                  <div class="mat-item">
+                    <div class="mat-head">
+                      <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
+                      <span class="mat-index">01 · text</span>
+                      <div class="mat-title"><label class="sr-only" for="gu-material-1">Material item 1 title</label><input class="input" id="gu-material-1" value="Vendor summary to audit" readonly /></div>
+                      <div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove Vendor summary to audit"><span data-icon="close" data-icon-class="ri--sm"></span></button></div>
+                    </div>
+                    <div class="mat-body">
+                      <div class="field">
+                        <label class="label" for="gu-material-1-text">Text</label>
+                        <div class="textarea mock-textarea" id="gu-material-1-text" readonly style="min-height:86px;">Vendor: Meridian Cloud Services
+Total invoiced: $84,000
+Onboarding fee: $6,000 (one-off)
+Annual discount applied: 12%</div>
+                      </div>
+                      <div class="mat-channels">
+                        <label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shown to examinee</label>
+                        <label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shared with agent</label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mat-item">
+                    <div class="mat-head">
+                      <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material"><span data-icon="grip" data-icon-class="ri--sm"></span></span>
+                      <span class="mat-index">02 · file</span>
+                      <div class="mat-title"><label class="sr-only" for="gu-material-2">Material item 2 title</label><input class="input" id="gu-material-2" value="Invoice line items" readonly /></div>
+                      <div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove Invoice line items"><span data-icon="close" data-icon-class="ri--sm"></span></button></div>
+                    </div>
+                    <div class="mat-body">
+                      <div class="mat-file">
+                        <span data-icon="file" data-icon-class="ri--sm"></span>
+                        <span class="filename">Meridian invoice lines.pdf</span>
+                        <span>PDF</span><span>·</span><span class="num">214 KB</span>
+                        <a class="btn-link" href="#">Download</a>
+                      </div>
+                      <div class="mat-channels">
+                        <label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shown to examinee</label>
+                        <label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shared with agent</label>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -224,7 +279,7 @@ function authorScreen() {
                     <p class="hint">0 = lenient, 1 = strict · Default 0.7</p>
                   </div>
                   <div class="field" style="margin-top:14px">
-                    <label class="label">What counts as task-relevant for this question? <span class="guard-required">*</span></label>
+                    <label class="label">What counts as task-relevant for this question?</label>
                     <textarea class="textarea" data-field="scope" aria-label="What counts as task-relevant for this question?">${state.scope}</textarea>
                   </div>
                 </div>
@@ -232,17 +287,7 @@ function authorScreen() {
               </div>
             </section>
 
-            <section class="plate">
-              <div class="plate-head plate-head-stacked">
-                <div class="plate-head-main"><h2 class="section-title">Attempt policy</h2></div>
-              </div>
-              <div class="plate-body">
-                <div class="field-inline-two" style="max-width:640px">
-                  <div class="field"><label class="label">Maximum attempts</label><input class="input" value="1" readonly /></div>
-                  <div class="field"><label class="label">Final score resolves to</label><select class="select"><option>Highest score</option></select></div>
-                </div>
-              </div>
-            </section>
+
           </div>
         </div>
         <aside class="workbench-aside">

@@ -63,6 +63,18 @@ report.
    blocks Ready; a classifier outage fails closed.
 7. **Prompt Scoring is untouched** for accepted prompts; a blocked prompt is simply never scored.
 
+## Revision after the review
+
+- **Materials are part of the Question configuration.** The Single prompt authoring page now has a
+  **Materials** plate between Question design and Guardrails, using the conversation-question
+  configuration card design: drag grip, item index and kind, editable title, remove, text/file
+  body, and the two channel controls **Shown to examinee** and **Shared with agent** (the exact
+  conversation-config wording). `Add item` and `Upload file or image` are in the plate head.
+- **The `Function` config is removed** from Question design; the time limit stays.
+- **The asterisk is removed** from `What counts as task-relevant for this question?`.
+- **Attempt policy is removed from the Question config**: it is authored on the Assignment
+  (#242/#245), not on the Question.
+
 ## The wording that needs a signature
 
 - **Message blocked** — the notice title, shared with the Conversation surface.

@@ -34,6 +34,16 @@ Response split) and the existing Session report shell.
 | Timer finish treatment differs | Time-limit finish goes to the report | At 0:00 the Session auto-submits and goes **straight to the report**, with the same scoring state; no extra finish dialog |
 | Buttons differ in size and label | 44px primary, 34px secondary | Primary 44px in the header; Session details and Exit are the same 34px secondary in both modes; the back link is the same 14px/700 |
 
+## Revision after the review
+
+- **The session uses the entire screen.** The runner is no longer a centred 1280px block; the
+  split panes run edge to edge under the session header.
+- **The split now follows the conversation-question reading model directly**: the left pane is
+  **Materials** only; the right pane is the **Question** — problem statement first, then **Your
+  selection** (Multiple choice) or **Your prompt** (Single prompt). The right-hand chat is replaced
+  by the question and answer surface.
+- The header, timer, submit confirmation and report flow are unchanged.
+
 ## Why the focus-mode shell
 
 The Conversation surface already answers the two questions a timed task needs — how long and how do
@@ -41,8 +51,9 @@ I finish — in one persistent header. The single-turn runner asks the same ques
 pane, under two titles and an app chrome, so its finish action moves as the content flows. Adopting
 the focused shell gives every Question Type one place for the timer and the one irreversible action,
 removes a header row and a duplicated page title, and means a Preview Run and an employee Session
-look the same. The Materials | Response split is unchanged in the body: the same two panes, the same
-resizable divider on desktop, the same stack on narrow.
+look the same. The body is a full-screen Materials | Question split: Materials on the left and the
+question statement plus the MCQ/single-prompt answer control on the right, with the resizable
+divider on desktop and the same stack on narrow.
 
 ## What the report resolution means
 
