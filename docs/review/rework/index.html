@@ -35,17 +35,22 @@
   <aside class="ticket-drawer" id="brief-drawer" hidden aria-labelledby="brief-title">
     <button class="ts-button ticket-close" id="close-brief" type="button">Close</button>
     <h2 id="brief-title">New rework brief</h2>
+    <div class="ticket-preflight"><strong>Before you raise a ticket</strong><ol><li>Run <code>git pull</code>.</li><li>Check the ticket board for an existing ticket or a conflicting owner.</li><li>If the ticket is clear, create it; then commit and push so the board state reaches everyone.</li></ol></div>
     <p>Create a ticket for an AI. The ticket starts in <strong>consideration</strong>; nothing appears in the rework tree until you confirm it on the ticket board.</p>
     <form id="brief-form">
+      <div class="field"><label for="brief-issued-by">Issued by</label><input class="input" id="brief-issued-by" name="issuedBy" required placeholder="Your name" /></div>
       <div class="field"><label for="brief-title-input">Title</label><input class="input" id="brief-title-input" name="title" required placeholder="Short name for the rework" /></div>
       <div class="field"><label for="brief-target">Target</label><select class="select" id="brief-target" name="target"><option value="uiux">UI/UX elements &amp; interactions</option><option value="tree-flow">Tree / flow</option><option value="both">Both</option></select></div>
       <div class="field"><label for="brief-nodes">Affected pages or nodes</label><input class="input" id="brief-nodes" name="nodes" placeholder="e.g. question-log, session-conversation" /></div>
       <div class="field"><label for="brief-text">Brief</label><textarea id="brief-text" name="brief" required placeholder="What should change, and what must stay the same?"></textarea></div>
+      <label class="ticket-preflight-check"><input type="checkbox" id="brief-preflight" required /> I ran <code>git pull</code> and checked the ticket board for an existing ticket or conflicting owner.</label>
       <div class="ticket-drawer-actions"><button class="btn btn-primary" type="submit">Create ticket &amp; copy AI prompt</button><button class="btn btn-secondary" id="cancel-brief" type="button">Cancel</button></div>
       <p class="ticket-message" id="brief-message" role="status" aria-live="polite"></p>
     </form>
     <div id="brief-result" hidden>
-      <p class="ticket-message">Ticket <strong id="created-ticket-id"></strong> created. Paste this prompt into the AI working on the rework:</p>
+      <p class="ticket-message">Ticket <strong id="created-ticket-id"></strong> created. Now commit and push the ticket directory and generated indexes so everyone sees it:</p>
+      <pre class="ticket-publish-command" id="publish-command"></pre>
+      <p class="ticket-message">Then paste this prompt into the AI working on the rework:</p>
       <div class="ticket-brief"><textarea id="created-prompt" readonly></textarea></div>
       <div class="ticket-drawer-actions"><button class="btn btn-primary" id="copy-prompt" type="button">Copy prompt</button><a class="btn btn-secondary" id="open-ticket" href="../tickets/">Open ticket board</a></div>
     </div>
@@ -79,6 +84,7 @@
       message.removeAttribute("data-tone");
       var body = {
         title: document.getElementById("brief-title-input").value.trim(),
+        issuedBy: document.getElementById("brief-issued-by").value.trim(),
         target: document.getElementById("brief-target").value,
         nodes: document.getElementById("brief-nodes").value.split(",").map(function (value) { return value.trim(); }).filter(Boolean),
         brief: document.getElementById("brief-text").value.trim()
@@ -89,6 +95,7 @@
         if (!response.ok || !payload.ok) throw new Error(payload.error || "The ticket could not be created");
         document.getElementById("created-ticket-id").textContent = payload.ticket.id;
         document.getElementById("open-ticket").href = "../tickets/ticket.html?id=" + encodeURIComponent(payload.ticket.id);
+        document.getElementById("publish-command").textContent = "git add docs/review/tickets/" + payload.ticket.id + " docs/review/tickets/index.json docs/review/rework/manifest.json\ngit commit -m \"Add ticket " + payload.ticket.id + "\"\ngit push";
         document.getElementById("created-prompt").value = payload.prompt;
         form.hidden = true;
         result.hidden = false;

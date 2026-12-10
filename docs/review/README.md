@@ -15,8 +15,10 @@ The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-reada
 - **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones.
 
 Unconfirmed tickets never enter rework. Confirmed tickets do not enter the source tree until the src
-change is implemented and the source snapshot is refreshed. The old `flow/` and `round-1/` pages are
-kept as legacy review material.
+change is implemented and the source snapshot is refreshed. Every ticket records **Issued by**.
+Before raising one, `git pull` and check the board for an existing ticket or conflicting owner; after
+creating it, commit and push the ticket and generated indexes so the board state is published. The
+old `flow/` and `round-1/` pages are kept as legacy review material.
 
 ## Running locally without the proxy (macOS, Windows, Linux)
 

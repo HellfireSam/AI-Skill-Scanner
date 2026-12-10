@@ -50,6 +50,7 @@ function ticketSummary(ticket, directory) {
     title: ticket.title,
     status: ticket.status,
     target: ticket.target,
+    issuedBy: asString(ticket.issuedBy) || "Unattributed",
     nodes: Array.isArray(ticket.nodes) ? ticket.nodes : [],
     summary: asString(ticket.summary),
     brief: asString(ticket.brief),
@@ -69,6 +70,7 @@ export function ticketPrompt(ticket) {
     "",
     `Ticket: ${ticket.id}`,
     `Title: ${ticket.title}`,
+    `Issued by: ${ticket.issuedBy || "Unattributed"}`,
     `Target: ${ticket.target}`,
     `Affected nodes: ${ticket.nodes.length ? ticket.nodes.join(", ") : "to be identified"}`,
     `Brief: ${ticket.brief}`,
@@ -91,8 +93,10 @@ export async function createTicket(root, input) {
   const title = asString(input.title);
   const target = asString(input.target) || "uiux";
   const brief = asString(input.brief);
+  const issuedBy = asString(input.issuedBy);
   const nodes = Array.isArray(input.nodes) ? input.nodes.map(asString).filter(Boolean) : [];
   if (!title) throw new Error("A ticket title is required");
+  if (!issuedBy) throw new Error("Issued by is required");
   if (!brief) throw new Error("A ticket brief is required");
   if (!TICKET_TARGETS.includes(target)) throw new Error("Unknown ticket target");
 
@@ -112,6 +116,7 @@ export async function createTicket(root, input) {
     title,
     status: "consideration",
     target,
+    issuedBy,
     nodes,
     brief,
     summary: "",

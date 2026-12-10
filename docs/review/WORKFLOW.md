@@ -22,14 +22,17 @@ The home page is `docs/review/index.html`. Run the server with `npm run review:s
    as a ticket under `docs/review/tickets/<id>/`.
 3. **Unconfirmed means not in rework.** The rework manifest is generated. A ticket enters it only
    after a person confirms it on the ticket board.
-4. **Confirmed is not implemented.** Confirmation moves a proposal into the rework space. The source
+4. **Raise a ticket from a clean, current board.** Before creating a ticket, run `git pull` and check
+   the ticket board for an existing ticket or a conflicting owner. After creating it, commit and push
+   the ticket directory and generated indexes so everyone sees the new board state.
+5. **Confirmed is not implemented.** Confirmation moves a proposal into the rework space. The source
    tree changes only when the corresponding change has been implemented in `src/` and the source
    snapshot is refreshed.
-5. **AI agents never confirm, reject or mark implemented.** Those are user actions on the ticket
+6. **AI agents never confirm, reject or mark implemented.** Those are user actions on the ticket
    board. An AI may create a proposal, update it after feedback, and report it ready.
-6. **Review artefacts never become product code.** Approved decisions become implementation tickets
+7. **Review artefacts never become product code.** Approved decisions become implementation tickets
    and then `src/` changes; the HTML under `docs/review/` stays review-only.
-7. **Stay in the ticket directory.** While working on a ticket, the only files an AI writes are under
+8. **Stay in the ticket directory.** While working on a ticket, the only files an AI writes are under
    `docs/review/tickets/<id>/`. It must not edit `docs/review/rework/**`, `docs/review/src/**` or
    `src/**`.
 
@@ -72,6 +75,7 @@ docs/review/
   "id": "T-20261210-001",
   "title": "Short rework title",
   "status": "consideration",
+  "issuedBy": "Your name",
   "target": "uiux",
   "nodes": ["dashboard"],
   "brief": "What should change and what must stay the same.",
@@ -102,17 +106,36 @@ docs/review/
   `../../../round-1/assets/app.css`, `../../../round-1/assets/review.css` and
   `../../../round-1/assets/review.js`.
 
-## How a person creates a rework
+## How a person raises a ticket
 
-1. Open the rework space (`docs/review/rework/`).
-2. Click **New rework brief**, fill the title, target, affected nodes and brief, then **Create ticket
-   & copy AI prompt**.
-3. Paste the copied prompt into the AI agent that will do the rework. The prompt includes the ticket
-   id, target, brief and file rules.
-4. The AI works under `docs/review/tickets/<id>/` and reports the proposal.
-5. Open the ticket board, open the ticket, inspect the proposal screen, ask for iterations, then
-   **Confirm** or **Reject**.
-6. Confirmed → the proposal appears in the rework space. Unconfirmed → it stays on the board only.
+1. Run `git pull` and open the ticket board. Check for an existing ticket on the same node or any
+   owner already working that area. Do not create a duplicate or collide with an active ticket.
+2. Open the rework space (`docs/review/rework/`).
+3. Click **New rework brief**, fill **Issued by**, title, target, affected nodes and brief, then
+   **Create ticket & copy AI prompt**.
+4. **Commit and push** the new ticket directory, `docs/review/tickets/index.json` and
+   `docs/review/rework/manifest.json` immediately. The push publishes the newest board state so
+   colleagues can see the ticket. Do not keep a raised ticket only on your machine.
+5. Paste the copied prompt into the AI agent that will do the rework. The prompt includes the ticket
+   id, issuer, target, brief and file rules.
+6. The AI works under `docs/review/tickets/<id>/` and reports the proposal; the ticket owner commits
+   and pushes the proposal.
+7. Open the ticket board, inspect the proposal screen, ask for iterations, then **Confirm** or
+   **Reject**.
+8. Confirming changes only your local generated manifests until you commit and push the ticket status
+   and regenerated indexes.
+
+## Interference check before raising
+
+A ticket is a work claim. Before raising one:
+
+- `git pull` first;
+- check the ticket board for an existing ticket on the same node, and read its `issuedBy`/notes;
+- if someone already owns that area, coordinate rather than opening a second ticket;
+- branch from the current integration branch, then push the new ticket state.
+
+The ticket board is only a shared view after the push. A locally created ticket is invisible to
+everyone else.
 
 ## How an AI agent engages
 
@@ -163,7 +186,8 @@ npm run review:capture        # render the legacy round artefacts to PNG
 
 ## API used by the board (local review server)
 
-- `POST /api/review/tickets` — create a consideration ticket from `{ title, target, nodes, brief }`.
+- `POST /api/review/tickets` — create a consideration ticket from
+  `{ issuedBy, title, target, nodes, brief }`. `issuedBy` is required.
 - `POST /api/review/tickets/:id/status` — set `confirmed`, `rejected`, `consideration` or
   `implemented`.
 - `POST /api/review/build` — rebuild the ticket index and rework manifest.
@@ -181,9 +205,11 @@ visible to a colleague when the ticket directory and the generated indexes are c
 
 1. **Pull and build locally.** `git pull`, then `npm run review:build-tickets` and
    `npm run review:serve`. Open the source tree, rework space and ticket board from `localhost:4175`.
-2. **One ticket, one owner.** Create the brief in the rework space, then commit and push the new
+2. **Check before raising, push after raising.** Check the board for existing tickets on the same
+   nodes; create the ticket with **Issued by**; then immediately commit and push the new
    `docs/review/tickets/<id>/` plus the regenerated `tickets/index.json` and
-   `rework/manifest.json`. The ticket directory is the lock: do not edit a ticket another person owns.
+   `rework/manifest.json`. The push is what publishes the board state. The ticket directory is the
+   lock: do not edit a ticket another person owns.
 3. **The AI works the proposal.** Give it the copied prompt. It writes only under
    `docs/review/tickets/<id>/`, registers proposal screens, runs `npm run review:build-tickets`, and
    reports. The owner commits and pushes the ticket changes.

@@ -36,6 +36,7 @@
       "",
       "Ticket: " + item.id,
       "Title: " + item.title,
+      "Issued by: " + (item.issuedBy || "Unattributed"),
       "Target: " + item.target,
       "Affected nodes: " + ((item.nodes || []).join(", ") || "to be identified"),
       "Brief: " + item.brief,
@@ -63,7 +64,7 @@
     root.innerHTML = '<div class="ticket-head"><div><h1>' + escapeHtml(ticket.title) + '</h1><p class="ticket-sub">' + escapeHtml(ticket.brief) + '</p><p class="ticket-meta" style="margin-top:10px">' + escapeHtml(ticket.id) + ' · ' + escapeHtml(statusLabels[ticket.status] || ticket.status) + ' · updated ' + escapeHtml(ticket.updatedAt || "—") + '</p></div><span class="ticket-status ticket-status--' + escapeHtml(ticket.status) + '">' + escapeHtml(statusLabels[ticket.status] || ticket.status) + '</span></div>' +
       '<div class="ticket-detail-grid"><div>' + proposal +
         '<div class="ticket-card-panel" style="margin-top:20px"><h2>AI brief</h2><div class="ticket-brief"><textarea id="ai-prompt" readonly></textarea></div><div class="ticket-actions" style="margin-top:8px"><button class="btn btn-secondary" id="copy-ai-prompt" type="button">Copy AI prompt</button></div></div>' +
-      '</div><aside><div class="ticket-card-panel"><h2>Details</h2><dl class="ticket-kv"><div><dt>Target</dt><dd>' + escapeHtml(ticket.target) + '</dd></div><div><dt>Nodes</dt><dd>' + escapeHtml((ticket.nodes || []).join(", ") || "—") + '</dd></div><div><dt>Created</dt><dd>' + escapeHtml(ticket.createdAt || "—") + '</dd></div><div><dt>Confirmed</dt><dd>' + escapeHtml(ticket.confirmedAt || "—") + '</dd></div></dl></div>' +
+      '</div><aside><div class="ticket-card-panel"><h2>Details</h2><dl class="ticket-kv"><div><dt>Issued by</dt><dd>' + escapeHtml(ticket.issuedBy || "Unattributed") + '</dd></div><div><dt>Target</dt><dd>' + escapeHtml(ticket.target) + '</dd></div><div><dt>Nodes</dt><dd>' + escapeHtml((ticket.nodes || []).join(", ") || "—") + '</dd></div><div><dt>Created</dt><dd>' + escapeHtml(ticket.createdAt || "—") + '</dd></div><div><dt>Confirmed</dt><dd>' + escapeHtml(ticket.confirmedAt || "—") + '</dd></div></dl></div>' +
         '<div class="ticket-card-panel"><h2>Review action</h2><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
         '<div class="ticket-card-panel"><h2>Rules</h2><p class="ticket-sub" style="margin:0">Confirming moves the proposal into rework. Marking implemented is only for a rework already merged into src; then refresh the source tree snapshot.</p></div>' +
       '</aside></div>';

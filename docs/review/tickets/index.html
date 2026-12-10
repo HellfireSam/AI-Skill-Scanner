@@ -19,7 +19,7 @@
 </header>
 <main class="ticket-shell">
   <div class="ticket-head">
-    <div><h1>Ticket board</h1><p class="ticket-sub">Every rework brief is a ticket. Open a proposal, iterate on it, then confirm it to move the change into the rework space. Only confirmed tickets enter rework; only implemented reworks enter the source tree.</p></div>
+    <div><h1>Ticket board</h1><p class="ticket-sub">Every rework brief is a ticket. Open a proposal, iterate on it, then confirm it to move the change into the rework space. Only confirmed tickets enter rework; only implemented reworks enter the source tree. Pull before raising a ticket; push the ticket and generated indexes after raising so the board state is shared.</p></div>
     <a class="btn btn-primary" href="../rework/">New rework brief</a>
   </div>
   <div class="ticket-tabs" role="tablist" aria-label="Ticket status">
@@ -56,7 +56,7 @@
         '<div><a class="ticket-title" href="' + escapeHtml(ticket.url) + '">' + escapeHtml(ticket.title) + '</a><div class="ticket-summary">' + escapeHtml(ticket.summary || ticket.brief).slice(0, 220) + '</div></div>' +
         '<div class="ticket-meta"><strong>' + escapeHtml(ticket.id) + '</strong>' + escapeHtml(labels[ticket.status] || ticket.status) + '</div>' +
         '<div class="ticket-meta"><strong>' + escapeHtml(ticket.target) + '</strong>' + escapeHtml((ticket.nodes || []).join(', ') || 'No nodes specified') + '</div>' +
-        '<div class="ticket-meta"><strong>Updated</strong>' + escapeHtml(ticket.updatedAt ? new Date(ticket.updatedAt).toLocaleDateString() : '—') + '</div>' +
+        '<div class="ticket-meta"><strong>' + escapeHtml(ticket.issuedBy || 'Unattributed') + '</strong>Issued · ' + escapeHtml(ticket.updatedAt ? new Date(ticket.updatedAt).toLocaleDateString() : '—') + '</div>' +
       '</div>';
     }).join("");
   }
