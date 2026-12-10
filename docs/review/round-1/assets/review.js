@@ -20,13 +20,18 @@
   }
   var reviewBar = document.querySelector(".review-bar");
   if (reviewBar && !reviewBar.querySelector(".review-nav")) {
+    // Keep the navigation correct both when opened directly and through the
+    // code-server path proxy: find the review root in the current path.
+    var marker = "/docs/review/";
+    var markerIndex = location.pathname.indexOf(marker);
+    var reviewRoot = markerIndex >= 0 ? location.pathname.slice(0, markerIndex) + marker : "/docs/review/";
     var reviewNav = document.createElement("span");
     reviewNav.className = "review-nav";
     reviewNav.innerHTML =
-      '<a href="../../">Review home</a><span class="rv-sep">·</span>' +
-      '<a href="../">Design revisions</a><span class="rv-sep">·</span>' +
-      '<a href="../../flow/">Flow</a><span class="rv-sep">·</span>' +
-      '<a href="../../README.md">Workflow</a>';
+      '<a href="' + reviewRoot + '">Review home</a><span class="rv-sep">·</span>' +
+      '<a href="' + reviewRoot + 'round-1/">Design revisions</a><span class="rv-sep">·</span>' +
+      '<a href="' + reviewRoot + 'flow/">Flow</a><span class="rv-sep">·</span>' +
+      '<a href="' + reviewRoot + 'README.md">Workflow</a>';
     reviewBar.appendChild(reviewNav);
   }
   if (params.get("chrome") === "0") {
