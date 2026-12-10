@@ -61,6 +61,8 @@
             <a class="config-nav-link" href="#section-question-design" data-config-target="section-question-design"><span>Question design</span><span class="n">Set</span></a>
             <a class="config-nav-link" href="#section-materials" data-config-target="section-materials"><span>Materials</span><span class="n">2 items</span></a>
             <a class="config-nav-link" href="#section-answer-options" data-config-target="section-answer-options"><span>Answer options</span><span class="n">4</span></a>
+            <span class="config-nav-group-label">Quality</span>
+            <a class="config-nav-link" href="#section-validation" data-config-target="section-validation"><span>Validation</span><span class="n">Ready</span></a>
           </aside>
           <div class="config-main">
         <div class="config-body">
@@ -205,6 +207,23 @@ Which prompt is most likely to make the agent return valid JSON that always cont
 Option A is too vague about structure. Option C invites commentary after the JSON, breaking parsing. Option D contradicts the required field types and enum values.</div>
                 </div>
               </div>
+              </div>
+            </div>
+
+
+          </section>
+
+          <section class="plate" id="section-validation">
+            <div class="plate-head">
+              <div class="plate-head-main"><h2 class="section-title">Validation</h2><p class="section-sub">Validation replays the answer key against the current configuration</p></div>
+              <span class="status status-ready">Ready</span>
+            </div>
+            <div class="plate-body">
+              <p class="support-line">Ready — last validated 09 Dec 2026, 01:00</p>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+                <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+                <div class="kv" style="margin-top:10px"><div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div><div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div><div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div></div>
+                <div class="flex flex-wrap gap-2" style="margin-top:14px"><button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button></div>
               </div>
             </div>
           </section>

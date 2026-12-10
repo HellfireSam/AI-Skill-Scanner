@@ -18,7 +18,6 @@
   <span class="review-hint" id="review-hint">Ledger · template library</span>
 </div>
 
-<div class="design-variants" id="design-variants" hidden></div>
 <div class="proto-stage"><div id="root"></div></div>
 
 <script>
@@ -65,7 +64,6 @@ const TYPES = [
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") === "editor" ? "editor" : "list";
-const validation = ["top", "header"].includes(params.get("validation")) ? params.get("validation") : "end";
 let defaultIndex = Number.parseInt(params.get("default") || "0", 10);
 if (!Number.isInteger(defaultIndex) || defaultIndex < 0 || defaultIndex >= TEMPLATES.length) defaultIndex = 0;
 
@@ -235,43 +233,6 @@ function scoringBody() {
     </div>`;
 }
 
-function editorVariants() {
-  const bar = document.getElementById("design-variants");
-  if (!bar) return;
-  if (view !== "editor" || params.get("controls") === "0") { bar.hidden = true; return; }
-  const link = (value, label) => `<a href="?view=editor&validation=${value}" aria-current="${validation === value}">${label}</a>`;
-  bar.hidden = false;
-  bar.innerHTML = `<span class="dv-group"><span class="dv-label">Validation design &amp; position</span>${link("end", "End section")}${link("top", "Top section")}${link("header", "Header strip")}</span>`;
-}
-
-function validationStrip() {
-  return `<div class="editor-validation-strip">
-    <div class="editor-validation-state"><span class="status status-ready">Ready</span><span>Last validated 09 Dec 2026, 01:00</span></div>
-    <div class="editor-validation-actions"><button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button></div>
-  </div>`;
-}
-
-function validationPlate() {
-  return `<section class="plate editor-section" id="section-validation">
-    <div class="plate-head">
-      <div class="plate-head-main"><h2 class="section-title">Validation</h2><p class="section-sub">The Reference Answer is replayed through both guardrails before the template is used.</p></div>
-      <span class="status status-ready">Ready</span>
-    </div>
-    <div class="plate-body">
-      <p class="support-line">Ready — last validated 09 Dec 2026, 01:00</p>
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-        <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
-        <div class="kv" style="margin-top:10px">
-          <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
-          <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
-          <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
-        </div>
-        <div class="flex flex-wrap gap-2" style="margin-top:14px"><button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button></div>
-      </div>
-    </div>
-  </section>`;
-}
-
 function editorPlate(id, title, note, body, actions = "") {
   return `<section class="plate editor-section" id="${id}">
     <div class="plate-head plate-head-stacked">
@@ -330,7 +291,6 @@ function editorSections() {
 
 function editorNav() {
   const groups = [];
-  if (validation === "top") groups.push({ label: "Quality", items: [{ id: "section-validation", label: "Validation", meta: "Ready" }] });
   groups.push({ label: "Content", items: [
     { id: "section-question-design", label: "Question design", meta: "Set" },
     { id: "section-materials", label: "Materials", meta: "2 items" },
@@ -342,7 +302,6 @@ function editorNav() {
     { id: "section-agent", label: "Agent", meta: "Set" },
     { id: "section-reference", label: "Reference conversation", meta: "Not set" },
   ]});
-  if (validation === "end") groups.push({ label: "Quality", items: [{ id: "section-validation", label: "Validation", meta: "Ready" }] });
   return `<aside class="builder-nav builder-nav--light">
     <div class="builder-nav-head">
       <a class="builder-nav-back" href="?view=list" data-flow="templates">${icon("chevronLeft", "ri--sm")} Configuration templates</a>
@@ -373,10 +332,7 @@ function editorPage() {
           <div class="tmpl-editor-actions"><span class="tmpl-save-state">Saved</span><button class="btn btn-secondary" type="button">Export template</button><button class="btn btn-primary" type="button">Save</button></div>
         </div>
         <hr class="rule-orange" style="margin-top:4px" />
-        ${validation === "top" ? validationPlate() : ""}
-        ${validation === "header" ? validationStrip() : ""}
         <div class="editor-sections">${editorSections()}</div>
-        ${validation === "end" ? validationPlate() : ""}
       </main>
     </div>
   </div>`;
@@ -384,10 +340,9 @@ function editorPage() {
 
 function render() {
   const page = view === "editor" ? editorPage() : listPage();
-  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor · validation " + validation : "template library"}`;
+  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor" : "template library"}`;
   document.getElementById("root").innerHTML = page;
   if (window.__applyChrome) window.__applyChrome();
-  editorVariants();
   if (view === "editor") wireEditor();
 }
 

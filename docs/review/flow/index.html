@@ -156,6 +156,9 @@ const NODES = {
   "question-config-single": { label: "Question config · Single prompt", group: "Content", parent: "question-log", src: "../round-1/269-guardrails-prototype/index.html?chrome=0&controls=0", review: "../round-1/269-guardrails-prototype/notes.md", reviewLabel: "Review #269 Single prompt config" },
   "question-config-conversation": { label: "Question config · Conversation", group: "Content", parent: "question-log", src: "../round-1/273-material-picker/surface.html?view=prompt-closed&chrome=0", review: "../round-1/273-material-picker/notes.md", reviewLabel: "Review #273 Conversation config" },
   templates: { label: "Configuration templates", group: "Content", parent: "question-log", src: "../round-1/236-platform-defaults/surface.html?chrome=0&controls=0", review: "../round-1/236-platform-defaults/notes.md", reviewLabel: "Review #236 configuration templates" },
+  "template-config-mcq": { label: "Template config · Multiple choice", group: "Content", parent: "templates", src: "screens/template-config-mcq.html", review: null },
+  "template-config-single": { label: "Template config · Single prompt", group: "Content", parent: "templates", src: "screens/template-config-single.html", review: null },
+  "template-config-conversation": { label: "Template config · Conversation", group: "Content", parent: "templates", src: "screens/template-config-conversation.html", review: null },
   assessments: { label: "Assessments", group: "Assessments", src: "../round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessments" },
   "assessment-builder": { label: "New assessment", group: "Assessments", parent: "assessments", src: "../round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessment builder" },
   "report-preview": { label: "Assessment report preview", group: "Assessments", parent: "assessments", src: "../round-1/242-assignment-spike/surface.html?view=preview&nav=light&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 report preview" },
@@ -175,7 +178,7 @@ const NODES = {
 
 const GROUPS = [
   { label: "Overview", nodes: ["dashboard"] },
-  { label: "Content", nodes: ["question-log", "question-config-mcq", "question-config-single", "question-config-conversation", "templates"] },
+  { label: "Content", nodes: ["question-log", "question-config-mcq", "question-config-single", "question-config-conversation", "templates", "template-config-mcq", "template-config-single", "template-config-conversation"] },
   { label: "Assessments", nodes: ["assessments", "assessment-builder", "report-preview", "sessions", "reports"] },
   { label: "Examinee", nodes: ["examinee-home", "session-mcq", "session-single", "session-conversation", "session-report"] },
   { label: "People", nodes: ["accounts"] },

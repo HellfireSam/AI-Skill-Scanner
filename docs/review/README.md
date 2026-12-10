@@ -35,14 +35,14 @@ review bar (it is hidden only in captured PNGs, where `chrome=0` hides the revie
   item.
 - The tree currently covers the page types the application can render in this review: Dashboard;
   Question log; **Question config · Multiple choice, Single prompt and Conversation**; Configuration
-  templates; the searchable Assessments list, New assessment and the assessment report preview;
+  templates and **Template config · Multiple choice, Single prompt and Conversation**; the searchable Assessments list, New assessment and the assessment report preview;
   Examinee home; **Session · Multiple choice, Single prompt and Conversation**; a Session report;
   Manage accounts; and the operator pages (Platform defaults, Usage & cost, Configuration register,
   Platform record). The three Session screens use the product's **conversation session shell**:
   focus header, case-file rail with Problem statement and Materials on the left, and the right-hand
   surface varied by question type (chat transcript/composer for Conversation, answer surface for MCQ
-  and Single prompt). Similar detail pages are represented by one dummy listed page rather than
-  every row.
+  and Single prompt). Template configuration pages use the same section layout without Validation.
+  Similar detail pages are represented by one dummy listed page rather than every row.
 - The tree has its own **Filter pages** field and a **Hide panel / Show panel** toggle. Hiding it
   lets the framed screen take the full browser width for an authentic webpage view; the preference
   is kept in local storage. The Settings menu items in the product header are wired to the operator

@@ -30,38 +30,26 @@ The editor is revamped to the same pattern as the question config pages:
   guard cards, scoring rubric fields, form controls. This is the same visual language as #263/#269.
 - **No default tag/line** in the editor; the default is a list-position state.
 - Sections: Question design · Materials · Capabilities · Guardrails · Scoring · Agent · Reference
-  conversation · Validation.
+  conversation. The template has no Validation section.
 
-### Validation design & position — 3 options
+### No validation
 
-The old right-hand validation column is gone. Validation is now a page section; three options are
-available:
-
-1. **End section** — full-width Validation plate after Reference conversation; nav item last.
-   `236-templates-editor-validation-end-1440.png`
-2. **Top section** — full-width Validation plate directly after the editor header; nav item first.
-   `236-templates-editor-validation-top-1440.png`
-3. **Header strip** — compact Validation status + actions in the editor header; no separate section
-   or nav item. `236-templates-editor-validation-header-1440.png`
-
-**Recommendation:** **End section** — validation is a consequence of the configuration, not the
-first thing to read; keeping it after the sections preserves the authoring flow. The header strip is
-the option if validation must always be visible.
-
-The same pattern is applied to the question config pages (#263, #269): vertical left panel, one long
-page, validation moved into a section.
+A Template is reusable configuration, not a Question, so the template editor has **no Validation
+section or status** and no Save & validate action. Validation belongs to the specific Question
+configuration pages (#263, #269 and #273). Otherwise the template editor uses the same left
+navigator, one long page of plates and fields as those pages.
 
 ## Left panel / other pages
 
-The #236 editor uses the same light left navigator pattern as #242. #263 and #269 now use the same
-vertical-panel pattern. The #242 builder keeps the light · ruled sections treatment.
+The #236 editor uses the same light left navigator pattern as #242. The specific Question
+configuration pages (#263, #269, #273) share the same one-page section layout and add Validation;
+the template configurations omit it. The #242 builder keeps the light · ruled sections treatment.
 
 ## Open questions
 
 - Confirm **selected default at the top** with no promoted indicator (shown), and Make default
   moving the row to the top.
-- Choose one **validation design & position**: end section (recommended), top section or header
-  strip.
+- Confirm that Templates have **no validation**, while specific Question configuration pages do.
 - Confirm alphabetical order for the non-default templates.
 - The remaining model points in the ADR: admin ownership, import/export scope, no
   versions/history/authors, Attempt policy on the Assessment.

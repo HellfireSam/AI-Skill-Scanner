@@ -88,6 +88,8 @@ option texts and the explanation. The second text material is a placeholder exam
   configuration, not stated here.
 - The Function config remains removed, Materials use the conversation card design, and Materials /
   options are draggable.
+- **Validation is a section at the end of the page** (after Answer options), with Ready/result/replay.
+  Template configuration pages use the same layout without this section.
 
 ## Open questions for the client
 
